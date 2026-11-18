@@ -16,7 +16,8 @@
 import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { notEvil, partyBlow } from './blows.ts';
-import { raised } from './death.ts';
+import type { Ending } from './combat.ts';
+import { partyDead, raised } from './death.ts';
 import type { U4Game } from './game.ts';
 import { slowGround, windLets, type Dir } from './move.ts';
 import { groundFor } from './townsfolk.ts';
@@ -231,9 +232,9 @@ function sailToward(g: U4Game, i: number, sx: number, sy: number, wind: number):
  * whirlpool nor the twister) "Attacked by", and its slot is returned for the fight (the rest wait their next turn);
  * pirates sail and fire; the fire-breathers shoot when near; the rest come on, or wander.
  */
-export function wanderersTurn(g: U4Game, w: Window, say: (text: string) => void, wind = 1): number | null {
+export function wanderersTurn(g: U4Game, w: Window, say: (text: string) => void, wind = 1, from = 7): number | null {
   const n = g.monsters;
-  for (let i = 7; i >= 0; i--) {
+  for (let i = from; i >= 0; i--) {
     const t = n.baseTile[i];
     if (!t) continue;
     if (!inWindow(w, n.x[i], n.y[i])) {
@@ -264,6 +265,26 @@ export function wanderersTurn(g: U4Game, w: Window, say: (text: string) => void,
     else wander(g, w, i, sx, sy);
   }
   return null;
+}
+
+/**
+ * C_5712 for every creature beside the party (the owner's fix: 1985 let one attack a turn, the next waiting): each
+ * attacks in its turn, and when the fight is won the creatures after it go on - attacking or moving - from where the
+ * turn left off. A fight fled or lost, the party gone from Britannia (sunk, raised) or all dead, ends the turn.
+ */
+export async function creaturesTurn(
+  g: U4Game,
+  w: Window,
+  say: (text: string) => void,
+  wind: number,
+  fightWith: (slot: number) => Promise<Ending>,
+): Promise<void> {
+  for (let from = 7; from >= 0; ) {
+    const attacker = wanderersTurn(g, w, say, wind, from);
+    if (attacker === null || g.s.location !== 0 || partyDead(g.s)) return;
+    if ((await fightWith(attacker)) !== 'won' || g.s.location !== 0) return;
+    from = attacker - 1;
+  }
 }
 
 /**

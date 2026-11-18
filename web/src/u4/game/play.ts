@@ -43,10 +43,10 @@ import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from '.
 import { moveTownsfolk } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
 import { attackable, attackAt, takeFromMap, trollAt } from './attack.ts';
-import { startFight, type CombatView } from './combat.ts';
+import { startFight, type CombatView, type Ending } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import { chestUnder, openChest } from './chest.ts';
-import { afterStep, fire, follow, hazards, spawn, wanderersTurn, windowAt, type Window } from './wanderers.ts';
+import { afterStep, creaturesTurn, fire, follow, hazards, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { creatureName } from '../data/avatarExe.ts';
@@ -447,11 +447,12 @@ export class U4Play implements MoveWorld {
   }
 
   /** C_7DFE: a fight with the one in `slot` (taken off the map), then the map again. */
-  private async fightWith(slot: number): Promise<void> {
+  private async fightWith(slot: number): Promise<Ending> {
     const { tile, from } = takeFromMap(this.g, slot);
-    await startFight(this.g, this.combatView, tile, from, foesTurn);
+    const how = await startFight(this.g, this.combatView, tile, from, foesTurn);
     this.refresh();
     this.panel();
+    return how;
   }
 
   /** Round and round, as U4_MAIN.C's main: never returns while the game goes on. */
@@ -517,9 +518,8 @@ export class U4Play implements MoveWorld {
           };
           hazards(g, say);
           if (gone()) continue;
-          const attacker = wanderersTurn(g, this.win, say, this.wind);
+          await creaturesTurn(g, this.win, say, this.wind, (slot) => this.fightWith(slot));
           if (gone()) continue;
-          if (attacker !== null) await this.fightWith(attacker);
           spawn(g, this.win);
           hazards(g, say);
           gone();

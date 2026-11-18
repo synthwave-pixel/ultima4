@@ -7,7 +7,7 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { afterStep, fire, harmFor, hazards, partyHit, spawn, wanderersTurn, windowAt, worldStep } from '../../src/u4/game/wanderers.ts';
+import { afterStep, creaturesTurn, fire, harmFor, hazards, partyHit, spawn, wanderersTurn, windowAt, worldStep } from '../../src/u4/game/wanderers.ts';
 import type { Rules } from '../../src/game/settings.ts';
 import { Pad } from '../../src/game/io.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
@@ -114,6 +114,39 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     put(g, 2, ORC, g.s.x, g.s.y - 1);
     expect(wanderersTurn(g, windowAt(g.s.x, g.s.y), (t) => said.push(t))).toBe(2);
     expect(said.join(' ')).toMatch(/Attacked by Orc/);
+  });
+
+  it('lets each creature beside the party attack in the same turn while the fights are won', async () => {
+    const turn = async (end: 'won' | 'fled'): Promise<{ fought: number[]; g: U4Game }> => {
+      const { g } = game(grass);
+      put(g, 5, ORC, g.s.x + 1, g.s.y);
+      put(g, 2, ORC, g.s.x, g.s.y - 1);
+      put(g, 0, ORC, g.s.x - 3, g.s.y);
+      g.random = () => 0;
+      const fought: number[] = [];
+      await creaturesTurn(g, windowAt(g.s.x, g.s.y), () => {}, 1, async (slot) => {
+        fought.push(slot);
+        g.monsters.baseTile[slot] = 0; // taken off the map for the fight
+        return end;
+      });
+      return { fought, g };
+    };
+    const won = await turn('won');
+    expect(won.fought).toEqual([5, 2]);
+    expect(won.g.monsters.x[0]).toBe(won.g.s.x - 2); // the rest still move
+    const fled = await turn('fled');
+    expect(fled.fought).toEqual([5]);
+    expect(fled.g.monsters.x[0]).toBe(fled.g.s.x - 3); // the turn over with the fight fled
+    // A party struck dead on the way (Story's broadsides kill but never sink): no fight with no one.
+    const { g } = game(grass);
+    for (let i = 0; i < 2; i++) Object.assign(g.s.members[i], { status: 'D', hp: 0 });
+    put(g, 5, ORC, g.s.x + 1, g.s.y);
+    const fought: number[] = [];
+    await creaturesTurn(g, windowAt(g.s.x, g.s.y), () => {}, 1, async (slot) => {
+      fought.push(slot);
+      return 'won';
+    });
+    expect(fought).toEqual([]);
   });
 
   it('keeps sea creatures on the water, flyers anywhere', () => {
