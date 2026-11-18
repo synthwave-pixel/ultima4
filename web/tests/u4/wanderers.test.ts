@@ -7,7 +7,8 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { afterStep, fire, hazards, partyHit, spawn, wanderersTurn, windowAt, worldStep } from '../../src/u4/game/wanderers.ts';
+import { afterStep, fire, harmFor, hazards, partyHit, spawn, wanderersTurn, windowAt, worldStep } from '../../src/u4/game/wanderers.ts';
+import type { Rules } from '../../src/game/settings.ts';
 import { Pad } from '../../src/game/io.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -152,6 +153,49 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     partyHit(sinking.g, (t) => said.push(t));
     expect(said.join(' ')).toMatch(/Thy Ship Sinks!/);
     expect(sinking.g.s.location).toBe(1); // raised by Lord British
+  });
+
+  it('harms ship and crew by the owner’s rules: broadsides, whirlpools and twisters', () => {
+    const at = (rules: Rules, where = sea, transport = SHIP_N): U4Game => {
+      const { g } = game(where, transport);
+      g.options.rules = rules;
+      g.s.hull = 5;
+      for (let i = 0; i < 2; i++) g.s.members[i].hp = 5;
+      g.random = () => 24; // 24 & 0x80: struck; 24 % 25 = 24
+      return g;
+    };
+    const crew = (g: U4Game): string[] => g.s.members.slice(0, 2).map((m) => `${m.status}${m.hp}`);
+    // A broadside (or a sea serpent's fire): Story the crew alone; Modern and Classic the hull too, and she sinks.
+    const story = at('story');
+    partyHit(story, () => {}, harmFor(story, 'broadside'));
+    expect([story.s.hull, crew(story)]).toEqual([5, ['D0', 'D0']]);
+    for (const rules of ['modern', 'classic'] as const) {
+      const g = at(rules);
+      partyHit(g, () => {}, harmFor(g, 'broadside'));
+      expect(g.s.location).toBe(1); // sunk, and raised
+    }
+    // A whirlpool: Modern the hull hurt but never sunk, the crew never killed; Story the crew alone; Classic as 1985.
+    const pool = (rules: Rules): U4Game => {
+      const g = at(rules);
+      put(g, 0, 0x8c, g.s.x, g.s.y);
+      hazards(g, () => {});
+      return g;
+    };
+    const modernPool = pool('modern');
+    expect([modernPool.s.location, modernPool.s.hull, crew(modernPool)]).toEqual([0, 0, ['G1', 'G1']]);
+    const storyPool = pool('story');
+    expect([storyPool.s.hull, crew(storyPool)]).toEqual([5, ['G1', 'G1']]);
+    expect(pool('classic').s.location).toBe(1);
+    // A twister: never the hull; in Story and Modern the crew hurt, never killed.
+    const twister = (rules: Rules): U4Game => {
+      const g = at(rules, grass, 0x1f);
+      put(g, 0, 0x8e, g.s.x, g.s.y);
+      hazards(g, () => {});
+      return g;
+    };
+    expect(crew(twister('story'))).toEqual(['G1', 'G1']);
+    expect(crew(twister('modern'))).toEqual(['G1', 'G1']);
+    expect(crew(twister('classic'))).toEqual(['D0', 'D0']);
   });
 
   it('carries the ship to Lock Lake in a whirlpool', () => {

@@ -11,7 +11,7 @@
 import { burn } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { karmaDown } from './talk.ts';
-import { partyHit } from './wanderers.ts';
+import { harmFor, partyHit } from './wanderers.ts';
 
 export type Trap = 'acid' | 'sleep' | 'poison' | 'bomb';
 
@@ -65,7 +65,7 @@ export function openChest(g: U4Game, opener: number, say: (text: string) => void
       else [m.hp, m.status] = [0, 'D'];
     } else if (trap === 'sleep') s.members[opener].status = 'S';
     else if (trap === 'poison') s.members[opener].status = 'P';
-    else partyHit(g, say);
+    else partyHit(g, say, harmFor(g, 'bomb'));
   }
   const gold = g.options.rules === 'classic' ? rand() % 100 : (rand() % 80) + (rand() & 7) + 10;
   say('The Chest Holds:');

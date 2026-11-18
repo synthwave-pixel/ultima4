@@ -123,28 +123,55 @@ function wander(g: U4Game, w: Window, i: number, dx: number, dy: number): void {
   }
 }
 
+/** What a blow to the whole party may do: hurt the hull, sink the ship, kill a member. */
+export interface Harm {
+  hull: boolean;
+  sink: boolean;
+  kill: boolean;
+}
+
+const ALL: Harm = { hull: true, sink: true, kill: true };
+
+/**
+ * The owner's rules for each harm to the whole party. Classic is the Apple II's (a twister never the hull: the Apple's
+ * twister strikes with the party's transport set to it, so its ship check fails). Modern: a broadside or a sea
+ * serpent's fire as 1985; a whirlpool hurts the hull but never sinks her, and the crew never killed; a twister or a
+ * chest's bomb hurts, never kills. Story: the same but never the hull, broadsides and fire included.
+ */
+export function harmFor(g: U4Game, source: 'broadside' | 'whirlpool' | 'twister' | 'bomb'): Harm {
+  const rules = g.options.rules;
+  if (source === 'twister') return { hull: false, sink: false, kill: rules === 'classic' };
+  if (rules === 'classic') return ALL;
+  if (source === 'broadside') return { hull: rules === 'modern', sink: true, kill: true };
+  if (source === 'whirlpool') return { hull: rules === 'modern', sink: false, kill: false };
+  return { hull: false, sink: false, kill: false };
+}
+
 /**
  * C_1584, the Apple II's damage_party (the owner's): aboard ship the hull takes 10 - none left, "Thy Ship Sinks!" and
- * the party is dead (C_0EB1) - and each member alive, half the time, 0-24. Not the hull for a twister (`hull` false):
- * the Apple's twister strikes with the party's transport set to it, so its ship check fails and the crew alone is
- * hurt. True if the ship sank and the party was raised (C_0EB1 does not return: its caller stops).
+ * the party is dead (C_0EB1) - and each member alive, half the time, 0-24; by `harm`, the hull spared, the ship kept
+ * afloat at 0, or each member left 1. True if the ship sank and the party was raised (C_0EB1 does not return: its
+ * caller stops).
  */
-export function partyHit(g: U4Game, say: (text: string) => void, hull = true): boolean {
+export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = ALL): boolean {
   const s = g.s;
-  if (hull && !g.battle && s.transport >= SHIP_W && s.transport <= SHIP_S) {
+  if (harm.hull && !g.battle && s.transport >= SHIP_W && s.transport <= SHIP_S) {
     s.hull -= 10;
     if (s.hull < 0) {
       s.hull = 0;
-      say('Thy Ship Sinks!');
-      raised(g, say);
-      return true;
+      if (harm.sink) {
+        say('Thy Ship Sinks!');
+        raised(g, say);
+        return true;
+      }
     }
   }
   for (let i = s.size - 1; i >= 0; i--) {
     const m = s.members[i];
     if (rnd(g) & 0x80 || m.status === 'D') continue;
     const n = partyBlow(() => rnd(g));
-    if (m.hp >= n) m.hp -= n;
+    if (!harm.kill) m.hp = Math.max(m.hp - n, 1);
+    else if (m.hp >= n) m.hp -= n;
     else [m.hp, m.status] = [0, 'D'];
   }
   return false;
@@ -226,12 +253,12 @@ export function wanderersTurn(g: U4Game, w: Window, say: (text: string) => void,
         // C_568F: lined up across its bows - a broadside; else it sails.
         const across = (n.tile[i] & 1) === 0 ? sx === 0 : sy === 0;
         if (!across) sailToward(g, i, sx, sy, wind);
-        else if (shootAt(g, i, sx, sy) && partyHit(g, say)) return null;
+        else if (shootAt(g, i, sx, sy) && partyHit(g, say, harmFor(g, 'broadside'))) return null;
       } else sailToward(g, i, sx, sy, wind);
       continue;
     }
     if ((t === 0x88 || t === 0xe8 || t >= 0xf4) && Math.abs(dx) < 5 && Math.abs(dy) < 5 && rnd(g) & 1)
-      if (shootAt(g, i, sx, sy) && partyHit(g, say)) return null;
+      if (shootAt(g, i, sx, sy) && partyHit(g, say, harmFor(g, 'broadside'))) return null;
     if (t === WHIRLPOOL || t === TWISTER || (notEvil(t) && rnd(g) & 3))
       wander(g, w, i, Math.sign(signed(rnd(g))), Math.sign(signed(rnd(g))));
     else wander(g, w, i, sx, sy);
@@ -284,9 +311,9 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
     const on = g.s.x === n.x[i] && g.s.y === n.y[i];
     if (on && t === WHIRLPOOL) {
       [g.s.x, g.s.y] = [0x7f, 0x4e];
-      if (partyHit(g, say)) return;
+      if (partyHit(g, say, harmFor(g, 'whirlpool'))) return;
       g.s.transport = SHIP_W;
-    } else if (on) for (let k = 0; k < 4; k++) partyHit(g, say, false);
+    } else if (on) for (let k = 0; k < 4; k++) partyHit(g, say, harmFor(g, 'twister'));
     swallow(g, i);
   }
 }

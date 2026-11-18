@@ -91,6 +91,20 @@ describe('chests (C_722F, C_7150, C_70F1)', () => {
     expect(deft.g.s.members[0].hp).toBe(100);
   });
 
+  it('lets the bomb hurt but never kill in Story and Modern', () => {
+    const at = (rules: 'story' | 'modern' | 'classic'): string[] => {
+      const c = onChest(2);
+      c.g.options.rules = rules;
+      for (let i = 0; i < 2; i++) c.g.s.members[i].hp = 5;
+      rolls(c.g, [3, 3, 99, 0, 24, 0, 24]);
+      openChest(c.g, 0, () => {});
+      return c.g.s.members.slice(0, 2).map((m) => `${m.status}${m.hp}`);
+    };
+    expect(at('story')).toEqual(['G1', 'G1']);
+    expect(at('modern')).toEqual(['G1', 'G1']);
+    expect(at('classic')).toEqual(['D0', 'D0']);
+  });
+
   it('takes a town’s own chest at a cost to honesty, justice and honor', () => {
     const p = new FakePlatform();
     const g = new U4Game(data, p);

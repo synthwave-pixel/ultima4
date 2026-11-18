@@ -76,6 +76,7 @@ describe('the final review’s fixes', () => {
 
   it('leaves the raised party afoot in the castle when the whirlpool sinks its ship', () => {
     const g = afloat(5);
+    g.options.rules = 'classic'; // Story and Modern never sink her in a whirlpool
     put(g, 0, 0x8c, g.s.x, g.s.y);
     hazards(g, () => {});
     expect([g.s.location, g.s.transport]).toEqual([1, 0x1f]);
@@ -105,6 +106,7 @@ describe('the final review’s fixes', () => {
     const p = new FakePlatform();
     const g = new U4Game(data, p);
     g.s.size = 1;
+    g.options.rules = 'classic'; // Story and Modern: a twister never kills
     Object.assign(g.s.members[0], { status: 'G', hp: 20, maxHp: 100 });
     [g.s.x, g.s.y] = grass();
     put(g, 0, 0x8e, g.s.x, g.s.y);
