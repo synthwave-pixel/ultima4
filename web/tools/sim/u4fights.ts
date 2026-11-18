@@ -6,18 +6,15 @@
  * seeds, played by auto combat. For each: how often the party won, lost or fled, how much of its hit points a won fight
  * cost, and how many fell.
  *
- *   node --import ./tools/node-ts.mjs tools/sim/u4fights.ts [fights=40] [stage=Mid] [rules=modern] [bonus=story:16,modern:8]
- *     [summary] [Orc ...]
+ *   node --import ./tools/node-ts.mjs tools/sim/u4fights.ts [fights=40] [stage=Mid] [rules=modern] [summary] [Orc ...]
  *
- * `bonus` tries Story's and Modern's armour bonus at other values (blows.ts U4_ARMOUR_BONUS); `summary` prints, for
- * each rules, only the mean cost of a fight over every matchup (the hit points lost, a fight lost all of them) and
- * that against Classic's.
+ * `summary` prints, for each rules, only the mean cost of a fight over every matchup (the hit points lost, a fight
+ * lost all of them) and that against Classic's.
  */
 
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { RULES } from '../../src/game/settings.ts';
 import { creatureName } from '../../src/u4/data/avatarExe.ts';
-import { U4_ARMOUR_BONUS } from '../../src/u4/game/blows.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { CREATURES, STAGES, u4Data, u4Fight, type Result } from './u4party.ts';
 
@@ -28,10 +25,6 @@ const stageOnly = arg('stage');
 const rulesOnly = arg('rules');
 const only = args.filter((a) => !a.includes('=') && a !== 'summary');
 const summary = args.includes('summary');
-for (const pair of arg('bonus')?.split(',') ?? []) {
-  const [rules, n] = pair.split(':');
-  U4_ARMOUR_BONUS[rules as keyof typeof U4_ARMOUR_BONUS] = Number(n);
-}
 /** Each rules' fights' costs, for the summary. */
 const costs: Record<string, number[]> = {};
 const d = u4Data();
@@ -80,7 +73,6 @@ if (summary) {
     console.log(
       JSON.stringify({
         rules,
-        bonus: U4_ARMOUR_BONUS[rules as keyof typeof U4_ARMOUR_BONUS],
         cost: +mean(xs).toFixed(4),
         ofClassic: classic ? +(mean(xs) / classic).toFixed(3) : null,
       }),

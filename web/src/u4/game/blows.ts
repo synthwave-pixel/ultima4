@@ -79,17 +79,6 @@ export function armourTurns(armourValue: number, roll: number): boolean {
   return armourValue >= roll;
 }
 
-/**
- * What Story adds to a member's armour before a foe's blow is rolled (the owner's, as Ultima V's ARMOUR_BONUS): 8,
- * half a step of the armour table (which rises by 16), and none with no food; Classic and Modern none, the Apple II's
- * armour alone. Armour turns melee blows only, not spells, breath or missiles.
- */
-export const U4_ARMOUR_BONUS: Record<Rules, number> = { story: 8, modern: 0, classic: 0 };
-
-/** The rules' armour bonus for a party with `food` rations: Story's falls to Modern's when there are none (Ultima V's). */
-export const armourBonus = (rules: Rules, food: number): number =>
-  rules === 'story' && food === 0 ? U4_ARMOUR_BONUS.modern : U4_ARMOUR_BONUS[rules];
-
 /** Fire or lava under a member: 0-29 (the Apple II's burn_player; the PC's 16-47). */
 export function burn(rand: () => number): number {
   return rand() % 30;

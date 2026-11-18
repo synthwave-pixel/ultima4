@@ -129,13 +129,12 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   (all asleep) is shown before the next. A member burned to death is Killed!, as from a blow. What costs karma says
   so (Ultima V's port): Attack! for a townsman or a creature not evil, Steal chest for a town's own; the same action
   underneath, and the keyboard's A and G as 1985's. Walking into anyone never attacks (1985's Blocked!).
-- **The armour bonus (plan 4b, the owner's).** Story adds 8 to a member's armour before a foe's blow is rolled,
-  as Ultima V's ARMOUR_BONUS (half a step of the armour table, which rises by 16), none with no food; Classic and
-  Modern none, the Apple's armour alone. The fight simulator (`web/tools/sim/u4fights.ts`, 200 fights a matchup) puts
-  a Story fight's cost at 97-99% of Classic's. Armour turns blows only; spells, breath and missiles go round it. A
-  larger bonus was weighed and set aside: Modern 16 and Story 48 left Magic Plate (in Story) and the Mystic Robe (in
-  both) turning every blow, and still could not halve a fight's cost (past +128 every blow is turned, and a fight
-  costs 71%).
+- **No armour bonus (plan 4b, the owner's).** Armour is the Apple's in every mode: a foe's blow is turned when the
+  armour's value is the roll (0-255) or more. Ultima V's Story and Modern bonus was weighed with the fight simulator
+  (`web/tools/sim/u4fights.ts`) and set aside. Armour turns melee blows only (spells, breath and missiles go round
+  it), so a bonus does little to a fight's cost - Story +48 and Modern +16 took 3-19% off, and even every blow turned
+  leaves 71% - while it makes the best armour untouchable: the Mystic Robe (248) turns every blow from +8, Magic
+  Plate (208) from +48.
 - **Auto combat (plan 4b, Ultima V's).** The Commands menu's Auto combat: Off, Allies (the Avatar the player's),
   All; B twice turns it off. Each turn played strikes the snap target, else steps the shortest way to a square to
   strike from, round walls and over nothing that burns, poisons or sleeps where it can. A dagger only at arm's

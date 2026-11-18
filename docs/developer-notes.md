@@ -174,8 +174,7 @@ Ultima IV's are beside them, played by auto combat with `u4party.ts`'s
 parties (the Avatar alone, then three, five and eight companions):
 
 - `u4fights.ts` weighs the rules against creatures from rats to the Balron;
-  `summary` gives each rules' mean cost of a fight against Classic's, and
-  `bonus=story:16,modern:8` tries other armour bonuses:
+  `summary` gives each rules' mean cost of a fight against Classic's:
 
   ```sh
   node --import ./tools/node-ts.mjs tools/sim/u4fights.ts fights=200 summary
