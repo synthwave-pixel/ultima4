@@ -6,7 +6,7 @@
  * seeds, played by auto combat. For each: how often the party won, lost or fled, how much of its hit points a won fight
  * cost, and how many fell.
  *
- *   node --import ./tools/node-ts.mjs tools/sim/u4fights.ts [fights=40] [stage=Mid] [rules=modern] [bonus=story:48,modern:16]
+ *   node --import ./tools/node-ts.mjs tools/sim/u4fights.ts [fights=40] [stage=Mid] [rules=modern] [bonus=story:16,modern:8]
  *     [summary] [Orc ...]
  *
  * `bonus` tries Story's and Modern's armour bonus at other values (blows.ts U4_ARMOUR_BONUS); `summary` prints, for
