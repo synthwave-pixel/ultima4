@@ -58,6 +58,8 @@ export interface Battle {
   turn: number;
   /** Solo: the one member who acts (the others pass), or null. */
   solo: number | null;
+  /** The snap target kept (snap.ts): the foe struck last, or picked with LB and RB. */
+  snap: number | null;
 }
 
 /** C_7C65's fields, by its index (D_2512). */
@@ -182,6 +184,7 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null): B
     spells: { negate: 0, jinx: 0, protection: 0, quickness: 0 },
     turn: 0,
     solo: null,
+    snap: null,
   };
   g.battle = battle;
   return battle;

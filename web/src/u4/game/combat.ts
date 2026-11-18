@@ -22,6 +22,7 @@ import type { U4Game } from './game.ts';
 import { DIRS, slowGround, walkable, type Dir } from './move.ts';
 import { karmaDown, karmaUp } from './talk.ts';
 import { raised } from './death.ts';
+import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -150,6 +151,7 @@ function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): void {
   if (m.weapon === OIL && b.field[f.y * 11 + f.x] >= 0x03) b.field[f.y * 11 + f.x] = FIRE;
   const damage = memberDamage(m.str, g.data.exe.weaponValues[m.weapon], () => g.random(0, 255));
   strikeFoe(g, view, foe, i, damage);
+  if (b.foes[foe]) b.snap = foe; // kept as the snap target while it stands (snap.ts)
 }
 
 /** C_60F1: a missile or a thrown weapon from (x, y) down `d` - oil as far as the range asked; a dagger or oil spent. */
@@ -263,11 +265,17 @@ async function askDir(g: U4Game, view: CombatView): Promise<Dir | null> {
   }
 }
 
-/** A's menu in a fight: an attack each way a foe is in reach, Ready, Pass; Cast, Use, Get and Ztats not yet. */
+/**
+ * A's menu in a fight: an attack each way a foe is in reach, Ready, Solo (Ultima V's, by controller, for a party of
+ * more than one), Pass; Cast, Use, Get and Ztats not yet.
+ */
 function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
   for (const d of DIRS) if (reachFoe(g, i, d) >= 0) out.push({ label: `Attack (${NAMES[d].toLowerCase()})`, act: 'attack', d });
   out.push({ label: 'Ready weapon', act: 'ready' });
+  const solo = g.battle!.solo;
+  if (solo === i) out.push({ label: 'Cancel Solo', act: 'solo' });
+  else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
   for (const label of ['Cast', 'Use', 'Get chest', 'Ztats']) out.push({ label, act: 'none', enabled: false });
   out.push({ label: 'Pass', act: 'pass' });
   return out;
@@ -278,7 +286,24 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   const m = g.s.members[i];
   view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
   view.draw();
+  markSnap(g, i);
   const raw = await g.p.waitKey(() => view.idle());
+  // Snap attacks (Ultima V's): X strikes the target; LB and RB go round the others, no turn spent.
+  if (raw === Pad.X && g.options.autoAim) {
+    const t = snapTarget(g, i);
+    if (!t) {
+      view.say('Out of reach!');
+      return false;
+    }
+    await attackDir(g, view, i, t.d);
+    return true;
+  }
+  if (raw === Pad.LB || raw === Pad.RB) {
+    cycleSnap(g, i, raw === Pad.RB ? 1 : -1);
+    view.draw();
+    markSnap(g, i);
+    return false;
+  }
   const d = KEYS[raw];
   if (d) {
     view.say(NAMES[d]);
@@ -293,7 +318,12 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     const line = lines[at];
     if (line.act === 'attack') await attackDir(g, view, i, line.d!);
     else if (line.act === 'ready') return ready(g, view, i);
-    else view.say('Pass');
+    else if (line.act === 'solo') {
+      const b = g.battle!;
+      b.solo = b.solo === i ? null : i;
+      view.say(b.solo === null ? 'Solo over' : `${m.name} alone!`);
+      return false;
+    } else view.say('Pass');
     return true;
   }
   if (k === K.Space || k === Pad.B || k === K.Escape) {
@@ -321,8 +351,14 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   return false;
 }
 
+/** Something landed on a member: Solo is over (Ultima V's soloHurt). */
+export function struck(g: U4Game): void {
+  if (g.battle) g.battle.solo = null;
+}
+
 /** C_09D9's mark and hitChara: member `i` takes `n`, dead at 0 short (their place on the field gone). */
 export function hurtMember(g: U4Game, i: number, n: number): boolean {
+  struck(g);
   const m = g.s.members[i];
   if (m.hp >= n) {
     m.hp -= n;

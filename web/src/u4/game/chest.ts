@@ -1,0 +1,74 @@
+/**
+ * chest.ts
+ *
+ * A chest opened (U4_GET.C): CMD_Get's chest underfoot - a thing a fight left, or a town's own on its map, taken at a
+ * cost to honesty, justice and honor (C_722F) - its trap (C_7150) and its gold (C_70F1), by the owner's rules: the
+ * trap as the Apple II springs it, half the time and any of the four (acid 9 in 16, sleep and poison 3 each, the bomb
+ * 1; the PC's code reached acid and poison alone), evaded by a roll under the opener's dexterity and 25 in 100; the
+ * gold 0-99 in Classic (the Apple II's), 10-96 in Story and Modern (the PC's).
+ */
+
+import { burn } from './blows.ts';
+import type { U4Game } from './game.ts';
+import { karmaDown } from './talk.ts';
+import { partyHit } from './wanderers.ts';
+
+export type Trap = 'acid' | 'sleep' | 'poison' | 'bomb';
+
+const CHEST = 0x3c;
+const FLOOR = 0x3e;
+const HONESTY = 0;
+const JUSTICE = 3;
+const HONOR = 5;
+
+/** The Apple II's trap: the first roll's low two bits and the second's, together. */
+export function trapOf(r1: number, r2: number): Trap {
+  return (['acid', 'sleep', 'poison', 'bomb'] as const)[r1 & r2 & 3];
+}
+
+/** The chest underfoot: a thing on the map's (its slot), a town's own ('map'), or none. */
+export function chestUnder(g: U4Game): number | 'map' | null {
+  const s = g.s;
+  if (g.town && s.location !== 0 && g.town.map[s.y * 32 + s.x] === CHEST) return 'map';
+  const n = g.monsters;
+  for (let i = 31; i >= 0; i--) if (n.baseTile[i] === CHEST && n.x[i] === s.x && n.y[i] === s.y) return i;
+  return null;
+}
+
+/** C_722F, C_7150, C_70F1: the chest underfoot opened by member `opener` (-1: no one, every trap evaded). */
+export function openChest(g: U4Game, opener: number, say: (text: string) => void): void {
+  const s = g.s;
+  const rand = (): number => g.random(0, 255);
+  const which = chestUnder(g);
+  if (which === null) {
+    say('Not Here!');
+    return;
+  }
+  if (which === 'map') {
+    g.town!.map[s.y * 32 + s.x] = FLOOR;
+    karmaDown(s, HONESTY, 1, say);
+    karmaDown(s, JUSTICE, 1, say);
+    karmaDown(s, HONOR, 1, say);
+  } else {
+    const n = g.monsters;
+    [n.tile[which], n.baseTile[which]] = [0, 0];
+  }
+  const r = rand();
+  if (!(r & 0x80)) {
+    const trap = trapOf(r, rand());
+    say(`${trap.charAt(0).toUpperCase()}${trap.slice(1)} Trap!`);
+    if (opener < 0 || rand() % 100 < s.members[opener].dex + 25) say('Evaded!');
+    else if (trap === 'acid') {
+      const m = s.members[opener];
+      const n = burn(rand);
+      if (m.hp >= n) m.hp -= n;
+      else [m.hp, m.status] = [0, 'D'];
+    } else if (trap === 'sleep') s.members[opener].status = 'S';
+    else if (trap === 'poison') s.members[opener].status = 'P';
+    else partyHit(g, say);
+  }
+  const gold = g.options.rules === 'classic' ? rand() % 100 : (rand() % 80) + (rand() & 7) + 10;
+  say('The Chest Holds:');
+  say(`${gold} Gold`);
+  s.gold = Math.min(s.gold + gold, 9999);
+}

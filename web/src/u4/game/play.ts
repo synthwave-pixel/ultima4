@@ -45,6 +45,7 @@ import { partyDead, raised } from './death.ts';
 import { attackable, attackAt, takeFromMap, trollAt } from './attack.ts';
 import { startFight, type CombatView } from './combat.ts';
 import { foesTurn } from './foes.ts';
+import { chestUnder, openChest } from './chest.ts';
 import { afterStep, fire, follow, hazards, spawn, wanderersTurn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { useSpeaker } from '../../game/speech.ts';
@@ -272,10 +273,10 @@ export class U4Play implements MoveWorld {
   }
 
   /** What A offers here. */
-  private offers(): (Item & { act: () => void; talk?: Dir; attack?: Dir })[] {
+  private offers(): (Item & { act: () => void; talk?: Dir; attack?: Dir; chest?: boolean })[] {
     const s = this.p;
     const here = this.near.here;
-    const out: (Item & { act: () => void; talk?: Dir; attack?: Dir })[] = [];
+    const out: (Item & { act: () => void; talk?: Dir; attack?: Dir; chest?: boolean })[] = [];
     const onShip = s.transport >= SHIP_W && s.transport <= SHIP_S;
     const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
     if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
@@ -316,6 +317,8 @@ export class U4Play implements MoveWorld {
       }
     if (s.transport === BALLOON && !town)
       out.unshift({ label: s.flying ? 'Land balloon' : 'Klimb', act: () => (s.flying ? descend : klimb)(this.g, say) });
+    // A chest underfoot (CMD_Get): opened by whom the party picks.
+    if (!s.flying && chestUnder(this.g) !== null) out.unshift({ label: 'Get chest', act: () => {}, chest: true });
     // The cannon aboard ship: broadsides only, across the way she faces (CMD_Fire).
     if (onShip)
       for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
@@ -350,9 +353,10 @@ export class U4Play implements MoveWorld {
       const i = await choose(g, 'Commands', items, 0);
       this.refresh();
       if (i < 0) return false;
-      const { talk, attack } = items[i];
+      const { talk, attack, chest } = items[i];
       if (talk) await talkTo(g, talk);
       else if (attack) await this.attack(attack);
+      else if (chest) return this.getChest();
       else items[i].act();
       return true;
     }
@@ -360,6 +364,7 @@ export class U4Play implements MoveWorld {
       this.say('Pass');
       return true;
     }
+    if (k === 0x47) return this.getChest();
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));
@@ -406,6 +411,33 @@ export class U4Play implements MoveWorld {
       return true;
     }
     return false;
+  }
+
+  /** CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to. False if none is picked. */
+  private async getChest(): Promise<boolean> {
+    const g = this.g;
+    const s = this.p;
+    const say = (t: string): void => this.say(t);
+    if (s.flying) {
+      say('Drift Only!');
+      return true;
+    }
+    say('Get Chest!');
+    const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
+    let who = 0;
+    if (s.size > 1) {
+      const lines = s.members.slice(0, s.size).map((m, i) => ({ label: m.name, enabled: able(i) }));
+      who = await choose(g, 'Who opens?', lines, 0);
+      this.refresh();
+      if (who < 0) return false;
+    }
+    if (!able(who)) {
+      say('Disabled!');
+      return true;
+    }
+    openChest(g, who, say);
+    this.panel();
+    return true;
   }
 
   /** CMD_Attack `d`, and the fight with whoever is there. */

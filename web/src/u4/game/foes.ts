@@ -12,7 +12,7 @@
 import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
-import { foeAt, hurtMember, memberAt, nextStep, strikeFoe, type CombatView } from './combat.ts';
+import { foeAt, hurtMember, memberAt, nextStep, strikeFoe, struck, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { karmaUp } from './talk.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
@@ -134,6 +134,7 @@ function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: numbe
   }
   const m = g.s.members[hit];
   const fails = (): boolean => (g.random(0, 255) & 1) !== 0 || m.status !== 'G';
+  struck(g);
   if (kind === 0x44) {
     view.say(`${m.name} Poisoned!`);
     if (fails()) view.say('Failed.');
@@ -190,7 +191,11 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
     if (kind && (kind !== 0x4e || b.spells.negate <= 0)) return missile(g, view, i, kind, dx, dy);
   }
   if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && b.spells.negate <= 0) {
-    for (let j = g.s.size - 1; j >= 0; j--) if (b.party[j] && g.s.members[j].status === 'G' && rand() & 1) g.s.members[j].status = 'S';
+    for (let j = g.s.size - 1; j >= 0; j--)
+      if (b.party[j] && g.s.members[j].status === 'G' && rand() & 1) {
+        g.s.members[j].status = 'S';
+        struck(g);
+      }
     view.panel();
     return;
   }
