@@ -313,7 +313,9 @@ export function readShops(exe: Uint8Array): ShopTables {
     },
     armour: {
       names: texts(exe, 0x4928, 5),
-      keepers: texts(exe, 0x4972, 6),
+      // The Apple II's armourers by shop (the owner's): Jean at Windsor, Valiant, Pierre, Limpy, Big John at the Den - the
+      // PC's six names (Winston, Valiant, Jean, Pierre, Limpy, Big John) without Winston, and its unsaid Big John said.
+      keepers: ((k) => [k[2], k[1], k[3], k[4], k[5]])(texts(exe, 0x4972, 6)),
       byPlace: bytes(exe, 0x4bec, 16),
       wares: chunks(bytes(exe, 0x4bc4, 24), 4),
       prices: words(exe, 0x4bdc, 8),

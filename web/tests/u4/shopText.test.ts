@@ -83,7 +83,8 @@ describe("the shops' text and tables (AVATAR.EXE)", () => {
     expect(t.weapons.keepers).toEqual(['Winston', 'Willard', 'Peter', 'Jumar', 'Hook', 'Wendy']);
     expect(t.weapons.lines.bye).toBe(' says: Fare thee well!\n');
     expect(t.weapons.describe[13]).toMatch(/^This magic wand casts mighty blue bolts/);
-    expect(t.armour.keepers).toEqual(['Winston', 'Valiant', 'Jean', 'Pierre', 'Limpy', 'Big John']);
+    // The Apple II's armourers, by shop (the owner's): the PC's names, its Winston left out and its Big John given the Den.
+    expect(t.armour.keepers).toEqual(['Jean', 'Valiant', 'Pierre', 'Limpy', 'Big John']);
     expect(t.armour.lines.bye).toBe(' says: Good Bye.\n');
     expect(t.armour.lines.howMany).toBe('How many would you like?');
     expect(t.inn.rooms).toHaveLength(7);

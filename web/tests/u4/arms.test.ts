@@ -100,8 +100,8 @@ describe('the armourer (SHP_armor)', () => {
     g.s.gold = 10;
     steps(g, p, ['Buy', 'Leather 200gp']);
     await talkTo(g, dir, fakeView());
-    expect(said(p)).toMatch(/Welcome to Windsor Armour Winston says: Welcome friend! Want to Buy or Sell\?/);
-    expect(said(p)).toMatch(/What you try'n to pull\? You can't pay! Winston says: Good Bye\./);
+    expect(said(p)).toMatch(/Welcome to Windsor Armour Jean says: Welcome friend! Want to Buy or Sell\?/);
+    expect(said(p)).toMatch(/What you try'n to pull\? You can't pay! Jean says: Good Bye\./);
     expect(said(p)).not.toMatch(/Anything else/);
   });
 
@@ -111,7 +111,7 @@ describe('the armourer (SHP_armor)', () => {
     steps(g, p, ['Buy', 'Leather 200gp', Pad.A, 'No']);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/Leather Armour is both supple and strong/);
-    expect(said(p)).toMatch(/Winston says: Good choice!/);
+    expect(said(p)).toMatch(/Jean says: Good choice!/);
     expect([g.s.gold, g.s.armours[LEATHER]]).toEqual([300, 1]);
     const back = atShop(data, BRITAIN, 'armour');
     back.g.s.gold = 0;

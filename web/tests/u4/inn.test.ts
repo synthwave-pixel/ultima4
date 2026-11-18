@@ -87,8 +87,9 @@ describe('the inn (SHP_inn)', () => {
     }
   });
 
-  it('rests the party: sleepers woken, 100-198 hit points, magic full, poison kept (the Apple II’s)', async () => {
+  it('rests the party: sleepers woken, 100-198 hit points, magic full, poison kept in Classic (the Apple II’s)', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'inn');
+    g.options.rules = 'classic';
     const s = g.s;
     s.size = 4;
     s.gold = 100;
@@ -105,6 +106,20 @@ describe('the inn (SHP_inn)', () => {
       ['P', 158, manaCap(0, 20)],
       ['D', 10, 0],
     ]);
+  });
+
+  it('cures the poisoned overnight in Story and Modern (the owner’s, as the PC)', async () => {
+    for (const rules of ['story', 'modern'] as const) {
+      const { g, p, dir } = atShop(data, BRITAIN, 'inn');
+      g.options.rules = rules;
+      g.s.size = 1;
+      g.s.gold = 100;
+      g.random = rolls(24, [0xff, 0xff, 0xff]);
+      [g.s.members[0].status, g.s.members[0].hp, g.s.members[0].maxHp] = ['P', 10, 800];
+      steps(g, p, ['Yes', 'Yes']);
+      await talkTo(g, dir, fakeView());
+      expect([rules, g.s.members[0].status]).toEqual([rules, 'G']);
+    }
   });
 
   it('ambushes one night in eight: rogues on INN.CON, the whole party, no chest after', async () => {

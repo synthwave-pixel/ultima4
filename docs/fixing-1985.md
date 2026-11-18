@@ -175,10 +175,10 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
   Readied arms are not in the party's stock, in either version, so are never sold.
 - **The armourer's "You can't pay!" (design: the Apple II's).** The Apple ends the visit (SHP1.s:183-188, "Good Bye");
   the PC asked "Anything else?". The weaponsmith asks "Anything else?" in both.
-- **The armourers' names (kept as the PC).** The PC names Britain's Winston, Jhelom's Valiant, Trinsic's Jean, Paws'
-  Pierre and Buccaneer's Den's Limpy, and never says its sixth, Big John; the Apple has Jean, Valiant, Pierre, Limpy
-  and Big John. No townsman names any of them. The port reads the PC's names in the PC's order (the owner's call to
-  change).
+- **The armourers' names (the Apple II's, the owner's).** The PC names Britain's Winston, Jhelom's Valiant, Trinsic's
+  Jean, Paws' Pierre and Buccaneer's Den's Limpy, and never says its sixth, Big John; the Apple has Jean, Valiant,
+  Pierre, Limpy and Big John (SHP1.s's strings 7-11). No townsman names any of them. The port gives each shop the
+  Apple's armourer, reading the names from the PC's file (all six are there).
 - **The grocer: "You can only afford N packs" (design, moot).** The Apple sells the packs the gold pays for; the PC
   sells none and asks again. The dial stops at what the gold pays for, so it never arises.
 - **The pub's rumours (design: the Apple II's).** Each pub knows one topic (D_5F34: Britain the black stone, Jhelom the
@@ -214,7 +214,7 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
   sleep and woke them Good - curing poison - and gave one point of magic (MP_recover, the turn's regeneration: a bug).
   The Apple wakes those already asleep and leaves the poisoned poisoned (SHP6.s:183-190), and fills each member's
   magic (SHP6.s:544-593). The Apple woke its sleepers with an invalid status 'A' (the remaster's fix: Good). The port:
-  sleepers woken Good, poison kept, magic full (move.ts manaCap; the Apple's druid of odd intelligence a point over,
+  sleepers woken Good, poison kept in Classic and cured in Story and Modern (the owner's: the PC's cure as an easing), magic full (move.ts manaCap; the Apple's druid of odd intelligence a point over,
   not taken), 100-198 hit points to each member alive (both: rand(50) x 2 + 100). The party is left in the room.
 - **The inn's ambush (the owner's, plan 4; a PC bug fixed).** One night in eight with the Avatar alive, in both:
   rogues (0xC8) on INN.CON. The Apple sends the Avatar out alone ("while out for a stroll"); the owner chose the PC's

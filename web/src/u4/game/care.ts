@@ -150,7 +150,7 @@ async function night(g: U4Game, view: ShopView | null, shop: number, x: number, 
   [s.x, s.y] = [x, y];
   for (const m of s.members.slice(0, s.size)) {
     if (m.status === 'D') continue;
-    if (m.status === 'S') m.status = 'G';
+    if (m.status === 'S' || (m.status === 'P' && g.options.rules !== 'classic')) m.status = 'G'; // Story and Modern cure, as the PC
     m.hp = Math.min(m.maxHp, m.hp + g.random(0, 49) * 2 + 100);
     m.mp = manaCap(m.cls, m.int);
   }
