@@ -126,9 +126,11 @@ describe('Cast in a fight', () => {
 
   it('refuses Resurrect and View in a fight, and says Combat Only! outside one', async () => {
     const f = magicField([[9, 9]]);
+    f.g.options.rules = 'classic'; // in Story and Modern the same words, nothing spent
     for (const sp of [SP.Resurrect, SP.View]) await castSpell(f.g, f.mview, 0, sp);
     expect(f.said).toEqual(['Resurrect!', 'Failed!', 'View!', 'Failed!']);
     const { g, view, said } = party(1, 60);
+    g.options.rules = 'classic';
     g.s.mixtures[SP.Fireball] = 1;
     await castSpell(g, view, 0, SP.Fireball);
     expect(said).toEqual(['Fireball!', 'Combat Only!', 'Failed!']);

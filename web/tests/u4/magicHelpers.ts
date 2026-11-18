@@ -30,10 +30,8 @@ export function memoryStore(): void {
   useSaves(ultima4Saves);
 }
 
-/** Spell numbers by name (AVATAR.EXE's, but for its "Dispell": Dispel). */
-export const SP = Object.fromEntries(
-  data.exe.spellNames.map((n, i) => [n.replace(/[^A-Za-z]/g, '').replace('Dispell', 'Dispel'), i]),
-) as Record<string, number>;
+/** Spell numbers by name (AVATAR.EXE's). */
+export const SP = Object.fromEntries(data.exe.spellNames.map((n, i) => [n.replace(/[^A-Za-z]/g, ''), i])) as Record<string, number>;
 
 /**
  * A party of `size` in Britannia by Britain (grass), all Good with 100 hit points; the first a mage of intelligence 30

@@ -29,8 +29,9 @@ describe('Britannia’s spells', () => {
     expect([leapt, g.s.members[0].mp, g.s.mixtures[SP.Blink]]).toEqual([1, 35, 0]);
   });
 
-  it('will not blink aboard ship, nor near the Abyss, its cost paid', async () => {
+  it('will not blink aboard ship, nor near the Abyss, its cost paid (Classic)', async () => {
     const ship = party();
+    ship.g.options.rules = 'classic';
     ship.g.s.mixtures[SP.Blink] = 1;
     ship.g.s.transport = 0x10;
     await castSpell(ship.g, ship.view, 0, SP.Blink);
@@ -103,8 +104,9 @@ describe('Britannia’s spells', () => {
     expect(g.world[at]).toBe(data.world[at]);
   });
 
-  it('says Outdoors Only! in a town, Dungeon Only! outside a dungeon', async () => {
+  it('says Outdoors Only! in a town, Dungeon Only! outside a dungeon - both paid in Classic', async () => {
     const { g, view, said } = party(1, 60);
+    g.options.rules = 'classic';
     [g.s.x, g.s.y] = data.exe.places[5];
     enter(g, () => {});
     g.s.mixtures[SP.Winds] = 1;
@@ -123,5 +125,20 @@ describe('Britannia’s spells', () => {
       'Failed!',
     ]);
     expect(g.s.members[0].mp).toBe(60 - 10 - 15 - 5); // the Apple's: paid where it will not work
+  });
+
+  it('refuses a spell for its place before anything is spent in Story and Modern, no turn gone', async () => {
+    for (const rules of ['story', 'modern'] as const) {
+      const { g, view, said } = party(1, 60);
+      g.options.rules = rules;
+      [g.s.x, g.s.y] = data.exe.places[5];
+      enter(g, () => {});
+      g.s.mixtures[SP.Winds] = 1;
+      g.s.mixtures[SP.Light] = 1;
+      const how = [await castSpell(g, view, 0, SP.Winds), await castSpell(g, view, 0, SP.Light)];
+      expect([rules, how]).toEqual([rules, ['backed', 'backed']]);
+      expect(said).toEqual(['Winds!', 'Outdoors Only!', 'Light!', 'Dungeon Only!']);
+      expect([g.s.members[0].mp, g.s.mixtures[SP.Winds], g.s.mixtures[SP.Light]]).toEqual([60, 1, 1]);
+    }
   });
 });

@@ -155,7 +155,8 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     placeNames: strings(exe, 0x1101e, 32),
     places: pairs(exe, 0xfb01, 0xfb21, 32),
     moongates: pairs(exe, 0xfad1, 0xfad9, 8),
-    spellNames: strings(exe, 0x10f6c, 26),
+    // The files' "Dispell" (both 1985 versions) shown as "Dispel" (the owner's).
+    spellNames: strings(exe, 0x10f6c, 26).map((n) => n.replace(/^Dispell$/, 'Dispel')),
     spellMp: bytes(exe, 0x1133f, 26),
     reagentNames: strings(exe, 0x10f1b, 8),
     classNames: strings(exe, 0x10eaa, 8),

@@ -406,7 +406,8 @@ const HANDLERS: Handler[] = [
 
 /**
  * CMD_Cast from the spell on, member `caster` casting `spell`: its name said; "None left!" with none mixed; the
- * mixture spent and "M.P. too low!" with too little magic; refused where it will not work, both paid; its question;
+ * mixture spent and "M.P. too low!" with too little magic; refused where it will not work, both paid in Classic (in
+ * Story and Modern nothing spent, 'backed'); its question;
  * both paid (C_63B4), "Failed!" under Negate; its effect. 'backed' where a question was backed out of: nothing spent.
  */
 export async function castSpell(g: U4Game, view: MagicView, caster: number, spell: number): Promise<'cast' | 'backed'> {
@@ -434,6 +435,12 @@ export async function castSpell(g: U4Game, view: MagicView, caster: number, spel
     return 'cast';
   }
   const refused = h.refuse?.(g) ?? null;
+  // Story and Modern refuse a spell for its place before anything is spent, the turn too (the owner's).
+  if (refused && g.options.rules !== 'classic') {
+    if (refused !== 'failed') view.say(l[refused]);
+    else failed(g, view);
+    return 'backed';
+  }
   if (refused) {
     pay();
     if (refused !== 'failed') view.say(l[refused]);

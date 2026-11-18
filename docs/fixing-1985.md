@@ -239,8 +239,8 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
 Mixing and casting were ported from the PC's U4_MIX.C and U4_SPELL.C and checked against the Apple II (`ULT4.s`
 cmd_cast to spell_z_down, and `towne/MIX.s`, on u4remasteredA2's `documented` branch) and the remaster's `fixed` list,
 whose only magic items are the Apple's own (a stack overflow on Z-down at a dungeon's foot; View's drawing of Wrong's
-fifth level: dungeons, plan 7). The rule is the spec's: the Apple's design where the two differ, a bug fixed. No row has
-a Story or Modern difference. Each holds a test in `web/tests/u4/` (magicText, aura, mix, magic, spells, fightMagic).
+fifth level: dungeons, plan 7). The rule is the spec's: the Apple's design where the two differ, a bug fixed. One row
+has a Story and Modern difference: a spell refused for its place. Each holds a test in `web/tests/u4/` (magicText, aura, mix, magic, spells, fightMagic).
 
 - **The same in both (checked).** The recipes (D_277E and the Apple's `mixture_table`, byte for byte; read from the
   player's AVATAR.EXE), the costs (D_208C; the Apple's in BCD), a mixture's 99, the casters' magic by class and its
@@ -248,13 +248,15 @@ a Story or Modern difference. Each holds a test in `web/tests/u4/` (magicText, a
   damage (Magic Missile `rand % 64 | 16`, Fireball `% 128 | 24`, Iceball `% 224 | 32`, Kill 232), Blink's reach (the
   window's edge, back to ground the party may stand on; not by the Abyss), Gate's eight moongates (the Apple's
   `moongate_x`, `moongate_y` are AVATAR.EXE's), Winds' "From Dir:", Undead and Sleep sparing the undead, Sleep the
-  Balron, the zorn's two rounds of Negate. Both name the spell "Dispell" (the PC's D_1E98, the Apple's SUBS.s): kept.
+  Balron, the zorn's two rounds of Negate. Both name the spell "Dispell" (the PC's D_1E98, the Apple's SUBS.s): shown
+  as "Dispel" (the owner's).
   Ultima IV's spells have no words of power; the name is all either says.
 - **When a spell is paid for (design: the Apple II's).** The Apple takes the mixture and the magic at the spell's letter
   (`cmd_cast` @dec_mp), so a spell that will not work where it is cast - "Outdoors Only!", "Combat Only!", "Dungeon
   Only!", Blink or Gate aboard ship, Resurrect in a fight - costs both; the PC spent the mixture there but the magic only
-  once the spell went (C_63B4). The Apple's (magic.ts castSpell). Both spend the mixture on "M.P. too low!".
-- **A question backed out of (the port's; a question for the owner).** Escape at a spell's own question - who, which
+  once the spell went (C_63B4). The Apple's in Classic (magic.ts castSpell); in Story and Modern a spell refused for its
+  place is refused before anything is spent, the turn too (the owner's). Both spend the mixture on "M.P. too low!".
+- **A question backed out of (the port's, the owner's).** Escape at a spell's own question - who, which
   way, which phase, which field - lost the mixture in both 1985 versions (and the magic on the Apple). The port's menus
   are left by B, and B at any of them leaves the cast with nothing spent, no turn either (magic.test "spends nothing").
   The spell list itself greys a spell none is mixed of, or that the caster's magic is short for, the bar free to rest

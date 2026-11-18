@@ -13,6 +13,7 @@ describe("AVATAR.EXE's tables", () => {
       'Humility',
     ]);
     expect(t.spellNames.slice(0, 3)).toEqual(['Awaken', 'Blink', 'Cure']);
+    expect(t.spellNames[3]).toBe('Dispel'); // the files' "Dispell" shown as "Dispel" (the owner's)
     expect(t.reagentNames[0]).toBe('Sulfur Ash');
     expect(t.classNames).toEqual(['Mage', 'Bard', 'Fighter', 'Druid', 'Tinker', 'Paladin', 'Ranger', 'Shepherd']);
     expect(t.weaponNames[0]).toBe('Hands');
