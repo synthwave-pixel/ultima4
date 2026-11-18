@@ -29,3 +29,26 @@ players have known it is brought to the owner first, and becomes a Thine Adventu
 - **The humility question agrees.** Both weigh it only where the record says, a boast -5 and modesty +10 once in a
   while (the PC by sixteen moves, the Apple by the tens digit of its decimal move count: kept as the PC).
 - **Bye.** The PC says "Bye."; the Apple "<pronoun> says: Bye." Kept as the PC.
+
+## Lord British (plan 3)
+
+- **His help's fourth rule: the PC ANDs the karmas' bits (PC bug, fixed).** C_E21E (U4_LB.C) sends the party to the
+  Seer Hawkwind when no virtue is yet elevated - written `_hones & _compa & ... & _humil`, a bitwise AND, which two
+  karmas sharing no bit end (32 and 64: none elevated, yet the rule fails and he speaks of the stones). The Apple II
+  (`lb_help`, u4remastered's lord_british_help.s) tests each virtue for 0, as the PC means. The port asks the Apple's
+  question. Its sixth rule (any not elevated) ORs them, which is right either way. Every mode.
+- **The Abyss's answer stops short on the PC (PC bug, fixed).** In AVATAR.EXE (GOG's and Steam's alike) the answer
+  to "abyss" (D_6DF2) has seven stray bytes and a NUL after "...remaining in Britannia!", so the PC prints a little
+  garbage there and stops; the rest - "It is said that in the deepest recesses of the Abyss is the Chamber of the
+  Codex! ... such as an Avatar!!!" - lies unread behind the NUL. The Apple II says all of it. The port reads on past
+  the stray bytes (avatarExe.ts). Every mode.
+- **Levels stop at 8.** C_E4C3 raises a level for each doubling of 100 in a member's experience; experience is held
+  under 10000, so 8 is the top, as the manual says. The port caps it at 8 as well, so a save edited past 9999 is not
+  levelled to 10 (1000 hit points). No play difference.
+- **Levelling raises the dead.** C_E4C3 makes a member Good as it levels them, dead or not - on the PC and the Apple
+  II (both set the status to G). Kept: the 1985 game's, in both.
+- **His help's first rule.** The Apple II's move count is decimal (BCD) and its first rule reads only part of it,
+  so its early advice comes back every 10,000 moves (the remaster's `fixed` list); the PC's count is a 32-bit number
+  and the rule `moves < 1000` holds once. Kept as the PC.
+- **Moonglow's island.** The Apple II's Lord British puts Moonglow on the wrong island (the remaster's `fixed` list);
+  the PC's text, which the port reads, has it on Verity Isle. Nothing to do.

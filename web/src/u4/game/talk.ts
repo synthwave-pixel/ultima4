@@ -21,6 +21,7 @@ import { key } from '../../game/words.ts';
 import type { TalkRecord, Topic } from '../data/talk.ts';
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
+import { lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 
 /** The message log (play.ts's window 2). */
@@ -59,7 +60,7 @@ function toLog(g: U4Game): void {
 }
 
 /** Printed to the log. */
-function log(g: U4Game, text: string): void {
+export function log(g: U4Game, text: string): void {
   toLog(g);
   g.print(`${text}\n`);
 }
@@ -68,7 +69,7 @@ function log(g: U4Game, text: string): void {
  * The townsman's words: in the speech box with Dialog on Play (paged as it fills), else the log - each word wrapped to
  * the window, and learnt from.
  */
-async function says(g: U4Game, text: string): Promise<void> {
+export async function says(g: U4Game, text: string): Promise<void> {
   if (speech.speechOn(g)) speech.speak(g);
   else toLog(g);
   const t = g.text;
@@ -107,7 +108,7 @@ async function question(g: U4Game, r: TalkRecord): Promise<void> {
 }
 
 /** Yes or No: a menu, or typed (Y, N) in Keyboard input; null for none (B, or nothing typed). */
-async function yesNo(g: U4Game): Promise<boolean | null> {
+export async function yesNo(g: U4Game): Promise<boolean | null> {
   await speech.listen(g);
   if (g.options.input !== 'controller') {
     for (;;) {
@@ -122,7 +123,7 @@ async function yesNo(g: U4Game): Promise<boolean | null> {
 }
 
 /** A line typed, up to `max` letters (u4_gets): Enter ends it; Backspace rubs out; B or Escape is nothing. */
-async function readLine(g: U4Game, prompt: string, max: number): Promise<string> {
+export async function readLine(g: U4Game, prompt: string, max: number): Promise<string> {
   toLog(g);
   g.print(prompt);
   let s = '';
@@ -146,7 +147,7 @@ async function readLine(g: U4Game, prompt: string, max: number): Promise<string>
 }
 
 /** strnicmp(topic, typed, 4) == 0: the first four letters, a shorter topic the whole of it (C_A4B4). */
-function matches(topic: string, typed: string): boolean {
+export function matches(topic: string, typed: string): boolean {
   const [a, b] = [`${topic.toLowerCase()}\0`.slice(0, 4), `${typed.toLowerCase()}\0`.slice(0, 4)];
   for (let i = 0; i < 4; i++) {
     if (a[i] !== b[i]) return false;
@@ -321,7 +322,9 @@ export async function talkTo(g: U4Game, dir: Dir): Promise<void> {
   if (!record) return nobody();
   g.talkingTo = slot;
   try {
-    await conversation(g, slot, record);
+    // His throne's figure (0x5E): Lord British, his own audience (lordBritish.ts, C_E59B).
+    if (n.baseTile[slot] === 0x5e) await lordBritish(g);
+    else await conversation(g, slot, record);
   } finally {
     await speech.end(g, true);
     g.talkingTo = -1;

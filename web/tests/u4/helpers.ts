@@ -8,6 +8,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GameFiles } from '../../src/data/files.ts';
+import { K, Pad } from '../../src/game/io.ts';
+import type { GameCore } from '../../src/game/gameCore.ts';
+import type { FakePlatform } from '../helpers.ts';
 
 export const U4_GAMEDATA = fileURLToPath(new URL('../../../gamedata/ultima4', import.meta.url));
 const STEAM = fileURLToPath(new URL('../../../gamedata/steam-ultima4', import.meta.url));
@@ -35,3 +38,28 @@ export const steamFiles = once(() => folder(STEAM));
 
 /** The Upgrade's files, each named UPGRADE/<NAME>, as the installer keeps them. */
 export const upgradeFiles = once(() => folder(UPGRADE, (f) => `UPGRADE/${f}`));
+
+/** Each step a menu line chosen by its label (the bar moved down to it from the top), or a key as it is. */
+export function steps(g: GameCore, p: FakePlatform, script: (string | number)[]): void {
+  let downs = 0;
+  let i = 0;
+  p.next = () => {
+    if (downs > 0) {
+      downs--;
+      return K.Down;
+    }
+    const s = script[i];
+    if (typeof s === 'number') {
+      i++;
+      return s;
+    }
+    if (s === undefined) return undefined;
+    const at = (g.menuShown?.labels ?? []).indexOf(s);
+    if (at < 0) throw new Error(`no line ${s} in ${JSON.stringify(g.menuShown?.labels)}`);
+    i++;
+    if (at === 0) return Pad.A;
+    downs = at - 1;
+    script.splice(i, 0, Pad.A);
+    return K.Down;
+  };
+}

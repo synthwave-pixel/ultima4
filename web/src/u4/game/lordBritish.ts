@@ -1,0 +1,179 @@
+/**
+ * lordBritish.ts
+ *
+ * Lord British on his throne (U4_LB.C): C_E59B meets the Avatar - the first time with the long welcome, after that
+ * raising a dead Avatar, welcoming the party and levelling whoever has earned it (C_E4C3) - then answers what he is
+ * asked: help (C_E21E, by the first of its rules that holds), health (C_E442: the party healed if it is not well),
+ * and the topics of his list (D_6FF0), each answered from AVATAR.EXE (D_7028), till the party takes its leave.
+ *
+ * As the townsfolk's talk (talk.ts, the owner's choice, plan 3): his menu is Help, Health, the topics of his list the
+ * party has learnt (name, look and job always, as every townsman's), and Take leave; a keyboard player in Keyboard
+ * input types, as 1985 did. His pauses (C_E1FC) are the speech box's pages.
+ */
+
+import { choose, type Item } from '../../game/menu.ts';
+import * as speech from '../../game/speech.ts';
+import type { Party } from '../state/party.ts';
+import type { U4Game } from './game.ts';
+import { log, matches, readLine, says, yesNo } from './talk.ts';
+
+/** mItems' bits (U4.H): the bell, book and candle; the key's three parts. */
+const BELL = 4;
+const BOOK = 3;
+const CANDLE = 2;
+const KEY_C = 5;
+const KEY_L = 6;
+const KEY_T = 7;
+/** The highest level (C_E4C3 reaches it at 6400 experience; a save's 16 bits would carry it past). */
+const TOP_LEVEL = 8;
+/** His list's first three: bye, help, health (C_E59B's 0, 1, 2); from 3 on, D_7028 answers. */
+const BYE = 0;
+const HELP = 1;
+const HEALTH = 2;
+const ANSWERED = 3;
+
+/** What he prints, the PC's control bytes (\x12, \b: the cursor's dance round a Y/N) left out. */
+const plain = (text: string): string => [...text].filter((c) => c === '\n' || c >= ' ').join('');
+
+/** C_E4C3: the level `xp` earns - 1, and 1 more for each doubling of 100 it holds (100, 200, 400 ...), 8 at most. */
+export function levelFor(xp: number): number {
+  let level = 1;
+  for (let at = 100; at <= xp && level < TOP_LEVEL; at <<= 1) level++;
+  return level;
+}
+
+/**
+ * C_E4C3: each member whose hit points are short of their level's (100 a level) raised to it, healed and Good, and
+ * their strength, dexterity and intelligence up 1-8 each (C_E498: U4_RND1(7)+1), 50 at most; what is said of each.
+ */
+export function levelUp(p: Party, rand: () => number): string[] {
+  const said: string[] = [];
+  for (let i = 0; i < p.size; i++) {
+    const m = p.members[i];
+    const level = levelFor(m.xp);
+    if (m.maxHp >= level * 100) continue;
+    m.maxHp = m.hp = level * 100;
+    m.status = 'G';
+    for (const stat of ['str', 'dex', 'int'] as const) m[stat] = Math.min(50, m[stat] + (rand() & 7) + 1);
+    said.push(`${m.name}\nThou art now Level ${level}`);
+  }
+  return said;
+}
+
+/**
+ * C_E21E's rules, the first that holds: 0 a party of fewer than 1000 moves; 1 the Avatar alone; 2 no runes; 3 no
+ * virtue elevated; 4 no stones; 5 not elevated in all; 6 no bell, book and candle; 7 no key of three parts; 8 ready.
+ * Rule 3 is the Apple II's (none at 0): the PC ANDs the karmas' bits, which two karmas sharing none (32 and 64) end.
+ */
+export function helpFor(p: Party): number {
+  const has = (...bits: number[]): boolean => bits.every((b) => (p.items >> b) & 1);
+  if (p.moves < 1000) return 0;
+  if (p.size === 1) return 1;
+  if (p.runes === 0) return 2;
+  if (p.karma.every((k) => k !== 0)) return 3;
+  if (p.stones === 0) return 4;
+  if (p.karma.some((k) => k !== 0)) return 5;
+  if (!has(BELL, BOOK, CANDLE)) return 6;
+  if (!has(KEY_C, KEY_L, KEY_T)) return 7;
+  return 8;
+}
+
+/** C_E408: every member not dead healed and Good. */
+function heal(p: Party): void {
+  for (let i = 0; i < p.size; i++) {
+    const m = p.members[i];
+    if (m.status === 'D') continue;
+    m.status = 'G';
+    m.hp = m.maxHp;
+  }
+}
+
+/** C_E1FC: his pause, a page of the speech box (the log runs on). */
+async function pause(g: U4Game): Promise<void> {
+  await speech.pause(g);
+}
+
+/** C_E21E: his help, a part at a time. */
+async function help(g: U4Game): Promise<void> {
+  const t = g.data.exe;
+  const parts = t.lbHelp[helpFor(g.s)];
+  for (let i = 0; i < parts.length; i++) {
+    await says(g, i === 0 ? t.lbSays.heSays + parts[i] : parts[i]);
+    if (i < parts.length - 1) await pause(g);
+  }
+}
+
+/** C_E442: "Art thou well?" - healed if not. */
+async function health(g: U4Game): Promise<void> {
+  const t = g.data.exe.lbSays;
+  await says(g, plain(t.health));
+  const well = await yesNo(g);
+  if (well === null) return;
+  log(g, `You say: ${well ? 'Yes' : 'No'}`);
+  if (well) await says(g, t.good);
+  else {
+    await says(g, t.heal);
+    heal(g.s);
+  }
+}
+
+/** What the party asks: an index of his list (0 bye), or -1 for what he cannot help with (C_E37E). */
+async function asked(g: U4Game): Promise<number> {
+  await speech.listen(g);
+  const topics = g.data.exe.lbTopics;
+  if (g.options.input !== 'controller') {
+    const typed = await readLine(g, '', 14);
+    if (!typed) return BYE;
+    return topics.findIndex((t) => matches(t, typed));
+  }
+  const heard = (n: number): boolean => g.words.wasHeard(g.s.location, g.talkingTo, `lb.${n}`);
+  const named = (i: number): string => topics[i].charAt(0).toUpperCase() + topics[i].slice(1);
+  const lines: (Item & { asks: number })[] = [
+    { label: 'Help', asks: HELP },
+    { label: 'Health', asks: HEALTH },
+  ];
+  for (let i = ANSWERED; i < topics.length; i++)
+    if (i < ANSWERED + 3 || g.words.forStub(topics[i]) !== null) lines.push({ label: named(i), asks: i, dim: heard(i) });
+  lines.push({ label: 'Take leave', asks: BYE });
+  const i = await choose(g, 'Thou asketh', lines, 0, false, speech.talkMenu(g));
+  log(g, i < 0 ? 'Bye' : lines[i].label);
+  return i < 0 ? BYE : lines[i].asks;
+}
+
+/** C_E59B: the audience with Lord British. */
+export async function lordBritish(g: U4Game): Promise<void> {
+  const s = g.s;
+  const t = g.data.exe.lbSays;
+  const avatar = s.members[0];
+  speech.begin(g);
+  if (s.metLordBritish === 0) {
+    s.metLordBritish = 1;
+    await says(g, `${t.rises}${avatar.name},${t.come}`);
+    await pause(g);
+    await says(g, t.sits);
+    await says(g, t.howHelp);
+  } else {
+    if (avatar.status === 'D') {
+      avatar.status = 'G';
+      await says(g, `${avatar.name}${t.liveAgain}`);
+      heal(s);
+    }
+    const others = s.size >= 3 ? t.worthy : s.size === 2 ? `${t.theeAlso}${s.members[1].name}!` : '';
+    await says(g, `${t.welcome}${avatar.name}${others}`);
+    for (const line of levelUp(s, () => g.random(0, 255))) await says(g, line);
+    await says(g, t.ask);
+  }
+  for (;;) {
+    const n = await asked(g);
+    if (n === BYE) break;
+    if (n === HELP) await help(g);
+    else if (n === HEALTH) await health(g);
+    else if (n < 0) await says(g, t.cannot);
+    else {
+      g.words.markHeard(s.location, g.talkingTo, `lb.${n}`);
+      await says(g, g.data.exe.lbAnswers[n - ANSWERED]);
+    }
+    await says(g, t.whatElse);
+  }
+  await says(g, `${t.farewell}${s.size > 1 ? 's' : ''}!`);
+}

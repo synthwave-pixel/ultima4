@@ -11,7 +11,7 @@ import { talkTo } from '../../src/u4/game/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
-import { u4Files } from './helpers.ts';
+import { steps, u4Files } from './helpers.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => {
@@ -47,31 +47,6 @@ function beside(n: number, setUp: (g: U4Game) => void = () => {}): { g: U4Game; 
   [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
   g.random = () => 0xfe;
   return { g, p, slot };
-}
-
-/** Each step a menu line chosen by its label (the bar moved down to it from the top), or a key as it is. */
-function steps(g: U4Game, p: FakePlatform, script: (string | number)[]): void {
-  let downs = 0;
-  let i = 0;
-  p.next = () => {
-    if (downs > 0) {
-      downs--;
-      return K.Down;
-    }
-    const s = script[i];
-    if (typeof s === 'number') {
-      i++;
-      return s;
-    }
-    if (s === undefined) return undefined;
-    const at = (g.menuShown?.labels ?? []).indexOf(s);
-    if (at < 0) throw new Error(`no line ${s} in ${JSON.stringify(g.menuShown?.labels)}`);
-    i++;
-    if (at === 0) return Pad.A;
-    downs = at - 1;
-    script.splice(i, 0, Pad.A);
-    return K.Down;
-  };
 }
 
 describe('JOIN (TLK_join)', () => {

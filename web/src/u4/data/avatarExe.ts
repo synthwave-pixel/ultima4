@@ -31,6 +31,83 @@ export interface AvatarTables {
   monsterHp: number[];
   /** D_1E98: the game's names by its own index, 1-159 (0 is empty): creatures, weapons, townsfolk, places... */
   names: string[];
+  /** D_6FF0: what Lord British answers to (U4_LB.C), in his order: bye, help, health, name ... virtue. */
+  lbTopics: string[];
+  /** D_7028: his answers to the topics from name on (lbTopics[3...]), with the 1985 line breaks. */
+  lbAnswers: string[];
+  /** C_E21E: his help, by the rule that names it (lordBritish.ts helpFor), each a part he pauses after. */
+  lbHelp: string[][];
+  /** The rest of what he says (C_E59B, C_E442, C_E4C3). */
+  lbSays: LbSays;
+}
+
+/** Lord British's own lines (U4_LB.C), named for what they say. */
+export interface LbSays {
+  heSays: string;
+  health: string;
+  good: string;
+  heal: string;
+  level: string;
+  ask: string;
+  rises: string;
+  come: string;
+  sits: string;
+  howHelp: string;
+  liveAgain: string;
+  welcome: string;
+  worthy: string;
+  theeAlso: string;
+  cannot: string;
+  whatElse: string;
+  farewell: string;
+}
+
+/** The data segment: AVATAR.EXE's text addresses (D_7058...) sit at this file offset more. */
+const DS = 0xf272;
+/** His tables' pointers are one byte on from the decompile's addresses (D_639A "bye" is at DS + 0x639B). */
+const DS_POINTERS = DS + 1;
+/** C_E21E's parts, by rule, as indices of the strings from D_7058 ("He says: " is the first). */
+const HELP_PARTS = [[1, 2, 3], [4, 5], [6, 7, 8, 9], [10, 11, 12], [13, 14], [15], [16], [17, 18], [19, 20, 21]];
+/** The rest of the strings from D_7058, in the order they lie (the "!\n"s at 35 and 39 are the code's own). */
+const SAYS: (keyof LbSays | null)[] = [
+  'heSays',
+  ...Array<null>(21).fill(null),
+  'health',
+  'good',
+  'heal',
+  'level',
+  'ask',
+  'rises',
+  'come',
+  'sits',
+  'howHelp',
+  'liveAgain',
+  'welcome',
+  'worthy',
+  'theeAlso',
+  null,
+  'cannot',
+  'whatElse',
+  'farewell',
+  null,
+];
+
+/**
+ * D_7028's answers, each read from its pointer to the next. The abyss's (19) is broken in the PC's AVATAR.EXE: seven
+ * stray bytes and a NUL after "Britannia!", so the 1985 PC game stops there; the Apple II says it all (fixing-1985.md).
+ * The printable runs of each are kept, a line apart.
+ */
+function answers(exe: Uint8Array): string[] {
+  const at = Array.from({ length: 24 }, (_, i) => DS_POINTERS + (exe[DS + 0x7028 + 2 * i] | (exe[DS + 0x7029 + 2 * i] << 8)));
+  return at.map((from, i) => {
+    let to = at[i + 1] ?? from;
+    if (i === at.length - 1) while (exe[to] !== 0) to++;
+    const text = String.fromCharCode(...exe.subarray(from, to));
+    return text
+      .split(/[^\n -~]+/)
+      .filter((part) => part.trim())
+      .join('\n');
+  });
 }
 
 /** `count` NUL-ended strings from `at`. */
@@ -66,7 +143,18 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     armourValues: bytes(exe, 0x11713, 8),
     monsterHp: bytes(exe, 0x11685, 52),
     names: ['', ...strings(exe, 0x10ca6, 159)],
+    lbTopics: strings(exe, DS_POINTERS + 0x639a, 27),
+    lbAnswers: answers(exe),
+    ...lordBritishSays(strings(exe, DS + 0x7058, 40)),
   };
+}
+
+function lordBritishSays(all: string[]): Pick<AvatarTables, 'lbHelp' | 'lbSays'> {
+  const lbSays = {} as LbSays;
+  SAYS.forEach((name, i) => {
+    if (name) lbSays[name] = all[i];
+  });
+  return { lbHelp: HELP_PARTS.map((parts) => parts.map((i) => all[i])), lbSays };
 }
 
 /** C_1513: what a figure is called (U4_UTIL.C): a creature by its tile, a townsman by his trade, else a Phantom. */
