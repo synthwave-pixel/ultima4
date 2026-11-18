@@ -1,0 +1,337 @@
+/**
+ * wanderers.ts
+ *
+ * Britannia's creatures (U4_NPC.C, U4_COMBB.C, U4_MAP.C, U4_GET.C): spawned one turn in 16 in the 32x32 squares the
+ * game holds about the party (C_5851, C_26B6's window), each turn coming at the party - or wandering, the whirlpool,
+ * the twister and the creatures not evil three times in four - and attacking from beside it (C_5712); pirates sailing
+ * at it and firing broadsides (C_5443 ... C_568F); the serpents' and dragons' fire (C_5569); the whirlpool and the
+ * twister on the party (C_7918); the party's cannon (CMD_Fire); and the pirate fleet and Verity's daemons where the
+ * party comes (C_280A, C_27D9).
+ *
+ * The owner's rules: a creature's step turned back to where it came from one time in two, and three tries to step
+ * (between the PC's and the Apple II's); the blows on the whole party the Apple II's (damage_party: the ship's hull
+ * 10, and each member half the time 0-24); the cannon the PC's.
+ */
+
+import { creatureName } from '../data/avatarExe.ts';
+import { worldTile } from '../data/maps.ts';
+import { notEvil, partyBlow } from './blows.ts';
+import { raised } from './death.ts';
+import type { U4Game } from './game.ts';
+import { slowGround, windLets, type Dir } from './move.ts';
+import { groundFor } from './townsfolk.ts';
+
+/** The 32x32 squares the game holds about the party: their corner, in sixteens (D_95A5). */
+export interface Window {
+  x: number;
+  y: number;
+}
+
+const PIRATE = 0x80;
+const WHIRLPOOL = 0x8c;
+const TWISTER = 0x8e;
+const CHEST = 0x3c;
+const BALLOON = 0x18;
+const LORD_BRITISH = 0x5e;
+const DAEMON = 0xf0;
+const SHIP_W = 0x10;
+const SHIP_S = 0x13;
+/** C_5712's tries to step, the owner's: three, chasing or wandering. */
+const TRIES = 3;
+const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
+
+const byte = (n: number): number => n & 0xff;
+const signed = (n: number): number => ((n & 0xff) << 24) >> 24;
+const rnd = (g: U4Game): number => g.random(0, 255);
+
+/** C_26B6: the window about (x, y) - the party at 8 to 23 of its 32 each way. */
+export function windowAt(x: number, y: number): Window {
+  const at = (v: number): number => ((v & 15) < 8 ? ((v >> 4) - 1) & 15 : v >> 4);
+  return { x: at(x), y: at(y) };
+}
+
+/** The window kept about the party as it goes (C_2B19 and its fellows' scrolling), or found afresh after a leap. */
+export function follow(w: Window, x: number, y: number): Window {
+  const along = (corner: number, v: number): number => {
+    const at = byte(v - corner * 16);
+    if (at >= 32) return -1;
+    if (at < 8) return (corner - 1) & 15;
+    if (at >= 24) return (corner + 1) & 15;
+    return corner;
+  };
+  const [nx, ny] = [along(w.x, x), along(w.y, y)];
+  return nx < 0 || ny < 0 ? windowAt(x, y) : { x: nx, y: ny };
+}
+
+/** C_56D3: whether (x, y) lies in the window. */
+function inWindow(w: Window, x: number, y: number): boolean {
+  return byte(x - w.x * 16) < 32 && byte(y - w.y * 16) < 32;
+}
+
+/** C_0A58: the slot 31 to 0 of whatever stands at (x, y), or -1. */
+function slotAt(g: U4Game, x: number, y: number): number {
+  const n = g.monsters;
+  for (let i = 31; i >= 0; i--) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
+  return -1;
+}
+
+const clear = (g: U4Game, i: number): void => {
+  const n = g.monsters;
+  [n.tile[i], n.baseTile[i], n.movement[i], n.talk[i]] = [0, 0, 0, 0];
+};
+
+/**
+ * C_4E94 in Britannia: may the creature in `slot` step to (x, y)? Not onto ground that slows it this time, nor onto
+ * another (a chest aside) or the party (but the whirlpool and the twister), nor back where it came from one time in
+ * two (not a pirate: the owner's), and only on the ground its kind may (townsfolk.ts groundFor).
+ */
+export function worldStep(g: U4Game, slot: number, x: number, y: number): boolean {
+  const n = g.monsters;
+  const what = n.baseTile[slot];
+  const t = worldTile(g.data.world, x, y);
+  if (slowGround(t, (m) => rnd(g) & m)) return false;
+  if (what !== WHIRLPOOL && what !== TWISTER) {
+    for (let i = 31; i >= 0; i--) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y && n.baseTile[i] !== CHEST) return false;
+    if (g.s.x === x && g.s.y === y) return false;
+  }
+  if (what !== PIRATE && x === n.prevX[slot] && y === n.prevY[slot] && (rnd(g) & 1) === 0) return false;
+  return groundFor(what, t);
+}
+
+function moveTo(g: U4Game, i: number, x: number, y: number): void {
+  const n = g.monsters;
+  [n.prevX[i], n.prevY[i], n.x[i], n.y[i]] = [n.x[i], n.y[i], byte(x), byte(y)];
+}
+
+/** C_5062: creature `i` tries (dx, dy) - across half the time, down, across - and failing, a random way, three tries in all. */
+function wander(g: U4Game, w: Window, i: number, dx: number, dy: number): void {
+  const n = g.monsters;
+  for (let tries = TRIES; tries > 0; tries--) {
+    const [x, y] = [n.x[i], n.y[i]];
+    if (inWindow(w, x + dx, y + dy)) {
+      const ways: [number, number][] = [];
+      if (rnd(g) & 1 && dx) ways.push([x + dx, y]);
+      if (dy) ways.push([x, y + dy]);
+      ways.push([x + dx, y]);
+      for (const [nx, ny] of ways)
+        if (worldStep(g, i, byte(nx), byte(ny))) {
+          moveTo(g, i, nx, ny);
+          return;
+        }
+    }
+    [dx, dy] = [Math.sign(signed(rnd(g))), Math.sign(signed(rnd(g)))];
+  }
+}
+
+/**
+ * C_1584, the Apple II's damage_party (the owner's): aboard ship the hull takes 10 - none left, "Thy Ship Sinks!" and
+ * the party is dead (C_0EB1) - and each member alive, half the time, 0-24.
+ */
+export function partyHit(g: U4Game, say: (text: string) => void): void {
+  const s = g.s;
+  if (!g.battle && s.transport >= SHIP_W && s.transport <= SHIP_S) {
+    s.hull -= 10;
+    if (s.hull < 0) {
+      s.hull = 0;
+      say('Thy Ship Sinks!');
+      raised(g, say);
+      return;
+    }
+  }
+  for (let i = s.size - 1; i >= 0; i--) {
+    const m = s.members[i];
+    if (rnd(g) & 0x80 || m.status === 'D') continue;
+    const n = partyBlow(() => rnd(g));
+    if (m.hp >= n) m.hp -= n;
+    else [m.hp, m.status] = [0, 'D'];
+  }
+}
+
+/** C_5569: a missile from creature `i` three squares (dx, dy) - the party struck (true), or another (a thing always, a creature one time in four) destroyed. */
+function shootAt(g: U4Game, i: number, dx: number, dy: number): boolean {
+  const n = g.monsters;
+  let [x, y] = [byte(n.x[i] + dx), byte(n.y[i] + dy)];
+  for (let r = 1; r <= 3; r++, x = byte(x + dx), y = byte(y + dy)) {
+    if (g.s.x === x && g.s.y === y) return true;
+    const hit = slotAt(g, x, y);
+    if (hit >= 0) {
+      if (hit >= 8 || (rnd(g) & 3) === 0) clear(g, hit);
+      return false;
+    }
+  }
+  return false;
+}
+
+/** C_53AF: pirate `i` sails to (x, y) as the wind lets it, or, blocked, turns a quarter at random. */
+function sail(g: U4Game, i: number, x: number, y: number, wind: number): void {
+  const n = g.monsters;
+  if (worldStep(g, i, byte(x), byte(y))) {
+    if (windLets(wind, g.s.moves, n.tile[i] & 3)) moveTo(g, i, x, y);
+  } else n.tile[i] = ((Math.sign(signed(rnd(g))) + n.tile[i]) & 3) | PIRATE;
+}
+
+/** C_5443: pirate `i` turns toward the party (far off, or one time in four), or sails on the way it faces. */
+function turnOrSail(g: U4Game, i: number, wind: number): void {
+  const n = g.monsters;
+  const [dx, dy] = [signed(g.s.x - n.x[i]), signed(g.s.y - n.y[i])];
+  if (Math.abs(dx) + Math.abs(dy) > 5 || (rnd(g) & 3) === 0) {
+    n.tile[i] = Math.abs(dx) < Math.abs(dy) ? (dy >= 0 ? 0x83 : 0x81) : dx >= 0 ? 0x82 : 0x80;
+    return;
+  }
+  const [sx, sy] = [
+    [-1, 0],
+    [0, -1],
+    [1, 0],
+    [0, 1],
+  ][n.tile[i] & 3];
+  sail(g, i, n.x[i] + sx, n.y[i] + sy, wind);
+}
+
+/** C_5500: pirate `i` sails on where it faces the party's way, else C_5443. */
+function sailToward(g: U4Game, i: number, sx: number, sy: number, wind: number): void {
+  const n = g.monsters;
+  const f = n.tile[i] & 3;
+  if ((f === 0 && sx < 0) || (f === 2 && sx > 0)) return sail(g, i, n.x[i] + sx, n.y[i], wind);
+  if ((f === 1 && sy < 0) || (f === 3 && sy > 0)) return sail(g, i, n.x[i], n.y[i] + sy, wind);
+  turnOrSail(g, i, wind);
+}
+
+/**
+ * C_5712: Britannia's creatures, the eighth first - those gone from the window let go; one beside the party (not the
+ * whirlpool nor the twister) "Attacked by", and its slot is returned for the fight (the rest wait their next turn);
+ * pirates sail and fire; the fire-breathers shoot when near; the rest come on, or wander.
+ */
+export function wanderersTurn(g: U4Game, w: Window, say: (text: string) => void, wind = 1): number | null {
+  const n = g.monsters;
+  for (let i = 7; i >= 0; i--) {
+    const t = n.baseTile[i];
+    if (!t) continue;
+    if (!inWindow(w, n.x[i], n.y[i])) {
+      clear(g, i);
+      continue;
+    }
+    const dx = signed(g.s.x - n.x[i]);
+    const dy = signed(g.s.y - n.y[i]);
+    const [sx, sy] = [Math.sign(dx), Math.sign(dy)];
+    const dist = Math.abs(dx) + Math.abs(dy);
+    if (t !== WHIRLPOOL && t !== TWISTER && dist < 2) {
+      say(`Attacked by ${creatureName(g.data.exe, t)}`);
+      return i;
+    }
+    if (t === PIRATE) {
+      if (dist < 4) {
+        // C_568F: lined up across its bows - a broadside; else it sails.
+        const across = (n.tile[i] & 1) === 0 ? sx === 0 : sy === 0;
+        if (!across) sailToward(g, i, sx, sy, wind);
+        else if (shootAt(g, i, sx, sy)) partyHit(g, say);
+      } else sailToward(g, i, sx, sy, wind);
+      continue;
+    }
+    if ((t === 0x88 || t === 0xe8 || t >= 0xf4) && Math.abs(dx) < 5 && Math.abs(dy) < 5 && rnd(g) & 1)
+      if (shootAt(g, i, sx, sy)) partyHit(g, say);
+    if (t === WHIRLPOOL || t === TWISTER || (notEvil(t) && rnd(g) & 3))
+      wander(g, w, i, Math.sign(signed(rnd(g))), Math.sign(signed(rnd(g))));
+    else wander(g, w, i, sx, sy);
+  }
+  return null;
+}
+
+/**
+ * C_5851: one turn in 16, each empty slot of the first four a creature somewhere in the window six squares or more
+ * off the party each way - at sea one time in eight, of the sea's eight (the pirate twice); on land one of the orcs and
+ * their betters by how far the party has come (the moves' tiers).
+ */
+export function spawn(g: U4Game, w: Window): void {
+  if (g.town || g.s.location !== 0 || rnd(g) & 15) return;
+  const n = g.monsters;
+  const [px, py] = [byte(g.s.x - w.x * 16), byte(g.s.y - w.y * 16)];
+  const moves = g.s.moves;
+  const tier = moves > 100000 ? 15 : moves < 10000 ? 3 : moves < 20000 ? 7 : moves >= 30000 ? 15 : 7;
+  for (let i = 3; i >= 0; i--) {
+    if (n.baseTile[i]) continue;
+    const [wx, wy] = [rnd(g) & 31, rnd(g) & 31];
+    if (Math.abs(wx - px) < 6 || Math.abs(wy - py) < 6) continue;
+    const [x, y] = [byte(wx + w.x * 16), byte(wy + w.y * 16)];
+    const t = worldTile(g.data.world, x, y);
+    let tile = 0;
+    if (t < 0x02) {
+      if ((rnd(g) & 7) === 0) {
+        tile = PIRATE + (rnd(g) & 7) * 2;
+        if (tile === 0x82) tile = PIRATE;
+      }
+    } else if (t >= 0x04 && t < 0x08) tile = (rnd(g) & (rnd(g) & tier)) * 4 + 0xc0;
+    if (!tile) continue;
+    [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [tile, tile, x, y, x, y, 0, 0];
+  }
+}
+
+/** C_7821: whatever else stands on the square of `i` swallowed up. */
+function swallow(g: U4Game, i: number): void {
+  const n = g.monsters;
+  for (let j = 31; j >= 0; j--) if (j !== i && n.baseTile[j] && n.x[j] === n.x[i] && n.y[j] === n.y[i]) clear(g, j);
+}
+
+/** C_7918: a whirlpool on the party carries it to Lock Lake (0x7F, 0x4E), its blow taken; a twister strikes four times. */
+export function hazards(g: U4Game, say: (text: string) => void): void {
+  if (g.town || g.s.location !== 0) return;
+  const n = g.monsters;
+  for (let i = 3; i >= 0; i--) {
+    const t = n.baseTile[i];
+    if (t !== WHIRLPOOL && t !== TWISTER) continue;
+    const on = g.s.x === n.x[i] && g.s.y === n.y[i];
+    if (on && t === WHIRLPOOL) {
+      [g.s.x, g.s.y] = [0x7f, 0x4e];
+      partyHit(g, say);
+      g.s.transport = SHIP_W;
+    } else if (on) for (let k = 0; k < 4 && g.s.location === 0; k++) partyHit(g, say);
+    swallow(g, i);
+  }
+}
+
+/**
+ * CMD_Fire: the ship's cannon `d`, broadsides only (across the way she faces): three squares, through a whirlpool and
+ * the balloon (the PC's), the first thing struck destroyed - a creature one time in four, never Lord British.
+ */
+export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
+  const s = g.s;
+  if (s.transport < SHIP_W || s.transport > SHIP_S) {
+    say('Fire What?');
+    return;
+  }
+  const facesAcross = d === 'E' || d === 'W' ? (s.transport & 1) === 1 : (s.transport & 1) === 0;
+  say('Fire Cannon!');
+  if (!facesAcross) {
+    say('Broadsides Only!');
+    return;
+  }
+  const n = g.monsters;
+  const [dx, dy] = STEP[d];
+  let [x, y] = [s.x, s.y];
+  for (let r = 1; r <= 3; r++) {
+    [x, y] = [byte(x + dx), byte(y + dy)];
+    const hit = slotAt(g, x, y);
+    if (hit < 0 || n.baseTile[hit] === WHIRLPOOL || n.baseTile[hit] === BALLOON) continue;
+    if ((hit < 8 && rnd(g) & 3) || n.baseTile[hit] === LORD_BRITISH) return;
+    clear(g, hit);
+    return;
+  }
+}
+
+/**
+ * After the party's step `d` in Britannia: east onto (0xDD, 0xE0), the pirate fleet (C_280A); south into Verity's
+ * isle (0xE5-0xE9, 0xD4-0xD8), its eight daemons (C_27D9 - the horn that stays them is magic's plan).
+ */
+export function afterStep(g: U4Game, d: Dir): void {
+  const s = g.s;
+  const n = g.monsters;
+  if (g.town || s.location !== 0) return;
+  if (d === 'E' && s.x === 0xdd && s.y === 0xe0)
+    g.data.exe.pirateFleet.forEach((f, i) => {
+      [n.baseTile[i], n.tile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i]] = [PIRATE, f.facing, f.x, f.y, f.x, f.y];
+    });
+  if (d === 'S' && s.x >= 0xe5 && s.x < 0xea && s.y >= 0xd4 && s.y < 0xd9)
+    for (let i = 7; i >= 0; i--) {
+      [n.baseTile[i], n.tile[i], n.x[i], n.y[i]] = [DAEMON, DAEMON, 0xe7, byte(s.y + 1)];
+      [n.prevX[i], n.prevY[i]] = [n.x[i], n.y[i]];
+    }
+}

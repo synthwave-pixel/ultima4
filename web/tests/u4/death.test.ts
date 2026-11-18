@@ -41,7 +41,7 @@ const CHEST = 0x3c;
 /** A roll that goes round, not the same twice running: 0-255. */
 const lcg = (seed = 7): (() => number) => {
   let s = seed;
-  return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) >> 23;
+  return () => (s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff) >> 23;
 };
 
 describe('poison and hunger on the march (C_1C53), by the rules', () => {

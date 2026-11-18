@@ -89,8 +89,13 @@ const sailable = (t: number): boolean => t < 0x02 || (t >= 0x8c && t < 0x90);
 
 /** C_2A5A: whether the wind lets the ship on this time (`d`, the way it sails). */
 function windAllows(w: MoveWorld, d: number): boolean {
-  if (w.wind === d) return (w.p.moves & 3) === 0;
-  if (w.wind === ((d + 2) & 3)) return (w.p.moves & 3) !== 0;
+  return windLets(w.wind, w.p.moves, d);
+}
+
+/** C_2A5A by its parts: the wind `wind` lets a ship on `d` this move - into it one move in four, before it three. */
+export function windLets(wind: number, moves: number, d: number): boolean {
+  if (wind === d) return (moves & 3) === 0;
+  if (wind === ((d + 2) & 3)) return (moves & 3) !== 0;
   return true;
 }
 

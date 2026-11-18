@@ -45,6 +45,7 @@ import { partyDead, raised } from './death.ts';
 import { attackable, attackAt, takeFromMap, trollAt } from './attack.ts';
 import { startFight, type CombatView } from './combat.ts';
 import { foesTurn } from './foes.ts';
+import { afterStep, fire, follow, hazards, spawn, wanderersTurn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { creatureName } from '../data/avatarExe.ts';
@@ -61,6 +62,8 @@ const TROLL = 0xa4;
 
 export class U4Play implements MoveWorld {
   readonly moons: Moons;
+  /** The 32x32 squares of Britannia the game holds about the party (C_26B6), where its creatures live. */
+  private win: Window;
   wind = 1;
   gallop = false;
   shipX = 0;
@@ -79,6 +82,7 @@ export class U4Play implements MoveWorld {
 
   constructor(private readonly g: U4Game) {
     this.moons = new Moons(g.s);
+    this.win = windowAt(g.s.x, g.s.y);
     // The speech box's speaker (game/speech.ts): the townsman talked to, the view drawn again, the map going on.
     useSpeaker(g, {
       at: () => (g.talkingTo < 0 ? { dx: 0, dy: 0 } : { dx: g.monsters.x[g.talkingTo] - g.s.x, dy: g.monsters.y[g.talkingTo] - g.s.y }),
@@ -312,6 +316,10 @@ export class U4Play implements MoveWorld {
       }
     if (s.transport === BALLOON && !town)
       out.unshift({ label: s.flying ? 'Land balloon' : 'Klimb', act: () => (s.flying ? descend : klimb)(this.g, say) });
+    // The cannon aboard ship: broadsides only, across the way she faces (CMD_Fire).
+    if (onShip)
+      for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
+        out.push({ label: `Fire (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => fire(this.g, d, say) });
     // Whoever stands beside the party, to fight (CMD_Attack): offered last, by the way to them.
     if (!s.flying)
       for (const d of ['N', 'E', 'S', 'W'] as const)
@@ -328,6 +336,7 @@ export class U4Play implements MoveWorld {
     const d = dirs[raw];
     if (d) {
       const moved = move(this, d);
+      if (moved === 'moved') afterStep(g, d);
       if (moved === 'shrine') this.say('The gate is closed to thee yet.');
       if (moved === 'left') {
         leave(g, (t) => this.say(t));
@@ -350,6 +359,11 @@ export class U4Play implements MoveWorld {
     if (k === K.Space) {
       this.say('Pass');
       return true;
+    }
+    if (k === 0x46) {
+      const d = await this.askDir('Fire Dir: ');
+      if (d) fire(g, d, (t) => this.say(t));
+      return d !== null;
     }
     if (k === 0x41) {
       const d = await this.askDir('Attack: ');
@@ -459,6 +473,15 @@ export class U4Play implements MoveWorld {
             this.say(`Attacked by ${creatureName(this.g.data.exe, this.npcs.baseTile[attacker])}`);
             await this.fightWith(attacker);
           }
+        } else if (!this.p.flying) {
+          // C_1C53 in Britannia: the whirlpools and twisters (C_7918), the creatures' turns (C_5712), new ones (C_5851).
+          const say = (t: string): void => this.say(t);
+          this.win = follow(this.win, this.p.x, this.p.y);
+          hazards(g, say);
+          const attacker = g.s.location === 0 ? wanderersTurn(g, this.win, say, this.wind) : null;
+          if (attacker !== null) await this.fightWith(attacker);
+          spawn(g, this.win);
+          hazards(g, say);
         }
       }
     }

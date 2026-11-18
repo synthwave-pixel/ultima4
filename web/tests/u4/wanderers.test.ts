@@ -1,0 +1,200 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { worldTile } from '../../src/u4/data/maps.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { afterStep, fire, hazards, partyHit, spawn, wanderersTurn, windowAt, worldStep } from '../../src/u4/game/wanderers.ts';
+import { Pad } from '../../src/game/io.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { FakePlatform } from '../helpers.ts';
+import { steps, u4Files } from './helpers.ts';
+
+const data = loadU4Data(u4Files());
+beforeAll(() => useLexicon(u4Lexicon(data)));
+beforeEach(() => {
+  const m = new Map<string, string>();
+  useStore({
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  });
+  useSaves(ultima4Saves);
+});
+afterEach(() => useStore());
+
+const SHIP_N = 0x11;
+const ORC = 0xc0;
+const lcg = (seed = 7): (() => number) => {
+  let s = seed;
+  return () => (s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff) >> 23;
+};
+
+/** The centre of a block of `r` squares each way of `tile`-like ground (`ok`). */
+function block(ok: (t: number) => boolean, r: number): [number, number] {
+  for (let y = 16; y < 240; y++)
+    for (let x = 16; x < 240; x++) {
+      let all = true;
+      for (let dy = -r; dy <= r && all; dy++) for (let dx = -r; dx <= r && all; dx++) all = ok(worldTile(data.world, x + dx, y + dy));
+      if (all) return [x, y];
+    }
+  throw new Error('no block');
+}
+const grass = block((t) => t === 0x04, 4);
+const sea = block((t) => t === 0x00, 4);
+
+function game(at: [number, number], transport = 0x1f): { g: U4Game; said: string[] } {
+  const g = new U4Game(data, new FakePlatform());
+  g.s.size = 2;
+  for (let i = 0; i < 2; i++) Object.assign(g.s.members[i], { status: 'G', hp: 100, maxHp: 100 });
+  [g.s.x, g.s.y] = at;
+  g.s.transport = transport;
+  g.s.hull = 50;
+  return { g, said: [] };
+}
+const put = (g: U4Game, slot: number, tile: number, x: number, y: number, shown = tile): void => {
+  const n = g.monsters;
+  [n.baseTile[slot], n.tile[slot], n.x[slot], n.y[slot], n.prevX[slot], n.prevY[slot]] = [tile, shown, x, y, x, y];
+};
+
+describe('Britannia’s creatures (C_5851, C_5712)', () => {
+  it('spawns a creature one turn in 16, six squares off, by the moves’ tiers on land', () => {
+    const { g } = game(grass);
+    g.random = () => 1; // 1 & 15: not this turn
+    spawn(g, windowAt(g.s.x, g.s.y));
+    expect(g.monsters.baseTile.slice(0, 4).every((t) => t === 0)).toBe(true);
+    const seen = new Set<number>();
+    for (let n = 0; n < 300; n++) {
+      const { g: h } = game(grass);
+      h.random = lcg(n);
+      const w = windowAt(h.s.x, h.s.y);
+      spawn(h, w);
+      for (let i = 0; i < 4; i++) {
+        const t = h.monsters.baseTile[i];
+        if (!t) continue;
+        seen.add(t);
+        expect(Math.abs(h.monsters.x[i] - h.s.x)).toBeGreaterThanOrEqual(6);
+        expect(Math.abs(h.monsters.y[i] - h.s.y)).toBeGreaterThanOrEqual(6);
+        const ground = worldTile(data.world, h.monsters.x[i], h.monsters.y[i]);
+        if (t >= 0xc0)
+          expect(t).toBeLessThanOrEqual(0xcc); // under 10000 moves: orcs to trolls, a mask of 3
+        else expect([0x80, 0x84, 0x86, 0x88, 0x8a, 0x8c, 0x8e]).toContain(t);
+        if (t >= 0xc0) expect(ground >= 0x04 && ground < 0x08).toBe(true);
+        else expect(ground).toBeLessThan(0x02);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it('chases the party, turned back one time in two, three tries to step', () => {
+    const { g } = game(grass);
+    put(g, 0, ORC, g.s.x + 3, g.s.y);
+    g.random = () => 0;
+    wanderersTurn(g, windowAt(g.s.x, g.s.y), () => {});
+    expect(g.monsters.x[0]).toBe(g.s.x + 2);
+    // Back where it came from: refused when the roll's low bit is 0 (one in two), let be when 1.
+    g.monsters.prevX[0] = g.s.x + 3;
+    g.random = () => 0;
+    expect(worldStep(g, 0, g.s.x + 3, g.s.y)).toBe(false);
+    g.random = () => 1;
+    expect(worldStep(g, 0, g.s.x + 3, g.s.y)).toBe(true);
+  });
+
+  it('attacks when beside the party', () => {
+    const { g, said } = game(grass);
+    put(g, 2, ORC, g.s.x, g.s.y - 1);
+    expect(wanderersTurn(g, windowAt(g.s.x, g.s.y), (t) => said.push(t))).toBe(2);
+    expect(said.join(' ')).toMatch(/Attacked by Orc/);
+  });
+
+  it('keeps sea creatures on the water, flyers anywhere', () => {
+    const { g } = game(grass);
+    put(g, 0, 0x84, g.s.x + 2, g.s.y);
+    g.random = () => 1;
+    expect(worldStep(g, 0, g.s.x + 3, g.s.y)).toBe(false);
+    put(g, 1, 0x94, g.s.x + 2, g.s.y + 2);
+    expect(worldStep(g, 1, g.s.x + 3, g.s.y + 2)).toBe(true);
+    const wet = game(sea);
+    put(wet.g, 0, 0x84, sea[0] + 2, sea[1]);
+    wet.g.random = () => 1;
+    expect(worldStep(wet.g, 0, sea[0] + 3, sea[1])).toBe(true);
+  });
+
+  it('sails a pirate at the party and fires a broadside lined up', () => {
+    const { g, said } = game(sea, SHIP_N);
+    put(g, 0, 0x80, g.s.x, g.s.y - 2, 0x82); // facing east, the party due south of it
+    g.random = () => 1;
+    wanderersTurn(g, windowAt(g.s.x, g.s.y), (t) => said.push(t));
+    expect(g.s.hull).toBe(40); // the broadside struck the ship
+    const far = game(sea, SHIP_N);
+    put(far.g, 0, 0x80, far.g.s.x + 3, far.g.s.y - 5, 0x81); // facing north, far: it turns toward the party
+    far.g.random = () => 1;
+    wanderersTurn(far.g, windowAt(far.g.s.x, far.g.s.y), () => {});
+    expect(far.g.monsters.tile[0]).toBe(0x83);
+  });
+
+  it('hurts the whole party 0-24 each from a broadside, and sinks the ship at hull 0', () => {
+    const afoot = game(grass);
+    afoot.g.random = () => 24; // 24 & 0x80: hurt; 24 % 25 = 24
+    partyHit(afoot.g, () => {});
+    expect(afoot.g.s.members.slice(0, 2).map((m) => m.hp)).toEqual([76, 76]);
+    const sinking = game(sea, SHIP_N);
+    sinking.g.s.hull = 5;
+    const said: string[] = [];
+    partyHit(sinking.g, (t) => said.push(t));
+    expect(said.join(' ')).toMatch(/Thy Ship Sinks!/);
+    expect(sinking.g.s.location).toBe(1); // raised by Lord British
+  });
+
+  it('carries the ship to Lock Lake in a whirlpool', () => {
+    const { g } = game(sea, SHIP_N);
+    put(g, 0, 0x8c, g.s.x, g.s.y);
+    put(g, 9, 0x10, g.s.x, g.s.y); // a ship on its square: swallowed
+    g.random = () => 1;
+    hazards(g, () => {});
+    expect([g.s.x, g.s.y, g.s.transport]).toEqual([0x7f, 0x4e, 0x10]);
+    expect(g.monsters.baseTile[9]).toBe(0);
+  });
+
+  it('fires the party’s cannon through a whirlpool and the balloon', () => {
+    const { g, said } = game(sea, SHIP_N);
+    put(g, 0, 0x8c, g.s.x + 1, g.s.y);
+    put(g, 31, 0x18, g.s.x + 2, g.s.y);
+    put(g, 2, 0x84, g.s.x + 3, g.s.y);
+    g.random = () => 0; // 0 & 3: a creature's slot struck down
+    fire(g, 'E', (t) => said.push(t));
+    expect([g.monsters.baseTile[0], g.monsters.baseTile[31], g.monsters.baseTile[2]]).toEqual([0x8c, 0x18, 0]);
+    const across = game(sea, SHIP_N);
+    fire(across.g, 'N', (t) => across.said.push(t));
+    expect(across.said).toContain('Broadsides Only!');
+  });
+
+  it('fires the cannon by controller alone, from A’s menu aboard ship', async () => {
+    const { g } = game(sea, SHIP_N);
+    const p = g.p as FakePlatform;
+    g.options.input = 'controller';
+    put(g, 9, 0x10, g.s.x + 2, g.s.y); // a ship two squares east
+    steps(g, p, [Pad.A, 'Fire (east)']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.monsters.baseTile[9]).toBe(0);
+  });
+
+  it('brings the pirate fleet and Verity’s daemons where the 1985 game does', () => {
+    const { g } = game([0xdd, 0xe0], SHIP_N);
+    afterStep(g, 'E');
+    expect([...g.monsters.baseTile.slice(0, 8)].every((t) => t === 0x80)).toBe(true);
+    expect([g.monsters.x[0], g.monsters.y[0], g.monsters.tile[0]]).toEqual([0xe0, 0xdc, 0x82]);
+    const isle = game([0xe7, 0xd5]);
+    afterStep(isle.g, 'S');
+    expect([...isle.g.monsters.baseTile.slice(0, 8)].every((t) => t === 0xf0)).toBe(true);
+    expect([isle.g.monsters.x[3], isle.g.monsters.y[3]]).toEqual([0xe7, 0xd6]);
+  });
+});

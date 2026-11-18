@@ -42,6 +42,8 @@ export interface AvatarTables {
   deathSays: string[];
   /** C_0EB1: Lord British's words to the party raised. */
   raisedSays: string;
+  /** C_280A's fleet (D_08EC, D_08F4, D_08FC): eight pirate ships, where and which way each faces. */
+  pirateFleet: { x: number; y: number; facing: number }[];
   /** D_1E98: the game's names by its own index, 1-159 (0 is empty): creatures, weapons, townsfolk, places... */
   names: string[];
   /** D_6FF0: what Lord British answers to (U4_LB.C), in his order: bye, help, health, name ... virtue. */
@@ -162,6 +164,7 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     weaponClasses: bytes(exe, 0x115e7, 16),
     deathSays: strings(exe, 0xf7b6, 7),
     raisedSays: strings(exe, 0xf841, 1)[0],
+    pirateFleet: Array.from({ length: 8 }, (_, i) => ({ x: exe[0xfba9 + i], y: exe[0xfbb1 + i], facing: exe[0xfbb9 + i] })),
     names: ['', ...strings(exe, 0x10ca6, 159)],
     lbTopics: strings(exe, DS_POINTERS + 0x639a, 27),
     lbAnswers: answers(exe),
