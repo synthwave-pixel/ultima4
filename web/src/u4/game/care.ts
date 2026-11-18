@@ -7,7 +7,10 @@
  */
 
 import type { Member } from '../state/party.ts';
+import { startFight } from './combat.ts';
+import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
+import { manaCap, ON_FOOT } from './move.ts';
 import { ask, letter, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { karmaDown, karmaUp, log } from './talk.ts';
 
@@ -120,4 +123,99 @@ export const healer: Shop = async (g, view) => {
   if (g.s.members[0].hp >= BLOOD_AT) await blood(g, view);
   view?.panel();
   await say(g, `${keeper}${l.bye}`);
+};
+
+/** The Wayfarer's Inn (Minoc's, D_5484's 4th): three rooms, 1, 2 and 3 beds. */
+const THREE_ROOMS = 3;
+/** The Inn of the Spirits (Skara Brae's): haunted. */
+const HAUNTED = 5;
+/** C_D7A8's foe: rogues (TIL_C8), on the inn's field. */
+const ROGUE = 0xc8;
+const INN_FIELD = 'INN.CON';
+/** Isaac the ghost (TIL_9C), his conversation Skara Brae's 16th (C_D7D6). */
+const GHOST = 0x9c;
+const ISAAC = 0x10;
+
+/**
+ * C_D7D6: the night in the room at (x, y) - the party rested as the Apple II rests it (SHP6.s): those asleep woken
+ * (Good: the Apple's 'A' was a bug its remaster fixed), the poisoned left poisoned, each member alive 100-198 hit
+ * points better and their magic full (the PC woke and cured all, and gave one point of magic: MP_recover). Then, one
+ * night in eight with the Avatar alive, the ambush (C_D7A8); or in Skara Brae, one in four, Isaac the ghost by the
+ * bed. False where the party was killed in the night (Lord British's raising has taken it away).
+ */
+async function night(g: U4Game, view: ShopView | null, shop: number, x: number, y: number): Promise<boolean> {
+  const l = g.data.exe.shops.inn.lines;
+  const s = g.s;
+  [s.x, s.y] = [x, y];
+  for (const m of s.members.slice(0, s.size)) {
+    if (m.status === 'D') continue;
+    if (m.status === 'S') m.status = 'G';
+    m.hp = Math.min(m.maxHp, m.hp + g.random(0, 49) * 2 + 100);
+    m.mp = manaCap(m.cls, m.int);
+  }
+  view?.panel();
+  if (s.members[0].status !== 'D' && (g.random(0, 255) & 7) === 0 && view) {
+    // C_D7A8: out of the room for a stroll, the whole party (the owner's, plan 4), rogues by their group.
+    await say(g, l.stroll);
+    const how = await startFight(g, view.combat, ROGUE, null, foesTurn, INN_FIELD);
+    view.combat.draw();
+    view.panel();
+    if (how === 'lost') return false;
+  } else if (shop === HAUNTED && (g.random(0, 255) & 3) === 0) {
+    const n = g.monsters;
+    n.tile[0] = n.baseTile[0] = GHOST;
+    [n.x[0], n.y[0], n.prevX[0], n.prevY[0]] = [s.x - 1, s.y, s.x - 1, s.y];
+    n.movement[0] = 1;
+    n.talk[0] = ISAAC;
+  }
+  await say(g, l.morning);
+  return true;
+}
+
+/** SHP_inn (C_D8DD): a room for the night - Minoc's three to choose from - paid for, and the night. */
+export const inn: Shop = async (g, view) => {
+  const t = g.data.exe.shops.inn;
+  const l = t.lines;
+  const s = g.s;
+  if (s.transport !== ON_FOOT) {
+    await say(g, l.horse);
+    return;
+  }
+  const shop = shopIndex(g, t.byPlace);
+  const keeper = t.keepers[shop];
+  await say(g, `${l.welcome}${t.names[shop]}`);
+  await say(g, `${l.iAm}${keeper}${l.lodging}`);
+  // Anything but Yes is the wrong place (as both 1985 versions).
+  if ((await yesNo(g)) !== true) {
+    await say(g, `${keeper}${l.wrongPlace}`);
+    return;
+  }
+  await say(g, t.rooms[shop]);
+  let room: [number, number, number];
+  if (shop === THREE_ROOMS) {
+    const i = await ask(
+      g,
+      'Beds',
+      t.threePrices.map((price, n) => ({ label: `${n + 1} bed${n ? 's' : ''} ${price}gp`, key: letter('1') + n })),
+    );
+    if (i < 0) return;
+    room = [t.threeX[i], t.threeY[i], t.threePrices[i]];
+  } else {
+    await say(g, l.takeIt);
+    const take = await yesNo(g);
+    if (take !== true) {
+      if (take === false) await say(g, l.betterDeal);
+      return;
+    }
+    room = [t.roomX[shop], t.roomY[shop], t.prices[shop]];
+  }
+  const [x, y, price] = room;
+  if (price > s.gold) {
+    await say(g, l.cantStay);
+    return;
+  }
+  pay(g, view, price);
+  await say(g, l.pleasant);
+  if ((g.random(0, 255) & 3) === 0) await say(g, l.rats);
+  await night(g, view, shop, x, y);
 };

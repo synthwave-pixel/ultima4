@@ -127,11 +127,11 @@ export function memberTile(g: U4Game, i: number): number {
  * creature its group's (D_242A: a roll under it, and it, halved, as the Apple II's set_foe_count); never so many that
  * half is the party's size or more.
  */
-function foeCount(g: U4Game, enemy: number): number {
+function foeCount(g: U4Game, enemy: number, camp: boolean): number {
   const rand = (): number => g.random(0, 255);
   const size = g.s.size;
   let n: number;
-  if (g.town) n = enemy === GUARD ? size * 2 - 1 : 0;
+  if (g.town && !camp) n = enemy === GUARD ? size * 2 - 1 : 0;
   else if (enemy >= 0x80) {
     const most = g.data.exe.monsterGroups[creatureIndex(enemy)];
     n = most ? ((rand() % most) + most) >> 1 : 0;
@@ -153,14 +153,18 @@ function leaderOf(g: U4Game, enemy: number, last: boolean): number {
   return enemy;
 }
 
-/** C_7DBC and C_7E7E: the fight with `foeTile` begun, on the field C_7C65 picks; the game's battle set. */
-export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null): Battle {
+/**
+ * C_7DBC and C_7E7E: the fight with `foeTile` begun, on the field C_7C65 picks; the game's battle set. `camp` is a
+ * night's ambush's field (C_7D92: INN.CON), whose foes come as a creature's group though the party is in a town
+ * (CurMode MOD_COM_CAMP).
+ */
+export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, camp?: string): Battle {
   const s = g.s;
   const enemy = foeTile === PIRATE ? CREW : foeTile;
-  const name = fieldFor(s.transport, underParty(g), foeTile, from?.ground ?? underParty(g));
+  const name = camp ?? fieldFor(s.transport, underParty(g), foeTile, from?.ground ?? underParty(g));
   const con = readCombatMap(g.data.files.get(name));
   const foes: (Foe | null)[] = Array<Foe | null>(16).fill(null);
-  for (let left = foeCount(g, enemy); left >= 0; left--) {
+  for (let left = foeCount(g, enemy, camp !== undefined); left >= 0; left--) {
     let slot: number;
     do slot = g.random(0, 255) & 15;
     while (foes[slot]);
