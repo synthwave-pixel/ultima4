@@ -37,6 +37,7 @@ describe('a member’s turn (COM_main, C_61D1, C_7AE3)', () => {
 
   it('throws a dagger when no foe is beside, and says Last one! for the last', async () => {
     const { g, view, said } = field([[6, 5]], 1, DAGGER);
+    g.options.rules = 'classic'; // Story and Modern keep the last (fightfixes.test.ts)
     g.s.weapons[DAGGER] = 1;
     await attackDir(g, view, 0, 'E');
     expect(g.s.weapons[DAGGER]).toBe(0);

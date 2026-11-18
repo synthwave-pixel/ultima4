@@ -41,6 +41,8 @@ const NAMES: Record<Dir, string> = { W: 'West', N: 'North', E: 'East', S: 'South
 const KEYS: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
 const DAGGER = 2;
 const OIL = 9;
+/** How long a round no member acts in is shown, in ms. */
+const ROUND_PAUSE = 250;
 const HALBERD = 10;
 const MAGIC_AXE = 11;
 const LORD_BRITISH = 0x5e;
@@ -90,19 +92,29 @@ export function nextStep(b: Battle, x: number, y: number, dx: number, dy: number
   return [nx, ny];
 }
 
+/**
+ * Ultima V's Story and Modern easing: the party's last dagger or flask of oil kept - struck at arm's length, never
+ * thrown away.
+ */
+function keepsLast(g: U4Game, i: number): boolean {
+  const w = g.s.members[i].weapon;
+  return g.options.rules !== 'classic' && (w === DAGGER || w === OIL) && g.s.weapons[w] === 0;
+}
+
 /** Which foe member `i`'s weapon reaches `d` (C_61D1's path without the throw), or -1: what A offers and snap aims at. */
 export function reachFoe(g: U4Game, i: number, d: Dir): number {
   const b = g.battle!;
   const at = b.party[i]!;
   const w = g.s.members[i].weapon;
-  const ranged = g.data.exe.weaponRanged[w] !== 0;
+  const kept = keepsLast(g, i);
+  const ranged = g.data.exe.weaponRanged[w] !== 0 && !kept;
   let [x, y] = [at.x, at.y];
   if (!ranged) {
     if (w === HALBERD) [x, y] = [x + STEP[d][0], y + STEP[d][1]];
     const n = nextSquare(b, x, y, d);
     if (!n) return -1;
     const f = foeAt(b, n[0], n[1]);
-    if (f >= 0 || w !== DAGGER) return f;
+    if (f >= 0 || w !== DAGGER || kept) return f;
     [x, y] = n;
   }
   for (let r = 0; r < 11; r++) {
@@ -180,19 +192,22 @@ async function shoot(g: U4Game, view: CombatView, i: number, x: number, y: numbe
   missed(g, view, i, x, y);
 }
 
-/** C_61D1: member `i` attacks `d`. */
+/** C_61D1: member `i` attacks `d` (the last dagger or oil kept, keepsLast: at arm's length alone). */
 export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir): Promise<void> {
   const b = g.battle!;
   const at = b.party[i]!;
   const w = g.s.members[i].weapon;
-  if (g.data.exe.weaponRanged[w]) return shoot(g, view, i, at.x, at.y, d);
+  const kept = keepsLast(g, i);
+  if (kept && w === OIL) view.say(`Last ${g.data.exe.weaponNames[w]} kept`);
+  if (g.data.exe.weaponRanged[w] && !kept) return shoot(g, view, i, at.x, at.y, d);
   let [x, y] = [at.x, at.y];
   if (w === HALBERD) [x, y] = [x + STEP[d][0], y + STEP[d][1]];
   const n = nextSquare(b, x, y, d);
   if (n) {
     const f = foeAt(b, n[0], n[1]);
     if (f >= 0) return tryDamage(g, view, i, f);
-    if (w === DAGGER) return shoot(g, view, i, n[0], n[1], d);
+    if (w === DAGGER && kept) view.say(`Last ${g.data.exe.weaponNames[w]} kept`);
+    else if (w === DAGGER) return shoot(g, view, i, n[0], n[1], d);
   }
   missed(g, view, i, n ? n[0] : x, n ? n[1] : y);
 }
@@ -311,7 +326,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     if (stepMember(g, view, i, d) === 'foe') await attackDir(g, view, i, d);
     return true;
   }
-  const k = upper(raw);
+  const k = raw === Pad.Y ? 0x43 : upper(raw); // Y: Cast (the owner's), as C
   if (k === Pad.A || k === K.Enter) {
     const lines = offers(g, i);
     const at = await choose(g, 'Commands', lines, 0);
@@ -385,12 +400,7 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
     const t = b.field[at.y * 11 + at.x];
     if ((t === 0x03 || t === 0x44) && m.status === 'G') m.status = 'P';
     else if (t === 0x47) m.status = 'S';
-    else if (t === FIRE || t === 0x4c)
-      hurtMember(
-        g,
-        i,
-        burn(() => g.random(0, 255)),
-      );
+    else if ((t === FIRE || t === 0x4c) && hurtMember(g, i, burn(() => g.random(0, 255)))) view.say(`${m.name} is Killed!`);
     view.panel();
   }
   if (m.status === 'D') return false;
@@ -414,6 +424,7 @@ function ending(g: U4Game, b: Battle): Ending {
 export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = async () => {}): Promise<Ending> {
   const b = g.battle!;
   while (!ended(b)) {
+    let acted = false;
     for (let i = 0; i < g.s.size && !ended(b); i++) {
       b.turn = i;
       // Solo over when the one alone can no longer act (fled, dead or asleep): else none would ever act again.
@@ -421,6 +432,7 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
       // Solo (task 8): the others pass.
       if (b.party[i] && conscious(g, i) && (b.solo === null || b.solo === i)) {
         view.panel();
+        acted = true;
         if (!(await memberTurn(g, view, i))) {
           i--;
           continue;
@@ -432,6 +444,8 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
     if (!ended(b)) await theirTurn(g, view);
     view.draw();
     view.panel();
+    // No one could act (all asleep): the round shown before the next, not run on unseen.
+    if (!acted) await g.p.sleep(ROUND_PAUSE);
   }
   return ending(g, b);
 }
