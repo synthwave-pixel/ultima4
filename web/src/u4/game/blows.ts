@@ -79,6 +79,18 @@ export function armourTurns(armourValue: number, roll: number): boolean {
   return armourValue >= roll;
 }
 
+/**
+ * What Story and Modern add to a member's armour before a foe's blow is rolled (as Ultima V's ARMOUR_BONUS): Classic
+ * none, the Apple II's armour alone; Modern 16, as if each wore the next armour up (the table goes up by 16); Story 48,
+ * three up. Weighed by the fight simulator (tools/sim/u4fights.ts): a fight costs Modern about 5% less than Classic,
+ * Story 7-20% less by the stage of the game - armour turns blows alone, not spells, breath or missiles.
+ */
+export const U4_ARMOUR_BONUS: Record<Rules, number> = { story: 48, modern: 16, classic: 0 };
+
+/** The rules' armour bonus for a party with `food` rations: Story's falls to Modern's when there are none (Ultima V's). */
+export const armourBonus = (rules: Rules, food: number): number =>
+  rules === 'story' && food === 0 ? U4_ARMOUR_BONUS.modern : U4_ARMOUR_BONUS[rules];
+
 /** Fire or lava under a member: 0-29 (the Apple II's burn_player; the PC's 16-47). */
 export function burn(rand: () => number): number {
   return rand() % 30;

@@ -129,5 +129,16 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   (all asleep) is shown before the next. A member burned to death is Killed!, as from a blow. What costs karma says
   so (Ultima V's port): Attack! for a townsman or a creature not evil, Steal chest for a town's own; the same action
   underneath, and the keyboard's A and G as 1985's. Walking into anyone never attacks (1985's Blocked!).
+- **The armour bonus (plan 4b, the owner's rules).** Story and Modern add to a member's armour before a foe's blow
+  is rolled, as Ultima V's ARMOUR_BONUS: Modern 16, as if each wore the next armour up (the table rises by 16);
+  Story 48, three up, falling to Modern's with no food; Classic none, the Apple's armour alone. The fight simulator
+  (`web/tools/sim/u4fights.ts`, 200 fights a matchup) puts a fight's cost, against Classic's, at 95-97% in Modern
+  and 81-93% in Story by the stage of the game. Armour turns blows only; spells, breath and missiles go round it,
+  so no bonus can halve a fight's cost (past +128 every blow is turned, and a fight still costs 71%).
+- **Auto combat (plan 4b, Ultima V's).** The Commands menu's Auto combat: Off, Allies (the Avatar the player's),
+  All; B twice turns it off. Each turn played strikes the snap target, else steps the shortest way to a square to
+  strike from, round walls and over nothing that burns, poisons or sleeps where it can; a dagger or oil only at arm's
+  length, the party's stock the player's to throw. Thirty turns, or twelve rounds, with no foe hurt hand the fight
+  back. Until Ultima IV has a Pause menu, the line is the fight's.
 - **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
   takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.

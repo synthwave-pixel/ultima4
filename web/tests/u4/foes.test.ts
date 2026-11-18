@@ -19,6 +19,7 @@ describe('the foes’ turns (C_9F7B, C_9CBC)', () => {
     expect(far.b.foes[0]).toMatchObject({ x: 4, y: 5 });
     const near = field([[3, 5]]);
     near.b.foes[0]!.hp = 80;
+    near.g.options.rules = 'classic'; // the armour alone, no bonus
     rolls(near.g, [100, 100, 100, 7]); // no missile, no spell; the armour's 96 under 100: struck; 7 % 20 (an orc's 80 / 4)
     await foesTurn(near.g, near.view);
     expect(near.g.s.members[0].hp).toBe(93);

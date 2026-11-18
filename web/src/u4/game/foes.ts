@@ -11,7 +11,7 @@
 
 import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
-import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
+import { armourBonus, armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
 import { foeAt, hurtMember, memberAt, nextStep, strikeFoe, struck, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { karmaUp } from './talk.ts';
@@ -107,11 +107,12 @@ function blow(g: U4Game, view: CombatView, m: number, i: number): void {
   view.panel();
 }
 
-/** C_9BE5: foe `i` strikes member `m` - turned by Protection one time in two, or by the member's armour. */
+/** C_9BE5: foe `i` strikes member `m` - turned by Protection one time in two, or by the member's armour (and the rules' bonus). */
 function melee(g: U4Game, view: CombatView, i: number, m: number): void {
   const b = g.battle!;
   if (b.spells.protection > 0 && g.random(0, 255) & 1) return;
-  if (armourTurns(g.data.exe.armourValues[g.s.members[m].armour], g.random(0, 255))) return;
+  const armour = g.data.exe.armourValues[g.s.members[m].armour] + armourBonus(g.options.rules, g.s.food);
+  if (armourTurns(armour, g.random(0, 255))) return;
   blow(g, view, m, i);
 }
 
