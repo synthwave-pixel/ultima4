@@ -233,3 +233,66 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
 - **Leaving.** B leaves any question cleanly. The merchant's goodbye is said where 1985 says it (the weaponsmith's "Fare
   thee well!", the grocer's "Goodbye. Come again!", the healer's "May thy life be guarded..."), and not where 1985 left
   without one (the pub's Food er Ale left by Escape, the guild's "Buzz off swine!", the stables, the inn).
+
+## Magic (plan 5b)
+
+Mixing and casting were ported from the PC's U4_MIX.C and U4_SPELL.C and checked against the Apple II (`ULT4.s`
+cmd_cast to spell_z_down, and `towne/MIX.s`, on u4remasteredA2's `documented` branch) and the remaster's `fixed` list,
+whose only magic items are the Apple's own (a stack overflow on Z-down at a dungeon's foot; View's drawing of Wrong's
+fifth level: dungeons, plan 7). The rule is the spec's: the Apple's design where the two differ, a bug fixed. No row has
+a Story or Modern difference. Each holds a test in `web/tests/u4/` (magicText, aura, mix, magic, spells, fightMagic).
+
+- **The same in both (checked).** The recipes (D_277E and the Apple's `mixture_table`, byte for byte; read from the
+  player's AVATAR.EXE), the costs (D_208C; the Apple's in BCD), a mixture's 99, the casters' magic by class and its
+  point back each turn and round (move.ts manaCap, plan 4), Heal's 75-99, the four auras' ten turns, the missiles'
+  damage (Magic Missile `rand % 64 | 16`, Fireball `% 128 | 24`, Iceball `% 224 | 32`, Kill 232), Blink's reach (the
+  window's edge, back to ground the party may stand on; not by the Abyss), Gate's eight moongates (the Apple's
+  `moongate_x`, `moongate_y` are AVATAR.EXE's), Winds' "From Dir:", Undead and Sleep sparing the undead, Sleep the
+  Balron, the zorn's two rounds of Negate. Both name the spell "Dispell" (the PC's D_1E98, the Apple's SUBS.s): kept.
+  Ultima IV's spells have no words of power; the name is all either says.
+- **When a spell is paid for (design: the Apple II's).** The Apple takes the mixture and the magic at the spell's letter
+  (`cmd_cast` @dec_mp), so a spell that will not work where it is cast - "Outdoors Only!", "Combat Only!", "Dungeon
+  Only!", Blink or Gate aboard ship, Resurrect in a fight - costs both; the PC spent the mixture there but the magic only
+  once the spell went (C_63B4). The Apple's (magic.ts castSpell). Both spend the mixture on "M.P. too low!".
+- **A question backed out of (the port's; a question for the owner).** Escape at a spell's own question - who, which
+  way, which phase, which field - lost the mixture in both 1985 versions (and the magic on the Apple). The port's menus
+  are left by B, and B at any of them leaves the cast with nothing spent, no turn either (magic.test "spends nothing").
+  The spell list itself greys a spell none is mixed of, or that the caster's magic is short for, the bar free to rest
+  there and the card saying why, so a mixture is not lost to "M.P. too low!" from it (spellCard.ts chooseSpell).
+- **The spell at work (design: the Apple II's).** Jinx, Negate, Protection and Quickness are one at a time, ten turns,
+  in both; the Apple counts them down each turn in Britannia and the towns as well as each round of a fight
+  (`end_turn`, `end_foes_turn`), the PC only in fights and dungeons (cast in Britannia, an aura waited for the next
+  fight). The Apple's (aura.ts). It was the fight's in plan 4; it is the game's now, shown beside the food, not saved
+  (neither version saves it), and ended by Lord British's raising (C_0EB1's `spell_sta = 7`).
+- **Light outside a dungeon (design: the PC's; a question for the owner).** The Apple lights 100 turns anywhere
+  (`spell_light`), so Light cast before going down lights the dungeon's first turns. The PC says "Dungeon Only!": its
+  dungeon light is Party.f_1dc, which in Britannia is the balloon's height, so Light outdoors would lift a balloon.
+  PARTY.SAV has no other field for it; the port keeps the PC's (the Apple's spend: mixture and magic).
+- **The balloon (design: the Apple II's).** Blink and Gate from the balloon, Dispel aloft, and Open anywhere outdoors in
+  it, are cast on the Apple; the PC refused each ("Failed!").
+- **View in a fight (design: the Apple II's).** The Apple refuses it (`spell_view`: "Failed!", paid); the PC let it be
+  cast. View's map is Peer's (C_C403): plan 5c. Until then View is cast and paid for and says "Not yet!".
+- **Tremor (design: the Apple II's).** One roll a foe under 192 hit points: half struck for 255, a quarter frightened
+  (`spell_tremor`); Lord British spared (the PC struck him for nothing).
+- **A foe frightened was healed (both versions' bug, fixed).** Tremor sets a frightened foe's hit points to 23 (fleeing),
+  in both; so does the Apple's Undead - a foe weaker than that raised to 23. The PC's Undead alone takes it down only
+  from above 23, as meant. Never raised, in either spell (magic.ts frighten).
+- **Sleep at the margin (design: the Apple II's).** The Apple puts a foe to sleep where the roll is its hit points or
+  more, the PC where it is more: the weak sleep, as plan 4's sleep field.
+- **Dispel and Energy beside the field's edge (PC bug, fixed).** SPL_Dispel and SPL_Energy test only `>= 11` of the
+  square beside the caster, so a caster on the field's west or north edge read and wrote outside the field; the Apple
+  checks the screen. The port checks all four edges.
+- **Energy in a dungeon (PC bug, for plan 7).** SPL_Energy says "Failed!" on a square not empty and lays the field
+  there anyway (no return after w_Failed); the Apple fails it (`bne @fail`). Dungeons are plan 7's (magic.ts
+  dungeonSpell).
+- **Dispel outdoors.** 1985 changed only the window of Britannia it held about the party (D_8742): the field came back
+  when the window was read again. The game keeps its own WORLD.MAP (U4Game.world), the squares changed put back as the
+  window scrolls past them or is read afresh (a leap, a town).
+- **Mixing (design: the Apple II's, and the PC's way out).** A reagent the party has none of: the Apple says "NONE OWNED!"
+  and asks again, the PC said "None left!" and left the mixing, the reagents already put in lost (a PC bug); the port
+  greys it. Escape mid-mix puts the reagents back (the PC's; the Apple has no way out but Return). Return with none put
+  in: the PC's "Nothing mixed!" (the Apple's "IT FIZZLES!", nothing spent in either). A controller mixes by the spell
+  and a dial (the recipe taken, never wrong: Ultima V's port), the keyboard by the reagents' letters as 1985's; the
+  spell's card shows the recipe either way (the owner's).
+- **Resurrect.** Good, with the hit points death left, in both: kept, as the healer's raising (plan 5a).
+- **Mix in a fight.** Neither version has it ("Not Here!"): kept.
