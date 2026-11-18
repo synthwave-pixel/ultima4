@@ -48,6 +48,7 @@ import { foesTurn } from './foes.ts';
 import { chestUnder, openChest } from './chest.ts';
 import { afterStep, creaturesTurn, fire, follow, hazards, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
+import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { memberTile, type Battle } from './battle.ts';
@@ -79,6 +80,12 @@ export class U4Play implements MoveWorld {
     say: (t) => this.say(t),
     idle: () => this.idle(),
     panel: () => this.panel(),
+  };
+
+  /** A shop's part of the screen (shops.ts): the panel, a ware weighed on it, and the inn's fight. */
+  private readonly shopView: ShopView = {
+    panel: (weigh) => this.panel(weigh),
+    combat: this.combatView,
   };
 
   constructor(private readonly g: U4Game) {
@@ -193,7 +200,7 @@ export class U4Play implements MoveWorld {
    * then the food, the spell's sign, and the gold - or, aboard ship, the hull. The moons (C_3A80) and the wind (C_353D)
    * in the borders.
    */
-  private panel(): void {
+  private panel(weigh?: (member: number) => Mark | null): void {
     const g = this.g;
     const t = g.text;
     const was = t.current;
@@ -205,7 +212,14 @@ export class U4Play implements MoveWorld {
       t.moveTo(0x18, 1 + i);
       g.print(`${i + 1}-${m.name.slice(0, 8)}`);
       t.moveTo(35, 1 + i);
-      g.print(`${String(m.hp).padStart(3)}${m.status}`);
+      // A ware weighed (shops.ts): the member's mark, in its colour, where the hit points are.
+      const mark = weigh?.(i);
+      if (mark) {
+        const fg = t.win.fg;
+        t.win.fg = mark.colour;
+        g.print(mark.text.padStart(4).slice(0, 4));
+        t.win.fg = fg;
+      } else g.print(`${String(m.hp).padStart(3)}${m.status}`);
     }
     const four = (n: number): string => String(n).padStart(4, '0');
     t.moveTo(0x18, 10);
@@ -311,8 +325,17 @@ export class U4Play implements MoveWorld {
         ['W', [-1, 0]],
       ] as const) {
         const n = this.npcs;
+        const at = (x: number, y: number): number => {
+          for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
+          return -1;
+        };
         let who = -1;
         for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.talk[i] && n.x[i] === s.x + dx && n.y[i] === s.y + dy) who = i;
+        // A merchant (0x52) across a counter (0x60-0x7E), whose shop the counter's row names (shops.ts shopAt).
+        const [cx, cy] = [s.x + dx, s.y + dy];
+        const counter = cx >= 0 && cy >= 0 && cx <= 31 && cy <= 31 ? town.map[cy * 32 + cx] : -1;
+        if (counter >= 0x60 && counter <= 0x7e && at(cx + dx, cy + dy) >= 0 && n.baseTile[at(cx + dx, cy + dy)] === 0x52)
+          if (shopAt(this.g, cy) >= 0) who = at(cx + dx, cy + dy);
         if (who >= 0) out.unshift({ label: `Talk (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, talk: d });
       }
     if (s.transport === BALLOON && !town)
@@ -359,7 +382,7 @@ export class U4Play implements MoveWorld {
       this.refresh();
       if (i < 0) return false;
       const { talk, attack, chest } = items[i];
-      if (talk) await talkTo(g, talk);
+      if (talk) await talkTo(g, talk, this.shopView);
       else if (attack) await this.attack(attack);
       else if (chest) return this.getChest();
       else items[i].act();
@@ -396,7 +419,7 @@ export class U4Play implements MoveWorld {
     }
     if (k === 0x54) {
       const d = await this.askDir('Talk Dir: ');
-      if (d) await talkTo(g, d);
+      if (d) await talkTo(g, d, this.shopView);
       return d !== null;
     }
     if (k === 0x44) {

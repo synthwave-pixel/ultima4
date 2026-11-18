@@ -24,6 +24,7 @@ import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
 import { lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
+import { openShop, shopAt, type ShopView } from './shops.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
@@ -318,10 +319,11 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
 }
 
 /**
- * CMD_Talk: whoever stands `dir` of the party with a conversation; across a counter, a merchant (their shop is plan
- * 5's: not yet); else "Funny, no response!".
+ * CMD_Talk: whoever stands `dir` of the party with a conversation; across a counter, a merchant, whose shop is the
+ * counter's row's (shops.ts, C_A686); else "Funny, no response!". `view` is the play screen's, for a shop's panel and
+ * the inn's fight.
  */
-export async function talkTo(g: U4Game, dir: Dir): Promise<void> {
+export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null): Promise<void> {
   const town = g.town;
   const [dx, dy] = STEP[dir];
   let [x, y] = [g.s.x + dx, g.s.y + dy];
@@ -337,7 +339,15 @@ export async function talkTo(g: U4Game, dir: Dir): Promise<void> {
     [x, y] = [x + dx, y + dy];
     const merchant = x >= 0 && y >= 0 && x <= 31 && y <= 31 ? at(x, y) : -1;
     if (merchant < 0 || n.baseTile[merchant] !== 0x52) return nobody();
-    log(g, 'The shops are not open yet.');
+    const kind = shopAt(g, y - dy);
+    if (kind < 0) return nobody();
+    g.talkingTo = merchant;
+    try {
+      await openShop(g, kind, view);
+    } finally {
+      await speech.end(g, true);
+      g.talkingTo = -1;
+    }
     return;
   }
   const slot = at(x, y);

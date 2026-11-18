@@ -221,7 +221,10 @@ function text(exe: Uint8Array, d: number): string {
   let i = at(d);
   let s = '';
   while (exe[i] !== 0 && exe[i] < 0x80) s += String.fromCharCode(exe[i++]);
-  return s.replace(/[\x12\b]/g, '');
+  return s
+    .split('')
+    .filter((c) => c === '\n' || c >= ' ')
+    .join('');
 }
 
 /** `n` strings one after another from `d`. */
@@ -231,7 +234,12 @@ function texts(exe: Uint8Array, d: number, n: number): string[] {
   for (let k = 0; k < n; k++) {
     let end = i;
     while (exe[end] !== 0) end++;
-    out.push(String.fromCharCode(...exe.subarray(i, end)).replace(/[\x12\b]/g, ''));
+    out.push(
+      String.fromCharCode(...exe.subarray(i, end))
+        .split('')
+        .filter((c) => c === '\n' || c >= ' ')
+        .join(''),
+    );
     i = end + 1;
   }
   return out;
