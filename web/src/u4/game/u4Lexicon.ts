@@ -3,7 +3,7 @@
  *
  * Ultima IV's words (game/lexicon.ts): what its townsfolk answer to - every place's conversations' two words (the
  * TLKs, cut to four letters as C_A4B4 matches them) - the standard topics (D_2A90: name, look, job, health, join,
- * give, bye), and the eight virtues (AVATAR.EXE's shrines' names); a new Avatar knows the virtues, which the gypsy's
+ * give, bye), the pubs' six topics (D_5F34: black stone, sextant...), and the eight virtues (AVATAR.EXE's shrines' names); a new Avatar knows the virtues, which the gypsy's
  * reading named; and Lord British's topics (D_6FF0: truth, love, the abyss, the evil lords...).
  */
 
@@ -26,6 +26,8 @@ export function u4Lexicon(data: U4Data, more: readonly string[] = []): Lexicon {
     for (const r of readTalk(data.files.get(`${base}.TLK`)))
       if (r) for (const k of [r.keyword1, r.keyword2]) if (key(k)) answers.add(key(k));
   for (const w of [...STANDARD_TOPICS, ...data.exe.lbTopics, ...more]) answers.add(key(w));
+  // The pubs' topics (D_5F34), by the four letters the Apple II's pubs match them on.
+  for (const t of data.exe.shops.pub.topics) answers.add(key(t).slice(0, 4));
   const virtues = data.exe.placeNames.slice(24, 32);
   for (const v of virtues) answers.add(key(v));
   const lexicon: Lexicon = { answerable: () => answers, startingWords: virtues };

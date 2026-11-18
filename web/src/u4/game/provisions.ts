@@ -1,0 +1,283 @@
+/**
+ * provisions.ts
+ *
+ * The shops that keep the party going (U4_SHOPS.C): the grocer's rations (SHP_food), the pub's plates, ale and
+ * rumours (SHP_pub), the blind women's reagents (SHP_reagent) and the pirates' guild (SHP_guild) - their questions
+ * menus and their numbers dialled (shops.ts), the Apple II's design where the two 1985 versions differ
+ * (docs/fixing-1985.md, "Shops").
+ */
+
+import type { Item } from '../../game/menu.ts';
+import { key } from '../../game/words.ts';
+import type { U4Game } from './game.ts';
+import { ask, dial, dialStart, letter, MOST, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
+import { karmaDown, karmaUp, log, readLine } from './talk.ts';
+
+/** Food is kept in hundredths of a ration, 9999 rations at most (Party._food). */
+const RATION = 100;
+const MOST_FOOD = 999900;
+/** A grocer's pack: 25 rations. */
+const PACK = 25 * RATION;
+/** The most a pub serves one visit (D_913E). */
+const MOST_ALES = 3;
+/** What an ale costs, and what buys a rumour's asking. */
+const ALE = 2;
+const ASKING = 3;
+/** The virtues a short payment costs (karma_dec). */
+const HONESTY = 0;
+const JUSTICE = 3;
+const HONOR = 5;
+/** What the Apple II takes from each for paying short, whatever the shortfall (SHP4.s:167-176). */
+const SHORT = 4;
+/** And what any purchase gives each. */
+const PAID = 2;
+/** The guild's sextant: item D, which its list does not name (the pub's word for it, D_5F34[1]). */
+const SEXTANT = 3;
+
+/** Capitalised: a pub's topic as a menu's line. */
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** The four letters the Apple II matches a pub's topic on (SHP3.s match_input_inline). */
+const stub = (s: string): string => key(s).slice(0, 4);
+
+/** SHP_food: packs of 25 rations, so many a time as the gold and the larder allow. */
+export const food: Shop = async (g, view) => {
+  const t = g.data.exe.shops.food;
+  const l = t.lines;
+  const s = g.s;
+  const shop = shopIndex(g, t.byPlace);
+  const keeper = t.keepers[shop];
+  const price = t.prices[shop];
+  await say(g, `${l.welcome}${t.names[shop]}`);
+  await say(g, `${keeper}${l.good}`);
+  const want = await yesNo(g);
+  if (want !== true) {
+    if (want === false) await say(g, l.no);
+    return;
+  }
+  await say(g, `${l.best}${price}${l.gp}`);
+  for (;;) {
+    await say(g, l.howMany);
+    if (price > s.gold) {
+      await say(g, l.cantAfford);
+      break;
+    }
+    // 99 packs at most (the Apple II's two digits), no more than the gold pays for and 9999 rations hold.
+    const most = Math.min(MOST, Math.floor(s.gold / price), Math.floor((MOST_FOOD - s.food) / PACK));
+    const n = await dial(g, 0, most, dialStart(g), 'Packs', (k) => `${k * price}gp`);
+    if (!n) {
+      await say(g, l.tooBad);
+      break;
+    }
+    s.food += PACK * n;
+    pay(g, view, price * n);
+    await say(g, l.thanks);
+    if ((await yesNo(g)) !== true) break;
+  }
+  await say(g, l.bye);
+};
+
+/** C_DD24: plates of the pub's specialty, a ration each; true where the visit ends. */
+async function plates(g: U4Game, view: ShopView | null, shop: number): Promise<boolean> {
+  const t = g.data.exe.shops.pub;
+  const l = t.lines;
+  const s = g.s;
+  const price = t.plates[shop];
+  await say(g, `${l.specialty}${t.dishes[shop]}${l.whichCosts}${price}${l.plates}`);
+  if (s.gold < price) {
+    await say(g, l.cantAfford);
+    return true;
+  }
+  const most = Math.min(MOST, Math.floor(s.gold / price), Math.floor((MOST_FOOD - s.food) / RATION));
+  const n = await dial(g, 0, most, dialStart(g), 'Plates', (k) => `${k * price}gp`);
+  if (!n) return true;
+  s.food += RATION * n;
+  pay(g, view, price * n);
+  return false;
+}
+
+/**
+ * What the party asks after (C_DE35's u4_gets): a menu of the pubs' topics it has heard of, or typed in Keyboard input;
+ * the topic's number, or -1 for none of them.
+ */
+async function topic(g: U4Game): Promise<number> {
+  const topics = g.data.exe.shops.pub.topics.slice(0, 6);
+  if (g.options.input !== 'controller') {
+    const typed = await readLine(g, '', 15);
+    return typed ? topics.findIndex((t) => stub(t) === stub(typed)) : -1;
+  }
+  const heard = topics.map((t, i) => (g.words.forStub(stub(t)) !== null ? i : -1)).filter((i) => i >= 0);
+  if (heard.length === 0) return -1;
+  const i = await ask(
+    g,
+    'Ask about',
+    heard.map((n) => ({ label: capital(topics[n]) })),
+  );
+  return i < 0 ? -1 : heard[i];
+}
+
+/** C_DE35: an ale, and for 3 or more a question - the pub's own rumour, for its price. */
+async function ale(g: U4Game, view: ShopView | null, shop: number, drinks: { n: number }): Promise<'again' | 'leave'> {
+  const t = g.data.exe.shops.pub;
+  const l = t.lines;
+  const s = g.s;
+  const keeper = t.keepers[shop];
+  if (drinks.n === MOST_ALES) {
+    await say(g, `${keeper}${l.tooMany}`);
+    return 'leave';
+  }
+  drinks.n++;
+  await say(g, l.mug);
+  let paid = await dial(g, 0, Math.min(MOST, s.gold), g.options.input === 'letters' ? 0 : ALE, 'You pay');
+  if (paid === null) return 'leave';
+  // Nothing paid is not paying (the Apple II's; the PC said nothing).
+  if (paid < ALE) {
+    await say(g, l.wontPay);
+    return 'leave';
+  }
+  pay(g, view, paid);
+  if (paid >= ASKING) {
+    await say(g, l.know);
+    // Each pub knows its own topic only (the Apple II's: the PC's let a pub answer every topic from its own on).
+    if ((await topic(g)) !== shop) await say(g, l.cantHelp);
+    else {
+      while (t.rumourPrices[shop] > paid) {
+        await say(g, l.foggy);
+        const more = await dial(g, 0, Math.min(MOST, s.gold), dialStart(g), 'You give');
+        if (!more) {
+          await say(g, l.sorry);
+          return 'leave';
+        }
+        pay(g, view, more);
+        paid += more;
+      }
+      await say(g, `${keeper}${l.says}${t.rumours[shop]}`);
+    }
+  }
+  await say(g, l.anythin);
+  return (await yesNo(g)) === true ? 'again' : 'leave';
+}
+
+/** SHP_pub: Food or Ale, round again till the party has had enough. */
+export const pub: Shop = async (g, view) => {
+  const t = g.data.exe.shops.pub;
+  const l = t.lines;
+  const shop = shopIndex(g, t.byPlace);
+  const keeper = t.keepers[shop];
+  const drinks = { n: 0 };
+  await say(g, `${keeper}${l.welcome}${t.names[shop]}`);
+  for (;;) {
+    await say(g, `${keeper}${l.whatll}`);
+    const i = await ask(g, 'Food or Ale', [
+      { label: 'Food', key: letter('F') },
+      { label: 'Ale', key: letter('A') },
+    ]);
+    // Space or Escape: gone without a word (as the PC).
+    if (i < 0) return;
+    if (i === 0) {
+      if (await plates(g, view, shop)) break;
+      await say(g, l.hereYe);
+      if ((await yesNo(g)) !== true) break;
+    } else if ((await ale(g, view, shop, drinks)) === 'leave') break;
+  }
+  await say(g, l.bye);
+};
+
+/** SHP_reagent: the six reagents, each at the shop's price, paid what the party chooses to pay. */
+export const reagents: Shop = async (g, view) => {
+  const t = g.data.exe.shops.reagents;
+  const l = t.lines;
+  const s = g.s;
+  const shop = shopIndex(g, t.byPlace);
+  const keeper = t.keepers[shop];
+  const names = g.data.exe.reagentNames;
+  const prices = t.prices[shop];
+  await say(g, `${l.blind}${t.names[shop]}`);
+  await say(g, `${l.iAm}${keeper}${l.need}`);
+  if ((await yesNo(g)) === true) {
+    await say(g, l.veryWell);
+    for (;;) {
+      const items: Item[] = prices.map((price, i) => ({
+        label: `${names[i]} ${price}gp`,
+        key: letter('A') + i,
+        enabled: s.reagents[i] < MOST,
+      }));
+      const i = await ask(g, 'Your Interest', items);
+      if (i < 0) break;
+      const price = prices[i];
+      await say(g, `${l.weSell}${names[i]}${l.for}${price}${l.howMany}`);
+      const n = await dial(g, 0, MOST - s.reagents[i], dialStart(g), 'How many?', (k) => `${k * price}gp`);
+      if (n) {
+        const total = n * price;
+        await say(g, `${l.thatWillBe}${total}${l.youPay}`);
+        if (s.gold < 1) await say(g, l.notGold);
+        else {
+          // The price offered first; nothing paid is asked again (the Apple II's: the PC took nothing for nothing).
+          const start = g.options.input === 'letters' ? 0 : Math.min(total, s.gold);
+          let paid: number | null;
+          do paid = await dial(g, 0, s.gold, start, 'You pay');
+          while (paid === 0);
+          if (paid !== null) {
+            const said = (text: string): void => log(g, text);
+            if (paid < total) for (const v of [HONESTY, JUSTICE, HONOR]) karmaDown(s, v, SHORT, said);
+            for (const v of [HONESTY, JUSTICE, HONOR]) karmaUp(s, v, PAID);
+            pay(g, view, paid);
+            s.reagents[i] += n;
+            await say(g, l.veryGood);
+          }
+        }
+      } else await say(g, l.iSee);
+      await say(g, l.anythingElse);
+      if ((await yesNo(g)) !== true) break;
+    }
+  }
+  view?.panel();
+  await say(g, `${keeper}${l.bye}`);
+};
+
+/** SHP_guild: torches, gems and keys by the pack, and the sextant (item D) for a party that has heard of it. */
+export const guild: Shop = async (g, view) => {
+  const t = g.data.exe.shops.guild;
+  const l = t.lines;
+  const s = g.s;
+  const shop = shopIndex(g, t.byPlace);
+  const keeper = t.keepers[shop];
+  const held = (): number[] => [s.torches, s.gems, s.keys, s.sextants];
+  const sextant = capital(g.data.exe.shops.pub.topics[1]);
+  view?.panel();
+  await say(g, `${l.avast}${keeper}${l.asks}`);
+  await say(g, `${keeper}${l.welcome}${t.names[shop]}`);
+  await say(g, l.seeGoods);
+  while ((await yesNo(g)) === true) {
+    // The list's heading; its lines are the menu's.
+    await say(g, `${keeper}${l.goodMate.split('\n')[0]}`);
+    const goods = [...t.goods];
+    if (g.words.forStub(stub(sextant)) !== null) goods.push(sextant);
+    const items: Item[] = goods.map((name, i) => ({
+      label: `${name} ${t.prices[i]}gp`,
+      key: letter('A') + i,
+      enabled: held()[i] < MOST,
+    }));
+    const i = await ask(g, "Wat'l it be", items);
+    if (i < 0) break;
+    await say(g, t.describe[i]);
+    await say(g, l.willBuy);
+    // Anything but Yes: grumbled at, and more shown (the Apple II's; the PC's No left).
+    if ((await yesNo(g)) !== true) await say(g, l.grmbl);
+    else {
+      if (s.gold < t.prices[i]) {
+        await say(g, l.buzz);
+        return;
+      }
+      const n = Math.min(MOST, held()[i] + t.amounts[i]);
+      if (i === 0) s.torches = n;
+      else if (i === 1) s.gems = n;
+      else if (i === 2) s.keys = n;
+      else if (i === SEXTANT) s.sextants = n;
+      pay(g, view, t.prices[i]);
+      await say(g, l.fine);
+    }
+    await say(g, `${keeper}${l.seeMore}`);
+  }
+  view?.panel();
+  await say(g, `${keeper}${l.bye}`);
+};
