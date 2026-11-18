@@ -89,5 +89,5 @@ export function readDungeon(data: Uint8Array): Dungeon {
 /** What the cell at (x, y) of level z is, and its detail. */
 export function cellAt(d: Dungeon, z: number, x: number, y: number): { cell: Cell; low: number } {
   const b = d.levels[z][(y & 7) * 8 + (x & 7)];
-  return { cell: (b >> 4) as Cell, low: b & 0x0f };
+  return { cell: b >> 4, low: b & 0x0f };
 }
