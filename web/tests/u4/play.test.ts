@@ -10,6 +10,7 @@ import { ON_FOOT } from '../../src/u4/game/move.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { FakePlatform } from '../helpers.ts';
+import { MockRandom } from '../mockRandom.ts';
 import { u4Files } from './helpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -123,6 +124,9 @@ describe('play in Britannia, by controller alone', () => {
     const p = new FakePlatform();
     const g = new U4Game(loadU4Data(u4Files()), p);
     g.options.input = 'controller';
+    // The dice fixed: the wind turns at random, and one time in thirty-odd it stood against the sail and held the ship
+    // back (C_2A5A, "Slow progress!"), the test's square one short.
+    g.rng = new MockRandom(1);
     const [x, y] = shore();
     [g.s.x, g.s.y] = [x, y];
     g.s.size = 1;
