@@ -27,9 +27,13 @@ function debugIndex(): Plugin {
   };
 }
 
+/** The Ultima IV files the dev server's scan gives (the tests read their own: GAMEDATA, U4_GAMEDATA). */
+const SCAN_DATA = fileURLToPath(new URL('../gamedata/ultima4', import.meta.url));
+const UPGRADE_FILE = /\.(EGA|VGA|PAL|XMI)$/i;
+
 /**
- * Development only: serves ../gamedata/ultima5 at /gamedata/, with an index at /gamedata/index.json, for the installer's Scan for game
- * files... (install/sources.ts webCopy). Never part of a production build.
+ * Development only: serves ../gamedata/ultima4 at /gamedata/, with an index at /gamedata/index.json, for the installer's Scan for game
+ * files... (install/sources.ts webCopy): the game the app starts. Never part of a production build.
  */
 function devGameData(): Plugin {
   return {
@@ -40,17 +44,17 @@ function devGameData(): Plugin {
         const name = decodeURIComponent((req.url ?? '/').slice(1).split('?')[0]);
         try {
           if (name === 'index.json') {
-            const files = readdirSync(GAMEDATA).filter((f) => statSync(join(GAMEDATA, f)).isFile());
-            // The Upgrade's music, from its folder.
-            const upgrade = join(GAMEDATA, 'upgrade');
-            if (existsSync(upgrade)) for (const f of readdirSync(upgrade)) if (f.toUpperCase().endsWith('.XMI')) files.push(`upgrade/${f}`);
+            const files = readdirSync(SCAN_DATA).filter((f) => statSync(join(SCAN_DATA, f)).isFile());
+            // The Upgrade's pictures, palettes and music, from its folder (u4/install/spec.ts keeps them).
+            const upgrade = join(SCAN_DATA, 'upgrade');
+            if (existsSync(upgrade)) for (const f of readdirSync(upgrade)) if (UPGRADE_FILE.test(f)) files.push(`upgrade/${f}`);
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify(files));
             return;
           }
-          if (name.includes('..') || (name.includes('/') && !/^upgrade\/[^/]+\.XMI$/i.test(name))) return next();
+          if (name.includes('..') || (name.includes('/') && !(/^upgrade\/[^/]+$/.test(name) && UPGRADE_FILE.test(name)))) return next();
           res.setHeader('Content-Type', 'application/octet-stream');
-          res.end(readFileSync(join(GAMEDATA, name)));
+          res.end(readFileSync(join(SCAN_DATA, name)));
         } catch {
           next();
         }
@@ -102,6 +106,22 @@ function tests(mode: string): string[] {
   return existsSync(join(GAMEDATA_U4, 'AVATAR.EXE')) ? ['tests/**/*.test.ts'] : ['tests/*.test.ts'];
 }
 
+/** Ultima V's brand, for Ultima V's tests (tests/brand.ultima5.ts). */
+const BRAND_U5 = fileURLToPath(new URL('tests/brand.ultima5.ts', import.meta.url));
+
+/** The tests by game: Ultima V's (all but tests/u4) and Ultima IV's; a game with none is left out. */
+function split(globs: string[]): [string, string[]][] {
+  const u4 = globs.filter((g) => g.startsWith('tests/u4'));
+  const u5 = globs.flatMap((g) => (g === 'tests/**/*.test.ts' ? ['tests/*.test.ts'] : g.startsWith('tests/u4') ? [] : [g]));
+  if (globs.includes('tests/**/*.test.ts')) u4.push('tests/u4/**/*.test.ts');
+  return (
+    [
+      ['ultima5', u5],
+      ['ultima4', u4],
+    ] as [string, string[]][]
+  ).filter(([, g]) => g.length > 0);
+}
+
 export default defineConfig(({ mode }) => ({
   // VITE_BASE lets a deployment under a sub-path (GitHub Pages) prefix asset URLs.
   base: process.env.VITE_BASE ?? '/',
@@ -117,9 +137,9 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       registerType: 'prompt',
       manifest: {
-        name: 'Ultima V',
-        short_name: 'Ultima V',
-        description: 'Ultima V: Warriors of Destiny, on a new engine, with your own copy of the game',
+        name: 'Ultima IV',
+        short_name: 'Ultima IV',
+        description: 'Ultima IV: Quest of the Avatar, on a new engine, with your own copy of the game',
         display: 'standalone',
         orientation: 'landscape',
         background_color: '#000000',
@@ -206,8 +226,16 @@ export default defineConfig(({ mode }) => ({
   },
   test: {
     environment: 'node',
-    include: tests(mode),
     // A CI runner's few cores run many test files at once, and the heavier drawing tests overrun the 5 s default there.
     testTimeout: process.env.CI ? 30000 : 5000,
+    // Two projects: Ultima V's tests, which come down from ultima5 unchanged, see Ultima V's brand (tests/
+    // brand.ultima5.ts in brand.ts's place: its keys, its name, its repository); Ultima IV's see the app's own.
+    projects: [
+      ...split(tests(mode)).map(([name, include]) => ({
+        extends: true as const,
+        test: { name, include },
+        ...(name === 'ultima5' ? { resolve: { alias: [{ find: /^(?:\.{1,2}\/)+(?:src\/)?brand\.ts$/, replacement: BRAND_U5 }] } } : {}),
+      })),
+    ],
   },
 }));
