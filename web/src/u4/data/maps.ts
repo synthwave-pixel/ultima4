@@ -30,19 +30,23 @@ export function readWorld(data: Uint8Array): Uint8Array {
 /** The tile at (x, y) of a world read by readWorld. */
 export const worldTile = (world: Uint8Array, x: number, y: number): number => world[(y & 0xff) * WORLD + (x & 0xff)];
 
-/** A table of 32 people or things (struct tNPC). */
+/** A table of 32 people or things (U4.H struct tNPC). */
 export interface Npcs {
-  baseTile: Uint8Array;
+  /** _gtile (+0x00): the frame shown now. */
+  tile: Uint8Array;
   x: Uint8Array;
   y: Uint8Array;
-  tile: Uint8Array;
+  /** _tile (+0x60): what it is, its frames counted from it (C_3605). */
+  baseTile: Uint8Array;
   prevX: Uint8Array;
   prevY: Uint8Array;
+  /** _var: how it moves (0 stays, 1-0x7f wanders, 0x80-0xfe follows, 0xff attacks). */
   movement: Uint8Array;
+  /** _tlkidx: its conversation in the place's TLK, 1-16 (0 none). */
   talk: Uint8Array;
 }
 
-const COLUMNS = ['baseTile', 'x', 'y', 'tile', 'prevX', 'prevY', 'movement', 'talk'] as const;
+const COLUMNS = ['tile', 'x', 'y', 'baseTile', 'prevX', 'prevY', 'movement', 'talk'] as const;
 
 /** The table of 256 bytes at `offset`. */
 export function readNpcs(data: Uint8Array, offset = 0): Npcs {
