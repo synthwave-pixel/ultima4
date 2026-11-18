@@ -1,0 +1,228 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { readTown } from '../../src/u4/data/maps.ts';
+import { drawVision } from '../../src/u4/game/peer.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { search, type SearchView } from '../../src/u4/game/search.ts';
+import { enter } from '../../src/u4/game/town.ts';
+import { steps } from './helpers.ts';
+import { data, memoryStore, party } from './magicHelpers.ts';
+
+beforeEach(memoryStore);
+afterEach(() => useStore());
+
+const HONOR = 5;
+const BELL = 1 << 4;
+const SKULL = 1 << 0;
+const CAST_SKULL = 1 << 1;
+const BOOK = 1 << 3;
+const CANDLE = 1 << 2;
+const MANDRAKE = 7;
+const NIGHTSHADE = 6;
+
+/** Where the search table puts `what` (the first such square). */
+const square = (what: string): { place: number; x: number; y: number } => data.exe.items.search.finds.find((f) => f.what === what)!;
+
+/** A party of one standing on `what`'s square (in its place, entered), the moons new, honor 50; and a view keeping what is said. */
+function on(what: string): { g: ReturnType<typeof party>['g']; p: ReturnType<typeof party>['p']; said: string[]; view: SearchView } {
+  const { g, p, said } = party();
+  const at = square(what);
+  if (at.place) {
+    [g.s.x, g.s.y] = data.exe.places[at.place - 1];
+    enter(g, () => {});
+  }
+  [g.s.x, g.s.y] = [at.x, at.y];
+  [g.s.trammel, g.s.felucca] = [0, 0];
+  g.s.karma.fill(50);
+  g.s.moves = 0x1234;
+  g.s.lastFound = 0;
+  g.s.members[0].xp = 100;
+  const view: SearchView = { say: (t) => void said.push(t), panel: () => {}, draw: () => {} };
+  return { g, p, said, view };
+}
+
+describe('Search (CMD_Search)', () => {
+  it('finds nothing where nothing is', async () => {
+    const { g, said, view } = on('bell');
+    g.s.x++;
+    expect(await search(g, view)).toBe(true);
+    expect(said).toEqual(['Search...', 'Nothing Here!']);
+  });
+
+  it('finds the bell by controller alone, once: honor 5, 400 experience', async () => {
+    const { g, p } = on('bell');
+    g.inPlay = true;
+    steps(g, p, [Pad.A, 'Search', Pad.A, 'Search']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    // (The log's window wraps the words: read as one line.)
+    expect(p.log.replace(/\s+/g, ' ')).toMatch(/Search\.\.\. You find\.\.\. The Bell of Courage! .*Search\.\.\. Nothing Here!/);
+    expect(g.s.items & BELL).toBe(BELL);
+    expect(g.s.karma[HONOR]).toBe(55);
+    expect(g.s.members[0].xp).toBe(500);
+    // And by the keyboard's S, the horn's.
+    const horn = on('horn');
+    horn.g.inPlay = true;
+    horn.g.options.input = 'letters';
+    horn.p.keys.push(0x53);
+    await expect(new U4Play(horn.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(horn.p.log).toMatch(/A Silver Horn!/);
+    expect(horn.g.s.items & (1 << 8)).toBeTruthy();
+  });
+
+  it('finds mandrake and nightshade only at the new moons, once a tier, and drops what passes 99', async () => {
+    const { g, said, view } = on('mandrake');
+    g.s.trammel = 1;
+    await search(g, view);
+    expect(said.at(-1)).toBe('Nothing Here!');
+    g.s.trammel = 0;
+    g.s.reagents[MANDRAKE] = 95;
+    said.length = 0;
+    await search(g, view);
+    expect(said).toEqual(['Search...', 'You find...', 'Mandrake Root!', 'Dropped some!']);
+    expect(g.s.reagents[MANDRAKE]).toBe(99);
+    expect(g.s.lastFound).toBe(0x1234 & 0xf0);
+    // Again in the same sixteen moves (moves & 0xF0): nothing; in the next, more.
+    said.length = 0;
+    await search(g, view);
+    expect(said.at(-1)).toBe('Nothing Here!');
+    g.s.moves += 16;
+    g.s.reagents[MANDRAKE] = 10;
+    await search(g, view);
+    expect(g.s.reagents[MANDRAKE]).toBeGreaterThanOrEqual(12);
+    expect(g.s.reagents[MANDRAKE]).toBeLessThanOrEqual(19);
+    const n = on('nightshade');
+    await search(n.g, n.view);
+    expect(n.said).toContain('Nightshade!');
+    expect(n.g.s.reagents[NIGHTSHADE]).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps the reagents’ cooldown for the reagents alone', async () => {
+    // The bell found in the same sixteen moves leaves the mandrake to be found (both 1985 versions set it for any find).
+    const bell = on('bell');
+    await search(bell.g, bell.view);
+    expect(bell.g.s.lastFound).toBe(0);
+    const { g, said, view } = on('mandrake');
+    g.s.lastFound = 0x40;
+    g.s.moves = 0x1234; // its tier 0x30: not the bell's
+    await search(g, view);
+    expect(said).toContain('Mandrake Root!');
+  });
+
+  it('finds the skull and the black stone at the new moons only', async () => {
+    for (const [what, line] of [
+      ['skull', 'The Skull of Mondain the Wizard!'],
+      ['blackStone', 'The Black Stone!'],
+    ]) {
+      const { g, said, view } = on(what);
+      g.s.felucca = 3;
+      await search(g, view);
+      expect(said.at(-1)).toBe('Nothing Here!');
+      g.s.felucca = 0;
+      await search(g, view);
+      expect(said.at(-1)).toBe(line);
+    }
+    const skull = on('skull');
+    skull.g.s.items = CAST_SKULL; // cast into the Abyss: gone for good
+    await search(skull.g, skull.view);
+    expect(skull.said.at(-1)).toBe('Nothing Here!');
+    const found = on('skull');
+    await search(found.g, found.view);
+    expect(found.g.s.items & SKULL).toBe(SKULL);
+    expect(found.g.s.members[0].xp).toBe(500);
+    const black = on('blackStone');
+    await search(black.g, black.view);
+    expect([black.g.s.stones, black.g.s.members[0].xp]).toEqual([0x80, 300]);
+    // The white stone, under any moons.
+    const white = on('whiteStone');
+    white.g.s.trammel = 5;
+    await search(white.g, white.view);
+    expect(white.said.at(-1)).toBe('The White Stone!');
+    expect(white.g.s.stones).toBe(0x40);
+  });
+
+  it('finds the runes, the book, the candle in their places', async () => {
+    const { g, said, view } = on('rune'); // Moonglow's: Honesty
+    expect(g.s.location).toBe(5);
+    await search(g, view);
+    expect(said).toEqual(['Search...', 'You find...', 'The rune of Honesty!']);
+    expect([g.s.runes, g.s.members[0].xp, g.s.karma[HONOR]]).toEqual([0x01, 200, 55]);
+    await search(g, view);
+    expect(said.at(-1)).toBe('Nothing Here!');
+    // Paws' rune is Humility's (D_2904's last), its bit the eighth.
+    const paws = on('rune');
+    paws.g.s.location = 0;
+    [paws.g.s.x, paws.g.s.y] = data.exe.places[12];
+    enter(paws.g, () => {});
+    [paws.g.s.x, paws.g.s.y] = [0x1d, 0x1d];
+    await search(paws.g, paws.view);
+    expect(paws.said.at(-1)).toBe('The rune of Humility!');
+    expect(paws.g.s.runes).toBe(0x80);
+    for (const [what, bit, line] of [
+      ['book', BOOK, 'The Book of Truth!'],
+      ['candle', CANDLE, 'The Candle of Love!'],
+    ] as const) {
+      const f = on(what);
+      await search(f.g, f.view);
+      expect(f.said.at(-1)).toBe(line);
+      expect(f.g.s.items).toBe(bit);
+    }
+    // In Britannia, a town's square finds nothing.
+    const out = party();
+    [out.g.s.x, out.g.s.y] = [6, 6];
+    const said2: string[] = [];
+    await search(out.g, { say: (t) => void said2.push(t), panel: () => {}, draw: () => {} });
+    expect(said2.at(-1)).toBe('Nothing Here!');
+  });
+
+  it('gives the mystic arms to an Avatar of all eight only', async () => {
+    for (const [what, line] of [
+      ['mysticArmour', 'Mystic Armour!'],
+      ['mysticWeapons', 'Mystic Weapons!'],
+    ]) {
+      const { g, said, view } = on(what);
+      await search(g, view);
+      expect(said.at(-1)).toBe('Nothing Here!');
+      g.s.karma.fill(0);
+      await search(g, view);
+      expect(said.at(-1)).toBe(line);
+      expect(what === 'mysticArmour' ? g.s.armours[7] : g.s.weapons[15]).toBe(8);
+      expect(g.s.members[0].xp).toBe(500);
+      await search(g, view);
+      expect(said.at(-1)).toBe('Nothing Here!');
+    }
+  });
+
+  it('turns the telescope’s knob to a place’s map, and B to nothing', async () => {
+    const { g, p, said, view } = on('telescope');
+    let dots = 0;
+    p.draw.plot = () => void dots++;
+    // The knob: A-P (1985 marks it no more than that); F, Britain's (D_0824's sixth).
+    steps(g, p, ['F', Pad.A]);
+    expect(await search(g, view)).toBe(true);
+    expect(said).toEqual(['Search...', 'You see a knob on the Telescope marked A-P']);
+    expect(g.menuShown).toBeNull();
+    expect(dots).toBeGreaterThan(500);
+    // The map was Britain's (BRITAIN.ULT), as its own dots count it - not the Lycaeum's.
+    const count = (map: Uint8Array): number => {
+      let n = 0;
+      p.draw.plot = () => void n++;
+      drawVision(g, map);
+      return n;
+    };
+    expect(dots).toBe(count(readTown(data.files.get('BRITAIN.ULT')).map));
+    expect(dots).not.toBe(count(g.town!.map));
+    // B at the knob: nothing, and no turn.
+    const back = on('telescope');
+    back.p.keys.push(Pad.B);
+    expect(await search(back.g, back.view)).toBe(false);
+    expect(back.g.s.karma[HONOR]).toBe(50);
+  });
+
+  it('searches from the balloon aloft, as the Apple II', async () => {
+    const { g, said, view } = on('wheel');
+    [g.s.transport, g.s.flying] = [0x18, 1];
+    await search(g, view);
+    expect(said.at(-1)).toBe('The Wheel from the H.M.S. Cape!');
+  });
+});

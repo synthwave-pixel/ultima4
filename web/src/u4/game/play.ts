@@ -54,6 +54,7 @@ import { auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
 import { castCommand } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
+import { search, type SearchView } from './search.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { memberTile, type Battle } from './battle.ts';
@@ -117,6 +118,13 @@ export class U4Play implements MoveWorld {
   private readonly visionView: VisionView = {
     draw: () => this.refresh(),
     window: () => this.win,
+  };
+
+  /** Search's (search.ts): the log, the panel, and the telescope's map. */
+  private readonly searchView: SearchView = {
+    ...this.visionView,
+    say: (t) => this.say(t),
+    panel: () => this.panel(),
   };
 
   /** A shop's part of the screen (shops.ts): the panel, a ware weighed on it, and the inn's fight. */
@@ -391,6 +399,8 @@ export class U4Play implements MoveWorld {
           const word = costsKarma(this.g, attackable(this.g, d)) ? 'Attack!' : 'Attack';
           out.push({ label: `${word} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d });
         }
+    // Search (CMD_Search): Britannia and the places, aloft as on the ground (the Apple II's).
+    out.push({ label: 'Search', act: () => {}, run: async () => (await search(this.g, this.searchView)) || 'held' });
     // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
@@ -440,6 +450,7 @@ export class U4Play implements MoveWorld {
     if (k === 0x43) return this.cast();
     if (k === 0x4d) return (await mixCommand(g, this.magicView), true);
     if (k === 0x50) return this.peer();
+    if (k === 0x53) return (await search(g, this.searchView)) || 'held';
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));
