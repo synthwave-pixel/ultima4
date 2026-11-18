@@ -203,7 +203,7 @@ describe('Use (CMD_Use)', () => {
     p.keys.push(0x55, Pad.A);
     await expect(fight(g, view, async () => {})).rejects.toThrow(/ran out of keys/);
     expect(said).toContain('You hold the evil Skull of Mondain the Wizard aloft....');
-    expect(b.foes.filter((f) => f !== null).map((f) => f!.base)).toEqual([0x5e]);
+    expect(b.foes.filter((f) => f !== null).map((f) => f.base)).toEqual([0x5e]);
     // Without him, the fight ends won.
     const won = holding(bit(ST.skull));
     won.g.options.input = 'letters';
