@@ -14,7 +14,8 @@
 
 import { amount, choose, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
-import type { ShopKind } from '../data/shopText.ts';
+import { Colour } from '../../ui/colours.ts';
+import type { ArmsShop, ShopKind } from '../data/shopText.ts';
 import { SHOP_KINDS } from '../data/shopText.ts';
 import type { CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
@@ -137,8 +138,183 @@ export const horses: Shop = async (g, view) => {
   s.transport = HORSE;
 };
 
+/** The most of a ware, a reagent or a tool the party holds (the 1985 caps). */
+export const MOST = 99;
+/** The most gold (the sale's clamp, C_CEBE). */
+export const MOST_GOLD = 9999;
+
+/** Where a dial starts: 1 for a controller's up and down, 0 for the keyboard's digits to be typed into. */
+export const dialStart = (g: U4Game): number => (g.options.input === 'letters' ? 0 : 1);
+
+/** An armoury: the weaponsmith's or the armourer's tables, and what the party has of them. */
+interface Arms {
+  shop: ArmsShop;
+  /** The wares' names (D_1E98[37...] or [53...]). */
+  names: string[];
+  /** How the wares are named in a list of them: the weapons plural (1985's 's'). */
+  plural: (name: string) => string;
+  held: number[];
+  /** What each member has readied, and its worth (weapons' blows, armour's defence). */
+  readied: (member: number) => number;
+  values: number[];
+  classes: number[];
+  /** The Apple II's armourer ends the visit where the party cannot pay for one (SHP1.s:183-188). */
+  cantPayEnds: boolean;
+}
+
+function weaponArms(g: U4Game): Arms {
+  const t = g.data.exe;
+  return {
+    shop: t.shops.weapons,
+    names: t.weaponNames,
+    plural: (n) => `${n}s`,
+    held: g.s.weapons,
+    readied: (m) => g.s.members[m].weapon,
+    values: t.weaponValues,
+    classes: t.weaponClasses,
+    cantPayEnds: false,
+  };
+}
+
+function armourArms(g: U4Game): Arms {
+  const t = g.data.exe;
+  return {
+    shop: t.shops.armour,
+    names: t.armourNames,
+    plural: (n) => n,
+    held: g.s.armours,
+    readied: (m) => g.s.members[m].armour,
+    values: t.armourValues,
+    classes: t.armourClasses,
+    cantPayEnds: true,
+  };
+}
+
+/**
+ * A ware weighed for each member (the port's, as Ultima V's shopCard): its worth less what the member has readied -
+ * green where it is better, red where worse, white the same - or grey where the member's class may not ready it
+ * (CMD_Ready's and CMD_Wear's D_2334). Null past the party.
+ */
+export function weigh(g: U4Game, a: Arms, ware: number): (member: number) => Mark | null {
+  return (m) => {
+    if (m >= g.s.size) return null;
+    if (((0x80 >> g.s.members[m].cls) & a.classes[ware]) === 0) return { text: '--', colour: Colour.darkGray };
+    const d = a.values[ware] - a.values[a.readied(m)];
+    if (d === 0) return { text: '=', colour: Colour.brightWhite };
+    return d > 0 ? { text: `+${d}`, colour: Colour.brightGreen } : { text: String(d), colour: Colour.brightRed };
+  };
+}
+
+/** C_CD80 and C_D1D0: the wares offered, one bought in what number the party can pay for and hold. */
+async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, keeper: string): Promise<void> {
+  const l = a.shop.lines;
+  const s = g.s;
+  await say(g, l.opening);
+  for (;;) {
+    await say(g, l.wares);
+    const wares = a.shop.wares[shop].filter((w) => w !== 0);
+    const items: Item[] = wares.map((w) => ({
+      label: `${a.plural(a.names[w])} ${a.shop.prices[w]}gp`,
+      key: letter('A') + w,
+      enabled: a.held[w] < MOST,
+    }));
+    const was = g.choiceWatch;
+    g.choiceWatch = (at) => view?.panel(weigh(g, a, wares[at]));
+    let i: number;
+    try {
+      i = await ask(g, 'Wares', items);
+    } finally {
+      g.choiceWatch = was;
+      view?.panel();
+    }
+    if (i < 0) return;
+    const ware = wares[i];
+    const price = a.shop.prices[ware];
+    if (price > s.gold) {
+      await say(g, l.cantPay);
+      if (a.cantPayEnds) return;
+    } else {
+      await say(g, a.shop.describe[ware - 1]);
+      await say(g, l.howMany);
+      const most = Math.min(MOST - a.held[ware], Math.floor(s.gold / price));
+      const n = await dial(g, 0, most, dialStart(g), 'How many?', (k) => `${k * price}gp`);
+      if (n === 0) await say(g, l.tooBad);
+      else if (n !== null) {
+        // C_CD1D and C_D16D: paid in whole numbers (the PC's 16-bit total wrapped), no more than 99 held.
+        pay(g, view, price * n);
+        a.held[ware] += n;
+        await say(g, `${keeper}${l.fine}`);
+      }
+    }
+    await say(g, l.anythingElse);
+    if ((await yesNo(g)) !== true) return;
+  }
+}
+
+/** C_CEBE and C_D2F8: what the party has bought back, each piece at half its price (the Apple II's, floored apiece). */
+async function sellArms(g: U4Game, view: ShopView | null, a: Arms): Promise<void> {
+  const l = a.shop.lines;
+  const s = g.s;
+  await say(g, l.whichSell);
+  for (;;) {
+    const owned = a.held.map((n, w) => (w > 0 && n > 0 ? w : -1)).filter((w) => w > 0);
+    if (owned.length === 0) return;
+    const items: Item[] = owned.map((w) => ({ label: `${a.names[w]} (${a.held[w]})`, key: letter('A') + w }));
+    const i = await ask(g, 'You sell', items);
+    if (i < 0) return;
+    const ware = owned[i];
+    const half = a.shop.prices[ware] >> 1;
+    let n = 1;
+    if (a.held[ware] > 1) {
+      await say(g, `${l.howManyOf}${a.names[ware]}${l.sellHowMany}`);
+      const k = await dial(g, 0, a.held[ware], dialStart(g), 'How many?', (k) => `${k * half}gp`);
+      if (!k) {
+        if (k === 0) await say(g, l.tooBad);
+        return;
+      }
+      n = k;
+      await say(g, `${l.give}${n * half}${l.gpFor}${n > 1 ? l.them : l.it}`);
+    } else await say(g, `${l.giveOne}${half}${l.gpForThat}${a.names[ware]}`);
+    await say(g, l.deal);
+    const deal = await yesNo(g);
+    if (deal === null) return;
+    if (!deal) {
+      await say(g, l.refused);
+      continue;
+    }
+    a.held[ware] -= n;
+    s.gold = Math.min(MOST_GOLD, s.gold + n * half);
+    view?.panel();
+    await say(g, l.sold);
+  }
+}
+
+/** SHP_weapon and SHP_armor: Buy or Sell, and the keeper's goodbye. */
+async function armsShop(g: U4Game, view: ShopView | null, a: Arms): Promise<void> {
+  const l = a.shop.lines;
+  const shop = shopIndex(g, a.shop.byPlace);
+  const keeper = a.shop.keepers[shop];
+  view?.panel();
+  await say(g, `${l.welcome}${a.shop.names[shop]}`);
+  await say(g, `${keeper}${l.buyOrSell}`);
+  const i = await ask(g, 'Buy or Sell', [
+    { label: 'Buy', key: letter('B') },
+    { label: 'Sell', key: letter('S') },
+  ]);
+  if (i === 0) await buyArms(g, view, a, shop, keeper);
+  else if (i === 1) await sellArms(g, view, a);
+  view?.panel();
+  await say(g, `${keeper}${l.bye}`);
+}
+
+/** SHP_weapon (C_D085). */
+export const weapons: Shop = (g, view) => armsShop(g, view, weaponArms(g));
+
+/** SHP_armor (C_D4AE). */
+export const armour: Shop = (g, view) => armsShop(g, view, armourArms(g));
+
 /** The shops built, by kind. */
-const SHOPS: Partial<Record<ShopKind, Shop>> = { horses };
+const SHOPS: Partial<Record<ShopKind, Shop>> = { weapons, armour, horses };
 
 /** D_2D54[kind]: the shop's visit. */
 export async function openShop(g: U4Game, kind: number, view: ShopView | null): Promise<void> {

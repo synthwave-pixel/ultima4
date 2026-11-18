@@ -61,12 +61,12 @@ export function atShop(data: U4Data, loc: number, kind: ShopKind): { g: U4Game; 
   return { g, p, dir: c.dir };
 }
 
-/** A play screen that draws nothing, keeping the marks the panel was last asked to show; a fight's words to the log. */
-export function fakeView(g?: U4Game): ShopView & { marks: (Mark | null)[] } {
+/** A play screen that draws nothing, keeping each weighing the panel was asked to show; a fight's words to the log. */
+export function fakeView(g?: U4Game): ShopView & { weighed: (Mark | null)[][] } {
   const v = {
-    marks: [] as (Mark | null)[],
+    weighed: [] as (Mark | null)[][],
     panel(weigh?: (member: number) => Mark | null): void {
-      v.marks = weigh ? Array.from({ length: 8 }, (_, i) => weigh(i)) : [];
+      if (weigh) v.weighed.push(Array.from({ length: 8 }, (_, i) => weigh(i)));
     },
     combat: { draw: () => {}, say: (t: string) => void g?.print(`${t}\n`), idle: () => {}, panel: () => {} },
   };
