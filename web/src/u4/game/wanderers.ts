@@ -13,6 +13,7 @@
  * 10, and each member half the time 0-24); the cannon the PC's.
  */
 
+import { auraIs } from './aura.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { notEvil, partyBlow } from './blows.ts';
@@ -370,7 +371,7 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
 
 /**
  * After the party's step `d` in Britannia: east onto (0xDD, 0xE0), the pirate fleet (C_280A); south into Verity's
- * isle (0xE5-0xE9, 0xD4-0xD8), its eight daemons (C_27D9 - the horn that stays them is magic's plan).
+ * isle (0xE5-0xE9, 0xD4-0xD8), its eight daemons (C_27D9), but not while the silver horn sounds (use.ts).
  */
 export function afterStep(g: U4Game, d: Dir): void {
   const s = g.s;
@@ -380,7 +381,8 @@ export function afterStep(g: U4Game, d: Dir): void {
     g.data.exe.pirateFleet.forEach((f, i) => {
       [n.baseTile[i], n.tile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i]] = [PIRATE, f.facing, f.x, f.y, f.x, f.y];
     });
-  if (d === 'S' && s.x >= 0xe5 && s.x < 0xea && s.y >= 0xd4 && s.y < 0xd9)
+  // Not while the silver horn sounds (use.ts, C_27D9's test of spell_sta).
+  if (d === 'S' && !auraIs(g, 'H') && s.x >= 0xe5 && s.x < 0xea && s.y >= 0xd4 && s.y < 0xd9)
     for (let i = 7; i >= 0; i--) {
       [n.baseTile[i], n.tile[i], n.x[i], n.y[i]] = [DAEMON, DAEMON, 0xe7, byte(s.y + 1)];
       [n.prevX[i], n.prevY[i]] = [n.x[i], n.y[i]];

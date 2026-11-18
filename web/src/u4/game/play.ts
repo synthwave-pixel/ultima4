@@ -54,7 +54,7 @@ import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
 import { castCommand } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
-import { search, type SearchView } from './search.ts';
+import { search, somethingHere, type SearchView } from './search.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { holeUp, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
@@ -439,7 +439,10 @@ export class U4Play implements MoveWorld {
           out.push({ label: `${word} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d });
         }
     // Search (CMD_Search): Britannia and the places, aloft as on the ground (the Apple II's).
-    out.push({ label: 'Search', act: () => {}, run: async () => (await search(this.g, this.searchView)) || 'held' });
+    // First where something lies on the square (the owner's, as Ultima V's port), else last but Pass (below).
+    const searchLine = { label: 'Search', act: () => {}, run: async () => (await search(this.g, this.searchView)) || 'held' };
+    const hint = somethingHere(this.g);
+    if (hint) out.unshift(searchLine);
     // Use (CMD_Use): the list of what is held, where anything is.
     if (held(this.g).length) out.push({ label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView)) || 'held' });
     // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
@@ -449,6 +452,7 @@ export class U4Play implements MoveWorld {
     out.push({ label: 'Peer at a gem', enabled: s.gems > 0, act: () => {}, run: () => this.peer() });
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
+    if (!hint) out.push(searchLine);
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }

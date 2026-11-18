@@ -123,6 +123,22 @@ describe('the gem’s map (C_B9EF)', () => {
     expect(grey.g.menuShown!.enabled[line]).toBe(false);
   });
 
+  it('lets go of the keys already waiting before the map is shown (C_B9EF’s u_kbflush)', async () => {
+    const { g, p } = party();
+    g.inPlay = true;
+    g.s.gems = 1;
+    g.options.input = 'letters';
+    // FakePlatform's flush lets nothing go: here it does, as a page's would - the P's repeat queued after it.
+    p.flushKeys = () => void (p.keys.length = 0);
+    p.keys.push(0x50, 0x50);
+    let shown = 0;
+    p.next = () => (++shown > 1 ? undefined : K.Space);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.s.gems).toBe(0);
+    // The Space closed the map (the queued P let go), and was no command after it.
+    expect(p.log).not.toMatch(/Pass/);
+  });
+
   it('shows a town’s map in a town', async () => {
     const { g, p } = party();
     g.inPlay = true;

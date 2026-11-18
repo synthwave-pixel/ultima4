@@ -143,6 +143,49 @@ function rune(g: U4Game, found: (line: string) => void, nothing: () => void): vo
 }
 
 /**
+ * Whether Search would find something on the party's square now (the owner's, as Ultima V's port: Search first in the
+ * menu there) - the same tests as CMD_Search's: a thing not yet had, at its moons, for the Avatar it needs; a rune not
+ * yet learnt; the telescope. Never in a dungeon (plan 7).
+ */
+export function somethingHere(g: U4Game): boolean {
+  const s = g.s;
+  if (g.inDungeon) return false;
+  const items = g.data.exe.items;
+  const row = items.search.finds.find((f) => f.place === s.location && f.x === s.x && f.y === s.y);
+  if (!row) return false;
+  const bits: Partial<Record<string, number>> = {
+    bell: ITEM.bell,
+    horn: ITEM.horn,
+    wheel: ITEM.wheel,
+    book: ITEM.book,
+    candle: ITEM.candle,
+  };
+  switch (row.what) {
+    case 'mandrake':
+    case 'nightshade':
+      return newMoons(g) && (s.moves & 0xf0) !== s.lastFound;
+    case 'skull':
+      return newMoons(g) && !has(g, ITEM.skull) && !has(g, ITEM.castSkull);
+    case 'blackStone':
+      return newMoons(g) && !(s.stones & (1 << BLACK_STONE));
+    case 'whiteStone':
+      return !(s.stones & (1 << WHITE_STONE));
+    case 'mysticArmour':
+      return avatar(g) && !s.armours[MYSTIC.armour];
+    case 'mysticWeapons':
+      return avatar(g) && !s.weapons[MYSTIC.weapon];
+    case 'rune': {
+      const i = items.search.runes.findIndex((r) => r.place === s.location);
+      return i >= 0 && !(s.runes & items.search.runes[i].bit);
+    }
+    default: {
+      const bit = bits[row.what];
+      return bit === undefined || !has(g, bit); // the telescope, or one of the five not yet had
+    }
+  }
+}
+
+/**
  * C_8FB1: "You see a knob on the Telescope marked A-P", a letter chosen (1985 marks the knob no more than that), and
  * that place's map from above (C_B9EF, no mark on it: the Apple II flashed the party's own square there). False where
  * the knob is left (B).

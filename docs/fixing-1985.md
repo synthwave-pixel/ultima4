@@ -266,7 +266,7 @@ has a Story and Modern difference: a spell refused for its place. Each holds a t
   (`end_turn`, `end_foes_turn`), the PC only in fights and dungeons (cast in Britannia, an aura waited for the next
   fight). The Apple's (aura.ts). It was the fight's in plan 4; it is the game's now, shown beside the food, not saved
   (neither version saves it), and ended by Lord British's raising (C_0EB1's `spell_sta = 7`).
-- **Light outside a dungeon (design: the PC's; a question for the owner).** The Apple lights 100 turns anywhere
+- **Light outside a dungeon (design: the PC's, the owner's).** The Apple lights 100 turns anywhere
   (`spell_light`), so Light cast before going down lights the dungeon's first turns. The PC says "Dungeon Only!": its
   dungeon light is Party.f_1dc, which in Britannia is the balloon's height, so Light outdoors would lift a balloon.
   PARTY.SAV has no other field for it; the port keeps the PC's (the Apple's spend: mixture and magic).
@@ -349,7 +349,7 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
 - **The skull held aloft is kept (design: the Apple II's).** The PC clears the skull's bit after either use
   (C_05CE's RST_MSK), so a skull held aloft is lost - to be searched for again at the new moons, never having been
   cast. The Apple's `use_skull` keeps it. The Apple's (use.test).
-- **The skull in a fight (the PC's; a question for the owner).** The PC's C_05CE takes every foe of the fight but
+- **The skull in a fight (the PC's, the owner's).** The PC's C_05CE takes every foe of the fight but
   Lord British, and the fight is won. The Apple loads its Britannia overlay in a fight too, whose skull clears the
   map's creatures and never the fight's foes - its overlay knows no fight - so it only costs karma. Taken as an Apple
   oversight: the PC's. The PC's fight case also cleared all 32 of the map's things, the party's ship, horse or balloon
@@ -366,9 +366,10 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   cell flashed a column at a time (Gra_dot_XOR) till a key; Britannia's window about the party (read afresh where the
   balloon has drifted out of it), a town's map as it stands. "Peer at What?" with no gem; A's line grey. View is the
   same map, no gem spent (plan 5b's stub gone).
-- **The night's healing (design: the Apple II's).** Both heal each member alive by 99 and a roll masked with 0x77. The
-  Apple adds it in BCD, so the roll is its two digits, each 0-7 (0-77); the PC read the same mask as binary (0-119).
-  The Apple's (camp.test). Magic full by class (move.ts manaCap: the PC's 99 then MP_recover; the Apple's
+- **The night's healing (design: the Apple II's in Classic; the PC's in Story and Modern, the owner's).** Both heal each
+  member alive by 99 and a roll masked with 0x77. The Apple adds it in BCD, so the roll is its two digits, each 0-7
+  (0-77); the PC read the same mask as binary (0-119), about 21 more on average. Classic the Apple's, Story and Modern
+  the PC's (camp.test). Magic full by class (move.ts manaCap: the PC's 99 then MP_recover; the Apple's
   `restore_mp`).
 - **The ambush won leaves a chest (both, from a stale byte).** After the camp's fight both 1985 versions leave a chest
   at the camp for a creature that carries one (C_8283; the Apple's `foes_vanquished`), judged on a ground byte the camp
@@ -385,8 +386,11 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   entering a place from the air); leaving a place or dungeon onto Hythloth's square leaves a balloon at (0xE9, 0xF2)
   (C_2747; the Apple's `@spawn_balloon`). Its height is PARTY.SAV's own (the Apple saved the occlusion, not the
   balloon's height: the remaster's fix; nothing to do). New: A's Land is grey off grass.
-- **Attack from the balloon aloft (a question for the owner).** The Apple's `cmd_attack` has no balloon test, so its
-  balloon could attack a creature beside it aloft; the PC says "Drift Only!", and plan 4 kept the PC's. Left as it is.
+- **Attack from the balloon aloft (the PC's, the owner's).** The Apple's `cmd_attack` has no balloon test, so its
+  balloon could attack a creature beside it aloft; the PC says "Drift Only!", kept (plan 4, confirmed for plan 5c).
+- **Search first where something lies (the port's, the owner's: Ultima V's).** The A menu puts Search at its head on a
+  square where Search would find something now (search.ts somethingHere: the thing not yet had, at its moons, for the
+  Avatar it needs; a rune not yet learnt; the telescope); elsewhere Search sits last but Pass. Every mode.
 - **Stubs for the plans to come.** In a dungeon: Search's orbs, fountains and altars' stones (C_B9B2, U4_SRCH2.C) say
   "Nothing Here!" for now; Peer's level map (C_C23B) draws nothing; Hole up camps on CAMP.DNG (its redraw is plan 7's);
   the stones at a dungeon's altar and in its altar room (C_0311, C_01E1: plan 7). The Abyss (plan 9): the stones at its

@@ -545,7 +545,7 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
 /**
  * C_7DFE, C_7DBC, C_7FD7: a fight with `foeTile` begun ("**** Combat ****"), fought, ended (C_837A) and the battle
  * put away; a party killed is raised by Lord British (C_10FD, C_0EB1). `camp` is a night's ambush's field (C_7D92):
- * nothing is left behind after it (C_837A's MOD_COM_CAMP, from nowhere on the map).
+ * the inn's leaves nothing behind (from nowhere on the map); a camp's in Britannia, given where it stood, its chest.
  */
 export async function startFight(
   g: U4Game,

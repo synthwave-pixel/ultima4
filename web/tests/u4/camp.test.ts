@@ -62,6 +62,7 @@ const bcd = (r: number): number => ((r & 0x70) >> 4) * 10 + (r & 7);
 describe('Hole up (CMD_HoleUp)', () => {
   it('camps by controller alone: the party asleep on CAMP.CON, healed, magic full', async () => {
     const { g, said, shown, view } = worn();
+    g.options.rules = 'classic'; // the Apple II's roll (Story and Modern: the PC's, below)
     // The ambush's roll (not 0 in its low three bits), then each member alive's, the last first: 0x77, 0x25, 0x13.
     g.random = rolls([0x09, 0x77, 0x25, 0x13]);
     await holeUp(g, view);
@@ -103,6 +104,16 @@ describe('Hole up (CMD_HoleUp)', () => {
     kb.p.keys.push(0x48);
     await expect(new U4Play(kb.g).run()).rejects.toThrow(/ran out of keys/);
     expect(kb.p.log.replace(/\s+/g, ' ')).toMatch(/Hole up & Camp .*Resting\.\.\. Players Healed!/);
+  });
+
+  it('heals the PC’s 99 and 0-119 in Story and Modern (the owner’s)', async () => {
+    for (const rules of ['story', 'modern'] as const) {
+      const { g, view } = worn();
+      g.options.rules = rules;
+      g.random = rolls([0x09, 0x77, 0x25, 0x13]);
+      await holeUp(g, view);
+      expect([rules, ...g.s.members.slice(0, 3).map((x) => x.hp)]).toEqual([rules, 10 + 0x13 + 99, 11 + 0x25 + 99, 200]); // the last 12 + 119 + 99, capped at 200
+    }
   });
 
   it('heals once in a hundred moves, else No effect.', async () => {

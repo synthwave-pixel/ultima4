@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
-import { auraIs, auraSign } from '../../src/u4/game/aura.ts';
+import { auraIs, auraSign, setAura } from '../../src/u4/game/aura.ts';
 import { beginBattle } from '../../src/u4/game/battle.ts';
 import { fight, type CombatView } from '../../src/u4/game/combat.ts';
 import { move, type MoveWorld } from '../../src/u4/game/move.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useCommand, type UseView } from '../../src/u4/game/use.ts';
+import { afterStep } from '../../src/u4/game/wanderers.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 
@@ -81,6 +82,17 @@ describe('Use (CMD_Use)', () => {
     }
     // Kept: the bell, book and candle are not spent.
     expect(g.s.items & 0x1c).toBe(0x1c);
+  });
+
+  it('keeps the daemons away after a step in play too (afterStep, C_27D9), while the horn sounds', () => {
+    const { g } = holding(bit(ST.horn));
+    setAura(g, 'H', 10);
+    [g.s.x, g.s.y] = [0xe7, 0xd5];
+    afterStep(g, 'S');
+    expect(g.monsters.baseTile.slice(0, 8).every((t) => t === 0)).toBe(true);
+    setAura(g, 'H', 0);
+    afterStep(g, 'S');
+    expect(g.monsters.baseTile.slice(0, 8).every((t) => t === 0xf0)).toBe(true);
   });
 
   it('sounds the horn for ten turns, and the daemons stay away', async () => {

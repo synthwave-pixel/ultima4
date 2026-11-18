@@ -4,7 +4,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { readTown } from '../../src/u4/data/maps.ts';
 import { drawVision } from '../../src/u4/game/peer.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
-import { search, type SearchView } from '../../src/u4/game/search.ts';
+import { search, somethingHere, type SearchView } from '../../src/u4/game/search.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
@@ -53,6 +53,7 @@ describe('Search (CMD_Search)', () => {
   it('finds the bell by controller alone, once: honor 5, 400 experience', async () => {
     const { g, p } = on('bell');
     g.inPlay = true;
+    g.s.gems = 1; // (the bar steps over a grey line: none on the way to Search, now near the foot)
     steps(g, p, [Pad.A, 'Search', Pad.A, 'Search']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     // (The log's window wraps the words: read as one line.)
@@ -68,6 +69,24 @@ describe('Search (CMD_Search)', () => {
     await expect(new U4Play(horn.g).run()).rejects.toThrow(/ran out of keys/);
     expect(horn.p.log).toMatch(/A Silver Horn!/);
     expect(horn.g.s.items & (1 << 8)).toBeTruthy();
+  });
+
+  it('puts Search first in the menu where something lies, and not once it is found (the owner’s, as Ultima V)', async () => {
+    const { g, p } = on('bell');
+    g.inPlay = true;
+    let first: string[] = [];
+    steps(g, p, [Pad.A, 'Search', Pad.A]);
+    const next = p.next!;
+    p.next = () => {
+      const k = next();
+      if (g.menuShown) first.push(g.menuShown.labels[0]);
+      return k;
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    first = [...new Set(first)];
+    expect(first[0]).toBe('Search');
+    expect(first.at(-1)).not.toBe('Search');
+    expect(somethingHere(g)).toBe(false);
   });
 
   it('finds mandrake and nightshade only at the new moons, once a tier, and drops what passes 99', async () => {

@@ -80,6 +80,9 @@ export async function showVision(g: U4Game, view: VisionView, map: Uint8Array, p
     g.draw.invert(col, at(y, 0), col, at(y, 3));
   };
   flash();
+  // C_B9EF's u_kbflush: a key pressed before it (a P held, typed on) does not end the map unseen.
+  g.p.breakHolds?.();
+  g.p.flushKeys();
   await g.p.waitKey(flash);
   view.draw();
 }

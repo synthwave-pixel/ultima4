@@ -20,7 +20,7 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { faults, partyAt, seeded, STAGES, u4Data } from './u4party.ts';
 
 const KEYS = [K.Up, K.Down, K.Left, K.Right, Pad.A, Pad.B, Pad.X, Pad.Y, Pad.LB, Pad.RB, K.Space, K.Enter, K.Escape, 0x41, 0x52, 0x43, 0x47, 0x5a, 0x55]; // prettier-ignore
-/** A fight's keys at most: 4000 since Use's list came (plan 5c), which holds random keys as Cast's lists do. */
+/** A fight's keys at most: 4000, as a fight bare-handed against a reaper or a mimic, which never move, runs past 3000. */
 const MOST_KEYS = 4000;
 
 const args = process.argv.slice(2).filter((a) => a !== '--');

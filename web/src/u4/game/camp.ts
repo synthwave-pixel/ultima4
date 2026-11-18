@@ -70,7 +70,9 @@ export async function holeUp(g: U4Game, view: CampView): Promise<void> {
       const m = s.members[i];
       if (!alive(m.status)) continue;
       if (m.status === 'S') m.status = 'G';
-      m.hp = Math.min(m.maxHp, m.hp + bcd(g.random(0, 255) & NIGHT_MASK) + NIGHT);
+      // The Apple's BCD roll in Classic; the PC's binary one (0-119) in Story and Modern (the owner's).
+      const roll = g.random(0, 255) & NIGHT_MASK;
+      m.hp = Math.min(m.maxHp, m.hp + (g.options.rules === 'classic' ? bcd(roll) : roll) + NIGHT);
       m.mp = manaCap(m.cls, m.int);
     }
     say(l.healed);
