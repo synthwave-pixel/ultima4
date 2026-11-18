@@ -34,9 +34,9 @@ jobs:
           cache-dependency-path: |
             web/package-lock.json
             desktop/package-lock.json
-      # The game's files, from the private synthwave-pixel/ultima5-gamedata, when GAMEDATA_TOKEN (a read-only token
-      # for that repository) is set; a fork's pull request has no secrets and goes without. Never print the files: the
-      # logs are public.
+      # The games' files, from the private synthwave-pixel/ultima5-gamedata and ultima4-gamedata, when GAMEDATA_TOKEN
+      # (a read-only token for both repositories) is set; a fork's pull request has no secrets and goes without. Never
+      # print the files: the logs are public. Ultima V's are needed until the cut-over to Ultima IV (the design's step 2).
       - id: gamedata
         run: if [ -n "$GAMEDATA_TOKEN" ]; then echo "fetch=yes" >>"$GITHUB_OUTPUT"; fi
         env:
@@ -51,6 +51,16 @@ jobs:
       - if: steps.gamedata.outputs.fetch == 'yes'
         run: cp -R gamedata-private/ultima5 gamedata-private/*.zip gamedata/ && rm -rf gamedata-private
         working-directory: ${{ github.workspace }}
+      - if: steps.gamedata.outputs.fetch == 'yes'
+        uses: actions/checkout@v7
+        with:
+          repository: synthwave-pixel/ultima4-gamedata
+          token: ${{ secrets.GAMEDATA_TOKEN }}
+          path: gamedata-u4
+          persist-credentials: false
+      - if: steps.gamedata.outputs.fetch == 'yes'
+        run: cp -R gamedata-u4/ultima4 gamedata-u4/steam-ultima4 gamedata-u4/*.zip gamedata/ && rm -rf gamedata-u4
+        working-directory: ${{ github.workspace }}
       - run: npm ci
       # The desktop app's packages too: the tests load its modules (desktopUpdates.test.ts needs electron-updater).
       # Electron itself is never run here, so its binary is not downloaded.
@@ -62,6 +72,8 @@ jobs:
       - run: npm run lint
       # Every test where the checkout has the game's files; without them (a fork's pull request) the ones that need none.
       - run: if [ -f ../gamedata/ultima5/DATA.OVL ]; then npm test; else npm run test:nodata; fi
+      # Ultima IV's own tests, where its files are here.
+      - run: if [ -f ../gamedata/ultima4/AVATAR.EXE ]; then npm run test:u4; fi
       # The game's files go before the build, as they do for the site.
       - run: find gamedata -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} +
         working-directory: ${{ github.workspace }}

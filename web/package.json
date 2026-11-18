@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:nodata": "vitest run --mode nodata",
+    "test:u4": "vitest run --mode u4",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . ../desktop/*.cjs ../mobile/*.cjs",

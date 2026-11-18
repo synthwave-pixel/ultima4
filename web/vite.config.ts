@@ -7,6 +7,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 /** The developer's own copy of the DOS files, for the tests and the dev server (gamedata/README.md). */
 const GAMEDATA = fileURLToPath(new URL('../gamedata/ultima5', import.meta.url));
+/** The developer's own copy of Ultima IV, for its tests (`npm run test:u4`; gamedata/README.md). */
+const GAMEDATA_U4 = fileURLToPath(new URL('../gamedata/ultima4', import.meta.url));
 
 /** /debug in development: the debug index (debug.html), its query kept - rather than the game, the server's fallback. */
 function debugIndex(): Plugin {
@@ -60,7 +62,8 @@ function devGameData(): Plugin {
  * The tests. The readers and rules run in Node against the developer's own DOS files in ../gamedata/ultima5; without
  * them `npm test` stops at once and says what is needed, rather than passing on a handful. `npm run test:nodata`
  * (--mode nodata) runs those that need none - the files that neither use tests/helpers.ts nor name gamedata - as a
- * checkout without the game (a CI runner) can.
+ * checkout without the game (a CI runner) can. `npm run test:u4` (--mode u4) runs Ultima IV's, in tests/u4, against
+ * ../gamedata/ultima4 and ../gamedata/steam-ultima4.
  */
 function tests(mode: string): string[] {
   const dir = fileURLToPath(new URL('tests', import.meta.url));
@@ -68,6 +71,20 @@ function tests(mode: string): string[] {
     return readdirSync(dir)
       .filter((f) => f.endsWith('.test.ts') && !/helpers|gamedata/i.test(readFileSync(join(dir, f), 'utf8')))
       .map((f) => `tests/${f}`);
+  if (mode === 'u4') {
+    if (process.env.VITEST && !existsSync(join(GAMEDATA_U4, 'AVATAR.EXE'))) {
+      console.error(
+        [
+          '',
+          `The Ultima IV tests need Ultima IV's DOS files (AVATAR.EXE and the rest) in ${GAMEDATA_U4}`,
+          "- the player's own copy, from GOG or Steam; gamedata/README.md says where each goes.",
+          '',
+        ].join('\n'),
+      );
+      process.exit(1);
+    }
+    return ['tests/u4/**/*.test.ts'];
+  }
   if (process.env.VITEST && !existsSync(join(GAMEDATA, 'DATA.OVL'))) {
     console.error(
       [
@@ -80,7 +97,8 @@ function tests(mode: string): string[] {
     );
     process.exit(1);
   }
-  return ['tests/**/*.test.ts'];
+  // Ultima IV's tests too where its files are here (a checkout with only Ultima V's runs Ultima V's).
+  return existsSync(join(GAMEDATA_U4, 'AVATAR.EXE')) ? ['tests/**/*.test.ts'] : ['tests/*.test.ts'];
 }
 
 export default defineConfig(({ mode }) => ({
