@@ -86,6 +86,13 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   crew's alone: the Apple strikes with the party's transport set to the twister, so the hull is never touched
   (`enter_twister`, A2:5485-5497); the PC took 10 of the hull four times and spared the crew. A ship that sinks raises
   the party at once (C_0EB1 does not return), and nothing more of that turn is played.
+- **Harm to ship and crew by mode (the owner's).** Classic: the Apple's, above. Modern: a broadside or a serpent's
+  fire the same; a whirlpool hurts the hull but never sinks her, and the crew never killed; a twister or a chest's bomb
+  hurts, never kills (each member left 1). Story: as Modern, but never the hull - broadsides and fire hurt the crew
+  alone (they may still kill: the party can sail away) (wanderers.ts harmFor).
+- **Every creature beside the party attacks (the owner's).** Both versions let one attack a turn (C_5712 returns at
+  the first); the next waited a turn. Each now attacks in its turn: a fight won, the creatures after it go on from
+  where the turn left off; a fight fled or lost ends the turn (wanderers.ts creaturesTurn).
 - **Britannia's creatures' steps (the owner's: between the two).** Turned back to where they came from one time in
   two (the PC 1 in 4, the Apple 3 in 4); three tries to step, chasing or wandering (the PC 4 and 3, the Apple 2).
 - **The battlefield by ground.** A dungeon's entrance (0x09) fights on DUNGEON.CON (the PC's: the game's file for
@@ -113,8 +120,14 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
 - **Oil at range 0 (PC bug, avoided).** C_60F1's loop never ran and left its result unset; the range dial is 1-9.
 - **The dungeon's file left open at death (PC bug, nothing to do).** C_0EB1 zeroes the TLK's handle where it means
   the dungeon's; the port holds no files.
-- **The remaster's fixes for combat.** Bridge trolls never come at a balloon; a chest is never attacked, nor talked
+- **The remaster's fixes for combat.** Bridge trolls never come at the balloon aloft (landed on a bridge with the
+  party aboard, they come as on foot: the owner's); a chest is never attacked, nor talked
   to (C_7DFE clears the slot's talk with it); townsfolk's strength (above). Its stack overflows are the Apple's own.
   The skull in a fight is magic's plan.
+- **The owner's for the controller and the eased rules.** Y casts in a fight, as C. The last dagger or flask of oil
+  kept in Story and Modern (Ultima V's): struck at arm's length, never thrown away. A round in which no member can act
+  (all asleep) is shown before the next. A member burned to death is Killed!, as from a blow. What costs karma says
+  so (Ultima V's port): Attack! for a townsman or a creature not evil, Steal chest for a town's own; the same action
+  underneath, and the keyboard's A and G as 1985's. Walking into anyone never attacks (1985's Blocked!).
 - **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
   takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.

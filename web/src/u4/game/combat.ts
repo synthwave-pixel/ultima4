@@ -400,7 +400,15 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
     const t = b.field[at.y * 11 + at.x];
     if ((t === 0x03 || t === 0x44) && m.status === 'G') m.status = 'P';
     else if (t === 0x47) m.status = 'S';
-    else if ((t === FIRE || t === 0x4c) && hurtMember(g, i, burn(() => g.random(0, 255)))) view.say(`${m.name} is Killed!`);
+    else if (
+      (t === FIRE || t === 0x4c) &&
+      hurtMember(
+        g,
+        i,
+        burn(() => g.random(0, 255)),
+      )
+    )
+      view.say(`${m.name} is Killed!`);
     view.panel();
   }
   if (m.status === 'D') return false;
