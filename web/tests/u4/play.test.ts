@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
+import { localSave } from '../../src/game/storage.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
@@ -78,6 +79,22 @@ describe('a door in a town, by controller alone', () => {
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(map[at]).toBe(0x3e);
     expect(p.log).toContain('Opened!');
+  });
+});
+
+describe('entering a place', () => {
+  it('saves outside it first, as Ultima V does before going in', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(u4Files()), p);
+    g.options.input = 'controller';
+    g.s.size = 1;
+    [g.s.x, g.s.y] = g.data.exe.places[5]; // Britain's square
+    p.keys.push(Pad.A, Pad.A); // what can be done here: Enter, first
+    const before = localSave.writes;
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.s.location).toBe(6);
+    expect(localSave.writes - before).toBe(2); // the journey's start, then outside Britain before going in
+    expect(p.log.match(/\(saved\)/g)?.length).toBe(2);
   });
 });
 

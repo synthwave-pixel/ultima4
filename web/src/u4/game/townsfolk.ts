@@ -38,6 +38,21 @@ function mayStep(
   }
   // Back where it came from, but one time in four.
   if (what !== 0x80 && x === n.prevX[i] && y === n.prevY[i] && rand(3) === 0) return false;
+  return groundFor(what, t);
+}
+
+/** The creatures that go on water or land alike (C_4E94): a squid's kin, the sea serpent's, the Balron's... */
+const AMPHIBIOUS = new Set([0x8e, 0x94, 0xb4, 0xf0, 0xf8, 0xfc]);
+
+/**
+ * C_4E94's ground, by who steps: townsfolk (under 0x80) by C_2999; the sea's creatures on water (a pirate ship's 0x80
+ * the deep only); the amphibious on either; a ghost (0x9C) or 0xEC through anything but water and 0x45.
+ */
+function groundFor(what: number, t: number): boolean {
+  if (what < 0x80) return walkable(t);
+  if (what < 0x8e) return what === 0x80 ? t <= 0x01 : t <= 0x02;
+  if (AMPHIBIOUS.has(what)) return t <= 0x02 || walkable(t);
+  if (what === 0x9c || what === 0xec) return t >= 0x03 && t !== 0x45;
   return walkable(t);
 }
 

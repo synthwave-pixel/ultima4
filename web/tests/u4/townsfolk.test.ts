@@ -25,6 +25,43 @@ function seeded(seed: number): (mask: number) => number {
 }
 
 describe('the townsfolk’s moves (C_5293, C_51A7, C_4E94)', () => {
+  /** Where townsman 0 goes, wandering 300 turns on `map`; every square it stood on. */
+  const wanders = (map: Uint8Array, npcs: Npcs): Set<number> => {
+    const stood = new Set<number>();
+    const rand = seeded(11);
+    for (let i = 0; i < 300; i++) {
+      moveTownsfolk(map, npcs, { x: 30, y: 30 }, rand);
+      stood.add(map[npcs.y[0] * 32 + npcs.x[0]]);
+    }
+    return stood;
+  };
+
+  it('keeps a sea creature to the water, as C_4E94 does (a serpent: water of either depth)', () => {
+    const { map, npcs } = town(10, 10, 1, 0x88);
+    for (let y = 5; y < 16; y++) for (let x = 5; x < 16; x++) map[y * 32 + x] = x < 10 ? 0x01 : 0x02;
+    map[10 * 32 + 10] = 0x02;
+    const stood = wanders(map, npcs);
+    expect([...stood].every((t) => t <= 0x02)).toBe(true);
+    expect(stood.has(0x01)).toBe(true);
+  });
+
+  it('lets a ghost through walls, but not onto 0x45, nor the water', () => {
+    const { map, npcs } = town(10, 10, 1, 0x9c);
+    for (let x = 1; x < 31; x++) map[9 * 32 + x] = map[11 * 32 + x] = 0x7f; // walls round its row
+    map[10 * 32 + 9] = 0x45;
+    const stood = wanders(map, npcs);
+    expect(stood.has(0x7f)).toBe(true);
+    expect(stood.has(0x45)).toBe(false);
+  });
+
+  it('lets the Balron and the like cross water as well as land', () => {
+    const { map, npcs } = town(10, 10, 1, 0xfc);
+    for (let x = 1; x < 31; x++) map[11 * 32 + x] = 0x01; // a channel south of it
+    const stood = wanders(map, npcs);
+    expect(stood.has(0x01)).toBe(true);
+    expect(stood.has(0x3e)).toBe(true);
+  });
+
   it('leaves those who stand (movement 0) where they are', () => {
     const { map, npcs } = town(10, 10, 0);
     for (let i = 0; i < 50; i++) moveTownsfolk(map, npcs, { x: 20, y: 20 }, seeded(i));

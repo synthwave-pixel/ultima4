@@ -7,7 +7,7 @@ import { karmaDown, karmaUp, talkTo, VIRTUES } from '../../src/u4/game/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
-import { u4Files } from './helpers.ts';
+import { steps, u4Files } from './helpers.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
@@ -43,6 +43,29 @@ function drive(g: U4Game, p: FakePlatform, keys: number[]): string[][] {
 const LEAVE = [K.Escape];
 
 describe('talk (CMD_Talk, C_A4B4)', () => {
+  it('lets the party back out with nothing said, never angering anyone; Take leave is a word said, and risks it', async () => {
+    // Julio as quick to anger as can be: every roll (0) under his chance, by more than 0x40.
+    const angry = (): { g: U4Game; p: FakePlatform } => {
+      const b = beside(14, () => 0);
+      b.g.town!.talk[13]!.turnAway = 0xff;
+      return b;
+    };
+    const backed = angry();
+    drive(backed.g, backed.p, [K.Escape]); // B: nothing said - C_A4B4's empty line, before the roll
+    await talkTo(backed.g, 'E');
+    expect(backed.p.log).not.toMatch(/On guard!/);
+    expect(backed.p.log).toMatch(/Bye\./);
+    const typed = angry();
+    typed.g.options.input = 'letters';
+    typed.p.keys.push(K.Enter); // an empty line typed
+    await talkTo(typed.g, 'E');
+    expect(typed.p.log).not.toMatch(/On guard!/);
+    const left = angry();
+    steps(left.g, left.p, ['Take leave']); // "bye" said: the roll comes first
+    await talkTo(left.g, 'E');
+    expect(left.p.log).toMatch(/On guard!/);
+  });
+
   it('meets the townsman: You meet <look>, and half the time his name', async () => {
     const { g, p } = beside(14);
     drive(g, p, LEAVE);

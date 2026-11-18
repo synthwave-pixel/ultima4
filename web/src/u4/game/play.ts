@@ -211,8 +211,9 @@ export class U4Play implements MoveWorld {
     this.refresh();
   }
 
-  /** CMD_Enter: into the place whose square this is. */
+  /** CMD_Enter: into the place whose square this is - saved outside it first, as Ultima V saves before going in. */
   private enter(): void {
+    autosave(this.g);
     enter(this.g, (t) => this.say(t));
   }
 

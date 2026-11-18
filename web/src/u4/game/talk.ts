@@ -47,7 +47,7 @@ export function karmaDown(p: Party, v: number, n: number, say: (text: string) =>
 }
 
 /** What the party may say, in C_A4B4's order (D_2A90): its own two words in their place. */
-type Said = 'bye' | 'name' | 'look' | 'job' | 'health' | 'keyword1' | 'keyword2' | 'join' | 'give';
+type Said = 'none' | 'bye' | 'name' | 'look' | 'job' | 'health' | 'keyword1' | 'keyword2' | 'join' | 'give';
 
 /** A record's text as one paragraph: the 1985 breaks (for the PC's sixteen columns) are spaces here (the reflow). */
 const flow = (text: string): string => text.replace(/\s*\n\s*/g, ' ').trim();
@@ -156,7 +156,10 @@ export function matches(topic: string, typed: string): boolean {
   return true;
 }
 
-/** "Your Interest:": the topic chosen from the menu, or typed in Keyboard input; 'bye' for leaving. */
+/**
+ * "Your Interest:": the topic chosen from the menu, or typed in Keyboard input; 'bye' for Take leave or "bye" typed,
+ * 'none' for nothing said (B, or an empty line: C_A4B4 leaves before its roll).
+ */
 async function interest(g: U4Game, r: TalkRecord, slot: number): Promise<Said> {
   await speech.listen(g);
   log(g, '\nYour Interest:');
@@ -164,7 +167,7 @@ async function interest(g: U4Game, r: TalkRecord, slot: number): Promise<Said> {
   const k2 = trimmed(r.keyword2);
   if (g.options.input !== 'controller') {
     const typed = await readLine(g, '', 11);
-    if (!typed) return 'bye';
+    if (!typed) return 'none';
     const topics: [string, Said][] = [
       ['bye', 'bye'],
       ['name', 'name'],
@@ -199,7 +202,7 @@ async function interest(g: U4Game, r: TalkRecord, slot: number): Promise<Said> {
   }
   lines.push({ label: 'Join', said: 'join' }, { label: 'Give', said: 'give' }, { label: 'Take leave', said: 'bye' });
   const i = await choose(g, 'Your Interest', lines, 0, false, speech.talkMenu(g));
-  const said = i < 0 ? 'bye' : lines[i].said;
+  const said = i < 0 ? 'none' : lines[i].said;
   log(g, i < 0 ? 'Bye' : lines[i].label);
   return said;
 }
@@ -251,7 +254,7 @@ async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
 }
 
 /** The answer to a topic, as its TLK_ handler prints it. */
-async function answer(g: U4Game, r: TalkRecord, said: Exclude<Said, 'bye' | 'join' | 'give'>): Promise<void> {
+async function answer(g: U4Game, r: TalkRecord, said: Exclude<Said, 'none' | 'bye' | 'join' | 'give'>): Promise<void> {
   if (said === 'name') await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
   else if (said === 'look') await says(g, `You see ${r.look.charAt(0).toLowerCase()}${r.look.slice(1)}`);
   else if (said === 'job') await says(g, r.job);
@@ -270,6 +273,7 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
   if (g.random(0, 255) & 1) await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
   for (;;) {
     const said = await interest(g, r, slot);
+    if (said === 'none') break;
     // Every answer first a chance the townsman will have none of it: turned away, or angered.
     const roll = g.random(0, 255);
     if (roll < r.turnAway) {
