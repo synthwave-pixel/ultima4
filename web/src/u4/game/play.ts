@@ -41,6 +41,7 @@ import {
 } from './move.ts';
 import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt, type TownState } from './town.ts';
 import { moveTownsfolk } from './townsfolk.ts';
+import { partyDead, raised } from './death.ts';
 import { talkTo } from './talk.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { creatureName } from '../data/avatarExe.ts';
@@ -397,8 +398,13 @@ export class U4Play implements MoveWorld {
         turn = true;
       }
       if (turn) {
-        const { starving } = endTurn(this.p, (m) => this.rand(m));
+        const { starving } = endTurn(this.p, (m) => this.rand(m), g.options.rules);
         if (starving) this.say('Starving!!!');
+        // C_10FD: no one left alive - Lord British raises the party (C_0EB1).
+        if (partyDead(this.p)) {
+          raised(g, (t) => this.say(t));
+          continue;
+        }
         const town = this.g.town;
         if (town) {
           // C_1C53: the place's people move after the party (C_5293), the doors shut (C_431D).

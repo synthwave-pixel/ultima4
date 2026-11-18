@@ -38,6 +38,10 @@ export interface AvatarTables {
   weaponRanged: number[];
   /** D_2334: the classes that may ready each weapon (bit 0x80 >> class). */
   weaponClasses: number[];
+  /** C_0EB1: what is said as the party dies, from "All is Dark..." to "I feel motion..." (the Avatar's name after the sixth). */
+  deathSays: string[];
+  /** C_0EB1: Lord British's words to the party raised. */
+  raisedSays: string;
   /** D_1E98: the game's names by its own index, 1-159 (0 is empty): creatures, weapons, townsfolk, places... */
   names: string[];
   /** D_6FF0: what Lord British answers to (U4_LB.C), in his order: bye, help, health, name ... virtue. */
@@ -156,6 +160,8 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     monsterGroups: bytes(exe, 0x116dd, 36),
     weaponRanged: bytes(exe, 0x1171b, 16),
     weaponClasses: bytes(exe, 0x115e7, 16),
+    deathSays: strings(exe, 0xf7b6, 7),
+    raisedSays: strings(exe, 0xf841, 1)[0],
     names: ['', ...strings(exe, 0x10ca6, 159)],
     lbTopics: strings(exe, DS_POINTERS + 0x639a, 27),
     lbAnswers: answers(exe),

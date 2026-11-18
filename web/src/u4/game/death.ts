@@ -1,0 +1,42 @@
+/**
+ * death.ts
+ *
+ * The party's death and Lord British's raising (U4_UTIL.C): C_10FD finds no one left alive, and C_0EB1 - "All is
+ * Dark..." - wakes the party on his castle's second floor, everyone Good and whole, but for the weapons and armour
+ * carried and not readied, with 200 rations and 200 gold. The PC closed the TLK's handle where it meant the dungeon's
+ * (C_0EB1's `File_TLK = 0`): no file is held open here, so nothing of that comes over.
+ */
+
+import type { Party } from '../state/party.ts';
+import type { U4Game } from './game.ts';
+import { ON_FOOT } from './move.ts';
+import { copyNpcs, load } from './town.ts';
+
+/** C_10FD: no member left alive (asleep is alive). */
+export function partyDead(p: Party): boolean {
+  return p.members.slice(0, p.size).every((m) => m.status === 'D');
+}
+
+/** C_0EB1: the party dead, and raised by Lord British. */
+export function raised(g: U4Game, say: (text: string) => void): void {
+  const s = g.s;
+  const t = g.data.exe;
+  const line = (text: string): void => say(text.replace(/\n$/, ''));
+  for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['D', 0];
+  g.battle = null;
+  t.deathSays.slice(0, 6).forEach(line);
+  say(s.members[0].name);
+  line(t.deathSays[6]);
+  if (s.location === 0) g.outMonsters = copyNpcs(g.monsters);
+  s.transport = ON_FOOT;
+  [s.x, s.y, s.outX, s.outY] = [0x13, 0x08, 0x56, 0x6c];
+  s.location = 1;
+  s.flying = 0;
+  load(g, 'LCB_2', 2);
+  line(t.raisedSays);
+  for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['G', s.members[i].maxHp];
+  s.weapons.fill(0);
+  s.armours.fill(0);
+  s.food = 20099;
+  s.gold = 200;
+}

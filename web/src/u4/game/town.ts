@@ -47,7 +47,7 @@ export function placeAt(exe: AvatarTables, x: number, y: number): number {
   return 0;
 }
 
-const copy = (n: Npcs): Npcs =>
+export const copyNpcs = (n: Npcs): Npcs =>
   readNpcs(Uint8Array.from([...n.tile, ...n.x, ...n.y, ...n.baseTile, ...n.prevX, ...n.prevY, ...n.movement, ...n.talk]));
 
 /** C_3E30: Britannia's creatures kept, the place's map, people and conversations taken up (floor 1's for the castle). */
@@ -84,7 +84,7 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
   s.location = loc;
   s.outX = s.x;
   s.outY = s.y;
-  g.outMonsters = copy(g.monsters);
+  g.outMonsters = copyNpcs(g.monsters);
   say(`Enter ${kind}!\n\n${name}\n`);
   if (kind === 'castle') {
     [s.x, s.y, s.z] = [15, 30, 0];

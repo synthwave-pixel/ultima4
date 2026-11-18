@@ -11,6 +11,7 @@
  * eaten by each, the mana coming back, the moves counted. The creatures' own turns come with their plan.
  */
 
+import { poisonKills, starvation, type Rules } from '../../game/settings.ts';
 import type { Npcs } from '../data/maps.ts';
 import type { Party } from '../state/party.ts';
 import { GATE_OPEN } from './moons.ts';
@@ -279,12 +280,21 @@ export function manaCap(cls: number, int: number): number {
   return Math.min(c, 99);
 }
 
-/** C_1C53, less the creatures' turns: true where the party starved this turn ("Starving!!!"). */
-export function endTurn(p: Party, rand: (mask: number) => number): { starving: boolean; hurt: number[] } {
+/**
+ * C_1C53, less the creatures' turns: true where the party starved this turn ("Starving!!!"). Poison and hunger by the
+ * rules (the owner's, as Ultima V's settings.ts poisonKills and starvation): Classic's kill as 1985's; Story's and
+ * Modern's poison stops at 1 hit point, Modern's hunger at half the member's hit points, Story's never hurts.
+ */
+export function endTurn(p: Party, rand: (mask: number) => number, rules: Rules = 'classic'): { starving: boolean; hurt: number[] } {
   if (p.hull < 50 && rand(3) === 0) p.hull++;
   const hurt: number[] = [];
-  const hit = (i: number, n: number): void => {
+  const o = { rules };
+  const hit = (i: number, n: number, floor = 0): void => {
     const m = p.members[i];
+    if (floor > 0) {
+      n = Math.min(n, Math.max(0, m.hp - floor));
+      if (n === 0) return;
+    }
     if (m.hp >= n) m.hp -= n;
     else {
       m.hp = 0;
@@ -295,13 +305,15 @@ export function endTurn(p: Party, rand: (mask: number) => number): { starving: b
   for (let i = 0; i < p.size; i++) {
     const m = p.members[i];
     if (m.status === 'S' && rand(7) === 0) m.status = 'G';
-    else if (m.status === 'P') hit(i, 2);
+    else if (m.status === 'P') hit(i, 2, poisonKills(o) ? 0 : 1);
   }
   p.food -= p.size;
   const starving = p.food < 0;
   if (starving) {
     p.food = 0;
-    for (let i = 0; i < p.size; i++) if (isAlive(p.members[i].status)) hit(i, 2);
+    const hunger = starvation(o);
+    if (hunger !== 'harmless')
+      for (let i = 0; i < p.size; i++) if (isAlive(p.members[i].status)) hit(i, 2, hunger === 'damage' ? p.members[i].maxHp >> 1 : 0);
   }
   for (let i = p.size - 1; i >= 0; i--) {
     const m = p.members[i];

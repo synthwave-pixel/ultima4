@@ -49,6 +49,8 @@ export interface Battle {
   party: (Place | null)[];
   /** D_9452: what is fought - the pirate's crew (0xC8) for a pirate ship. */
   enemy: number;
+  /** D_96F8: what came at the party - the pirate ship itself - by which the end is judged (C_837A, C_8283). */
+  foe: number;
   from: FoeFrom | null;
   /** The spells at work (spell_sta): magic's plan casts them; the fight counts them down. */
   spells: { negate: number; jinx: number; protection: number; quickness: number };
@@ -175,6 +177,7 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null): B
     foes,
     party,
     enemy,
+    foe: foeTile,
     from,
     spells: { negate: 0, jinx: 0, protection: 0, quickness: 0 },
     turn: 0,

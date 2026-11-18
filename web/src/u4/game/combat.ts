@@ -20,7 +20,8 @@ import { beginBattle, type Battle, type FoeFrom } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { DIRS, slowGround, walkable, type Dir } from './move.ts';
-import { karmaDown } from './talk.ts';
+import { karmaDown, karmaUp } from './talk.ts';
+import { raised } from './death.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -44,8 +45,15 @@ const MAGIC_AXE = 11;
 const LORD_BRITISH = 0x5e;
 const FIRE = 0x46;
 const ABYSS = 0x18;
+const COMPASSION = 1;
 const VALOR = 2;
+const JUSTICE = 3;
 const SACRIFICE = 4;
+const PIRATE_SHIP = 0x80;
+const SHIP = 0x10;
+const CHEST = 0x3c;
+/** C_8283: the creatures that leave no chest. */
+const NO_CHEST = new Set([0x94, 0xa0, 0xb8, 0xb4, 0xdc]);
 /** The letters a fight has no use for (COM_main's w_NotHere): the turn is spent. */
 const NOT_HERE = new Set('BDEFHIJKLMNOPQSTWXY'.split('').map((c) => c.charCodeAt(0)));
 /** Those later plans bring (Cast, Use, Get, Ztats): said not yet, and nothing spent. */
@@ -389,19 +397,82 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
   return ending(g, b);
 }
 
-/** C_7DFE, C_7DBC, C_7FD7: a fight with `foeTile` begun ("**** Combat ****"), fought, and the battle put away. */
+/** C_8228: a free slot for what a fight leaves - from the last, never a creature's (0-7) in Britannia; a random thing's, all full. */
+function freeSlot(g: U4Game): number {
+  const n = g.monsters;
+  const low = g.town ? 0 : 8;
+  for (let i = 31; i >= low; i--) if (!n.baseTile[i]) return i;
+  return 8 + (g.random(0, 255) % 24);
+}
+
+/** C_8283: what the foe leaves where it stood - a pirate's ship, or a chest (not from the creatures that carry none). */
+function leftBehind(g: U4Game, b: Battle): void {
+  const from = b.from;
+  if (!from) return;
+  const put = (tile: number): void => {
+    const i = freeSlot(g);
+    const n = g.monsters;
+    [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [
+      tile,
+      tile,
+      from.x,
+      from.y,
+      from.x,
+      from.y,
+      0,
+      0,
+    ];
+  };
+  const t = b.foe;
+  if (t === PIRATE_SHIP) return put(SHIP);
+  const carries = t >= 0x90 || (t >= 0x20 && t <= 0x2e) || (t >= 0x50 && t <= 0x5e);
+  if (carries && !NO_CHEST.has(t) && walkable(from.ground)) put(CHEST);
+}
+
+/**
+ * C_837A: the fight's end - fled (the members all gone from the field): compassion and justice up 2 for a foe not
+ * evil, "Battle is lost!" and valor down 2 for an evil one; won (the foes gone, fled or killed): "Victory!", valor up 0
+ * or 1 for an evil foe, and what it leaves (C_8283).
+ */
+export function endFight(g: U4Game, view: CombatView, how: Ending): void {
+  const b = g.battle!;
+  const say = (t: string): void => view.say(t);
+  if (how === 'lost') return;
+  if (how === 'fled') {
+    if (notEvil(b.foe)) {
+      karmaUp(g.s, COMPASSION, 2);
+      karmaUp(g.s, JUSTICE, 2);
+    } else {
+      say('Battle is lost!');
+      karmaDown(g.s, VALOR, 2, say);
+    }
+    return;
+  }
+  say('Victory!');
+  if (!notEvil(b.foe)) karmaUp(g.s, VALOR, g.random(0, 255) & 1);
+  leftBehind(g, b);
+}
+
+/**
+ * C_7DFE, C_7DBC, C_7FD7: a fight with `foeTile` begun ("**** Combat ****"), fought, ended (C_837A) and the battle
+ * put away; a party killed is raised by Lord British (C_10FD, C_0EB1).
+ */
 export async function startFight(
   g: U4Game,
   view: CombatView,
   foeTile: number,
   from: FoeFrom | null,
-  theirTurn?: TheirTurn,
+  theirTurn: TheirTurn,
 ): Promise<Ending> {
   view.say('\n**** Combat ****\n');
   beginBattle(g, foeTile, from);
   view.draw();
   try {
-    return await fight(g, view, theirTurn);
+    const how = await fight(g, view, theirTurn);
+    endFight(g, view, how);
+    g.battle = null;
+    if (how === 'lost') raised(g, (t) => view.say(t));
+    return how;
   } finally {
     g.battle = null;
   }

@@ -1,0 +1,199 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { K } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { readAvatarExe } from '../../src/u4/data/avatarExe.ts';
+import { endFight, fight, startFight } from '../../src/u4/game/combat.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { partyDead } from '../../src/u4/game/death.ts';
+import { foesTurn } from '../../src/u4/game/foes.ts';
+import { endTurn } from '../../src/u4/game/move.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { field, ORC } from './fightHelpers.ts';
+import { steamFiles, u4Files } from './helpers.ts';
+
+const data = loadU4Data(u4Files());
+beforeAll(() => useLexicon(u4Lexicon(data)));
+beforeEach(() => {
+  const m = new Map<string, string>();
+  useStore({
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  });
+  useSaves(ultima4Saves);
+});
+afterEach(() => useStore());
+
+const VALOR = 2;
+const COMPASSION = 1;
+const JUSTICE = 3;
+const SHIP = 0x10;
+const CHEST = 0x3c;
+/** A roll that goes round, not the same twice running: 0-255. */
+const lcg = (seed = 7): (() => number) => {
+  let s = seed;
+  return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) >> 23;
+};
+
+describe('poison and hunger on the march (C_1C53), by the rules', () => {
+  it('lets poison and hunger kill in Classic, and stop short in Story and Modern', () => {
+    const { g } = field([]);
+    const m = g.s.members[0];
+    const march = (rules: 'classic' | 'modern' | 'story', hp: number, status: string, food: number): [number, string] => {
+      Object.assign(m, { hp, maxHp: 100, status });
+      g.s.food = food;
+      endTurn(g.s, () => 1, rules);
+      return [m.hp, m.status];
+    };
+    expect(march('classic', 1, 'P', 9999)).toEqual([0, 'D']);
+    expect(march('modern', 1, 'P', 9999)).toEqual([1, 'P']); // poison stops at 1
+    expect(march('story', 2, 'P', 9999)).toEqual([1, 'P']);
+    expect(march('classic', 1, 'G', 0)).toEqual([0, 'D']);
+    expect(march('modern', 51, 'G', 0)).toEqual([50, 'G']); // hunger to half and no further
+    expect(march('modern', 50, 'G', 0)).toEqual([50, 'G']);
+    expect(march('story', 3, 'G', 0)).toEqual([3, 'G']); // never
+  });
+});
+
+describe('the fight’s end (C_837A, C_8283)', () => {
+  const won = (foe: number, ground = 0x04): ReturnType<typeof field> => {
+    const f = field([], 1, 6, foe);
+    f.b.foe = foe;
+    f.b.from = { slot: 2, x: 40, y: 50, ground };
+    return f;
+  };
+
+  it('leaves a chest where the foe stood, but not for bats, slimes, gazers, insects, wisps or sea creatures', () => {
+    const orc = won(ORC);
+    endFight(orc.g, orc.view, 'won');
+    const at = orc.g.monsters.baseTile.lastIndexOf(CHEST);
+    expect(at).toBeGreaterThanOrEqual(8);
+    expect([orc.g.monsters.x[at], orc.g.monsters.y[at]]).toEqual([40, 50]);
+    expect(orc.said).toContain('Victory!');
+    for (const none of [0x94, 0xa0, 0xb4, 0xb8, 0xdc, 0x84]) {
+      const f = won(none);
+      endFight(f.g, f.view, 'won');
+      expect(f.g.monsters.baseTile.includes(CHEST)).toBe(false);
+    }
+    const water = won(ORC, 0x01); // the ground under it no one stands on
+    endFight(water.g, water.view, 'won');
+    expect(water.g.monsters.baseTile.includes(CHEST)).toBe(false);
+  });
+
+  it('leaves a ship to board for a pirate beaten', () => {
+    const f = won(0x80, 0x00);
+    endFight(f.g, f.view, 'won');
+    const at = f.g.monsters.baseTile.lastIndexOf(SHIP);
+    expect([f.g.monsters.x[at], f.g.monsters.y[at]]).toEqual([40, 50]);
+  });
+
+  it('never puts the chest in a creature’s slot', () => {
+    for (let n = 0; n < 50; n++) {
+      const f = won(ORC);
+      for (let i = 0; i < 32; i++) f.g.monsters.baseTile[i] = f.g.monsters.tile[i] = 0x90;
+      f.g.random = lcg(n);
+      endFight(f.g, f.view, 'won');
+      expect(f.g.monsters.baseTile.slice(0, 8).every((t) => t === 0x90)).toBe(true);
+      expect(f.g.monsters.baseTile.includes(CHEST)).toBe(true);
+    }
+  });
+
+  it('says Battle is lost! and lowers valor when the party flees an evil foe', () => {
+    const evil = won(ORC);
+    endFight(evil.g, evil.view, 'fled');
+    expect(evil.said).toContain('Battle is lost!');
+    expect(evil.g.s.karma[VALOR]).toBe(48);
+    const kind = won(0x90);
+    endFight(kind.g, kind.view, 'fled');
+    expect([kind.g.s.karma[COMPASSION], kind.g.s.karma[JUSTICE]]).toEqual([52, 52]);
+  });
+
+  it('puts the party back aboard its ship after a fight at sea', async () => {
+    const f = field([]);
+    f.g.battle = null;
+    f.g.s.transport = SHIP;
+    [f.g.s.x, f.g.s.y] = [30, 40];
+    f.p.keys.push(K.Space, K.Space, K.Space, K.Space, K.Space, K.Space, K.Space, K.Space);
+    const end = await startFight(f.g, f.view, 0x84, { slot: 1, x: 31, y: 40, ground: 0x00 }, async (g) => {
+      g.battle!.foes.fill(null);
+    });
+    expect(end).toBe('won');
+    expect([f.g.s.transport, f.g.s.x, f.g.s.y]).toEqual([SHIP, 30, 40]);
+    expect(f.g.battle).toBeNull();
+  });
+});
+
+describe('death and Lord British (C_10FD, C_0EB1)', () => {
+  it('reads what is said at death in both copies', () => {
+    for (const files of [u4Files(), steamFiles()]) {
+      const t = readAvatarExe(files.get('AVATAR.EXE'));
+      expect(t.deathSays[0]).toBe('\n\n\nAll is Dark...\n');
+      expect(t.deathSays[6]).toBe('I feel motion...\n');
+      expect(t.raisedSays).toMatch(/^\n\nLord British says: I have pulled thy spirit/);
+    }
+  });
+
+  it('knows a party is dead only when no one is left alive', () => {
+    const { g } = field([], 2);
+    g.s.members[0].status = 'D';
+    g.s.members[1].status = 'S';
+    expect(partyDead(g.s)).toBe(false);
+    g.s.members[1].status = 'D';
+    expect(partyDead(g.s)).toBe(true);
+  });
+
+  it('raises a party killed in a fight at Lord British’s castle', async () => {
+    const f = field([], 2);
+    f.g.battle = null;
+    f.g.s.weapons[6] = 3;
+    f.g.s.armours[2] = 1;
+    f.g.s.members[0].weapon = 6;
+    f.p.keys.push(K.Space, K.Space);
+    const end = await startFight(f.g, f.view, ORC, null, async (g) => {
+      for (let i = 0; i < 2; i++) {
+        g.s.members[i].status = 'D';
+        g.battle!.party[i] = null;
+      }
+    });
+    expect(end).toBe('lost');
+    const s = f.g.s;
+    expect([s.location, s.x, s.y, s.outX, s.outY, f.g.town?.floor]).toEqual([1, 0x13, 0x08, 0x56, 0x6c, 2]);
+    expect(s.members.slice(0, 2).map((m) => [m.status, m.hp === m.maxHp])).toEqual([
+      ['G', true],
+      ['G', true],
+    ]);
+    expect([s.weapons[6], s.armours[2], s.members[0].weapon, s.food, s.gold]).toEqual([0, 0, 6, 20099, 200]);
+    expect(f.said.join('')).toMatch(/I have pulled thy spirit/);
+  });
+
+  it('raises a party killed by poison on the march', async () => {
+    const { g, p } = field([]);
+    g.battle = null;
+    g.options.rules = 'classic';
+    Object.assign(g.s.members[0], { hp: 1, status: 'P' });
+    p.keys.push(K.Space);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.s.location).toBe(1);
+    expect(g.s.members[0].status).toBe('G');
+  });
+
+  it('goes on when every member left can do nothing', async () => {
+    const { g, p, view, b } = field([[3, 5]], 2);
+    p.keys.push(...Array<number>(2000).fill(K.Space)); // a member who wakes passes
+    b.foes[0]!.hp = 200;
+    g.s.members[0].status = 'S';
+    g.s.members[1].status = 'S';
+    g.random = lcg();
+    const end = await fight(g, view, foesTurn);
+    expect(['lost', 'won', 'fled']).toContain(end);
+  });
+});
