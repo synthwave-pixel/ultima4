@@ -9,8 +9,10 @@
  * (the brand is still ultima5's until the switch), and nothing here may read or write them.
  */
 
+import { u4Lexicon } from '../u4/game/u4Lexicon.ts';
 import { GameFiles } from '../data/files.ts';
 import { useStore } from '../game/keyStore.ts';
+import { useLexicon } from '../game/lexicon.ts';
 import { useSaves } from '../game/saveCodec.ts';
 import { loadOptions } from '../game/settings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
@@ -67,6 +69,8 @@ async function start(): Promise<void> {
   const canvas = document.getElementById('screen') as HTMLCanvasElement;
   const screen = new Screen(canvas, tiles, u4Fonts(data.files, baked), (t) => new U4TileEffects(t));
   screen.setTileArt('original', 'pc-ega');
+  // Ultima IV's words (u4Lexicon.ts), before the game's Vocabulary is made with its starting words.
+  useLexicon(u4Lexicon(data));
   const g = new U4Game(data, screen);
   g.options = loadOptions();
   g.options.tileSet = 'original';

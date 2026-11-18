@@ -10,9 +10,11 @@
  * have their plan), and no map (the cloth map's plan).
  */
 
+import { u4Lexicon } from './game/u4Lexicon.ts';
 import { bootScreenShown, canvasNotice, capacitor, keepStorage, updateHook, useNoticeFont, watchForUpdates } from '../appStart.ts';
 import { chooseStore, gameFiles, steamNote } from '../boot.ts';
 import { currentCharacter } from '../game/storage.ts';
+import { useLexicon } from '../game/lexicon.ts';
 import { useSaves } from '../game/saveCodec.ts';
 import { loadOptions, type Options } from '../game/settings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
@@ -60,6 +62,8 @@ async function start(): Promise<void> {
   const tiles = u4Tiles(data.files);
   const screen = new Screen(canvas, tiles, u4Fonts(data.files, baked), (t) => new U4TileEffects(t));
   screen.setTileArt('original', 'pc-ega');
+  // Ultima IV's words (u4Lexicon.ts), before the game's Vocabulary is made with its starting words.
+  useLexicon(u4Lexicon(data));
   const g = new U4Game(data, screen);
   currentCharacter();
   g.options = retro(loadOptions());

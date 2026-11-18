@@ -41,6 +41,8 @@ import {
 } from './move.ts';
 import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt, type TownState } from './town.ts';
 import { moveTownsfolk } from './townsfolk.ts';
+import { talkTo } from './talk.ts';
+import { useSpeaker } from '../../game/speech.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 
@@ -65,6 +67,17 @@ export class U4Play implements MoveWorld {
 
   constructor(private readonly g: U4Game) {
     this.moons = new Moons(g.s);
+    // The speech box's speaker (game/speech.ts): the townsman talked to, the view drawn again, the map going on.
+    useSpeaker(g, {
+      at: () => (g.talkingTo < 0 ? { dx: 0, dy: 0 } : { dx: g.monsters.x[g.talkingTo] - g.s.x, dy: g.monsters.y[g.talkingTo] - g.s.y }),
+      redraw: () => {
+        this.refresh();
+        this.panel();
+      },
+      animate: () => () => this.idle(),
+    });
+    // And the menus' (game/menu.ts choose): the map going on round a talk's menu.
+    g.play = { ...g.play, animating: () => () => this.idle() };
     this.frame = asResource([readPicture(g.data.files, 'START', 'ega')]);
   }
 
@@ -125,9 +138,18 @@ export class U4Play implements MoveWorld {
     this.drawView();
   }
 
+  /**
+   * The view's squares drawn, but those under what lies over the view (g.covers: a talk's menu, the townsman's box -
+   * game/menu.ts talkBox, game/speech.ts), as Ultima V's view leaves them (world.ts drawView, covered).
+   */
   private drawView(): void {
     const d = this.g.draw;
-    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) d.tile(this.view[y * 11 + x], x, y);
+    const covers = [...this.g.covers.values()];
+    const covered = (x: number, y: number): boolean => {
+      const [x1, y1] = [8 + x * 16, 8 + y * 16];
+      return covers.some(([a, b, c, e]) => x1 <= c && x1 + 15 >= a && y1 <= e && y1 + 15 >= b);
+    };
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) if (!covered(x, y)) d.tile(this.view[y * 11 + x], x, y);
   }
 
   /** The spell's sign beside the food (spell_sta: 7, none, until the spells' plan). */
@@ -217,10 +239,10 @@ export class U4Play implements MoveWorld {
   }
 
   /** What A offers here. */
-  private offers(): (Item & { act: () => void })[] {
+  private offers(): (Item & { act: () => void; talk?: Dir })[] {
     const s = this.p;
     const here = this.near.here;
-    const out: (Item & { act: () => void })[] = [];
+    const out: (Item & { act: () => void; talk?: Dir })[] = [];
     const onShip = s.transport >= SHIP_W && s.transport <= SHIP_S;
     const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
     if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
@@ -246,6 +268,19 @@ export class U4Play implements MoveWorld {
     const ground = town ? town.map[s.y * 32 + s.x] : -1;
     if (s.location === 1 && ground === 0x1b) out.unshift({ label: 'Klimb', act: () => klimb(this.g, say) });
     if (s.location === 1 && ground === 0x1c) out.unshift({ label: 'Descend', act: () => descend(this.g, say) });
+    // Someone with a conversation beside the party (CMD_Talk), or a merchant across a counter.
+    if (town)
+      for (const [d, [dx, dy]] of [
+        ['N', [0, -1]],
+        ['E', [1, 0]],
+        ['S', [0, 1]],
+        ['W', [-1, 0]],
+      ] as const) {
+        const n = this.npcs;
+        let who = -1;
+        for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.talk[i] && n.x[i] === s.x + dx && n.y[i] === s.y + dy) who = i;
+        if (who >= 0) out.unshift({ label: `Talk (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, talk: d });
+      }
     if (s.transport === BALLOON && !town)
       out.unshift({ label: s.flying ? 'Land balloon' : 'Klimb', act: () => (s.flying ? descend : klimb)(this.g, say) });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
@@ -272,7 +307,9 @@ export class U4Play implements MoveWorld {
       const i = await choose(g, 'Commands', items, 0);
       this.refresh();
       if (i < 0) return false;
-      items[i].act();
+      const talk = items[i].talk;
+      if (talk) await talkTo(g, talk);
+      else items[i].act();
       return true;
     }
     if (k === K.Space) {
@@ -292,6 +329,11 @@ export class U4Play implements MoveWorld {
     if (k === 0x4b) {
       klimb(g, (t) => this.say(t));
       return true;
+    }
+    if (k === 0x54) {
+      const d = await this.askDir('Talk Dir: ');
+      if (d) await talkTo(g, d);
+      return d !== null;
     }
     if (k === 0x44) {
       descend(g, (t) => this.say(t));

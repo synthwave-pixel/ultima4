@@ -100,6 +100,26 @@ describe('a hostile townsman before combat exists', () => {
   });
 });
 
+describe('the view under a talk', () => {
+  it('leaves the squares under a talk’s menu and box undrawn, as Ultima V’s view leaves them', () => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(u4Files()), p);
+    const play = new U4Play(g);
+    const drawn = new Set<string>();
+    const tile = g.draw.tile.bind(g.draw);
+    g.draw.tile = (t, x, y, ...rest) => {
+      drawn.add(`${x},${y}`);
+      tile(t, x, y, ...rest);
+    };
+    g.covers.set('menu', [8, 120, 183, 183]); // the view's lower rows, as a talk's menu covers them
+    play.tick();
+    expect(drawn.has('5,0')).toBe(true);
+    expect(drawn.has('5,8')).toBe(false); // row 8: pixels 136-151
+    expect(drawn.has('0,6')).toBe(true); // row 6: pixels 104-119, clear of the menu
+    expect(drawn.has('0,7')).toBe(false); // row 7: pixels 120-135, under it
+  });
+});
+
 describe('play in Britannia, by controller alone', () => {
   it('walks onto a ship, boards it, sails east, and leaves it', async () => {
     const p = new FakePlatform();

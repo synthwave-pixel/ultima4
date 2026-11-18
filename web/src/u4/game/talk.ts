@@ -1,0 +1,329 @@
+/**
+ * talk.ts
+ *
+ * Talking to the people of a place (U4_TALK.C): CMD_Talk finds who stands that way, C_A4B4 holds the conversation from
+ * their record (u4/data/talk.ts) - "You meet <look>", half the time their name, then "Your Interest:" round and round:
+ * Name, Look, Job, Health, their own two words, Join, Give, Bye, each answered as the 1985 game prints it, the
+ * record's question after its topic (C_A163: Yes or No, humility weighed), and every answer first a chance to turn
+ * away, or to cry "On guard! Fool!" and turn hostile.
+ *
+ * As Ultima V talks (the owner's choice, plan 3): the topics are a menu of what the party may say - the standard ones
+ * always, the townsman's own two once the party has learnt them (game/words.ts, matched on four letters as C_A4B4
+ * matches typed words, labelled as heard), answered lines dimmed - in the speech box beside the townsman with the
+ * Dialog setting on Play, in the log else (game/speech.ts). A keyboard player in Keyboard input types, as 1985 did.
+ * What is said is learnt from as it is shown.
+ */
+
+import { choose, amount, type Item } from '../../game/menu.ts';
+import * as speech from '../../game/speech.ts';
+import { K, Pad } from '../../game/io.ts';
+import { key } from '../../game/words.ts';
+import type { TalkRecord, Topic } from '../data/talk.ts';
+import type { Party } from '../state/party.ts';
+import type { U4Game } from './game.ts';
+import type { Dir } from './move.ts';
+
+/** The message log (play.ts's window 2). */
+const LOG = 2;
+/** The virtues in order, their adjectives for a refused companion (TLK_join's D_2BB2). */
+export const VIRTUES = ['honest', 'compassionate', 'valiant', 'just', 'sacrificial', 'honorable', 'spiritual', 'humble'];
+const HUMILITY = 7;
+const COMPASSION = 1;
+const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
+
+/** karma_inc (U4_UTIL.C): up by `n`, 99 at most; a virtue at 0 (an Eighth attained) stays 0. */
+export function karmaUp(p: Party, v: number, n: number): void {
+  if (p.karma[v]) p.karma[v] = Math.min(99, p.karma[v] + n);
+}
+
+/** karma_dec: down by `n`, 1 at least; from 0, an Eighth is lost ("Thou hast lost an Eighth!") and it is 99. */
+export function karmaDown(p: Party, v: number, n: number, say: (text: string) => void): void {
+  if (p.karma[v] === 0) {
+    p.karma[v] = 99;
+    say('Thou hast lost an Eighth!');
+  }
+  p.karma[v] = Math.max(1, p.karma[v] - n);
+}
+
+/** What the party may say, in C_A4B4's order (D_2A90): its own two words in their place. */
+type Said = 'bye' | 'name' | 'look' | 'job' | 'health' | 'keyword1' | 'keyword2' | 'join' | 'give';
+
+/** A record's text as one paragraph: the 1985 breaks (for the PC's sixteen columns) are spaces here (the reflow). */
+const flow = (text: string): string => text.replace(/\s*\n\s*/g, ' ').trim();
+/** The keyword as C_A47F leaves it, its trailing spaces gone. */
+const trimmed = (k: string): string => k.replace(/ +$/, '');
+
+/** The log, chosen. */
+function toLog(g: U4Game): void {
+  g.text.select(LOG);
+}
+
+/** Printed to the log. */
+function log(g: U4Game, text: string): void {
+  toLog(g);
+  g.print(`${text}\n`);
+}
+
+/**
+ * The townsman's words: in the speech box with Dialog on Play (paged as it fills), else the log - each word wrapped to
+ * the window, and learnt from.
+ */
+async function says(g: U4Game, text: string): Promise<void> {
+  if (speech.speechOn(g)) speech.speak(g);
+  else toLog(g);
+  const t = g.text;
+  for (const word of flow(text).split(' ')) {
+    if (!word) continue;
+    const w = t.win;
+    const width = w.right - w.left + 1;
+    const wrap = w.x !== 0 && w.x + word.length >= width;
+    await speech.room(g, wrap ? 1 : 0);
+    if (wrap) g.printChar('\n');
+    g.print(word);
+    if (t.win.x !== 0 && t.win.x < width) g.printChar(' ');
+  }
+  g.printChar('\n');
+  g.words.learn(g, text);
+}
+
+/** Who the townsman is called, as C_A4B4's anger names them: "a guard" and "the child" by their pronoun. */
+const calledBy = (r: TalkRecord): string => (/^(a |the )/i.test(r.name) ? r.pronoun : flow(r.name));
+
+/** C_A163: the record's question, and the party's Yes or No - humility weighed where the record says. */
+async function question(g: U4Game, r: TalkRecord): Promise<void> {
+  await says(g, r.question);
+  const yes = await yesNo(g);
+  if (yes === null) return;
+  log(g, `You say: ${yes ? 'Yes' : 'No'}`);
+  const s = g.s;
+  if (yes) {
+    if (r.humility) karmaDown(s, HUMILITY, 5, (t) => log(g, t));
+    await says(g, r.yes);
+  } else {
+    if (r.humility && s.moves >> 4 !== s.lastKarmaTalk) karmaUp(s, HUMILITY, 10);
+    await says(g, r.no);
+  }
+  s.lastKarmaTalk = (s.moves >>> 4) & 0xffff;
+}
+
+/** Yes or No: a menu, or typed (Y, N) in Keyboard input; null for none (B, or nothing typed). */
+async function yesNo(g: U4Game): Promise<boolean | null> {
+  await speech.listen(g);
+  if (g.options.input !== 'controller') {
+    for (;;) {
+      const typed = (await readLine(g, 'You say: ', 3)).toUpperCase();
+      if (!typed) return null;
+      if (typed[0] === 'Y' || typed[0] === 'N') return typed[0] === 'Y';
+      log(g, 'Yes or no!');
+    }
+  }
+  const i = await choose(g, 'You say', [{ label: 'Yes' }, { label: 'No' }], 0, false, speech.talkMenu(g));
+  return i < 0 ? null : i === 0;
+}
+
+/** A line typed, up to `max` letters (u4_gets): Enter ends it; Backspace rubs out; B or Escape is nothing. */
+async function readLine(g: U4Game, prompt: string, max: number): Promise<string> {
+  toLog(g);
+  g.print(prompt);
+  let s = '';
+  for (;;) {
+    const k = await g.p.waitKey(() => g.play.animating?.()?.());
+    if (k === K.Enter) break;
+    if (k === K.Escape || k === Pad.B) {
+      s = '';
+      break;
+    }
+    if (k === K.Backspace && s.length) {
+      s = s.slice(0, -1);
+      g.printChar(8);
+    } else if (k >= 0x20 && k < 0x7f && s.length < max) {
+      s += String.fromCharCode(k);
+      g.printChar(k);
+    }
+  }
+  g.printChar('\n');
+  return s.trim();
+}
+
+/** strnicmp(topic, typed, 4) == 0: the first four letters, a shorter topic the whole of it (C_A4B4). */
+function matches(topic: string, typed: string): boolean {
+  const [a, b] = [`${topic.toLowerCase()}\0`.slice(0, 4), `${typed.toLowerCase()}\0`.slice(0, 4)];
+  for (let i = 0; i < 4; i++) {
+    if (a[i] !== b[i]) return false;
+    if (a[i] === '\0') return true;
+  }
+  return true;
+}
+
+/** "Your Interest:": the topic chosen from the menu, or typed in Keyboard input; 'bye' for leaving. */
+async function interest(g: U4Game, r: TalkRecord, slot: number): Promise<Said> {
+  await speech.listen(g);
+  log(g, '\nYour Interest:');
+  const k1 = trimmed(r.keyword1);
+  const k2 = trimmed(r.keyword2);
+  if (g.options.input !== 'controller') {
+    const typed = await readLine(g, '', 11);
+    if (!typed) return 'bye';
+    const topics: [string, Said][] = [
+      ['bye', 'bye'],
+      ['name', 'name'],
+      ['look', 'look'],
+      ['job', 'job'],
+      ['health', 'health'],
+      [k1, 'keyword1'],
+      [k2, 'keyword2'],
+      ['join', 'join'],
+      ['give', 'give'],
+    ];
+    return topics.find(([t]) => t && matches(t, typed))?.[1] ?? ('' as Said);
+  }
+  const own = new Set(
+    flow([r.name, r.look, r.job, r.health, r.answer1, r.answer2, r.question, r.yes, r.no].join(' '))
+      .toLowerCase()
+      .split(/[^a-z']+/),
+  );
+  const heard = (n: string): boolean => g.words.wasHeard(g.s.location, slot, n);
+  const lines: (Item & { said: Said })[] = [
+    { label: 'Name', said: 'name', dim: heard('name') },
+    { label: 'Look', said: 'look', dim: heard('look') },
+    { label: 'Job', said: 'job', dim: heard('job') },
+    { label: 'Health', said: 'health', dim: heard('health') },
+  ];
+  for (const [k, said] of [
+    [k1, 'keyword1'],
+    [k2, 'keyword2'],
+  ] as const) {
+    const label = key(k) ? g.words.forStub(k, false, { own }) : null;
+    if (label) lines.push({ label, said, dim: heard(said) });
+  }
+  lines.push({ label: 'Join', said: 'join' }, { label: 'Give', said: 'give' }, { label: 'Take leave', said: 'bye' });
+  const i = await choose(g, 'Your Interest', lines, 0, false, speech.talkMenu(g));
+  const said = i < 0 ? 'bye' : lines[i].said;
+  log(g, i < 0 ? 'Bye' : lines[i].label);
+  return said;
+}
+
+/** TLK_join: the town's companion (their record the place's first) into the party, if the Avatar is fit for them. */
+async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
+  const s = g.s;
+  const cls = s.location - 5;
+  if (g.monsters.talk[slot] !== 1 || cls < 0 || cls >= 8 || cls === s.members[0].cls) {
+    await says(g, `${r.pronoun} says: I cannot join thee.`);
+    return false;
+  }
+  if (s.karma[cls] < 40 && s.karma[cls] !== 0) {
+    await says(g, `Thou art not ${VIRTUES[cls]} enough for me to join thee.`);
+    return false;
+  }
+  if (100 * s.size + 100 > s.members[0].maxHp) {
+    await says(g, 'Thou art not experienced enough for me to join thee.');
+    return false;
+  }
+  await says(g, 'I am honored to join thee!');
+  const n = g.monsters;
+  n.baseTile[31] = n.tile[31] = n.movement[31] = n.talk[31] = 0;
+  let from = 7;
+  while (from >= 0 && s.members[from].cls !== cls) from--;
+  if (from !== -1) [s.members[s.size], s.members[from]] = [s.members[from], s.members[s.size]];
+  s.size++;
+  return true;
+}
+
+/** TLK_give: gold to a beggar (0x58), 99 at most; compassion up 2, once in 16 moves. */
+async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
+  if (g.monsters.baseTile[slot] !== 0x58) {
+    await says(g, `${r.pronoun} says: I do not need thy gold.  Keep it!`);
+    return;
+  }
+  await speech.listen(g);
+  const n = await amount(g, 0, 99, 0, { title: 'How much?' });
+  if (n <= 0) return;
+  const s = g.s;
+  if (s.gold < n) {
+    log(g, 'Thou hast not that much gold!');
+    return;
+  }
+  s.gold -= n;
+  await says(g, `${r.pronoun} says: Oh, Thank thee! I shall never forget thy kindness!`);
+  if (s.moves >> 4 !== s.lastKarmaTalk) karmaUp(s, COMPASSION, 2);
+  s.lastKarmaTalk = (s.moves >>> 4) & 0xffff;
+}
+
+/** The answer to a topic, as its TLK_ handler prints it. */
+async function answer(g: U4Game, r: TalkRecord, said: Exclude<Said, 'bye' | 'join' | 'give'>): Promise<void> {
+  if (said === 'name') await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
+  else if (said === 'look') await says(g, `You see ${r.look.charAt(0).toLowerCase()}${r.look.slice(1)}`);
+  else if (said === 'job') await says(g, r.job);
+  else if (said === 'health') await says(g, r.health);
+  else await says(g, said === 'keyword1' ? r.answer1 : r.answer2);
+}
+
+const TOPIC_OF: Partial<Record<Said, Topic>> = { job: 'job', health: 'health', keyword1: 'keyword1', keyword2: 'keyword2' };
+
+/** C_A4B4: the conversation with townsman `slot`, whose record is `r`. */
+async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<void> {
+  const look = flow(r.look);
+  log(g, `\nYou meet ${look.charAt(0).toLowerCase()}${look.slice(1)}`);
+  g.words.learn(g, r.look);
+  speech.begin(g);
+  if (g.random(0, 255) & 1) await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
+  for (;;) {
+    const said = await interest(g, r, slot);
+    // Every answer first a chance the townsman will have none of it: turned away, or angered.
+    const roll = g.random(0, 255);
+    if (roll < r.turnAway) {
+      if (r.turnAway - roll >= 0x40) {
+        await says(g, `${calledBy(r)} says: On guard! Fool!`);
+        g.monsters.movement[slot] = 0xff;
+      } else await says(g, `${r.pronoun} turns away!`);
+      return;
+    }
+    if (said === 'bye') break;
+    if ((said as string) === '') {
+      log(g, 'That I cannot help thee with.');
+      continue;
+    }
+    g.words.markHeard(g.s.location, slot, said);
+    if (said === 'join') {
+      if (await join(g, r, slot)) return;
+    } else if (said === 'give') await give(g, r, slot);
+    else await answer(g, r, said);
+    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r);
+  }
+  await says(g, 'Bye.');
+}
+
+/**
+ * CMD_Talk: whoever stands `dir` of the party with a conversation; across a counter, a merchant (their shop is plan
+ * 5's: not yet); else "Funny, no response!".
+ */
+export async function talkTo(g: U4Game, dir: Dir): Promise<void> {
+  const town = g.town;
+  const [dx, dy] = STEP[dir];
+  let [x, y] = [g.s.x + dx, g.s.y + dy];
+  const nobody = (): void => log(g, 'Funny, no response!');
+  if (!town || x < 0 || y < 0 || x > 31 || y > 31) return nobody();
+  const n = g.monsters;
+  const at = (ax: number, ay: number): number => {
+    for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === ax && n.y[i] === ay) return i;
+    return -1;
+  };
+  const counter = town.map[y * 32 + x];
+  if (counter >= 0x60 && counter <= 0x7e) {
+    [x, y] = [x + dx, y + dy];
+    const merchant = x >= 0 && y >= 0 && x <= 31 && y <= 31 ? at(x, y) : -1;
+    if (merchant < 0 || n.baseTile[merchant] !== 0x52) return nobody();
+    log(g, 'The shops are not open yet.');
+    return;
+  }
+  const slot = at(x, y);
+  const record = slot < 0 || n.talk[slot] === 0 ? null : town.talk[n.talk[slot] - 1];
+  if (!record) return nobody();
+  g.talkingTo = slot;
+  try {
+    await conversation(g, slot, record);
+  } finally {
+    await speech.end(g, true);
+    g.talkingTo = -1;
+  }
+}

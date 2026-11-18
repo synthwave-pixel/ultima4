@@ -1,35 +1,154 @@
-import { describe, expect, it } from 'vitest';
-import { readTalk } from '../../src/u4/data/talk.ts';
-import { steamFiles, u4Files } from './helpers.ts';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { karmaDown, karmaUp, talkTo, VIRTUES } from '../../src/u4/game/talk.ts';
+import { enter } from '../../src/u4/game/town.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { FakePlatform } from '../helpers.ts';
+import { u4Files } from './helpers.ts';
 
-describe('conversations (.TLK)', () => {
-  it("reads Britain's first, Iolo", () => {
-    expect(readTalk(u4Files().get('BRITAIN.TLK'))[0]).toEqual({
-      questionAfter: 'keyword1',
-      humility: false,
-      turnAway: 0,
-      name: 'Iolo',
-      pronoun: 'He',
-      look: 'Charming bard',
-      job: 'I play for\nthe people.',
-      health: 'Good.',
-      answer1: 'I play my lute\nand receive the\ngood wishes of\nthe people.',
-      answer2: 'If you treat\nsomeone else\nwell then they\nwill have reason\nto do the same.',
-      question: 'Do you like\nmy music?',
-      yes: 'I would\njoin thee!',
-      no: 'A shame.',
-      keyword1: 'PLAY',
-      keyword2: 'COMP',
-    });
+const data = loadU4Data(u4Files());
+beforeAll(() => useLexicon(u4Lexicon(data)));
+
+/**
+ * A game in Britain, beside the townsman whose conversation is record `n` (BRITAIN.TLK: 14 Julio, 15 Mentor, 7 Joe),
+ * him to the east; the chance (g.random) as `random` gives it, by default never turning away, never saying his name.
+ */
+function beside(n: number, random: () => number = () => 0xfe): { g: U4Game; p: FakePlatform; slot: number } {
+  const p = new FakePlatform();
+  const g = new U4Game(data, p);
+  g.options.input = 'controller';
+  g.s.size = 1;
+  [g.s.x, g.s.y] = data.exe.places[5];
+  enter(g, () => {});
+  const slot = g.monsters.talk.indexOf(n);
+  [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+  g.random = random;
+  return { g, p, slot };
+}
+
+/** The menu's lines as each key is waited for, and the keys given in turn. */
+function drive(g: U4Game, p: FakePlatform, keys: number[]): string[][] {
+  const shown: string[][] = [];
+  let n = 0;
+  p.next = () => {
+    shown.push([...(g.menuShown?.labels ?? [])]);
+    return keys[n++];
+  };
+  return shown;
+}
+
+const LEAVE = [K.Escape];
+
+describe('talk (CMD_Talk, C_A4B4)', () => {
+  it('meets the townsman: You meet <look>, and half the time his name', async () => {
+    const { g, p } = beside(14);
+    drive(g, p, LEAVE);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/You meet a solemn\s+bard\./);
+    expect(p.log).not.toMatch(/I am Julio/);
+    const named = beside(14, () => 1); // u_rand_a() & 1: he says his name
+    drive(named.g, named.p, LEAVE);
+    await talkTo(named.g, 'E');
+    expect(named.p.log).toMatch(/He says: I am\s+Julio/);
   });
-  it('reads 16 entries from every .TLK in both copies', () => {
-    for (const files of [u4Files(), steamFiles()])
-      for (const name of files.names().filter((n) => n.endsWith('.TLK'))) expect(readTalk(files.get(name)).length, name).toBe(16);
+
+  it('answers Name, Look, Job and Health as C_A4B4 prints them', async () => {
+    const { g, p } = beside(14);
+    drive(g, p, [Pad.A, K.Down, Pad.A, K.Down, K.Down, Pad.A, ...LEAVE]);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/He says: I am\s+Julio/);
+    expect(p.log).toMatch(/You see a solemn\s+bard\./);
+    expect(p.log).toMatch(/I seek the\s+true nature\s+of things!/);
+    expect(p.log).toMatch(/Bye\./);
   });
-  it('gives null for an empty entry', () => {
-    expect(readTalk(new Uint8Array(4608))[3]).toBeNull();
+
+  it('offers his own two words only once learnt, labelled as heard', async () => {
+    const { g, p } = beside(14);
+    const shown = drive(g, p, LEAVE);
+    await talkTo(g, 'E');
+    // His second word (COMP) a virtue every Avatar knows from the start: compassion, offered from the first.
+    expect(shown[0]).toEqual(['Name', 'Look', 'Job', 'Health', 'compassion', 'Join', 'Give', 'Take leave']);
+    g.words.learn(g, 'the true nature of things');
+    const again = drive(g, p, LEAVE);
+    await talkTo(g, 'E');
+    expect(again[0]).toEqual(['Name', 'Look', 'Job', 'Health', 'nature', 'compassion', 'Join', 'Give', 'Take leave']);
   });
-  it('refuses a short file', () => {
-    expect(() => readTalk(new Uint8Array(4607))).toThrow(/TLK/);
+
+  it('learns the words the game answers to from what is said', async () => {
+    const { g, p } = beside(14);
+    expect(g.words.knows('nature')).toBe(false);
+    drive(g, p, [K.Down, K.Down, Pad.A, ...LEAVE]); // Job: "I seek the true nature of things!"
+    await talkTo(g, 'E');
+    expect(g.words.knows('nature')).toBe(true);
+  });
+
+  it('asks the question after its topic, and Yes or No answers it; humility down 5 for a boast', async () => {
+    const { g, p } = beside(14);
+    g.words.learn(g, 'nature');
+    g.s.karma[7] = 50;
+    // nature (the question's topic), then Yes.
+    drive(g, p, [K.Down, K.Down, K.Down, K.Down, Pad.A, Pad.A, ...LEAVE]);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/You say:\s*Yes/);
+    expect(g.s.karma[7]).toBe(45);
+  });
+
+  it('raises humility by 10 for modesty, once in 16 moves', async () => {
+    const { g, p } = beside(14);
+    g.words.learn(g, 'nature');
+    g.s.karma[7] = 50;
+    g.s.moves = 32;
+    g.s.lastKarmaTalk = 0;
+    const no = [K.Down, K.Down, K.Down, K.Down, Pad.A, K.Down, Pad.A];
+    drive(g, p, [...no, ...no, ...LEAVE]);
+    await talkTo(g, 'E');
+    expect(g.s.karma[7]).toBe(60);
+    expect(g.s.lastKarmaTalk).toBe(2);
+  });
+
+  it('turns away, or cries On guard! Fool! and turns hostile, by the record’s chance', async () => {
+    const { g, p } = beside(7, () => 0); // Joe, 32 in 256: turns away
+    drive(g, p, [Pad.A]);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/He turns away!/);
+    expect(p.log).not.toMatch(/Bye\./);
+    const angry = beside(7, () => 0);
+    angry.g.town!.talk[6]!.turnAway = 0x80;
+    drive(angry.g, angry.p, [Pad.A]);
+    await talkTo(angry.g, 'E');
+    expect(angry.p.log).toMatch(/Joe says: On guard! Fool!/);
+    expect(angry.g.monsters.movement[angry.slot]).toBe(0xff);
+  });
+
+  it('says Funny, no response! where no one with a conversation stands', async () => {
+    const { g, p } = beside(14);
+    await talkTo(g, 'W');
+    expect(p.log).toMatch(/Funny, no response!/);
+    const out = new U4Game(data, new FakePlatform());
+    await talkTo(out, 'E');
+    expect((out.p as FakePlatform).log).toMatch(/Funny, no response!/);
+  });
+});
+
+describe('karma (karma_inc, karma_dec)', () => {
+  it('keeps the helpers’ rules: up to 99, an Eighth kept at 0; down to 1, an Eighth lost from 0', () => {
+    const p = data.files && new U4Game(data, new FakePlatform()).s;
+    p.karma[0] = 95;
+    karmaUp(p, 0, 10);
+    expect(p.karma[0]).toBe(99);
+    p.karma[1] = 0;
+    karmaUp(p, 1, 10);
+    expect(p.karma[1]).toBe(0);
+    p.karma[2] = 3;
+    karmaDown(p, 2, 5, () => {});
+    expect(p.karma[2]).toBe(1);
+    const said: string[] = [];
+    p.karma[3] = 0;
+    karmaDown(p, 3, 5, (t) => said.push(t));
+    expect([p.karma[3], said]).toEqual([94, ['Thou hast lost an Eighth!']]); // 99, less the 5
+    expect(VIRTUES.length).toBe(8);
   });
 });

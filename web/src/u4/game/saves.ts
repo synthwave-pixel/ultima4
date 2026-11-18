@@ -14,6 +14,7 @@ import { GAME_ID } from '../../brand.ts';
 import type { GameCore, Note } from '../../game/gameCore.ts';
 import { fromBase64, toBase64, type SaveCodec, type StoredSave } from '../../game/saveCodec.ts';
 import { validAppearance } from '../../game/appearance.ts';
+import { Vocabulary, type WordData } from '../../game/words.ts';
 import { readNpcs, writeNpcs } from '../data/maps.ts';
 import { PARTY_SIZE, readParty, writeParty } from '../state/party.ts';
 import type { U4Game } from './game.ts';
@@ -25,6 +26,8 @@ export interface U4SaveData extends StoredSave {
   monsters: string;
   outmonst: string;
   notes?: Note[];
+  /** The words learnt (game/words.ts); older saves have none. */
+  words?: WordData;
   tipsShown?: string[];
   appearance?: unknown;
 }
@@ -40,6 +43,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     monsters: toBase64(writeNpcs(g.monsters)),
     outmonst: toBase64(writeNpcs(g.outMonsters)),
     notes: g.notes,
+    words: g.words.encode(),
     tipsShown: [...g.tipsShown],
     appearance: g.appearance,
   };
@@ -75,6 +79,7 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
     g.monsters = g.outMonsters;
   }
   g.notes = Array.isArray(d.notes) ? d.notes : [];
+  g.words = Vocabulary.decode(d.words);
   g.tipsShown = new Set(Array.isArray(d.tipsShown) ? d.tipsShown.filter((t): t is string => typeof t === 'string') : []);
   g.appearance = validAppearance(d.appearance);
 }

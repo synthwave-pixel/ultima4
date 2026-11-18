@@ -13,6 +13,7 @@ import { readNpcs, type Npcs } from '../data/maps.ts';
 import { readParty, type Party } from '../state/party.ts';
 import type { U4Data } from './data.ts';
 import type { TownState } from './town.ts';
+import { Vocabulary } from '../../game/words.ts';
 
 /** An empty table of 32 creatures or things. */
 const noOne = (): Npcs => readNpcs(new Uint8Array(256));
@@ -28,6 +29,10 @@ export class U4Game extends GameCore {
   fighting = false;
   /** The castle, town or village the party is in (town.ts), or null in Britannia. */
   town: TownState | null = null;
+  /** The words the party has learnt (game/words.ts), from Ultima IV's lexicon (u4Lexicon.ts, set before the game is made). */
+  words = new Vocabulary();
+  /** The townsman talked to now (the people's table's slot, talk.ts), or -1. */
+  talkingTo = -1;
 
   constructor(
     readonly data: U4Data,
