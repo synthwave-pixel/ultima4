@@ -1,0 +1,74 @@
+/**
+ * u4fuzz.ts (a fuzzer, run by hand)
+ *
+ * Ultima V's fuzz.ts for Ultima IV's fights: thousands of careless fights - random rules, stage, creature, statuses,
+ * weapons, Auto combat and Solo, and keys pressed at random (the d-pad, A's menus, B, X, LB, RB, Y, the letters) -
+ * checking each time the fight draws or asks for a key what must always hold: no two on a square, the dead off the
+ * field, every member's hit points within 0 and their most, every foe's 0 or more, and the fight over within its keys.
+ *
+ *   node --import ./tools/node-ts.mjs tools/sim/u4fuzz.ts [fights=1000] [seed=1]
+ */
+
+import { K, Pad } from '../../src/game/io.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { AUTO_COMBAT, RULES } from '../../src/game/settings.ts';
+import { beginBattle } from '../../src/u4/game/battle.ts';
+import { fight, type CombatView } from '../../src/u4/game/combat.ts';
+import { foesTurn } from '../../src/u4/game/foes.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { faults, partyAt, seeded, STAGES, u4Data } from './u4party.ts';
+
+const KEYS = [K.Up, K.Down, K.Left, K.Right, Pad.A, Pad.B, Pad.X, Pad.Y, Pad.LB, Pad.RB, K.Space, K.Enter, K.Escape, 0x41, 0x52, 0x43, 0x47, 0x5a]; // prettier-ignore
+const MOST_KEYS = 3000;
+
+const args = process.argv.slice(2).filter((a) => a !== '--');
+const arg = (name: string): string | undefined => args.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
+const fights = Number(arg('fights') ?? 1000);
+const seed0 = Number(arg('seed') ?? 1);
+const d = u4Data();
+useLexicon(u4Lexicon(d));
+const LAND = Array.from({ length: 28 }, (_, i) => 0x90 + i * 4);
+
+let bad = 0;
+for (let n = 0; n < fights; n++) {
+  const seed = seed0 * 100003 + n;
+  const r = seeded(seed ^ 0x5eed);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
+  const { g, p } = partyAt(pick(STAGES), pick(RULES), seed);
+  g.options.autoCombat = pick(AUTO_COMBAT);
+  g.options.autoAim = r() < 0.8;
+  for (let i = 0; i < g.s.size; i++) {
+    const m = g.s.members[i];
+    m.status = pick(['G', 'G', 'G', 'P', 'S']);
+    m.hp = 1 + Math.floor(r() * m.maxHp);
+    if (r() < 0.3) m.weapon = Math.floor(r() * 16);
+  }
+  for (let w = 0; w < 16; w++) g.s.weapons[w] = Math.floor(r() * 3);
+  const foe = pick(LAND);
+  const found: string[] = [];
+  let keys = 0;
+  const check = (when: string): void => {
+    for (const f of faults(g)) found.push(`${when}: ${f}`);
+    if (found.length) throw new Error('fault');
+  };
+  p.next = () => {
+    check(`key ${keys}`);
+    if (++keys > MOST_KEYS) throw new Error('never ended');
+    return pick(KEYS);
+  };
+  const view: CombatView = { draw: () => check('drawn'), say() {}, idle() {}, panel() {} };
+  try {
+    beginBattle(g, foe, null);
+    if (g.s.size > 1 && r() < 0.2) g.battle!.solo = Math.floor(r() * g.s.size);
+    await fight(g, view, foesTurn);
+    check('the end');
+  } catch (e) {
+    const msg = (e as Error).message;
+    if (msg !== 'fault') found.push(msg === 'never ended' ? 'never ended' : ((e as Error).stack ?? msg));
+  }
+  if (found.length) {
+    bad++;
+    console.log(`fight ${n} (seed ${seed}, ${g.options.rules}, auto ${g.options.autoCombat}, foe ${foe.toString(16)}): ${found[0]}`);
+  }
+}
+console.log(`${fights} fights, ${bad} with faults`);

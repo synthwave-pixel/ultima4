@@ -132,3 +132,31 @@ export async function u4Fight(stage: Stage, foe: number, rules: Rules, seed: num
   });
   return { how, lost: lost / start.reduce((a, b) => a + b, 0), fell };
 }
+
+/** What must hold of the fight now: a message for each fault. */
+export function faults(g: U4Game): string[] {
+  const b = g.battle;
+  if (!b) return [];
+  const out: string[] = [];
+  const taken = new Map<number, string>();
+  const stand = (x: number, y: number, who: string): void => {
+    if (x < 0 || y < 0 || x > 10 || y > 10) out.push(`${who} off the field at ${x},${y}`);
+    const at = y * 11 + x;
+    if (taken.has(at)) out.push(`${who} on ${taken.get(at)}'s square ${x},${y}`);
+    taken.set(at, who);
+  };
+  for (let i = 0; i < g.s.size; i++) {
+    const m = g.s.members[i];
+    const at = b.party[i];
+    if (m.hp < 0 || m.hp > m.maxHp) out.push(`${m.name}'s hit points ${m.hp} of ${m.maxHp}`);
+    if (m.status === 'D' && at) out.push(`${m.name} dead on the field`);
+    if (m.status === 'D' && m.hp !== 0) out.push(`${m.name} dead with ${m.hp}`);
+    if (at) stand(at.x, at.y, m.name);
+  }
+  b.foes.forEach((f, i) => {
+    if (!f) return;
+    if (!(f.hp >= 0)) out.push(`foe ${i} at ${f.hp}`);
+    stand(f.x, f.y, `foe ${i}`);
+  });
+  return out;
+}

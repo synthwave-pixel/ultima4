@@ -170,6 +170,25 @@ could not do.
   node --import ./tools/node-ts.mjs tools/sim/fuzz.ts fights=1000
   ```
 
+Ultima IV's are beside them, played by auto combat with `u4party.ts`'s
+parties (the Avatar alone, then three, five and eight companions):
+
+- `u4fights.ts` weighs the rules against creatures from rats to the Balron;
+  `summary` gives each rules' mean cost of a fight against Classic's, and
+  `bonus=story:48,modern:16` tries other armour bonuses:
+
+  ```sh
+  node --import ./tools/node-ts.mjs tools/sim/u4fights.ts fights=200 summary
+  ```
+
+- `u4fuzz.ts` plays careless fights (random rules, stage, creature,
+  statuses, weapons, Auto combat, Solo and keys), checking each key that no
+  two share a square, the dead are off the field and hit points are sound:
+
+  ```sh
+  node --import ./tools/node-ts.mjs tools/sim/u4fuzz.ts fights=1000
+  ```
+
 ## Dev cheats
 
 The cheats that skip the climb and the story, shown in red under Cheats.
