@@ -26,6 +26,7 @@ import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { auraIs } from './aura.ts';
+import { castInFight } from './magic.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -62,8 +63,8 @@ const CHEST = 0x3c;
 const NO_CHEST = new Set([0x94, 0xa0, 0xb8, 0xb4, 0xdc]);
 /** The letters a fight has no use for (COM_main's w_NotHere): the turn is spent. */
 const NOT_HERE = new Set('BDEFHIJKLMNOPQSTWXY'.split('').map((c) => c.charCodeAt(0)));
-/** Those later plans bring (Cast, Use, Get, Ztats): said not yet, and nothing spent. */
-const NOT_YET = new Set('CGUZ'.split('').map((c) => c.charCodeAt(0)));
+/** Those later plans bring (Use, Get, Ztats): said not yet, and nothing spent. */
+const NOT_YET = new Set('GUZ'.split('').map((c) => c.charCodeAt(0)));
 
 const conscious = (g: U4Game, i: number): boolean => ['G', 'P'].includes(g.s.members[i].status);
 
@@ -286,7 +287,7 @@ async function askDir(key: () => Promise<number>): Promise<Dir | null> {
 
 /**
  * A's menu in a fight: an attack each way a foe is in reach, Ready, Solo (Ultima V's, by controller, for a party of
- * more than one), Pass; Cast, Use, Get and Ztats not yet.
+ * more than one), Cast (magic.ts), Pass; Use, Get and Ztats not yet.
  */
 function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
@@ -298,7 +299,8 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const solo = g.battle!.solo;
   if (solo === i) out.push({ label: 'Cancel Solo', act: 'solo' });
   else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
-  for (const label of ['Cast', 'Use', 'Get chest', 'Ztats']) out.push({ label, act: 'none', enabled: false });
+  out.push({ label: 'Cast', act: 'cast' });
+  for (const label of ['Use', 'Get chest', 'Ztats']) out.push({ label, act: 'none', enabled: false });
   out.push({ label: 'Pass', act: 'pass' });
   return out;
 }
@@ -347,6 +349,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     const line = lines[at];
     if (line.act === 'attack') await attackDir(g, view, i, line.d!);
     else if (line.act === 'ready') return ready(g, view, i);
+    else if (line.act === 'cast') return castInFight(g, view, i);
     else if (line.act === 'auto') {
       setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(g.options.autoCombat) + 1) % AUTO_COMBAT.length]);
       view.say(`Auto combat: ${AUTO_COMBAT_NAMES[g.options.autoCombat]}`);
@@ -372,6 +375,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     return true;
   }
   if (k === 0x52) return ready(g, view, i);
+  if (k === 0x43) return castInFight(g, view, i); // C, or Y (the owner's)
   if (NOT_YET.has(k)) {
     view.say('Not yet!');
     return false;

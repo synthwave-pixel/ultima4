@@ -21,15 +21,18 @@ import { choose, type Item } from '../../game/menu.ts';
 import { Colour } from '../../ui/colours.ts';
 import type { MagicLine } from '../data/magicText.ts';
 import { auraIs, setAura, type AuraKind } from './aura.ts';
-import { openChest } from './chest.ts';
+import type { Foe } from './battle.ts';
+import { FLEEING } from './blows.ts';
+import { openChest, springChest } from './chest.ts';
+import { foeAt, nextSquare, strikeFoe, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
 import { windowAt } from './wanderers.ts';
 import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
 
-/** A spell's question answered: a member, a way, a phase, a field - or null, backed out of (B). */
-type Answer = number | Dir | null;
+/** A spell's question answered: a member, a way, a phase, a field and a way - or null, backed out of (B). */
+type Answer = number | Dir | { field: number; d: Dir } | null;
 
 interface Handler {
   /** Where it will not work (asked before anything else, the cost paid as the Apple's): the line said, or 'failed'. */
@@ -43,6 +46,13 @@ interface Handler {
 /** An aura's ten turns (SPL_Jinx and its fellows). */
 const AURA_TURNS = 10;
 const SHIP_LAST = 0x13;
+const CHEST = 0x3c;
+/** TIL_16: where a chest in a fight was (C_7337). */
+const TILED_FLOOR = 0x16;
+const LORD_BRITISH = 0x5e;
+const BALRON = 0xfc;
+/** C_636D: the undead - ghost, phantom... (TIL_9C, TIL_BC, TIL_C4, TIL_E4). */
+const UNDEAD = new Set([0x9c, 0xbc, 0xc4, 0xe4]);
 
 const conscious = (g: U4Game, i: number): boolean => ['G', 'P'].includes(g.s.members[i].status);
 const alive = (g: U4Game, i: number): boolean => ['G', 'P', 'S'].includes(g.s.members[i].status);
@@ -196,9 +206,132 @@ function dispel(g: U4Game, view: MagicView, caster: number, d: Dir): boolean {
   return true;
 }
 
-/** Dispel in a fight (task 6 of plan 5b). */
-function dispelInFight(_g: U4Game, _caster: number, _d: Dir): boolean {
-  return false;
+/** The square `d` of member `caster` in a fight, or null off the field. */
+function besideInFight(g: U4Game, caster: number, d: Dir): number | null {
+  const at = g.battle!.party[caster]!;
+  const [x, y] = [at.x + STEP[d][0], at.y + STEP[d][1]];
+  return x < 0 || y < 0 || x > 10 || y > 10 ? null : y * 11 + x;
+}
+
+/** SPL_Dispel in a fight: a field beside the caster made the ground the caster stands on. */
+function dispelInFight(g: U4Game, caster: number, d: Dir): boolean {
+  const b = g.battle!;
+  const at = b.party[caster]!;
+  const i = besideInFight(g, caster, d);
+  if (i === null || !isField(b.field[i])) return false;
+  b.field[i] = b.field[at.y * 11 + at.x];
+  return true;
+}
+
+/** The fight's view for the blows a spell strikes (strikeFoe says what it did). */
+const fightView = (view: MagicView): CombatView => ({
+  draw: () => view.draw(),
+  say: (t) => view.say(t),
+  idle: () => view.idle?.(),
+  panel: () => view.panel(),
+});
+
+/** The foe a missile from member `caster` flies to, the way `d` (COM_CheckHitable, COM_GetFighterId), or -1. */
+function missileFoe(g: U4Game, caster: number, d: Dir): number {
+  const b = g.battle!;
+  let { x, y } = b.party[caster]!;
+  for (;;) {
+    const n = nextSquare(b, x, y, d);
+    if (!n) return -1;
+    [x, y] = n;
+    const f = foeAt(b, x, y);
+    if (f >= 0) return f;
+  }
+}
+
+/**
+ * C_6466: Magic Missile, Fireball, Iceball, Kill - a missile from the caster the way asked, to the first foe in
+ * its line ("Failed!" for none), struck for its damage: Magic Missile 16-31 and 48-63 (a roll under 64 with 16's bit),
+ * Fireball under 128 with 24's bits, Iceball under 224 with 32's, Kill 232 (both versions alike). The bar starts on a
+ * way with a foe in line.
+ */
+const missile = (damage: (roll: number) => number): Handler => ({
+  refuse: combatOnly,
+  ask: (g, view, caster) => askWay(g, view, 'Dir', (['N', 'E', 'S', 'W'] as Dir[]).find((d) => missileFoe(g, caster, d) >= 0) ?? 'N'),
+  run: (g, view, caster, d) => {
+    const foe = missileFoe(g, caster, d as Dir);
+    if (foe < 0) return false;
+    strikeFoe(g, fightView(view), foe, caster, damage(g.random(0, 255)));
+    view.draw();
+    return true;
+  },
+});
+
+/** A foe frightened (Tremor, Undead): its hit points down to the fleeing 23 - never up (both versions raised a weaker one). */
+function frighten(f: Foe): void {
+  f.hp = Math.min(f.hp, FLEEING - 1);
+}
+
+/** SPL_Sleep: every foe but the undead and the Balron asleep where the roll is its hit points or more (the Apple's). */
+function sleep(g: U4Game): boolean {
+  for (const f of g.battle!.foes) if (f && !UNDEAD.has(f.base) && f.base !== BALRON && g.random(0, 255) >= f.hp) f.asleep = true;
+  return true;
+}
+
+/**
+ * SPL_Tremor (the Apple's spell_tremor): each foe under 192 hit points, Lord British spared - half the time struck for
+ * 255, a quarter of the time frightened.
+ */
+function tremor(g: U4Game, view: MagicView, caster: number): boolean {
+  const b = g.battle!;
+  for (let i = 15; i >= 0; i--) {
+    const f = b.foes[i];
+    if (!f || f.base === LORD_BRITISH || f.hp >= 192) continue;
+    const r = g.random(0, 255);
+    if (r & 0x80) strikeFoe(g, fightView(view), i, caster, 0xff);
+    else if ((r & 1) === 0) frighten(f);
+  }
+  view.draw();
+  return true;
+}
+
+/** SPL_Undead: each of the undead, half the time, frightened. */
+function undead(g: U4Game): boolean {
+  for (const f of g.battle!.foes) if (f && UNDEAD.has(f.base) && (g.random(0, 255) & 0x80) === 0) frighten(f);
+  return true;
+}
+
+/** "Energy type?": poison, lightning, fire or sleep (P, L, F, S), the field's tile. */
+async function askField(g: U4Game, view: MagicView): Promise<number | null> {
+  const items: Item[] = ['Poison', 'Lightning', 'Fire', 'Sleep'].map((label) => ({ label, key: label.charCodeAt(0) }));
+  const at = await choose(g, g.data.exe.magic.lines.energyType.replace(/\?$/, ''), items, 0);
+  view.draw();
+  return at < 0 ? null : 0x44 + at;
+}
+
+/** SPL_Energy: in a fight, the field asked laid beside the caster the way asked, on ground one may stand on. */
+function energy(g: U4Game, view: MagicView, caster: number, a: { field: number; d: Dir }): boolean {
+  if (inDungeon(g)) return dungeonSpell();
+  const b = g.battle!;
+  const i = besideInFight(g, caster, a.d);
+  if (i === null || !walkable(b.field[i])) return false;
+  b.field[i] = a.field;
+  view.draw();
+  return true;
+}
+
+/** SPL_Open: the chest underfoot, every trap evaded (C_722F(-1)); in a fight the chest under the caster (C_7337). */
+function open(g: U4Game, view: MagicView, caster: number): boolean {
+  const say = (t: string): void => view.say(t);
+  const b = g.battle;
+  if (!b) {
+    openChest(g, -1, say);
+    return true;
+  }
+  const at = b.party[caster]!;
+  if (b.field[at.y * 11 + at.x] !== CHEST) {
+    say(g.data.exe.magic.lines.notHere);
+    return true;
+  }
+  b.field[at.y * 11 + at.x] = TILED_FLOOR;
+  springChest(g, caster, say);
+  view.draw();
+  return true;
 }
 
 /** D_216E: the handlers, A to Z. */
@@ -214,8 +347,18 @@ const HANDLERS: Handler[] = [
     ask: (g, view) => (inDungeon(g) ? Promise.resolve<Dir>('N') : askWay(g, view, 'Dispel')),
     run: (g, view, caster, d) => dispel(g, view, caster, d as Dir),
   },
-  /* E Energy */ { refuse: (g) => (inFight(g) || inDungeon(g) ? null : 'failed'), run: () => false },
-  /* F Fireball */ { refuse: combatOnly, run: () => false },
+  /* E Energy */ {
+    refuse: (g) => (inFight(g) || inDungeon(g) ? null : 'failed'),
+    ask: async (g, view) => {
+      const field = await askField(g, view);
+      if (field === null) return null;
+      if (inDungeon(g)) return { field, d: 'N' };
+      const d = await askWay(g, view, 'Dir');
+      return d && { field, d };
+    },
+    run: (g, view, caster, a) => energy(g, view, caster, a as { field: number; d: Dir }),
+  },
+  /* F Fireball */ missile((r) => (r % 128) | 24),
   /* G Gate */ {
     refuse: (g) => (aboardShip(g) ? 'failed' : outdoorsOnly(g)),
     ask: askPhase,
@@ -234,24 +377,19 @@ const HANDLERS: Handler[] = [
       return true;
     },
   },
-  /* I Iceball */ { refuse: combatOnly, run: () => false },
+  /* I Iceball */ missile((r) => (r % 224) | 32),
   /* J Jinx */ aura('J'),
-  /* K Kill */ { refuse: combatOnly, run: () => false },
+  /* K Kill */ missile(() => 232),
   /* L Light */ { refuse: dungeonOnly, run: dungeonSpell },
-  /* M Magic Missile */ { refuse: combatOnly, run: () => false },
+  /* M Magic Missile */ missile((r) => (r % 64) | 16),
   /* N Negate */ aura('N'),
-  /* O Open */ {
-    run: (g, view) => {
-      openChest(g, -1, (t) => view.say(t));
-      return true;
-    },
-  },
+  /* O Open */ { run: open },
   /* P Protection */ aura('P'),
   /* Q Quickness */ aura('Q'),
   /* R Resurrect */ mend('D', (g) => (inFight(g) ? 'failed' : null)),
-  /* S Sleep */ { refuse: combatOnly, run: () => false },
-  /* T Tremor */ { refuse: combatOnly, run: () => false },
-  /* U Undead */ { refuse: combatOnly, run: () => false },
+  /* S Sleep */ { refuse: combatOnly, run: sleep },
+  /* T Tremor */ { refuse: combatOnly, run: tremor },
+  /* U Undead */ { refuse: combatOnly, run: undead },
   /* V View */ { refuse: (g) => (inFight(g) ? 'failed' : null), run: (_g, view) => viewStub(view) },
   /* W Winds */ {
     refuse: outdoorsOnly,
@@ -350,6 +488,21 @@ export async function castCommand(g: U4Game, view: MagicView): Promise<boolean> 
     return true;
   }
   return castBy(g, view, caster);
+}
+
+/**
+ * CMD_Cast in a fight (COM_main's C, the Commands menu's Cast, and Y: the owner's): the member whose turn it is casts.
+ * False where nothing was cast (B): the turn not spent.
+ */
+export async function castInFight(g: U4Game, view: CombatView, i: number): Promise<boolean> {
+  const mview: MagicView = { say: (t) => view.say(t), panel: () => view.panel(), draw: () => view.draw(), idle: () => view.idle() };
+  mview.say(g.data.exe.magic.lines.castSpell);
+  g.casting = true; // Y chooses in the spell's own lists (menu.ts), as the button that began it
+  try {
+    return await castBy(g, mview, i);
+  } finally {
+    g.casting = false;
+  }
 }
 
 /** The spell chosen by `caster` (their last the bar's first place) and cast; false where nothing was (B). */

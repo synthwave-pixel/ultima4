@@ -15,11 +15,11 @@ const OIL = 9;
 const FIRE = 0x46;
 
 describe('the owner’s fight fixes', () => {
-  it('casts with Y, as C does: not yet, and no turn spent', async () => {
+  it('casts with Y, as C does: backed out of (B), no turn spent', async () => {
     const { g, p, view, said } = field([[8, 8]]);
-    p.keys.push(Pad.Y);
+    p.keys.push(Pad.Y, Pad.B);
     await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
-    expect(said).toContain('Not yet!');
+    expect(said).toContain('Cast Spell!');
     expect(said.filter((t) => / with /.test(t)).length).toBe(2); // the same member asked again
   });
 

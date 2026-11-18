@@ -38,7 +38,6 @@ export function chestUnder(g: U4Game): number | 'map' | null {
 /** C_722F, C_7150, C_70F1: the chest underfoot opened by member `opener` (-1: no one, every trap evaded). */
 export function openChest(g: U4Game, opener: number, say: (text: string) => void): void {
   const s = g.s;
-  const rand = (): number => g.random(0, 255);
   const which = chestUnder(g);
   if (which === null) {
     say('Not Here!');
@@ -53,6 +52,13 @@ export function openChest(g: U4Game, opener: number, say: (text: string) => void
     const n = g.monsters;
     [n.tile[which], n.baseTile[which]] = [0, 0];
   }
+  springChest(g, opener, say);
+}
+
+/** C_7150 and C_70F1: an opened chest's trap, sprung on `opener` (-1: every trap evaded), and its gold. */
+export function springChest(g: U4Game, opener: number, say: (text: string) => void): void {
+  const s = g.s;
+  const rand = (): number => g.random(0, 255);
   const r = rand();
   if (!(r & 0x80)) {
     const trap = trapOf(r, rand());

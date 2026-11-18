@@ -2,7 +2,7 @@
  * u4fuzz.ts (a fuzzer, run by hand)
  *
  * Ultima V's fuzz.ts for Ultima IV's fights: thousands of careless fights - random rules, stage, creature, statuses,
- * weapons, Auto combat and Solo, and keys pressed at random (the d-pad, A's menus, B, X, LB, RB, Y, the letters) -
+ * weapons, mixtures and magic, Auto combat and Solo, and keys pressed at random (the d-pad, A's menus, B, X, LB, RB, Y, the letters) -
  * checking each time the fight draws or asks for a key what must always hold: no two on a square, the dead off the
  * field, every member's hit points within 0 and their most, every foe's 0 or more, and the fight over within its keys.
  *
@@ -44,6 +44,9 @@ for (let n = 0; n < fights; n++) {
     if (r() < 0.3) m.weapon = Math.floor(r() * 16);
   }
   for (let w = 0; w < 16; w++) g.s.weapons[w] = Math.floor(r() * 3);
+  // Magic to cast at random (C, Y and A's Cast among the keys): mixtures of every spell, and magic to spend.
+  for (let sp = 0; sp < 26; sp++) g.s.mixtures[sp] = Math.floor(r() * 3);
+  for (let i = 0; i < g.s.size; i++) g.s.members[i].mp = Math.floor(r() * 100);
   const foe = pick(LAND);
   const found: string[] = [];
   let keys = 0;
