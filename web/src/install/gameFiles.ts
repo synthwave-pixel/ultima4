@@ -96,7 +96,8 @@ const EXACT_SIZE: Record<string, number> = { 'DATA.OVL': 48464 };
 /**
  * A game the installer can pick out of what it is given: the files it needs, those that must be one exact size, the
  * known copies' fingerprints, and which other files to keep and under what name (`keep` gets the path as given and
- * the upper-case base name, and answers the name to keep it as, or null). Ultima V's is the default everywhere.
+ * the upper-case base name, and answers the name to keep it as, or null). The one in use is set by the game
+ * (useGameSpec); Ultima V's unless another is.
  */
 export interface GameSpec {
   required: readonly string[];
@@ -114,6 +115,18 @@ export const ULTIMA5: GameSpec = {
   known: KNOWN,
   keep: (_path, base) => (base.endsWith('.XMI') ? base : null),
 };
+
+let inUse: GameSpec = ULTIMA5;
+
+/** The game whose files the installer, the scan and the start-up look for, from now on (Ultima V's unless set). */
+export function useGameSpec(s: GameSpec): void {
+  inUse = s;
+}
+
+/** The game whose files are looked for. */
+export function gameSpec(): GameSpec {
+  return inUse;
+}
 
 export interface Candidate {
   /** Path as given, folders included, any separator. */
@@ -140,14 +153,14 @@ export function fingerprint(data: Uint8Array): string {
 }
 
 /** The files, of those given, that are none of the known copies. */
-export function unknownFiles(files: GameFiles, spec: GameSpec = ULTIMA5): string[] {
-  return spec.required.filter((n) => files.has(n) && !spec.known[n]?.includes(fingerprint(files.get(n))));
+export function unknownFiles(files: GameFiles, s: GameSpec = gameSpec()): string[] {
+  return s.required.filter((n) => files.has(n) && !s.known[n]?.includes(fingerprint(files.get(n))));
 }
 
 const baseName = (path: string): string => path.split(/[\\/]/).pop()!.toUpperCase();
 const depth = (path: string): number => path.split(/[\\/]/).length;
 
-export function identify(candidates: Candidate[], spec: GameSpec = ULTIMA5): Identified {
+export function identify(candidates: Candidate[], spec: GameSpec = gameSpec()): Identified {
   const best = new Map<string, Candidate>();
   for (const c of candidates) {
     const base = baseName(c.path);
