@@ -509,11 +509,20 @@ export class U4Play implements MoveWorld {
           // C_1C53 in Britannia: the whirlpools and twisters (C_7918), the creatures' turns (C_5712), new ones (C_5851).
           const say = (t: string): void => this.say(t);
           this.win = follow(this.win, this.p.x, this.p.y);
+          // Sunk and raised (C_0EB1 does not return), or killed where it stands: no more of Britannia's turn.
+          const gone = (): boolean => {
+            if (g.s.location !== 0) return true;
+            if (partyDead(this.p)) raised(g, say);
+            return g.s.location !== 0;
+          };
           hazards(g, say);
-          const attacker = g.s.location === 0 ? wanderersTurn(g, this.win, say, this.wind) : null;
+          if (gone()) continue;
+          const attacker = wanderersTurn(g, this.win, say, this.wind);
+          if (gone()) continue;
           if (attacker !== null) await this.fightWith(attacker);
           spawn(g, this.win);
           hazards(g, say);
+          gone();
         }
       }
     }

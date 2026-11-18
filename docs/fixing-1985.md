@@ -80,9 +80,12 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
 - **Chests (design: the Apple II's traps; the owner's gold).** The PC's trap code can reach acid and poison alone
   (C_7150's mask leaves bit 0 clear); the Apple springs any of the four, acid 9 in 16, sleep and poison 3, the bomb 1
   (A2:2609-2711). Gold: Classic 0-99 (the Apple's), Story and Modern 10-96 (the PC's).
-- **Burns and blows on the whole party (design: the Apple II's).** Fire or lava 0-29 (the PC's 16-47); a broadside,
-  a twister, a whirlpool, a chest's bomb: aboard ship the hull 10 and each member half the time 0-24 (the PC's 10-24,
-  and the crew spared aboard ship) (A2:8983-9042). The crew's share aboard ship is the Apple's routine taken whole.
+- **Burns and blows on the whole party (design: the Apple II's).** Fire or lava 0-29 (the PC's 16-47). A broadside,
+  a serpent's fire, a whirlpool or a chest's bomb: aboard ship the hull 10 and each member half the time 0-24 (the PC's
+  10-24, the crew spared aboard ship) (A2:8983-9042) - the Apple's routine taken whole. A twister's four blows the
+  crew's alone: the Apple strikes with the party's transport set to the twister, so the hull is never touched
+  (`enter_twister`, A2:5485-5497); the PC took 10 of the hull four times and spared the crew. A ship that sinks raises
+  the party at once (C_0EB1 does not return), and nothing more of that turn is played.
 - **Britannia's creatures' steps (the owner's: between the two).** Turned back to where they came from one time in
   two (the PC 1 in 4, the Apple 3 in 4); three tries to step, chasing or wandering (the PC 4 and 3, the Apple 2).
 - **The battlefield by ground.** A dungeon's entrance (0x09) fights on DUNGEON.CON (the PC's: the game's file for

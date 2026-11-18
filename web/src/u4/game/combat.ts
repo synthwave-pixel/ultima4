@@ -202,6 +202,7 @@ function flee(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
   const m = g.s.members[i];
   b.party[i] = null;
+  if (b.solo === i) b.solo = null; // the one alone gone: the others fight on
   const say = (t: string): void => view.say(t);
   if (!notEvil(b.enemy) && m.hp === m.maxHp) {
     karmaDown(g.s, VALOR, 2, say);
@@ -415,6 +416,8 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
   while (!ended(b)) {
     for (let i = 0; i < g.s.size && !ended(b); i++) {
       b.turn = i;
+      // Solo over when the one alone can no longer act (fled, dead or asleep): else none would ever act again.
+      if (b.solo !== null && (!b.party[b.solo] || !conscious(g, b.solo))) b.solo = null;
       // Solo (task 8): the others pass.
       if (b.party[i] && conscious(g, i) && (b.solo === null || b.solo === i)) {
         view.panel();
