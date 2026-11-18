@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
-import { autoKeys, setAutoCombat } from '../../src/u4/game/autocombat.ts';
+import { autoKeys, autoPlays, setAutoCombat } from '../../src/u4/game/autocombat.ts';
 import { fight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -29,6 +29,7 @@ afterEach(() => useStore());
 const DAGGER = 2;
 const OIL = 9;
 const BOW = 7;
+const HALBERD = 10;
 const WALL = 0x08;
 
 describe('auto combat', () => {
@@ -51,13 +52,54 @@ describe('auto combat', () => {
     expect(autoKeys(g, 0)).toEqual([K.Down]); // round its south end, one step shorter than the north
   });
 
-  it('never throws a dagger or oil: closes with the foe instead', () => {
-    for (const w of [DAGGER, OIL]) {
-      const { g } = field([[8, 5]], 1, w);
-      g.options.autoCombat = 'all';
-      g.s.weapons[w] = 5;
-      expect(autoKeys(g, 0)).toEqual([K.Right]);
+  it('never throws a dagger: closes with the foe instead', () => {
+    const { g } = field([[8, 5]], 1, DAGGER);
+    g.options.autoCombat = 'all';
+    g.s.weapons[DAGGER] = 5;
+    expect(autoKeys(g, 0)).toEqual([K.Right]);
+  });
+
+  it('leaves oil to the player, near or far, unless it is the last flask kept', () => {
+    for (const [rules, stock, foe] of [
+      ['modern', 5, 3],
+      ['classic', 0, 3],
+      ['modern', 5, 8],
+    ] as const) {
+      const { g } = field([[foe, 5]], 1, OIL);
+      Object.assign(g.options, { autoCombat: 'all', rules });
+      g.s.weapons[OIL] = stock;
+      expect([rules, stock, foe, autoKeys(g, 0)]).toEqual([rules, stock, foe, []]);
     }
+    const kept = field([[3, 5]], 1, OIL);
+    Object.assign(kept.g.options, { autoCombat: 'all', rules: 'modern' });
+    kept.g.s.weapons[OIL] = 0; // the last flask, struck at arm's length (Story and Modern)
+    expect(autoKeys(kept.g, 0)).toEqual([0x41, K.Right]);
+  });
+
+  it('leaves a halberd with a foe beside to the player, not backing away for ever', () => {
+    const { g } = field([[3, 5]], 1, HALBERD);
+    g.options.autoCombat = 'all';
+    expect(autoKeys(g, 0)).toEqual([]);
+  });
+
+  it('lets go of the keys pressed after the second B', () => {
+    const { g, p } = field([[8, 8]]);
+    g.options.autoCombat = 'all';
+    p.keys.push(Pad.B, Pad.B, Pad.B, Pad.B);
+    expect(autoKeys(g, 0)).toEqual([]);
+    expect(p.keys).toEqual([]);
+  });
+
+  it('plays Allies again when chosen again after handing the fight back', () => {
+    const { g, b } = field([[8, 5]], 2);
+    g.options.autoCombat = 'allies';
+    for (let y = 0; y < 11; y++) b.field[y * 11 + 6] = 0x00; // no way to the foe: handed back
+    for (let k = 0; k < 40 && autoKeys(g, 1).length; k++);
+    expect(autoPlays(g, 1)).toBe(false);
+    setAutoCombat(g, 'all');
+    setAutoCombat(g, 'off');
+    setAutoCombat(g, 'allies');
+    expect(autoPlays(g, 1)).toBe(true);
   });
 
   it('leaves the Avatar to the player with Allies, and plays the rest', async () => {

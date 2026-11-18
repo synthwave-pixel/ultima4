@@ -4,8 +4,9 @@
  * Ultima V's auto combat (game/autocombat.ts) for Ultima IV's fights: a member's turn played for the player as the
  * keys the fight reads like any other - A and a way to strike the foe their weapon reaches (snap.ts, the nearest and
  * the weaker first), else the first step of the shortest way to a square they would strike from, round what is in
- * between and over nothing that burns, poisons or sleeps where another way is open; else the turn passed. A dagger or
- * a flask of oil only at arm's length: thrown, it is the party's stock spent, the player's to choose. All plays every
+ * between and over nothing that burns, poisons or sleeps where another way is open; else the turn passed. A dagger only
+ * at arm's length, and oil not at all (unless the last flask, kept): thrown, they are the party's stock spent, the
+ * player's to choose - their turn is theirs, as is a halberd's with a foe beside (it reaches two squares, not one). All plays every
  * member; Allies every one but the Avatar (the first). B twice in quick succession turns it off; any other key pressed
  * meanwhile is let go. A fight going nowhere - thirty turns, or twelve rounds, with no foe hurt or down - is handed back.
  */
@@ -62,7 +63,9 @@ export function setAutoCombat(g: U4Game, mode: AutoCombat): void {
   const was = g.options.autoCombat;
   g.options.autoCombat = mode;
   saveOptions(g.options);
-  if (mode !== was && g.battle) g.battle.solo = null;
+  if (mode === was || !g.battle) return;
+  g.battle.solo = null;
+  watches.delete(g.battle); // chosen anew: Allies held no longer, the idle turns counted afresh
 }
 
 /** Whether member `i`'s turn is played for the player now. */
@@ -127,6 +130,7 @@ function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): boolean {
     if (now - w.backAt < BACK_TWICE_MS) {
       w.backAt = -Infinity;
       setAutoCombat(g, 'off');
+      while (g.p.pollKey() !== 0); // the rest of the presses let go, not taken for the player's commands
       say('Auto combat off');
       return true;
     }
@@ -157,8 +161,14 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
     handBack(g, w, say);
     return [];
   }
+  // Oil is thrown (a range asked, a flask spent) unless it is the last one kept (combat.ts keepsLast): the player's turn.
+  const m = g.s.members[i];
+  if (m.weapon === OIL && !(g.options.rules !== 'classic' && g.s.weapons[OIL] === 0)) return [];
   const ways = strikes(g, i);
   if (ways.length) return [0x41, DIR_KEY[ways[0]]];
+  // A foe beside and none to strike (a halberd reaches two squares, not one): backing away, it would only follow.
+  const at = g.battle!.party[i]!;
+  if (b.foes.some((f) => f && Math.abs(f.x - at.x) + Math.abs(f.y - at.y) === 1)) return [];
   const step = firstStep(g, i, false) ?? firstStep(g, i, true);
   return step ? [DIR_KEY[step]] : [K.Space];
 }

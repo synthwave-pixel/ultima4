@@ -7,6 +7,7 @@
  * No spells: Ultima IV's magic is a later plan's.
  */
 
+import { K } from '../../src/game/io.ts';
 import { FakePlatform } from '../../tests/helpers.ts';
 import { u4Files } from '../../tests/u4/helpers.ts';
 import type { Rules } from '../../src/game/settings.ts';
@@ -120,7 +121,14 @@ const quiet: CombatView = { draw() {}, say() {}, idle() {}, panel() {} };
 
 /** One fight of `stage` against `foe` under `rules` from `seed`, played by auto combat to its end. */
 export async function u4Fight(stage: Stage, foe: number, rules: Rules, seed: number, view = quiet): Promise<Result> {
-  const { g } = partyAt(stage, rules, seed);
+  const { g, p } = partyAt(stage, rules, seed);
+  // The player: a turn auto combat leaves to them (oil, a halberd with a foe beside) passed, as Ultima V's armour.ts
+  // passes; a fight handed back, played no further.
+  let presses = 0;
+  p.next = () => {
+    if (g.options.autoCombat === 'off' || ++presses > 500) throw new Error('script ran out of keys');
+    return K.Space;
+  };
   const start = stage.party.map((_, i) => g.s.members[i].hp);
   beginBattle(g, foe, null);
   const how = await fight(g, view, foesTurn);

@@ -82,7 +82,7 @@ export function armourTurns(armourValue: number, roll: number): boolean {
 /**
  * What Story and Modern add to a member's armour before a foe's blow is rolled (as Ultima V's ARMOUR_BONUS): Classic
  * none, the Apple II's armour alone; Modern 16, as if each wore the next armour up (the table goes up by 16); Story 48,
- * three up. Weighed by the fight simulator (tools/sim/u4fights.ts): a fight costs Modern about 5% less than Classic,
+ * three up. Weighed by the fight simulator (tools/sim/u4fights.ts): a fight costs Modern 3-6% less than Classic,
  * Story 7-20% less by the stage of the game - armour turns blows alone, not spells, breath or missiles.
  */
 export const U4_ARMOUR_BONUS: Record<Rules, number> = { story: 48, modern: 16, classic: 0 };

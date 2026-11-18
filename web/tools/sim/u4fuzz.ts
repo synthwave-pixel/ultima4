@@ -56,7 +56,17 @@ for (let n = 0; n < fights; n++) {
     if (++keys > MOST_KEYS) throw new Error('never ended');
     return pick(KEYS);
   };
-  const view: CombatView = { draw: () => check('drawn'), say() {}, idle() {}, panel() {} };
+  // Keys pressed between turns too, as a player would while auto combat plays (B among them, now and then twice).
+  const view: CombatView = {
+    draw: () => {
+      check('drawn');
+      if (r() < 0.15) p.keys.push(pick(KEYS));
+      if (r() < 0.02) p.keys.push(Pad.B, Pad.B);
+    },
+    say() {},
+    idle() {},
+    panel() {},
+  };
   try {
     beginBattle(g, foe, null);
     if (g.s.size > 1 && r() < 0.2) g.battle!.solo = Math.floor(r() * g.s.size);
