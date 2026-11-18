@@ -7,7 +7,7 @@
  * between and over nothing that burns, poisons or sleeps where another way is open; else the turn passed. A dagger or
  * a flask of oil only at arm's length: thrown, it is the party's stock spent, the player's to choose. All plays every
  * member; Allies every one but the Avatar (the first). B twice in quick succession turns it off; any other key pressed
- * meanwhile is let go. A fight going nowhere - thirty of its turns with no foe hurt or down - is handed back.
+ * meanwhile is let go. A fight going nowhere - thirty turns, or twelve rounds, with no foe hurt or down - is handed back.
  */
 
 import { K, Pad } from '../../game/io.ts';
@@ -20,8 +20,12 @@ import { snapTargets } from './snap.ts';
 
 /** How long each turn played waits, that the fight can be followed (ms). */
 export const PACE_MS = 120;
-/** Party turns played in a row with no foe hurt nor down, before the fight is handed back. */
+/**
+ * Turns played with no foe hurt nor down before the fight is handed back: thirty (Ultima V's), or twelve rounds for a
+ * party so large that thirty turns would not see it across the field.
+ */
 const MAX_IDLE = 30;
+const MAX_IDLE_ROUNDS = 12;
 /** How soon a second B turns auto combat off (ms): a double press. */
 const BACK_TWICE_MS = 400;
 const DAGGER = 2;
@@ -148,7 +152,7 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   if (turnedOff(g, w, say)) return [];
   const left = b.foes.reduce((n, f) => n + (f ? 1000 + f.hp : 0), 0);
   if (left < w.progress) [w.progress, w.idle] = [left, 0];
-  else if (++w.idle > MAX_IDLE) {
+  else if (++w.idle > Math.max(MAX_IDLE, MAX_IDLE_ROUNDS * b.party.filter(Boolean).length)) {
     [w.idle, w.progress] = [0, Infinity];
     handBack(g, w, say);
     return [];
