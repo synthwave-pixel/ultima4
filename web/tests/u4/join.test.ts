@@ -1,0 +1,176 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { K, Pad } from '../../src/game/io.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { talkTo } from '../../src/u4/game/talk.ts';
+import { enter } from '../../src/u4/game/town.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { FakePlatform } from '../helpers.ts';
+import { u4Files } from './helpers.ts';
+
+const data = loadU4Data(u4Files());
+beforeAll(() => {
+  useLexicon(u4Lexicon(data));
+  useSaves(ultima4Saves);
+  const m = new Map<string, string>();
+  useStore({
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  });
+});
+afterAll(() => useStore());
+
+/** A game in Britain (Iolo's town: a bard, compassion), beside the townsman whose record is `n`, to the east. */
+function beside(n: number, setUp: (g: U4Game) => void = () => {}): { g: U4Game; p: FakePlatform; slot: number } {
+  const p = new FakePlatform();
+  const g = new U4Game(data, p);
+  g.options.input = 'controller';
+  g.s.size = 1;
+  g.s.members[0].maxHp = 400;
+  g.s.karma[1] = 50;
+  setUp(g);
+  [g.s.x, g.s.y] = data.exe.places[5];
+  enter(g, () => {});
+  for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+  const slot = g.monsters.talk.indexOf(n);
+  [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+  g.random = () => 0xfe;
+  return { g, p, slot };
+}
+
+/** Each step a menu line chosen by its label (the bar moved down to it from the top), or a key as it is. */
+function steps(g: U4Game, p: FakePlatform, script: (string | number)[]): void {
+  let downs = 0;
+  let i = 0;
+  p.next = () => {
+    if (downs > 0) {
+      downs--;
+      return K.Down;
+    }
+    const s = script[i];
+    if (typeof s === 'number') {
+      i++;
+      return s;
+    }
+    if (s === undefined) return undefined;
+    const at = (g.menuShown?.labels ?? []).indexOf(s);
+    if (at < 0) throw new Error(`no line ${s} in ${JSON.stringify(g.menuShown?.labels)}`);
+    i++;
+    if (at === 0) return Pad.A;
+    downs = at - 1;
+    script.splice(i, 0, Pad.A);
+    return K.Down;
+  };
+}
+
+describe('JOIN (TLK_join)', () => {
+  it('lets the town’s companion join an Avatar compassionate and strong enough', async () => {
+    const { g, p, slot } = beside(1); // Iolo
+    const iolo = g.monsters;
+    expect(slot).toBe(31);
+    steps(g, p, ['Join']);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/I am honored to\s+join thee!/);
+    expect(g.s.size).toBe(2);
+    expect(g.s.members[1].name).toBe('Iolo');
+    expect([iolo.baseTile[31], iolo.talk[31]]).toEqual([0, 0]);
+    expect(p.log).not.toMatch(/Bye\./); // joined: no farewell
+  });
+
+  it('refuses as the original orders it: not compassionate enough, then not experienced enough', async () => {
+    const meek = beside(1, (g) => void (g.s.karma[1] = 30));
+    steps(meek.g, meek.p, ['Join', K.Escape]);
+    await talkTo(meek.g, 'E');
+    expect(meek.p.log).toMatch(/Thou art not\s+compassionate\s+enough/);
+    const weak = beside(1, (g) => void (g.s.members[0].maxHp = 199));
+    steps(weak.g, weak.p, ['Join', K.Escape]);
+    await talkTo(weak.g, 'E');
+    expect(weak.p.log).toMatch(/not experienced\s+enough/);
+    expect(weak.g.s.size).toBe(1);
+  });
+
+  it('lets an Avatar of an Eighth of compassion (karma 0) be joined', async () => {
+    const { g, p } = beside(1, (g) => void (g.s.karma[1] = 0));
+    steps(g, p, ['Join']);
+    await talkTo(g, 'E');
+    expect(g.s.size).toBe(2);
+  });
+
+  it('says I cannot join thee for anyone but the companion', async () => {
+    const { g, p } = beside(14); // Julio
+    steps(g, p, ['Join', K.Escape]);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/He says: I\s+cannot join thee\./);
+    expect(g.s.size).toBe(1);
+  });
+
+  it('never takes a ninth, nor one already in the party', async () => {
+    const full = beside(1, (g) => {
+      g.s.size = 8;
+      g.s.members[0].maxHp = 800;
+    });
+    steps(full.g, full.p, ['Join', K.Escape]);
+    await talkTo(full.g, 'E');
+    expect(full.g.s.size).toBe(8);
+    // Iolo in the party already: Britain is entered without him (C_3F4A), and no one is there to ask.
+    const p = new FakePlatform();
+    const g = new U4Game(data, p);
+    g.s.size = 2;
+    g.s.members[1].cls = 1;
+    [g.s.x, g.s.y] = data.exe.places[5];
+    enter(g, () => {});
+    expect(g.monsters.baseTile[31]).toBe(0); // C_3F4A clears him from the map (his conversation's index stays)
+  });
+
+  it('shows the new member in the party’s panel', async () => {
+    const { g, p } = beside(1);
+    steps(g, p, ['Join']);
+    await talkTo(g, 'E');
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(p.rows[2].join('').slice(24, 30)).toBe('2-Iolo');
+  });
+});
+
+describe('GIVE (TLK_give)', () => {
+  it('gives a beggar gold, a compassion gain once in 16 moves', async () => {
+    const { g, p, slot } = beside(16); // Sprite, the beggar
+    expect(g.monsters.baseTile[slot]).toBe(0x58);
+    g.s.gold = 100;
+    g.s.moves = 32;
+    g.s.lastKarmaTalk = 0;
+    steps(g, p, ['Give', K.Right, Pad.A, 'Give', K.Up, Pad.A, K.Escape]); // 10 gold, then 1
+    await talkTo(g, 'E');
+    expect(g.s.gold).toBe(89);
+    expect(g.s.karma[1]).toBe(52); // +2 the first time, none the second in the same 16 moves
+    expect(p.log).toMatch(/Oh, Thank thee!/);
+  });
+
+  it('says Thou hast not that much gold! and takes none', async () => {
+    const { g, p } = beside(16);
+    g.s.gold = 5;
+    steps(g, p, ['Give', K.Right, Pad.A, K.Escape]);
+    await talkTo(g, 'E');
+    expect(g.s.gold).toBe(5);
+    expect(p.log).toMatch(/Thou hast not\s+that much gold!/);
+  });
+
+  it('keeps his gold from anyone not a beggar', async () => {
+    const { g, p } = beside(14);
+    g.s.gold = 100;
+    steps(g, p, ['Give', K.Escape]);
+    await talkTo(g, 'E');
+    expect(g.s.gold).toBe(100);
+    expect(p.log).toMatch(/I do not need\s+thy gold\./);
+  });
+});
