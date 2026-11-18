@@ -59,6 +59,28 @@ describe('the party’s panel (dspl_Stats)', () => {
   });
 });
 
+describe('a door in a town, by controller alone', () => {
+  it('enters Britain, and opens a door beside the party from what A offers', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(u4Files()), p);
+    g.options.input = 'controller';
+    g.s.size = 1;
+    [g.s.x, g.s.y] = g.data.exe.places[5]; // Britain's square
+    const { enter } = await import('../../src/u4/game/town.ts');
+    enter(g, () => {});
+    // A door with floor west of it: the party stands there.
+    const map = g.town!.map;
+    let at = -1;
+    for (let i = 0; i < 1024 && at < 0; i++) if (map[i] === 0x3b && i % 32 > 0 && map[i - 1] === 0x3e) at = i;
+    expect(at).toBeGreaterThan(0);
+    [g.s.x, g.s.y] = [(at % 32) - 1, at >> 5];
+    p.keys.push(Pad.A, Pad.A); // what can be done here: Open (east), first
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(map[at]).toBe(0x3e);
+    expect(p.log).toContain('Opened!');
+  });
+});
+
 describe('play in Britannia, by controller alone', () => {
   it('walks onto a ship, boards it, sails east, and leaves it', async () => {
     const p = new FakePlatform();

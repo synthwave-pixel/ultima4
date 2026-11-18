@@ -39,7 +39,7 @@ import {
   type Dir,
   type MoveWorld,
 } from './move.ts';
-import { enter, leave, placeAt } from './town.ts';
+import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
@@ -190,6 +190,28 @@ export class U4Play implements MoveWorld {
     enter(this.g, (t) => this.say(t));
   }
 
+  /** Which way (the arrows, the d-pad): the way said in the log after `prompt`; B or Escape is none (null). */
+  private async askDir(prompt: string): Promise<Dir | null> {
+    const g = this.g;
+    const t = g.text;
+    t.select(2);
+    g.print(prompt);
+    const ways: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
+    const names: Record<Dir, string> = { N: 'North', S: 'South', W: 'West', E: 'East' };
+    for (;;) {
+      const k = await g.p.waitKey(() => this.idle());
+      const d = ways[k];
+      if (d) {
+        g.print(`${names[d]}\n`);
+        return d;
+      }
+      if (k === Pad.B || k === K.Escape || k === K.Space) {
+        g.print('\n');
+        return null;
+      }
+    }
+  }
+
   /** What A offers here. */
   private offers(): (Item & { act: () => void })[] {
     const s = this.p;
@@ -203,6 +225,25 @@ export class U4Play implements MoveWorld {
       out.push({ label: onHorse ? 'Dismount' : 'X-it', act: () => void xit(this) });
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
     if (!this.inTown && placeAt(this.g.data.exe, s.x, s.y)) out.unshift({ label: 'Enter', act: () => this.enter() });
+    const say = (t: string): void => this.say(t);
+    // A door beside the party, east or west (CMD_Open, CMD_Jimmy): opened, or a locked one jimmied with a key.
+    const town = this.g.town;
+    for (const [d, dx] of [
+      ['W', -1],
+      ['E', 1],
+    ] as const) {
+      const x = s.x + dx;
+      const t = town && x >= 0 && x <= 0x1f ? town.map[s.y * 32 + x] : -1;
+      if (t === 0x3b) out.unshift({ label: `Open (${d === 'W' ? 'west' : 'east'})`, act: () => open(this.g, d, say) });
+      if (t === 0x3a)
+        out.unshift({ label: `Jimmy (${d === 'W' ? 'west' : 'east'})`, enabled: s.keys > 0, act: () => jimmy(this.g, d, say) });
+    }
+    // A ladder underfoot in Lord British's castle; the balloon's height in Britannia.
+    const ground = town ? town.map[s.y * 32 + s.x] : -1;
+    if (s.location === 1 && ground === 0x1b) out.unshift({ label: 'Klimb', act: () => klimb(this.g, say) });
+    if (s.location === 1 && ground === 0x1c) out.unshift({ label: 'Descend', act: () => descend(this.g, say) });
+    if (s.transport === BALLOON && !town)
+      out.unshift({ label: s.flying ? 'Land balloon' : 'Klimb', act: () => (s.flying ? descend : klimb)(this.g, say) });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -236,6 +277,20 @@ export class U4Play implements MoveWorld {
     }
     if (k === 0x45) {
       this.enter();
+      return true;
+    }
+    // O and J ask which way (the d-pad's arrows); K and D need none.
+    if (k === 0x4f || k === 0x4a) {
+      const d = await this.askDir(k === 0x4f ? 'Open: ' : 'Jimmy lock! Dir: ');
+      if (d) (k === 0x4f ? open : jimmy)(g, d, (t) => this.say(t));
+      return d !== null;
+    }
+    if (k === 0x4b) {
+      klimb(g, (t) => this.say(t));
+      return true;
+    }
+    if (k === 0x44) {
+      descend(g, (t) => this.say(t));
       return true;
     }
     if (k === 0x42) {
@@ -280,6 +335,7 @@ export class U4Play implements MoveWorld {
       if (turn) {
         const { starving } = endTurn(this.p, (m) => this.rand(m));
         if (starving) this.say('Starving!!!');
+        if (this.g.town) closeDoor(this.g.town);
       }
     }
   }

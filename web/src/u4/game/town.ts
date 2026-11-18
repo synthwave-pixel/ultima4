@@ -11,6 +11,7 @@ import type { AvatarTables } from '../data/avatarExe.ts';
 import { readNpcs, readTown, worldTile, type Npcs } from '../data/maps.ts';
 import { readTalk, type TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
+import type { Dir } from './move.ts';
 
 /** The places' files, by location 1-16 (C_3E30's D_0824, EXPLO's D_1738): NAME.ULT and NAME.TLK. */
 export const PLACE_FILES: readonly string[] = [
@@ -113,4 +114,135 @@ export function leave(g: U4Game, say: (text: string) => void): void {
     g.monsters.tile[31] = g.monsters.baseTile[31] = 0x18;
     [g.monsters.x[31], g.monsters.y[31]] = [0xe9, 0xf2];
   }
+}
+
+// --- Doors, keys and the castle's floors (U4_EXPLO.C) -----------------------------------------------------------
+
+const DOOR = 0x3b;
+const LOCKED = 0x3a;
+const OPEN = 0x3e;
+const UP = 0x1b;
+const DOWN = 0x1c;
+/** The door's square east or west (dx), or null north and south: the PC opens and jimmies sideways only. */
+const STEP: Record<Dir, number | null> = { W: -1, E: 1, N: null, S: null };
+
+/** The square the party stands on: the place's, or Britannia's (C_39BA's tile_cur, people aside). */
+function under(g: U4Game): number {
+  const s = g.s;
+  return g.town ? g.town.map[s.y * 32 + s.x] : worldTile(g.data.world, s.x, s.y);
+}
+
+/** C_431D, at each turn's end: the door held open shuts when its turns are up, whoever stands in it. */
+export function closeDoor(t: TownState): void {
+  const d = t.door;
+  if (!d) return;
+  if (--d.turns === 0) {
+    t.map[d.y * 32 + d.x] = DOOR;
+    t.door = null;
+  }
+}
+
+/** CMD_Open: a door east or west of the party opened for five turns (a door still open shut first). */
+export function open(g: U4Game, dir: Dir, say: (text: string) => void): void {
+  const t = g.town;
+  if (!t) {
+    say('Open; Not Here!');
+    return;
+  }
+  while (t.door) closeDoor(t);
+  const dx = STEP[dir];
+  const x = g.s.x + (dx ?? 0);
+  if (dx === null || x < 0 || x > 0x1f) {
+    say('Not Here!');
+    return;
+  }
+  const at = g.s.y * 32 + x;
+  if (t.map[at] === LOCKED) say("Can't!");
+  else if (t.map[at] === DOOR) {
+    t.map[at] = OPEN;
+    t.door = { x, y: g.s.y, turns: 5 };
+    say('Opened!');
+  } else say('Not Here!');
+}
+
+/** CMD_Jimmy: a locked door east or west of the party unlocked with a key (it stays so while the place is loaded). */
+export function jimmy(g: U4Game, dir: Dir, say: (text: string) => void): void {
+  const t = g.town;
+  const dx = STEP[dir];
+  const x = g.s.x + (dx ?? 0);
+  if (!t || dx === null || x < 0 || x > 0x1f || t.map[g.s.y * 32 + x] !== LOCKED) {
+    say('Not Here!');
+    return;
+  }
+  if (g.s.keys === 0) {
+    say('No keys left!');
+    return;
+  }
+  g.s.keys--;
+  t.map[g.s.y * 32 + x] = DOOR;
+}
+
+/** A floor of Lord British's castle taken up: its map and people (the conversations are the castle's, LCB.TLK). */
+function floor(g: U4Game, n: 1 | 2): void {
+  const town = readTown(g.data.files.get(`LCB_${n}.ULT`));
+  g.monsters = town.npcs;
+  g.town = { ...g.town!, map: town.map, floor: n, door: null };
+}
+
+/** CMD_Klimb: in Britannia, the balloon up; in Lord British's castle, on foot up its ladder (0x1B) to the second floor. */
+export function klimb(g: U4Game, say: (text: string) => void): void {
+  const s = g.s;
+  if (s.location === 0) {
+    if (s.transport !== 0x18) say('Klimb What?');
+    else {
+      s.flying = 1;
+      say('Klimb altitude');
+    }
+    return;
+  }
+  if (s.location !== 1 || under(g) !== UP) {
+    say('Klimb What?');
+    return;
+  }
+  if (s.transport !== 0x1f) {
+    say('Klimb Only on foot!');
+    return;
+  }
+  floor(g, 2);
+  say('Klimb to second floor!');
+}
+
+/**
+ * CMD_Descend: the balloon landed on grass; in Lord British's castle, on foot down its ladder (0x1C) to the first
+ * floor - or, at the ladder on its second row, into Hythloth (the dungeons' plan: not open yet).
+ */
+export function descend(g: U4Game, say: (text: string) => void): void {
+  const s = g.s;
+  if (s.transport === 0x18) {
+    if (under(g) !== 0x04) say('Land Balloon\nNot Here!');
+    else if (s.flying === 0) say('Land Balloon\nAlready Landed!');
+    else {
+      s.flying = 0;
+      say('Land Balloon');
+    }
+    return;
+  }
+  if (s.location !== 1) {
+    say('Descend What?');
+    return;
+  }
+  if (s.transport !== 0x1f) {
+    say('Only on foot!');
+    return;
+  }
+  if (under(g) !== DOWN) {
+    say('Descend What?');
+    return;
+  }
+  if (s.y === 2) {
+    say('Descend into the depths!\n\nNot open yet.');
+    return;
+  }
+  floor(g, 1);
+  say('Descend to first floor!');
 }
