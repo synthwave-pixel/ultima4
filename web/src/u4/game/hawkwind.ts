@@ -1,0 +1,83 @@
+/**
+ * hawkwind.ts
+ *
+ * Hawkwind, Seer of Souls, across his counter in Lord British's castle (SHP_hawkwind, U4_SHOPS.C): he speaks only with
+ * the Avatar awake, and counsels each virtue asked after by how far the party has come in it (D_3F0C: five bands of
+ * the eight) - a partial Avatar needs none, one at 99 is sent to the Shrine. His farewell is worth 3 spirituality,
+ * once in the shrine's hundred moves.
+ *
+ * As the townsfolk's talk (talk.ts): the virtues are a menu (the eight a new Avatar knows), typed in Keyboard input
+ * as 1985 did, matched on their first four letters.
+ */
+
+import * as speech from '../../game/speech.ts';
+import type { U4Game } from './game.ts';
+import { ask, say, type Shop } from './shops.ts';
+import { karmaUp, matches, readLine } from './talk.ts';
+
+const SPIRITUALITY = 6;
+/** D_1E98[151...158]: the virtues' names. */
+const VIRTUES = 151;
+/** What a bare "none" or "bye" (or nothing) ends, typed. */
+const LEAVE = -1;
+/** A word that is not a virtue (typed). */
+const NOT_A_SUBJECT = -2;
+
+/** SHP_hawkwind's bands: under 20, 40, 60, 99, and 99 itself. */
+export function counselBand(karma: number): number {
+  return karma < 20 ? 0 : karma < 40 ? 1 : karma < 60 ? 2 : karma < 99 ? 3 : 4;
+}
+
+/** The virtue asked after: its number, LEAVE, or NOT_A_SUBJECT. */
+async function path(g: U4Game): Promise<number> {
+  const virtues = g.data.exe.names.slice(VIRTUES, VIRTUES + 8);
+  if (g.options.input !== 'controller') {
+    const typed = await readLine(g, '', 15);
+    if (!typed || /^(none|bye)$/i.test(typed)) return LEAVE;
+    const v = virtues.findIndex((name) => matches(name, typed));
+    return v < 0 ? NOT_A_SUBJECT : v;
+  }
+  const i = await ask(g, 'Seek enlightenment', [...virtues.map((label) => ({ label })), { label: 'Take leave' }]);
+  return i < 0 || i === virtues.length ? LEAVE : i;
+}
+
+/** SHP_hawkwind (C_C922). */
+export const hawkwind: Shop = async (g) => {
+  const t = g.data.exe.shops.hawkwind;
+  const l = t.lines;
+  const s = g.s;
+  const avatar = s.members[0];
+  if (avatar.status !== 'G' && avatar.status !== 'P') {
+    await say(g, `${l.onlyWith}${avatar.name}${l.returnWhen}${avatar.name}${l.revived}`);
+    return;
+  }
+  await say(g, `${l.welcome}${avatar.name}`);
+  await say(g, l.intro);
+  await speech.pause(g);
+  for (let first = true; ; first = false) {
+    await say(g, first ? l.firstPath : l.otherPath);
+    const v = await path(g);
+    if (v === LEAVE) break;
+    if (v === NOT_A_SUBJECT) {
+      await say(g, l.notSubject);
+      continue;
+    }
+    if (s.karma[v] === 0) {
+      await say(g, l.partial);
+      continue;
+    }
+    const band = counselBand(s.karma[v]);
+    await say(g, t.counsel[band][v]);
+    if (band === 4) {
+      await say(g, l.shrine);
+      await speech.pause(g);
+    }
+  }
+  await say(g, l.farewell);
+  // Once in the shrine's hundred moves (Party.f_1ea, the shrine's own: the Apple II read the moves' units, a bug).
+  const hundred = Math.floor(s.moves / 100) & 0xffff;
+  if (hundred !== s.lastMeditation) {
+    karmaUp(s, SPIRITUALITY, 3);
+    s.lastMeditation = hundred;
+  }
+};

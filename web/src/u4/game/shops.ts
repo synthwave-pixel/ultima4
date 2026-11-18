@@ -19,6 +19,8 @@ import type { ArmsShop, ShopKind } from '../data/shopText.ts';
 import { SHOP_KINDS } from '../data/shopText.ts';
 import type { CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
+import { healer } from './care.ts';
+import { hawkwind } from './hawkwind.ts';
 import { food, guild, pub, reagents } from './provisions.ts';
 import { log, says } from './talk.ts';
 
@@ -316,8 +318,8 @@ export const armour: Shop = (g, view) => armsShop(g, view, armourArms(g));
 
 /** D_2D54[kind]: the shop's visit. */
 export async function openShop(g: U4Game, kind: number, view: ShopView | null): Promise<void> {
-  // (Looked up here, not at load: provisions.ts and care.ts import this module.)
-  const shops: Partial<Record<ShopKind, Shop>> = { weapons, armour, food, pub, reagents, guild, horses };
+  // (Looked up here, not at load: provisions.ts, care.ts and hawkwind.ts import this module.)
+  const shops: Partial<Record<ShopKind, Shop>> = { weapons, armour, food, pub, reagents, healer, guild, horses, hawkwind };
   const shop = shops[SHOP_KINDS[kind]];
   speech.begin(g);
   if (shop) await shop(g, view);
