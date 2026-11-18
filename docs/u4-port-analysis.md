@@ -120,6 +120,17 @@ Little-endian throughout. Loader: `Load`/`Save` in `U4_FILE.C` (whole file, exac
 | MONSTERS.SAV / OUTMONST.SAV | 256 | tNPC table; outdoors 0-7 monsters, 8-31 objects. | |
 | DNGMAP.SAV | 512 | the live dungeon level set. | |
 
+**Corrected while building the readers (2026-11-17):**
+
+- SHAPES.CGA and CHARSET.CGA store each tile's rows interlaced, the even rows and then the odd, as the CGA's screen
+  memory is laid out (checked by rendering, and against the EGA letters).
+- The CGA pictures (.PIC) are not packed as the EGA ones: the LZW ones inflate to 16391 bytes and the others are not
+  0x02 RLE. Left for the CGA look.
+- The Upgrade leaves TITLE.EXE's 13 LZW pictures byte-identical; only AVATAR.EXE's are 256-colour.
+- Steam's v1.00 data differs from v1.01 by seven bytes: four question triggers (Charm, Water, Alkerion, Shamino), the
+  Yew beggar's keyword (SINE to SINN), and two of Serpent's Hold's conversation numbers.
+- AVATAR.EXE's fingerprint (GOG's and Steam's): `98208:c8ff0061`.
+
 **Tables and text in AVATAR.EXE only:** moongates and place coordinates,
 monster names/HP/groups, weapons and armour, spell costs and reagents, every
 shop's wares, prices and lines, Hawkwind, Lord British, mantras and visions,

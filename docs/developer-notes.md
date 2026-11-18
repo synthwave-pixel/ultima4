@@ -43,6 +43,7 @@ npm run build
 | `web/src/game/` | The rules, ported routine by routine from [u5d](https://github.com/wonst719/u5d). Comments name the original routine (e.g. `ULTIMA_5910_UpdateFrame`). |
 | `web/src/ui/` | Drawing: the framebuffer, the Enhanced interface's art (`standardArt.ts`), the Remastered tiles (`originals.ts`) and dungeon (`standardPictures.ts`), each look's dungeon and frame (`skins.ts`), the shores, the text layer. |
 | `web/src/install/` | The installer and the known copies' fingerprints. |
+| `web/src/u4/` | Ultima IV's file readers, saves and install spec, not yet used by the app ([its README](../web/src/u4/README.md)). |
 | `web/src/dev/` | The development pages. |
 | `web/tests/` | The tests (vitest, in Node). |
 | `web/tools/` | Art, music, install and simulation tools (see [Tools](#tools)). |
@@ -55,6 +56,7 @@ npm run build
 ```sh
 npm test             # everything; needs gamedata/ultima5/
 npm run test:nodata  # only the tests that need no game files
+npm run test:u4      # Ultima IV's tests, with its files in gamedata/ultima4/ and gamedata/steam-ultima4/
 ```
 
 - The rules' tests read the game itself, so they need your own copy in
@@ -130,6 +132,7 @@ Run in `web/` unless the path says otherwise.
 | Command | What it does |
 |---|---|
 | `npm run known` | Rebuilds the known copies' fingerprints from `gamedata/ultima5/`. |
+| `npm run known4` | Rebuilds Ultima IV's from `gamedata/ultima4/` and `gamedata/steam-ultima4/`. |
 | `npm run tiles` | Redraws the Standard tile sheet from code (`web/tools/art/`). |
 | `npm run pictures` | Makes the sheet of the game's pictures. |
 | `npm run runes` | Makes the runes sheet. |
