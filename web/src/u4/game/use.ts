@@ -1,0 +1,148 @@
+/**
+ * use.ts
+ *
+ * Use (U4_USE.C): the thing named and what it does where it is used - the bell rung, the book read and the candle lit
+ * at the Abyss's mouth, in that order (C_0487, C_04C0, C_0501: the way into the Abyss, plan 9); the horn sounded in
+ * Britannia, ten turns that keep the Isle of Deeds' daemons away (C_0553, C_27D9); the wheel mounted on a whole ship
+ * (C_058C: its hull 99); the skull held aloft - every creature about gone, every virtue down 5 (C_05CE) - or cast into
+ * the Abyss from its mouth, every virtue up 10; the stones and the key with no place to be used outside a dungeon.
+ * Elsewhere "Hmm...No effect!". Every line and word is AVATAR.EXE's (itemText.ts).
+ *
+ * The port's: 1985's typed word becomes a list of what the party holds, a line for each (D_0434's words), B using
+ * nothing; the skull's line says it costs karma ("Skull!", as Ultima V's port marks such lines). The owner's rules
+ * (docs/fixing-1985.md, "Items"): the Apple II's design - the skull held aloft is kept (the PC lost it); the bugs
+ * fixed - the stones' line alone outside a dungeon (the PC fell on into the altar room's question), the skull's karma
+ * at the Abyss (the Apple's wrote it past the virtues), and in a fight only the fight's foes and Britannia's creatures
+ * gone (the PC's took every thing on the map, the party's ship and balloon among them). Plans to come: the stones on a
+ * dungeon's altars and in its altar rooms (C_0311, C_01E1: plan 7), at the Abyss's last altar (plan 9).
+ */
+
+import { choose, type Item } from '../../game/menu.ts';
+import type { Usable } from '../data/itemText.ts';
+import { setAura } from './aura.ts';
+import type { U4Game } from './game.ts';
+import { ITEM } from './search.ts';
+import { karmaDown, karmaUp } from './talk.ts';
+
+/** What Use needs of the screen: the log, the party panel, the view. */
+export interface UseView {
+  say(text: string): void;
+  panel(): void;
+  draw(): void;
+}
+
+/** The Abyss's mouth in Britannia (C_0487 and its fellows' 0xE9, 0xE9; AVATAR.EXE's place 24). */
+export const ABYSS_MOUTH: [number, number] = [0xe9, 0xe9];
+/** U4.H's ST_USE_ bits: the bell rung, the book read, the candle lit. */
+const USED = { candle: 10, book: 11, bell: 12 };
+/** The horn's ten turns (spell_cnt). */
+const HORN_TURNS = 10;
+const SHIP_LAST = 0x13;
+const HULL_WHOLE = 50;
+const HULL_WHEEL = 99;
+const LORD_BRITISH = 0x5e;
+/** Britannia's creatures, slots 0-7 (8-31 are things: ships, horses, chests, the balloon). */
+const CREATURES = 8;
+
+const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
+const atAbyss = (g: U4Game): boolean => g.s.location === 0 && g.s.x === ABYSS_MOUTH[0] && g.s.y === ABYSS_MOUTH[1];
+const bits = (n: number): number => [...n.toString(2)].filter((c) => c === '1').length;
+
+/** How many of each the party holds: the stones, the key's parts; one or none of the rest. */
+function count(g: U4Game, what: Usable): number {
+  const s = g.s;
+  if (what === 'stones') return bits(s.stones);
+  if (what === 'key') return bits(s.items & ((1 << ITEM.keyC) | (1 << ITEM.keyL) | (1 << ITEM.keyT)));
+  return has(g, ITEM[what]) ? 1 : 0;
+}
+
+/**
+ * The Use list: a line for each thing held, in D_0434's order, by its word (the plural, where it has one and more
+ * than one is held); the skull's marked where it costs karma.
+ */
+export function held(g: U4Game): { what: Usable; word: string; label: string }[] {
+  const out: { what: Usable; word: string; label: string }[] = [];
+  for (const { word, what } of g.data.exe.items.use.words) {
+    const n = count(g, what);
+    const was = out.find((o) => o.what === what);
+    if (n === 0 || (was && n === 1)) continue;
+    const line = { what, word, label: `${word.charAt(0).toUpperCase()}${word.slice(1)}${what === 'skull' && !atAbyss(g) ? '!' : ''}` };
+    if (was) Object.assign(was, line);
+    else out.push(line);
+  }
+  return out;
+}
+
+/**
+ * CMD_Use: "Use which item:" and the list of what is held; the thing used. False where the list is left (B: nothing
+ * used, no turn); true otherwise, "None owned!" where nothing is held.
+ */
+export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
+  const l = g.data.exe.items.use.lines;
+  const things = held(g);
+  if (things.length === 0) {
+    view.say(l.which);
+    view.say(l.noneOwned);
+    return true;
+  }
+  const lines: Item[] = things.map((t) => ({ label: t.label }));
+  const i = await choose(g, l.which.replace(/:$/, ''), lines, 0);
+  view.draw();
+  if (i < 0) return false;
+  view.say(`${l.which} ${things[i].word}`);
+  use(g, view, things[i].what);
+  view.panel();
+  view.draw();
+  return true;
+}
+
+/** D_0434's routines: `what` used. */
+function use(g: U4Game, view: UseView, what: Usable): void {
+  const s = g.s;
+  const l = g.data.exe.items.use.lines;
+  const say = (t: string): void => view.say(t);
+  const noEffect = (): void => say(l.noEffect);
+  if (what === 'stones' || what === 'key') {
+    // C_0311, C_044C: the stones' altars are a dungeon's (plan 7) and the Abyss's (plan 9); the key's, the Abyss's.
+    say(l.noPlace);
+  } else if (what === 'bell' || what === 'book' || what === 'candle') {
+    // C_0487, C_04C0, C_0501: at the Abyss's mouth, each after the one before it.
+    const before = what === 'book' ? USED.bell : what === 'candle' ? USED.book : -1;
+    if (!atAbyss(g) || (before >= 0 && !has(g, before))) return noEffect();
+    s.items |= 1 << USED[what];
+    say(l[what]);
+  } else if (what === 'horn') {
+    // C_0553: in Britannia, the horn's ten turns (spell_sta 1).
+    if (s.location !== 0) return noEffect();
+    say(l.horn);
+    setAura(g, 'H', HORN_TURNS);
+  } else if (what === 'wheel') {
+    // C_058C: aboard ship in Britannia, its hull whole.
+    if (s.location !== 0 || s.transport > SHIP_LAST || s.hull !== HULL_WHOLE) return noEffect();
+    say(l.wheel);
+    s.hull = HULL_WHEEL;
+  } else skull(g, say);
+}
+
+/**
+ * C_05CE: at the Abyss's mouth the skull cast in, every virtue up 10, gone for good; anywhere else held aloft, every
+ * creature about gone - a fight's foes, Britannia's creatures, a town's people - all but Lord British, every virtue
+ * down 5, the skull kept (the Apple II's).
+ */
+function skull(g: U4Game, say: (text: string) => void): void {
+  const s = g.s;
+  const l = g.data.exe.items.use.lines;
+  if (atAbyss(g)) {
+    say(l.skullCast);
+    s.items = (s.items | (1 << ITEM.castSkull)) & ~(1 << ITEM.skull);
+    for (let v = 0; v < 8; v++) karmaUp(s, v, 10);
+    return;
+  }
+  say(l.skullAloft);
+  const b = g.battle;
+  if (b) b.foes.forEach((f, i) => void (f && f.base !== LORD_BRITISH && (b.foes[i] = null)));
+  const n = g.monsters;
+  for (let i = (g.town ? 32 : CREATURES) - 1; i >= 0; i--)
+    if (n.baseTile[i] !== LORD_BRITISH) [n.tile[i], n.baseTile[i], n.movement[i], n.talk[i]] = [0, 0, 0, 0];
+  for (let v = 0; v < 8; v++) karmaDown(s, v, 5, say);
+}

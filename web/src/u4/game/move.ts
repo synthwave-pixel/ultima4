@@ -63,6 +63,8 @@ export interface MoveWorld {
   tick(): void;
   /** In a castle, town or village (32 squares each way, not wrapping): a step past its edge leaves it. */
   inTown?: boolean;
+  /** The silver horn sounding (use.ts: spell_sta 1): the Isle of Deeds' daemons kept away (C_27D9). */
+  hornSounding?: boolean;
 }
 
 /**
@@ -171,8 +173,8 @@ export function move(w: MoveWorld, d: Dir): Moved {
     w.tick();
     moved = step(w, d);
   }
-  // C_2C8A: the daemons on the Isle of Deeds' way south, but where the horn is sounding (the spells' plan).
-  if (d === 'S' && !w.inTown && p.x >= 0xe5 && p.x < 0xea && p.y >= 0xd4 && p.y < 0xd9) daemons(w.npcs, p.y);
+  // C_2C8A: the daemons on the Isle of Deeds' way south, but where the horn is sounding (C_27D9).
+  if (d === 'S' && !w.inTown && !w.hornSounding && p.x >= 0xe5 && p.x < 0xea && p.y >= 0xd4 && p.y < 0xd9) daemons(w.npcs, p.y);
   return moved;
 }
 

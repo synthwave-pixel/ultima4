@@ -50,11 +50,12 @@ import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windo
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
-import { auraSign, auraTurn } from './aura.ts';
+import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
 import { castCommand } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
 import { search, type SearchView } from './search.ts';
+import { held, useCommand, type UseView } from './use.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { memberTile, type Battle } from './battle.ts';
@@ -120,6 +121,13 @@ export class U4Play implements MoveWorld {
     window: () => this.win,
   };
 
+  /** Use's (use.ts): the log, the panel, the view. */
+  private readonly useView: UseView = {
+    say: (t) => this.say(t),
+    panel: () => this.panel(),
+    draw: () => this.refresh(),
+  };
+
   /** Search's (search.ts): the log, the panel, and the telescope's map. */
   private readonly searchView: SearchView = {
     ...this.visionView,
@@ -152,6 +160,10 @@ export class U4Play implements MoveWorld {
 
   get p() {
     return this.g.s;
+  }
+  /** The silver horn sounding (use.ts): the daemons kept away (move.ts). */
+  get hornSounding(): boolean {
+    return auraIs(this.g, 'H');
   }
   get npcs() {
     return this.g.monsters;
@@ -401,6 +413,8 @@ export class U4Play implements MoveWorld {
         }
     // Search (CMD_Search): Britannia and the places, aloft as on the ground (the Apple II's).
     out.push({ label: 'Search', act: () => {}, run: async () => (await search(this.g, this.searchView)) || 'held' });
+    // Use (CMD_Use): the list of what is held, where anything is.
+    if (held(this.g).length) out.push({ label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView)) || 'held' });
     // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
@@ -451,6 +465,7 @@ export class U4Play implements MoveWorld {
     if (k === 0x4d) return (await mixCommand(g, this.magicView), true);
     if (k === 0x50) return this.peer();
     if (k === 0x53) return (await search(g, this.searchView)) || 'held';
+    if (k === 0x55) return (await useCommand(g, this.useView)) || 'held';
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));
