@@ -44,6 +44,7 @@ import { moveTownsfolk } from './townsfolk.ts';
 import { talkTo } from './talk.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { creatureName } from '../data/avatarExe.ts';
+import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
@@ -127,6 +128,12 @@ export class U4Play implements MoveWorld {
    * Britannia's alone), what the party can see.
    */
   private refresh(): void {
+    const battle = this.g.battle;
+    if (battle) {
+      this.view = this.battleView(battle);
+      this.drawView();
+      return;
+    }
     const s = this.p;
     const town = this.g.town;
     const map = town ? townWindow(town.map, s.x, s.y) : worldWindow(this.g.data.world, s.x, s.y);
@@ -136,6 +143,16 @@ export class U4Play implements MoveWorld {
     map[60] = s.transport;
     this.view = s.flying ? map : raycast(map);
     this.drawView();
+  }
+
+  /** A fight's view (COM_main's C_3C54): the field, the foes on it, the members at their places. */
+  private battleView(b: Battle): Uint8Array {
+    const view = b.field.slice();
+    for (const f of b.foes) if (f) view[f.y * 11 + f.x] = f.tile;
+    b.party.forEach((at, i) => {
+      if (at) view[at.y * 11 + at.x] = memberTile(this.g, i);
+    });
+    return view;
   }
 
   /**

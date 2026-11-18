@@ -103,6 +103,8 @@ export const ultima4Saves: SaveCodec = {
   },
   canAutosave: (g) => {
     const s = (g as U4Game).s;
+    // Never in a fight: the 1985 game saves none, and a fight is not in its files (plan 4, Review Focus 4).
+    if ((g as U4Game).battle) return false;
     return s.location === 0 && s.members.slice(0, s.size).some((m) => m.status !== 'D');
   },
   restore: (g, d) => restoreU4(g as U4Game, d as U4SaveData),

@@ -12,6 +12,7 @@ import type { Platform } from '../../game/io.ts';
 import { readNpcs, type Npcs } from '../data/maps.ts';
 import { readParty, type Party } from '../state/party.ts';
 import type { U4Data } from './data.ts';
+import type { Battle } from './battle.ts';
 import type { TownState } from './town.ts';
 import { Vocabulary } from '../../game/words.ts';
 
@@ -25,8 +26,8 @@ export class U4Game extends GameCore {
   monsters: Npcs = noOne();
   /** Britannia's, kept while the party is in a town or a dungeon (OUTMONST.SAV). */
   outMonsters: Npcs = noOne();
-  /** In a fight (the combat plan's). */
-  fighting = false;
+  /** The fight going on (battle.ts), or null. */
+  battle: Battle | null = null;
   /** The castle, town or village the party is in (town.ts), or null in Britannia. */
   town: TownState | null = null;
   /** The words the party has learnt (game/words.ts), from Ultima IV's lexicon (u4Lexicon.ts, set before the game is made). */
@@ -54,7 +55,7 @@ export class U4Game extends GameCore {
     return this.s.location >= 0x11 && this.s.location <= 0x18;
   }
   get inCombat(): boolean {
-    return this.fighting;
+    return this.battle !== null;
   }
 
   /** Where the party is, by the game's own names (AVATAR.EXE's). */
