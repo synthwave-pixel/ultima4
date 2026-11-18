@@ -56,6 +56,7 @@ import { castCommand } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
 import { search, type SearchView } from './search.ts';
 import { held, useCommand, type UseView } from './use.ts';
+import { holeUp, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { memberTile, type Battle } from './battle.ts';
@@ -92,6 +93,8 @@ export class U4Play implements MoveWorld {
   private view: Uint8Array = new Uint8Array(121);
   private near: Around = { here: 0, north: 0, south: 0, east: 0, west: 0 };
   private idles = 0;
+  /** What the view shows in place of the map while it is set (the camp: camp.ts). */
+  private still: Uint8Array | null = null;
   /** The fight's screen (combat.ts): the view, the log, the map going on, the panel. */
   private readonly combatView: CombatView = {
     draw: () => this.refresh(),
@@ -119,6 +122,17 @@ export class U4Play implements MoveWorld {
   private readonly visionView: VisionView = {
     draw: () => this.refresh(),
     window: () => this.win,
+  };
+
+  /** The camp's (camp.ts): the log, the panel, the camp shown on the view, the ambush's fight. */
+  private readonly campView: CampView = {
+    say: (t) => this.say(t),
+    panel: () => this.panel(),
+    show: (tiles) => {
+      this.still = tiles;
+      this.refresh();
+    },
+    combat: this.combatView,
   };
 
   /** Use's (use.ts): the log, the panel, the view. */
@@ -208,6 +222,11 @@ export class U4Play implements MoveWorld {
    * Britannia's alone), what the party can see.
    */
   private refresh(): void {
+    if (this.still) {
+      this.view = this.still;
+      this.drawView();
+      return;
+    }
     const battle = this.g.battle;
     if (battle) {
       this.view = this.battleView(battle);
@@ -420,6 +439,8 @@ export class U4Play implements MoveWorld {
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
     // A gem's map (CMD_Peer): grey with none.
     out.push({ label: 'Peer at a gem', enabled: s.gems > 0, act: () => {}, run: () => this.peer() });
+    // A camp (CMD_HoleUp): in Britannia, on foot.
+    if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -466,6 +487,7 @@ export class U4Play implements MoveWorld {
     if (k === 0x50) return this.peer();
     if (k === 0x53) return (await search(g, this.searchView)) || 'held';
     if (k === 0x55) return (await useCommand(g, this.useView)) || 'held';
+    if (k === 0x48) return this.holeUp();
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));
@@ -520,6 +542,15 @@ export class U4Play implements MoveWorld {
     this.refresh();
     this.panel();
     return cast || 'held';
+  }
+
+  /** CMD_HoleUp (camp.ts): the camp, and the map again after it. */
+  private async holeUp(): Promise<boolean> {
+    await holeUp(this.g, this.campView);
+    this.still = null;
+    this.refresh();
+    this.panel();
+    return true;
   }
 
   /** CMD_Peer (peer.ts): a gem's map, the view and panel again after it. */

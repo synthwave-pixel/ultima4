@@ -2,7 +2,8 @@
  * u4fuzz.ts (a fuzzer, run by hand)
  *
  * Ultima V's fuzz.ts for Ultima IV's fights: thousands of careless fights - random rules, stage, creature, statuses,
- * weapons, mixtures and magic, Auto combat and Solo, and keys pressed at random (the d-pad, A's menus, B, X, LB, RB, Y, the letters) -
+ * weapons, mixtures and magic, the items to Use (the skull among them), now and then a camp's ambush (the Good asleep
+ * on CAMP.CON: camp.ts), Auto combat and Solo, and keys pressed at random (the d-pad, A's menus, B, X, LB, RB, Y, the letters) -
  * checking each time the fight draws or asks for a key what must always hold: no two on a square, the dead off the
  * field, every member's hit points within 0 and their most, every foe's 0 or more, and the fight over within its keys.
  *
@@ -18,8 +19,9 @@ import { foesTurn } from '../../src/u4/game/foes.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { faults, partyAt, seeded, STAGES, u4Data } from './u4party.ts';
 
-const KEYS = [K.Up, K.Down, K.Left, K.Right, Pad.A, Pad.B, Pad.X, Pad.Y, Pad.LB, Pad.RB, K.Space, K.Enter, K.Escape, 0x41, 0x52, 0x43, 0x47, 0x5a]; // prettier-ignore
-const MOST_KEYS = 3000;
+const KEYS = [K.Up, K.Down, K.Left, K.Right, Pad.A, Pad.B, Pad.X, Pad.Y, Pad.LB, Pad.RB, K.Space, K.Enter, K.Escape, 0x41, 0x52, 0x43, 0x47, 0x5a, 0x55]; // prettier-ignore
+/** A fight's keys at most: 4000 since Use's list came (plan 5c), which holds random keys as Cast's lists do. */
+const MOST_KEYS = 4000;
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const arg = (name: string): string | undefined => args.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
@@ -47,7 +49,13 @@ for (let n = 0; n < fights; n++) {
   // Magic to cast at random (C, Y and A's Cast among the keys): mixtures of every spell, and magic to spend.
   for (let sp = 0; sp < 26; sp++) g.s.mixtures[sp] = Math.floor(r() * 3);
   for (let i = 0; i < g.s.size; i++) g.s.members[i].mp = Math.floor(r() * 100);
-  const foe = pick(LAND);
+  // The things to Use (U, A's Use): the horn, the wheel, the skull now and then, a stone, the key's parts.
+  g.s.items = Math.floor(r() * 0x400) & (r() < 0.3 ? 0x3ff : 0x3fe);
+  g.s.stones = Math.floor(r() * 256);
+  // A camp's ambush one fight in eight (camp.ts C_8A5A): one of its eight creatures, those Good asleep, on CAMP.CON.
+  const camp = r() < 0.125;
+  const foe = camp ? pick(d.exe.items.camp.ambushers) : pick(LAND);
+  if (camp) for (let i = 0; i < g.s.size; i++) if (g.s.members[i].status === 'G') g.s.members[i].status = 'S';
   const found: string[] = [];
   let keys = 0;
   const check = (when: string): void => {
@@ -71,7 +79,7 @@ for (let n = 0; n < fights; n++) {
     panel() {},
   };
   try {
-    beginBattle(g, foe, null);
+    beginBattle(g, foe, null, camp ? d.exe.items.camp.fields.outdoors : undefined);
     if (g.s.size > 1 && r() < 0.2) g.battle!.solo = Math.floor(r() * g.s.size);
     await fight(g, view, foesTurn);
     check('the end');
@@ -81,7 +89,7 @@ for (let n = 0; n < fights; n++) {
   }
   if (found.length) {
     bad++;
-    console.log(`fight ${n} (seed ${seed}, ${g.options.rules}, auto ${g.options.autoCombat}, foe ${foe.toString(16)}): ${found[0]}`);
+    console.log(`fight ${n} (seed ${seed}, ${g.options.rules}, auto ${g.options.autoCombat}, foe ${foe.toString(16)}${camp ? ', camp' : ''}): ${found[0]}`); // prettier-ignore
   }
 }
 console.log(`${fights} fights, ${bad} with faults`);
