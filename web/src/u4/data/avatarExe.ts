@@ -29,6 +29,8 @@ export interface AvatarTables {
   weaponValues: number[];
   armourValues: number[];
   monsterHp: number[];
+  /** D_1E98: the game's names by its own index, 1-159 (0 is empty): creatures, weapons, townsfolk, places... */
+  names: string[];
 }
 
 /** `count` NUL-ended strings from `at`. */
@@ -63,5 +65,14 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     weaponValues: bytes(exe, 0x11703, 16),
     armourValues: bytes(exe, 0x11713, 8),
     monsterHp: bytes(exe, 0x11685, 52),
+    names: ['', ...strings(exe, 0x10ca6, 159)],
   };
+}
+
+/** C_1513: what a figure is called (U4_UTIL.C): a creature by its tile, a townsman by his trade, else a Phantom. */
+export function creatureName(t: AvatarTables, tile: number): string {
+  if (tile >= 0x80) return t.names[tile >= 0x90 ? 9 + ((tile - 0x80) >> 2) - 4 : 1 + ((tile - 0x80) >> 1)];
+  if (tile === 0x38) return t.names[159];
+  if (tile < 0x20 || tile >= 0x60 || (tile >= 0x30 && tile < 0x50)) return t.names[20];
+  return t.names[77 + ((tile & 0x1f) >> 1)];
 }

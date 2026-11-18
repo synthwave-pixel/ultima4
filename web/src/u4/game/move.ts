@@ -70,13 +70,18 @@ export interface MoveWorld {
  */
 export type Moved = 'moved' | 'stayed' | 'shrine' | 'left';
 
-/** C_29EF: whether the ground here slows the party this time. */
-function slowed(w: MoveWorld, t: number): boolean {
-  if (t === 0x03) return w.rand(7) === 0;
-  if (t === 0x05 || t === 0x06) return w.rand(3) === 0;
-  if (t === 0x07 || t === 0x46) return w.rand(1) !== 0;
+/** C_2999: whether a party on foot or horse, or a townsman, may stand on `t`. */
+export const walkable = (t: number): boolean => WALKABLE.has(t);
+
+/** C_29EF: whether the ground slows whoever steps on it this time (the party, or a townsman: C_4E94). */
+export function slowGround(t: number, rand: (mask: number) => number): boolean {
+  if (t === 0x03) return rand(7) === 0;
+  if (t === 0x05 || t === 0x06) return rand(3) === 0;
+  if (t === 0x07 || t === 0x46) return rand(1) !== 0;
   return false;
 }
+
+const slowed = (w: MoveWorld, t: number): boolean => slowGround(t, (m) => w.rand(m));
 
 /** C_2A38: water a ship may sail onto. */
 const sailable = (t: number): boolean => t < 0x02 || (t >= 0x8c && t < 0x90);

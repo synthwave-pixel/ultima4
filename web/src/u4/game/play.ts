@@ -39,7 +39,9 @@ import {
   type Dir,
   type MoveWorld,
 } from './move.ts';
-import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
+import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt, type TownState } from './town.ts';
+import { moveTownsfolk } from './townsfolk.ts';
+import { creatureName } from '../data/avatarExe.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
@@ -58,6 +60,8 @@ export class U4Play implements MoveWorld {
   private view: Uint8Array = new Uint8Array(121);
   private near: Around = { here: 0, north: 0, south: 0, east: 0, west: 0 };
   private idles = 0;
+  /** The attackers named in each place, until combat comes to fight them (plan 4). */
+  private readonly told = new WeakMap<TownState, Set<number>>();
 
   constructor(private readonly g: U4Game) {
     this.moons = new Moons(g.s);
@@ -335,7 +339,17 @@ export class U4Play implements MoveWorld {
       if (turn) {
         const { starving } = endTurn(this.p, (m) => this.rand(m));
         if (starving) this.say('Starving!!!');
-        if (this.g.town) closeDoor(this.g.town);
+        const town = this.g.town;
+        if (town) {
+          // C_1C53: the place's people move after the party (C_5293), the doors shut (C_431D).
+          const { attacker } = moveTownsfolk(town.map, this.npcs, this.p, (m) => this.rand(m));
+          if (attacker !== null && !this.told.get(town)?.has(attacker)) {
+            // C_7DFE's fight is combat's plan: until it comes, the one attacking is named, once, and stands.
+            this.say(`Attacked by ${creatureName(this.g.data.exe, this.npcs.baseTile[attacker])}!`);
+            this.told.set(town, (this.told.get(town) ?? new Set()).add(attacker));
+          }
+          closeDoor(town);
+        }
       }
     }
   }
