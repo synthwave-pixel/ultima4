@@ -1,0 +1,286 @@
+/**
+ * foes.ts
+ *
+ * The foes' half of a round (U4_AI.C): C_9F7B wakes the sleepers one time in eight, lets the zorn negate magic and
+ * the wisp leap about, and gives each foe its turn against the nearest member (C_9CBC) - a mimic posing as a chest,
+ * a missile one turn in four (C_9A41, C_978C), the Balron's and the Reaper's sleep one in four, fleeing under 24 hit
+ * points, closing in, the gremlin's and the rogue's thieving, and the blow (C_9BE5, C_96B9) - and then the square it
+ * stands on acts on it. The owner's rules: the wisp's leap is its turn (the Apple II), a sleep field takes the weak
+ * (the Apple II), the rogue takes no more gold than there is.
+ */
+
+import { creatureName } from '../data/avatarExe.ts';
+import type { Battle } from './battle.ts';
+import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
+import { foeAt, hurtMember, memberAt, nextStep, strikeFoe, type CombatView } from './combat.ts';
+import type { U4Game } from './game.ts';
+import { karmaUp } from './talk.ts';
+import { manaCap, slowGround, walkable } from './move.ts';
+
+const MIMIC = 0xac;
+const REAPER = 0xb0;
+const BALRON = 0xfc;
+const ZORN = 0xec;
+const WISP = 0xdc;
+const GREMLIN = 0xa8;
+const ROGUE = 0xc8;
+const LAVA_LIZARD = 0xe8;
+const CHEST = 0x3c;
+/** C_98E4's flyers (over water or land) and those that pass through anything but the energy field. */
+const FLYERS = new Set([0xb4, 0x8e, 0x94, 0xf0, 0xf8, 0xfc]);
+const PHASERS = new Set([0x9c, 0xec]);
+/** C_636D: the undead, whom sleep does not take. */
+const UNDEAD = new Set([0x9c, 0xbc, 0xc4, 0xe4]);
+const COMPASSION = 1;
+const JUSTICE = 3;
+const SACRIFICE = 4;
+
+const sign = (n: number): number => Math.sign(n);
+
+/** C_9A41: what a creature shoots, or 0. */
+export function missileOf(tile: number, rand: () => number): number {
+  switch (tile) {
+    case 0x20:
+    case 0x5e:
+    case 0x8a:
+    case 0xe0:
+    case 0xe4:
+    case 0xf0:
+      return 0x4e; // a magic sphere
+    case 0x84:
+    case 0xa4:
+      return 0x4d;
+    case 0x86:
+      return 0x45; // lightning
+    case 0x88:
+    case 0xf4:
+    case 0xf8:
+      return 0x4f;
+    case 0x98:
+    case 0xac:
+    case 0xcc:
+      return 0x44; // poison
+    case 0xb8:
+      return 0x47; // sleep
+    case 0xd0:
+    case 0xd8:
+      return 0x37; // rocks
+    case 0xe8:
+      return 0x4c; // lava
+    case REAPER:
+    case BALRON:
+      return (rand() & 3) + 0x44; // a field: poison, lightning, fire or sleep (the PC's; the Apple's Balron is a bug)
+    default:
+      return 0;
+  }
+}
+
+/**
+ * C_98E4: may foe `i` step to (x, y)? Not onto ground that slows it this time, nor back where it came from three times
+ * in four, nor onto another; off the field only fleeing; by its kind - a townsman where the party may stand, a sea
+ * creature on water, a flyer over water or land, a ghost or a zorn anywhere but the energy field.
+ */
+export function foeStep(g: U4Game, i: number, x: number, y: number): boolean {
+  const b = g.battle!;
+  const f = b.foes[i]!;
+  const rand = (mask: number): number => g.random(0, 255) & mask;
+  if (x < 0 || y < 0 || x > 10 || y > 10) return f.hp < FLEEING;
+  const t = b.field[y * 11 + x];
+  if (slowGround(t, rand)) return false;
+  if (f.prevX === x && f.prevY === y && rand(3)) return false;
+  if (foeAt(b, x, y) >= 0 || memberAt(b, x, y) >= 0) return false;
+  if (f.base < 0x80) return walkable(t);
+  if (f.base < 0x8e) return t < 3;
+  if (FLYERS.has(f.base)) return t < 3 || walkable(t);
+  if (PHASERS.has(f.base)) return t >= 3 && t !== 0x45;
+  return walkable(t);
+}
+
+/** C_96B9: foe `i`'s blow lands on member `m`; killed, "<name> is Killed!" and sacrifice up one. */
+function blow(g: U4Game, view: CombatView, m: number, i: number): void {
+  const f = g.battle!.foes[i]!;
+  const damage = foeBlow(g.data.exe.monsterHp[creatureIndex(f.base)], () => g.random(0, 255));
+  if (hurtMember(g, m, damage)) {
+    view.say(`${g.s.members[m].name} is Killed!`);
+    karmaUp(g.s, SACRIFICE, 1);
+  }
+  view.panel();
+}
+
+/** C_9BE5: foe `i` strikes member `m` - turned by Protection one time in two, or by the member's armour. */
+function melee(g: U4Game, view: CombatView, i: number, m: number): void {
+  const b = g.battle!;
+  if (b.spells.protection > 0 && g.random(0, 255) & 1) return;
+  if (armourTurns(g.data.exe.armourValues[g.s.members[m].armour], g.random(0, 255))) return;
+  blow(g, view, m, i);
+}
+
+/** C_978C: foe `i`'s missile `kind` flies (dx, dy) till it is stopped or finds a member. */
+function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: number, dy: number): void {
+  const b = g.battle!;
+  const f = b.foes[i]!;
+  let [x, y] = [f.x, f.y];
+  let hit = -1;
+  for (;;) {
+    const n = nextStep(b, x, y, dx, dy);
+    if (!n) break;
+    [x, y] = n;
+    hit = memberAt(b, x, y);
+    if (hit >= 0) break;
+  }
+  if (hit < 0) {
+    if (kind === 0x4c) b.field[y * 11 + x] = 0x4c; // lava where it fell
+    return;
+  }
+  const m = g.s.members[hit];
+  const fails = (): boolean => (g.random(0, 255) & 1) !== 0 || m.status !== 'G';
+  if (kind === 0x44) {
+    view.say(`${m.name} Poisoned!`);
+    if (fails()) view.say('Failed.');
+    else m.status = 'P';
+  } else if (kind === 0x47) {
+    view.say(`${m.name} Slept!`);
+    if (fails()) view.say('Failed.');
+    else m.status = 'S';
+  } else {
+    const what: Partial<Record<number, string>> = { 0x45: 'Electrified!', 0x46: 'Fiery Hit!', 0x4c: 'Lava Hit!', 0x4e: 'Magical Hit!' };
+    view.say(`${m.name} ${what[kind] ?? 'Hit!'}`);
+    blow(g, view, hit, i);
+  }
+  view.panel();
+}
+
+/** C_9C56: foe `i` off the field - "Flees!"; compassion and justice up one for a creature not evil. */
+function flees(g: U4Game, view: CombatView, i: number): void {
+  const b = g.battle!;
+  const f = b.foes[i]!;
+  view.say(`${creatureName(g.data.exe, f.base)} Flees!`);
+  if (notEvil(f.base)) {
+    karmaUp(g.s, COMPASSION, 1);
+    karmaUp(g.s, JUSTICE, 1);
+  }
+  b.foes[i] = null;
+}
+
+/** CheckJinx: under Jinx, a foe stepping onto another strikes it for 0-63 - and that is its turn. */
+function jinxed(g: U4Game, view: CombatView, x: number, y: number): boolean {
+  const b = g.battle!;
+  if (b.spells.jinx <= 0) return false;
+  const other = foeAt(b, x, y);
+  if (other < 0) return false;
+  strikeFoe(g, view, other, -1, g.random(0, 255) & 0x3f);
+  return true;
+}
+
+/** C_9CBC: foe `i`'s turn against member `m`, `dist` squares off. */
+function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number): void {
+  const b = g.battle!;
+  const f = b.foes[i]!;
+  const at = b.party[m]!;
+  let dx = sign(at.x - f.x);
+  let dy = sign(at.y - f.y);
+  const rand = (): number => g.random(0, 255);
+  let shoots = true;
+  if (f.base === MIMIC) {
+    f.tile = dist >= 5 ? CHEST : MIMIC;
+    shoots = dist < 5;
+  }
+  if (shoots && (rand() & 3) === 0) {
+    const kind = missileOf(f.base, rand);
+    if (kind && (kind !== 0x4e || b.spells.negate <= 0)) return missile(g, view, i, kind, dx, dy);
+  }
+  if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && b.spells.negate <= 0) {
+    for (let j = g.s.size - 1; j >= 0; j--) if (b.party[j] && g.s.members[j].status === 'G' && rand() & 1) g.s.members[j].status = 'S';
+    view.panel();
+    return;
+  }
+  if (f.hp < FLEEING) [dx, dy] = [-dx, -dy];
+  else if (dist < 2) {
+    if (f.base === GREMLIN) g.s.food = Math.max(g.s.food - 2500, 0);
+    if (f.base === ROGUE && (rand() & 3) === 0) g.s.gold = Math.max(g.s.gold - (rand() & 0x3f), 0);
+    return melee(g, view, i, m);
+  }
+  if (f.base === MIMIC || f.base === REAPER) return;
+  let to: [number, number] | null = null;
+  for (let tries = 2; tries > 0 && !to; tries--) {
+    const steps: [number, number][] = [];
+    if (rand() & 1 && dx) steps.push([f.x + dx, f.y]);
+    if (dy) steps.push([f.x, f.y + dy]);
+    if (dx) steps.push([f.x + dx, f.y]);
+    for (const [x, y] of steps) {
+      if (jinxed(g, view, x, y)) return;
+      if (foeStep(g, i, x, y)) {
+        to = [x, y];
+        break;
+      }
+    }
+    dx = sign((rand() << 24) >> 24);
+    dy = sign((rand() << 24) >> 24);
+  }
+  if (to) {
+    [f.prevX, f.prevY, f.x, f.y] = [f.x, f.y, to[0], to[1]];
+    if (to[0] < 0 || to[1] < 0 || to[0] > 10 || to[1] > 10) flees(g, view, i);
+    return;
+  }
+  if (dist < 2) melee(g, view, i, m);
+}
+
+/** C_9F7B's square: fire and lava burn a foe 0-127 (not the lava lizard, nor the great ones from 0xF0); poison too; sleep takes one weaker than a roll (the Apple II), never the undead. */
+export function fieldOnFoe(g: U4Game, view: CombatView, i: number): void {
+  const b = g.battle!;
+  const f = b.foes[i];
+  if (!f) return;
+  const t = b.field[f.y * 11 + f.x];
+  const burns = (t === 0x46 || t === 0x4c) && f.base !== LAVA_LIZARD && f.base < 0xf0;
+  if (burns || t === 0x44) strikeFoe(g, view, i, -1, g.random(0, 255) & 0x7f);
+  else if (t === 0x47 && !UNDEAD.has(f.base) && g.random(0, 255) >= f.hp) f.asleep = true;
+}
+
+/** The nearest member on the field and alive, by steps: [member, distance], or null. */
+function nearest(g: U4Game, b: Battle, x: number, y: number): [number, number] | null {
+  let best: [number, number] | null = null;
+  for (let j = g.s.size - 1; j >= 0; j--) {
+    const at = b.party[j];
+    if (!at || g.s.members[j].status === 'D') continue;
+    const d = Math.abs(at.x - x) + Math.abs(at.y - y);
+    if (!best || d < best[1]) best = [j, d];
+  }
+  return best;
+}
+
+/** C_9F7B: the foes, the sixteenth first; then the members' magic back, and the spells counted down. */
+export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
+  const b = g.battle!;
+  const rand = (): number => g.random(0, 255);
+  for (let i = 15; i >= 0; i--) {
+    const f = b.foes[i];
+    if (!f) continue;
+    if (!f.asleep || (rand() & 7) === 0) {
+      f.asleep = false;
+      if (f.base === ZORN) b.spells.negate = 2;
+      if (f.base === WISP && (rand() & 7) === 0) {
+        let x: number, y: number;
+        do [x, y] = [rand() % 11, rand() % 11];
+        while (!foeStep(g, i, x, y));
+        [f.prevX, f.prevY, f.x, f.y] = [f.x, f.y, x, y];
+      } else {
+        const near = nearest(g, b, f.x, f.y);
+        if (near) foeTurn(g, view, i, near[0], near[1]);
+      }
+    }
+    fieldOnFoe(g, view, i);
+    view.draw();
+    if (b.party.every((p) => p === null)) break;
+  }
+  recoverMagic(g);
+  for (const k of ['negate', 'jinx', 'protection', 'quickness'] as const) if (b.spells[k] > 0) b.spells[k]--;
+  await Promise.resolve();
+}
+
+/** MP_recover: a point of magic back for each member alive, up to what their class and intelligence hold. */
+function recoverMagic(g: U4Game): void {
+  for (let i = 0; i < g.s.size; i++) {
+    const m = g.s.members[i];
+    if (m.status !== 'D') m.mp = Math.min(m.mp + 1, manaCap(m.cls, m.int));
+  }
+}

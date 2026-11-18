@@ -68,7 +68,11 @@ export function memberAt(b: Battle, x: number, y: number): number {
  * wall (0x49), or ground none may stand on (water, the fields, the 0x31-0x34 pieces, and creatures' tiles let it by).
  */
 export function nextSquare(b: Battle, x: number, y: number, d: Dir): [number, number] | null {
-  const [dx, dy] = STEP[d];
+  return nextStep(b, x, y, STEP[d][0], STEP[d][1]);
+}
+
+/** COM_CheckHitable by a step of (dx, dy): a creature's missile flies on the slant too (C_978C). */
+export function nextStep(b: Battle, x: number, y: number, dx: number, dy: number): [number, number] | null {
   const [nx, ny] = [x + dx, y + dy];
   if (nx < 0 || ny < 0 || nx > 10 || ny > 10) return null;
   const t = b.field[ny * 11 + nx];

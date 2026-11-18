@@ -274,7 +274,7 @@ export function drift(w: MoveWorld): void {
 const isAlive = (status: string): boolean => status === 'G' || status === 'P' || status === 'S';
 
 /** MP_recover's cap by class: mages twice their intelligence, druids half again, and so on, 99 at most. */
-function manaCap(cls: number, int: number): number {
+export function manaCap(cls: number, int: number): number {
   const c = cls === 0 ? int * 2 : cls === 1 || cls === 5 || cls === 6 ? int : cls === 3 ? int + (int >> 1) : cls === 4 ? int >> 1 : 0;
   return Math.min(c, 99);
 }

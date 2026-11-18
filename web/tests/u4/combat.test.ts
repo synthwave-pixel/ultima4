@@ -1,45 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
-import { beginBattle, type Battle } from '../../src/u4/game/battle.ts';
-import { attackDir, fight, reachFoe, type CombatView } from '../../src/u4/game/combat.ts';
+import { attackDir, fight, reachFoe } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
-import { U4Game } from '../../src/u4/game/game.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { FakePlatform } from '../helpers.ts';
+import { field, ORC } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
-const ORC = 0xc0;
 const SWORD = 6;
 const BOW = 7;
 const DAGGER = 2;
 const HALBERD = 10;
-
-/** A fight on open grass: the members at (2, 5), (2, 6) ...; one orc of 10 hit points where `foes` says. */
-function field(
-  foes: [number, number][],
-  size = 1,
-  weapon = SWORD,
-): { g: U4Game; p: FakePlatform; b: Battle; view: CombatView; said: string[] } {
-  const p = new FakePlatform();
-  const g = new U4Game(data, p);
-  g.options.input = 'controller';
-  g.s.size = size;
-  for (let i = 0; i < size; i++) Object.assign(g.s.members[i], { status: 'G', hp: 100, maxHp: 100, str: 20, dex: 50, weapon, cls: 2 });
-  g.s.karma = Array<number>(8).fill(50);
-  const b = beginBattle(g, ORC, null);
-  b.field.fill(0x04);
-  b.foes.fill(null);
-  foes.forEach(([x, y], i) => (b.foes[i] = { tile: ORC, base: ORC, x, y, prevX: x, prevY: y, hp: 10, asleep: false }));
-  for (let i = 0; i < size; i++) b.party[i] = { x: 2, y: 5 + i, prevX: 2, prevY: 5 + i };
-  // 100: a hit at 50 dexterity (under 228); 100 % (20 + the sword's 64) = 16, past the orc's 10.
-  g.random = () => 100;
-  const said: string[] = [];
-  const view: CombatView = { draw: () => {}, say: (t) => void said.push(t), idle: () => {}, panel: () => {} };
-  return { g, p, b, view, said };
-}
 
 describe('a member’s turn (COM_main, C_61D1, C_7AE3)', () => {
   it('attacks a foe beside the member, and walks into a foe to attack it', async () => {
