@@ -1,0 +1,307 @@
+/**
+ * move.ts
+ *
+ * Going about Britannia (U4_MAP.C, U4_EXPLO.C, U4_MAIN.C C_1C53): on foot or horseback a step to a square one may
+ * stand on (C_2999), slowed in swamp, forest and the like (C_29EF), the Lord's castle's middle entered only from the
+ * south; a horse at a gallop (Yell) takes two; a ship turns before it sails, on water alone and slowed against the
+ * wind (C_2A38, C_2A5A); a balloon drifts with the wind. A moongate open where the party steps takes it to Felucca's
+ * gate (C_2A91). Board and X-it take and leave a horse, a ship or the balloon. The world wraps at 256 squares.
+ *
+ * And a turn's end (C_1C53): the hull mended a little, the sleeping waking, the poisoned hurt, a hundredth of food
+ * eaten by each, the mana coming back, the moves counted. The creatures' own turns come with their plan.
+ */
+
+import type { Npcs } from '../data/maps.ts';
+import type { Party } from '../state/party.ts';
+import { GATE_OPEN } from './moons.ts';
+import type { Around } from './view.ts';
+
+/** The party's own figures (Party.transport): on foot, the ship facing west/north/east/south, the horse, the balloon. */
+export const ON_FOOT = 0x1f;
+export const SHIP_W = 0x10;
+export const SHIP_S = 0x13;
+export const HORSE_W = 0x14;
+export const HORSE_E = 0x15;
+export const BALLOON = 0x18;
+/** Lord British's castle's middle (C_2B19): entered from the south only. */
+const CASTLE_MIDDLE = 0x0e;
+
+/** C_2999's list (D_0904): the squares a party on foot or horse may step onto. */
+const WALKABLE = new Set([
+  0x03, 0x04, 0x05, 0x06, 0x07, 0x09, 0x0a, 0x0b, 0x0c, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d,
+  0x1e, 0x3c, 0x3e, 0x3f, 0x43, 0x44, 0x46, 0x47, 0x49, 0x4a, 0x4c, 0x8e, 0x8f,
+]);
+
+export type Dir = 'W' | 'N' | 'E' | 'S';
+/** The game's direction numbers (U4.H DIR_W...): the wind's, the ship's facing less 0x10. */
+const DIR_NUM: Record<Dir, number> = { W: 0, N: 1, E: 2, S: 3 };
+const DIR_NAME: Record<Dir, string> = { W: 'West', N: 'North', E: 'East', S: 'South' };
+const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
+export const DIRS: readonly Dir[] = ['W', 'N', 'E', 'S'];
+export const WIND_NAMES = ['West', 'North', 'East', 'South'];
+
+/** What a move asks of the game around it. */
+export interface MoveWorld {
+  p: Party;
+  npcs: Npcs;
+  /** The squares around the party now, the creatures and the gate on them (view.ts around). */
+  around(): Around;
+  /** The wind's direction (0-3, WindDir). */
+  wind: number;
+  /** A horse at a gallop (D_95C6). */
+  gallop: boolean;
+  /** Where the ship was left (ship_x, ship_y): boarding another, its hull is new. */
+  shipX: number;
+  shipY: number;
+  /** The gates, by Felucca's phase (AVATAR.EXE's). */
+  gates: readonly [number, number][];
+  /** 0 to `mask`, by chance: u_rand_a() & mask (U4_RND1). */
+  rand(mask: number): number;
+  say(text: string): void;
+  /** The clock's call between a gallop's two steps (t_callback): the moons, the view. */
+  tick(): void;
+}
+
+/** What came of a move: 'shrine' where both moons were full at the gate (the Shrine of Spirituality, plan to come). */
+export type Moved = 'moved' | 'stayed' | 'shrine';
+
+/** C_29EF: whether the ground here slows the party this time. */
+function slowed(w: MoveWorld, t: number): boolean {
+  if (t === 0x03) return w.rand(7) === 0;
+  if (t === 0x05 || t === 0x06) return w.rand(3) === 0;
+  if (t === 0x07 || t === 0x46) return w.rand(1) !== 0;
+  return false;
+}
+
+/** C_2A38: water a ship may sail onto. */
+const sailable = (t: number): boolean => t < 0x02 || (t >= 0x8c && t < 0x90);
+
+/** C_2A5A: whether the wind lets the ship on this time (`d`, the way it sails). */
+function windAllows(w: MoveWorld, d: number): boolean {
+  if (w.wind === d) return (w.p.moves & 3) === 0;
+  if (w.wind === ((d + 2) & 3)) return (w.p.moves & 3) !== 0;
+  return true;
+}
+
+function go(w: MoveWorld, d: Dir): void {
+  const [dx, dy] = STEP[d];
+  w.p.x = (w.p.x + dx) & 0xff;
+  w.p.y = (w.p.y + dy) & 0xff;
+}
+
+/** C_2A91: an open gate stepped into. */
+function moongate(w: MoveWorld, t: number): Moved | null {
+  if (t !== GATE_OPEN) return null;
+  if (w.p.trammel === 4 && w.p.felucca === 4) return 'shrine';
+  [w.p.x, w.p.y] = w.gates[w.p.felucca];
+  return 'moved';
+}
+
+/** C_2B19 and its fellows: a step on foot or horse. */
+function step(w: MoveWorld, d: Dir): Moved {
+  const a = w.around();
+  const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
+  if (d === 'N' && (a.here === CASTLE_MIDDLE || (t !== CASTLE_MIDDLE && !WALKABLE.has(t)))) {
+    w.say('Blocked!');
+    return 'stayed';
+  }
+  if (d !== 'N' && !WALKABLE.has(t)) {
+    w.say('Blocked!');
+    return 'stayed';
+  }
+  if (slowed(w, t)) {
+    w.say('Slow progress!');
+    return 'moved';
+  }
+  go(w, d);
+  // C_2941: the pirates' ships, sailing east past the Isle of the Abyss's way.
+  if (d === 'E' && w.p.x === 0xdd && w.p.y === 0xe0) pirates(w.npcs);
+  return moongate(w, t) ?? 'moved';
+}
+
+/** A direction pressed (CMDDIR_Up and its fellows). The turn passes whatever came of it. */
+export function move(w: MoveWorld, d: Dir): Moved {
+  const p = w.p;
+  const n = DIR_NUM[d];
+  if (p.transport === BALLOON) {
+    w.say('Drift Only!');
+    return 'stayed';
+  }
+  if (p.transport >= SHIP_W && p.transport <= SHIP_S) {
+    if (p.transport !== SHIP_W + n) {
+      p.transport = SHIP_W + n;
+      w.say(`Turn ${DIR_NAME[d]}!`);
+      return 'stayed';
+    }
+    w.say(`Sail ${DIR_NAME[d]}!`);
+    const a = w.around();
+    const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
+    if (!sailable(t)) w.say('Blocked!');
+    else if (!windAllows(w, n)) w.say('Slow progress!');
+    else {
+      go(w, d);
+      if (d === 'E' && p.x === 0xdd && p.y === 0xe0) pirates(w.npcs);
+      return 'moved';
+    }
+    return 'stayed';
+  }
+  // A horse faces the way it last went east or west.
+  if (d === 'W' && p.transport === HORSE_E) p.transport = HORSE_W;
+  if (d === 'E' && p.transport === HORSE_W) p.transport = HORSE_E;
+  w.say(DIR_NAME[d]);
+  let moved = step(w, d);
+  if (moved === 'moved' && w.gallop) {
+    w.tick();
+    moved = step(w, d);
+  }
+  // C_2C8A: the daemons on the Isle of Deeds' way south, but where the horn is sounding (the spells' plan).
+  if (d === 'S' && p.x >= 0xe5 && p.x < 0xea && p.y >= 0xd4 && p.y < 0xd9) daemons(w.npcs, p.y);
+  return moved;
+}
+
+/** C_280A: eight pirate ships about the party (D_08EC, D_08F4, D_08FC). */
+function pirates(n: Npcs): void {
+  const xs = [0xe0, 0xe0, 0xe2, 0xe3, 0xe4, 0xe5, 0xe5, 0xe4];
+  const ys = [0xdc, 0xe4, 0xdc, 0xe4, 0xe3, 0xe1, 0xdf, 0xde];
+  const faces = [0x82, 0x82, 0x82, 0x82, 0x83, 0x83, 0x81, 0x81];
+  for (let i = 7; i >= 0; i--) {
+    n.x[i] = xs[i];
+    n.y[i] = ys[i];
+    n.baseTile[i] = 0x80;
+    n.tile[i] = faces[i];
+  }
+}
+
+/** C_27D9: eight daemons, on the square below the party's row. */
+function daemons(n: Npcs, y: number): void {
+  for (let i = 7; i >= 0; i--) {
+    n.baseTile[i] = n.tile[i] = 0xf0;
+    n.x[i] = 0xe7;
+    n.y[i] = (y + 1) & 0xff;
+  }
+}
+
+/** C_4164: the horse, ship or balloon left where the party stands, in the first free place of the things' 24. */
+function leave(w: MoveWorld): void {
+  const n = w.npcs;
+  let i = 31;
+  while (i >= 8 && n.baseTile[i] !== 0) i--;
+  if (i === 7) i = w.rand(15) | 0x10;
+  n.tile[i] = n.baseTile[i] = w.p.transport;
+  n.x[i] = w.p.x;
+  n.y[i] = w.p.y;
+  n.movement[i] = n.talk[i] = 0;
+  w.p.transport = ON_FOOT;
+}
+
+/** CMD_X_it: off the horse, ship or (landed) balloon. False where there is nothing to leave ("X-it What?"). */
+export function xit(w: MoveWorld): boolean {
+  const p = w.p;
+  if (p.transport < HORSE_W) {
+    w.shipX = p.x;
+    w.shipY = p.y;
+  } else if (p.transport < 0x16) w.gallop = false;
+  else if (p.transport !== BALLOON || p.flying !== 0) {
+    w.say('X-it What?');
+    return false;
+  }
+  leave(w);
+  w.say('X-it');
+  return true;
+}
+
+/** C_4206: the thing boarded taken off the map (among the things' 24, at the party's square, of its kind). */
+function take(w: MoveWorld, kind: number, here: number): void {
+  const n = w.npcs;
+  let i = 31;
+  while (i >= 8 && !(n.x[i] === w.p.x && n.y[i] === w.p.y && kind === (n.baseTile[i] & ~3))) i--;
+  if (i !== 7) n.tile[i] = n.baseTile[i] = 0;
+  w.p.transport = here;
+}
+
+/** CMD_Board: a horse, the balloon or a ship where the party stands on foot. */
+export function board(w: MoveWorld): void {
+  const p = w.p;
+  const here = w.around().here;
+  if (p.transport !== ON_FOOT) {
+    w.say("Board: Can't!");
+    return;
+  }
+  if (here === HORSE_W || here === HORSE_E) {
+    take(w, HORSE_W, here);
+    w.say('Mount Horse!');
+  } else if (here === BALLOON) {
+    take(w, BALLOON, here);
+    w.say('Board Balloon!');
+    p.flying = 0;
+  } else if (here >= SHIP_W && here <= SHIP_S) {
+    take(w, SHIP_W, here);
+    w.say('Board Frigate!');
+    if (w.shipX !== p.x || w.shipY !== p.y) p.hull = 50;
+  } else w.say('Board What?');
+}
+
+/** CMD_Yell: on horseback, a gallop begun or ended. */
+export function yell(w: MoveWorld): void {
+  if (w.p.transport === HORSE_W || w.p.transport === HORSE_E) {
+    w.gallop = !w.gallop;
+    w.say(w.gallop ? 'Yell Giddyup!' : 'Yell Whoa!');
+  } else w.say('Yell What?');
+}
+
+/** C_35C7: the wind may turn a quarter, one time in 64 (U4_RND1(0xfc): the random byte's top six bits all clear). */
+export function windTurn(wind: number, rand: (mask: number) => number): number {
+  return rand(0xfc) === 0 ? (rand(2) + wind - 1) & 3 : wind;
+}
+
+/** C_3C08: a balloon in the air goes with the wind, and the moves are counted. */
+export function drift(w: MoveWorld): void {
+  w.p.moves = (w.p.moves + 1) >>> 0;
+  go(w, (['E', 'S', 'W', 'N'] as const)[w.wind]);
+}
+
+const isAlive = (status: string): boolean => status === 'G' || status === 'P' || status === 'S';
+
+/** MP_recover's cap by class: mages twice their intelligence, druids half again, and so on, 99 at most. */
+function manaCap(cls: number, int: number): number {
+  const c = cls === 0 ? int * 2 : cls === 1 || cls === 5 || cls === 6 ? int : cls === 3 ? int + (int >> 1) : cls === 4 ? int >> 1 : 0;
+  return Math.min(c, 99);
+}
+
+/** C_1C53, less the creatures' turns: true where the party starved this turn ("Starving!!!"). */
+export function endTurn(p: Party, rand: (mask: number) => number): { starving: boolean; hurt: number[] } {
+  if (p.hull < 50 && rand(3) === 0) p.hull++;
+  const hurt: number[] = [];
+  const hit = (i: number, n: number): void => {
+    const m = p.members[i];
+    if (m.hp >= n) m.hp -= n;
+    else {
+      m.hp = 0;
+      m.status = 'D';
+    }
+    hurt.push(i);
+  };
+  for (let i = 0; i < p.size; i++) {
+    const m = p.members[i];
+    if (m.status === 'S' && rand(7) === 0) m.status = 'G';
+    else if (m.status === 'P') hit(i, 2);
+  }
+  p.food -= p.size;
+  const starving = p.food < 0;
+  if (starving) {
+    p.food = 0;
+    for (let i = 0; i < p.size; i++) if (isAlive(p.members[i].status)) hit(i, 2);
+  }
+  for (let i = p.size - 1; i >= 0; i--) {
+    const m = p.members[i];
+    if (!isAlive(m.status)) continue;
+    m.mp = Math.min(m.mp + 1, manaCap(m.cls, m.int));
+  }
+  p.moves = (p.moves + 1) >>> 0;
+  return { starving, hurt };
+}
+
+/** C_10FD: someone in the party awake to act (else "Zzzzz"). */
+export function awake(p: Party): boolean {
+  return p.members.slice(0, p.size).some((m) => m.status === 'G' || m.status === 'P');
+}

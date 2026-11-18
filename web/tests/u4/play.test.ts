@@ -1,0 +1,68 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { worldTile } from '../../src/u4/data/maps.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { ON_FOOT } from '../../src/u4/game/move.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { FakePlatform } from '../helpers.ts';
+import { u4Files } from './helpers.ts';
+
+const data = loadU4Data(u4Files());
+
+/** A square of grass with two squares of water east of it: where a ship may be boarded and sailed. */
+function shore(): [number, number] {
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 253; x++)
+      if (worldTile(data.world, x, y) === 0x04 && worldTile(data.world, x + 1, y) < 2 && worldTile(data.world, x + 2, y) < 2) return [x, y];
+  throw new Error('no shore');
+}
+
+beforeEach(() => {
+  const m = new Map<string, string>();
+  useStore({
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  });
+  useSaves(ultima4Saves);
+});
+afterEach(() => useStore());
+
+describe('play in Britannia, by controller alone', () => {
+  it('walks onto a ship, boards it, sails east, and leaves it', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(u4Files()), p);
+    g.options.input = 'controller';
+    const [x, y] = shore();
+    [g.s.x, g.s.y] = [x, y];
+    g.s.size = 1;
+    // A ship facing east on the water beside the party.
+    const n = g.monsters;
+    n.baseTile[20] = n.tile[20] = 0x12;
+    [n.x[20], n.y[20]] = [x + 1, y];
+    p.keys.push(
+      K.Right, // onto the ship's square
+      Pad.A, // what can be done here: Board
+      Pad.A,
+      K.Right, // Sail East
+      Pad.A, // X-it, the first of what can be done aboard
+      Pad.A,
+    );
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect([g.s.x, g.s.y]).toEqual([x + 2, y]);
+    expect(g.s.transport).toBe(ON_FOOT);
+    expect([n.baseTile[31], n.x[31], n.y[31]]).toEqual([0x12, x + 2, y]); // the ship, left where it came to
+    expect(p.log).toContain('Board Frigate!');
+    expect(p.log).toContain('Sail East!');
+    expect(g.s.moves).toBe(4); // four turns: the step, Board, the sail, X-it
+  });
+});

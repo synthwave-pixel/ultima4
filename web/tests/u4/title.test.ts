@@ -76,6 +76,18 @@ describe("Ultima IV's saves (saves.ts)", () => {
     expect([c.avatarName(d), c.level(d), c.where(g, d)]).toEqual(['Mariah', 3, g.data.exe.placeNames[5]]);
   });
 
+  it('goes out and comes back in through Manage Saves’ export and import (transfer.ts)', async () => {
+    const { exportText, readImport } = await import('../../src/game/transfer.ts');
+    const { g } = make();
+    g.s.members[0].name = 'Shalom';
+    g.inPlay = true;
+    const back = readImport(exportText(g)!);
+    expect(back.settings).toMatchObject({ input: 'controller' });
+    const { g: other } = make();
+    saveCodec().restore(other, back, true);
+    expect(other.s.members[0].name).toBe('Shalom');
+  });
+
   it('saves itself only in Britannia, with someone alive', () => {
     const { g } = make();
     g.s.size = 1;

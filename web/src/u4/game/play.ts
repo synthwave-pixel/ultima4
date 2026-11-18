@@ -1,0 +1,246 @@
+/**
+ * play.ts
+ *
+ * Ultima IV's play in Britannia (U4_MAIN.C main): the game's clock (t_callback: the wind, the moons, the view), a
+ * command, the turn's end, round and round. The screen is the original's: START.EGA's frame, the 11x11 view, the
+ * party in the top right, food and gold under it, the messages below, the moons in the top border and the wind in
+ * the bottom one.
+ *
+ * Controller first: the d-pad moves; A opens what can be done here (Board, X-it, Yell, Pass); the keyboard's own
+ * letters (B, X, Y) and Space (Pass) do as they did. The rest of the commands, the towns, the creatures' turns and
+ * the Pause menu come with their plans.
+ */
+
+import { autosave } from '../../game/storage.ts';
+import { K, Pad } from '../../game/io.ts';
+import { upper } from '../../game/input.ts';
+import { choose, type Item } from '../../game/menu.ts';
+import { readPicture } from '../data/pictures.ts';
+import { U4_OWN } from '../ui/fonts.ts';
+import { asResource } from '../ui/titlePicture.ts';
+import type { U4Game } from './game.ts';
+import { Moons } from './moons.ts';
+import {
+  awake,
+  BALLOON,
+  board,
+  drift,
+  endTurn,
+  HORSE_E,
+  HORSE_W,
+  move,
+  ON_FOOT,
+  SHIP_S,
+  SHIP_W,
+  WIND_NAMES,
+  windTurn,
+  xit,
+  yell,
+  type Dir,
+  type MoveWorld,
+} from './move.ts';
+import { animateCreatures, around, layThings, raycast, worldWindow, type Around } from './view.ts';
+
+/** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
+const STATS = 1;
+const MESSAGES = 2;
+/** The view's tiles go on (the water flowing, the creatures' frames) every this many of the key wait's idles. */
+const ANIMATE_IDLES = 2;
+
+export class U4Play implements MoveWorld {
+  readonly moons: Moons;
+  wind = 1;
+  gallop = false;
+  shipX = 0;
+  shipY = 0;
+  private readonly frame: Uint8Array;
+  private view: Uint8Array = new Uint8Array(121);
+  private near: Around = { here: 0, north: 0, south: 0, east: 0, west: 0 };
+  private idles = 0;
+
+  constructor(private readonly g: U4Game) {
+    this.moons = new Moons(g.s);
+    this.frame = asResource([readPicture(g.data.files, 'START', 'ega')]);
+  }
+
+  get p() {
+    return this.g.s;
+  }
+  get npcs() {
+    return this.g.monsters;
+  }
+  get gates(): readonly [number, number][] {
+    return this.g.data.exe.moongates;
+  }
+  rand(mask: number): number {
+    return this.g.random(0, 255) & mask;
+  }
+  around(): Around {
+    return this.near;
+  }
+  say(text: string): void {
+    const t = this.g.text;
+    const was = t.current;
+    t.select(MESSAGES);
+    this.g.print(`${text}\n`);
+    t.select(was);
+  }
+
+  /** The screen laid out: the frame and the text windows. */
+  private layout(): void {
+    const g = this.g;
+    const t = g.text;
+    g.draw.chrome?.(false);
+    g.p.fx.page(0);
+    g.p.fx.image(this.frame, 0, 0, 0);
+    t.setWindow(0, 0, 0, 0x27, 0x18);
+    t.setWindow(STATS, 0x18, 1, 0x27, 8);
+    t.setWindow(MESSAGES, 0x18, 0xc, 0x27, 0x17);
+    t.select(MESSAGES);
+  }
+
+  /** The view as it is now: Britannia's squares, the creatures and the gate on them, what the party can see. */
+  private refresh(): void {
+    const s = this.p;
+    const map = worldWindow(this.g.data.world, s.x, s.y);
+    const m = this.moons;
+    layThings(map, this.npcs, s.x, s.y, { x: m.gateX, y: m.gateY, tile: m.gateTile });
+    this.near = around(map);
+    map[60] = s.transport;
+    this.view = s.flying ? map : raycast(map);
+    this.drawView();
+  }
+
+  private drawView(): void {
+    const d = this.g.draw;
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) d.tile(this.view[y * 11 + x], x, y);
+  }
+
+  /** The party's panel, food and gold, the moons and the wind (dspl_Stats, C_3A80, C_353D: the frame's plan). */
+  private panel(): void {
+    const g = this.g;
+    const t = g.text;
+    const was = t.current;
+    t.select(0);
+    const s = this.p;
+    for (let i = 0; i < 8; i++) {
+      t.moveTo(0x18, 1 + i);
+      const m = s.members[i];
+      g.print(i < s.size ? `${i + 1}-${m.name.padEnd(9).slice(0, 9)}${String(m.hp).padStart(4)}${m.status}` : ' '.repeat(16));
+    }
+    t.moveTo(0x18, 10);
+    g.print(`F:${String(Math.floor(s.food / 100)).padStart(4, '0')}   G:${String(s.gold).padStart(4, '0')}`);
+    const [a, b] = this.moons.glyphs();
+    t.moveTo(11, 0);
+    t.font = U4_OWN;
+    g.printChar(a);
+    g.printChar(b);
+    t.font = 0;
+    t.moveTo(7, 0x17);
+    g.print(`Wind ${WIND_NAMES[this.wind].padStart(5)}`);
+    t.select(was);
+  }
+
+  /** t_callback (outdoors): the wind, the balloon's drift, the moons, the view. */
+  tick(): void {
+    if (this.p.transport === BALLOON && this.p.flying) drift(this);
+    this.wind = windTurn(this.wind, (m) => this.rand(m));
+    this.moons.step(this.p, this.gates);
+    animateCreatures(this.npcs, (m) => this.rand(m));
+    this.refresh();
+    this.panel();
+  }
+
+  /** While a key is waited for: the water flowing and the creatures' frames, the view drawn again. */
+  private idle(): void {
+    if (++this.idles < ANIMATE_IDLES) return;
+    this.idles = 0;
+    this.g.p.animateTiles();
+    animateCreatures(this.npcs, (m) => this.rand(m));
+    this.refresh();
+  }
+
+  /** What A offers here. */
+  private offers(): (Item & { act: () => void })[] {
+    const s = this.p;
+    const here = this.near.here;
+    const out: (Item & { act: () => void })[] = [];
+    const onShip = s.transport >= SHIP_W && s.transport <= SHIP_S;
+    const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
+    if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
+      out.push({ label: here === HORSE_W || here === HORSE_E ? 'Mount horse' : 'Board', act: () => board(this) });
+    if (onShip || onHorse || (s.transport === BALLOON && !s.flying))
+      out.push({ label: onHorse ? 'Dismount' : 'X-it', act: () => void xit(this) });
+    if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
+    out.push({ label: 'Pass', act: () => this.say('Pass') });
+    return out;
+  }
+
+  /** A key: whether it was a command (the turn passes) or not. */
+  private async command(raw: number): Promise<boolean> {
+    const g = this.g;
+    const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
+    const d = dirs[raw];
+    if (d) {
+      if (move(this, d) === 'shrine') this.say('The gate is closed to thee yet.');
+      return true;
+    }
+    const k = upper(raw);
+    if (k === Pad.A || k === K.Enter) {
+      const items = this.offers();
+      const i = await choose(g, 'Commands', items, 0);
+      this.refresh();
+      if (i < 0) return false;
+      items[i].act();
+      return true;
+    }
+    if (k === K.Space) {
+      this.say('Pass');
+      return true;
+    }
+    if (k === 0x42) {
+      board(this);
+      return true;
+    }
+    if (k === 0x58) {
+      xit(this);
+      return true;
+    }
+    if (k === 0x59) {
+      yell(this);
+      return true;
+    }
+    return false;
+  }
+
+  /** Round and round, as U4_MAIN.C's main: never returns while the game goes on. */
+  async run(): Promise<never> {
+    const g = this.g;
+    g.inPlay = true;
+    this.layout();
+    this.tick();
+    autosave(g);
+    for (;;) {
+      this.tick();
+      let turn: boolean;
+      if (awake(this.p)) {
+        const t = this.g.text;
+        t.select(MESSAGES);
+        t.font = U4_OWN;
+        g.printChar(0x10); // the prompt
+        t.font = 0;
+        const k = await g.p.waitKey(() => this.idle());
+        turn = await this.command(k);
+        if (!turn) this.say('Bad command!');
+      } else {
+        this.say('Zzzzz');
+        await g.p.sleep(500);
+        turn = true;
+      }
+      if (turn) {
+        const { starving } = endTurn(this.p, (m) => this.rand(m));
+        if (starving) this.say('Starving!!!');
+      }
+    }
+  }
+}

@@ -3,21 +3,22 @@
  *
  * Development only (u4title.html): Ultima IV's title (u4/game/title.ts) on the engine's own title menu, its new game
  * (u4/game/newGame.ts) and its saves (u4/game/saves.ts), in the PC EGA look, while the app still starts Ultima V.
- * Journeying onward shows the world around the party (as u4world.html draws it), until Ultima IV's play is here.
+ * Journeying onward plays in Britannia (u4/game/play.ts).
  *
  * The page keeps its characters, saves and settings in memory, gone with the page: this origin's own are Ultima V's
  * (the brand is still ultima5's until the switch), and nothing here may read or write them.
  */
 
 import { GameFiles } from '../data/files.ts';
-import { K } from '../game/io.ts';
 import { useStore } from '../game/keyStore.ts';
 import { useSaves } from '../game/saveCodec.ts';
 import { loadOptions } from '../game/settings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
-import { worldTile } from '../u4/data/maps.ts';
+import { readTitleExe } from '../u4/data/titleExe.ts';
 import { loadU4Data } from '../u4/game/data.ts';
 import { U4Game } from '../u4/game/game.ts';
+import { newParty, readingFor } from '../u4/game/newGame.ts';
+import { U4Play } from '../u4/game/play.ts';
 import { ultima4Saves } from '../u4/game/saves.ts';
 import { U4Title } from '../u4/game/title.ts';
 import { U4TileEffects } from '../u4/ui/animate.ts';
@@ -72,33 +73,24 @@ async function start(): Promise<void> {
   (window as unknown as { u4: unknown }).u4 = { g, screen };
   canvas.focus();
 
-  await new TitleMenu(g, new U4Title(g).content()).run();
+  // ?play skips the title: a new Avatar of ?virtue= (0-7, Honesty first; Honor by default), ?at=x,y if given.
+  const params = new URLSearchParams(location.search);
+  if (params.has('play')) {
+    const t = readTitleExe(data.files.get('TITLE.EXE'));
+    const virtue = Number(params.get('virtue') ?? 5) & 7;
+    g.s = newParty(
+      data.files.get('PARTY.NEW'),
+      t,
+      'Avatar',
+      0x0b,
+      readingFor(t, virtue, (n) => g.random(0, n - 1)),
+    );
+    const at = params.get('at')?.split(',').map(Number);
+    if (at?.length === 2) [g.s.x, g.s.y] = [at[0] & 0xff, at[1] & 0xff];
+  } else await new TitleMenu(g, new U4Title(g).content()).run();
 
-  // Journeyed onward: the world around the party, the arrows moving the view.
-  let cx = g.s.x;
-  let cy = g.s.y;
-  const draw = (): void => {
-    const d = screen.draw;
-    d.pen = 0;
-    d.fill(0, 0, 319, 199);
-    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) d.tile(worldTile(data.world, cx + x - 5, cy + y - 5), x, y);
-    if (cx === g.s.x && cy === g.s.y) d.tile(0x1f, 5, 5); // the Avatar
-    screen.text.moveTo(24, 1);
-    screen.text.print?.(`${g.s.members[0].name} ${cx},${cy}`);
-  };
-  draw();
-  setInterval(() => {
-    screen.animateTiles();
-    draw();
-  }, 250);
-  for (;;) {
-    const k = await screen.waitKey(() => {});
-    if (k === K.Left) cx = (cx + 255) & 0xff;
-    if (k === K.Right) cx = (cx + 1) & 0xff;
-    if (k === K.Up) cy = (cy + 255) & 0xff;
-    if (k === K.Down) cy = (cy + 1) & 0xff;
-    draw();
-  }
+  // Journeyed onward: play in Britannia.
+  await new U4Play(g).run();
 }
 
 void start();

@@ -27,8 +27,14 @@ export function bakedFonts(ibm: Uint8Array, runes: Uint8Array): BakedFonts {
   return { symbols, runes: [...runes.subarray(0, 1024)] };
 }
 
-/** The two fonts the screen draws in: Ultima IV's lettering with the baked symbols, and the runes. */
-export function u4Fonts(files: GameFiles, baked: BakedFonts): [Font, Font] {
+/**
+ * Ultima IV's own lettering, untouched, the screen's third font: for its own signs below the space that the engine's
+ * symbols take the place of in the first - the moons' phases (0x14-0x1b) and the prompt (0x10).
+ */
+export const U4_OWN = 2;
+
+/** The fonts the screen draws in: Ultima IV's lettering with the baked symbols, the runes, and Ultima IV's own. */
+export function u4Fonts(files: GameFiles, baked: BakedFonts): [Font, Font, Font] {
   const rows = new Uint8Array(1024);
   readCharset(files, 'ega').forEach((glyph, c) => {
     for (let y = 0; y < 8; y++) {
@@ -37,6 +43,7 @@ export function u4Fonts(files: GameFiles, baked: BakedFonts): [Font, Font] {
       rows[c * 8 + y] = row;
     }
   });
+  const own = rows.slice();
   for (const [c, glyph] of Object.entries(baked.symbols)) rows.set(glyph, Number(c) * 8);
-  return [{ rows }, { rows: Uint8Array.from(baked.runes) }];
+  return [{ rows }, { rows: Uint8Array.from(baked.runes) }, { rows: own }];
 }
