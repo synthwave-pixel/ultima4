@@ -28,7 +28,14 @@ export interface AvatarTables {
   armourNames: string[];
   weaponValues: number[];
   armourValues: number[];
+  /** D_23D2: each creature's power (the 36 creatures by C_7C25's index, then the 16 townsfolk): hit points, blow, worth. */
   monsterHp: number[];
+  /** D_2406: the creature a pack of each may bring as its leader (C_7E7E). */
+  monsterPartners: number[];
+  /** D_242A: how many of each come at most (C_7E7E, as the Apple II reads it). */
+  monsterGroups: number[];
+  /** D_2468: the weapons that shoot (0xFF): the sling, bow, crossbow, oil, magic axe, magic bow, wand. */
+  weaponRanged: number[];
   /** D_1E98: the game's names by its own index, 1-159 (0 is empty): creatures, weapons, townsfolk, places... */
   names: string[];
   /** D_6FF0: what Lord British answers to (U4_LB.C), in his order: bye, help, health, name ... virtue. */
@@ -142,6 +149,10 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     weaponValues: bytes(exe, 0x11703, 16),
     armourValues: bytes(exe, 0x11713, 8),
     monsterHp: bytes(exe, 0x11685, 52),
+    // The data segment is packed here (EXEPACK): 0xF2B3 + D, measured, not the 0xF272 + D of the text.
+    monsterPartners: bytes(exe, 0x116b9, 36),
+    monsterGroups: bytes(exe, 0x116dd, 36),
+    weaponRanged: bytes(exe, 0x1171b, 16),
     names: ['', ...strings(exe, 0x10ca6, 159)],
     lbTopics: strings(exe, DS_POINTERS + 0x639a, 27),
     lbAnswers: answers(exe),
