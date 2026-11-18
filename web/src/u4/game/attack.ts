@@ -80,9 +80,12 @@ export function takeFromMap(g: U4Game, slot: number): { tile: number; from: FoeF
   return { tile, from: { slot, x, y, ground } };
 }
 
-/** C_9209: trolls under the bridge the party stands on in Britannia, one time in eight - never at a balloon. */
+/**
+ * C_9209: trolls under the bridge the party stands on in Britannia, one time in eight - never at the balloon aloft (the
+ * remaster's fix); landed on the bridge with the party aboard, as on foot (the owner's).
+ */
 export function trollAt(g: U4Game): boolean {
   const s = g.s;
-  if (g.town || s.location !== 0 || s.flying || s.transport === 0x18) return false;
+  if (g.town || s.location !== 0 || s.flying) return false;
   return worldTile(g.data.world, s.x, s.y) === BRIDGE && (g.random(0, 255) & 7) === 0;
 }

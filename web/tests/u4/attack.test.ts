@@ -146,7 +146,7 @@ describe('attacking (CMD_Attack)', () => {
     expect(p.log).toMatch(/Funny, no response!/);
   });
 
-  it('meets a troll on a bridge, but not from the balloon', () => {
+  it('meets a troll on a bridge, but not from the balloon in the air', () => {
     const { g } = outdoors();
     let bridge = -1;
     for (let i = 0; i < 256 * 256 && bridge < 0; i++) if (worldTile(data.world, i & 0xff, i >> 8) === 0x17) bridge = i;
@@ -158,7 +158,9 @@ describe('attacking (CMD_Attack)', () => {
     g.random = () => 8;
     g.s.transport = 0x18;
     g.s.flying = 1;
-    expect(trollAt(g)).toBe(false); // the remaster's fix: none come at a balloon
+    expect(trollAt(g)).toBe(false); // the remaster's fix: none come at a balloon aloft
+    g.s.flying = 0;
+    expect(trollAt(g)).toBe(true); // landed on the bridge, the party aboard: the trolls come (the owner's)
   });
 
   it('can flee Lord British, and no blow kills him', async () => {
