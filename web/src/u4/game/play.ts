@@ -59,6 +59,7 @@ import { held, useCommand, type UseView } from './use.ts';
 import { holeUp, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
+import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 
@@ -80,6 +81,8 @@ const MESSAGES = 2;
 const ANIMATE_IDLES = 2;
 /** C_9209's troll. */
 const TROLL = 0xa4;
+/** TIL_04: where a balloon may land (CMD_Descend). */
+const GRASS = 0x04;
 
 export class U4Play implements MoveWorld {
   readonly moons: Moons;
@@ -413,7 +416,12 @@ export class U4Play implements MoveWorld {
         if (who >= 0) out.unshift({ label: `Talk (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, talk: d });
       }
     if (s.transport === BALLOON && !town)
-      out.unshift({ label: s.flying ? 'Land balloon' : 'Klimb', act: () => (s.flying ? descend : klimb)(this.g, say) });
+      out.unshift({
+        label: s.flying ? 'Land balloon' : 'Klimb',
+        // CMD_Descend lands on grass alone: grey elsewhere (the keyboard's D still says "Not Here!").
+        enabled: !s.flying || worldTile(this.g.world, s.x, s.y) === GRASS,
+        act: () => (s.flying ? descend : klimb)(this.g, say),
+      });
     // A chest underfoot (CMD_Get): opened by whom the party picks.
     // A town's own chest costs karma: Steal chest (Ultima V's port), the same Get underneath.
     const chest = s.flying ? null : chestUnder(this.g);
