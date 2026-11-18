@@ -5,6 +5,7 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { attackAt, trollAt } from '../../src/u4/game/attack.ts';
+import { notEvil } from '../../src/u4/game/blows.ts';
 import { attackDir, fight, strikeFoe } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -86,6 +87,20 @@ describe('attacking (CMD_Attack)', () => {
     keys.p.keys.push(0x41, K.Right);
     await expect(new U4Play(keys.g).run()).rejects.toThrow(/ran out of keys/);
     expect(keys.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+  });
+
+  it('names an attack that costs karma Attack!, never a plain Attack', async () => {
+    const town = inBritain(14);
+    steps(town.g, town.p, [Pad.A, 'Attack! (east)']);
+    await expect(new U4Play(town.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(town.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    const rat = outdoors();
+    const RAT = 0x90;
+    expect(notEvil(RAT)).toBe(true);
+    rat.g.monsters.tile[0] = rat.g.monsters.baseTile[0] = RAT; // not evil: attacked at a cost
+    steps(rat.g, rat.p, [Pad.A, 'Attack! (east)']);
+    await expect(new U4Play(rat.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(rat.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
   });
 
   it('says Nothing to Attack! where nothing stands, and Drift only aloft', () => {

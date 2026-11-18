@@ -121,6 +121,23 @@ describe('chests (C_722F, C_7150, C_70F1)', () => {
     expect([g.s.karma[0], g.s.karma[3], g.s.karma[5]]).toEqual([49, 49, 49]);
   });
 
+  it('offers a town’s own chest as Steal chest, never Get chest', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(data, p);
+    g.options.input = 'controller';
+    g.s.size = 1;
+    Object.assign(g.s.members[0], { status: 'G', hp: 100, maxHp: 100 });
+    [g.s.x, g.s.y] = data.exe.places[4]; // Moonglow
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+    const at = g.town!.map.indexOf(CHEST);
+    [g.s.x, g.s.y] = [at % 32, at >> 5];
+    rolls(g, [0x80, 0], 0x80);
+    steps(g, p, [Pad.A, 'Steal chest']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.town!.map[at]).toBe(0x3e);
+  });
+
   it('opens the chest underfoot by controller alone', async () => {
     const { g, p } = onChest(2);
     rolls(g, [0x80, 50], 0x80);

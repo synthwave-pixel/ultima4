@@ -59,7 +59,7 @@ export function attackAt(g: U4Game, d: Dir, say: (text: string) => void): number
   const n = g.monsters;
   if (g.town)
     for (let j = 31; j >= 0; j--) if (n.baseTile[j] === GUARD || n.baseTile[j] === LORD_BRITISH) [n.movement[j], n.talk[j]] = [0xff, 0];
-  if (g.town || notEvil(n.baseTile[i])) {
+  if (costsKarma(g, i)) {
     karmaDown(s, COMPASSION, 5, say);
     karmaDown(s, JUSTICE, 3, say);
     karmaDown(s, HONOR, 3, say);
@@ -78,6 +78,11 @@ export function takeFromMap(g: U4Game, slot: number): { tile: number; from: FoeF
   const tile = n.baseTile[slot];
   [n.tile[slot], n.baseTile[slot], n.movement[slot], n.talk[slot]] = [0, 0, 0, 0];
   return { tile, from: { slot, x, y, ground } };
+}
+
+/** Whether attacking the one in `slot` costs karma: anyone in a town, or a creature that is not evil. */
+export function costsKarma(g: U4Game, slot: number): boolean {
+  return !!g.town || notEvil(g.monsters.baseTile[slot]);
 }
 
 /**

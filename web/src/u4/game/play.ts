@@ -42,7 +42,7 @@ import {
 import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
 import { moveTownsfolk } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
-import { attackable, attackAt, takeFromMap, trollAt } from './attack.ts';
+import { attackable, attackAt, costsKarma, takeFromMap, trollAt } from './attack.ts';
 import { startFight, type CombatView, type Ending } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import { chestUnder, openChest } from './chest.ts';
@@ -318,7 +318,9 @@ export class U4Play implements MoveWorld {
     if (s.transport === BALLOON && !town)
       out.unshift({ label: s.flying ? 'Land balloon' : 'Klimb', act: () => (s.flying ? descend : klimb)(this.g, say) });
     // A chest underfoot (CMD_Get): opened by whom the party picks.
-    if (!s.flying && chestUnder(this.g) !== null) out.unshift({ label: 'Get chest', act: () => {}, chest: true });
+    // A town's own chest costs karma: Steal chest (Ultima V's port), the same Get underneath.
+    const chest = s.flying ? null : chestUnder(this.g);
+    if (chest !== null) out.unshift({ label: chest === 'map' ? 'Steal chest' : 'Get chest', act: () => {}, chest: true });
     // The cannon aboard ship: broadsides only, across the way she faces (CMD_Fire).
     if (onShip)
       for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
@@ -326,8 +328,11 @@ export class U4Play implements MoveWorld {
     // Whoever stands beside the party, to fight (CMD_Attack): offered last, by the way to them.
     if (!s.flying)
       for (const d of ['N', 'E', 'S', 'W'] as const)
-        if (attackable(this.g, d) >= 0)
-          out.push({ label: `Attack (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d });
+        if (attackable(this.g, d) >= 0) {
+          // What costs karma says so (Ultima V's port): Attack! for the innocent, never a plain Attack.
+          const word = costsKarma(this.g, attackable(this.g, d)) ? 'Attack!' : 'Attack';
+          out.push({ label: `${word} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d });
+        }
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
