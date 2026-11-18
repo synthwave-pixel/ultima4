@@ -36,6 +36,8 @@ export interface AvatarTables {
   monsterGroups: number[];
   /** D_2468: the weapons that shoot (0xFF): the sling, bow, crossbow, oil, magic axe, magic bow, wand. */
   weaponRanged: number[];
+  /** D_2334: the classes that may ready each weapon (bit 0x80 >> class). */
+  weaponClasses: number[];
   /** D_1E98: the game's names by its own index, 1-159 (0 is empty): creatures, weapons, townsfolk, places... */
   names: string[];
   /** D_6FF0: what Lord British answers to (U4_LB.C), in his order: bye, help, health, name ... virtue. */
@@ -153,6 +155,7 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     monsterPartners: bytes(exe, 0x116b9, 36),
     monsterGroups: bytes(exe, 0x116dd, 36),
     weaponRanged: bytes(exe, 0x1171b, 16),
+    weaponClasses: bytes(exe, 0x115e7, 16),
     names: ['', ...strings(exe, 0x10ca6, 159)],
     lbTopics: strings(exe, DS_POINTERS + 0x639a, 27),
     lbAnswers: answers(exe),

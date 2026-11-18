@@ -1,0 +1,404 @@
+/**
+ * combat.ts
+ *
+ * A fight (U4_COMBA.C, U4_COMBB.C): COM_main's rounds - each living, waking member in turn, then the foes (foes.ts) -
+ * till one side is gone. A member steps (C_7AE3: off the field's edge is fleeing, C_7962), attacks a direction (C_61D1:
+ * a blow beside, the halberd's two squares away, a dagger thrown when no one is beside, the bow's and the rest's shot
+ * down the line, C_60F1), readies another weapon (CMD_Ready), or passes; then the square under them acts (C_5D14,
+ * C_9209), as the owner's rules for combat have it: no food eaten, no move counted.
+ *
+ * Controller first: the d-pad steps, and walks into a foe to strike it (Ultima V's); A opens what can be done (an
+ * attack each way a foe is in reach, Ready, Pass, and what later plans bring dimmed); B passes. A keyboard player's
+ * letters do as 1985's: A and a direction, R, Space.
+ */
+
+import { K, Pad } from '../../game/io.ts';
+import { upper } from '../../game/input.ts';
+import { amount, choose, type Item } from '../../game/menu.ts';
+import { creatureName } from '../data/avatarExe.ts';
+import { beginBattle, type Battle, type FoeFrom } from './battle.ts';
+import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
+import type { U4Game } from './game.ts';
+import { DIRS, slowGround, walkable, type Dir } from './move.ts';
+import { karmaDown } from './talk.ts';
+
+/** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
+export interface CombatView {
+  draw(): void;
+  say(text: string): void;
+  idle(): void;
+  panel(): void;
+}
+
+export type Ending = 'won' | 'fled' | 'lost';
+/** The foes' half of a round (foes.ts C_9F7B). */
+export type TheirTurn = (g: U4Game, view: CombatView) => Promise<void>;
+
+const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
+const NAMES: Record<Dir, string> = { W: 'West', N: 'North', E: 'East', S: 'South' };
+const KEYS: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
+const DAGGER = 2;
+const OIL = 9;
+const HALBERD = 10;
+const MAGIC_AXE = 11;
+const LORD_BRITISH = 0x5e;
+const FIRE = 0x46;
+const ABYSS = 0x18;
+const VALOR = 2;
+const SACRIFICE = 4;
+/** The letters a fight has no use for (COM_main's w_NotHere): the turn is spent. */
+const NOT_HERE = new Set('BDEFHIJKLMNOPQSTWXY'.split('').map((c) => c.charCodeAt(0)));
+/** Those later plans bring (Cast, Use, Get, Ztats): said not yet, and nothing spent. */
+const NOT_YET = new Set('CGUZ'.split('').map((c) => c.charCodeAt(0)));
+
+const conscious = (g: U4Game, i: number): boolean => ['G', 'P'].includes(g.s.members[i].status);
+
+/** COM_GetFighterId: the foe at (x, y), or -1. */
+export function foeAt(b: Battle, x: number, y: number): number {
+  return b.foes.findIndex((f) => f !== null && f.x === x && f.y === y);
+}
+
+/** The member at (x, y), or -1. */
+export function memberAt(b: Battle, x: number, y: number): number {
+  return b.party.findIndex((p) => p !== null && p.x === x && p.y === y);
+}
+
+/**
+ * COM_CheckHitable: a blow or a missile's next square from (x, y), or null where it cannot go - off the field, a
+ * wall (0x49), or ground none may stand on (water, the fields, the 0x31-0x34 pieces, and creatures' tiles let it by).
+ */
+export function nextSquare(b: Battle, x: number, y: number, d: Dir): [number, number] | null {
+  const [dx, dy] = STEP[d];
+  const [nx, ny] = [x + dx, y + dy];
+  if (nx < 0 || ny < 0 || nx > 10 || ny > 10) return null;
+  const t = b.field[ny * 11 + nx];
+  if (t === 0x49) return null;
+  if (t <= 0x80 && t > 0x02 && t !== 0x48 && (t < 0x31 || t > 0x34) && !walkable(t)) return null;
+  return [nx, ny];
+}
+
+/** Which foe member `i`'s weapon reaches `d` (C_61D1's path without the throw), or -1: what A offers and snap aims at. */
+export function reachFoe(g: U4Game, i: number, d: Dir): number {
+  const b = g.battle!;
+  const at = b.party[i]!;
+  const w = g.s.members[i].weapon;
+  const ranged = g.data.exe.weaponRanged[w] !== 0;
+  let [x, y] = [at.x, at.y];
+  if (!ranged) {
+    if (w === HALBERD) [x, y] = [x + STEP[d][0], y + STEP[d][1]];
+    const n = nextSquare(b, x, y, d);
+    if (!n) return -1;
+    const f = foeAt(b, n[0], n[1]);
+    if (f >= 0 || w !== DAGGER) return f;
+    [x, y] = n;
+  }
+  for (let r = 0; r < 11; r++) {
+    const n = nextSquare(b, x, y, d);
+    if (!n) return -1;
+    [x, y] = n;
+    const f = foeAt(b, x, y);
+    if (f >= 0) return f;
+  }
+  return -1;
+}
+
+/** COM_DoDamage: the foe struck for `damage` - killed (the experience to the party, task 1's giveXp), or how hurt. */
+export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: number, damage: number): void {
+  const b = g.battle!;
+  const f = b.foes[foe]!;
+  const name = creatureName(g.data.exe, f.tile);
+  if (f.base !== LORD_BRITISH && foeKilled(f.hp, damage)) {
+    view.say(`${name} Killed!`);
+    if (killer >= 0) {
+      const xp = killXp(g.data.exe.monsterHp[creatureIndex(f.base)]);
+      giveXp(g.s, killer, xp, g.options.rules);
+      view.say(`Exp. ${xp}`);
+    }
+    b.foes[foe] = null;
+    return;
+  }
+  if (f.base !== LORD_BRITISH) f.hp -= damage;
+  view.say(`${name} ${woundWord(f.hp, g.data.exe.monsterHp[creatureIndex(f.base)])}`);
+}
+
+/** w_missed: "Missed!" - and oil sets the ground where it fell alight. */
+function missed(g: U4Game, view: CombatView, i: number, x: number, y: number): void {
+  view.say('Missed!');
+  const b = g.battle!;
+  if (g.s.members[i].weapon === OIL && b.field[y * 11 + x] >= 0x03) b.field[y * 11 + x] = FIRE;
+}
+
+/** TryDamage: member `i`'s blow on `foe` - missed (the Abyss's lesser weapons always), or struck for its damage. */
+function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): void {
+  const m = g.s.members[i];
+  const b = g.battle!;
+  const f = b.foes[foe]!;
+  if (g.s.location === ABYSS && m.weapon < MAGIC_AXE) return missed(g, view, i, f.x, f.y);
+  if (!memberHits(m.dex, g.random(0, 255))) return missed(g, view, i, f.x, f.y);
+  if (m.weapon === OIL && b.field[f.y * 11 + f.x] >= 0x03) b.field[f.y * 11 + f.x] = FIRE;
+  const damage = memberDamage(m.str, g.data.exe.weaponValues[m.weapon], () => g.random(0, 255));
+  strikeFoe(g, view, foe, i, damage);
+}
+
+/** C_60F1: a missile or a thrown weapon from (x, y) down `d` - oil as far as the range asked; a dagger or oil spent. */
+async function shoot(g: U4Game, view: CombatView, i: number, x: number, y: number, d: Dir): Promise<void> {
+  const m = g.s.members[i];
+  let range = 11;
+  if (m.weapon === OIL) {
+    // C_60F1's "Range:" 0-9; 0 left its square uncounted (a fault), so the dial offers 1-9.
+    range = await amount(g, 1, 9, 9, { title: 'Range' });
+    if (range <= 0) return;
+  }
+  if (m.weapon === DAGGER || m.weapon === OIL) {
+    if (g.s.weapons[m.weapon] === 0) {
+      m.weapon = 0;
+      view.say('Last one!');
+    } else g.s.weapons[m.weapon]--;
+  }
+  const b = g.battle!;
+  for (; range > 0; range--) {
+    const n = nextSquare(b, x, y, d);
+    if (!n) return missed(g, view, i, x, y);
+    [x, y] = n;
+    const f = foeAt(b, x, y);
+    if (f >= 0) return tryDamage(g, view, i, f);
+  }
+  missed(g, view, i, x, y);
+}
+
+/** C_61D1: member `i` attacks `d`. */
+export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir): Promise<void> {
+  const b = g.battle!;
+  const at = b.party[i]!;
+  const w = g.s.members[i].weapon;
+  if (g.data.exe.weaponRanged[w]) return shoot(g, view, i, at.x, at.y, d);
+  let [x, y] = [at.x, at.y];
+  if (w === HALBERD) [x, y] = [x + STEP[d][0], y + STEP[d][1]];
+  const n = nextSquare(b, x, y, d);
+  if (n) {
+    const f = foeAt(b, n[0], n[1]);
+    if (f >= 0) return tryDamage(g, view, i, f);
+    if (w === DAGGER) return shoot(g, view, i, n[0], n[1], d);
+  }
+  missed(g, view, i, n ? n[0] : x, n ? n[1] : y);
+}
+
+/** C_7962: member `i` off the field - fled; valor and sacrifice down for fleeing an evil foe unhurt. */
+function flee(g: U4Game, view: CombatView, i: number): void {
+  const b = g.battle!;
+  const m = g.s.members[i];
+  b.party[i] = null;
+  const say = (t: string): void => view.say(t);
+  if (!notEvil(b.enemy) && m.hp === m.maxHp) {
+    karmaDown(g.s, VALOR, 2, say);
+    karmaDown(g.s, SACRIFICE, 2, say);
+  }
+}
+
+/**
+ * C_7AE3: member `i` steps `d` - fled past the edge, blocked by what cannot be stood on or by another, slowed by the
+ * ground; or, walking into a foe, 'foe' (the caller strikes it, Ultima V's way).
+ */
+export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'moved' | 'blocked' | 'fled' | 'foe' {
+  const b = g.battle!;
+  const at = b.party[i]!;
+  const [x, y] = [at.x + STEP[d][0], at.y + STEP[d][1]];
+  if (x < 0 || y < 0 || x > 10 || y > 10) {
+    flee(g, view, i);
+    return 'fled';
+  }
+  if (foeAt(b, x, y) >= 0) return 'foe';
+  const t = b.field[y * 11 + x];
+  if (memberAt(b, x, y) >= 0 || !walkable(t)) {
+    view.say('Blocked!');
+    return 'blocked';
+  }
+  if (slowGround(t, (mask) => g.random(0, 255) & mask)) {
+    view.say('Slow progress!');
+    return 'blocked';
+  }
+  [at.prevX, at.prevY, at.x, at.y] = [at.x, at.y, x, y];
+  return 'moved';
+}
+
+/** CMD_Ready in a fight: another weapon for member `i` - those the party has, a class's own allowed (D_2334). */
+async function ready(g: U4Game, view: CombatView, i: number): Promise<boolean> {
+  const s = g.s;
+  const m = s.members[i];
+  const t = g.data.exe;
+  const lines: (Item & { w: number })[] = [];
+  for (let w = 0; w < 16; w++) {
+    if (w !== 0 && s.weapons[w] === 0) continue;
+    const allowed = w === 0 || ((0x80 >> m.cls) & t.weaponClasses[w]) !== 0;
+    lines.push({ label: w === 0 ? t.weaponNames[0] : `${t.weaponNames[w]} (${s.weapons[w]})`, enabled: allowed, w });
+  }
+  const at = await choose(g, 'Ready Weapon', lines, 0);
+  if (at < 0) return false;
+  const w = lines[at].w;
+  if (m.weapon !== 0) s.weapons[m.weapon] = Math.min(99, s.weapons[m.weapon] + 1);
+  if (w !== 0) s.weapons[w]--;
+  m.weapon = w;
+  view.say(t.weaponNames[w]);
+  return true;
+}
+
+/** AskDir: a direction from the arrows (the d-pad); B, Escape or Space none. */
+async function askDir(g: U4Game, view: CombatView): Promise<Dir | null> {
+  for (;;) {
+    const k = await g.p.waitKey(() => view.idle());
+    if (KEYS[k]) return KEYS[k];
+    if (k === Pad.B || k === K.Escape || k === K.Space) return null;
+  }
+}
+
+/** A's menu in a fight: an attack each way a foe is in reach, Ready, Pass; Cast, Use, Get and Ztats not yet. */
+function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
+  const out: (Item & { act: string; d?: Dir })[] = [];
+  for (const d of DIRS) if (reachFoe(g, i, d) >= 0) out.push({ label: `Attack (${NAMES[d].toLowerCase()})`, act: 'attack', d });
+  out.push({ label: 'Ready weapon', act: 'ready' });
+  for (const label of ['Cast', 'Use', 'Get chest', 'Ztats']) out.push({ label, act: 'none', enabled: false });
+  out.push({ label: 'Pass', act: 'pass' });
+  return out;
+}
+
+/** COM_main's member half: member `i`'s turn. False for a key that is no command (the same member again). */
+async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boolean> {
+  const m = g.s.members[i];
+  view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
+  view.draw();
+  const raw = await g.p.waitKey(() => view.idle());
+  const d = KEYS[raw];
+  if (d) {
+    view.say(NAMES[d]);
+    if (stepMember(g, view, i, d) === 'foe') await attackDir(g, view, i, d);
+    return true;
+  }
+  const k = upper(raw);
+  if (k === Pad.A || k === K.Enter) {
+    const lines = offers(g, i);
+    const at = await choose(g, 'Commands', lines, 0);
+    if (at < 0) return false;
+    const line = lines[at];
+    if (line.act === 'attack') await attackDir(g, view, i, line.d!);
+    else if (line.act === 'ready') return ready(g, view, i);
+    else view.say('Pass');
+    return true;
+  }
+  if (k === K.Space || k === Pad.B || k === K.Escape) {
+    view.say('Pass');
+    return true;
+  }
+  if (k === 0x41) {
+    view.say('Dir: ');
+    const dir = await askDir(g, view);
+    if (!dir) return true;
+    view.say(NAMES[dir]);
+    await attackDir(g, view, i, dir);
+    return true;
+  }
+  if (k === 0x52) return ready(g, view, i);
+  if (NOT_YET.has(k)) {
+    view.say('Not yet!');
+    return false;
+  }
+  if (NOT_HERE.has(k)) {
+    view.say('Not Here!');
+    return true;
+  }
+  view.say('Bad command');
+  return false;
+}
+
+/** C_09D9's mark and hitChara: member `i` takes `n`, dead at 0 short (their place on the field gone). */
+export function hurtMember(g: U4Game, i: number, n: number): boolean {
+  const m = g.s.members[i];
+  if (m.hp >= n) {
+    m.hp -= n;
+    return false;
+  }
+  m.hp = 0;
+  m.status = 'D';
+  if (g.battle) g.battle.party[i] = null;
+  return true;
+}
+
+/**
+ * C_5D14 (and C_9209's fight half): after member `i`'s turn the square under them - swamp and poison poison the
+ * Good, sleep sleeps, fire and lava burn (the Apple II's 0-29); Quickness half the time another turn; a sleeper
+ * waking one time in eight. True for another turn. No food: the owner's rules.
+ */
+function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
+  const b = g.battle!;
+  const at = b.party[i];
+  if (!at) return false;
+  const m = g.s.members[i];
+  if (conscious(g, i)) {
+    const t = b.field[at.y * 11 + at.x];
+    if ((t === 0x03 || t === 0x44) && m.status === 'G') m.status = 'P';
+    else if (t === 0x47) m.status = 'S';
+    else if (t === FIRE || t === 0x4c)
+      hurtMember(
+        g,
+        i,
+        burn(() => g.random(0, 255)),
+      );
+    view.panel();
+  }
+  if (m.status === 'D') return false;
+  if (conscious(g, i) && b.spells.quickness > 0 && g.random(0, 255) & 1) return true;
+  if (m.status === 'S' && (g.random(0, 255) & 7) === 0) m.status = 'G';
+  return false;
+}
+
+/** IsCombatEnded: no member left on the field, or no foe. */
+export function ended(b: Battle): boolean {
+  return b.party.every((p) => p === null) || b.foes.every((f) => f === null);
+}
+
+/** How it ended: every member dead, the foes all gone, or the party fled. */
+function ending(g: U4Game, b: Battle): Ending {
+  if (g.s.members.slice(0, g.s.size).every((m) => m.status === 'D')) return 'lost';
+  return b.foes.every((f) => f === null) ? 'won' : 'fled';
+}
+
+/** COM_main: round after round - each member able, then the foes - till the fight is over. */
+export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = async () => {}): Promise<Ending> {
+  const b = g.battle!;
+  while (!ended(b)) {
+    for (let i = 0; i < g.s.size && !ended(b); i++) {
+      b.turn = i;
+      // Solo (task 8): the others pass.
+      if (b.party[i] && conscious(g, i) && (b.solo === null || b.solo === i)) {
+        view.panel();
+        if (!(await memberTurn(g, view, i))) {
+          i--;
+          continue;
+        }
+        view.draw();
+      }
+      if (afterTurn(g, view, i)) i--;
+    }
+    if (!ended(b)) await theirTurn(g, view);
+    view.draw();
+    view.panel();
+  }
+  return ending(g, b);
+}
+
+/** C_7DFE, C_7DBC, C_7FD7: a fight with `foeTile` begun ("**** Combat ****"), fought, and the battle put away. */
+export async function startFight(
+  g: U4Game,
+  view: CombatView,
+  foeTile: number,
+  from: FoeFrom | null,
+  theirTurn?: TheirTurn,
+): Promise<Ending> {
+  view.say('\n**** Combat ****\n');
+  beginBattle(g, foeTile, from);
+  view.draw();
+  try {
+    return await fight(g, view, theirTurn);
+  } finally {
+    g.battle = null;
+  }
+}
