@@ -1,0 +1,152 @@
+/**
+ * newGame.ts
+ *
+ * Ultima IV's new game, after TITLE.EXE (C_3030, C_2C12, C_2E04): the Avatar's name and how the Avatar is addressed
+ * (the engine's own questions, characterQuestions.ts, as Ultima V asks them), Thine Adventure, and the gypsy's
+ * reading - until her cards come (the introduction's plan), a menu of the eight virtues stands in for her seven
+ * questions: the virtue chosen wins every question it is asked, the others are settled by chance as the cards fall
+ * (gypsy). Then the party: PARTY.NEW, the virtue's companion swapped into the Avatar's place, the Avatar's name,
+ * address and the gypsy's strength, dexterity and intelligence, the karma she gave, alone, beside the virtue's town;
+ * no creatures about.
+ */
+
+import { askAddress, askAdventure, askName } from '../../game/characterQuestions.ts';
+import { choose } from '../../game/menu.ts';
+import { readNpcs } from '../data/maps.ts';
+import type { TitleTables } from '../data/titleExe.ts';
+import { readParty, type Party } from '../state/party.ts';
+import type { U4Game } from './game.ts';
+
+/** Ultima IV came out in 1985: Classic plays it as it was then. */
+export const CLASSIC_YEAR = 1985;
+/** The Avatar's name: eleven letters at most (C_2656, its limit of 12 less one). */
+export const NAME_MAX = 11;
+
+/** What the gypsy's reading gave: the karma for each virtue, and the Avatar's strength, dexterity, intelligence. */
+export interface Reading {
+  karma: number[];
+  str: number;
+  dex: number;
+  int: number;
+  /** The virtue the last question was won by: the Avatar's (lastVirtue). */
+  virtue: number;
+}
+
+/**
+ * The gypsy's seven questions (C_2C12): each sets two virtues against each other, none asked twice before every
+ * other has been (four questions, then two of their winners, then the last two); the one chosen gains 5 karma and
+ * its gifts. `pick(a, b)` chooses between virtues a and b (a < b); `rand(n)` is 0 to n - 1, for which two are asked.
+ */
+export function gypsy(t: TitleTables, pick: (a: number, b: number) => number, rand: (n: number) => number): Reading {
+  const r: Reading = { karma: Array<number>(8).fill(50), str: 15, dex: 15, int: 15, virtue: 0 };
+  const used = Array<number>(8).fill(0);
+  for (let q = 0; q < 7; q++) {
+    // After the fourth and the sixth, the winners may be asked again (the losers, 0xff, never).
+    if (q === 4 || q === 6) for (let v = 0; v < 8; v++) if (used[v] < 0x80) used[v] = 0;
+    // TITLE.EXE draws again until it finds one not asked; one drawn from those not asked is the same chance, and ends.
+    const free = (but = -1): number => {
+      const open = [0, 1, 2, 3, 4, 5, 6, 7].filter((v) => !used[v] && v !== but);
+      return open[rand(open.length)];
+    };
+    let a = free();
+    let b = free(a);
+    if (b < a) [a, b] = [b, a];
+    const won = pick(a, b);
+    const lost = won === a ? b : a;
+    r.virtue = won;
+    used[won] = 1;
+    r.karma[won] += 5;
+    r.str += t.strGift[won];
+    r.dex += t.dexGift[won];
+    r.int += t.intGift[won];
+    used[lost] = 0xff;
+  }
+  return r;
+}
+
+/** The reading that ends in `virtue`: it wins every question it is in; the others fall as `rand` says. */
+export function readingFor(t: TitleTables, virtue: number, rand: (n: number) => number): Reading {
+  return gypsy(t, (a, b) => (a === virtue ? a : b === virtue ? b : rand(2) === 0 ? a : b), rand);
+}
+
+/** The new party (C_2E04): PARTY.NEW's, made the Avatar's as the reading and the answers say. */
+export function newParty(partyNew: Uint8Array, t: TitleTables, name: string, address: number, r: Reading): Party {
+  const p = readParty(partyNew);
+  p.x = t.startX[r.virtue];
+  p.y = t.startY[r.virtue];
+  p.size = 1;
+  p.karma = r.karma.slice();
+  [p.members[0], p.members[r.virtue]] = [p.members[r.virtue], p.members[0]];
+  const m = p.members[0];
+  m.name = name;
+  m.str = r.str;
+  m.int = r.int;
+  m.dex = r.dex;
+  m.sex = String.fromCharCode(address);
+  return p;
+}
+
+/** The questions' rows, in the title's box (C_3030): the question at 16, the name at row 19 from column 12. */
+const QUESTION_ROW = 16;
+const NAME_ROW = 19;
+const NAME_ROW_AT = 12;
+/** The name's menu under it, in the box's last three rows (Ultima V's stands a row lower). */
+const NAME_MENU_ROW = 0x14;
+
+/** What the questions ask of the title around them: its box emptied inside, and the title drawn again whole. */
+export interface TitleBox {
+  clearBox(): void;
+  redraw(): void;
+}
+
+/**
+ * The questions, in the title's box: the name, how the Avatar is addressed (B goes back to the name), Thine Adventure,
+ * and the virtue; the game made anew from them. False if the player backed out of the name.
+ */
+export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise<boolean> {
+  const text = g.text;
+  const question = (): void => {
+    box.clearBox();
+    text.moveTo(4, QUESTION_ROW);
+    g.print('By what name shalt thou be known');
+    text.moveTo(4, QUESTION_ROW + 1);
+    g.print('in this world and time?');
+  };
+  let name = '';
+  let address: number | null;
+  for (;;) {
+    question();
+    name = await askName(g, NAME_MAX, NAME_ROW_AT, name, NAME_MENU_ROW);
+    if (!name) return false;
+    address = await askAddress(g);
+    if (address !== null) break;
+  }
+  await askAdventure(g, CLASSIC_YEAR);
+  // Thine Adventure's box gone from over the title before the next comes up, the name still given below.
+  box.redraw();
+  question();
+  text.moveTo(NAME_ROW_AT, NAME_ROW);
+  g.print(name);
+  const virtue = await chooseVirtue(g);
+  const reading = readingFor(t, virtue, (n) => g.random(0, n - 1));
+  g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address, reading);
+  g.monsters = readNpcs(new Uint8Array(256));
+  g.outMonsters = readNpcs(new Uint8Array(256));
+  return true;
+}
+
+/**
+ * The virtue, from a menu standing in for the gypsy's cards: each the game's own name for it (its shrine's), what the
+ * Avatar becomes, and where the journey begins (AVATAR.EXE's classes and towns, in the virtues' order).
+ */
+async function chooseVirtue(g: U4Game): Promise<number> {
+  const { placeNames, classNames } = g.data.exe;
+  const items = Array.from({ length: 8 }, (_, v) => ({
+    label: placeNames[24 + v],
+    note: `A ${classNames[v].toLowerCase()}, setting out from ${placeNames[4 + v]}.`,
+  }));
+  for (;;) {
+    const i = await choose(g, 'Thy Virtue', items, 0, true);
+    if (i >= 0) return i;
+  }
+}

@@ -1,0 +1,183 @@
+/**
+ * title.ts
+ *
+ * Ultima IV's title around the engine's title menu (game/titleMenu.ts TitleContent): TITLE.EXE's picture
+ * (ui/titlePicture.ts), the daemon and the dragon in its top corners going through their frames as the menu waits
+ * (t_callback), "In another world, in a time to come." over the menu, the copyright in the box's bottom border, and the
+ * game's two lines - Journey Onward and Initiate New Game, TITLE.EXE's words - above the port's.
+ *
+ * Not yet: the opening (C_068C: the signature written, the words revealed, the creatures rising), the view (C_05A4)
+ * and the music; the title is drawn whole at once and waits (the introduction's plan).
+ */
+
+import { chooseCharacter, newCharacter } from '../../game/characters.ts';
+import type { Effects } from '../../game/io.ts';
+import { titleShown } from '../../game/menu.ts';
+import { saveOptions } from '../../game/settings.ts';
+import { localSave } from '../../game/storage.ts';
+import type { TitleContent } from '../../game/titleMenu.ts';
+import { readPicture } from '../data/pictures.ts';
+import { readTitleExe, type TitleTables } from '../data/titleExe.ts';
+import type { U4Game } from './game.ts';
+import { newGame } from './newGame.ts';
+import { asResource, composeTitle, creatureFrame, DAEMON_X, DRAGON_X } from '../ui/titlePicture.ts';
+
+/** The box's top border, its last row inside, and its bottom border (text rows; the box is pixels 96-191). */
+const TOP_BORDER = 12;
+const LAST_ROW = 22;
+const BOTTOM_BORDER = 23;
+/** The pixel row the box begins at (TitleContent.menuRow). */
+const BOX_Y = 96;
+/** The line over the menu (C_0B45). */
+const TAGLINE = 'In another world, in a time to come.';
+const COPYRIGHT = 'Copyright 1987 Lord British';
+/** The menu's prompt in the box's top border, and the cursor after it (Ultima V's "Select:"). */
+const PROMPT = 'Options: ';
+/** The creatures go on to their next frames every this many of the menu's ticks. */
+const FRAME_TICKS = 3;
+
+export class U4Title {
+  readonly tables: TitleTables;
+  private readonly title: Uint8Array;
+  private readonly daemon: Uint8Array;
+  private readonly dragon: Uint8Array;
+  private daemonAt = 0;
+  private dragonAt = 0;
+  private ticks = 0;
+
+  constructor(private readonly g: U4Game) {
+    const files = g.data.files;
+    this.tables = readTitleExe(files.get('TITLE.EXE'));
+    const whole = composeTitle(readPicture(files, 'TITLE', 'ega'), this.tables);
+    // The box's bottom border on its own too, to be put back after the menu's lines have cleared its row.
+    const border = { ...whole, height: 8, pixels: whole.pixels.slice(BOTTOM_BORDER * 8 * 320, (BOTTOM_BORDER + 1) * 8 * 320) };
+    this.title = asResource([whole, border]);
+    const animate = readPicture(files, 'ANIMATE', 'ega');
+    const frames = (dragon: boolean): Uint8Array =>
+      asResource(Array.from({ length: 18 }, (_, f) => creatureFrame(animate, this.tables, dragon, f)));
+    this.daemon = frames(false);
+    this.dragon = frames(true);
+  }
+
+  private get fx(): Effects {
+    return this.g.p.fx;
+  }
+
+  /** The title whole: the picture, the creatures as they now are, the line over the menu. */
+  draw(): void {
+    const g = this.g;
+    g.draw.chrome?.(false);
+    this.fx.page(0);
+    this.fx.image(this.title, 0, 0, 0);
+    this.creatures();
+    const t = g.text;
+    t.select(0);
+    t.setWindow(0, 0, 0, 0x27, 0x18);
+    t.moveTo((40 - TAGLINE.length) >> 1, 14);
+    g.print(TAGLINE);
+    titleShown();
+  }
+
+  /** The daemon and the dragon in their present frames (t_callback). */
+  private creatures(): void {
+    const t = this.tables;
+    this.fx.image(this.daemon, t.daemonFrames[this.daemonAt], DAEMON_X, 0);
+    this.fx.image(this.dragon, t.dragonFrames[this.dragonAt], DRAGON_X, 0);
+  }
+
+  /** The creatures' next frames, every few of the menu's ticks. */
+  private tick(): void {
+    if (++this.ticks < FRAME_TICKS) return;
+    this.ticks = 0;
+    this.daemonAt = (this.daemonAt + 1) & 0x7f;
+    this.dragonAt = (this.dragonAt + 1) & 0x3f;
+    this.creatures();
+  }
+
+  /** The box emptied inside, for the new game's questions. */
+  private clearBox(): void {
+    const d = this.g.draw;
+    d.pen = 0;
+    d.fill(8, BOX_Y + 8, 311, (LAST_ROW + 1) * 8 - 1);
+  }
+
+  /** The copyright, in the box's bottom border (put back first: the menu's lines clear its row). */
+  private banner(): void {
+    const g = this.g;
+    this.fx.image(this.title, 1, 0, BOTTOM_BORDER * 8);
+    const t = g.text;
+    t.moveTo((40 - COPYRIGHT.length - 2) >> 1, BOTTOM_BORDER);
+    g.print(` ${COPYRIGHT} `);
+  }
+
+  private prompt(): void {
+    const g = this.g;
+    const t = g.text;
+    const at = (40 - PROMPT.length - 2) >> 1;
+    t.moveTo(at, TOP_BORDER);
+    g.print(` ${PROMPT} `);
+    t.moveTo(at + PROMPT.length, TOP_BORDER);
+  }
+
+  private spin(n: number): void {
+    const t = this.g.text;
+    t.advance = false;
+    this.g.printChar(5 + (n & 3));
+    t.advance = true;
+  }
+
+  /** A new character: the questions; made, the game is kept as a new character's, as Ultima V's is (createCharacter). */
+  private async newCharacter(): Promise<void> {
+    const g = this.g;
+    g.titleIdle = () => this.tick();
+    let made: boolean;
+    try {
+      const redraw = (): void => {
+        this.draw();
+        this.banner();
+      };
+      made = await newGame(g, this.tables, { clearBox: () => this.clearBox(), redraw });
+    } finally {
+      g.titleIdle = null;
+    }
+    if (made) {
+      g.notes = [];
+      g.tipsShown = new Set();
+      chooseCharacter(newCharacter());
+      saveOptions(g.options);
+      localSave.write(g);
+    }
+    this.draw();
+  }
+
+  /** The title around the engine's menu. */
+  content(): TitleContent {
+    return {
+      gameKeys: 'JC',
+      // Left waiting, the original went back to the view (R); until the view is here, the menu is drawn again.
+      idleKey: 'R',
+      menuRow: BOX_Y,
+      gameLine: (key) => {
+        const text = key === 'J' ? 'Journey Onward' : key === 'C' ? 'Initiate New Game' : null;
+        return text ? [(0x28 - text.length - 2) >> 1, text] : undefined;
+      },
+      opening: () => {
+        this.draw();
+        return Promise.resolve(false);
+      },
+      attract: () => Promise.resolve(),
+      drawTitle: () => {
+        this.draw();
+        return Promise.resolve();
+      },
+      banner: () => this.banner(),
+      prompt: () => this.prompt(),
+      spin: (n) => this.spin(n),
+      idle: () => this.tick(),
+      playTheme: () => {},
+      quiet: () => {},
+      newCharacter: () => this.newCharacter(),
+      line: () => Promise.resolve(),
+    };
+  }
+}

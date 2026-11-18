@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Ultima IV: the title</title>
+    <!--
+      Development only (the dev server's /gamedata-u4/): Ultima IV's title on the engine's own title menu, its new game and saves (kept in memory), in the
+      PC EGA look, while the game still starts Ultima V. Journey Onward shows the world around the party.
+    -->
+    <style>
+      body {
+        margin: 0;
+        background: #000;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      canvas {
+        /* As index.html's: 16:10, the screen's own shape. Stretched to the window, the screen's letters (set at
+           one scale over the colour page, screen.ts show) would stand apart from the page under them. */
+        display: block;
+        width: min(100vw, calc(100vh * 16 / 10));
+        aspect-ratio: 16 / 10;
+        outline: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="screen"></canvas>
+    <script type="module" src="/src/dev/u4title.ts"></script>
+  </body>
+</html>

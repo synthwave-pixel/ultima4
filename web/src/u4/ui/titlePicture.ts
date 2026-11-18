@@ -1,0 +1,104 @@
+/**
+ * titlePicture.ts
+ *
+ * Ultima IV's title as TITLE.EXE puts it together (C_0BCA, the title drawn whole; C_068C draws the same pieces one at a
+ * time): pieces of TITLE.EGA laid where they go - "and", "Origin Systems Inc.", "Ultima IV", "present" (kept at the
+ * picture's top, moved down between Origin and the logo), "Quest of the Avatar" and the box below - with Lord
+ * British's signature and the line under Origin's name drawn dot by dot. The two creatures in the top corners, the
+ * daemon and the dragon, are frames of ANIMATE.EGA, 48 by 32 pixels, played in TITLE.EXE's order (t_callback).
+ *
+ * The engine draws pictures in Ultima V's picture format (data/images.ts), so these are handed to it as such
+ * (asResource), drawn with Effects.image.
+ */
+
+import type { TitleTables } from '../data/titleExe.ts';
+import type { Indexed } from '../data/shapes.ts';
+
+const W = 320;
+const H = 200;
+
+/** The signature's colour (xu4's, cyan, as the EGA showed it) and the line's under Origin's name (dark red). */
+const SIGNATURE = 3;
+const BAR = 4;
+
+/** A creature's frame: 6 bytes of 8 pixels across, 32 rows. */
+export const FRAME_W = 48;
+export const FRAME_H = 32;
+/** Where the creatures stand: the daemon in the top left corner, the dragon in the top right (byte 34, 272). */
+export const DAEMON_X = 0;
+export const DRAGON_X = 34 * 8;
+
+function blank(w: number, h: number, palette: readonly number[]): Indexed {
+  return { width: w, height: h, pixels: new Uint8Array(w * h), palette };
+}
+
+/**
+ * Gra_3's copy, in its terms: `w` bytes (8 pixels each) by `h` rows, from byte `sx` of row `sy` of the picture, to
+ * byte `dx` of row `dy` of the screen. `clear`, black left showing what is under it (the port's, for "present" over
+ * the logo's top: see composeTitle).
+ */
+function copy(to: Indexed, from: Indexed, w: number, h: number, sx: number, sy: number, dy: number, dx: number, clear = false): void {
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w * 8; x++) {
+      const c = from.pixels[(sy + y) * from.width + sx * 8 + x];
+      if (clear && c === 0) continue;
+      to.pixels[(dy + y) * to.width + dx * 8 + x] = c;
+    }
+}
+
+function dot(to: Indexed, x: number, y: number, c: number): void {
+  if (x >= 0 && x < to.width && y >= 0 && y < to.height) to.pixels[y * to.width + x] = c;
+}
+
+/** The title whole, on black, without the creatures (C_0BCA). */
+export function composeTitle(title: Indexed, t: TitleTables): Indexed {
+  const out = blank(W, H, title.palette);
+  // Lord British's signature (C_02D1), each dot two pixels wide.
+  for (const [x, y] of t.signature) {
+    dot(out, x, y, SIGNATURE);
+    dot(out, x + 1, y, SIGNATURE);
+  }
+  copy(out, title, 4, 4, 19, 17, 17, 19); // "and"
+  for (let x = 86; x < 238; x++) dot(out, x, 31, BAR); // the line
+  copy(out, title, 21, 9, 9, 21, 21, 9); // "Origin Systems Inc."
+  copy(out, title, 30, 45, 5, 34, 34, 5); // "Ultima IV"
+  // "present", from the picture's top to between Origin and the logo. Its five rows reach down over the logo's top;
+  // drawn with its black left clear, the logo's tips there stay (the port's: TITLE.EXE's own copy is not known).
+  copy(out, title, 15, 5, 14, 0, 33, 14, true);
+  copy(out, title, 33, 6, 3, 81, 80, 3); // "Quest of the Avatar", in two halves, each a row up
+  copy(out, title, 33, 6, 3, 87, 86, 3);
+  copy(out, title, 40, 96, 0, 96, 96, 0); // the box
+  return out;
+}
+
+/** A creature's frame `f` (0-17): the daemon's or the dragon's, out of ANIMATE.EGA. */
+export function creatureFrame(animate: Indexed, t: TitleTables, dragon: boolean, f: number): Indexed {
+  const out = blank(FRAME_W, FRAME_H, animate.palette);
+  copy(out, animate, 6, FRAME_H, (dragon ? t.dragonX : t.daemonX)[f], t.frameY[f], 0, 0);
+  return out;
+}
+
+/**
+ * Pictures as one of Ultima V's picture files (data/images.ts picture): a count, then each picture's offset and no
+ * mask; each picture its width, height and 16-colour pixels, two a byte, the left in the high nibble, a row padded to
+ * a multiple of 8 pixels (4 bytes).
+ */
+export function asResource(pics: readonly Indexed[]): Uint8Array {
+  const stride = (w: number): number => ((w + 7) >> 3) * 4;
+  const size = pics.reduce((n, p) => n + 4 + stride(p.width) * p.height, 2 + pics.length * 4);
+  if (size > 0xffff) throw new Error(`asResource: ${size} bytes, more than an offset reaches`);
+  const out = new Uint8Array(size);
+  const v = new DataView(out.buffer);
+  v.setUint16(0, pics.length, true);
+  let at = 2 + pics.length * 4;
+  pics.forEach((p, i) => {
+    v.setUint16(2 + i * 4, at, true);
+    v.setUint16(at, p.width, true);
+    v.setUint16(at + 2, p.height, true);
+    const s = stride(p.width);
+    for (let y = 0; y < p.height; y++)
+      for (let x = 0; x < p.width; x++) out[at + 4 + y * s + (x >> 1)] |= (p.pixels[y * p.width + x] & 15) << (x & 1 ? 0 : 4);
+    at += 4 + s * p.height;
+  });
+  return out;
+}

@@ -14,12 +14,18 @@
       body {
         margin: 0;
         background: #000;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
       }
       canvas {
+        /* As index.html's: 16:10, the screen's own shape. Stretched to the window, the screen's letters (set at
+           one scale over the colour page, screen.ts show) would stand apart from the page under them. */
         display: block;
-        width: 100vw;
-        height: 100vh;
-        object-fit: contain;
+        width: min(100vw, calc(100vh * 16 / 10));
+        aspect-ratio: 16 / 10;
+        outline: none;
       }
     </style>
   </head>
