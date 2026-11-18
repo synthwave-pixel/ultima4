@@ -53,10 +53,22 @@ import { useSpeaker } from '../../game/speech.ts';
 import { auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
 import { castCommand } from './magic.ts';
+import { peer, vision, type VisionView } from './peer.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
+
+/** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
+type Offer = Item & {
+  act: () => void;
+  talk?: Dir;
+  attack?: Dir;
+  chest?: boolean;
+  magic?: 'cast' | 'mix';
+  /** A command that answers as `command` does: true, the turn passes; 'held', backed out of. */
+  run?: () => Promise<boolean | 'held'>;
+};
 
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
 const STATS = 1;
@@ -98,6 +110,13 @@ export class U4Play implements MoveWorld {
       this.win = windowAt(this.p.x, this.p.y);
       this.g.restoreWorld(); // C_26B6: the window read whole
     },
+    vision: () => vision(this.g, this.visionView),
+  };
+
+  /** The gem's map's part of the screen (peer.ts): the view given back, Britannia's window. */
+  private readonly visionView: VisionView = {
+    draw: () => this.refresh(),
+    window: () => this.win,
   };
 
   /** A shop's part of the screen (shops.ts): the panel, a ware weighed on it, and the inn's fight. */
@@ -303,10 +322,10 @@ export class U4Play implements MoveWorld {
   }
 
   /** What A offers here. */
-  private offers(): (Item & { act: () => void; talk?: Dir; attack?: Dir; chest?: boolean; magic?: 'cast' | 'mix' })[] {
+  private offers(): Offer[] {
     const s = this.p;
     const here = this.near.here;
-    const out: (Item & { act: () => void; talk?: Dir; attack?: Dir; chest?: boolean; magic?: 'cast' | 'mix' })[] = [];
+    const out: Offer[] = [];
     const onShip = s.transport >= SHIP_W && s.transport <= SHIP_S;
     const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
     if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
@@ -375,6 +394,8 @@ export class U4Play implements MoveWorld {
     // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
+    // A gem's map (CMD_Peer): grey with none.
+    out.push({ label: 'Peer at a gem', enabled: s.gems > 0, act: () => {}, run: () => this.peer() });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -401,7 +422,8 @@ export class U4Play implements MoveWorld {
       const i = await choose(g, 'Commands', items, 0);
       this.refresh();
       if (i < 0) return false;
-      const { talk, attack, chest, magic } = items[i];
+      const { talk, attack, chest, magic, run } = items[i];
+      if (run) return run();
       if (magic === 'cast') return this.cast();
       if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
       if (talk) await talkTo(g, talk, this.shopView);
@@ -417,6 +439,7 @@ export class U4Play implements MoveWorld {
     if (k === 0x47) return this.getChest();
     if (k === 0x43) return this.cast();
     if (k === 0x4d) return (await mixCommand(g, this.magicView), true);
+    if (k === 0x50) return this.peer();
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));
@@ -471,6 +494,14 @@ export class U4Play implements MoveWorld {
     this.refresh();
     this.panel();
     return cast || 'held';
+  }
+
+  /** CMD_Peer (peer.ts): a gem's map, the view and panel again after it. */
+  private async peer(): Promise<boolean> {
+    await peer(this.g, this.visionView, (t) => this.say(t));
+    this.refresh();
+    this.panel();
+    return true;
   }
 
   /** CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to. False if none is picked. */

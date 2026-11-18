@@ -117,7 +117,7 @@ describe('Cast (CMD_Cast)', () => {
     g.s.members[0].status = 'G';
     said.length = 0;
     await castSpell(g, view, 0, SP.View);
-    expect(said).toEqual(['View!', 'Not yet!']); // Peer's map: plan 5c
+    expect(said).toEqual(['View!']); // Peer's map (peer.ts): the view has none here
     expect(g.s.members[0].mp).toBe(35);
   });
 });

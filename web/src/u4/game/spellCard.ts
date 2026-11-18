@@ -33,6 +33,8 @@ export interface MagicView {
   setWind?(wind: number): void;
   /** The party moved by magic: the window read again about it (C_26B6). */
   leapt?(): void;
+  /** View's map (peer.ts vision: C_C403), till a key is pressed. */
+  vision?(): Promise<void>;
 }
 
 /** The panel's first column and its width in letters. */

@@ -13,7 +13,7 @@
  * to "M.P. too low!". A keyboard player's letters as 1985's: C, the member's number, the spell's letter, the arrows.
  *
  * Dungeons are plan 7: the dungeon-only spells say "Dungeon Only!" as 1985 does outside one, and their effects in one
- * are a hook (dungeonSpell). View's map is Peer's (plan 5c): viewStub.
+ * are a hook (dungeonSpell). View's map is Peer's (peer.ts vision).
  */
 
 import { K, Pad } from '../../game/io.ts';
@@ -138,12 +138,6 @@ const mend = (from: string, refuse: Handler['refuse'] = () => null): Handler => 
 /** The dungeon's effects (Light, X-it, Y-up, Z-down; Dispel's and Energy's in a dungeon): plan 7's. */
 function dungeonSpell(): boolean {
   return false;
-}
-
-/** View's effect: Peer's map (C_C403, U4_PEER.C) is plan 5c's - until then, said not yet. */
-function viewStub(view: MagicView): boolean {
-  view.say('Not yet!');
-  return true;
 }
 
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
@@ -392,7 +386,14 @@ const HANDLERS: Handler[] = [
   /* S Sleep */ { refuse: combatOnly, run: sleep },
   /* T Tremor */ { refuse: combatOnly, run: tremor },
   /* U Undead */ { refuse: combatOnly, run: undead },
-  /* V View */ { refuse: (g) => (inFight(g) ? 'failed' : null), run: (_g, view) => viewStub(view) },
+  /* V View */ {
+    refuse: (g) => (inFight(g) ? 'failed' : null),
+    // SPL_View: Peer's map (C_C403), no gem spent.
+    run: async (_g, view) => {
+      await view.vision?.();
+      return true;
+    },
+  },
   /* W Winds */ {
     refuse: outdoorsOnly,
     ask: (g, view) => askWay(g, view, g.data.exe.magic.lines.fromDir.replace(/:$/, '')),
