@@ -187,7 +187,8 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
   answer every topic from its own on, Britain's all six, each at that topic's price. The ale's gold is spent either way.
   The Apple matches the topic on its first four letters (the PC on the whole phrase, "mandrake root" its other way to
   ask): the port's menu offers the topics the party has learnt (u4Lexicon's four-letter stubs), typed in Keyboard
-  input. An ale paid nothing is "Won't pay, eh" (the Apple's; the PC said nothing); after an ale the Apple asks
+  input. An ale paid nothing is "Won't pay, eh" (the Apple's; the PC said nothing); under 2gp held, "not the gold"
+  (1985's answer to a price typed past the gold, which the dial stops at); after an ale the Apple asks
   "Anythin' else?" once (the PC asked it, then "Somethin' else?"). The PC's "more gold" loop tests the wrong variable
   on Escape (`loc_A`, meaning `loc_E`): a beep lost, nothing more. Three ales a visit in both. No karma in either.
 - **The Apple's pub prints a binary count as BCD** (SHP3.s:167, "Ya can only afford 0:" for 10 plates; never fixed by

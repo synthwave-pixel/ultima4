@@ -106,6 +106,14 @@ describe('the healer (SHP_healer)', () => {
     expect(said(weak.p)).not.toMatch(/thy blood/);
   });
 
+  it('never asks blood of a dead Avatar, healed or not', async () => {
+    const dead = healer(0);
+    [dead.g.s.members[0].hp, dead.g.s.members[0].maxHp, dead.g.s.members[0].status] = [400, 400, 'D'];
+    steps(dead.g, dead.p, ['No']);
+    await talkTo(dead.g, dead.dir, fakeView());
+    expect(said(dead.p)).not.toMatch(/thy blood/);
+  });
+
   it('serves Serpent’s Hold, which 1985 could not', async () => {
     const { g, p, dir } = atShop(data, SERPENTS_HOLD, 'healer');
     steps(g, p, ['No']);

@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { Pad } from '../../src/game/io.ts';
+import * as speech from '../../src/game/speech.ts';
 import { readCombatMap } from '../../src/u4/data/combatMaps.ts';
 import { beginBattle } from '../../src/u4/game/battle.ts';
 import { creatureIndex } from '../../src/u4/game/blows.ts';
@@ -31,8 +33,8 @@ function rolls(heal: number, first: number[]): (lo: number, hi: number) => numbe
   return (_lo, hi) => {
     if (hi === 49) return heal;
     if (i < first.length) return first[i++];
-    seed = (seed * 75 + 74) % 65537;
-    return seed & 0xff;
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; // the high bits: the low ones of a small generator go round short
+    return (seed >>> 16) & 0xff;
   };
 }
 
@@ -135,6 +137,34 @@ describe('the inn (SHP_inn)', () => {
     expect(said(p)).toMatch(/Morning!/);
     expect(g.monsters.baseTile).toEqual(Uint8Array.from(before));
     expect(g.battle).toBeNull();
+  });
+
+  it('reads the stroll and puts the speech box away before the ambush’s fight, the Dialog on Play', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'inn');
+    Object.assign(g, { inPlay: true });
+    g.options.dialog = 'play';
+    g.s.gold = 100;
+    g.s.size = 1;
+    [g.s.members[0].status, g.s.members[0].hp, g.s.members[0].maxHp] = ['G', 100, 100];
+    g.random = rolls(0, [0xff, 0]);
+    const view = fakeView(g);
+    let atFight: [unknown, boolean] | null = null;
+    view.combat.draw = () => {
+      if (atFight) return;
+      atFight = [speech.boxShown(g), /while out for a stroll/.test(said(p))];
+      g.battle!.party.fill(null);
+    };
+    steps(g, p, ['Yes', 'Yes']);
+    // The box's pages turned with A as they wait; the menus answered by label.
+    const menus = p.next!;
+    let presses = 0;
+    p.next = () => {
+      if (++presses > 200) throw new Error('stuck');
+      return speech.waitsForKey(g) ? Pad.A : menus();
+    };
+    await talkTo(g, dir, view);
+    expect(atFight).toEqual([null, true]);
+    expect(said(p)).toMatch(/Morning!/);
   });
 
   it('brings Isaac the ghost to Skara Brae’s inn one night in four', async () => {

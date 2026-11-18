@@ -127,6 +127,11 @@ async function ale(g: U4Game, view: ShopView | null, shop: number, drinks: { n: 
   }
   drinks.n++;
   await say(g, l.mug);
+  // Less than an ale's price held: 1985's "not the gold" (typed past the gold there; the dial here stops at it).
+  if (s.gold < ALE) {
+    await say(g, l.notGold);
+    return 'leave';
+  }
   let paid = await dial(g, 0, Math.min(MOST, s.gold), g.options.input === 'letters' ? 0 : ALE, 'You pay');
   if (paid === null) return 'leave';
   // Nothing paid is not paying (the Apple II's; the PC said nothing).

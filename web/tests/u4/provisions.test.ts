@@ -113,6 +113,16 @@ describe('the pub (SHP_pub)', () => {
     expect(said(drunk.p).match(/Somethin' else/g)).toBeNull(); // after ale, one Anythin' else (the Apple II's)
     expect(drunk.g.s.gold).toBe(94);
   });
+
+  it('says the party has not the gold for an ale under 2gp held, not that it will not pay', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'pub');
+    g.s.gold = 1;
+    steps(g, p, ['Ale']);
+    await talkTo(g, dir, fakeView());
+    expect(said(p)).toMatch(/It seems that you have not the gold\. Good Day!/);
+    expect(said(p)).not.toMatch(/Won't pay/);
+    expect(g.s.gold).toBe(1);
+  });
 });
 
 describe('the reagents (SHP_reagent)', () => {

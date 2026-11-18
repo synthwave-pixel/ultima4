@@ -6,6 +6,7 @@
  * Apple II's design where the two 1985 versions differ (docs/fixing-1985.md, "Shops").
  */
 
+import * as speech from '../../game/speech.ts';
 import type { Member } from '../state/party.ts';
 import { startFight } from './combat.ts';
 import { foesTurn } from './foes.ts';
@@ -120,7 +121,7 @@ export const healer: Shop = async (g, view) => {
     await treat(g, view, keeper, i);
     await say(g, `${keeper}${l.more}`);
   }
-  if (g.s.members[0].hp >= BLOOD_AT) await blood(g, view);
+  if (g.s.members[0].status !== 'D' && g.s.members[0].hp >= BLOOD_AT) await blood(g, view); // never of the dead
   view?.panel();
   await say(g, `${keeper}${l.bye}`);
 };
@@ -157,10 +158,13 @@ async function night(g: U4Game, view: ShopView | null, shop: number, x: number, 
   if (s.members[0].status !== 'D' && (g.random(0, 255) & 7) === 0 && view) {
     // C_D7A8: out of the room for a stroll, the whole party (the owner's, plan 4), rogues by their group.
     await say(g, l.stroll);
+    // The stroll read, and the box put away, before the fight: none of the field under it, nor its words after.
+    await speech.end(g, true);
     const how = await startFight(g, view.combat, ROGUE, null, foesTurn, INN_FIELD);
     view.combat.draw();
     view.panel();
     if (how === 'lost') return false;
+    speech.begin(g); // the innkeeper's morning in the box again
   } else if (shop === HAUNTED && (g.random(0, 255) & 3) === 0) {
     const n = g.monsters;
     n.tile[0] = n.baseTile[0] = GHOST;
