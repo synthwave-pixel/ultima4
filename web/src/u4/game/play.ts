@@ -52,6 +52,7 @@ import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
+import { castCommand } from './magic.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { memberTile, type Battle } from './battle.ts';
@@ -367,7 +368,8 @@ export class U4Play implements MoveWorld {
           const word = costsKarma(this.g, attackable(this.g, d)) ? 'Attack!' : 'Attack';
           out.push({ label: `${word} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d });
         }
-    // Magic (CMD_Mix): anywhere out of a fight.
+    // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
+    out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
@@ -395,6 +397,7 @@ export class U4Play implements MoveWorld {
       this.refresh();
       if (i < 0) return false;
       const { talk, attack, chest, magic } = items[i];
+      if (magic === 'cast') return this.cast();
       if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
       if (talk) await talkTo(g, talk, this.shopView);
       else if (attack) await this.attack(attack);
@@ -407,6 +410,7 @@ export class U4Play implements MoveWorld {
       return true;
     }
     if (k === 0x47) return this.getChest();
+    if (k === 0x43) return this.cast();
     if (k === 0x4d) return (await mixCommand(g, this.magicView), true);
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
@@ -454,6 +458,14 @@ export class U4Play implements MoveWorld {
       return true;
     }
     return false;
+  }
+
+  /** CMD_Cast (magic.ts), and the view as the spell left it. */
+  private async cast(): Promise<boolean> {
+    const cast = await castCommand(this.g, this.magicView);
+    this.refresh();
+    this.panel();
+    return cast;
   }
 
   /** CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to. False if none is picked. */
