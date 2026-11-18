@@ -66,6 +66,14 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.s = readParty(fromBase64(d.save));
   g.monsters = readNpcs(fromBase64(d.monsters));
   g.outMonsters = readNpcs(fromBase64(d.outmonst));
+  g.town = null;
+  // A save made in a castle, town or village is taken up outside it, as the 1985 game's start puts a party (main:
+  // _loc = 0 but in a dungeon): the place's map is not saved, only Britannia's creatures beside its people.
+  const s = g.s;
+  if (s.location >= 1 && s.location <= 0x10) {
+    [s.x, s.y, s.location] = [s.outX, s.outY, 0];
+    g.monsters = g.outMonsters;
+  }
   g.notes = Array.isArray(d.notes) ? d.notes : [];
   g.tipsShown = new Set(Array.isArray(d.tipsShown) ? d.tipsShown.filter((t): t is string => typeof t === 'string') : []);
   g.appearance = validAppearance(d.appearance);

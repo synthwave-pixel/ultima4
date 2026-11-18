@@ -12,6 +12,7 @@ import type { Platform } from '../../game/io.ts';
 import { readNpcs, type Npcs } from '../data/maps.ts';
 import { readParty, type Party } from '../state/party.ts';
 import type { U4Data } from './data.ts';
+import type { TownState } from './town.ts';
 
 /** An empty table of 32 creatures or things. */
 const noOne = (): Npcs => readNpcs(new Uint8Array(256));
@@ -25,6 +26,8 @@ export class U4Game extends GameCore {
   outMonsters: Npcs = noOne();
   /** In a fight (the combat plan's). */
   fighting = false;
+  /** The castle, town or village the party is in (town.ts), or null in Britannia. */
+  town: TownState | null = null;
 
   constructor(
     readonly data: U4Data,

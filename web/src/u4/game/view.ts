@@ -25,6 +25,17 @@ export function worldWindow(world: Uint8Array, cx: number, cy: number): Uint8Arr
   return out;
 }
 
+/** C_3B83: a place's squares around (cx, cy), grass beyond its 32x32. */
+export function townWindow(map: Uint8Array, cx: number, cy: number): Uint8Array {
+  const out = new Uint8Array(SIZE * SIZE);
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      const [mx, my] = [cx + x - MID, cy + y - MID];
+      out[y * SIZE + x] = mx < 0 || my < 0 || mx > 31 || my > 31 ? 0x04 : map[my * 32 + mx];
+    }
+  return out;
+}
+
 /** C_3960, C_39BA: the creatures and things shown (their frame, `tile`) and the moongate, laid on the squares. */
 export function layThings(map: Uint8Array, npcs: Npcs, cx: number, cy: number, gate: { x: number; y: number; tile: number } | null): void {
   for (let i = 31; i >= 0; i--) {

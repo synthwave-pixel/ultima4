@@ -113,6 +113,22 @@ describe('going about (U4_MAP.C)', () => {
     expect(w.said).toEqual(['East', 'North', 'Blocked!']);
   });
 
+  it('leaves a place by any of its four edges, and never wraps inside it', () => {
+    for (const [x, y, d] of [
+      [0, 15, 'W'],
+      [31, 15, 'E'],
+      [15, 0, 'N'],
+      [15, 31, 'S'],
+    ] as const) {
+      const w = world(grass(), { inTown: true });
+      [w.p.x, w.p.y] = [x, y];
+      expect(move(w, d), d).toBe('left');
+    }
+    const w = world(grass(), { inTown: true });
+    [w.p.x, w.p.y] = [15, 15];
+    expect(move(w, 'E')).toBe('moved');
+  });
+
   it('wraps at the world’s edge', () => {
     const w = world();
     w.p.x = 255;

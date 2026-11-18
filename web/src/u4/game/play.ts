@@ -39,7 +39,8 @@ import {
   type Dir,
   type MoveWorld,
 } from './move.ts';
-import { animateCreatures, around, layThings, raycast, worldWindow, type Around } from './view.ts';
+import { enter, leave, placeAt } from './town.ts';
+import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
 const STATS = 1;
@@ -99,12 +100,21 @@ export class U4Play implements MoveWorld {
     t.select(MESSAGES);
   }
 
-  /** The view as it is now: Britannia's squares, the creatures and the gate on them, what the party can see. */
+  /** In a castle, town or village (town.ts). */
+  get inTown(): boolean {
+    return this.g.town !== null;
+  }
+
+  /**
+   * The view as it is now: Britannia's squares (or the place's, C_3B83), the creatures and the gate on them (the gate
+   * Britannia's alone), what the party can see.
+   */
   private refresh(): void {
     const s = this.p;
-    const map = worldWindow(this.g.data.world, s.x, s.y);
+    const town = this.g.town;
+    const map = town ? townWindow(town.map, s.x, s.y) : worldWindow(this.g.data.world, s.x, s.y);
     const m = this.moons;
-    layThings(map, this.npcs, s.x, s.y, { x: m.gateX, y: m.gateY, tile: m.gateTile });
+    layThings(map, this.npcs, s.x, s.y, town ? null : { x: m.gateX, y: m.gateY, tile: m.gateTile });
     this.near = around(map);
     map[60] = s.transport;
     this.view = s.flying ? map : raycast(map);
@@ -156,11 +166,11 @@ export class U4Play implements MoveWorld {
     t.select(was);
   }
 
-  /** t_callback (outdoors): the wind, the balloon's drift, the moons, the view. */
+  /** t_callback: the wind, the balloon's drift, the moons (in Britannia: C_3B83 leaves them be in a place), the view. */
   tick(): void {
-    if (this.p.transport === BALLOON && this.p.flying) drift(this);
+    if (this.p.transport === BALLOON && this.p.flying && !this.inTown) drift(this);
     this.wind = windTurn(this.wind, (m) => this.rand(m));
-    this.moons.step(this.p, this.gates);
+    if (!this.inTown) this.moons.step(this.p, this.gates);
     animateCreatures(this.npcs, (m) => this.rand(m));
     this.refresh();
     this.panel();
@@ -175,6 +185,11 @@ export class U4Play implements MoveWorld {
     this.refresh();
   }
 
+  /** CMD_Enter: into the place whose square this is. */
+  private enter(): void {
+    enter(this.g, (t) => this.say(t));
+  }
+
   /** What A offers here. */
   private offers(): (Item & { act: () => void })[] {
     const s = this.p;
@@ -187,6 +202,7 @@ export class U4Play implements MoveWorld {
     if (onShip || onHorse || (s.transport === BALLOON && !s.flying))
       out.push({ label: onHorse ? 'Dismount' : 'X-it', act: () => void xit(this) });
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
+    if (!this.inTown && placeAt(this.g.data.exe, s.x, s.y)) out.unshift({ label: 'Enter', act: () => this.enter() });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -197,7 +213,12 @@ export class U4Play implements MoveWorld {
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const d = dirs[raw];
     if (d) {
-      if (move(this, d) === 'shrine') this.say('The gate is closed to thee yet.');
+      const moved = move(this, d);
+      if (moved === 'shrine') this.say('The gate is closed to thee yet.');
+      if (moved === 'left') {
+        leave(g, (t) => this.say(t));
+        autosave(g); // as Ultima V saves each time the party comes out of a place (run.ts)
+      }
       return true;
     }
     const k = upper(raw);
@@ -211,6 +232,10 @@ export class U4Play implements MoveWorld {
     }
     if (k === K.Space) {
       this.say('Pass');
+      return true;
+    }
+    if (k === 0x45) {
+      this.enter();
       return true;
     }
     if (k === 0x42) {

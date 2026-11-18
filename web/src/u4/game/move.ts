@@ -60,10 +60,15 @@ export interface MoveWorld {
   say(text: string): void;
   /** The clock's call between a gallop's two steps (t_callback): the moons, the view. */
   tick(): void;
+  /** In a castle, town or village (32 squares each way, not wrapping): a step past its edge leaves it. */
+  inTown?: boolean;
 }
 
-/** What came of a move: 'shrine' where both moons were full at the gate (the Shrine of Spirituality, plan to come). */
-export type Moved = 'moved' | 'stayed' | 'shrine';
+/**
+ * What came of a move: 'shrine' where both moons were full at the gate (the Shrine of Spirituality, plan to come);
+ * 'left' where a step took the party past a place's edge (C_2B19 and its fellows: C_2747 to follow).
+ */
+export type Moved = 'moved' | 'stayed' | 'shrine' | 'left';
 
 /** C_29EF: whether the ground here slows the party this time. */
 function slowed(w: MoveWorld, t: number): boolean {
@@ -114,6 +119,7 @@ function step(w: MoveWorld, d: Dir): Moved {
     return 'moved';
   }
   go(w, d);
+  if (w.inTown) return w.p.x > 0x1f || w.p.y > 0x1f ? 'left' : 'moved';
   // C_2941: the pirates' ships, sailing east past the Isle of the Abyss's way.
   if (d === 'E' && w.p.x === 0xdd && w.p.y === 0xe0) pirates(w.npcs);
   return moongate(w, t) ?? 'moved';
@@ -155,7 +161,7 @@ export function move(w: MoveWorld, d: Dir): Moved {
     moved = step(w, d);
   }
   // C_2C8A: the daemons on the Isle of Deeds' way south, but where the horn is sounding (the spells' plan).
-  if (d === 'S' && p.x >= 0xe5 && p.x < 0xea && p.y >= 0xd4 && p.y < 0xd9) daemons(w.npcs, p.y);
+  if (d === 'S' && !w.inTown && p.x >= 0xe5 && p.x < 0xea && p.y >= 0xd4 && p.y < 0xd9) daemons(w.npcs, p.y);
   return moved;
 }
 
