@@ -17,6 +17,7 @@
 import { choose, amount, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import { K, Pad } from '../../game/io.ts';
+import type { Rules } from '../../game/settings.ts';
 import { key } from '../../game/words.ts';
 import type { TalkRecord, Topic } from '../data/talk.ts';
 import type { Party } from '../state/party.ts';
@@ -31,6 +32,24 @@ export const VIRTUES = ['honest', 'compassionate', 'valiant', 'just', 'sacrifici
 const HUMILITY = 7;
 const COMPASSION = 1;
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
+
+/** The margins a refusal must clear to be a fight: the PC's (C_A4B4) and the Apple II's (TALK.s talk_prompt). */
+const PC_MARGIN = 0x40;
+const APPLE_MARGIN = 0x80;
+/** Those who keep the PC's margin under the eased rules, by location and record: Brigant always, Vorpal in Modern. */
+const BRIGANT = { location: 14, record: 9 };
+const VORPAL = { location: 8, record: 9 };
+
+/**
+ * How far under a townsman's turn-away chance the roll must fall for "On guard! Fool!" (the owner's choice,
+ * docs/fixing-1985.md): Classic the PC's 0x40; Story and Modern the Apple II's 0x80, but Buccaneer's Den's Brigant
+ * the PC's in both, and Yew's Vorpal the PC's in Modern. `record` is the place's TLK entry (0-15).
+ */
+export function angerMargin(rules: Rules, location: number, record: number): number {
+  const is = (who: { location: number; record: number }): boolean => location === who.location && record === who.record;
+  if (rules === 'classic' || is(BRIGANT) || (rules === 'modern' && is(VORPAL))) return PC_MARGIN;
+  return APPLE_MARGIN;
+}
 
 /** karma_inc (U4_UTIL.C): up by `n`, 99 at most; a virtue at 0 (an Eighth attained) stays 0. */
 export function karmaUp(p: Party, v: number, n: number): void {
@@ -277,7 +296,7 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
     // Every answer first a chance the townsman will have none of it: turned away, or angered.
     const roll = g.random(0, 255);
     if (roll < r.turnAway) {
-      if (r.turnAway - roll >= 0x40) {
+      if (r.turnAway - roll >= angerMargin(g.options.rules, g.s.location, g.monsters.talk[slot] - 1)) {
         await says(g, `${calledBy(r)} says: On guard! Fool!`);
         g.monsters.movement[slot] = 0xff;
       } else await says(g, `${r.pronoun} turns away!`);

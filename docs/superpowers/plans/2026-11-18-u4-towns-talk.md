@@ -180,7 +180,8 @@ Under `reference/u4-decompiled/SRC/`.
 - **Rulings** (the ledger's, in brief): Ultima V's starting words stay the default (a game's lexicon gives its own);
   `merchantSpeech.ts` stays Ultima V's until shops (plan 5); Open and Jimmy east and west only as the PC (no play
   difference); `moveTownsfolk` takes the map; the TLK's 1985 breaks reflowed; karma's unsigned wrap fixed; the
-  angered townsman's margin kept at the PC's 0x40 **for the owner** (the Apple II's 0x80); JOIN and GIVE written with
+  angered townsman's margin settled by the owner (Classic the PC's 0x40, Story and Modern the Apple II's 0x80, Brigant
+  the PC's in all, Vorpal in Modern too); JOIN and GIVE written with
   talk; the Abyss's answer read past the PC's broken bytes; help's fourth rule the Apple II's; his healing and
   levelling silent until Ultima IV's sound effects; Name, Look and Job always on his menu; levels capped at 8.
   Every fix-pass finding is in `docs/fixing-1985.md`.

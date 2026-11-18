@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { RULES, type Rules } from '../../src/game/settings.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { karmaDown, karmaUp, talkTo, VIRTUES } from '../../src/u4/game/talk.ts';
+import { angerMargin, karmaDown, karmaUp, talkTo, VIRTUES } from '../../src/u4/game/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -41,6 +42,11 @@ function drive(g: U4Game, p: FakePlatform, keys: number[]): string[][] {
 }
 
 const LEAVE = [K.Escape];
+/** Yew (location 8) and Vorpal's record there; Buccaneer's Den (14) and Brigant's (each the TLK's 9, in both copies). */
+const YEW = 8;
+const VORPAL = 9;
+const DEN = 14;
+const BRIGANT = 9;
 
 describe('talk (CMD_Talk, C_A4B4)', () => {
   it('lets the party back out with nothing said, never angering anyone; Take leave is a word said, and risks it', async () => {
@@ -144,6 +150,45 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     await talkTo(angry.g, 'E');
     expect(angry.p.log).toMatch(/Joe says: On guard! Fool!/);
     expect(angry.g.monsters.movement[angry.slot]).toBe(0xff);
+  });
+
+  it('fights at the PC’s margin in Classic, the Apple II’s in Story and Modern - but for Vorpal and Brigant', async () => {
+    expect(RULES.map((r) => angerMargin(r, 6, 6))).toEqual([0x80, 0x80, 0x40]); // story, modern, classic: Joe
+    expect(RULES.map((r) => angerMargin(r, YEW, VORPAL))).toEqual([0x80, 0x40, 0x40]); // the PC's but in Story
+    expect(RULES.map((r) => angerMargin(r, DEN, BRIGANT))).toEqual([0x40, 0x40, 0x40]); // the PC's in all
+    expect(angerMargin('modern', 6, VORPAL)).toBe(0x80); // Britain's record 9 is neither
+    // Joe as quick to anger as Vorpal (96): the roll (0) under it by 96 - a fight by the PC's margin alone.
+    const joe = async (rules: Rules): Promise<string> => {
+      const b = beside(7, () => 0);
+      b.g.options.rules = rules;
+      b.g.town!.talk[6]!.turnAway = 96;
+      drive(b.g, b.p, [Pad.A]);
+      await talkTo(b.g, 'E');
+      return b.p.log;
+    };
+    expect(await joe('classic')).toMatch(/On guard!/);
+    expect(await joe('modern')).toMatch(/He turns away!/);
+    expect(await joe('story')).toMatch(/He turns away!/);
+    // The two themselves, where they stand, the roll under their chance by 96 (Vorpal's 96, Brigant's 128).
+    const meet = async (place: number, record: number, name: string, roll: number, rules: Rules): Promise<string> => {
+      const p = new FakePlatform();
+      const g = new U4Game(data, p);
+      g.options.input = 'controller';
+      g.options.rules = rules;
+      g.s.size = 1;
+      [g.s.x, g.s.y] = data.exe.places[place - 1];
+      enter(g, () => {});
+      expect(g.town!.talk[record]!.name).toBe(name);
+      const slot = g.monsters.talk.indexOf(record + 1);
+      [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+      g.random = () => roll;
+      drive(g, p, [Pad.A]);
+      await talkTo(g, 'E');
+      return p.log;
+    };
+    expect(await meet(YEW, VORPAL, 'Vorpal', 0, 'modern')).toMatch(/On guard!/);
+    expect(await meet(YEW, VORPAL, 'Vorpal', 0, 'story')).toMatch(/turns away!/);
+    expect(await meet(DEN, BRIGANT, 'Brigant', 32, 'story')).toMatch(/On guard!/);
   });
 
   it('says Funny, no response! where no one with a conversation stands', async () => {
