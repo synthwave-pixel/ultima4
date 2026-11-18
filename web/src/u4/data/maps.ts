@@ -1,0 +1,66 @@
+/**
+ * maps.ts
+ *
+ * Britannia (WORLD.MAP) and the towns (.ULT), as AVATAR.EXE reads them.
+ *
+ * - WORLD.MAP is 256x256 tiles, a byte each, stored as 64 chunks of 32x32; the chunks go across and then down,
+ *   chunk (cx, cy) at (cy * 8 + cx) * 1024 (C_2399 and C_26B6 in U4_MAP.C page them in). xu4's notes have the chunks
+ *   going down first; the places' coordinates in AVATAR.EXE settle it.
+ * - A .ULT is a 32x32 map and then the town's people: the 256-byte table U4.H calls struct tNPC, the same layout as
+ *   MONSTERS.SAV, eight columns of 32: the tile drawn at rest, x, y, the tile drawn now, the previous x and y, how
+ *   each moves (0 stands, 1 wanders, 0x80 follows, 0xFF attacks) and its conversation in the town's .TLK (0 none).
+ */
+
+const WORLD = 256;
+const CHUNK = 32;
+
+/** WORLD.MAP as 65536 tiles, row by row. */
+export function readWorld(data: Uint8Array): Uint8Array {
+  if (data.length !== WORLD * WORLD) throw new Error(`WORLD.MAP: ${data.length} bytes, expected ${WORLD * WORLD}`);
+  const out = new Uint8Array(WORLD * WORLD);
+  for (let cy = 0; cy < 8; cy++)
+    for (let cx = 0; cx < 8; cx++) {
+      const chunk = (cy * 8 + cx) * CHUNK * CHUNK;
+      for (let y = 0; y < CHUNK; y++)
+        out.set(data.subarray(chunk + y * CHUNK, chunk + (y + 1) * CHUNK), (cy * CHUNK + y) * WORLD + cx * CHUNK);
+    }
+  return out;
+}
+
+/** The tile at (x, y) of a world read by readWorld. */
+export const worldTile = (world: Uint8Array, x: number, y: number): number => world[(y & 0xff) * WORLD + (x & 0xff)];
+
+/** A table of 32 people or things (struct tNPC). */
+export interface Npcs {
+  baseTile: Uint8Array;
+  x: Uint8Array;
+  y: Uint8Array;
+  tile: Uint8Array;
+  prevX: Uint8Array;
+  prevY: Uint8Array;
+  movement: Uint8Array;
+  talk: Uint8Array;
+}
+
+const COLUMNS = ['baseTile', 'x', 'y', 'tile', 'prevX', 'prevY', 'movement', 'talk'] as const;
+
+/** The table of 256 bytes at `offset`. */
+export function readNpcs(data: Uint8Array, offset = 0): Npcs {
+  if (data.length < offset + 256) throw new Error(`NPC table: ${data.length - offset} bytes, expected 256`);
+  const out = {} as Npcs;
+  COLUMNS.forEach((c, i) => (out[c] = data.slice(offset + i * 32, offset + (i + 1) * 32)));
+  return out;
+}
+
+/** The table as its 256 bytes. */
+export function writeNpcs(n: Npcs): Uint8Array {
+  const out = new Uint8Array(256);
+  COLUMNS.forEach((c, i) => out.set(n[c], i * 32));
+  return out;
+}
+
+/** A town's 32x32 map and its people. */
+export function readTown(data: Uint8Array): { map: Uint8Array; npcs: Npcs } {
+  if (data.length !== 1280) throw new Error(`ULT: ${data.length} bytes, expected 1280`);
+  return { map: data.slice(0, 1024), npcs: readNpcs(data, 0x400) };
+}
