@@ -298,3 +298,97 @@ has a Story and Modern difference: a spell refused for its place. Each holds a t
   spell's card shows the recipe either way (the owner's).
 - **Resurrect.** Good, with the hit points death left, in both: kept, as the healer's raising (plan 5a).
 - **Mix in a fight.** Neither version has it ("Not Here!"): kept.
+
+## Items (plan 5c)
+
+Search, Use, Peer and Hole up were ported from the PC's U4_SRCH.C, U4_USE.C, U4_PEER.C and U4_HOLE.C and checked
+against the Apple II's overlays (`britannia/SEAR.s`, `towne/SEAR.s`, `britannia/USE.s`, `towne/USE.s`,
+`britannia/HOLE.s`, `britannia/TMAP.s`, and `ULT4.s`'s commands, on u4remasteredA2's `documented` branch), the
+remaster's `fixed` list and the C64 remaster's. The balloon of plans 2-4 was checked with them. The rule is the spec's:
+the Apple's design where the two differ, a bug fixed. No row has a Story or Modern difference. Each holds a test in
+`web/tests/u4/` (itemText, search, use, peer, camp, balloon). Every line, the search table (D_2920), the runes' bits
+(D_2904), the use words (D_0434), Peer's tile classes (D_2F72) and the camp's ambushers (D_26B8) are read from the
+player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs: `data/exepack.ts`).
+
+- **The same in both (checked).** The 23 squares and what each holds (D_2920 is the Apple's `item_xpos`,
+  `item_ypos`, `item_location`, square for square); "You find..." and honor up 5 for each find; 400 experience to the
+  Avatar for the bell, horn, wheel, skull, book, candle and the mystic arms, 200 for a stone, 100 for a rune, 9999 at
+  most; the reagents 2-9 at a time, 99 at most; mandrake, nightshade, the skull and the black stone only when both
+  moons are new (the white stone under any moons); the mystic arms, eight of each, only for an Avatar of all eight
+  virtues; the telescope's knob A-P and the place's map; the bell rung, the book read and the candle lit at the Abyss's
+  mouth (0xE9, 0xE9) each after the one before; the horn's ten turns in Britannia, which keep the Isle of Deeds'
+  daemons away (C_27D9; the Apple's `spawn_daemon_guard`); the wheel aboard ship in Britannia at a hull of exactly
+  50, to 99; the skull held aloft taking Britannia's creatures (0-7) or a town's people, all but Lord British, and
+  every virtue down 5; Peer's 32x32 cells of 4x4 dots (the Apple's TMAP is the same map); Hole up in Britannia on
+  foot, "Not Here!" in a place; one camp in eight ambushed by D_26B8's eight creatures (the Apple's
+  `ambush_monsters`: orcs, skeletons, rogues, pythons, insects, slimes, trolls, wisps), the Good put to sleep, the
+  fight on CAMP.CON; once in a hundred moves the sleepers woken, each member alive healed, their magic full, the
+  poisoned left poisoned, the dead dead. The cooldown's tier is the PC's `moves & 0xF0` (the Apple's BCD tens digit),
+  kept as the humility question's (plan 3).
+- **The reagents' cooldown (both versions' bug, fixed).** "You find..." (C_8D4B; the Apple's `print_you_find` in
+  Britannia) set the reagents' cooldown for every find, so the bell or a stone found kept the mandrake back for the
+  rest of the moves' tier. Only a reagent sets it (the remaster's fix, 1.2.4). Every mode (search.test "keeps the
+  reagents' cooldown").
+- **A reagent over 99.** The PC says "Dropped some!"; the Apple caps it in silence. The PC's line is the player's own
+  text: kept.
+- **Search from the balloon aloft (design: the Apple II's).** The PC answers "Drift Only!" (CMD_Search); the Apple's
+  `cmd_search` has no such test and searches the square below. The Apple's (search.test).
+- **The telescope.** The PC shows the place's map with no mark (C_B9EF(0)); the Apple's TMAP flashes the party's own
+  square on the other town's map, where it means nothing. The PC's. The knob is a menu of its letters, A-P, as 1985
+  marks it (no names: the player learns which is which); B leaves it with no turn.
+- **Use (the port's, the owner's).** 1985's typed word ("Use which item:") is a list of what the party holds, a line
+  for each, by D_0434's words ("Stones" and "Keys" where more than one is held); B uses nothing and spends no turn,
+  in Britannia, a town or a fight. The skull's line says it costs karma ("Skull!", as Ultima V's port marks such
+  lines) everywhere but the Abyss's mouth. Use is offered on A's menu where anything is held, and on a fight's
+  Commands menu (and U), where it takes the member's turn.
+- **The stones outside a dungeon (PC bug, fixed).** C_0311 says "No place to Use them!" and then falls on into the
+  altar room's routine (C_01E1), which says "Hmm...No effect!" - or, where a stale fight left the member on the middle
+  square and D_943E set, asks for the four stones. The Apple's `use_stone` says the line alone; so does the port. Every
+  mode (use.test).
+- **The key.** The PC: "No place to Use them!"; the Apple: "Hmm...No effect!". The PC's line kept.
+- **The skull held aloft is kept (design: the Apple II's).** The PC clears the skull's bit after either use
+  (C_05CE's RST_MSK), so a skull held aloft is lost - to be searched for again at the new moons, never having been
+  cast. The Apple's `use_skull` keeps it. The Apple's (use.test).
+- **The skull in a fight (the PC's; a question for the owner).** The PC's C_05CE takes every foe of the fight but
+  Lord British, and the fight is won. The Apple loads its Britannia overlay in a fight too, whose skull clears the
+  map's creatures and never the fight's foes - its overlay knows no fight - so it only costs karma. Taken as an Apple
+  oversight: the PC's. The PC's fight case also cleared all 32 of the map's things, the party's ship, horse or balloon
+  among them (a bug); the port takes only Britannia's creatures (0-7), or a town's people, as out of a fight.
+- **The skull cast into the Abyss (Apple bug, the PC's).** The Apple's `use_skull_at_abyss` loads Y with `#$ea` (its
+  own comment: "BUG: should be $ea"), so its +10 is written past the virtues and the party gains nothing. The PC's +10
+  to each virtue (karma_inc: an Eighth stays 0), and the skull is gone for good (ST_CAST_SKULL; never found again).
+- **The horn's sign.** spell_sta 1 (C_0553), shown beside the food where a spell's letter is (the port's aura,
+  `aura.ts`); a spell cast puts its own in the horn's place, and the daemons may come again. (Plan 5b's record says the
+  PC counted an aura only in fights and dungeons; its C_1C53 counts spell_cnt each turn too, as the Apple's `end_turn`:
+  the port's count is both versions'.)
+- **Peer (both; the PC's colours).** C_B9EF's twelve patterns of dots, by D_2F72's class of each tile (0x80 and up as a
+  town's square), in EGA.DRV's colours for Gra_dot's 1-3 (its table at 0x1F3: green, blue, light grey); the party's
+  cell flashed a column at a time (Gra_dot_XOR) till a key; Britannia's window about the party (read afresh where the
+  balloon has drifted out of it), a town's map as it stands. "Peer at What?" with no gem; A's line grey. View is the
+  same map, no gem spent (plan 5b's stub gone).
+- **The night's healing (design: the Apple II's).** Both heal each member alive by 99 and a roll masked with 0x77. The
+  Apple adds it in BCD, so the roll is its two digits, each 0-7 (0-77); the PC read the same mask as binary (0-119).
+  The Apple's (camp.test). Magic full by class (move.ts manaCap: the PC's 99 then MP_recover; the Apple's
+  `restore_mp`).
+- **The ambush won leaves a chest (both, from a stale byte).** After the camp's fight both 1985 versions leave a chest
+  at the camp for a creature that carries one (C_8283; the Apple's `foes_vanquished`), judged on a ground byte the camp
+  never set (the PC's D_946C, the Apple's `pre_combat_tile`: the last fight's). The port judges the camp's own square
+  (always ground the party stood on). Unlike the inn (plan 5a), where the Apple left nothing.
+- **Hole up's words.** "Only on foot!" (the PC's w_OnlyOnFoot; the Apple's "MUST BE ON FOOT!"): the PC's, the
+  player's text. The balloon, landed or aloft, is not on foot (both). A camp spends a turn.
+- **The balloon (plans 2-4, checked).** Boarded landed, Klimb aloft, landed on grass alone ("Not Here!", the PC's
+  "Already Landed!"), X-it landed only; it drifts with the wind (the wind from the north carries it south: C_3C08 and
+  the Apple's `update_balloon`), a square at each of the clock's ticks - in 1985 on the clock (the PC's t_callback,
+  counting a move each; the Apple's every fourth idle, counting none), in the port once a turn (the spec's clock tied
+  to turns: plan 2), the PC's move counted; no creatures, spawning, whirlpools or twisters aloft (both), no trolls
+  aloft (plan 4), no Attack or Get aloft ("Drift Only!"), no Enter from it (the PC's; the C64 remaster's fix for its
+  entering a place from the air); leaving a place or dungeon onto Hythloth's square leaves a balloon at (0xE9, 0xF2)
+  (C_2747; the Apple's `@spawn_balloon`). Its height is PARTY.SAV's own (the Apple saved the occlusion, not the
+  balloon's height: the remaster's fix; nothing to do). New: A's Land is grey off grass.
+- **Attack from the balloon aloft (a question for the owner).** The Apple's `cmd_attack` has no balloon test, so its
+  balloon could attack a creature beside it aloft; the PC says "Drift Only!", and plan 4 kept the PC's. Left as it is.
+- **Stubs for the plans to come.** In a dungeon: Search's orbs, fountains and altars' stones (C_B9B2, U4_SRCH2.C) say
+  "Nothing Here!" for now; Peer's level map (C_C23B) draws nothing; Hole up camps on CAMP.DNG (its redraw is plan 7's);
+  the stones at a dungeon's altar and in its altar room (C_0311, C_01E1: plan 7). The Abyss (plan 9): the stones at its
+  last altar (C_0311 at 0x18) and what the bell, book and candle open (the Abyss's door: Enter says "Not open yet").
+  Shrines (plan 6): nothing of this plan's is used at one (their runes are asked for at the door).
