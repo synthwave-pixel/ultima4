@@ -98,25 +98,6 @@ describe('entering a place', () => {
   });
 });
 
-describe('a hostile townsman before combat exists', () => {
-  it('is named once as he attacks, and the turns go on', async () => {
-    const p = new FakePlatform();
-    const g = new U4Game(loadU4Data(u4Files()), p);
-    g.s.size = 1;
-    [g.s.x, g.s.y] = g.data.exe.places[5];
-    const { enter } = await import('../../src/u4/game/town.ts');
-    enter(g, () => {});
-    const n = g.monsters;
-    for (let i = 0; i < 32; i++) n.movement[i] = 0; // the rest stand
-    n.baseTile[3] = n.tile[3] = 0x50; // a guard, beside the party, hostile
-    [n.x[3], n.y[3], n.movement[3]] = [g.s.x + 1, g.s.y, 0xff];
-    p.keys.push(K.Space, K.Space, K.Space);
-    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect(p.log.match(/Attacked by\s+Guard!/g)?.length).toBe(1); // the message window's 16 columns wrap it
-    expect(g.s.moves).toBe(3);
-  });
-});
-
 describe('the view under a talk', () => {
   it('leaves the squares under a talk’s menu and box undrawn, as Ultima V’s view leaves them', () => {
     const p = new FakePlatform();

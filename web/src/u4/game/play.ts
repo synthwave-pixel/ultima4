@@ -39,9 +39,12 @@ import {
   type Dir,
   type MoveWorld,
 } from './move.ts';
-import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt, type TownState } from './town.ts';
+import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
 import { moveTownsfolk } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
+import { attackable, attackAt, takeFromMap, trollAt } from './attack.ts';
+import { startFight, type CombatView } from './combat.ts';
+import { foesTurn } from './foes.ts';
 import { talkTo } from './talk.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { creatureName } from '../data/avatarExe.ts';
@@ -53,6 +56,8 @@ const STATS = 1;
 const MESSAGES = 2;
 /** The view's tiles go on (the water flowing, the creatures' frames) every this many of the key wait's idles. */
 const ANIMATE_IDLES = 2;
+/** C_9209's troll. */
+const TROLL = 0xa4;
 
 export class U4Play implements MoveWorld {
   readonly moons: Moons;
@@ -64,8 +69,13 @@ export class U4Play implements MoveWorld {
   private view: Uint8Array = new Uint8Array(121);
   private near: Around = { here: 0, north: 0, south: 0, east: 0, west: 0 };
   private idles = 0;
-  /** The attackers named in each place, until combat comes to fight them (plan 4). */
-  private readonly told = new WeakMap<TownState, Set<number>>();
+  /** The fight's screen (combat.ts): the view, the log, the map going on, the panel. */
+  private readonly combatView: CombatView = {
+    draw: () => this.refresh(),
+    say: (t) => this.say(t),
+    idle: () => this.idle(),
+    panel: () => this.panel(),
+  };
 
   constructor(private readonly g: U4Game) {
     this.moons = new Moons(g.s);
@@ -258,10 +268,10 @@ export class U4Play implements MoveWorld {
   }
 
   /** What A offers here. */
-  private offers(): (Item & { act: () => void; talk?: Dir })[] {
+  private offers(): (Item & { act: () => void; talk?: Dir; attack?: Dir })[] {
     const s = this.p;
     const here = this.near.here;
-    const out: (Item & { act: () => void; talk?: Dir })[] = [];
+    const out: (Item & { act: () => void; talk?: Dir; attack?: Dir })[] = [];
     const onShip = s.transport >= SHIP_W && s.transport <= SHIP_S;
     const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
     if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
@@ -302,6 +312,11 @@ export class U4Play implements MoveWorld {
       }
     if (s.transport === BALLOON && !town)
       out.unshift({ label: s.flying ? 'Land balloon' : 'Klimb', act: () => (s.flying ? descend : klimb)(this.g, say) });
+    // Whoever stands beside the party, to fight (CMD_Attack): offered last, by the way to them.
+    if (!s.flying)
+      for (const d of ['N', 'E', 'S', 'W'] as const)
+        if (attackable(this.g, d) >= 0)
+          out.push({ label: `Attack (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -326,14 +341,20 @@ export class U4Play implements MoveWorld {
       const i = await choose(g, 'Commands', items, 0);
       this.refresh();
       if (i < 0) return false;
-      const talk = items[i].talk;
+      const { talk, attack } = items[i];
       if (talk) await talkTo(g, talk);
+      else if (attack) await this.attack(attack);
       else items[i].act();
       return true;
     }
     if (k === K.Space) {
       this.say('Pass');
       return true;
+    }
+    if (k === 0x41) {
+      const d = await this.askDir('Attack: ');
+      if (d) await this.attack(d);
+      return d !== null;
     }
     if (k === 0x45) {
       this.enter();
@@ -373,6 +394,20 @@ export class U4Play implements MoveWorld {
     return false;
   }
 
+  /** CMD_Attack `d`, and the fight with whoever is there. */
+  private async attack(d: Dir): Promise<void> {
+    const slot = attackAt(this.g, d, (t) => this.say(t));
+    if (slot !== null) await this.fightWith(slot);
+  }
+
+  /** C_7DFE: a fight with the one in `slot` (taken off the map), then the map again. */
+  private async fightWith(slot: number): Promise<void> {
+    const { tile, from } = takeFromMap(this.g, slot);
+    await startFight(this.g, this.combatView, tile, from, foesTurn);
+    this.refresh();
+    this.panel();
+  }
+
   /** Round and round, as U4_MAIN.C's main: never returns while the game goes on. */
   async run(): Promise<never> {
     const g = this.g;
@@ -405,16 +440,25 @@ export class U4Play implements MoveWorld {
           raised(g, (t) => this.say(t));
           continue;
         }
+        // C_9209: the trolls under a bridge.
+        if (trollAt(g)) {
+          this.say('\nBridge Trolls!');
+          const s = this.p;
+          await startFight(g, this.combatView, TROLL, { slot: -1, x: s.x, y: s.y, ground: 0x17 }, foesTurn);
+          this.refresh();
+          this.panel();
+          continue;
+        }
         const town = this.g.town;
         if (town) {
           // C_1C53: the place's people move after the party (C_5293), the doors shut (C_431D).
           const { attacker } = moveTownsfolk(town.map, this.npcs, this.p, (m) => this.rand(m));
-          if (attacker !== null && !this.told.get(town)?.has(attacker)) {
-            // C_7DFE's fight is combat's plan: until it comes, the one attacking is named, once, and stands.
-            this.say(`Attacked by ${creatureName(this.g.data.exe, this.npcs.baseTile[attacker])}!`);
-            this.told.set(town, (this.told.get(town) ?? new Set()).add(attacker));
-          }
           closeDoor(town);
+          if (attacker !== null) {
+            // C_5293's aggressive townsman beside the party: "Attacked by", and the fight (C_7DFE).
+            this.say(`Attacked by ${creatureName(this.g.data.exe, this.npcs.baseTile[attacker])}`);
+            await this.fightWith(attacker);
+          }
         }
       }
     }
