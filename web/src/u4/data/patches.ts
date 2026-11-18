@@ -4,8 +4,9 @@
  * Small fixes to the player's data files, applied as they are read: a few bytes each, each saying what it fixes.
  *
  * V101 is Origin's own v1.01 (GOG's copy has it, with FIXES.TXT listing it); Steam sells v1.00, so its players get
- * the same game only by these. Each patch changes a byte only where it holds the v1.00 value; a byte already at the
- * v1.01 value is left; any other value means a file neither version shipped, and is refused.
+ * the same game only by these. A file is patched only where every one of its patched bytes holds either the v1.00 or
+ * the v1.01 value; a file with any other value there is one neither version shipped (a mod's, installed with the
+ * player's say-so), and is left exactly as it is.
  */
 
 import type { GameFiles } from '../../data/files.ts';
@@ -34,19 +35,21 @@ export const V101: readonly Patch[] = [
   },
 ];
 
-/** Applies each patch whose byte holds its v1.00 value, to copies of the files; the names of the files changed. */
+/** Applies the patches to copies of the files they recognise; the names of the files changed. */
 export function applyPatches(files: GameFiles, patches: readonly Patch[] = V101): string[] {
-  const changed = new Map<string, Uint8Array>();
-  for (const p of patches) {
-    if (!files.has(p.file)) continue;
-    const data = changed.get(p.file) ?? files.get(p.file);
-    const b = data[p.offset];
-    if (b === p.to) continue;
-    if (b !== p.from) throw new Error(`${p.file} at ${p.offset}: neither v1.00 nor v1.01`);
-    const copy = changed.get(p.file) ?? data.slice();
-    copy[p.offset] = p.to;
-    changed.set(p.file, copy);
+  const byFile = new Map<string, Patch[]>();
+  for (const p of patches) byFile.set(p.file, [...(byFile.get(p.file) ?? []), p]);
+  const changed: string[] = [];
+  for (const [file, list] of byFile) {
+    if (!files.has(file)) continue;
+    const data = files.get(file);
+    // A file with a byte of neither version is not one these patches were made for.
+    if (!list.every((p) => data[p.offset] === p.from || data[p.offset] === p.to)) continue;
+    if (list.every((p) => data[p.offset] === p.to)) continue;
+    const copy = data.slice();
+    for (const p of list) copy[p.offset] = p.to;
+    files.set(file, copy);
+    changed.push(file);
   }
-  for (const [name, data] of changed) files.set(name, data);
-  return [...changed.keys()];
+  return changed;
 }

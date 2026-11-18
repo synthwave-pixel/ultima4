@@ -102,6 +102,8 @@ export interface GameSpec {
   required: readonly string[];
   exactSize: Record<string, number>;
   known: Record<string, string[]>;
+  /** Files read at fixed offsets: one that is none of the known copies is the wrong version, not merely changed. */
+  mustBeKnown?: readonly string[];
   keep(path: string, base: string): string | null;
 }
 
@@ -162,6 +164,7 @@ export function identify(candidates: Candidate[], spec: GameSpec = ULTIMA5): Ide
   const damaged: string[] = [];
   for (const [name, c] of best) {
     if (spec.exactSize[name] !== undefined && c.data.length !== spec.exactSize[name]) wrong.push(name);
+    else if (spec.mustBeKnown?.includes(name) && !spec.known[name]?.includes(fingerprint(c.data))) wrong.push(name);
     else files.set(name, c.data);
     if (c.damaged) damaged.push(name);
   }

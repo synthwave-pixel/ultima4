@@ -49,6 +49,20 @@ describe('installing Ultima IV', () => {
     );
     expect(id.wrong).toEqual(['AVATAR.EXE']);
   });
+  it('calls an AVATAR.EXE of the right size but unknown the wrong version, as its tables would be read wrong', () => {
+    const id = identify(
+      loose('ultima4', u4Files(), (n, d) => {
+        if (n !== 'AVATAR.EXE') return d;
+        const c = d.slice();
+        c[0x1101e] ^= 1;
+        return c;
+      }),
+      ULTIMA4,
+    );
+    expect(id.wrong).toEqual(['AVATAR.EXE']);
+    expect(id.changed).toEqual([]);
+    expect(complete(id)).toBe(false);
+  });
   it("needs the 140 data files GOG's and Steam's copies share", () => {
     expect(ULTIMA4.required.length).toBe(140);
     expect(ULTIMA4.required).toContain('AVATAR.EXE');

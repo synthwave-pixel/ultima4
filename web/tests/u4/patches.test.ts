@@ -22,13 +22,17 @@ describe("v1.01's fixes", () => {
     expect(applyPatches(gog)).toEqual([]);
     for (const name of SIX) expect(gog.get(name)).toEqual(u4Files().get(name));
   });
-  it('refuse a byte that is neither version', () => {
+  it('leave a file that is neither version as it is, and patch the rest', () => {
     const odd = copy(steamFiles());
-    const p = V101.find((x) => x.file === 'COVE.TLK')!;
-    const tlk = odd.get('COVE.TLK').slice();
-    tlk[p.offset] = 0xee;
-    odd.set('COVE.TLK', tlk);
-    expect(() => applyPatches(odd)).toThrow(/neither v1.00 nor v1.01/);
+    const p = V101.find((x) => x.file === 'YEW.TLK')!;
+    const tlk = odd.get('YEW.TLK').slice();
+    tlk[p.offset] = 0xee; // a mod's own keyword there
+    odd.set('YEW.TLK', tlk);
+    const patched = applyPatches(odd);
+    expect(patched).not.toContain('YEW.TLK');
+    expect(patched.length).toBe(5);
+    expect(odd.get('YEW.TLK')).toEqual(tlk);
+    expect(odd.get('COVE.TLK')).toEqual(u4Files().get('COVE.TLK'));
   });
   it('say what each fixes', () => {
     expect(V101.length).toBe(7);

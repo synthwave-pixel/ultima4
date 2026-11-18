@@ -164,6 +164,7 @@ export const ULTIMA4: GameSpec = {
   required: REQUIRED_U4,
   // The tables are read at fixed offsets (data/avatarExe.ts), so only the known AVATAR.EXE will do.
   exactSize: { 'AVATAR.EXE': 98208 },
+  mustBeKnown: ['AVATAR.EXE'],
   known: KNOWN_U4,
   keep: (path, base) => (UPGRADE_FILE.test(path) ? `UPGRADE/${base}` : null),
 };
