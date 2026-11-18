@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Ultima IV: the world</title>
+    <!--
+      Development only (the dev server's /gamedata-u4/): Ultima IV's world drawn by the engine's own screen, in the
+      PC EGA look, while the game still starts Ultima V. ?x=&y= the view's centre (Castle Britannia's square by
+      default); ?ux=standard for the Enhanced interface. The arrows move the view.
+    -->
+    <style>
+      body {
+        margin: 0;
+        background: #000;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="screen"></canvas>
+    <script type="module" src="/src/dev/u4world.ts"></script>
+  </body>
+</html>

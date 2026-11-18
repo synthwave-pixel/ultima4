@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { devU4Data } from './tools/dev/u4data.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import basicSsl from '@vitejs/plugin-basic-ssl';
@@ -106,6 +107,7 @@ export default defineConfig(({ mode }) => ({
   base: process.env.VITE_BASE ?? '/',
   plugins: [
     devGameData(),
+    devU4Data(),
     debugIndex(),
     // `npm run dev:https`: the dev server over HTTPS, on a certificate of its own making (the browser warns once), so
     // another device on the network has what only a secure page may use - the clipboard (Copy to clipboard).
