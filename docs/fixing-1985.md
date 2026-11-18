@@ -54,3 +54,64 @@ players have known it is brought to the owner first, and becomes a Thine Adventu
   and the rule `moves < 1000` holds once. Kept as the PC.
 - **Moonglow's island.** The Apple II's Lord British puts Moonglow on the wrong island (the remaster's `fixed` list);
   the PC's text, which the port reads, has it on Verity Isle. Nothing to do.
+
+## Combat (plan 4)
+
+The owner's rules for combat (2026-11-18): Classic is the Apple II's design with the PC's bugs fixed, but for two
+choices of the owner's (the angered townsman's margin, above, and experience). Every row is every mode unless it names
+one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each holds a test in `web/tests/u4/`.
+
+- **The hit (design: the Apple II's).** The PC never misses from 40 dexterity and hits 129 + dex in 256 below it
+  (TryDamage, U4_COMBA.C:290); the Apple hits under 128 + 2 dex (A2:7484-7495). The Apple's, in every mode
+  (blows.ts memberHits; blows.test).
+- **Experience (the owner's).** Both versions give a kill's worth to the killer. Classic keeps that; Story and Modern
+  share it among the living as Ultima V's eased rules do (blows.ts giveXp).
+- **How many foes (PC bug, fixed: the Apple II's).** The PC reads a creature's group size (D_242A) only on a roll of 0,
+  so any creature comes 2-8 strong; the Apple reads it always, `(rand % max + max) / 2` (A2:6063-6075). Every mode
+  (battle.ts foeCount; battle.test).
+- **A pack's leader (design: the Apple II's).** One roll: 1 in 32 the leader's leader, 3 in 32 the leader (A2:6096-6105);
+  the PC rolled 1 in 32 and then 1 in 8 apart.
+- **Food in a fight, and rounds as moves (design: the Apple II's).** The PC eats a ration's hundredth a member each
+  round and counts each round a move (U4_COMBA.C:172, U4_AI.C:556-561); the Apple does neither (A2:4246-4250,
+  6704-6716). The Apple's: a fight neither starves the party nor brings the moves' tiers of creatures nearer.
+- **Karma for attacking the innocent (design: the Apple II's).** Compassion 5, justice 3, honor 3 (A2:1020-1030); the
+  PC took 5 of each (CMD_Attack). For a townsman, or a creature not evil.
+- **The wisp (design: the Apple II's).** Its leap ends its turn (A2:6334-6349); the PC's wisp leapt and acted.
+- **Chests (design: the Apple II's traps; the owner's gold).** The PC's trap code can reach acid and poison alone
+  (C_7150's mask leaves bit 0 clear); the Apple springs any of the four, acid 9 in 16, sleep and poison 3, the bomb 1
+  (A2:2609-2711). Gold: Classic 0-99 (the Apple's), Story and Modern 10-96 (the PC's).
+- **Burns and blows on the whole party (design: the Apple II's).** Fire or lava 0-29 (the PC's 16-47); a broadside,
+  a twister, a whirlpool, a chest's bomb: aboard ship the hull 10 and each member half the time 0-24 (the PC's 10-24,
+  and the crew spared aboard ship) (A2:8983-9042). The crew's share aboard ship is the Apple's routine taken whole.
+- **Britannia's creatures' steps (the owner's: between the two).** Turned back to where they came from one time in
+  two (the PC 1 in 4, the Apple 3 in 4); three tries to step, chasing or wandering (the PC 4 and 3, the Apple 2).
+- **The battlefield by ground.** A dungeon's entrance (0x09) fights on DUNGEON.CON (the PC's: the game's file for
+  it; the Apple has no case and fights on grass); tiled floor (0x16) on the Apple's stone ('D', which is
+  DUNGEON.CON; the PC fought on grass).
+- **The cannon (design: the PC's).** Passes through a whirlpool and the balloon; the Apple's struck any object.
+- **Kept as the PC where the Apple II errs.** The Balron's field (the Apple's red missile is a bug its remaster
+  fixes, A2fix:8336-8381); a creature's blow turned by the member's armour (the Apple reads the wrong field, A2:7035,
+  unfixed by the remaster); fleeing at full health judged on the whole hit points (the Apple compares the hundreds,
+  A2:7313-7317).
+- **Poison and hunger on the march (the owner's).** Classic's kill as 1985's; Story's and Modern's poison stops at 1
+  hit point, Modern's hunger at half a member's hit points, Story's never hurts (Ultima V's eased rules).
+- **A foe's hit points signed (PC bug, fixed).** `char _HP` (U4_COMBA.C:182): a foe left above 127 read as dead, and
+  one struck more than 128 past 0 as standing. Unsigned, as the Apple's borrow.
+- **A creature's blow read as BCD (PC bug, fixed).** C_96B9 rolls 0 to power/4 less one and then reads it as BCD,
+  `(x >> 4) * 10 + x % 10`: 39 at most, and some values never. The roll, as the Apple's.
+- **A sleep field takes the strong (PC bug, fixed).** C_9F7B sleeps a creature when its hit points are a roll or more;
+  the Apple, when the roll is (A2:6606-6612), as xu4. The Apple's: the weak sleep.
+- **A rogue's theft wraps (PC bug, fixed).** C_9BA6 took the gold as unsigned and wrapped to about 65,000 when there
+  was less than it took; none left instead.
+- **A chest in a creature's slot (PC bug, fixed).** C_8228's precedence (`si >= cond ? 8 : 0`) let a chest left
+  outdoors take one of the eight creatures' slots; slots 8-31 only.
+- **Townsfolk's strength (PC bug, fixed).** C_7C25 added a townsman's tile unhalved, past the power table into the
+  next (the remaster's "enemy strength for non-monsters"); halved.
+- **Oil at range 0 (PC bug, avoided).** C_60F1's loop never ran and left its result unset; the range dial is 1-9.
+- **The dungeon's file left open at death (PC bug, nothing to do).** C_0EB1 zeroes the TLK's handle where it means
+  the dungeon's; the port holds no files.
+- **The remaster's fixes for combat.** Bridge trolls never come at a balloon; a chest is never attacked, nor talked
+  to (C_7DFE clears the slot's talk with it); townsfolk's strength (above). Its stack overflows are the Apple's own.
+  The skull in a fight is magic's plan.
+- **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
+  takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.

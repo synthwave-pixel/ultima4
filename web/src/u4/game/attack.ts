@@ -17,8 +17,8 @@ import { karmaDown } from './talk.ts';
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
 const GUARD = 0x50;
 const LORD_BRITISH = 0x5e;
-/** What no attack reaches: the whirlpool, the shallows' figure, the twister. */
-const UNTOUCHABLE = new Set([0x8c, 0x02, 0x8e]);
+/** What no attack reaches: the whirlpool, the shallows' figure, the twister - and a chest (the remaster's fix: the PC fought one). */
+const UNTOUCHABLE = new Set([0x8c, 0x02, 0x8e, 0x3c]);
 const BRIDGE = 0x17;
 const COMPASSION = 1;
 const JUSTICE = 3;

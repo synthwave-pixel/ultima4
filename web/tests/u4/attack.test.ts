@@ -132,6 +132,20 @@ describe('attacking (CMD_Attack)', () => {
     expect(n.baseTile[3]).toBe(0);
   });
 
+  it('never attacks a chest, nor talks to one a fight left (the remaster’s fixes)', async () => {
+    const { g, slot } = inBritain(14);
+    const n = g.monsters;
+    // A fight won here: the townsman's place a chest, its talk gone.
+    [n.baseTile[slot], n.tile[slot], n.talk[slot]] = [0x3c, 0x3c, 0];
+    const said: string[] = [];
+    expect(attackAt(g, 'E', (t) => said.push(t))).toBeNull();
+    expect(said).toContain('Nothing to Attack!');
+    const { talkTo } = await import('../../src/u4/game/talk.ts');
+    const p = g.p as FakePlatform;
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/Funny, no response!/);
+  });
+
   it('meets a troll on a bridge, but not from the balloon', () => {
     const { g } = outdoors();
     let bridge = -1;
