@@ -11,6 +11,8 @@
  */
 
 import { fingerprint } from '../../install/gameFiles.ts';
+import { unpackExe } from './exepack.ts';
+import { readItems, type ItemTables } from './itemText.ts';
 import { readMagic, type MagicTables } from './magicText.ts';
 import { readShops, type ShopTables } from './shopText.ts';
 
@@ -46,6 +48,8 @@ export interface AvatarTables {
   shops: ShopTables;
   /** Magic's words and recipes (magicText.ts). */
   magic: MagicTables;
+  /** The items' words and tables: Search, Use, Peer, Hole up (itemText.ts, from the unpacked image). */
+  items: ItemTables;
   /** C_0EB1: what is said as the party dies, from "All is Dark..." to "I feel motion..." (the Avatar's name after the sixth). */
   deathSays: string[];
   /** C_0EB1: Lord British's words to the party raised. */
@@ -174,6 +178,7 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     armourClasses: bytes(exe, 0x115f7, 8),
     shops: readShops(exe),
     magic: readMagic(exe),
+    items: readItems(unpackExe(exe)),
     deathSays: strings(exe, 0xf7b6, 7),
     raisedSays: strings(exe, 0xf841, 1)[0],
     pirateFleet: Array.from({ length: 8 }, (_, i) => ({ x: exe[0xfba9 + i], y: exe[0xfbb1 + i], facing: exe[0xfbb9 + i] })),
