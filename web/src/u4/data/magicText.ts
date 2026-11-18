@@ -94,7 +94,11 @@ function strings(exe: Uint8Array, at: number, count: number): string[] {
 }
 
 /** A line as said: its newlines and the cursor's bytes gone, and the space after a prompt's colon. */
-const clean = (s: string): string => s.replace(/[\x08\x12\n]/g, '').trim();
+const clean = (s: string): string =>
+  [...s]
+    .filter((c) => c >= ' ')
+    .join('')
+    .trim();
 
 export function readMagic(exe: Uint8Array): MagicTables {
   const lines = {} as Record<MagicLine, string>;

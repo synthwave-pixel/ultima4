@@ -37,6 +37,9 @@ export class U4Game extends GameCore {
   talkingTo = -1;
   /** The spell at work (aura.ts: spell_sta, spell_cnt), not saved. */
   aura: Aura = noAura();
+  /** The spell last mixed (mix.ts), and each member's last cast (magic.ts): where the spell list's bar starts. */
+  lastMix = -1;
+  lastSpell = new Map<number, number>();
 
   constructor(
     readonly data: U4Data,

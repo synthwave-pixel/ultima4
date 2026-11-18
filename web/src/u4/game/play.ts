@@ -51,6 +51,8 @@ import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { auraSign, auraTurn } from './aura.ts';
+import { mixCommand } from './mix.ts';
+import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
@@ -81,6 +83,17 @@ export class U4Play implements MoveWorld {
     say: (t) => this.say(t),
     idle: () => this.idle(),
     panel: () => this.panel(),
+  };
+
+  /** Magic's part of the screen (spellCard.ts): the log, the panel, the view, Britannia's window and wind. */
+  private readonly magicView: MagicView = {
+    say: (t) => this.say(t),
+    panel: (weigh) => this.panel(weigh),
+    draw: () => this.refresh(),
+    idle: () => this.idle(),
+    window: () => this.win,
+    setWind: (w) => (this.wind = w),
+    leapt: () => (this.win = windowAt(this.p.x, this.p.y)),
   };
 
   /** A shop's part of the screen (shops.ts): the panel, a ware weighed on it, and the inn's fight. */
@@ -285,10 +298,10 @@ export class U4Play implements MoveWorld {
   }
 
   /** What A offers here. */
-  private offers(): (Item & { act: () => void; talk?: Dir; attack?: Dir; chest?: boolean })[] {
+  private offers(): (Item & { act: () => void; talk?: Dir; attack?: Dir; chest?: boolean; magic?: 'cast' | 'mix' })[] {
     const s = this.p;
     const here = this.near.here;
-    const out: (Item & { act: () => void; talk?: Dir; attack?: Dir; chest?: boolean })[] = [];
+    const out: (Item & { act: () => void; talk?: Dir; attack?: Dir; chest?: boolean; magic?: 'cast' | 'mix' })[] = [];
     const onShip = s.transport >= SHIP_W && s.transport <= SHIP_S;
     const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
     if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
@@ -354,6 +367,8 @@ export class U4Play implements MoveWorld {
           const word = costsKarma(this.g, attackable(this.g, d)) ? 'Attack!' : 'Attack';
           out.push({ label: `${word} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d });
         }
+    // Magic (CMD_Mix): anywhere out of a fight.
+    out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -379,7 +394,8 @@ export class U4Play implements MoveWorld {
       const i = await choose(g, 'Commands', items, 0);
       this.refresh();
       if (i < 0) return false;
-      const { talk, attack, chest } = items[i];
+      const { talk, attack, chest, magic } = items[i];
+      if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
       if (talk) await talkTo(g, talk, this.shopView);
       else if (attack) await this.attack(attack);
       else if (chest) return this.getChest();
@@ -391,6 +407,7 @@ export class U4Play implements MoveWorld {
       return true;
     }
     if (k === 0x47) return this.getChest();
+    if (k === 0x4d) return (await mixCommand(g, this.magicView), true);
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));
