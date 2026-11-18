@@ -111,7 +111,7 @@ export function fieldFor(transport: number, under: number, foe: number, foeGroun
 /** The tile under the party (tile_cur): Britannia's, or the place's. */
 export function underParty(g: U4Game): number {
   const s = g.s;
-  return g.town ? g.town.map[s.y * 32 + s.x] : worldTile(g.data.world, s.x, s.y);
+  return g.town ? g.town.map[s.y * 32 + s.x] : worldTile(g.world, s.x, s.y);
 }
 
 /** C_0ACF: a member's figure on the field - their class's, or the sleeper's. */

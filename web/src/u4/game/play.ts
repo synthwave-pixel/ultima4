@@ -46,7 +46,7 @@ import { attackable, attackAt, costsKarma, takeFromMap, trollAt } from './attack
 import { startFight, type CombatView, type Ending } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import { chestUnder, openChest } from './chest.ts';
-import { afterStep, creaturesTurn, fire, follow, hazards, spawn, windowAt, type Window } from './wanderers.ts';
+import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
@@ -94,7 +94,10 @@ export class U4Play implements MoveWorld {
     idle: () => this.idle(),
     window: () => this.win,
     setWind: (w) => (this.wind = w),
-    leapt: () => (this.win = windowAt(this.p.x, this.p.y)),
+    leapt: () => {
+      this.win = windowAt(this.p.x, this.p.y);
+      this.g.restoreWorld(); // C_26B6: the window read whole
+    },
   };
 
   /** A shop's part of the screen (shops.ts): the panel, a ware weighed on it, and the inn's fight. */
@@ -174,7 +177,7 @@ export class U4Play implements MoveWorld {
     }
     const s = this.p;
     const town = this.g.town;
-    const map = town ? townWindow(town.map, s.x, s.y) : worldWindow(this.g.data.world, s.x, s.y);
+    const map = town ? townWindow(town.map, s.x, s.y) : worldWindow(this.g.world, s.x, s.y);
     const m = this.moons;
     layThings(map, this.npcs, s.x, s.y, town ? null : { x: m.gateX, y: m.gateY, tile: m.gateTile });
     this.near = around(map);
@@ -272,6 +275,7 @@ export class U4Play implements MoveWorld {
 
   /** CMD_Enter: into the place whose square this is - saved outside it first, as Ultima V saves before going in. */
   private enter(): void {
+    this.g.restoreWorld(); // the place's map in the window's place
     autosave(this.g);
     enter(this.g, (t) => this.say(t));
   }
@@ -565,7 +569,10 @@ export class U4Play implements MoveWorld {
         } else if (!this.p.flying) {
           // C_1C53 in Britannia: the whirlpools and twisters (C_7918), the creatures' turns (C_5712), new ones (C_5851).
           const say = (t: string): void => this.say(t);
+          const was = this.win;
           this.win = follow(this.win, this.p.x, this.p.y);
+          // The window scrolled or read afresh: what a spell changed outside it is the map's again (Dispel).
+          if (this.win.x !== was.x || this.win.y !== was.y) g.restoreWorld((x, y) => inWindow(this.win, x, y));
           // Sunk and raised (C_0EB1 does not return), or killed where it stands: no more of Britannia's turn.
           const gone = (): boolean => {
             if (g.s.location !== 0) return true;

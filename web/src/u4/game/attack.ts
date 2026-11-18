@@ -74,7 +74,7 @@ export function attackAt(g: U4Game, d: Dir, say: (text: string) => void): number
 export function takeFromMap(g: U4Game, slot: number): { tile: number; from: FoeFrom } {
   const n = g.monsters;
   const [x, y] = [n.x[slot], n.y[slot]];
-  const ground = g.town ? g.town.map[y * 32 + x] : worldTile(g.data.world, x, y);
+  const ground = g.town ? g.town.map[y * 32 + x] : worldTile(g.world, x, y);
   const tile = n.baseTile[slot];
   [n.tile[slot], n.baseTile[slot], n.movement[slot], n.talk[slot]] = [0, 0, 0, 0];
   return { tile, from: { slot, x, y, ground } };
@@ -92,5 +92,5 @@ export function costsKarma(g: U4Game, slot: number): boolean {
 export function trollAt(g: U4Game): boolean {
   const s = g.s;
   if (g.town || s.location !== 0 || s.flying) return false;
-  return worldTile(g.data.world, s.x, s.y) === BRIDGE && (g.random(0, 255) & 7) === 0;
+  return worldTile(g.world, s.x, s.y) === BRIDGE && (g.random(0, 255) & 7) === 0;
 }

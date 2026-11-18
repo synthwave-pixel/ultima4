@@ -70,7 +70,7 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
     return false;
   }
   const name = g.data.exe.placeNames[loc - 1];
-  const tile = worldTile(g.data.world, s.x, s.y);
+  const tile = worldTile(g.world, s.x, s.y);
   const kind =
     tile === 0x0a ? 'towne' : tile === 0x0c ? 'village' : tile === 0x1d ? 'ruin' : tile === 0x0b || tile === 0x0e ? 'castle' : null;
   if (kind === null || loc > 16) {
@@ -129,7 +129,7 @@ const STEP: Record<Dir, number | null> = { W: -1, E: 1, N: null, S: null };
 /** The square the party stands on: the place's, or Britannia's (C_39BA's tile_cur, people aside). */
 function under(g: U4Game): number {
   const s = g.s;
-  return g.town ? g.town.map[s.y * 32 + s.x] : worldTile(g.data.world, s.x, s.y);
+  return g.town ? g.town.map[s.y * 32 + s.x] : worldTile(g.world, s.x, s.y);
 }
 
 /** C_431D, at each turn's end: the door held open shuts when its turns are up, whoever stands in it. */

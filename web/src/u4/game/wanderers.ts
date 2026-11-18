@@ -65,7 +65,7 @@ export function follow(w: Window, x: number, y: number): Window {
 }
 
 /** C_56D3: whether (x, y) lies in the window. */
-function inWindow(w: Window, x: number, y: number): boolean {
+export function inWindow(w: Window, x: number, y: number): boolean {
   return byte(x - w.x * 16) < 32 && byte(y - w.y * 16) < 32;
 }
 
@@ -89,7 +89,7 @@ const clear = (g: U4Game, i: number): void => {
 export function worldStep(g: U4Game, slot: number, x: number, y: number): boolean {
   const n = g.monsters;
   const what = n.baseTile[slot];
-  const t = worldTile(g.data.world, x, y);
+  const t = worldTile(g.world, x, y);
   if (slowGround(t, (m) => rnd(g) & m)) return false;
   if (what !== WHIRLPOOL && what !== TWISTER) {
     for (let i = 31; i >= 0; i--) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y && n.baseTile[i] !== CHEST) return false;
@@ -303,7 +303,7 @@ export function spawn(g: U4Game, w: Window): void {
     const [wx, wy] = [rnd(g) & 31, rnd(g) & 31];
     if (Math.abs(wx - px) < 6 || Math.abs(wy - py) < 6) continue;
     const [x, y] = [byte(wx + w.x * 16), byte(wy + w.y * 16)];
-    const t = worldTile(g.data.world, x, y);
+    const t = worldTile(g.world, x, y);
     let tile = 0;
     if (t < 0x02) {
       if ((rnd(g) & 7) === 0) {

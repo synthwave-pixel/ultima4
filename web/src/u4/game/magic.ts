@@ -23,7 +23,9 @@ import type { MagicLine } from '../data/magicText.ts';
 import { auraIs, setAura, type AuraKind } from './aura.ts';
 import { openChest } from './chest.ts';
 import type { U4Game } from './game.ts';
-import { manaCap, type Dir } from './move.ts';
+import { manaCap, walkable, type Dir } from './move.ts';
+import { windowAt } from './wanderers.ts';
+import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
 
 /** A spell's question answered: a member, a way, a phase, a field - or null, backed out of (B). */
@@ -134,15 +136,95 @@ function viewStub(view: MagicView): boolean {
   return true;
 }
 
+const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
+const byte = (n: number): number => n & 0xff;
+/** The fields: poison, lightning, fire, sleep (TIL_44-47). */
+const isField = (t: number): boolean => t >= 0x44 && t <= 0x47;
+/** WindDir by the way asked (DIR_W, DIR_N, DIR_E, DIR_S). */
+const WIND: Record<Dir, number> = { W: 0, N: 1, E: 2, S: 3 };
+
+/**
+ * SPL_Blink: from the party's square to the window's edge (the 32x32 the game holds about it, D_959C) the way asked,
+ * then back to the first square the party may stand on (C_2999); "Failed!" where there is none but its own, or near
+ * the Abyss (both coordinates 0xC0 or more).
+ */
+function blink(g: U4Game, view: MagicView, d: Dir): boolean {
+  const s = g.s;
+  if ((s.x & s.y) >= 0xc0) return false;
+  const w = view.window?.() ?? windowAt(s.x, s.y);
+  const [ox, oy] = [byte(s.x - w.x * 16), byte(s.y - w.y * 16)];
+  const [dx, dy] = STEP[d];
+  let [x, y] = [ox, oy];
+  while (x < 32 && y < 32) [x, y] = [byte(x + dx), byte(y + dy)];
+  do [x, y] = [byte(x - dx), byte(y - dy)];
+  while ((x !== ox || y !== oy) && !walkable(worldTile(g.world, w.x * 16 + x, w.y * 16 + y)));
+  if (x === ox && y === oy) return false;
+  [s.x, s.y] = [byte(s.x + x - ox), byte(s.y + y - oy)];
+  view.leapt?.();
+  return true;
+}
+
+/** "To Phase:": the moongate of a phase, 1-8 (the 0 1985 took for none is B). */
+async function askPhase(g: U4Game, view: MagicView): Promise<number | null> {
+  const items: Item[] = g.data.exe.moongates.map((_, i) => ({ label: `Phase ${i + 1}`, key: 0x31 + i }));
+  const at = await choose(g, g.data.exe.magic.lines.toPhase.replace(/:$/, ''), items, 0);
+  view.draw();
+  return at < 0 ? null : at;
+}
+
+/**
+ * SPL_Dispel out of a fight: a field beside the party, the way asked, made the ground the party stands on - in a
+ * town on its map, in Britannia on the window's (put back as the window moves on: U4Game.restoreWorld). In a
+ * dungeon, plan 7's.
+ */
+function dispel(g: U4Game, view: MagicView, caster: number, d: Dir): boolean {
+  const s = g.s;
+  if (inDungeon(g)) return dungeonSpell();
+  if (inFight(g)) return dispelInFight(g, caster, d);
+  const [x, y] = [s.x + STEP[d][0], s.y + STEP[d][1]];
+  const town = g.town;
+  if (town) {
+    if (x < 0 || y < 0 || x > 31 || y > 31 || !isField(town.map[y * 32 + x])) return false;
+    town.map[y * 32 + x] = town.map[s.y * 32 + s.x];
+  } else {
+    const i = byte(y) * 256 + byte(x);
+    if (!isField(g.world[i])) return false;
+    g.world[i] = worldTile(g.world, s.x, s.y);
+    g.worldEdits.add(i);
+  }
+  view.draw();
+  return true;
+}
+
+/** Dispel in a fight (task 6 of plan 5b). */
+function dispelInFight(_g: U4Game, _caster: number, _d: Dir): boolean {
+  return false;
+}
+
 /** D_216E: the handlers, A to Z. */
 const HANDLERS: Handler[] = [
   /* A Awaken */ mend('S'),
-  /* B Blink */ { refuse: (g) => (aboardShip(g) ? 'failed' : outdoorsOnly(g)), run: () => false },
+  /* B Blink */ {
+    refuse: (g) => (aboardShip(g) ? 'failed' : outdoorsOnly(g)),
+    ask: (g, view) => askWay(g, view, 'Blink'),
+    run: (g, view, _caster, d) => blink(g, view, d as Dir),
+  },
   /* C Cure */ mend('P'),
-  /* D Dispel */ { run: () => false },
+  /* D Dispel */ {
+    ask: (g, view) => (inDungeon(g) ? Promise.resolve<Dir>('N') : askWay(g, view, 'Dispel')),
+    run: (g, view, caster, d) => dispel(g, view, caster, d as Dir),
+  },
   /* E Energy */ { refuse: (g) => (inFight(g) || inDungeon(g) ? null : 'failed'), run: () => false },
   /* F Fireball */ { refuse: combatOnly, run: () => false },
-  /* G Gate */ { refuse: (g) => (aboardShip(g) ? 'failed' : outdoorsOnly(g)), run: () => false },
+  /* G Gate */ {
+    refuse: (g) => (aboardShip(g) ? 'failed' : outdoorsOnly(g)),
+    ask: askPhase,
+    run: (g, view, _caster, phase) => {
+      [g.s.x, g.s.y] = g.data.exe.moongates[phase as number];
+      view.leapt?.();
+      return true;
+    },
+  },
   /* H Heal */ {
     ask: (g, view) => askWho(g, view, (i) => alive(g, i) && g.s.members[i].hp < g.s.members[i].maxHp),
     run: (g, _view, _caster, who) => {
@@ -171,7 +253,14 @@ const HANDLERS: Handler[] = [
   /* T Tremor */ { refuse: combatOnly, run: () => false },
   /* U Undead */ { refuse: combatOnly, run: () => false },
   /* V View */ { refuse: (g) => (inFight(g) ? 'failed' : null), run: (_g, view) => viewStub(view) },
-  /* W Winds */ { refuse: outdoorsOnly, run: () => false },
+  /* W Winds */ {
+    refuse: outdoorsOnly,
+    ask: (g, view) => askWay(g, view, g.data.exe.magic.lines.fromDir.replace(/:$/, '')),
+    run: (_g, view, _caster, d) => {
+      view.setWind?.(WIND[d as Dir]);
+      return true;
+    },
+  },
   /* X X-it */ { refuse: dungeonOnly, run: dungeonSpell },
   /* Y Y-up */ { refuse: dungeonOnly, run: dungeonSpell },
   /* Z Z-down */ { refuse: dungeonOnly, run: dungeonSpell },

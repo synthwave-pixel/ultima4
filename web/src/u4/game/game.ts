@@ -40,6 +40,9 @@ export class U4Game extends GameCore {
   /** The spell last mixed (mix.ts), and each member's last cast (magic.ts): where the spell list's bar starts. */
   lastMix = -1;
   lastSpell = new Map<number, number>();
+  /** The squares of Britannia a spell changed (Dispel's), by their index in `world`, till the window is read again. */
+  readonly worldEdits = new Set<number>();
+  private ownWorld: Uint8Array | null = null;
 
   constructor(
     readonly data: U4Data,
@@ -48,6 +51,23 @@ export class U4Game extends GameCore {
   ) {
     super(p);
     this.s = party ?? readParty(data.files.get('PARTY.NEW'));
+  }
+
+  /**
+   * WORLD.MAP as this game holds it: the player's, but for the squares a spell changed (worldEdits) - 1985 changed
+   * only the window of it held about the party (D_8742), read afresh from the file as the party went on.
+   */
+  get world(): Uint8Array {
+    return (this.ownWorld ??= this.data.world.slice());
+  }
+
+  /** The window read again (C_26B6, C_2B19...): the squares changed put back, but those `kept` (still in it). */
+  restoreWorld(kept: (x: number, y: number) => boolean = () => false): void {
+    for (const i of this.worldEdits)
+      if (!kept(i & 0xff, i >> 8)) {
+        this.world[i] = this.data.world[i];
+        this.worldEdits.delete(i);
+      }
   }
 
   get outdoors(): boolean {
