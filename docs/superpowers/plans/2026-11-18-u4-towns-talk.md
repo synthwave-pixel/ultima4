@@ -156,6 +156,35 @@ Under `reference/u4-decompiled/SRC/`.
 
 ---
 
+## Progress (2026-11-18)
+
+- **Task 1 done** (upstream PR G, ultima5 #32, open; merged here ahead of review, `416c034`): the words and the speech
+  box every game's - `game/lexicon.ts` (`Lexicon`, `useLexicon`), Ultima V's in `ultima5Lexicon.ts`, `speech.ts` on
+  `GameCore` behind a `Speaker`. Notes in `docs/upstream-words-core-notes.md`.
+- **Task 2 done** (`a8318db`): `u4/game/town.ts` - entering the sixteen places (C_3F4A, the castle at 15,30), leaving
+  by any edge, a save made in a place taken up outside it.
+- **Task 3 done** (`16e8c1a`): doors (Open, Jimmy: east and west, as the PC), Klimb and Descend in Lord British's
+  castle, the balloon's climb and landing.
+- **Task 4 done** (`24199ce`): `townsfolk.ts` - the townsfolk move as C_4E94 moves them; an attacker named once a
+  place until combat (plan 4).
+- **Task 5 done** (`4c340ea`): `talk.ts` - CMD_Talk and C_A4B4 with word menus of what the party has learnt (the
+  owner's proposal), the humility question, turning away and anger, JOIN and GIVE; `u4Lexicon.ts`; the words saved.
+- **Task 6 done** (`357884f`): JOIN and GIVE tested to the original's order of refusals; the new member in the panel.
+- **Task 7 done** (`f6ad506` and the level line after it): `lordBritish.ts` - the welcome, a dead Avatar raised,
+  levels (C_E4C3), help (C_E21E), health, his topics from AVATAR.EXE (`avatarExe.ts` `lbTopics`, `lbAnswers`, `lbHelp`,
+  `lbSays`, read where they lie: text at DS 0xF272, his tables' pointers one byte on).
+- **Task 8**: both games' suites (2526), test:u4 (160), nodata, tsc, lint, format and build pass. In the browser: a
+  new Avatar entered Britain, learnt "playing" from Cricket and asked Iolo of it, Iolo joined; Castle Britannia
+  entered from the south, the ladder climbed, Lord British met, the Avatar levelled to 4 and healed; Journey Onward
+  after a reload (the main page's save: the dev page keeps its saves in memory).
+- **Rulings** (the ledger's, in brief): Ultima V's starting words stay the default (a game's lexicon gives its own);
+  `merchantSpeech.ts` stays Ultima V's until shops (plan 5); Open and Jimmy east and west only as the PC (no play
+  difference); `moveTownsfolk` takes the map; the TLK's 1985 breaks reflowed; karma's unsigned wrap fixed; the
+  angered townsman's margin kept at the PC's 0x40 **for the owner** (the Apple II's 0x80); JOIN and GIVE written with
+  talk; the Abyss's answer read past the PC's broken bytes; help's fourth rule the Apple II's; his healing and
+  levelling silent until Ultima IV's sound effects; Name, Look and Job always on his menu; levels capped at 8.
+  Every fix-pass finding is in `docs/fixing-1985.md`.
+
 ## Roadmap after this plan
 
 Plan 4, combat (CON maps, wandering monsters, the townsfolk's attack, guards); plan 5, shops (the counters left by task 5), Hawkwind, magic; the Pause menu for Ultima IV (Ultima V's is typed to its Game: an upstream split) where a plan first needs it; the cloth map (its own plan, plan 2's ruling); the desktop app's Steam setup (release, spec step 13, or sooner at the owner's word).

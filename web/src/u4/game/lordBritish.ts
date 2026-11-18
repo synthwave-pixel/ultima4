@@ -160,7 +160,8 @@ export async function lordBritish(g: U4Game): Promise<void> {
     }
     const others = s.size >= 3 ? t.worthy : s.size === 2 ? `${t.theeAlso}${s.members[1].name}!` : '';
     await says(g, `${t.welcome}${avatar.name}${others}`);
-    for (const line of levelUp(s, () => g.random(0, 255))) await says(g, line);
+    // The name a line, its level the next (says reflows a line's breaks).
+    for (const said of levelUp(s, () => g.random(0, 255))) for (const line of said.split('\n')) await says(g, line);
     await says(g, t.ask);
   }
   for (;;) {

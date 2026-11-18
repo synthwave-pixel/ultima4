@@ -77,6 +77,7 @@ describe('Lord British (C_E59B)', () => {
     expect([b.maxHp, b.hp]).toEqual([100, 50]);
     expect(p.log).toMatch(said('Welcome Avatar and thee also Iolo!'));
     expect(p.log).toMatch(said('Thou art now Level 5'));
+    expect(p.log).toMatch(/^Avatar\s*\nThou art now/m); // the name a line of its own, as C_E4C3 prints it
     expect(p.log).toMatch(said('What would thou ask of me?'));
     expect(p.log).toMatch(said('my friends!'));
     expect(levelUp(g.s, () => 0)).toEqual([]); // levelled already: nothing more
