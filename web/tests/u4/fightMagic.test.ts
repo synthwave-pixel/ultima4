@@ -20,7 +20,7 @@ function magicField(foes: [number, number][], tile = ORC): Fight & { mview: Magi
   const f = field(foes, 1, 6, tile);
   f.g.s.members[0].mp = 99;
   f.g.s.mixtures.fill(5);
-  const mview: MagicView = { say: f.view.say, panel: () => {}, draw: () => {}, idle: () => {} };
+  const mview: MagicView = { say: (t) => f.view.say(t), panel: () => {}, draw: () => {}, idle: () => {} };
   return { ...f, mview };
 }
 
