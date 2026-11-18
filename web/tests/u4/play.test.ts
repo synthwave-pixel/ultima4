@@ -37,6 +37,28 @@ beforeEach(() => {
 });
 afterEach(() => useStore());
 
+describe('the party’s panel (dspl_Stats)', () => {
+  it('shows each member, the food and the gold - and the hull aboard ship', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(u4Files()), p);
+    g.s.size = 2;
+    g.s.members[0].name = 'Shalomenaria'; // eight letters shown
+    g.s.members[0].hp = 7;
+    g.s.food = 12345;
+    g.s.gold = 42;
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    const row = (r: number): string => p.rows[r].join('').slice(24);
+    expect(row(1)).toBe('1-Shalomen   7G '); // the hit points in columns 35-37, the status in 38
+    expect(row(2).startsWith(`2-${g.s.members[1].name.slice(0, 8)}`)).toBe(true);
+    expect(row(10).slice(0, 7)).toBe('F:0123 ');
+    expect(row(10).slice(8)).toBe(' G:0042 ');
+    g.s.transport = 0x12;
+    g.s.hull = 7;
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(row(10).slice(8, 15)).toBe(' SHP:07');
+  });
+});
+
 describe('play in Britannia, by controller alone', () => {
   it('walks onto a ship, boards it, sails east, and leaves it', async () => {
     const p = new FakePlatform();

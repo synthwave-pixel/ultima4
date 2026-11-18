@@ -116,20 +116,35 @@ export class U4Play implements MoveWorld {
     for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) d.tile(this.view[y * 11 + x], x, y);
   }
 
-  /** The party's panel, food and gold, the moons and the wind (dspl_Stats, C_3A80, C_353D: the frame's plan). */
+  /** The spell's sign beside the food (spell_sta: 7, none, until the spells' plan). */
+  spellSign = 7;
+
+  /**
+   * The party's panel (dspl_Stats): each member's number, name (eight letters) and hit points, and the status letter;
+   * then the food, the spell's sign, and the gold - or, aboard ship, the hull. The moons (C_3A80) and the wind (C_353D)
+   * in the borders.
+   */
   private panel(): void {
     const g = this.g;
     const t = g.text;
     const was = t.current;
     t.select(0);
     const s = this.p;
-    for (let i = 0; i < 8; i++) {
-      t.moveTo(0x18, 1 + i);
+    t.clearArea(0x18, 1, 0x27, 8);
+    for (let i = 0; i < s.size; i++) {
       const m = s.members[i];
-      g.print(i < s.size ? `${i + 1}-${m.name.padEnd(9).slice(0, 9)}${String(m.hp).padStart(4)}${m.status}` : ' '.repeat(16));
+      t.moveTo(0x18, 1 + i);
+      g.print(`${i + 1}-${m.name.slice(0, 8)}`);
+      t.moveTo(35, 1 + i);
+      g.print(`${String(m.hp).padStart(3)}${m.status}`);
     }
+    const four = (n: number): string => String(n).padStart(4, '0');
     t.moveTo(0x18, 10);
-    g.print(`F:${String(Math.floor(s.food / 100)).padStart(4, '0')}   G:${String(s.gold).padStart(4, '0')}`);
+    g.print(`F:${four(Math.floor(s.food / 100))} `);
+    t.font = U4_OWN;
+    g.printChar(this.spellSign);
+    t.font = 0;
+    g.print(s.transport < HORSE_W ? ` SHP:${String(s.hull).padStart(2, '0')}  ` : ` G:${four(s.gold)}`);
     const [a, b] = this.moons.glyphs();
     t.moveTo(11, 0);
     t.font = U4_OWN;
