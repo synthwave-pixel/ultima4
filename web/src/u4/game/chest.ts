@@ -72,6 +72,8 @@ export function springChest(g: U4Game, opener: number, say: (text: string) => vo
     } else if (trap === 'sleep') s.members[opener].status = 'S';
     else if (trap === 'poison') s.members[opener].status = 'P';
     else partyHit(g, say, harmFor(g, 'bomb'));
+    // Opened in a fight (Open, cast on a chest underfoot): whoever the trap killed off the field, as a blow's dead are.
+    if (g.battle) s.members.forEach((m, i) => void (m.status === 'D' && (g.battle!.party[i] = null)));
   }
   const gold = g.options.rules === 'classic' ? rand() % 100 : (rand() % 80) + (rand() & 7) + 10;
   say('The Chest Holds:');

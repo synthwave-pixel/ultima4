@@ -124,6 +124,15 @@ describe('Cast in a fight', () => {
     expect(said).toEqual(['Open!', 'Not Here!']);
   });
 
+  it('takes a caster killed by the chest’s trap off the field', async () => {
+    const { g, b, mview } = magicField([[9, 9]]);
+    b.field[5 * 11 + 2] = 0x3c;
+    g.s.members[0].hp = 1;
+    rolls(g, [0, 0, 99, 29]); // a trap, the acid, not evaded, 29 burnt
+    await castSpell(g, mview, 0, SP.Open);
+    expect([g.s.members[0].status, b.party[0]]).toEqual(['D', null]);
+  });
+
   it('refuses Resurrect and View in a fight, and says Combat Only! outside one', async () => {
     const f = magicField([[9, 9]]);
     f.g.options.rules = 'classic'; // in Story and Modern the same words, nothing spent

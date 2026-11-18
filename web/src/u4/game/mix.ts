@@ -36,9 +36,10 @@ async function byHand(g: U4Game, view: MagicView, spell: number): Promise<boolea
   const exe = g.data.exe;
   const kept = [...s.reagents];
   let mask = 0;
+  const title = exe.magic.titles.reagents; // the PC's own heading (Z-stats' "Reagents")
   const watch = g.choiceWatch;
-  g.choiceWatch = (_bar, title) => {
-    if (title === 'Reagents') drawSpellCard(g, spell, -1);
+  g.choiceWatch = (_bar, shown) => {
+    if (shown === title) drawSpellCard(g, spell, -1);
   };
   try {
     for (;;) {
@@ -50,7 +51,7 @@ async function byHand(g: U4Game, view: MagicView, spell: number): Promise<boolea
         colour: mask & (0x80 >> r) ? Colour.brightGreen : undefined,
       }));
       items.push({ label: 'Mix' });
-      const i = await choose(g, 'Reagents', items, items.length - 1);
+      const i = await choose(g, title, items, items.length - 1);
       if (i < 0) {
         kept.forEach((n, r) => (s.reagents[r] = n));
         return false;

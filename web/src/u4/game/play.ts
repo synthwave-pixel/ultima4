@@ -380,7 +380,8 @@ export class U4Play implements MoveWorld {
   }
 
   /** A key: whether it was a command (the turn passes) or not. */
-  private async command(raw: number): Promise<boolean> {
+  /** A command: true, the turn passes; false, no such command ("Bad command!"); 'held', backed out of, nothing said. */
+  private async command(raw: number): Promise<boolean | 'held'> {
     const g = this.g;
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const d = dirs[raw];
@@ -464,12 +465,12 @@ export class U4Play implements MoveWorld {
     return false;
   }
 
-  /** CMD_Cast (magic.ts), and the view as the spell left it. */
-  private async cast(): Promise<boolean> {
+  /** CMD_Cast (magic.ts), and the view as the spell left it: backed out of or refused before it was paid, 'held'. */
+  private async cast(): Promise<boolean | 'held'> {
     const cast = await castCommand(this.g, this.magicView);
     this.refresh();
     this.panel();
-    return cast;
+    return cast || 'held';
   }
 
   /** CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to. False if none is picked. */
@@ -531,8 +532,9 @@ export class U4Play implements MoveWorld {
         g.printChar(0x10); // the prompt
         t.font = 0;
         const k = await g.p.waitKey(() => this.idle());
-        turn = await this.command(k);
-        if (!turn) this.say('Bad command!');
+        const done = await this.command(k);
+        if (done === false) this.say('Bad command!');
+        turn = done === true;
       } else {
         this.say('Zzzzz');
         await g.p.sleep(500);
@@ -566,13 +568,16 @@ export class U4Play implements MoveWorld {
             this.say(`Attacked by ${creatureName(this.g.data.exe, this.npcs.baseTile[attacker])}`);
             await this.fightWith(attacker);
           }
-        } else if (!this.p.flying) {
-          // C_1C53 in Britannia: the whirlpools and twisters (C_7918), the creatures' turns (C_5712), new ones (C_5851).
-          const say = (t: string): void => this.say(t);
+        } else {
+          // The window follows the party, the balloon's drift too (1985's D_959C scrolls aloft as afoot).
           const was = this.win;
           this.win = follow(this.win, this.p.x, this.p.y);
           // The window scrolled or read afresh: what a spell changed outside it is the map's again (Dispel).
           if (this.win.x !== was.x || this.win.y !== was.y) g.restoreWorld((x, y) => inWindow(this.win, x, y));
+        }
+        if (!town && !this.p.flying) {
+          // C_1C53 in Britannia: the whirlpools and twisters (C_7918), the creatures' turns (C_5712), new ones (C_5851).
+          const say = (t: string): void => this.say(t);
           // Sunk and raised (C_0EB1 does not return), or killed where it stands: no more of Britannia's turn.
           const gone = (): boolean => {
             if (g.s.location !== 0) return true;

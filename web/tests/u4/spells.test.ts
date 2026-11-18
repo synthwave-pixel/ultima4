@@ -9,6 +9,7 @@ import { data, memoryStore, party, SP } from './magicHelpers.ts';
 
 beforeEach(memoryStore);
 
+const byteOf = (v: number): number => v & 0xff;
 const isField = (t: number): boolean => t >= 0x44 && t <= 0x47;
 
 describe('Britannia’s spells', () => {
@@ -27,6 +28,17 @@ describe('Britannia’s spells', () => {
     expect(walkable(worldTile(g.world, g.s.x, g.s.y))).toBe(true);
     for (let x = g.s.x + 1; x <= w.x * 16 + 31; x++) expect(walkable(worldTile(g.world, x, y0)), `x ${x}`).toBe(false);
     expect([leapt, g.s.members[0].mp, g.s.mixtures[SP.Blink]]).toEqual([1, 35, 0]);
+  });
+
+  it('blinks the way asked from a window left behind (the balloon drifted out of it)', async () => {
+    const { g, p, view } = party();
+    g.s.mixtures[SP.Blink] = 1;
+    const stale = windowAt(byteOf(g.s.x - 40), g.s.y); // the party 40 squares east of where the window was read
+    view.window = () => stale;
+    const x0 = g.s.x;
+    steps(g, p, ['East']);
+    await castSpell(g, view, 0, SP.Blink);
+    expect(g.s.x).toBeGreaterThan(x0);
   });
 
   it('will not blink aboard ship, nor near the Abyss, its cost paid (Classic)', async () => {

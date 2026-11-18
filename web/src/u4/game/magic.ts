@@ -27,7 +27,7 @@ import { openChest, springChest } from './chest.ts';
 import { foeAt, nextSquare, strikeFoe, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
-import { windowAt } from './wanderers.ts';
+import { inWindow, windowAt } from './wanderers.ts';
 import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
 
@@ -161,7 +161,9 @@ const WIND: Record<Dir, number> = { W: 0, N: 1, E: 2, S: 3 };
 function blink(g: U4Game, view: MagicView, d: Dir): boolean {
   const s = g.s;
   if ((s.x & s.y) >= 0xc0) return false;
-  const w = view.window?.() ?? windowAt(s.x, s.y);
+  // The window the game holds, or - the party out of it (a balloon that drifted on) - one read afresh about it.
+  let w = view.window?.() ?? windowAt(s.x, s.y);
+  if (!inWindow(w, s.x, s.y)) w = windowAt(s.x, s.y);
   const [ox, oy] = [byte(s.x - w.x * 16), byte(s.y - w.y * 16)];
   const [dx, dy] = STEP[d];
   let [x, y] = [ox, oy];

@@ -20,6 +20,15 @@ describe('Cast (CMD_Cast)', () => {
     expect([g.s.members[0].mp, g.s.mixtures[SP.Heal]]).toEqual([40 + 1, 1]); // 10 spent, one back at the turn's end
   });
 
+  it('says nothing more of a cast backed out of: no Bad command!, no turn', async () => {
+    const { g, p } = party(2);
+    g.s.mixtures[SP.Heal] = 1;
+    steps(g, p, [Pad.A, 'Cast', 'M0', Pad.A, Pad.B]); // Heal chosen, then B at whom
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(p.log).not.toContain('Bad command');
+    expect([g.s.mixtures[SP.Heal], g.s.moves]).toEqual([1, 0]);
+  });
+
   it('casts by the keyboard: C, the member’s number, the spell’s letter', async () => {
     const { g, p } = party(2);
     g.options.input = 'letters';
