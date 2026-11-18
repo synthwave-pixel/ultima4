@@ -23,6 +23,8 @@ import { DIRS, slowGround, walkable, type Dir } from './move.ts';
 import { karmaDown, karmaUp } from './talk.ts';
 import { raised } from './death.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
+import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
+import { AUTO_COMBAT } from '../../game/settings.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -272,10 +274,10 @@ async function ready(g: U4Game, view: CombatView, i: number): Promise<boolean> {
   return true;
 }
 
-/** AskDir: a direction from the arrows (the d-pad); B, Escape or Space none. */
-async function askDir(g: U4Game, view: CombatView): Promise<Dir | null> {
+/** AskDir: a direction from the arrows (the d-pad); B, Escape or Space none. `key`: where the keys come from. */
+async function askDir(key: () => Promise<number>): Promise<Dir | null> {
   for (;;) {
-    const k = await g.p.waitKey(() => view.idle());
+    const k = await key();
     if (KEYS[k]) return KEYS[k];
     if (k === Pad.B || k === K.Escape || k === K.Space) return null;
   }
@@ -289,6 +291,9 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
   for (const d of DIRS) if (reachFoe(g, i, d) >= 0) out.push({ label: `Attack (${NAMES[d].toLowerCase()})`, act: 'attack', d });
   out.push({ label: 'Ready weapon', act: 'ready' });
+  // Auto combat (Ultima V's Pause line, here till Ultima IV has a Pause menu): a press goes round Off, Allies, All.
+  const auto = g.options.autoCombat;
+  out.push({ label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`, act: 'auto', note: AUTO_COMBAT_NOTES[auto] });
   const solo = g.battle!.solo;
   if (solo === i) out.push({ label: 'Cancel Solo', act: 'solo' });
   else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
@@ -303,7 +308,14 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
   view.draw();
   markSnap(g, i);
-  const raw = await g.p.waitKey(() => view.idle());
+  // Auto combat's keys first (autocombat.ts), the player's after.
+  const auto: number[] = [];
+  if (autoPlays(g, i)) {
+    await g.p.sleep(PACE_MS);
+    auto.push(...autoKeys(g, i, (t) => view.say(t)));
+  }
+  const key = (): Promise<number> => (auto.length ? Promise.resolve(auto.shift()!) : g.p.waitKey(() => view.idle()));
+  const raw = await key();
   // Snap attacks (Ultima V's): X strikes the target; LB and RB go round the others, no turn spent.
   if (raw === Pad.X && g.options.autoAim) {
     const t = snapTarget(g, i);
@@ -334,7 +346,11 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     const line = lines[at];
     if (line.act === 'attack') await attackDir(g, view, i, line.d!);
     else if (line.act === 'ready') return ready(g, view, i);
-    else if (line.act === 'solo') {
+    else if (line.act === 'auto') {
+      setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(g.options.autoCombat) + 1) % AUTO_COMBAT.length]);
+      view.say(`Auto combat: ${AUTO_COMBAT_NAMES[g.options.autoCombat]}`);
+      return false;
+    } else if (line.act === 'solo') {
       const b = g.battle!;
       b.solo = b.solo === i ? null : i;
       view.say(b.solo === null ? 'Solo over' : `${m.name} alone!`);
@@ -348,7 +364,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   }
   if (k === 0x41) {
     view.say('Dir: ');
-    const dir = await askDir(g, view);
+    const dir = await askDir(key);
     if (!dir) return true;
     view.say(NAMES[dir]);
     await attackDir(g, view, i, dir);

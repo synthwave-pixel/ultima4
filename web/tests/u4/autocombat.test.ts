@@ -1,0 +1,119 @@
+import { beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { autoKeys, setAutoCombat } from '../../src/u4/game/autocombat.ts';
+import { fight } from '../../src/u4/game/combat.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { field } from './fightHelpers.ts';
+import { u4Files } from './helpers.ts';
+
+const data = loadU4Data(u4Files());
+beforeAll(() => useLexicon(u4Lexicon(data)));
+beforeEach(() => {
+  const m = new Map<string, string>();
+  useStore({
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  });
+});
+afterEach(() => useStore());
+
+const DAGGER = 2;
+const OIL = 9;
+const BOW = 7;
+const WALL = 0x08;
+
+describe('auto combat', () => {
+  it('strikes the foe beside', () => {
+    const { g } = field([[3, 5]]);
+    g.options.autoCombat = 'all';
+    expect(autoKeys(g, 0)).toEqual([0x41, K.Right]);
+  });
+
+  it('shoots along a clear line with a bow', () => {
+    const { g } = field([[8, 5]], 1, BOW);
+    g.options.autoCombat = 'all';
+    expect(autoKeys(g, 0)).toEqual([0x41, K.Right]);
+  });
+
+  it('steps the shortest way round a wall to the nearest foe', () => {
+    const { g, b } = field([[5, 5]]);
+    g.options.autoCombat = 'all';
+    for (let y = 3; y <= 6; y++) b.field[y * 11 + 3] = WALL; // a wall east of the member, open to the north-east
+    expect(autoKeys(g, 0)).toEqual([K.Down]); // round its south end, one step shorter than the north
+  });
+
+  it('never throws a dagger or oil: closes with the foe instead', () => {
+    for (const w of [DAGGER, OIL]) {
+      const { g } = field([[8, 5]], 1, w);
+      g.options.autoCombat = 'all';
+      g.s.weapons[w] = 5;
+      expect(autoKeys(g, 0)).toEqual([K.Right]);
+    }
+  });
+
+  it('leaves the Avatar to the player with Allies, and plays the rest', async () => {
+    const { g, p, view, said } = field([[3, 5]], 2);
+    g.options.autoCombat = 'allies';
+    // The Avatar passes, each turn as it comes (a key pressed in an ally's turn is let go); the other closes and strikes.
+    p.next = () => K.Space;
+    expect(await fight(g, view)).toBe('won');
+    expect(said[0]).toBe(`${g.s.members[0].name} with Sword`);
+    expect(said.filter((t) => t === 'Pass').length).toBe(2);
+  });
+
+  it('plays a whole fight with All, no key pressed', async () => {
+    const { g, view } = field([[8, 8]], 2);
+    g.options.autoCombat = 'all';
+    expect(await fight(g, view)).toBe('won');
+  });
+
+  it('hands the fight back after thirty idle turns', async () => {
+    const { g, p, b, view, said } = field([[8, 5]]);
+    g.options.autoCombat = 'all';
+    for (let y = 0; y < 11; y++) b.field[y * 11 + 6] = 0x00; // deep water between: no way to the foe
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    expect(said).toContain('Auto combat off');
+    expect(g.options.autoCombat).toBe('off');
+    expect(p.keys.length).toBe(0);
+  });
+
+  it('turns off with B twice, a single B let go', async () => {
+    const { g, p, said } = field([[8, 8]]);
+    g.options.autoCombat = 'all';
+    let clock = 0;
+    p.now = () => clock;
+    p.keys.push(Pad.B);
+    expect(autoKeys(g, 0)).not.toEqual([]); // one B: let go, the turn played
+    clock = 2000;
+    p.keys.push(Pad.B, Pad.B);
+    expect(autoKeys(g, 0, (t) => said.push(t))).toEqual([]);
+    expect(g.options.autoCombat).toBe('off');
+    expect(said).toContain('Auto combat off');
+  });
+
+  it('ends Solo when set', () => {
+    const { g, b } = field([[8, 8]], 2);
+    b.solo = 1;
+    setAutoCombat(g, 'all');
+    expect(b.solo).toBeNull();
+  });
+
+  it('sets Auto combat from the Commands menu by pad alone, no turn spent', async () => {
+    const { g, p, view, said } = field([[8, 8]]);
+    expect(g.options.autoCombat).toBe('off');
+    // A opens Commands; down to Auto combat (Ready, Auto combat ...), A: Off -> Allies; again: All - then it plays.
+    p.keys.push(Pad.A, K.Down, Pad.A, Pad.A, K.Down, Pad.A);
+    expect(await fight(g, view)).toBe('won');
+    expect(g.options.autoCombat).toBe('all');
+    expect(said.filter((t) => / with /.test(t)).length).toBeGreaterThan(1);
+  });
+});

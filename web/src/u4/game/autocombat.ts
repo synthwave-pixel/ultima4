@@ -1,0 +1,160 @@
+/**
+ * autocombat.ts
+ *
+ * Ultima V's auto combat (game/autocombat.ts) for Ultima IV's fights: a member's turn played for the player as the
+ * keys the fight reads like any other - A and a way to strike the foe their weapon reaches (snap.ts, the nearest and
+ * the weaker first), else the first step of the shortest way to a square they would strike from, round what is in
+ * between and over nothing that burns, poisons or sleeps where another way is open; else the turn passed. A dagger or
+ * a flask of oil only at arm's length: thrown, it is the party's stock spent, the player's to choose. All plays every
+ * member; Allies every one but the Avatar (the first). B twice in quick succession turns it off; any other key pressed
+ * meanwhile is let go. A fight going nowhere - thirty of its turns with no foe hurt or down - is handed back.
+ */
+
+import { K, Pad } from '../../game/io.ts';
+import { saveOptions, type AutoCombat } from '../../game/settings.ts';
+import type { Battle } from './battle.ts';
+import { foeAt, memberAt } from './combat.ts';
+import type { U4Game } from './game.ts';
+import { DIRS, walkable, type Dir } from './move.ts';
+import { snapTargets } from './snap.ts';
+
+/** How long each turn played waits, that the fight can be followed (ms). */
+export const PACE_MS = 120;
+/** Party turns played in a row with no foe hurt nor down, before the fight is handed back. */
+const MAX_IDLE = 30;
+/** How soon a second B turns auto combat off (ms): a double press. */
+const BACK_TWICE_MS = 400;
+const DAGGER = 2;
+const OIL = 9;
+/** What burns, poisons or sleeps whoever ends a turn on it (combat.ts afterTurn). */
+const HARMFUL = new Set([0x03, 0x44, 0x46, 0x47, 0x4c]);
+const DIR_KEY: Record<Dir, number> = { N: K.Up, E: K.Right, S: K.Down, W: K.Left };
+const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
+
+/** A fight's auto play: the foes' standing at the last turn that lowered it, the idle turns since, held for Allies. */
+interface Watch {
+  progress: number;
+  idle: number;
+  held: boolean;
+  backAt: number;
+}
+const watches = new WeakMap<Battle, Watch>();
+const watch = (b: Battle): Watch => {
+  let w = watches.get(b);
+  if (!w) watches.set(b, (w = { progress: Infinity, idle: 0, held: false, backAt: -Infinity }));
+  return w;
+};
+
+/** The Auto combat setting's names and what each does (Ultima V's Pause menu's). */
+export const AUTO_COMBAT_NAMES: Record<AutoCombat, string> = { off: 'Off', allies: 'Allies', all: 'All' };
+export const AUTO_COMBAT_NOTES: Record<AutoCombat, string> = {
+  off: 'Off: you play every turn of the party.',
+  allies: 'Allies: Play the Avatar only. Press Pass twice to cancel.',
+  all: 'All: Game plays everyone. Press Pass twice to cancel.',
+};
+
+/** Auto combat set to `mode`, and saved; Solo, if on, over (Ultima V's setAutoCombat). */
+export function setAutoCombat(g: U4Game, mode: AutoCombat): void {
+  const was = g.options.autoCombat;
+  g.options.autoCombat = mode;
+  saveOptions(g.options);
+  if (mode !== was && g.battle) g.battle.solo = null;
+}
+
+/** Whether member `i`'s turn is played for the player now. */
+export function autoPlays(g: U4Game, i: number): boolean {
+  const mode = g.options.autoCombat;
+  if (mode === 'off' || !g.battle) return false;
+  return mode === 'all' || (i !== 0 && !watch(g.battle).held);
+}
+
+/** The foes member `i` would strike from where they stand: snap.ts's, a dagger or oil at arm's length alone. */
+function strikes(g: U4Game, i: number): Dir[] {
+  const b = g.battle!;
+  const at = b.party[i]!;
+  const w = g.s.members[i].weapon;
+  const near = w === DAGGER || w === OIL;
+  return snapTargets(g, i)
+    .filter((t) => !near || Math.abs(b.foes[t.foe]!.x - at.x) + Math.abs(b.foes[t.foe]!.y - at.y) === 1)
+    .map((t) => t.d);
+}
+
+/**
+ * A breadth-first search of the field from member `i`'s square, over those they can step onto (and, unless `harm`,
+ * not onto what hurts), to one they would strike a foe from: the first step of the shortest such way, or null.
+ */
+function firstStep(g: U4Game, i: number, harm: boolean): Dir | null {
+  const b = g.battle!;
+  const at = b.party[i]!;
+  const [x0, y0] = [at.x, at.y];
+  const first = new Map<number, Dir>();
+  const queue: [number, number][] = [[x0, y0]];
+  const seen = new Set([y0 * 11 + x0]);
+  try {
+    for (let q = 0; q < queue.length; q++) {
+      const [x, y] = queue[q];
+      for (const d of DIRS) {
+        const [nx, ny] = [x + STEP[d][0], y + STEP[d][1]];
+        const n = ny * 11 + nx;
+        if (nx < 0 || ny < 0 || nx > 10 || ny > 10 || seen.has(n)) continue;
+        seen.add(n);
+        const t = b.field[n];
+        if (foeAt(b, nx, ny) >= 0 || memberAt(b, nx, ny) >= 0 || !walkable(t) || (!harm && HARMFUL.has(t))) continue;
+        const step = first.get(y * 11 + x) ?? d;
+        first.set(n, step);
+        [at.x, at.y] = [nx, ny];
+        const from = strikes(g, i).length > 0;
+        [at.x, at.y] = [x0, y0];
+        if (from) return step;
+        queue.push([nx, ny]);
+      }
+    }
+  } finally {
+    [at.x, at.y] = [x0, y0];
+  }
+  return null;
+}
+
+/** The keys pressed while auto combat played: B twice in quick succession turns it off. True if it was. */
+function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): boolean {
+  for (let key = g.p.pollKey(); key !== 0; key = g.p.pollKey()) {
+    if (key !== Pad.B && key !== K.Escape) continue;
+    const now = g.p.now?.() ?? 0;
+    if (now - w.backAt < BACK_TWICE_MS) {
+      w.backAt = -Infinity;
+      setAutoCombat(g, 'off');
+      say('Auto combat off');
+      return true;
+    }
+    w.backAt = now;
+  }
+  return false;
+}
+
+/** The fight handed back: All off (saved so), Allies held for the rest of this fight. */
+function handBack(g: U4Game, w: Watch, say: (text: string) => void): void {
+  if (g.options.autoCombat === 'allies') w.held = true;
+  else setAutoCombat(g, 'off');
+  say('Auto combat off');
+}
+
+/**
+ * The keys auto combat presses for member `i`'s turn: A and a way, a step, or Space to pass; none where the turn is
+ * the player's after all (turned off, or the fight handed back).
+ */
+export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () => {}): number[] {
+  const b = g.battle!;
+  const w = watch(b);
+  if (turnedOff(g, w, say)) return [];
+  const left = b.foes.reduce((n, f) => n + (f ? 1000 + f.hp : 0), 0);
+  if (left < w.progress) [w.progress, w.idle] = [left, 0];
+  else if (++w.idle > MAX_IDLE) {
+    [w.idle, w.progress] = [0, Infinity];
+    handBack(g, w, say);
+    return [];
+  }
+  const ways = strikes(g, i);
+  if (ways.length) return [0x41, DIR_KEY[ways[0]]];
+  const step = firstStep(g, i, false) ?? firstStep(g, i, true);
+  return step ? [DIR_KEY[step]] : [K.Space];
+}
