@@ -143,3 +143,92 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   back. Until Ultima IV has a Pause menu, the line is the fight's.
 - **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
   takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.
+
+## Shops (plan 5a)
+
+Each shop was ported from the PC's U4_SHOPS.C and checked against the Apple II's overlays (`SHPn.s` on
+u4remasteredA2's `documented` branch: SHP0 weapons, SHP1 armour, SHP2 food, SHP3 pub, SHP4 reagents, SHP5 healer,
+SHP6 inn, SHP7 guild, SHP8 horses, SHP9 Hawkwind; the counter in `ULT4.s`) and the remaster's `fixed` list. The rule
+is the spec's: the Apple's design where the two differ, a bug fixed. No row has a Story or Modern difference. Each holds
+a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
+
+- **Serpent's Hold's healer could not be reached (both versions' bug, fixed).** The counters' table (D_2CD4, the
+  Apple's SHPS file, byte for byte the same) puts the castle's healer on row 0x0C; his counter is on row 0x12, the only
+  way to him, so both 1985 games answered "Funny, no response!". The remaster patches SHPS (0x0C to 0x12); the port
+  finds him on 0x12 (shops.ts shopAt). Every other merchant behind every counter of the sixteen places reaches his shop
+  (shops.test). Hawkwind (row 0x19 of the castle) and Paws' stables (row 0x18) are patched in as both versions do.
+- **Totals wrapped at 65,536 (PC bug, fixed).** C_CD1D and C_D16D multiply price by count in 16 bits: 33 magic bows
+  cost 464gp, 10 magic plate 4464gp. Whole numbers in the port.
+- **Paid for what the cap threw away (both versions' bug, fixed).** Weapons, armour and reagents stop at 99 and food at
+  9999 rations, but both versions charged for the whole order first. The dial goes no higher than the party can hold
+  (and pay for), so nothing is lost (arms.test, provisions.test). The guild's packs are as 1985's (5 torches, 5 gems,
+  6 keys a time, a pack that would pass 99 filling to 99 at its price); a good held at 99 is not offered.
+- **How many (the port's, for both).** The Apple's armouries sell one piece a time ("Would you like to buy one?"), the
+  PC's ask how many; the port dials how many, at one price a piece, no different in gold. Reagents: the Apple takes one
+  digit (0-9), the PC two; the dial goes to 99. Food: the Apple's 99 packs at most (the PC's 999, read into a `char`
+  that wrapped past 127 - 300 packs bought 44).
+- **Bought back at half, each piece floored (design: the Apple II's; its bug fixed).** The PC halves the order's total,
+  the Apple each piece (two flasks of oil fetch 4, the PC's 5). The Apple halves its BCD hundreds and units apart and
+  loses an odd hundred's 50 (a mace for 0, a sword for 100: the remaster's "buy-back didn't carry the hundreds", a
+  trainer option there); the port takes the true half. Selling more than is held, or a ware not held, cannot be asked:
+  the list is what the party has (the PC's `loc_C`, read unset after "Thou dost not own that", is gone with it).
+  Readied arms are not in the party's stock, in either version, so are never sold.
+- **The armourer's "You can't pay!" (design: the Apple II's).** The Apple ends the visit (SHP1.s:183-188, "Good Bye");
+  the PC asked "Anything else?". The weaponsmith asks "Anything else?" in both.
+- **The armourers' names (kept as the PC).** The PC names Britain's Winston, Jhelom's Valiant, Trinsic's Jean, Paws'
+  Pierre and Buccaneer's Den's Limpy, and never says its sixth, Big John; the Apple has Jean, Valiant, Pierre, Limpy
+  and Big John. No townsman names any of them. The port reads the PC's names in the PC's order (the owner's call to
+  change).
+- **The grocer: "You can only afford N packs" (design, moot).** The Apple sells the packs the gold pays for; the PC
+  sells none and asks again. The dial stops at what the gold pays for, so it never arises.
+- **The pub's rumours (design: the Apple II's).** Each pub knows one topic (D_5F34: Britain the black stone, Jhelom the
+  sextant, Trinsic the white stone, Paws mandrake, the Den the skull, Vesper nightshade) at its price (D_5EF8: 20, 30,
+  10, 40, 99, 25). The Apple's pub answers its own and none other (SHP3.s:271-273); the PC's `loc_C < D_9142` let a pub
+  answer every topic from its own on, Britain's all six, each at that topic's price. The ale's gold is spent either way.
+  The Apple matches the topic on its first four letters (the PC on the whole phrase, "mandrake root" its other way to
+  ask): the port's menu offers the topics the party has learnt (u4Lexicon's four-letter stubs), typed in Keyboard
+  input. An ale paid nothing is "Won't pay, eh" (the Apple's; the PC said nothing); after an ale the Apple asks
+  "Anythin' else?" once (the PC asked it, then "Somethin' else?"). The PC's "more gold" loop tests the wrong variable
+  on Escape (`loc_A`, meaning `loc_E`): a beep lost, nothing more. Three ales a visit in both. No karma in either.
+- **The Apple's pub prints a binary count as BCD** (SHP3.s:167, "Ya can only afford 0:" for 10 plates; never fixed by
+  the remaster). The dial stops at what the gold pays for, so the line is never needed.
+- **Reagents paid short (design: the Apple II's).** Both take honesty, justice and honor for paying less than asked,
+  then give 2 of each for the purchase and sell the reagents all the same. The Apple takes 4 of each whatever the
+  shortfall (SHP4.s:167-176); the PC 4 under 12gp short, else a third of it. Overpaying is taken, and buys nothing more,
+  in both. Paying nothing: the Apple asks again ("Hey, come on... gold drop!"), the PC took nothing for nothing; the
+  port asks again (B leaves the purchase). The dial offers the price first.
+- **The guild (design: the Apple II's).** A No to "Will ya buy?" is grumbled at and more shown ("See more?"); the PC
+  left. The sextant is item D in both, though the list names three: the port offers it once the party has heard the
+  word (the Jhelom pub's rumour, "Ask for item D in the Guild shops!", or anyone's). "Buzz off swine!" ends the visit
+  without a goodbye in both.
+- **The stables.** As both: 100gp a member, the party mounted (no check for a horse already under it, in either).
+- **The healer.** Prices (100, 200, 300), the free cure for the poor, who may be treated: as both. Healing the healthy:
+  the PC says "Thou art already quite healthy!"; the Apple took 200gp for nothing (a bug: the PC's kept). A dead member
+  may still be healed (hit points full, still dead) and is raised with the hit points death left, in both: kept.
+  Blood: offered to an Avatar of 400 hit points or more (never a dead one), 100 given, sacrifice +5, a refusal -5, in
+  both; the Apple must have Y or N (no leaving it: taken), and crashed refusing from an elevated sacrifice (its "Thou
+  hast lost an Eighth" cut short; the remaster restores it, as the PC and the port do: 99 less 5). The Apple's
+  goodbye named Pendragon after a donation (the remaster's fix; no such bug in the port).
+- **The inn's night (design: the Apple II's; its bug fixed; the PC's bug fixed).** The PC put every member alive to
+  sleep and woke them Good - curing poison - and gave one point of magic (MP_recover, the turn's regeneration: a bug).
+  The Apple wakes those already asleep and leaves the poisoned poisoned (SHP6.s:183-190), and fills each member's
+  magic (SHP6.s:544-593). The Apple woke its sleepers with an invalid status 'A' (the remaster's fix: Good). The port:
+  sleepers woken Good, poison kept, magic full (move.ts manaCap; the Apple's druid of odd intelligence a point over,
+  not taken), 100-198 hit points to each member alive (both: rand(50) x 2 + 100). The party is left in the room.
+- **The inn's ambush (the owner's, plan 4; a PC bug fixed).** One night in eight with the Avatar alive, in both:
+  rogues (0xC8) on INN.CON. The Apple sends the Avatar out alone ("while out for a stroll"); the owner chose the PC's
+  whole party (plan 4). Their number is the creature's group (plan 4's Apple count), though the party is in a town
+  (C_7E7E's town rule is skipped in a camp fight). After it the PC's C_837A calls C_8283 with a stale D_95CC (never set
+  to MOD_COM_CAMP), leaving a chest at the last fight's square - or, after a dungeon fight, writing into the town's map
+  as a dungeon's; the Apple leaves nothing (ULT4.s:6892). Nothing is left. A party killed in the night is raised by
+  Lord British and wakes in his castle, not in the inn.
+- **Isaac.** Skara Brae's inn, one night in four without an ambush: the ghost by the bed, in both. The Apple's "You wake
+  to an eerie noise!" is not in the PC's text, so is not said.
+- **Hawkwind (both the same; an Apple bug).** He speaks with an Avatar Good or poisoned (the Apple's test is the PC's
+  isCharaConscious); his bands (under 20, 40, 60, 99, and 99) and "Go to the Shrine" at 99; the virtue matched on four
+  letters. His farewell's 3 spirituality comes once in the shrine's hundred moves, sharing the shrine's field
+  (Party.f_1ea) on the PC; the Apple read the moves' units (a reward almost every visit, and the shrine's field spoilt:
+  the remaster's fix). The PC's. The Apple ended on any word beginning "bye" or "none"; the port's menu has Take leave.
+- **Leaving.** B leaves any question cleanly. The merchant's goodbye is said where 1985 says it (the weaponsmith's "Fare
+  thee well!", the grocer's "Goodbye. Come again!", the healer's "May thy life be guarded..."), and not where 1985 left
+  without one (the pub's Food er Ale left by Escape, the guild's "Buzz off swine!", the stables, the inn).
