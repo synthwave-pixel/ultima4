@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { fieldOnFoe, foesTurn } from '../../src/u4/game/foes.ts';
+import { setAura } from '../../src/u4/game/aura.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { field, rolls } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
@@ -33,7 +34,7 @@ describe('the foes’ turns (C_9F7B, C_9CBC)', () => {
     expect(armour.g.s.members[0].hp).toBe(100);
     const shielded = field([[3, 5]]);
     shielded.b.foes[0]!.hp = 80;
-    shielded.b.spells.protection = 3;
+    setAura(shielded.g, 'P', 3);
     rolls(shielded.g, [100, 100, 101, 7]);
     await foesTurn(shielded.g, shielded.view);
     expect(shielded.g.s.members[0].hp).toBe(100);
@@ -67,7 +68,7 @@ describe('the foes’ turns (C_9F7B, C_9CBC)', () => {
     expect(balron.g.s.members[0].status).toBe('S');
     const negated = field([[8, 5]], 1, 6, 0xfc);
     negated.b.foes[0]!.hp = 200;
-    negated.b.spells.negate = 2;
+    setAura(negated.g, 'N', 2);
     rolls(negated.g, [101, 100, 101]);
     await foesTurn(negated.g, negated.view);
     expect(negated.g.s.members[0].status).toBe('G');

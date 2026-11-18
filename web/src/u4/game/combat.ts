@@ -25,6 +25,7 @@ import { raised } from './death.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
+import { auraIs } from './aura.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -428,7 +429,7 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
     view.panel();
   }
   if (m.status === 'D') return false;
-  if (conscious(g, i) && b.spells.quickness > 0 && g.random(0, 255) & 1) return true;
+  if (conscious(g, i) && auraIs(g, 'Q') && g.random(0, 255) & 1) return true;
   if (m.status === 'S' && (g.random(0, 255) & 7) === 0) m.status = 'G';
   return false;
 }

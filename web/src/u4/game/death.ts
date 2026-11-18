@@ -11,6 +11,7 @@ import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
 import { ON_FOOT } from './move.ts';
 import { copyNpcs, load } from './town.ts';
+import { noAura } from './aura.ts';
 
 /** C_10FD: no member left alive (asleep is alive). */
 export function partyDead(p: Party): boolean {
@@ -24,6 +25,7 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   const line = (text: string): void => say(text.replace(/\n$/, ''));
   for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['D', 0];
   g.battle = null;
+  g.aura = noAura(); // spell_sta = 7
   t.deathSays.slice(0, 6).forEach(line);
   say(s.members[0].name);
   line(t.deathSays[6]);

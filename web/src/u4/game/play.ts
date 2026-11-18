@@ -50,6 +50,7 @@ import { afterStep, creaturesTurn, fire, follow, hazards, spawn, windowAt, type 
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
+import { auraSign, auraTurn } from './aura.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
@@ -192,9 +193,6 @@ export class U4Play implements MoveWorld {
     for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) if (!covered(x, y)) d.tile(this.view[y * 11 + x], x, y);
   }
 
-  /** The spell's sign beside the food (spell_sta: 7, none, until the spells' plan). */
-  spellSign = 7;
-
   /**
    * The party's panel (dspl_Stats): each member's number, name (eight letters) and hit points, and the status letter;
    * then the food, the spell's sign, and the gold - or, aboard ship, the hull. The moons (C_3A80) and the wind (C_353D)
@@ -225,7 +223,7 @@ export class U4Play implements MoveWorld {
     t.moveTo(0x18, 10);
     g.print(`F:${four(Math.floor(s.food / 100))} `);
     t.font = U4_OWN;
-    g.printChar(this.spellSign);
+    g.printChar(auraSign(g)); // the spell at work (aura.ts)
     t.font = 0;
     g.print(s.transport < HORSE_W ? ` SHP:${String(s.hull).padStart(2, '0')}  ` : ` G:${four(s.gold)}`);
     const [a, b] = this.moons.glyphs();
@@ -510,6 +508,7 @@ export class U4Play implements MoveWorld {
       if (turn) {
         const { starving } = endTurn(this.p, (m) => this.rand(m), g.options.rules);
         if (starving) this.say('Starving!!!');
+        auraTurn(g); // the Apple II's end_turn (aura.ts)
         // C_10FD: no one left alive - Lord British raises the party (C_0EB1).
         if (partyDead(this.p)) {
           raised(g, (t) => this.say(t));

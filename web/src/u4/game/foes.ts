@@ -16,6 +16,7 @@ import { foeAt, hurtMember, memberAt, nextStep, strikeFoe, struck, type CombatVi
 import type { U4Game } from './game.ts';
 import { karmaUp } from './talk.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
+import { auraIs, auraTurn, setAura } from './aura.ts';
 
 const MIMIC = 0xac;
 const REAPER = 0xb0;
@@ -109,8 +110,7 @@ function blow(g: U4Game, view: CombatView, m: number, i: number): void {
 
 /** C_9BE5: foe `i` strikes member `m` - turned by Protection one time in two, or by the member's armour. */
 function melee(g: U4Game, view: CombatView, i: number, m: number): void {
-  const b = g.battle!;
-  if (b.spells.protection > 0 && g.random(0, 255) & 1) return;
+  if (auraIs(g, 'P') && g.random(0, 255) & 1) return;
   if (armourTurns(g.data.exe.armourValues[g.s.members[m].armour], g.random(0, 255))) return;
   blow(g, view, m, i);
 }
@@ -166,7 +166,7 @@ function flees(g: U4Game, view: CombatView, i: number): void {
 /** CheckJinx: under Jinx, a foe stepping onto another strikes it for 0-63 - and that is its turn. */
 function jinxed(g: U4Game, view: CombatView, x: number, y: number): boolean {
   const b = g.battle!;
-  if (b.spells.jinx <= 0) return false;
+  if (!auraIs(g, 'J')) return false;
   const other = foeAt(b, x, y);
   if (other < 0) return false;
   strikeFoe(g, view, other, -1, g.random(0, 255) & 0x3f);
@@ -188,9 +188,9 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
   }
   if (shoots && (rand() & 3) === 0) {
     const kind = missileOf(f.base, rand);
-    if (kind && (kind !== 0x4e || b.spells.negate <= 0)) return missile(g, view, i, kind, dx, dy);
+    if (kind && (kind !== 0x4e || !auraIs(g, 'N'))) return missile(g, view, i, kind, dx, dy);
   }
-  if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && b.spells.negate <= 0) {
+  if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && !auraIs(g, 'N')) {
     for (let j = g.s.size - 1; j >= 0; j--)
       if (b.party[j] && g.s.members[j].status === 'G' && rand() & 1) {
         g.s.members[j].status = 'S';
@@ -262,7 +262,7 @@ export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
     if (!f) continue;
     if (!f.asleep || (rand() & 7) === 0) {
       f.asleep = false;
-      if (f.base === ZORN) b.spells.negate = 2;
+      if (f.base === ZORN) setAura(g, 'N', 2);
       if (f.base === WISP && (rand() & 7) === 0) {
         let x: number, y: number;
         do [x, y] = [rand() % 11, rand() % 11];
@@ -278,7 +278,7 @@ export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
     if (b.party.every((p) => p === null)) break;
   }
   recoverMagic(g);
-  for (const k of ['negate', 'jinx', 'protection', 'quickness'] as const) if (b.spells[k] > 0) b.spells[k]--;
+  auraTurn(g);
   await Promise.resolve();
 }
 

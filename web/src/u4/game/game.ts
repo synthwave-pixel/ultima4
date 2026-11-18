@@ -13,6 +13,7 @@ import { readNpcs, type Npcs } from '../data/maps.ts';
 import { readParty, type Party } from '../state/party.ts';
 import type { U4Data } from './data.ts';
 import type { Battle } from './battle.ts';
+import { noAura, type Aura } from './aura.ts';
 import type { TownState } from './town.ts';
 import { Vocabulary } from '../../game/words.ts';
 
@@ -34,6 +35,8 @@ export class U4Game extends GameCore {
   words = new Vocabulary();
   /** The townsman talked to now (the people's table's slot, talk.ts), or -1. */
   talkingTo = -1;
+  /** The spell at work (aura.ts: spell_sta, spell_cnt), not saved. */
+  aura: Aura = noAura();
 
   constructor(
     readonly data: U4Data,
