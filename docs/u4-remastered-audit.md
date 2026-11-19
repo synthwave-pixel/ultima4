@@ -559,3 +559,20 @@ Each ends playable or testable. 8c can run beside 8a and 8b.
 - The baked corridor rebuilt into resources so the engine's restyling path is used unchanged; a shared seam only if
   that fails.
 - The party on foot as Ultima V's Enhanced draws it; the frame's tone by Ultima IV's places.
+
+## 8. The owner's answers (2026-11-19)
+
+All five recommendations taken, and the calls above stand:
+
+1. (a): the player's own Ultima IV tile, lifted and toned, where Ultima V has no art; new art only where the owner
+   marks one on the dev page (likely the balloon and the hull pieces).
+2. (a): the party dressed as Ultima V dresses a companion, by person (so by class).
+3. (a): the bake ships only the TILES.16 tiles the map points at, pinned by a test.
+4. (a): Ztats in plan 8 (8b), both interfaces.
+5. (a): nothing more for the virtues on the Enhanced screen.
+
+**Keep the mappings and the art's making tweakable** (the owner): the Ultima IV-to-art map is one readable data file,
+each row naming the Ultima IV tile, its source (Ultima V tile and frames, the player's own tile, the lettering, or
+new art) and a note on why; the bake is a re-runnable tool with its inputs, steps and outputs written down beside it
+(how to change a row, re-bake, and check the result on the dev page); new art is drawn by code in `web/tools/art/`,
+never hand-painted pixels with no source. A change of mind about any tile is one edit and one re-bake.
