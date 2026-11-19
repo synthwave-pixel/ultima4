@@ -140,7 +140,8 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   if (f.base !== LORD_BRITISH && foeKilled(f.hp, damage)) {
     view.say(`${name} Killed!`);
     // Modern: harm to the innocent felt (decision 6) - a townsman, or a creature not evil, killed by the party.
-    if (killer >= 0 && notEvil(f.base)) deed(g, f.base < 0x80 ? 'killTownsman' : 'killCreature', (t) => view.say(t));
+    // (Only in a fight the party began: a rat that came at it may be killed - the owner's.)
+    if (killer >= 0 && b.provoked && notEvil(f.base)) deed(g, f.base < 0x80 ? 'killTownsman' : 'killCreature', (t) => view.say(t));
     if (killer >= 0) {
       const xp = killXp(g.data.exe.monsterHp[creatureIndex(f.base)]);
       giveXp(g.s, killer, xp, g.options.rules);
@@ -336,8 +337,9 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const b = g.battle!;
   for (const d of DIRS) {
     const foe = reachFoe(g, i, d);
-    // Modern: killing the innocent costs (decision 6), so striking one is Attack! (decision 5's marks).
-    const word = foe >= 0 && g.options.rules === 'modern' && notEvil(b.foes[foe]!.base) ? 'Attack!' : 'Attack';
+    // Modern: killing the innocent in a fight the party began costs (decision 6), so striking one is Attack!
+    // (decision 5's marks).
+    const word = foe >= 0 && g.options.rules === 'modern' && b.provoked && notEvil(b.foes[foe]!.base) ? 'Attack!' : 'Attack';
     if (foe >= 0) out.push({ label: `${word} (${NAMES[d].toLowerCase()})`, act: 'attack', d });
   }
   // Story and Modern: a flee that costs karma, marked (decision 5) - offered where the member stands at the edge.
@@ -606,6 +608,7 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
  * C_7DFE, C_7DBC, C_7FD7: a fight with `foeTile` begun ("**** Combat ****"), fought, ended (C_837A) and the battle
  * put away; a party killed is raised by Lord British (C_10FD, C_0EB1). `camp` is a night's ambush's field (C_7D92):
  * the inn's leaves nothing behind (from nowhere on the map); a camp's in Britannia, given where it stood, its chest.
+ * `provoked`: the party began it (Battle.provoked).
  */
 export async function startFight(
   g: U4Game,
@@ -614,9 +617,10 @@ export async function startFight(
   from: FoeFrom | null,
   theirTurn: TheirTurn,
   camp?: string,
+  provoked = false,
 ): Promise<Ending> {
   view.say('\n**** Combat ****\n');
-  beginBattle(g, foeTile, from, camp);
+  beginBattle(g, foeTile, from, camp).provoked = provoked;
   view.draw();
   try {
     const how = await fight(g, view, theirTurn);

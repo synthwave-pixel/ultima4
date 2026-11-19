@@ -54,8 +54,10 @@ export function attackAt(g: U4Game, d: Dir, say: (text: string) => void): number
     return null;
   }
   const n = g.monsters;
-  if (g.town)
+  if (g.town) {
     for (let j = 31; j >= 0; j--) if (n.baseTile[j] === GUARD || n.baseTile[j] === LORD_BRITISH) [n.movement[j], n.talk[j]] = [0xff, 0];
+    g.town.turnedOn = true;
+  }
   if (costsKarma(g, i)) deed(g, 'attackInnocent', say);
   return i;
 }

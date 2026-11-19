@@ -39,6 +39,8 @@ export interface TownState {
   talk: (TalkRecord | null)[];
   floor: 1 | 2;
   door: { x: number; y: number; turns: number } | null;
+  /** The party's attack has turned the town's guards on it (CMD_Attack): their fights after are the party's own. */
+  turnedOn?: boolean;
 }
 
 /** The location (1-32) whose square is (x, y) in Britannia (CMD_Enter's search, last first), or 0. */

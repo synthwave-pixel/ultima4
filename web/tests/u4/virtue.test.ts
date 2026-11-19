@@ -2,9 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
-import { beginBattle } from '../../src/u4/game/battle.ts';
+import { beginBattle, type Battle } from '../../src/u4/game/battle.ts';
 import { creatureIndex } from '../../src/u4/game/blows.ts';
-import { endFight, fight, strikeFoe } from '../../src/u4/game/combat.ts';
+import { endFight, fight, startFight, strikeFoe } from '../../src/u4/game/combat.ts';
+import { attackAt } from '../../src/u4/game/attack.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -19,7 +20,7 @@ import { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
 import { atShop, fakeView, said } from './shopHelpers.ts';
-import { memoryStore } from './magicHelpers.ts';
+import { memoryStore, party } from './magicHelpers.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => {
@@ -89,7 +90,7 @@ describe('the deed table (virtue.ts DEEDS)', () => {
     expect(row('wrongMantra', 'classic')).toEqual([[SPIRITUALITY, -3]]);
     expect(row('killCreature', 'classic')).toEqual([]);
     expect(row('killTownsman', 'classic')).toEqual([]);
-    // Decisions 6 and 8, in Modern alone; Story keeps Classic's amounts.
+    // Decisions 6 and 8.
     expect(row('victory', 'modern')).toEqual([[VALOR, 1]]);
     expect(row('memberKilled', 'modern')).toEqual([]);
     expect(row('killCreature', 'modern')).toEqual([[COMPASSION, -2]]);
@@ -97,8 +98,9 @@ describe('the deed table (virtue.ts DEEDS)', () => {
       [COMPASSION, -5],
       [JUSTICE, -5],
     ]);
-    for (const name of ['victory', 'memberKilled', 'killCreature', 'killTownsman'] as const)
-      expect(row(name, 'story')).toEqual(row(name, 'classic'));
+    // Decision 8 in Story too (the owner's follow-up); decision 6 Modern's alone.
+    for (const name of ['victory', 'memberKilled'] as const) expect(row(name, 'story')).toEqual(row(name, 'modern'));
+    for (const name of ['killCreature', 'killTownsman'] as const) expect(row(name, 'story')).toEqual(row(name, 'classic'));
     // Every other deed the same amounts in every column (Story's and Modern's differ by their throttles).
     for (const name of Object.keys(DEEDS) as DeedName[])
       if (!['victory', 'memberKilled', 'killCreature', 'killTownsman'].includes(name)) {
@@ -406,18 +408,18 @@ function endFightAfter(f: ReturnType<typeof field>): void {
   endFight(f.g, f.view, 'fled');
 }
 
-describe('Modern’s deeds (decisions 6 and 8)', () => {
-  it('gives valor 1 for every victory over evil in Modern, 0 or 1 elsewhere', () => {
+describe('Story’s and Modern’s deeds (decisions 6 and 8)', () => {
+  it('gives valor 1 for every victory over evil in Story and Modern, 0 or 1 in Classic', () => {
     for (const rules of ['classic', 'story', 'modern'] as const) {
       const f = field([]);
       f.g.options.rules = rules;
       f.g.random = () => 0; // the coin's 0
       endFight(f.g, f.view, 'won');
-      expect(f.g.s.karma[VALOR]).toBe(rules === 'modern' ? 51 : 50);
+      expect(f.g.s.karma[VALOR]).toBe(rules === 'classic' ? 50 : 51);
     }
   });
 
-  it('pays no sacrifice for a companion’s death in Modern', async () => {
+  it('pays no sacrifice for a companion’s death in Story and Modern', async () => {
     for (const rules of ['classic', 'story', 'modern'] as const) {
       const f = field([[3, 5]], 2);
       f.g.options.rules = rules;
@@ -434,14 +436,15 @@ describe('Modern’s deeds (decisions 6 and 8)', () => {
       const before = f.g.s.karma[SACRIFICE];
       await foesTurn(f.g, f.view);
       expect(f.g.s.members[1].status).toBe('D');
-      expect(f.g.s.karma[SACRIFICE] - before).toBe(rules === 'modern' ? 0 : 1);
+      expect(f.g.s.karma[SACRIFICE] - before).toBe(rules === 'classic' ? 1 : 0);
     }
   });
 
-  it('costs 2 compassion for a creature not evil killed, 5 compassion and 5 justice for a townsman, in Modern alone', () => {
-    const kill = (rules: 'classic' | 'story' | 'modern', tile: number, killer = 0): number[] => {
+  it('costs 2 compassion for a creature not evil killed, 5 compassion and 5 justice for a townsman, in Modern alone, in a fight the party began', () => {
+    const kill = (rules: 'classic' | 'story' | 'modern', tile: number, killer = 0, provoked = true): number[] => {
       const f = field([[3, 5]], 1, 6, tile);
       f.g.options.rules = rules;
+      f.b.provoked = provoked;
       strikeFoe(f.g, f.view, 0, killer, 255);
       expect(f.b.foes[0]).toBeNull();
       return [f.g.s.karma[COMPASSION], f.g.s.karma[JUSTICE]];
@@ -450,9 +453,65 @@ describe('Modern’s deeds (decisions 6 and 8)', () => {
     expect(kill('modern', 0x50)).toEqual([45, 45]); // a guard, as any townsman
     expect(kill('modern', 0xc0)).toEqual([50, 50]); // an orc: evil
     expect(kill('modern', RAT, -1)).toEqual([50, 50]); // killed by no member (a field, another foe)
+    // A fight the creatures began (rats coming at the party): nothing (the owner's).
+    expect(kill('modern', RAT, 0, false)).toEqual([50, 50]);
+    expect(kill('modern', 0x50, 0, false)).toEqual([50, 50]);
     for (const rules of ['classic', 'story'] as const) {
       expect(kill(rules, RAT)).toEqual([50, 50]);
       expect(kill(rules, 0x50)).toEqual([50, 50]);
+    }
+  });
+});
+
+describe('who began the fight (the owner’s, decision 6)', () => {
+  /** The battles the game sets, in turn. */
+  const battles = (g: U4Game): Battle[] => {
+    const seen: Battle[] = [];
+    let b: Battle | null = null;
+    Object.defineProperty(g, 'battle', {
+      get: () => b,
+      set: (v: Battle | null) => {
+        b = v;
+        if (v) seen.push(v);
+      },
+    });
+    return seen;
+  };
+
+  it('counts a fight begun by the party’s Attack, or by a town it turned on, as the party’s', async () => {
+    // An attack on a creature in Britannia.
+    const { g, p } = party(1);
+    g.options.rules = 'modern';
+    const n = g.monsters;
+    n.tile[0] = n.baseTile[0] = RAT;
+    [n.x[0], n.y[0], n.prevX[0], n.prevY[0]] = [g.s.x + 1, g.s.y, g.s.x + 1, g.s.y];
+    const seen = battles(g);
+    steps(g, p, [Pad.A, 'Attack! (east)']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(seen.map((b) => b.provoked)).toEqual([true]);
+    // A creature coming at the party: not.
+    const f = field([]);
+    f.g.battle = null;
+    let r = 7;
+    f.g.random = () => (r = (r * 37 + 11) & 0xff); // varying (a constant loops in the foes' placing)
+    const met = battles(f.g);
+    f.p.keys.push(K.Space);
+    await expect(startFight(f.g, f.view, RAT, null, foesTurn)).rejects.toThrow(/ran out of keys/);
+    expect(met.map((b) => b.provoked)).toEqual([false]);
+    // A town: a guard coming at the party is the party's fight only once its attack has turned the town on it.
+    for (const turned of [false, true]) {
+      const town = beside(14);
+      let q = 7;
+      town.g.random = () => (q = (q * 37 + 11) & 0xff);
+      const gn = town.g.monsters;
+      gn.baseTile[3] = gn.tile[3] = 0x50;
+      [gn.x[3], gn.y[3], gn.movement[3]] = [town.g.s.x, town.g.s.y + 1, 0xff];
+      if (turned) attackAt(town.g, 'E', () => {});
+      town.g.monsters.baseTile[town.slot] = 0; // Julio gone: the guard alone
+      const fights = battles(town.g);
+      town.p.keys.push(K.Space);
+      await expect(new U4Play(town.g).run()).rejects.toThrow(/ran out of keys/);
+      expect(fights.map((b) => b.provoked)).toEqual([turned]);
     }
   });
 });
@@ -499,14 +558,16 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     expect(c.g.s.karma[VALOR]).toBe(48);
   });
 
-  it('marks the killing of the innocent in a fight Attack! in Modern', async () => {
-    for (const rules of ['classic', 'story', 'modern'] as const) {
-      const f = field([[3, 5]], 1, 6, RAT);
-      f.g.options.rules = rules;
-      const shown = menus(f, [Pad.A, K.Escape, K.Space]);
-      await expect(fight(f.g, f.view)).rejects.toThrow(/ran out of keys/);
-      expect(shown[1][0]).toBe(rules === 'modern' ? 'Attack! (east)' : 'Attack (east)');
-    }
+  it('marks the killing of the innocent in a fight the party began Attack! in Modern', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const)
+      for (const provoked of [true, false]) {
+        const f = field([[3, 5]], 1, 6, RAT);
+        f.g.options.rules = rules;
+        f.b.provoked = provoked;
+        const shown = menus(f, [Pad.A, K.Escape, K.Space]);
+        await expect(fight(f.g, f.view)).rejects.toThrow(/ran out of keys/);
+        expect(shown[1][0]).toBe(rules === 'modern' && provoked ? 'Attack! (east)' : 'Attack (east)');
+      }
   });
 
   it('marks blood’s No in Story and Modern', async () => {

@@ -62,6 +62,8 @@ export interface Battle {
   ambush: boolean;
   /** A foe struck by the party (a blow or a spell): fleeing the innocent then pays nothing (Story and Modern). */
   harmed: boolean;
+  /** A fight the party began: its own Attack, or a town its attack turned on it (Modern's harm to the innocent). */
+  provoked: boolean;
 }
 
 /** C_7C65's fields, by its index (D_2512). */
@@ -192,6 +194,7 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
     snap: null,
     ambush: camp !== undefined,
     harmed: false,
+    provoked: false,
   };
   g.battle = battle;
   return battle;

@@ -64,8 +64,9 @@ const each = (virtues: readonly number[], amount: number): Change[] => virtues.m
 
 /**
  * Every deed of 1985 (the audit's section 1, cited routine by routine there), and the owner's (its section 8):
- * decision 2's throttles under Story and Modern; decision 3's last gold (a bug: every mode); decisions 6 and 8 in Modern
- * alone - harm to the innocent, valor a victory, no sacrifice for a companion's death.
+ * decision 2's throttles under Story and Modern; decision 3's last gold (a bug: every mode); decision 8 under Story and
+ * Modern - valor a victory, no sacrifice for a companion's death; decision 6 in Modern alone - harm to the innocent, in
+ * a fight the party began (its own Attack, or a town its attack turned on it), never one the creatures began.
  */
 export const DEEDS = {
   /** C_A163: a Yes to a humility question (a boast). */
@@ -96,12 +97,12 @@ export const DEEDS = {
   /** C_9C56: a foe not evil flees. */
   foeFlees: same(each([COMPASSION, JUSTICE], 1), 'none'),
   /** C_837A: "Victory!" over an evil foe. */
-  victory: { classic: [[VALOR, 'coin']], story: [[VALOR, 'coin']], modern: [[VALOR, 1]], throttle: ['none'] },
+  victory: { classic: [[VALOR, 'coin']], story: [[VALOR, 1]], modern: [[VALOR, 1]], throttle: ['none'] },
   /** C_96B9: a member killed. */
-  memberKilled: { classic: [[SACRIFICE, 1]], story: [[SACRIFICE, 1]], modern: [], throttle: ['none'] },
-  /** COM_DoDamage: a creature not evil killed by the party (Modern's: Justice's third vision). */
-  killCreature: { classic: [], story: [], modern: [[COMPASSION, -2]], throttle: ['none'] },
-  /** COM_DoDamage: a townsman killed by the party (Modern's). */
+  memberKilled: { classic: [[SACRIFICE, 1]], story: [], modern: [], throttle: ['none'] },
+  /** COM_DoDamage: a creature not evil killed by the party in a fight it began (Modern's: Justice's third vision). */
+  killCreature: { classic: [], story: [], modern: [[COMPASSION, -2]], throttle: ['a fight the party began'] },
+  /** COM_DoDamage: a townsman killed by the party in a fight it began (Modern's). */
   killTownsman: {
     classic: [],
     story: [],
@@ -109,7 +110,7 @@ export const DEEDS = {
       [COMPASSION, -5],
       [JUSTICE, -5],
     ],
-    throttle: ['none'],
+    throttle: ['a fight the party began'],
   },
   /** SHP_reagent: reagents bought. */
   reagents: same(each([HONESTY, JUSTICE, HONOR], 2), 'none', 'once a shop visit, never for a short payment'),

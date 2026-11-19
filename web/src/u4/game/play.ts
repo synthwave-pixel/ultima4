@@ -658,14 +658,14 @@ export class U4Play implements MoveWorld {
       return 'held';
     }
     const slot = attackAt(g, d, (t) => this.say(t));
-    if (slot !== null) await this.fightWith(slot);
+    if (slot !== null) await this.fightWith(slot, true);
     return true;
   }
 
-  /** C_7DFE: a fight with the one in `slot` (taken off the map), then the map again. */
-  private async fightWith(slot: number): Promise<Ending> {
+  /** C_7DFE: a fight with the one in `slot` (taken off the map), then the map again; `provoked`, the party began it. */
+  private async fightWith(slot: number, provoked = false): Promise<Ending> {
     const { tile, from } = takeFromMap(this.g, slot);
-    const how = await startFight(this.g, this.combatView, tile, from, foesTurn);
+    const how = await startFight(this.g, this.combatView, tile, from, foesTurn, undefined, provoked);
     this.refresh();
     this.panel();
     return how;
@@ -722,7 +722,7 @@ export class U4Play implements MoveWorld {
           if (attacker !== null) {
             // C_5293's aggressive townsman beside the party: "Attacked by", and the fight (C_7DFE).
             this.say(`Attacked by ${creatureName(this.g.data.exe, this.npcs.baseTile[attacker])}`);
-            await this.fightWith(attacker);
+            await this.fightWith(attacker, town.turnedOn === true);
           }
         } else {
           // The window follows the party, the balloon's drift too (1985's D_959C scrolls aloft as afoot).
