@@ -1,0 +1,142 @@
+/**
+ * gypsyCards.ts
+ *
+ * The gypsy's reading on her cards, as TITLE.EXE asks it (C_2C12): seven questions, each two virtues' cards laid on
+ * the table either side of her abacus (the lower virtue's on the left), a page saying whose they are, then the
+ * dilemma - its answer A the left card's virtue, B the right's - and a bead threaded on the abacus for each, white for
+ * the chosen, black for the other (C_2B2A). No way back within the reading (1985's).
+ *
+ * Answered per look, as Ultima V's gypsy is (intro.ts dilemma, chooseBowl): in Retro (or wherever the look sets
+ * nothing) the dilemma printed as 1985 printed it, A or B typed, a controller's A answering A and its B answering B;
+ * in Enhanced the question and its answers set anew in the band under the cards (fx.choice, Ultima IV's layout), the
+ * d-pad lighting a card - its answer white, its fire on it (fx.stage) - and A taking it; A or B typed with letters
+ * input answer at once; B at a card nothing.
+ */
+
+import { splitQuestion } from '../../game/intro.ts';
+import { asPad, upper } from '../../game/input.ts';
+import { K, Pad } from '../../game/io.ts';
+import type { ChoiceLayout } from '../../ui/storyText.ts';
+import type { Indexed } from '../data/shapes.ts';
+import { str, type TitleTables } from '../data/titleExe.ts';
+import { CARD_RECTS, pagePicture, placeBead, placeCard, STORY_PAGES, storyArt } from '../ui/storyPicture.ts';
+import type { U4Game } from './game.ts';
+import { rounds, type Reading } from './newGame.ts';
+import type { StoryScreen } from './storyScreen.ts';
+
+/**
+ * Ultima IV's choice (Ultima V's ChoiceLayout): the question across the band's top under the cards and the abacus,
+ * each answer under its card (the cards at x 8-103 and 216-311), the band under the pictures cleared first.
+ */
+export const U4_CHOICE: ChoiceLayout = {
+  columns: [
+    [4, 108],
+    [212, 316],
+  ],
+  answers: [178, 199],
+  question: [4, 152, 316, 176],
+  clear: [0, 152, 319, 199],
+};
+
+/** The cards' page's words (STR(0x35), STR(0x36), STR(0x37), then STR(0x38)); the names from STR(0x39). */
+const FIRST_CARDS = 0x35;
+const MORE_CARDS = 0x36;
+const LAST_CARDS = 0x37;
+const UPON_THE_TABLE = 0x38;
+const NAMES = 0x39;
+/** The moment in the fire after a card is taken (Ultima V's chooseBowl's): frames of 33 ms. */
+const FIRE_FRAMES = 14;
+const FRAME_MS = 33;
+
+const A = 0x41;
+const B = 0x42;
+
+/**
+ * The Enhanced look's answer: the d-pad lights a card (its answer white, its fire stirring), A (or Return, or Z) takes
+ * the one lit; A or B typed with letters input takes that card at once. 0 the left, 1 the right.
+ */
+async function chooseCard(g: U4Game, question: string, left: string, right: string): Promise<number> {
+  const fx = g.p.fx;
+  const now = (): number => g.p.now?.() ?? performance.now();
+  let lit = -1;
+  let taken = false;
+  for (;;) {
+    const raw = g.p.pollKey();
+    if (raw) {
+      const typed = upper(raw);
+      if (g.options.input !== 'controller' && (typed === A || typed === B)) {
+        lit = typed - A;
+        taken = true;
+        fx.choice?.(question, left, right, lit, U4_CHOICE);
+      } else {
+        const k = asPad(g, raw);
+        const to = k === K.Left ? 0 : k === K.Right ? 1 : lit;
+        if (to !== lit) {
+          lit = to;
+          fx.choice?.(question, left, right, lit, U4_CHOICE);
+        } else if ((k === Pad.A || k === K.Enter || upper(k) === 0x5a) && lit >= 0) taken = true;
+      }
+    }
+    fx.stage?.({ figure: null, fire: lit >= 0 ? CARD_RECTS[lit] : null, now: now() });
+    if (taken) break;
+    await g.p.sleep(FRAME_MS);
+  }
+  for (let i = 0; i < FIRE_FRAMES; i++) {
+    fx.stage?.({ figure: null, fire: CARD_RECTS[lit], now: now() });
+    await g.p.sleep(FRAME_MS);
+  }
+  fx.stage?.(null);
+  return lit;
+}
+
+/** 1985's answer: the dilemma printed (or set as a page by the look), A or B - a controller's A and B, Z and X - taken. */
+async function typeAnswer(g: U4Game, s: StoryScreen, pic: Indexed, dilemma: string): Promise<number> {
+  s.page(pic, dilemma);
+  for (;;) {
+    const k = upper(await g.p.waitKey(() => {}));
+    if (k === A || k === Pad.A || k === 0x5a) return 0;
+    if (k === B || k === Pad.B || k === 0x58) return 1;
+  }
+}
+
+/** The seven questions on the cards (C_2C12); the reading, and the abacus's picture as it ends. */
+export async function consultGypsy(g: U4Game, t: TitleTables, s: StoryScreen): Promise<{ reading: Reading; pic: Indexed }> {
+  const art = storyArt(g.data.files);
+  const abacus = art('ABACUS');
+  const pic = pagePicture(art, STORY_PAGES - 1);
+  const asking = rounds(t, (n) => g.random(0, n - 1));
+  let r = asking.next(0);
+  for (let q = 0; !r.done; q++) {
+    const [a, b] = r.value;
+    placeCard(pic, art, t.cardFiles, a, 0);
+    placeCard(pic, art, t.cardFiles, b, 1);
+    const lead = str(t, q === 0 ? FIRST_CARDS : q === 6 ? LAST_CARDS : MORE_CARDS);
+    s.page(pic, lead + str(t, UPON_THE_TABLE) + str(t, NAMES + a) + t.cardsAnd + str(t, NAMES + b) + t.sheSays);
+    await s.read(false, false);
+    const dilemma = str(t, t.dilemmaAt[a] + b);
+    const split = splitQuestion(dilemma.replace(/\n/g, ' '));
+    let side: number;
+    if (split) {
+      s.page(pic, '');
+      side = g.p.fx.choice?.(split.question, split.a, split.b, -1, U4_CHOICE)
+        ? await chooseCard(g, split.question, split.a, split.b)
+        : await typeAnswer(g, s, pic, dilemma);
+    } else side = await typeAnswer(g, s, pic, dilemma);
+    const won = side === 0 ? a : b;
+    placeBead(pic, abacus, t.beadRows, won, q, true);
+    placeBead(pic, abacus, t.beadRows, won === a ? b : a, q, false);
+    s.show(pic);
+    r = asking.next(won);
+  }
+  return { reading: r.value, pic };
+}
+
+/** The abacus (ABACUS.EGA whole) threaded with the beads of a reading made without the cards (Choose thy virtue). */
+export function threadBeads(abacus: Indexed, t: TitleTables, reading: Reading): Indexed {
+  const pic: Indexed = { ...abacus, height: 152, pixels: abacus.pixels.slice(0, 320 * 152) };
+  reading.asked.forEach((q, i) => {
+    placeBead(pic, abacus, t.beadRows, q.won, i, true);
+    placeBead(pic, abacus, t.beadRows, q.won === q.a ? q.b : q.a, i, false);
+  });
+  return pic;
+}

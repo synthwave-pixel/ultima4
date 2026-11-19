@@ -27,6 +27,13 @@ export const CLASSIC_YEAR = 1985;
 /** The Avatar's name: eleven letters at most (C_2656, its limit of 12 less one). */
 export const NAME_MAX = 11;
 
+/** One of the gypsy's questions: its two virtues (a < b, a the left card's), and the one chosen. */
+export interface Question {
+  a: number;
+  b: number;
+  won: number;
+}
+
 /** What the gypsy's reading gave: the karma for each virtue, and the Avatar's strength, dexterity, intelligence. */
 export interface Reading {
   karma: number[];
@@ -35,15 +42,18 @@ export interface Reading {
   int: number;
   /** The virtue the last question was won by: the Avatar's (lastVirtue). */
   virtue: number;
+  /** The seven questions in turn (the abacus's beads, C_2B2A). */
+  asked: Question[];
 }
 
 /**
- * The gypsy's seven questions (C_2C12): each sets two virtues against each other, none asked twice before every
- * other has been (four questions, then two of their winners, then the last two); the one chosen gains 5 karma and
- * its gifts. `pick(a, b)` chooses between virtues a and b (a < b); `rand(n)` is 0 to n - 1, for which two are asked.
+ * The gypsy's seven questions (C_2C12), asked one at a time: each sets two virtues against each other, none asked
+ * twice before every other has been (four questions, then two of their winners, then the last two); the one chosen
+ * gains 5 karma and its gifts. Yields each question's two virtues (a < b), given back the one chosen; returns the
+ * reading. `rand(n)` is 0 to n - 1, for which two are asked.
  */
-export function gypsy(t: TitleTables, pick: (a: number, b: number) => number, rand: (n: number) => number): Reading {
-  const r: Reading = { karma: Array<number>(8).fill(50), str: 15, dex: 15, int: 15, virtue: 0 };
+export function* rounds(t: TitleTables, rand: (n: number) => number): Generator<[number, number], Reading, number> {
+  const r: Reading = { karma: Array<number>(8).fill(50), str: 15, dex: 15, int: 15, virtue: 0, asked: [] };
   const used = Array<number>(8).fill(0);
   for (let q = 0; q < 7; q++) {
     // After the fourth and the sixth, the winners may be asked again (the losers, 0xff, never).
@@ -56,8 +66,9 @@ export function gypsy(t: TitleTables, pick: (a: number, b: number) => number, ra
     let a = free();
     let b = free(a);
     if (b < a) [a, b] = [b, a];
-    const won = pick(a, b);
+    const won: number = yield [a, b];
     const lost = won === a ? b : a;
+    r.asked.push({ a, b, won });
     r.virtue = won;
     used[won] = 1;
     r.karma[won] += 5;
@@ -67,6 +78,14 @@ export function gypsy(t: TitleTables, pick: (a: number, b: number) => number, ra
     used[lost] = 0xff;
   }
   return r;
+}
+
+/** The gypsy's seven questions (rounds), each answered at once by `pick(a, b)`, the virtue chosen of a and b (a < b). */
+export function gypsy(t: TitleTables, pick: (a: number, b: number) => number, rand: (n: number) => number): Reading {
+  const asking = rounds(t, rand);
+  let r = asking.next(0);
+  while (!r.done) r = asking.next(pick(...r.value));
+  return r.value;
 }
 
 /** The reading that ends in `virtue`: it wins every question it is in; the others fall as `rand` says. */
