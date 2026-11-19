@@ -81,6 +81,9 @@ export interface RoomState {
   exitX: number;
   exitY: number;
   altar: -1 | 0 | 1 | 2;
+  /** The foes it began with (their tiles), and whether one fled (C_9C56): decisions 5 and 6 read them as it is left. */
+  began: number[];
+  fled: boolean;
 }
 
 /** C_7C65's fields, by its index (D_2512). */
@@ -253,9 +256,13 @@ export function altarOf(g: U4Game): -1 | 0 | 1 | 2 {
   return g.s.x === 3 ? 1 : g.s.x < 3 ? 0 : 2;
 }
 
-/** The room's foes as its file has them, by slot (decision 5's rooms left cleared: plan 7b). */
-export function roomFoes(_g: U4Game, room: Room): { tile: number; x: number; y: number }[] {
-  return Array.from(room.foeTile, (tile, i) => ({ tile, x: room.foeX[i], y: room.foeY[i] }));
+/**
+ * The room's foes as its file has them, by slot - but none in a room left with all its foes dead this trip, under Story
+ * and Modern (decision 5: it stays empty till the party leaves the dungeon); Classic fills it every time, as 1985.
+ */
+export function roomFoes(g: U4Game, room: Room): { tile: number; x: number; y: number }[] {
+  const empty = g.options.rules !== 'classic' && g.dungeon!.cleared.has(roomIndex(g));
+  return Array.from(room.foeTile, (tile, i) => ({ tile: empty ? 0 : tile, x: room.foeX[i], y: room.foeY[i] }));
 }
 
 /**
@@ -293,7 +300,15 @@ export function beginRoom(g: U4Game, say: (text: string) => void): Battle {
     ambush: false,
     harmed: false,
     provoked: false,
-    room: { number: roomIndex(g), triggers: room.triggers.map((t) => ({ ...t })), exitX: 0, exitY: 0, altar },
+    room: {
+      number: roomIndex(g),
+      triggers: room.triggers.map((t) => ({ ...t })),
+      exitX: 0,
+      exitY: 0,
+      altar,
+      began: foes.flatMap((f) => (f ? [f.base] : [])),
+      fled: false,
+    },
   };
   g.battle = battle;
   return battle;

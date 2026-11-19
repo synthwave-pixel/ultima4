@@ -148,12 +148,13 @@ function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: numbe
   view.panel();
 }
 
-/** C_9C56: foe `i` off the field - "Flees!"; compassion and justice up one for a creature not evil. */
+/** C_9C56: foe `i` off the field - "Flees!"; compassion and justice up one for a creature not evil; a room's marked fled. */
 function flees(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
   const f = b.foes[i]!;
   view.say(`${creatureName(g.data.exe, f.base)} Flees!`);
   if (notEvil(f.base)) deed(g, 'foeFlees', (t) => view.say(t));
+  if (b.room) b.room.fled = true; // a room a foe fled is not left cleared (decisions 5, 6)
   b.foes[i] = null;
 }
 

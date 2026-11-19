@@ -101,9 +101,11 @@ describe('the deed table (virtue.ts DEEDS)', () => {
     // Decision 8 in Story too (the owner's follow-up); decision 6 Modern's alone.
     for (const name of ['victory', 'memberKilled'] as const) expect(row(name, 'story')).toEqual(row(name, 'modern'));
     for (const name of ['killCreature', 'killTownsman'] as const) expect(row(name, 'story')).toEqual(row(name, 'classic'));
+    // The dungeons' decision 6, Modern's alone: valor for a room of evil foes left all dead (plan 7b).
+    expect([row('roomCleared', 'classic'), row('roomCleared', 'story'), row('roomCleared', 'modern')]).toEqual([[], [], [[VALOR, 1]]]);
     // Every other deed the same amounts in every column (Story's and Modern's differ by their throttles).
     for (const name of Object.keys(DEEDS) as DeedName[])
-      if (!['victory', 'memberKilled', 'killCreature', 'killTownsman'].includes(name)) {
+      if (!['victory', 'memberKilled', 'killCreature', 'killTownsman', 'roomCleared'].includes(name)) {
         expect(row(name, 'story')).toEqual(row(name, 'classic'));
         expect(row(name, 'modern')).toEqual(row(name, 'classic'));
       }

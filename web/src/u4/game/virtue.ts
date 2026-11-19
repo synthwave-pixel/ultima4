@@ -99,6 +99,13 @@ export const DEEDS = {
   foeFlees: same(each([COMPASSION, JUSTICE], 1), 'none'),
   /** C_837A: "Victory!" over an evil foe. */
   victory: { classic: [[VALOR, 'coin']], story: [[VALOR, 1]], modern: [[VALOR, 1]], throttle: ['none'] },
+  /** A room of evil foes left with all of them dead (the owner's dungeon decision 6: 1985's rooms never say "Victory!"). */
+  roomCleared: {
+    classic: [],
+    story: [],
+    modern: [[VALOR, 1]],
+    throttle: ['a room left cleared stays empty for the trip (decision 5)'],
+  },
   /** C_96B9: a member killed. */
   memberKilled: { classic: [[SACRIFICE, 1]], story: [], modern: [], throttle: ['none'] },
   /** COM_DoDamage: a creature not evil killed by the party in a fight it began (Modern's: Justice's third vision). */

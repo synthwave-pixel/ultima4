@@ -9,6 +9,10 @@ import { endFight, ended, fightRoom, stepMember, type CombatView } from '../../s
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { cell, stepFrom } from '../../src/u4/game/dungeon.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
+import { loadDungeon } from '../../src/u4/game/dungeon.ts';
+import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
+import { DEEDS } from '../../src/u4/game/virtue.ts';
+import type { Rules } from '../../src/game/settings.ts';
 import { steamFiles, u4Files } from './helpers.ts';
 import { data, memoryStore } from './magicHelpers.ts';
 
@@ -80,6 +84,7 @@ describe('a dungeon’s room (C_7FFD)', () => {
   });
   it('never ends while one member is in the room, the foes dead or not; no Victory, valor or chest', () => {
     const { g, said } = onRoom(1, 0, 1, 0);
+    g.options.rules = 'classic'; // Modern pays valor for a room left all dead (decision 6, below)
     const b = beginRoom(g, () => {});
     b.foes.fill(null);
     expect(ended(b)).toBe(false);
@@ -202,5 +207,123 @@ describe('cells', () => {
   it('reads the cell under the party as it now stands', () => {
     const { g } = onRoom(1, 0, 1, 0);
     expect(cell(g, 1, 0, 1)).toBe(0xd1);
+  });
+});
+
+/**
+ * Room 1 of Deceit's level 2 (five of 0xDC, evil) begun, its foes as `foes` leaves them (all killed by default), and
+ * left by its west side.
+ */
+function leaveRoom1(it: ReturnType<typeof onRoom>, foes: (b: ReturnType<typeof beginRoom>) => void = (b) => b.foes.fill(null)) {
+  const b = beginRoom(it.g, () => {});
+  foes(b);
+  b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
+  stepMember(it.g, view(it.said), 0, 'W');
+  endFight(it.g, view(it.said), b.foes.every((f) => f === null) ? 'won' : 'fled');
+  it.g.battle = null;
+  [it.g.s.x, it.g.s.y, it.g.s.facing] = [0, 1, 0]; // back on the room's cell, come in going west again
+  return b;
+}
+
+const foesIn = (b: ReturnType<typeof beginRoom>): number => b.foes.filter((f) => f !== null).length;
+
+describe('rooms left cleared (decision 5: Story and Modern; Classic refills)', () => {
+  for (const rules of ['modern', 'story'] as Rules[])
+    it(`${rules}: a room left with its foes all dead stays empty, and is still a room to walk out of`, () => {
+      const it = onRoom(1, 0, 1, 0);
+      it.g.options.rules = rules;
+      expect(foesIn(leaveRoom1(it, (b) => b.foes.fill(null)))).toBe(0);
+      const again = beginRoom(it.g, () => {});
+      expect(foesIn(again)).toBe(0);
+      expect(again.foes).toHaveLength(16);
+      again.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
+      expect(stepMember(it.g, view(it.said), 0, 'W')).toBe('fled');
+      it.said.length = 0;
+      endFight(it.g, view(it.said), 'won');
+      expect(it.said).toContain('Leave Room!');
+    });
+  it('refills a room a foe fled, or one left with foes alive', () => {
+    const fled = onRoom(1, 0, 1, 0);
+    leaveRoom1(fled, (b) => {
+      b.foes.fill(null);
+      b.room!.fled = true;
+    });
+    expect(foesIn(beginRoom(fled.g, () => {}))).toBe(5);
+    const alive = onRoom(1, 0, 1, 0);
+    leaveRoom1(alive, (b) => b.foes.fill(null, 9));
+    expect(foesIn(beginRoom(alive.g, () => {}))).toBe(5);
+  });
+  it('Classic: refills every time', () => {
+    const it = onRoom(1, 0, 1, 0);
+    it.g.options.rules = 'classic';
+    leaveRoom1(it);
+    expect(foesIn(beginRoom(it.g, () => {}))).toBe(5);
+  });
+  it('refills once the party has left the dungeon (its levels read afresh)', () => {
+    const it = onRoom(1, 0, 1, 0);
+    leaveRoom1(it);
+    loadDungeon(it.g);
+    [it.g.s.x, it.g.s.y, it.g.s.z] = [0, 1, 1];
+    expect(foesIn(beginRoom(it.g, () => {}))).toBe(5);
+  });
+  it('keeps the rooms left cleared in a save below', () => {
+    const it = onRoom(1, 0, 1, 0);
+    leaveRoom1(it);
+    const d = parseU4(JSON.stringify(serializeU4(it.g)));
+    expect(d.rooms).toEqual([1]);
+    loadDungeon(it.g);
+    restoreU4(it.g, d);
+    [it.g.s.x, it.g.s.y, it.g.s.z, it.g.s.facing] = [0, 1, 1, 0];
+    expect(foesIn(beginRoom(it.g, () => {}))).toBe(0);
+  });
+  it('marks a foe fleeing a room (C_9C56) as fled', async () => {
+    const it = onRoom(1, 0, 1, 0);
+    const b = beginRoom(it.g, () => {});
+    b.foes.forEach((_, i) => i !== 8 && (b.foes[i] = null));
+    const f = b.foes[8]!;
+    [f.x, f.y, f.hp] = [0, 5, 1]; // at the west edge, fleeing (under 24), the party to the east
+    b.party[0] = { x: 5, y: 5, prevX: 5, prevY: 5 };
+    await foesTurn(it.g, view(it.said));
+    expect(b.foes[8]).toBeNull();
+    expect(b.room!.fled).toBe(true);
+  });
+});
+
+describe('valor for a room (decision 6: Modern alone)', () => {
+  const valorAfter = (rules: Rules, foes?: (b: ReturnType<typeof beginRoom>) => void): number => {
+    const it = onRoom(1, 0, 1, 0);
+    it.g.options.rules = rules;
+    it.g.s.karma[2] = 40;
+    leaveRoom1(it, foes);
+    return it.g.s.karma[2];
+  };
+  it('Modern: a room of evil foes left with all of them dead pays valor +1 (the Modern table’s row)', () => {
+    expect(DEEDS.roomCleared.modern).toEqual([[2, 1]]);
+    expect([DEEDS.roomCleared.classic, DEEDS.roomCleared.story]).toEqual([[], []]);
+    expect(valorAfter('modern')).toBe(41);
+  });
+  it('pays nothing where a foe fled, one lives, or one was not evil; nor in Story or Classic', () => {
+    expect(
+      valorAfter('modern', (b) => {
+        b.foes.fill(null);
+        b.room!.fled = true;
+      }),
+    ).toBe(40);
+    expect(valorAfter('modern', (b) => b.foes.fill(null, 9))).toBe(40);
+    expect(
+      valorAfter('modern', (b) => {
+        b.room!.began = [...b.room!.began, 0x94]; // a bat among them: not evil
+        b.foes.fill(null);
+      }),
+    ).toBe(40);
+    expect(valorAfter('story')).toBe(40);
+    expect(valorAfter('classic')).toBe(40);
+  });
+  it('pays nothing for the room left again empty', () => {
+    const it = onRoom(1, 0, 1, 0);
+    it.g.s.karma[2] = 40;
+    leaveRoom1(it);
+    leaveRoom1(it);
+    expect(it.g.s.karma[2]).toBe(41);
   });
 });

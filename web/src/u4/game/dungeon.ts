@@ -27,10 +27,14 @@ export const DUNGEON_FILES = ['DECEIT', 'DESPISE', 'DESTARD', 'WRONG', 'COVETOUS
 export const FIRST_DUNGEON = 0x11;
 export const ABYSS = 0x18;
 
-/** The dungeon the party is in: its levels as they now stand, and its file (the rooms, read as C_7FFD reads them). */
+/**
+ * The dungeon the party is in: its levels as they now stand, its file (the rooms, read as C_7FFD reads them), and the
+ * rooms left with all their foes dead this trip (decision 5: Story and Modern keep them empty till the party leaves).
+ */
 export interface DungeonState {
   levels: Uint8Array[];
   file: Dungeon;
+  cleared: Set<number>;
 }
 
 /** Party.facing. */
@@ -187,10 +191,10 @@ export function ignite(g: U4Game, say: (text: string) => void): void {
   light(g);
 }
 
-/** C_3E94: the dungeon's levels read afresh from its file, the creatures' table emptied. */
+/** C_3E94: the dungeon's levels read afresh from its file, the creatures' table emptied (and every room filled again). */
 export function loadDungeon(g: U4Game): void {
   const file = readDungeon(g.data.files.get(`${DUNGEON_FILES[g.s.location - FIRST_DUNGEON]}.DNG`));
-  g.dungeon = { levels: file.levels.map((l) => l.slice()), file };
+  g.dungeon = { levels: file.levels.map((l) => l.slice()), file, cleared: new Set() };
   g.monsters = readNpcs(new Uint8Array(256));
 }
 

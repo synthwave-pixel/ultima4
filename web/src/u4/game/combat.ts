@@ -660,11 +660,20 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   leftBehind(g, b);
 }
 
-/** A room left (the 7b hook: decision 6's valor for Modern, decision 5's rooms left cleared). */
-export function roomLeft(_g: U4Game, _b: Battle): void {}
+/**
+ * A room left (the port's, `docs/u4-dungeon-audit.md` decisions 5 and 6): one begun with foes and left with all of them
+ * dead - none fled (C_9C56) - is kept cleared for the trip under Story and Modern (roomFoes leaves it empty till the
+ * party leaves the dungeon), and, all of them evil, pays the Modern table's valor (DEEDS.roomCleared: Modern's alone).
+ */
+export function roomLeft(g: U4Game, b: Battle, say: (text: string) => void): void {
+  const r = b.room!;
+  if (r.began.length === 0 || r.fled || b.foes.some((f) => f !== null)) return;
+  if (g.options.rules !== 'classic') g.dungeon!.cleared.add(r.number);
+  if (r.began.every((t) => !notEvil(t))) deed(g, 'roomCleared', say);
+}
 
 /**
- * C_837A's room: "Leave Room!" - never "Victory!", no valor, no chest, nothing for fleeing - the party facing the way it
+ * C_837A's room: "Leave Room!" - never "Victory!", no chest, nothing for fleeing (Modern's valor: roomLeft) - the party facing the way it
  * left; out of an altar room's side into the dungeon it leads to (D_261A: "into Dungeon", its name, its map afresh as
  * C_3E94 reads it, its square the way out); and one cell on (C_87E2's loop takes it into the next room, if one).
  */
@@ -673,7 +682,7 @@ function leaveRoom(g: U4Game, view: CombatView): void {
   const b = g.battle!;
   const room = b.room!;
   const w = g.data.exe.dungeon.lines;
-  roomLeft(g, b);
+  roomLeft(g, b, (t) => view.say(t));
   view.say(w.leaveRoom);
   if (room.exitX) s.facing = room.exitX < 0 ? WEST : EAST;
   else if (room.exitY) s.facing = room.exitY < 0 ? NORTH : SOUTH;

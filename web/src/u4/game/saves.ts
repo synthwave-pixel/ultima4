@@ -41,6 +41,8 @@ export interface U4SaveData extends StoredSave {
   journal?: JournalState;
   /** What the party has seen below (levelMap.ts): a level 64 digits by "<location>.<z>"; older saves have none. */
   mapped?: Record<string, string>;
+  /** The rooms left cleared this trip (dungeon.ts DungeonState.cleared); below ground only. */
+  rooms?: number[];
   /** DNGMAP.SAV, base64: the dungeon the party is in as it now stands; none outside one (and in older saves). */
   dngmap?: string;
 }
@@ -63,7 +65,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     virtue: g.virtue,
     journal: g.journal,
     mapped: encodeMapped(g.mapped),
-    ...(g.dungeon ? { dngmap: toBase64(writeDungeonState(g.dungeon.levels)) } : {}),
+    ...(g.dungeon ? { dngmap: toBase64(writeDungeonState(g.dungeon.levels)), rooms: [...g.dungeon.cleared] } : {}),
   };
 }
 
@@ -99,6 +101,8 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
     if (d.dngmap) {
       loadDungeon(g);
       g.dungeon!.levels = readDungeonState(fromBase64(d.dngmap));
+      const rooms = Array.isArray(d.rooms) ? d.rooms : [];
+      g.dungeon!.cleared = new Set(rooms.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 64));
       g.monsters = readNpcs(fromBase64(d.monsters));
     } else loadDungeon(g);
   }
@@ -126,7 +130,13 @@ export const ultima4Saves: SaveCodec = {
   parse: (text) => parseU4(text),
   same: (a, b) => {
     const [x, y] = [a as U4SaveData, b as U4SaveData];
-    return x.save === y.save && x.monsters === y.monsters && x.outmonst === y.outmonst && x.dngmap === y.dngmap;
+    return (
+      x.save === y.save &&
+      x.monsters === y.monsters &&
+      x.outmonst === y.outmonst &&
+      x.dngmap === y.dngmap &&
+      String(x.rooms) === String(y.rooms)
+    );
   },
   avatarName: (d) => party(d).members[0].name.trim(),
   // Ultima IV's level is the Avatar's most hit points, by the hundred.
