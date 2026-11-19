@@ -98,7 +98,8 @@ export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Pr
   const m = await forWho(g, view);
   if (m === null) return 'held';
   const lines = wareLines(g, kind, m);
-  const at = await choose(g, kind === 'weapon' ? 'Ready Weapon' : 'Wear Armour', lines, 0);
+  // The list's title the file's: "Ready Weapon" (C_7631's in a fight), "Wear Armour".
+  const at = await choose(g, kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour, lines, 0);
   view.draw();
   if (at < 0) return 'held';
   const w = lines[at].w;

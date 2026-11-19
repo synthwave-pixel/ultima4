@@ -60,7 +60,7 @@ import { dungeonMapSource } from '../../game/dungeonMap.ts';
 
 import { corridorOf, slide } from './corridorView.ts';
 import { showVirtues } from './virtue.ts';
-import { enhanced } from './enhanced.ts';
+import { enhanced, logCursor } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import { opensPause } from './pause.ts';
@@ -308,6 +308,8 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
   let passed = false;
   /** Where the party stood before the turn: a step onto a pit is a fall, a turn stood on it not. */
   let from = '';
+  /** The prompt still standing (play.ts's U4Play.prompted). */
+  let prompted = false;
   while (below(g)) {
     // C_9209, once a turn has passed (B3) - a pit stepped onto, the party seen to fall into it in the corridor (the
     // slide); its "Pit!" and harm 1985's, every turn stood on it.
@@ -329,14 +331,17 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       const t = g.text;
       t.select(MESSAGES);
       t.font = U4_OWN;
-      g.printChar(0x10); // the prompt
+      if (!prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
       t.font = 0;
+      const prompt = logCursor(g);
       // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
       g.awaitingCommand = true;
       const k = await g.p.waitKey(() => screen.idle()).finally(() => (g.awaitingCommand = false));
       if (screen.pause && opensPause(g, k, false)) done = (await screen.pause()) === 'partyOrder' ? await newOrder(g, screen.use) : 'held';
       else done = await command(g, screen, k);
       if (done === false) say(g.data.exe.dungeon.lines.badCommand);
+      // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
+      prompted = done === 'held' && logCursor(g) === prompt;
     } else {
       say(g.data.exe.dungeon.lines.zzzzz);
       await g.p.sleep(ASLEEP_MS);

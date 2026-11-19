@@ -68,7 +68,7 @@ import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
-import { mirrorOffered, remastered } from './enhanced.ts';
+import { logCursor, mirrorOffered, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
@@ -712,7 +712,6 @@ export class U4Play implements MoveWorld {
       // Party order chosen there: New Order asked as the command it is (the turn spent once done).
       if ((await this.pause()) === 'partyOrder') return newOrder(g, this.useView);
       this.clockStill = true;
-      this.prompted = true;
       return 'held';
     }
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
@@ -749,7 +748,6 @@ export class U4Play implements MoveWorld {
       // said, no turn, the clock held, the prompt standing.
       if (i < 0) {
         this.clockStill = true;
-        this.prompted = true;
         return 'held';
       }
       const { talk, attack, chest, magic, run } = items[i];
@@ -1009,13 +1007,15 @@ export class U4Play implements MoveWorld {
         t.select(MESSAGES);
         t.font = U4_OWN;
         if (!this.prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
-        this.prompted = false;
         t.font = 0;
+        const prompt = logCursor(g);
         // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
         g.awaitingCommand = true;
         const k = await g.p.waitKey(() => this.idle()).finally(() => (g.awaitingCommand = false));
         const done = await this.command(k);
         if (done === false) this.say('Bad command!');
+        // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
+        this.prompted = done === 'held' && logCursor(g) === prompt;
         // Into a dungeon (Enter, Lord British's ladder): no turn of Britannia's or the town's (C_3EE4 goes to DNG_main).
         turn = done === true && !g.inDungeon;
       } else {

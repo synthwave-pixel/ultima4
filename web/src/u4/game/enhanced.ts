@@ -42,6 +42,15 @@ export function remastered(g: U4Game): U4Remastered | null {
  */
 export const mirrorOffered = (g: U4Game): boolean => remastered(g) !== null;
 
+/**
+ * Where the log's cursor stands on the screen: the same as right after the prompt was printed, the prompt stands still
+ * (play.ts, dungeonPlay.ts: not printed again after a command that said nothing and spent no turn).
+ */
+export function logCursor(g: GameCore): string {
+  const w = g.text.windows[2];
+  return `${w.left + w.x},${w.top + w.y}`;
+}
+
 /** The text windows: the party panel's and the log's. */
 const STATS = 1;
 const MESSAGES = 2;
