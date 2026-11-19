@@ -1,0 +1,203 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { localSave } from '../../src/game/storage.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { atDungeon, DECEIT, inDungeon } from './dungeonHelpers.ts';
+import { steps } from './helpers.ts';
+import { pilot } from './dungeonWalk.ts';
+import { DUNGEON_FILES } from '../../src/u4/game/dungeon.ts';
+import { data, memoryStore } from './magicHelpers.ts';
+
+beforeEach(memoryStore);
+afterEach(() => useStore());
+
+/** A party below at (3,3) of Deceit's level 1 - made bare corridor, a wall north of it at (3,1) - facing north, lit. */
+function below(size = 1): ReturnType<typeof inDungeon> {
+  const it = inDungeon(DECEIT, size);
+  const s = it.g.s;
+  [s.x, s.y, s.z, s.facing, s.flying] = [3, 3, 0, 1, 99];
+  it.g.dungeon!.levels[0].fill(0);
+  it.g.dungeon!.levels[0][1 * 8 + 3] = 0xf0;
+  it.g.options.input = 'controller';
+  return it;
+}
+
+/** Play from here till the keys run out. */
+async function play(it: ReturnType<typeof inDungeon>): Promise<void> {
+  await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
+}
+
+const count = (log: string, line: string): number => log.split(line).length - 1;
+
+describe('playing below (DNG_main)', () => {
+  it('advances, retreats and turns by the d-pad, the turn passing only for a step', async () => {
+    const it = below();
+    const s = it.g.s;
+    const moves = s.moves;
+    it.p.keys.push(K.Up, K.Left, K.Right, K.Down, K.Up, K.Up);
+    await play(it);
+    // Up to (3,2), turned and back, Retreat to (3,3), Up (3,2), Up: Blocked! - four turns passed.
+    expect([s.x, s.y, s.facing, s.moves - moves]).toEqual([3, 2, 1, 4]);
+    expect(it.p.log).toContain('Turn Left');
+    expect(it.p.log).toContain('Blocked!');
+  });
+  it('offers Klimb or Descend on a ladder, Search first on an orb, Get chest on a chest, Ignite grey with no torch - by controller alone', async () => {
+    const it = below();
+    const level = it.g.dungeon!.levels[0];
+    level[3 * 8 + 3] = 0x70; // an orb
+    it.g.s.torches = 0;
+    it.p.keys.push(Pad.A);
+    await play(it);
+    const shown = it.g.menuShown!;
+    expect(shown.labels[0]).toBe('Search');
+    expect(shown.enabled[shown.labels.indexOf('Ignite torch')]).toBe(false);
+    expect(shown.labels).not.toContain('Klimb');
+    // A chest: Get chest; a ladder down: Descend, to level 2.
+    const chest = below();
+    chest.g.dungeon!.levels[0][3 * 8 + 3] = 0x40;
+    chest.g.options.rules = 'classic';
+    const gold = chest.g.s.gold;
+    steps(chest.g, chest.p, [Pad.A, 'Get chest']);
+    await play(chest);
+    expect(chest.g.dungeon!.levels[0][3 * 8 + 3]).toBe(0);
+    expect(chest.g.s.gold).toBeGreaterThanOrEqual(gold);
+    const down = below();
+    down.g.dungeon!.levels[0][3 * 8 + 3] = 0x20;
+    steps(down.g, down.p, [Pad.A, 'Descend']);
+    await play(down);
+    expect(down.g.s.z).toBe(1);
+    // Ignite with a torch, from the menu.
+    const torch = below();
+    [torch.g.s.torches, torch.g.s.flying] = [1, 0];
+    steps(torch.g, torch.p, [Pad.A, 'Ignite torch']);
+    await play(torch);
+    expect([torch.g.s.torches, torch.g.s.flying]).toEqual([0, 99]); // lit 100, a turn down 1
+  });
+  it('says Not Here! for 1985’s other letters (a turn) and Bad command for the rest (none)', async () => {
+    const it = below();
+    const moves = it.g.s.moves;
+    it.p.keys.push(0x41, 0x31);
+    await play(it);
+    expect(it.p.log).toContain('Not Here!');
+    expect(it.p.log).toContain('Bad command');
+    expect(it.g.s.moves - moves).toBe(1);
+  });
+  it('springs a pit once as the party steps onto it, not again as it turns there', async () => {
+    const it = below();
+    it.g.dungeon!.levels[0][2 * 8 + 3] = 0x88;
+    it.g.s.members[0].hp = it.g.s.members[0].maxHp = 900;
+    it.p.keys.push(K.Up, K.Left, K.Right, 0x31, K.Left);
+    await play(it);
+    expect(count(it.p.log, 'Pit!')).toBe(1);
+    it.p.keys.push(K.Space);
+    await play(it);
+    expect(count(it.p.log, 'Pit!')).toBe(2); // a turn passed there: again
+  });
+  it('draws the view and the border’s DIR and level, the moons and wind gone', async () => {
+    const it = below();
+    let fills = 0;
+    it.p.draw.fill = () => void fills++;
+    it.g.s.z = 0;
+    await play(it);
+    expect(it.p.rows[23].slice(7, 17).join('')).toBe('DIR: North');
+    expect(it.p.rows[0].slice(11, 13).join('')).toBe('L1');
+    expect(fills).toBeGreaterThan(0);
+  });
+  it('never draws the view over a menu’s box', async () => {
+    const it = below();
+    let fills = 0;
+    it.p.draw.fill = (x1, y1) => void (x1 === 8 && y1 === 8 && fills++);
+    it.g.covers.set('menu', [8, 8, 100, 100]);
+    await play(it);
+    expect(fills).toBe(0);
+  });
+  it('says It’s Dark! each turn with no light', async () => {
+    const it = below();
+    it.g.s.flying = 0;
+    it.p.keys.push(K.Space, K.Space, K.Left);
+    await play(it);
+    expect(count(it.p.log, "It's Dark!")).toBe(2);
+  });
+  it('enters Deceit from its square and climbs out again, by controller alone, saved outside', async () => {
+    const it = atDungeon(DECEIT);
+    it.g.options.input = 'controller';
+    steps(it.g, it.p, [Pad.A, 'Enter', Pad.A, 'Klimb']);
+    const before = localSave.writes;
+    await play(it);
+    expect([it.g.s.location, it.g.s.x, it.g.s.y]).toEqual([0, ...data.exe.places[DECEIT - 1]]);
+    expect(it.p.log).toContain('Enter dungeon!');
+    expect(it.p.log).toContain('Leaving...');
+    expect(it.g.journal.entered).toContain(DECEIT);
+    expect(localSave.writes - before).toBe(3); // the journey's start, outside before going in, and out again
+  });
+  it('meets a creature and fights it, then plays on', async () => {
+    const it = below();
+    const n = it.g.monsters;
+    [n.tile[1], n.baseTile[1], n.x[1], n.y[1], n.movement[1]] = [0x90, 0x90, 3, 2, 0];
+    it.g.dungeon!.levels[0][2 * 8 + 3] = 0x01;
+    it.p.keys.push(K.Up);
+    await play(it);
+    expect(it.p.log).toContain('**** Combat ****');
+    expect(it.g.dungeon!.levels[0][2 * 8 + 3]).toBe(0); // the mark gone
+  });
+  it('dies to a trap and wakes at the castle', async () => {
+    const it = below();
+    it.g.dungeon!.levels[0][2 * 8 + 3] = 0x88;
+    it.g.s.members[0].hp = 1;
+    it.g.random = () => 20; // the pit's blow: 20
+    it.p.keys.push(K.Up);
+    await play(it);
+    expect([it.g.s.location, it.g.dungeon]).toEqual([1, null]);
+    expect(it.g.s.members[0].status).toBe('G');
+  });
+});
+
+describe('a dungeon walked through, by the controller alone', () => {
+  /** Each dungeon's stone's altar, and its altar rooms on level 8 (room 15 cells), from its file. */
+  const sights = (loc: number): { altar: [number, number, number] | null; rooms: [number, number][] } => {
+    const file = data.files.get(`${DUNGEON_FILES[loc - DECEIT]}.DNG`);
+    let altar: [number, number, number] | null = null;
+    for (let i = 0; i < 512; i++) if (file[i] >> 4 === 0xb && loc < 0x17) altar = [i >> 6, i & 7, (i >> 3) & 7];
+    const rooms: [number, number][] = [];
+    for (let i = 0; i < 64; i++) if (file[7 * 64 + i] === 0xdf) rooms.push([i & 7, i >> 3]);
+    return { altar, rooms };
+  };
+  for (const loc of [0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17])
+    it(`walks down ${DUNGEON_FILES[loc - DECEIT]} to its stone and into its altar rooms`, async () => {
+      const it = atDungeon(loc);
+      const g = it.g;
+      g.options.input = 'controller';
+      const m = g.s.members[0];
+      Object.assign(m, { hp: 800, maxHp: 800, str: 50, dex: 50, int: 50, mp: 99, weapon: 15, armour: 7 });
+      [g.s.food, g.s.torches] = [9999 * 100, 50];
+      g.s.mixtures.fill(0);
+      g.s.mixtures[3] = 40; // Dispel
+      // A long walk: the rolls of a 32-bit sequence (the helpers' 8-bit one goes round in step with a fight's rounds).
+      let seed = 12345 + loc;
+      g.random = (lo, hi) => lo + (((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % (hi - lo + 1));
+      const { altar, rooms } = sights(loc);
+      const goals = [
+        ...(altar ? [{ loc, z: altar[0], x: altar[1], y: altar[2], search: true }] : []),
+        ...rooms.map(([x, y]) => ({ loc, z: 7, x, y })),
+      ];
+      const bit = 1 << (loc - DECEIT);
+      const entered = new Set<string>();
+      let keys = 0;
+      const steer = pilot(g, goals, (goal) => {
+        const r = g.battle?.room;
+        if (r && r.altar >= 0) entered.add(`${g.s.location},${g.s.x},${g.s.y}`);
+        return goal.search ? (g.s.stones & bit) !== 0 : entered.has(`${goal.loc},${goal.x},${goal.y}`);
+      });
+      steps(g, it.p, [Pad.A, 'Enter']);
+      const enter = it.p.next!;
+      it.p.next = () => {
+        if (g.s.location === 0) return enter();
+        if (++keys > 20000) throw new Error('the walk is too long');
+        return steer();
+      };
+      await play(it);
+      if (altar) expect(g.s.stones & bit).toBe(bit);
+      for (const [x, y] of rooms) expect(entered.has(`${loc},${x},${y}`), `the altar room at (${x},${y})`).toBe(true);
+    });
+});

@@ -8,67 +8,12 @@
 import { describe, expect, it } from 'vitest';
 import type { GameFiles } from '../../src/data/files.ts';
 import { readDungeon, type Dungeon } from '../../src/u4/data/dungeons.ts';
-import { ALTAR_LINKS, entryBlock } from '../../src/u4/game/battle.ts';
 import { canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
-import { walkable } from '../../src/u4/game/move.ts';
+import { node, roomExits, type Node } from './dungeonWalk.ts';
 import { u4Files } from './helpers.ts';
 import { data } from './magicHelpers.ts';
 
 const HYTHLOTH = 0x17;
-/** A cell of a dungeon: "loc,z,x,y". */
-type Node = string;
-const node = (loc: number, z: number, x: number, y: number): Node => `${loc},${z},${x},${y}`;
-
-/** The ways out of the room at (x, y) of level z, come in facing `facing`: where each side leaves the party. */
-function roomExits(
-  dungeons: Map<number, Dungeon>,
-  loc: number,
-  z: number,
-  x: number,
-  y: number,
-  facing: number,
-): [number, number, number][] {
-  const d = dungeons.get(loc)!;
-  const c = d.levels[z][y * 8 + x];
-  const room = d.rooms[c & 0x0f];
-  const altar = (c & 0x0f) === 15 ? (x === 3 ? 1 : x < 3 ? 0 : 2) : -1;
-  // A square once opened by a trigger stays open to the walk (triggers may put back what another took away).
-  const opened = new Set<number>();
-  // A field (0x44-0x47) dispelled where it bars the way (Dispel allowed, in a room as in the corridor).
-  const open = (i: number): boolean => walkable(room.map[i]) || (room.map[i] >= 0x44 && room.map[i] <= 0x47) || opened.has(i);
-  const fired = new Set<number>();
-  const block = entryBlock(facing);
-  const starts = [room.partyY[block][0] * 11 + room.partyX[block][0]]; // the Avatar's place: a party of one
-  const seen = new Set<number>(starts);
-  const queue = [...seen];
-  const out = new Set<number>(); // sides left by: the facing
-  while (queue.length) {
-    const at = queue.shift()!;
-    const [sx, sy] = [at % 11, Math.floor(at / 11)];
-    room.triggers.forEach((t, k) => {
-      if (!t.tile || t.at[0] !== sx || t.at[1] !== sy || fired.has(k)) return;
-      fired.add(k);
-      if (!walkable(t.tile)) return;
-      for (const [px, py] of [t.to1, t.to2]) if (px | py) opened.add(py * 11 + px);
-      queue.push(...seen); // what was walked may lead on now
-    });
-    for (const [f, dx, dy] of [
-      [0, -1, 0],
-      [1, 0, -1],
-      [2, 1, 0],
-      [3, 0, 1],
-    ]) {
-      // prettier-ignore
-      const [nx, ny] = [sx + dx, sy + dy];
-      if (nx < 0 || ny < 0 || nx > 10 || ny > 10) out.add(f);
-      else if (!seen.has(ny * 11 + nx) && open(ny * 11 + nx)) {
-        seen.add(ny * 11 + nx);
-        queue.push(ny * 11 + nx);
-      }
-    }
-  }
-  return [...out].map((f) => [altar >= 0 ? ALTAR_LINKS[altar][(f - 1) & 3] : loc, f, 0]);
-}
 
 /** Every cell reached from (loc, z, x, y), and the rooms entered ("loc,z,x,y" of the room's cell). */
 function walk(files: GameFiles, from: [number, number, number, number]): { cells: Set<Node>; rooms: Set<Node> } {

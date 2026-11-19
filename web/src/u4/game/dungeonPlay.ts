@@ -1,0 +1,233 @@
+/**
+ * dungeonPlay.ts
+ *
+ * DNG_main (U4_DNG.C): play below ground - the prompt, a key, the command; a turn passed, C_87E2 (dungeon.ts
+ * dungeonTurn), then the creature met or the room (C_8743, C_7FFD's loop: out of a room into another, again); and the
+ * cell's effect (C_9209) once a turn has passed (B3: 1985 ran it before every prompt, so a turn in place or a bad key
+ * sprang a trap again). Till the party climbs out (z -1: C_2747) or is raised by Lord British.
+ *
+ * Controller first: the d-pad as 1985's arrows - up Advance, down Retreat, left and right turn (free: no turn passes);
+ * A opens what can be done here (Klimb or Descend on a ladder, Search first where something lies, Get chest, Ignite,
+ * Use, Cast, Mix, Peer, Hole up, Virtues, Journal, Pass). The keyboard's letters as DNG_main's: C, D, G, H, I, K, M,
+ * P, S, U and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
+ */
+
+import { K, Pad } from '../../game/io.ts';
+import { upper } from '../../game/input.ts';
+import { choose, type Item } from '../../game/menu.ts';
+import { U4_OWN } from '../ui/fonts.ts';
+import { holeUp, type CampView } from './camp.ts';
+import { chestUnder, openChest } from './chest.ts';
+import { fightRoom, startFight, type CombatView } from './combat.ts';
+import { partyDead, raised } from './death.ts';
+import {
+  advance,
+  cellEffect,
+  descend,
+  dungeonTurn,
+  here,
+  ignite,
+  klimb,
+  ladderDown,
+  ladderUp,
+  leaveDungeon,
+  meets,
+  retreat,
+  turn,
+} from './dungeon.ts';
+import { foesTurn } from './foes.ts';
+import type { U4Game } from './game.ts';
+import { journalScreen, JOURNAL_KEY, type JournalView } from './journalScreen.ts';
+import { castCommand } from './magic.ts';
+import { mixCommand } from './mix.ts';
+import { awake } from './move.ts';
+import { peer, type VisionView } from './peer.ts';
+import { search, somethingHere, type SearchView } from './search.ts';
+import type { MagicView } from './spellCard.ts';
+import { held, useCommand, type UseView } from './use.ts';
+import { showVirtues } from './virtue.ts';
+
+/** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
+export interface DungeonScreen {
+  say(text: string): void;
+  panel(): void;
+  /** The view drawn again (the line view below: dungeonView.ts). */
+  draw(): void;
+  idle(): void;
+  combat: CombatView;
+  magic: MagicView;
+  search: SearchView;
+  camp: CampView;
+  use: UseView;
+  vision: VisionView;
+  journal: JournalView;
+}
+
+/** A command's answer: true, a turn passes; false, no such command ("Bad command"); 'held', none passes (a turn, B). */
+type Done = boolean | 'held';
+/** A line of A's menu, and what it does. */
+type Offer = Item & { run: () => Promise<Done> };
+
+/** The text window of the messages (frame.ts Win). */
+const MESSAGES = 2;
+/** How long "Zzzzz" is shown, as Britannia's. */
+const ASLEEP_MS = 500;
+/** The letters DNG_main answers "Not Here!" (w_NotHere: a turn spent). */
+const NOT_HERE = new Set('ABEFJLOTXY'.split('').map((c) => c.charCodeAt(0)));
+
+/** CMD_Get below (C_722F): "Get Chest!", the chest opened by the member picked ("Who opens?"), or "Not Here!". */
+async function getChest(g: U4Game, screen: DungeonScreen): Promise<Done> {
+  const s = g.s;
+  const say = (t: string): void => screen.say(t);
+  say(g.data.exe.dungeon.lines.getChest);
+  if (chestUnder(g) === null) {
+    say(g.data.exe.items.common.notHere);
+    return true;
+  }
+  const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
+  let who = 0;
+  if (s.size > 1) {
+    who = await choose(
+      g,
+      'Who opens?',
+      s.members.slice(0, s.size).map((m, i) => ({ label: m.name, enabled: able(i) })),
+      0,
+    );
+    screen.draw();
+    if (who < 0) return 'held';
+  }
+  if (!able(who)) say(g.data.exe.dungeon.lines.disabled);
+  else openChest(g, who, say);
+  screen.panel();
+  return true;
+}
+
+/** A's menu below: what can be done here. */
+export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
+  const s = g.s;
+  const say = (t: string): void => screen.say(t);
+  const c = here(g);
+  const out: Offer[] = [];
+  if (ladderUp(c)) out.push({ label: 'Klimb', run: async () => klimb(g, say) || true });
+  if (ladderDown(c)) out.push({ label: 'Descend', run: async () => descend(g, say) || true });
+  const searchLine: Offer = { label: 'Search', run: async () => (await search(g, screen.search)) || 'held' };
+  const hint = somethingHere(g);
+  if (hint) out.push(searchLine);
+  if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen) });
+  out.push({ label: 'Ignite torch', enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
+  if (held(g).length) out.push({ label: 'Use', run: async () => (await useCommand(g, screen.use)) || 'held' });
+  out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic)) || 'held' });
+  out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
+  out.push({ label: 'Peer at a gem', enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
+  out.push({ label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) });
+  if (!hint) out.push(searchLine);
+  out.push({ label: 'Virtues', run: async () => (await showVirtues(g, screen.vision), 'held') });
+  out.push({ label: 'Journal', run: async () => (await journalScreen(g, screen.journal), 'held') });
+  out.push({ label: 'Pass', run: async () => (say(g.data.exe.dungeon.lines.pass), true) });
+  return out;
+}
+
+/** DNG_main's switch: the key's command. */
+async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<Done> {
+  const say = (t: string): void => screen.say(t);
+  if (raw === K.Up) return advance(g, say) || true; // blocked, a turn all the same
+  if (raw === K.Down) return retreat(g, say) || true;
+  if (raw === K.Left || raw === K.Right) {
+    turn(g, raw === K.Left ? -1 : 1, say);
+    return 'held';
+  }
+  const k = upper(raw);
+  if (k === Pad.A || k === K.Enter) {
+    const items = dungeonOffers(g, screen);
+    const i = await choose(g, 'Commands', items, 0);
+    screen.draw();
+    return i < 0 ? 'held' : items[i].run();
+  }
+  if (k === K.Space) {
+    say(g.data.exe.dungeon.lines.pass);
+    return true;
+  }
+  if (k === 0x43) return (await castCommand(g, screen.magic)) || 'held';
+  if (k === 0x44) return descend(g, say) || true;
+  if (k === 0x47) return getChest(g, screen);
+  if (k === 0x48) return (await holeUp(g, screen.camp), true);
+  if (k === 0x49) return (ignite(g, say), true);
+  if (k === 0x4b) return klimb(g, say) || true;
+  if (k === 0x4d) return (await mixCommand(g, screen.magic), true);
+  if (k === 0x50) return (await peer(g, screen.vision, say), true);
+  if (k === 0x53) return (await search(g, screen.search)) || 'held';
+  if (k === 0x55) return (await useCommand(g, screen.use)) || 'held';
+  if (k === JOURNAL_KEY) return (await journalScreen(g, screen.journal), 'held');
+  if (NOT_HERE.has(k)) {
+    say(g.data.exe.items.common.notHere);
+    return true;
+  }
+  return false;
+}
+
+/** Whether the party is still below and playing: not out (z -1) nor raised elsewhere. */
+const below = (g: U4Game): boolean => g.inDungeon && g.s.z >= 0;
+
+/** C_10FD: the party dead - raised by Lord British (C_0EB1), out of the dungeon. True if it was. */
+function died(g: U4Game, screen: DungeonScreen): boolean {
+  if (!partyDead(g.s)) return false;
+  raised(g, (t) => screen.say(t));
+  return true;
+}
+
+/**
+ * C_87E2 after a command that spent a turn: the turn (dungeon.ts), then a creature met in the party's cell - a fight on
+ * its cell's field (C_8743, C_7D50) - or, while the party stands in a room, the room (C_7FFD: out of one into another,
+ * again).
+ */
+async function afterTurn(g: U4Game, screen: DungeonScreen): Promise<void> {
+  const s = g.s;
+  dungeonTurn(g, (t) => screen.say(t));
+  screen.panel();
+  if (died(g, screen)) return;
+  const foe = meets(g);
+  if (foe !== null) {
+    await startFight(g, screen.combat, foe, { slot: -1, x: s.x, y: s.y, ground: here(g) }, foesTurn);
+    return;
+  }
+  while (below(g) && (here(g) & 0xf0) === 0xd0) {
+    if ((await fightRoom(g, screen.combat, foesTurn)) === 'lost') return;
+    screen.draw();
+    screen.panel();
+  }
+}
+
+/** DNG_main: below ground till the party is out (C_2747) or raised. */
+export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<void> {
+  const say = (t: string): void => screen.say(t);
+  let passed = false;
+  while (below(g)) {
+    // C_9209, once a turn has passed (B3).
+    if (passed) {
+      cellEffect(g, say);
+      screen.panel();
+      if (died(g, screen)) return;
+    }
+    screen.draw();
+    screen.panel();
+    let done: Done;
+    if (awake(g.s)) {
+      const t = g.text;
+      t.select(MESSAGES);
+      t.font = U4_OWN;
+      g.printChar(0x10); // the prompt
+      t.font = 0;
+      const k = await g.p.waitKey(() => screen.idle());
+      done = await command(g, screen, k);
+      if (done === false) say(g.data.exe.dungeon.lines.badCommand);
+    } else {
+      say(g.data.exe.dungeon.lines.zzzzz);
+      await g.p.sleep(ASLEEP_MS);
+      done = true;
+    }
+    passed = done === true && below(g);
+    if (passed) await afterTurn(g, screen);
+    if (!g.inDungeon) return; // raised by Lord British
+  }
+  if (g.inDungeon) leaveDungeon(g, say);
+}

@@ -65,6 +65,8 @@ import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
+import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
+import { drawDungeon } from './dungeonView.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -185,6 +187,23 @@ export class U4Play implements MoveWorld {
     combat: this.combatView,
   };
 
+  /** The dungeon's (dungeonPlay.ts): the log, the panel, the line view, and each command's own view. */
+  private readonly dungeonScreen: DungeonScreen = {
+    say: (t) => this.say(t),
+    panel: () => this.panel(),
+    draw: () => this.refresh(),
+    idle: () => this.idle(),
+    combat: this.combatView,
+    magic: this.magicView,
+    search: this.searchView,
+    camp: this.campView,
+    use: this.useView,
+    vision: this.visionView,
+    journal: this.journalView,
+  };
+  /** A creature's frame in the view below (C_AD6A's D_8CFA), rolled again as the view goes on. */
+  private frame4 = 0;
+
   constructor(private readonly g: U4Game) {
     this.moons = new Moons(g.s);
     this.win = windowAt(g.s.x, g.s.y);
@@ -263,6 +282,11 @@ export class U4Play implements MoveWorld {
       this.drawView();
       return;
     }
+    // Below ground, the line view (dungeonView.ts) - never over a menu's box or the speech box (g.covers).
+    if (this.g.inDungeon) {
+      if (this.g.covers.size === 0) drawDungeon(this.g, this.frame4, (m) => this.rand(m));
+      return;
+    }
     const s = this.p;
     const town = this.g.town;
     const map = town ? townWindow(town.map, s.x, s.y) : worldWindow(this.g.world, s.x, s.y);
@@ -331,6 +355,16 @@ export class U4Play implements MoveWorld {
     g.printChar(auraSign(g)); // the spell at work (aura.ts)
     t.font = 0;
     g.print(s.transport < HORSE_W ? ` SHP:${String(s.hull).padStart(2, '0')}  ` : ` G:${four(s.gold)}`);
+    if (g.inDungeon) {
+      // C_353D below: the level in the top border where the moons are, "DIR:" and the facing where the wind is.
+      const d = g.data.exe.dungeon;
+      t.moveTo(11, 0);
+      g.print(`L${s.z + 1}`);
+      t.moveTo(7, 0x17);
+      g.print(`${d.dirLabel}${d.dirNames[s.facing & 3]}`);
+      t.select(was);
+      return;
+    }
     const [a, b] = this.moons.glyphs();
     t.moveTo(11, 0);
     t.font = U4_OWN;
@@ -357,7 +391,9 @@ export class U4Play implements MoveWorld {
     if (++this.idles < ANIMATE_IDLES) return;
     this.idles = 0;
     this.g.p.animateTiles();
-    animateCreatures(this.npcs, (m) => this.rand(m));
+    // Below ground the creatures' table is the level's (their marks in the cells): a frame for the view's instead.
+    if (this.g.inDungeon) this.frame4 = this.rand(3);
+    else animateCreatures(this.npcs, (m) => this.rand(m));
     this.refresh();
   }
 
@@ -691,6 +727,16 @@ export class U4Play implements MoveWorld {
     this.tick();
     autosave(g);
     for (;;) {
+      // Below ground (DNG_main, dungeonPlay.ts) till out - saved on the dungeon's square, as from a place - or raised.
+      if (g.inDungeon) {
+        await playDungeon(g, this.dungeonScreen);
+        if (g.s.location === 0) {
+          this.win = windowAt(this.p.x, this.p.y);
+          g.restoreWorld();
+          autosave(g);
+        }
+        continue;
+      }
       this.tick();
       let turn: boolean;
       if (awake(this.p)) {
@@ -702,7 +748,8 @@ export class U4Play implements MoveWorld {
         const k = await g.p.waitKey(() => this.idle());
         const done = await this.command(k);
         if (done === false) this.say('Bad command!');
-        turn = done === true;
+        // Into a dungeon (Enter, Lord British's ladder): no turn of Britannia's or the town's (C_3EE4 goes to DNG_main).
+        turn = done === true && !g.inDungeon;
       } else {
         this.say('Zzzzz');
         await g.p.sleep(500);
