@@ -54,7 +54,10 @@ export function dungeonHarm(g: U4Game): { hull: boolean; sink: boolean; kill: bo
   return { hull: false, sink: false, kill: g.options.rules === 'classic' };
 }
 
-/** The cells the party has seen (the view, Peer's flood), as [z, x, y]: nothing yet (decision 7's map: 7b). */
+/**
+ * The cells the party has seen, as [z, x, y]: Peer's and View's flood call it now; the view's own cells are 7b's to
+ * wire (dungeonView.ts does not call it yet). Nothing kept yet (decision 7's map: 7b).
+ */
 export function seen(_g: U4Game, _cells: [number, number, number][]): void {}
 
 /** DNG_X_p, DNG_Y_p: `n` cells from (x, y) the way `facing` (negative `n`, DNG_X_m: back), wrapping. */

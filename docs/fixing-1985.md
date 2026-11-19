@@ -525,8 +525,8 @@ The seven dungeons below ground, ported from the PC's U4_DNG.C, U4_3D.C, U4_SRCH
 U4_AI.C, U4_COMBB.C, U4_COMBC.C, U4_SPELL.C, U4_USE.C, U4_PEER.C and U4_HOLE.C, checked against the Apple II's `ULT4.s`
 and `underworld/` overlays (SEAR.s, USE.s, DNGD.s, TMAP.s) on u4remasteredA2's `documented` branch and the `fixed`
 branch's list, and settled with the owner in `docs/u4-dungeon-audit.md` (section 7, the answers). The rule is the
-spec's: Classic the Apple's design, a bug fixed in every mode. Here one decision has a Story and Modern row (decision
-2); decisions 3, 5, 6 and 7 are plan 7b's, each behind a named hook that keeps 1985's until then. Every line said below
+spec's: Classic the Apple's design, a bug fixed in every mode. Here two decisions have Story and Modern rows (decisions
+2 and 3); decisions 5, 6 and 7 are plan 7b's, each behind a named hook that keeps 1985's until then. Every line said below
 is the player's (AVATAR.EXE's, `data/dungeonText.ts`), the levels and rooms the player's .DNG files, the fields
 DNG0-6.CON and CAMP.DNG. Each holds a test in `web/tests/u4/` (dungeonText, dungeon, rooms, reach, dungeonSearch,
 dungeonMagic, dungeonView, dungeonPlay).
@@ -563,6 +563,18 @@ dungeonMagic, dungeonView, dungeonPlay).
   its most). Ignite outside a dungeon: the PC's "Not Here!" (the Apple lights anyway), as the owner's Light row.
 - **Hythloth's orbs (design: the Apple II's in Classic, the PC's in Story and Modern - decision 2).** 800 hit points
   (the Apple's table `2,2,2,4,4,4,8,8`) or 600 (the PC's D_2E6E) (`search.ts orbHundreds`).
+- **Harm below (1985's in Classic; in Story and Modern it hurts, never kills - decision 3).** A trap's rocks or pit, a
+  fire field, an orb's touch, an acid or poison fountain: in Classic as 1985 (they may kill: an orb's 200-800 at once
+  can); in Story and Modern each member is left at 1 at the least, as a chest's bomb is there (Combat's "Harm to ship
+  and crew by mode") (`dungeon.ts dungeonHarm`). And there what an orb's touch costs is said, on A's Search line and as
+  the orb is found, before anyone touches it: "Touch the orb: 200 hit points" (the port's words, by the dungeon's
+  hundreds; `search.ts orbCost`). Its stats are given though it would have killed, as in Classic.
+- **Karma in rooms (both, as 1985: kept).** A room never says "Victory!" and pays no valor, and fleeing it costs nothing;
+  but a member killed in a room still pays sacrifice +1 (C_96B9, foes.ts) and a foe not evil fleeing a room still pays
+  compassion and justice +1 each (C_9C56) - the rounds are COM_main's, as any fight's. So in Classic, rooms filling
+  again each time they are entered (O3), a room of foes not evil is a small compassion and justice farm, kept as Classic
+  keeps its farms; in Story and Modern decision 5 (a room left cleared stays empty till the party leaves the dungeon:
+  plan 7b) limits it.
 - **A trap or field struck again on a turn in place (both versions' bug, fixed: B3).** C_9209 ran before every prompt,
   turning passing no turn: turning round on a pit, or a bad key in fire, hurt each time. The cell acts once a turn has
   passed (`dungeonPlay.ts`). Every mode.
@@ -588,8 +600,9 @@ dungeonMagic, dungeonView, dungeonPlay).
   but never under a menu's box. Enhanced and Retro alike (the app draws Retro PC EGA until the art's plans); plan 7c
   draws the Remastered corridor, plan 10 the other machines (`dungeonView.ts lineLook`).
 - **Menus for 1985's typed words (the port's).** "Who touches?", "Who drinks?" and "Who opens?" (asked of a party of
-  more than one), and the key's four colours: a menu of the stones held, one put in gone from the next (so "None
-  owned!" and "Already used!" never arise), in either input; B at any of them does nothing and spends no turn (the key's
+  more than one), and the key's four colours: a menu of the stones held, one put in gone from the next (so "Already
+  used!" never arises), in either input - with fewer than four held, the menu after the last stone is never shown: "None
+  owned!" (D_0100) as 1985's colour not held; B at any of them does nothing and spends no turn (the key's
   B, as 1985's empty answer, says nothing). A's menu below: Klimb or Descend on a ladder, Search first where an orb, a
   fountain or a stone to find lies, Get chest, Ignite (grey with no torch), Use, Cast, Mix, Peer (grey with no gem),
   Hole up, Virtues, Journal, Pass. The keyboard's letters as DNG_main's; A B E F J L O T X Y "Not Here!" (a turn).
@@ -601,7 +614,8 @@ dungeonMagic, dungeonView, dungeonPlay).
 - **Turning, the moons, a room's turns (both, the audit's calls).** Turning is free; the moons stand still below; a
   room's rounds eat no food and count no moves (the owner's fight rule); the whole party on one square kept (O4);
   creatures never hunt (O7); secret doors walked through without finding (O5).
-- **For plan 7b (hooks, 1985's until then).** `dungeonHarm` (decision 3: Story and Modern hurt, never kill), `roomFoes`
-  and `roomLeft` (decisions 5 and 6: rooms left cleared, Modern's valor), `seen` (decision 7: the map and the fog).
+- **For plan 7b (hooks, 1985's until then).** `roomFoes` and `roomLeft` (decisions 5 and 6: rooms left cleared, Modern's
+  valor), `seen` (decision 7: the map and the fog - Peer's and View's flood call it; the view does not yet, 7b wires the
+  cells the view shows to it). "Who opens?" is read from AVATAR.EXE now (D_2298), in Britannia too.
   **Plan 9:** the Abyss - its entrance ("Not open yet"), its altars (the stones on a corridor's altar say "Hmm...No
   effect!" for now), its rooms (their index is there).

@@ -142,8 +142,11 @@ room's trigger, itself behind a field in Covetous's rooms 6 and 7) is part of th
 ### Karma below ground
 
 The stone's +5 honor (once each); a corridor fight's deeds (flee penalty, "Battle is lost", Victory's 0-1 valor); a
-companion killed (+1 sacrifice). Rooms, orbs, fountains, chests, traps and the altar rooms move none (virtue audit
-section 1; U4_COMBC.C:585-626). The Abyss's altars ask virtues' names (plan 9).
+companion killed (+1 sacrifice). Orbs, fountains, chests, traps and the altar rooms move none, and a room's end none -
+no valor, no flee penalty (virtue audit section 1; U4_COMBC.C:585-626) - but a room's rounds are COM_main's: a member
+killed there pays sacrifice +1 (C_96B9) and a foe not evil fleeing one compassion and justice +1 (C_9C56), so in Classic,
+rooms refilling, a room of foes not evil is a small farm (kept; Story's and Modern's decision 5 limits it: plan 7a's
+review, `docs/fixing-1985.md` "Karma in rooms"). The Abyss's altars ask virtues' names (plan 9).
 
 ## 2. Bugs and oddities
 
