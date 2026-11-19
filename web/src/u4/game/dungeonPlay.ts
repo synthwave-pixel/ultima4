@@ -56,6 +56,7 @@ import { held, useCommand, type UseView } from './use.ts';
 import { byCompass, MAP_NAMES } from './levelMap.ts';
 import { dungeonMapSource } from '../../game/dungeonMap.ts';
 import { shownCreatures } from './dungeonView.ts';
+import { corridorOf, slide } from './corridorView.ts';
 import { showVirtues } from './virtue.ts';
 import { enhanced } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
@@ -292,11 +293,16 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
   const say = (t: string): void => screen.say(t);
   let passed = false;
   while (below(g)) {
-    // C_9209, once a turn has passed (B3).
+    // C_9209, once a turn has passed (B3) - a pit sprung, the party seen to fall into it in the corridor (the slide).
     if (passed) {
+      const pit = (here(g) & 0xf0) === 0x80 && here(g) >= 0x88;
       cellEffect(g, say);
       screen.panel();
       if (died(g, screen)) return;
+      if (pit && corridorOf(g)) {
+        screen.draw();
+        await slide(g);
+      }
     }
     screen.draw();
     screen.panel();

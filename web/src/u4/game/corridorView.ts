@@ -15,6 +15,7 @@
  */
 
 import { Colour, DUNGEON_TINTS, OWN_COLOURS, OWN_ROCK_LIGHT } from '../../ui/colours.ts';
+import { smallView } from '../../game/dungeonMap.ts';
 import { pieceAt, type PieceFile } from '../../ui/skins.ts';
 import { lackingIndex, THING_BOXES, type CorridorArt } from '../ui/corridorArt.ts';
 import { atDepth, cell } from './dungeon.ts';
@@ -280,4 +281,35 @@ export function drawCorridor(g: U4Game, art: CorridorArt, frame: number, roll: (
   }
   for (--depth; depth >= 0; depth--) v.contents(depth);
   if (dark) fx.darkenUnlit?.(...BOX);
+}
+
+/** How long the slide takes, in milliseconds, and the frames it is shown in at least (Ultima V's FALL_MS, FALL_FRAMES). */
+const FALL_MS = 500;
+const FALL_FRAMES = 30;
+/** The map's square, in EGA pixels a side from (8, 8): the view's in the Enhanced screen. */
+const SQUARE = 0xb0;
+
+/**
+ * Ultima V's fall, where Ultima IV's party falls (a pit sprung: dungeonPlay.ts): the view slid up out of its square over
+ * half a second, faster as it goes, black rising behind it, then let go to be drawn again. With the whole level's map
+ * up, the view as it shows it small beside it, inside its frame (smallView). Only in the corridor.
+ */
+export async function slide(g: U4Game): Promise<void> {
+  const fx = g.p.fx;
+  if (!corridorOf(g) || !fx.viewSlide) return;
+  let box: [number, number, number, number] = [8, 8, 8 + SQUARE - 1, 8 + SQUARE - 1];
+  if (g.options.dungeonView === 'full') {
+    const small = smallView(g);
+    if (!small) return;
+    box = [small[0] + 1, small[1] + 1, small[2] - 1, small[3] - 1];
+  }
+  // As far as the clock says, or the frames shown, whichever is further: half a second, however slowly frames come.
+  const start = g.p.now?.() ?? performance.now();
+  for (let i = 0; ; i++) {
+    const t = Math.min(1, Math.max(i / FALL_FRAMES, ((g.p.now?.() ?? performance.now()) - start) / FALL_MS));
+    fx.viewSlide(...box, t * t);
+    if (t >= 1) break;
+    await g.p.sleep(FALL_MS / FALL_FRAMES);
+  }
+  fx.viewSlide(...box, null);
 }

@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
+import { K } from '../../src/game/io.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { slide } from '../../src/u4/game/corridorView.ts';
 import { drawDungeon } from '../../src/u4/game/dungeonView.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { CORRIDOR_FILES, lackingIndex } from '../../src/u4/ui/corridorArt.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
@@ -11,7 +16,10 @@ import { testCorridor } from './remasteredHelpers.ts';
  * piece as Ultima V's drawDungeon places it, from the rebuilt files and DATA.OVL's tables.
  */
 
-beforeEach(memoryStore);
+beforeEach(() => {
+  memoryStore();
+  useSaves(ultima4Saves);
+});
 afterEach(() => useStore());
 
 const r = testCorridor();
@@ -233,5 +241,59 @@ describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s 
     }
     // The look changed below ground and back: the corridor again.
     expect(view(NORTH2).images.length).toBe(8);
+  });
+});
+
+describe('the slide (Ultima V’s fall), where the party falls into a pit', () => {
+  /** A party in Deceit, its corridor in `look`, each viewSlide kept. */
+  function party(look: 'remastered' | 'pc-ega' = 'remastered') {
+    const it = inDungeon(DECEIT);
+    Object.assign(it.g.options, { tileSet: 'standard', tiles: look === 'pc-ega' ? 'pc-ega' : 'modern-pc', input: 'controller' });
+    it.g.remastered = r;
+    const s = it.g.s;
+    [s.x, s.y, s.z, s.facing, s.flying] = [3, 3, 0, 1, 99];
+    it.g.dungeon!.levels[0].fill(0);
+    const slides: (number | null)[][] = [];
+    it.p.fx.viewSlide = (x1, y1, x2, y2, k) => void slides.push([x1, y1, x2, y2, k]);
+    return { ...it, slides };
+  }
+  it('slides the view up out of its square, faster as it goes, then lets it go', async () => {
+    const it = party();
+    await slide(it.g);
+    const ks = it.slides.map((c) => c[4]);
+    expect(it.slides[0].slice(0, 4)).toEqual([8, 8, 0xb7, 0xb7]);
+    expect(ks.at(-1)).toBeNull();
+    expect(ks.at(-2)).toBe(1);
+    expect(ks.length).toBeGreaterThanOrEqual(31);
+    const steps = ks.slice(0, -1) as number[];
+    expect(steps.every((k, i) => i === 0 || k >= steps[i - 1])).toBe(true);
+    // None in PC EGA.
+    const ega = party('pc-ega');
+    await slide(ega.g);
+    expect(ega.slides).toEqual([]);
+  });
+  it('slides the small view beside the whole level’s map', async () => {
+    const it = party();
+    it.g.options.dungeonView = 'full';
+    new U4Play(it.g); // the dungeon map's source (levelMap.ts), as play gives it
+    await slide(it.g);
+    const box = it.slides[0].slice(0, 4) as number[];
+    expect(box).not.toEqual([8, 8, 0xb7, 0xb7]);
+    expect(box[2] - box[0]).toBeLessThan(0xb0);
+  });
+  it('is shown when a pit is sprung in the corridor - not falling rocks, not in PC EGA', async () => {
+    const played = async (trap: number, look: 'remastered' | 'pc-ega' = 'remastered') => {
+      const it = party(look);
+      it.g.dungeon!.levels[0][2 * 8 + 3] = trap;
+      it.p.keys.push(K.Up);
+      await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
+      return it;
+    };
+    const pit = await played(0x88);
+    expect(pit.p.log).toContain(pit.g.data.exe.dungeon.lines.pit);
+    expect(pit.slides.length).toBeGreaterThan(0);
+    expect(pit.slides.at(-1)![4]).toBeNull();
+    expect((await played(0x81)).slides).toEqual([]);
+    expect((await played(0x88, 'pc-ega')).slides).toEqual([]);
   });
 });
