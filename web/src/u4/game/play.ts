@@ -243,6 +243,8 @@ export class U4Play implements MoveWorld {
   };
   /** The clock held for the next prompt (a look that spent no time: Ztats). */
   private clockStill = false;
+  /** The prompt stands on the screen still (A's menu backed out of): not printed again. */
+  private prompted = false;
   /** A creature's frame in the view below (C_AD6A's D_8CFA), rolled again as the view goes on. */
   private frame4 = 0;
 
@@ -666,12 +668,12 @@ export class U4Play implements MoveWorld {
     // Ztats (CMD_Ztats, ztats.ts): the party's pages - no turn, the clock still (the owner's).
     out.push({ label: plainName(this.g, 'Ztats'), act: () => {}, run: () => this.ztats() });
     // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
-    out.push({ label: 'Virtues', act: () => {}, run: async () => (await showVirtues(this.g, this.visionView), 'held') });
+    out.push({ label: 'Virtues', act: () => {}, run: () => this.look('Virtues', () => showVirtues(this.g, this.visionView)) });
     // The journal (journalScreen.ts, the port's): a look, no turn.
-    out.push({ label: 'Journal', act: () => {}, run: async () => (await journalScreen(this.g, this.journalView), 'held') });
+    out.push({ label: 'Journal', act: () => {}, run: () => this.look('Journal', () => journalScreen(this.g, this.journalView)) });
     // The mirror (mirror.ts, plan 8g): Ultima IV's world has none to look at, so its place's own line - in a castle,
     // town or village, where Ultima V's hang - in Remastered; a look, no turn.
-    if (town && mirrorOffered(this.g)) out.push({ label: 'Mirror', act: () => {}, run: async () => (await this.mirror(), 'held') });
+    if (town && mirrorOffered(this.g)) out.push({ label: 'Mirror', act: () => {}, run: () => this.look('Mirror', () => this.mirror()) });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -710,14 +712,23 @@ export class U4Play implements MoveWorld {
         unwatch();
       }
       this.refresh();
-      if (i < 0) return false;
+      // B out of the menu: no command, as Ultima V's (input.ts commandKey: none chosen, the prompt waits on) - nothing
+      // said, no turn, the clock held, the prompt standing.
+      if (i < 0) {
+        this.clockStill = true;
+        this.prompted = true;
+        return 'held';
+      }
       const { talk, attack, chest, magic, run } = items[i];
       if (run) return run();
       if (magic === 'cast') return this.cast();
       if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
       if (talk) await talkTo(g, talk, this.shopView);
-      else if (attack) return this.attack(attack);
-      else if (chest) return this.getChest();
+      else if (attack) {
+        // Named as the key's Attack names it (askDir: "Attack: East").
+        this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[attack]}`);
+        return this.attack(attack);
+      } else if (chest) return this.getChest();
       else items[i].act();
       return true;
     }
@@ -734,7 +745,7 @@ export class U4Play implements MoveWorld {
     if (k === 0x48) return this.holeUp();
     if (k === 0x5a) return this.ztats();
     // `?`: the journal, a key 1985 never read (every letter is one of its commands).
-    if (k === JOURNAL_KEY) return (await journalScreen(g, this.journalView), 'held');
+    if (k === JOURNAL_KEY) return this.look('Journal', () => journalScreen(g, this.journalView));
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));
@@ -808,6 +819,17 @@ export class U4Play implements MoveWorld {
     return true;
   }
 
+  /**
+   * A look that spends no turn (Virtues, the journal, the mirror): its name said in the log, as Ztats, Search and Peer
+   * say theirs, so the next prompt stands on a line of its own; the clock held for it, as Ztats holds it.
+   */
+  private async look(name: string, show: () => Promise<unknown>): Promise<'held'> {
+    this.say(name);
+    this.clockStill = true;
+    await show();
+    return 'held';
+  }
+
   /** The mirror (mirror.ts): the Appearance screen over the whole screen, the view and panel again after it. */
   private async mirror(): Promise<void> {
     const { atMirror } = await import('./mirror.ts');
@@ -836,12 +858,13 @@ export class U4Play implements MoveWorld {
       say('Drift Only!');
       return true;
     }
-    // A town's own chest: Story's question first where it would lose an Eighth (virtue.ts keepsEighth).
+    // The command named first, as 1985 echoes it; then a town's own chest's Story question, where it would lose an
+    // Eighth (virtue.ts keepsEighth) - No leaves it named, no turn.
+    say('Get Chest!');
     if (chestUnder(g) === 'map' && !(await keepsEighth(g, lowers(g, 'townChest')))) {
       this.refresh();
       return 'held';
     }
-    say('Get Chest!');
     const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
     let who = 0;
     if (s.size > 1) {
@@ -914,7 +937,8 @@ export class U4Play implements MoveWorld {
         const t = this.g.text;
         t.select(MESSAGES);
         t.font = U4_OWN;
-        g.printChar(0x10); // the prompt
+        if (!this.prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
+        this.prompted = false;
         t.font = 0;
         const k = await g.p.waitKey(() => this.idle());
         const done = await this.command(k);
