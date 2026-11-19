@@ -21,6 +21,7 @@ import { autosave, localSave } from '../../game/storage.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, setAutoCombat } from './autocombat.ts';
 import type { U4Game } from './game.ts';
+import { inChamber } from './codex.ts';
 
 /** What the Pause menu needs of the play screen: drawn again under it, or laid out again for a new interface or look. */
 export interface PauseView {
@@ -50,6 +51,7 @@ function noPartyOrder(g: U4Game): string | null {
 /** Why the game cannot be saved here, or null where it can. */
 function noSave(g: U4Game): string | null {
   if (g.battle) return 'Not in a fight.';
+  if (inChamber(g)) return "Not in the Codex's chamber: the game was saved on the Abyss's last level.";
   if (saveCodec().canAutosave(g)) return null;
   return 'Not in a town: the game is saved in Britannia or below ground, as 1985 saved it.';
 }

@@ -309,9 +309,9 @@ describe('the altars (C_0311 at 0x18)', () => {
     script(g, p, [VIRTUES[7], COLOURS[7]]);
     await useItem(g, use, 'stones');
     expect(said[0]).toBe(`${end.altar.of[7]}?`);
-    expect(said.at(-1)).toBe(end.codex.darkness);
-    const [x, y] = altarOf(7);
-    expect(g.dungeon!.levels[7][y * 8 + x]).toBe(0xb0);
+    expect(said[said.indexOf(COLOURS[7]) + 1]).toBe(end.codex.darkness);
+    // No Key of Three Parts here: out to the mouth (codex.test has the chamber).
+    expect([said.at(-1), g.s.location]).toEqual([end.codex.noKey, 0]);
   });
 
   it('comes back whole: an altar answered asks again once the party has left and come in again (O6)', async () => {

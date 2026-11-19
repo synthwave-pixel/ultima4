@@ -371,8 +371,9 @@ describe('the Abyss walked down, by the controller alone (plan 9c)', () => {
       };
       await play(it);
       expect(codex()).toBe(true);
-      expect([g.s.location, g.s.z]).toEqual([ABYSS, 7]);
-      for (const [z, x, y] of altars().slice(0, 7)) expect(g.dungeon!.levels[z][y * 8 + x], `level ${z + 1}`).toBe(0x20);
+      // No Key of Three Parts: the Codex's door sends the party out to the mouth (codex.test takes it from there).
+      expect(it.p.log.replace(/\s+/g, '')).toContain(data.exe.end.codex.noKey.replace(/\s+/g, ''));
+      expect([g.s.location, g.s.x, g.s.y]).toEqual([0, 0xe9, 0xe9]);
     });
 });
 

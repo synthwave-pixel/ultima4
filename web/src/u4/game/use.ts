@@ -31,6 +31,8 @@ export interface UseView {
   say(text: string): void;
   panel(): void;
   draw(): void;
+  /** The Pause menu, where the screen has one: the Codex's chamber opens it from its menus (codex.ts). */
+  pause?(): Promise<unknown>;
 }
 
 export { ABYSS_MOUTH };

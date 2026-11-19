@@ -71,6 +71,7 @@ import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, 
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
 import { logCursor, logInSight, mirrorOffered, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
+import { drawChamber, inChamber } from './codex.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
@@ -209,6 +210,7 @@ export class U4Play implements MoveWorld {
     say: (t) => this.say(t),
     panel: () => this.panel(),
     draw: () => this.refresh(),
+    pause: () => this.pause(),
   };
 
   /** Search's (search.ts): the log, the panel, and the telescope's map. */
@@ -336,6 +338,12 @@ export class U4Play implements MoveWorld {
    * Britannia's alone), what the party can see.
    */
   private refresh(): void {
+    // The Codex's chamber (codex.ts): its pictures in the view, the level's map off the log.
+    if (inChamber(this.g)) {
+      liftDungeonMap(this.g);
+      drawChamber(this.g);
+      return;
+    }
     // The Enhanced screen's small map over the log, taken off it while a camp, a shrine or a fight has the view, and
     // outside a dungeon: the log whole again (game/dungeonMap.ts).
     if (this.still || this.g.battle || !this.g.inDungeon) liftDungeonMap(this.g);

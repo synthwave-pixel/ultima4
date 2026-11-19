@@ -1,18 +1,276 @@
 /**
  * codex.ts
  *
- * The Chamber of the Codex below the Abyss's eighth altar (C_31F4, U4_END.C): reached when the eighth altar is
- * answered with Humility and the black stone (abyss.ts abyssAltar). Plan 9d's: the key, the Word of Passage (three
- * lists of the syllables heard), the party of eight, Avatarhood, the eleven questions and "infinity", the way out
- * (C_2F9D) and the ending (C_3025) - its words are read already (endText.ts `exe.end.codex`). Until then the chamber's
- * first line alone, nothing changed.
+ * The Chamber of the Codex below the Abyss's eighth altar (C_31F4, U4_END.C; the Apple's END.s), reached when that
+ * altar is answered with Humility and the black stone (abyss.ts abyssAltar). The party is put aside and shown as one,
+ * the key drawn in the view; then the Key of Three Parts, the Word of Passage (C_310F), the party of eight and every
+ * virtue at 0 (partial Avatarhood in all eight) - else out to the Abyss's mouth. Then eleven questions, each answered
+ * drawing one stroke of the Codex's symbol into the view without clearing it; the floor rumbles and the last question
+ * is asked, its answer "infinity"; then the ending (C_3025). A question failed sends the party out (C_2F9D) to the
+ * square its table gives (endText.ts returns: B2's Humility row on land), and the Abyss must be gone down again.
+ *
+ * The port's (docs/u4-endgame-audit.md, the owner's answers in section 8): the Word built from the syllables heard -
+ * three lists in turn, each of the syllables the party has heard (the journal's), the order the player's (2(a)); the
+ * eleven answered from one list of the eight virtues and the three principles; Classic one try at each (the Apple's),
+ * Story and Modern three (the PC's) (4(a)). B never throws the party out: at the list of answers it does nothing, at
+ * the Word's lists it rubs out the last syllable picked - but where no syllable has been heard at all, B is 1985's
+ * empty answer, a wrong try, so no party is held for ever. Start or Select at the chamber's menus opens the Pause menu
+ * (its Cheats' Add word can give the Word), its saving grey: the party is put aside here. Keyboard input types every
+ * answer, the Word compared whole (both versions), the rest on four letters (the Apple's, as the shrines). Thrown out,
+ * Britannia's creatures and things come back as they were (B1: 1985's PC left the Abyss's in their place, the ship the
+ * party came in gone). The pictures are 1985's own (KEY7, HONESTY ... COURAGE), plotted into the view in both looks,
+ * and drawn again by the play screen's every redraw while the party is here (play.ts refresh: drawChamber).
  */
 
+import { choose, type Item } from '../../game/menu.ts';
+import { readPicture } from '../data/pictures.ts';
+import { syllables } from '../data/codexText.ts';
+import type { U4Data } from './data.ts';
 import type { U4Game } from './game.ts';
+import { noAura } from './aura.ts';
+import { voiceView } from './abyss.ts';
+import { ITEM } from './search.ts';
+import { matches, readWord } from './talk.ts';
 import type { UseView } from './use.ts';
 
-/** C_31F4: into the Codex's chamber (9d). */
-export function codexChamber(g: U4Game, view: UseView): Promise<void> {
-  view.say(g.data.exe.end.codex.darkness);
-  return Promise.resolve();
+/** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
+interface Chamber {
+  was: number;
+  pictures: string[];
+}
+const chambers = new WeakMap<U4Game, Chamber>();
+
+/** Whether the party is in the Codex's chamber (its size put aside, the view the chamber's). */
+export const inChamber = (g: U4Game): boolean => chambers.has(g);
+
+/** u_delay's unit, as the port paces it. */
+const UNIT_MS = 250;
+const wait = (g: U4Game, units: number): Promise<void> => g.p.sleep(units * UNIT_MS);
+
+/** The view's square on the screen (1985's, both looks). */
+const VIEW = [8, 8, 0xb7, 0xb7] as const;
+/** D_0BF0/D_0BFE's row for the key, the Word, the party and the virtues: the Abyss's mouth. */
+const MOUTH = 12;
+/** D_1E98[151 + v]: the virtues' names. */
+const NAMES = 151;
+/** u4_gets' 15 letters. */
+const LETTERS = 15;
+
+/** A picture's lit pixels in the view, as pairs of screen index and colour, read once a picture. */
+const lit = new WeakMap<U4Data, Map<string, Int32Array>>();
+function litPixels(g: U4Game, name: string): Int32Array {
+  let byName = lit.get(g.data);
+  if (!byName) lit.set(g.data, (byName = new Map<string, Int32Array>()));
+  let out = byName.get(name);
+  if (!out) {
+    const p = readPicture(g.data.files, name, 'ega');
+    const pairs: number[] = [];
+    for (let y = VIEW[1]; y <= VIEW[3]; y++)
+      for (let x = VIEW[0]; x <= VIEW[2]; x++) {
+        const c = p.pixels[y * p.width + x];
+        if (c) pairs.push(y * p.width + x, c);
+      }
+    byName.set(name, (out = Int32Array.from(pairs)));
+  }
+  return out;
+}
+
+/** Gra_16: a picture's lit pixels plotted over the view as it is (its black leaves what is there). */
+function plot(g: U4Game, name: string): void {
+  const d = g.draw;
+  const px = litPixels(g, name);
+  for (let i = 0; i < px.length; i += 2) {
+    d.pen = px[i + 1];
+    d.plot(px[i] % 320, Math.trunc(px[i] / 320));
+  }
+}
+
+/** The view as the chamber has it: cleared, and every picture since then plotted again in order. */
+export function drawChamber(g: U4Game): void {
+  const d = g.draw;
+  d.pen = 0;
+  d.fill(...VIEW);
+  for (const name of chambers.get(g)?.pictures ?? []) plot(g, name);
+}
+
+/** Gra_16 in the chamber: the picture drawn over the view, and kept for its redraws. */
+function show(g: U4Game, name: string): void {
+  chambers.get(g)?.pictures.push(name);
+  plot(g, name);
+}
+
+/** Gra_10: the view cleared. */
+function clearView(g: U4Game): void {
+  const ch = chambers.get(g);
+  if (ch) ch.pictures = [];
+  drawChamber(g);
+}
+
+/**
+ * C_2F9D: out of the chamber to Britannia, at the square of `row` of D_0BF0/D_0BFE - the size put back, on foot, the
+ * light out, no spell at work - and Britannia's creatures and things back as the party left them (B1).
+ */
+export function sendOut(g: U4Game, row: number): void {
+  const s = g.s;
+  [s.x, s.y] = g.data.exe.end.returns[row];
+  s.size = chambers.get(g)?.was ?? s.size;
+  chambers.delete(g);
+  s.location = 0;
+  s.flying = 0;
+  g.aura = noAura();
+  g.monsters = g.outMonsters;
+  g.dungeon = null;
+  g.town = null;
+}
+
+/** C_310F's tries: Classic one (the Apple's), Story and Modern three (the PC's), "I ask again" between. */
+async function tries(g: U4Game, view: UseView, ask: (again: boolean) => Promise<boolean>): Promise<boolean> {
+  const n = g.options.rules === 'classic' ? 1 : 3;
+  for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      await wait(g, 1);
+      view.say(g.data.exe.end.codex.notPure);
+      await wait(g, 2);
+    }
+    if (await ask(i > 0)) return true;
+  }
+  return false;
+}
+
+/** A line typed (Keyboard input): Escape asks for it again; an empty line is an answer, a wrong one. */
+async function typed(g: U4Game): Promise<string> {
+  for (;;) {
+    const t = await readWord(g, '', LETTERS);
+    if (t !== null) return t;
+  }
+}
+
+/**
+ * The Word of Passage answered: by controller three lists in turn of the syllables heard (each list titled with the
+ * word so far; B rubs out the last, or with none heard at all is the empty answer); typed in Keyboard input.
+ */
+async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
+  if (g.options.input !== 'controller') return typed(g);
+  const parts = syllables(g.data.exe.codex.passage);
+  const heard = [...new Set(g.journal.syllables)].filter((i) => i >= 0 && i < parts.length).sort((a, b) => a - b);
+  const lines: Item[] = heard.length
+    ? heard.map((i) => ({ label: parts[i] }))
+    : [{ label: 'None heard', enabled: false, rest: true, note: 'No syllable of the Word has been heard.' }];
+  const picks: string[] = [];
+  while (picks.length < parts.length) {
+    const i = await choose(g, `Word:${picks.length ? ` ${picks.join('')}` : ''}`, lines, 0);
+    view.draw();
+    if (i >= 0) picks.push(parts[heard[i]]);
+    else if (picks.length) picks.pop();
+    else if (!heard.length) return '';
+  }
+  const word = picks.join('');
+  view.say(word);
+  return word;
+}
+
+/** The eleven's answers: the virtues, then the principles, capitalised as the virtues are. */
+function answers(g: U4Game): string[] {
+  const exe = g.data.exe;
+  return [...exe.names.slice(NAMES, NAMES + 8), ...exe.codex.principles.map((p) => p.charAt(0).toUpperCase() + p.slice(1))];
+}
+
+/** Question `q` answered, right or not: one list of the eleven (B does nothing), or typed (four letters). */
+async function answered(g: U4Game, view: UseView, q: number): Promise<boolean> {
+  const all = answers(g);
+  if (g.options.input !== 'controller') {
+    const t = await typed(g);
+    return t !== '' && matches(all[q], t);
+  }
+  for (;;) {
+    const i = await choose(
+      g,
+      'Answer',
+      all.map((label) => ({ label })),
+      0,
+    );
+    view.draw();
+    if (i < 0) continue;
+    view.say(all[i]);
+    return i === q;
+  }
+}
+
+/** C_31F4: into the Codex's chamber, from the eighth altar answered. */
+export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
+  const s = g.s;
+  const end = g.data.exe.end;
+  const c = end.codex;
+  const view = voiceView(g, use);
+  const say = (t: string): void => view.say(t);
+  chambers.set(g, { was: s.size, pictures: [] });
+  s.size = 1;
+  // Start or Select at the chamber's menus: the Pause menu (game/input.ts menuKey), till the party leaves the chamber.
+  const playWas = g.play;
+  if (use.pause) g.play = { ...playWas, pause: async () => void (await use.pause?.()) };
+  /** C_2F9D after a wait: out to the square of `row`. */
+  const out = async (row: number): Promise<void> => {
+    await wait(g, 5);
+    sendOut(g, row);
+    view.panel();
+  };
+  /** C_3010: "Passage is not granted." and out to the mouth. */
+  const notGranted = async (): Promise<void> => {
+    say(c.notGranted);
+    await out(MOUTH);
+  };
+  try {
+    view.panel();
+    clearView(g);
+    say(c.darkness);
+    await wait(g, 4);
+    show(g, end.pictures[11]);
+    if (![ITEM.keyC, ITEM.keyT, ITEM.keyL].every((b) => s.items & (1 << b))) {
+      say(c.noKey);
+      return await out(MOUTH);
+    }
+    say(c.useKey);
+    await wait(g, 3);
+    say(c.voice);
+    const passage = g.data.exe.codex.passage.toLowerCase();
+    const word = await tries(g, view, async () => {
+      say(c.word);
+      return (await wordAnswered(g, view)).toLowerCase() === passage;
+    });
+    if (!word) return await notGranted();
+    if (chambers.get(g)!.was !== 8) {
+      say(c.notEight);
+      await wait(g, 8);
+      return await notGranted();
+    }
+    if (s.karma.some((k) => k !== 0)) {
+      say(c.notReady);
+      return await notGranted();
+    }
+    say(c.granted);
+    await wait(g, 5);
+    clearView(g);
+    for (let q = 0; q < 11; q++) {
+      await wait(g, 2);
+      say(c.asks);
+      await wait(g, 2);
+      const right = await tries(g, view, async () => {
+        say(end.questions[q]);
+        return answered(g, view, q);
+      });
+      if (!right) {
+        await wait(g, 1);
+        say(c.notComplete);
+        return await out(q);
+      }
+      show(g, end.pictures[q]);
+      if (q === 7) {
+        await wait(g, 3);
+        say(c.versed);
+        await wait(g, 5);
+      }
+    }
+  } finally {
+    g.play = playWas;
+  }
 }

@@ -115,7 +115,10 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   const t = g.data.exe.end.altar;
   const noEffect = g.data.exe.items.use.lines.noEffect;
   const view = voiceView(g, use);
-  view.say(z === LAST ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`);
+  const question = z === LAST ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`;
+  view.say(question);
+  // Its principles heard (the eighth names all three: the Codex's answers among them).
+  g.words.learn(g, question);
   const names = g.data.exe.names.slice(NAMES, NAMES + 8);
   const known = names.map((n, v) => (g.words.forStub(n, true) !== null ? v : -1)).filter((v) => v >= 0);
   const v = await answer(g, view, 'Virtue', names, known, VIRTUE_LETTERS);
