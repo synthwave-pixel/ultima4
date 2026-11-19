@@ -186,6 +186,27 @@ describe('the mirror in a town, by controller alone', () => {
     expect(s.avatars[s.avatars.length - 1]).toEqual([s.g.appearance, avatarLady(s.g), undefined]);
   });
 
+  it('shows a companion in their class’s figure, its first frame: a bard Iolo’s (0x144), a fighter Geoffrey’s (0x148)', async () => {
+    for (const [cls, name, base] of [
+      [1, 'Iolo', 0x144],
+      [2, 'Geoffrey', 0x148],
+    ] as const) {
+      const s = inBritain(true);
+      Object.assign(s.g.s.members[1], { name, cls, sex: '\x0b' });
+      lines(s, [Pad.A, 'Mirror', name, Pad.B]);
+      await run(s.g);
+      expect(s.avatars.some(([, lady, b]) => lady === false && b === base)).toBe(true);
+    }
+  });
+
+  it('keeps a companion’s look by class, whatever they are called', async () => {
+    const s = inBritain(true);
+    s.g.s.members[1].name = 'Member1'; // a druid not named Jaana
+    lines(s, [Pad.A, 'Mirror', 'Member1', K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
+    await run(s.g);
+    expect([...s.g.companionLooks.keys()]).toEqual(['Jaana']);
+  });
+
   it('goes straight to the Avatar’s screen for a party of one, and keeps the look', async () => {
     const s = inBritain(false);
     lines(s, [Pad.A, 'Mirror', K.Right, K.Up, Pad.A]);

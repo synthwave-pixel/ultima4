@@ -8,9 +8,27 @@ import { readParty } from '../../src/u4/state/party.ts';
 import { FakePlatform } from '../helpers.ts';
 import { DEFAULT_APPEARANCE, type Appearance } from '../../src/game/appearance.ts';
 import { testArt } from './remasteredHelpers.ts';
+import { U4Title } from '../../src/u4/game/title.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { u4Files } from './helpers.ts';
 
 const files = u4Files();
+/** Local storage's shape over a map. */
+const memoryStore = (): Storage => {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  };
+};
 const t = readTitleExe(files.get('TITLE.EXE'));
 /** A seeded chance, 0 to n - 1. */
 function seeded(seed: number): (n: number) => number {
@@ -208,5 +226,27 @@ describe('a new game’s mirror, by controller alone', () => {
     expect(await s.made()).toBe(true);
     expect(s.g.appearance).toEqual(DEFAULT_APPEARANCE);
     expect(s.g.companionLooks.size).toBe(0);
+  });
+});
+
+describe('the mirror’s name in the title’s box', () => {
+  it('names the scene in the box’s bottom border (row 23) at the new game, the copyright back after', async () => {
+    useStore(memoryStore());
+    useSaves(ultima4Saves);
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(files), p);
+    Object.assign(g.options, { input: 'controller', tileSet: 'standard', tiles: 'modern-pc' });
+    g.remastered = testArt();
+    const keys = [K.Down, Pad.A, K.Right, Pad.A, K.Up, Pad.A, Pad.A, K.Down, Pad.A];
+    let n = 0;
+    let border = '';
+    p.next = () => {
+      if (g.menuShown?.title === 'Appearance') border = p.rows[23].join('');
+      return keys[n++];
+    };
+    await new U4Title(g).content().newCharacter();
+    expect(border).toContain(' The Mirror ');
+    expect(p.rows[23].join('')).not.toContain('The Mirror');
+    useStore();
   });
 });
