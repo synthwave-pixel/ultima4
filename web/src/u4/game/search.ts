@@ -11,7 +11,7 @@
  * The owner's rules (docs/fixing-1985.md, "Items"): the Apple II's design - Search works from the balloon aloft (the
  * PC said "Drift Only!") - and the bug both versions share fixed: only a reagent found holds the reagents back for the
  * moves' tier (C_8D4B set it for every find, so the bell kept the mandrake back: the remaster's fix). In a dungeon
- * 1985 searches the square's orb, fountain or altar (U4_SRCH2.C C_B9B2): plan 7.
+ * 1985 searches the cell's orb, fountain or altar (U4_SRCH2.C C_B9B2: dungeonSearch).
  */
 
 import { choose } from '../../game/menu.ts';
@@ -20,6 +20,7 @@ import type { U4Game } from './game.ts';
 import { showVision, type VisionView } from './peer.ts';
 import { deed } from './virtue.ts';
 import { PLACE_FILES } from './town.ts';
+import { dungeonHarm, here, setCell } from './dungeon.ts';
 
 /** What Search needs of the play screen: the log, the party panel, the view (and Peer's, for the telescope). */
 export interface SearchView extends VisionView {
@@ -74,7 +75,11 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   const say = (t: string): void => view.say(t);
   say(l.search);
   // A dungeon's square (C_B9B2): plan 7's.
-  if (g.inDungeon) return dungeonSearch(g, say);
+  if (g.inDungeon) {
+    const done = await dungeonSearch(g, view);
+    view.panel();
+    return done;
+  }
   const row = items.search.finds.find((f) => f.place === s.location && f.x === s.x && f.y === s.y);
   const nothing = (): true => (say(l.nothingHere), true);
   /** C_8D4B: "You find...", honor up 5. */
@@ -156,11 +161,15 @@ function rune(g: U4Game, found: (line: string) => void, nothing: () => void): vo
 /**
  * Whether Search would find something on the party's square now (the owner's, as Ultima V's port: Search first in the
  * menu there) - the same tests as CMD_Search's: a thing not yet had, at its moons, for the Avatar it needs; a rune not
- * yet learnt; the telescope. Never in a dungeon (plan 7).
+ * yet learnt; the telescope. Below ground, an orb, a fountain, or an altar's stone not yet had.
  */
 export function somethingHere(g: U4Game): boolean {
   const s = g.s;
-  if (g.inDungeon) return false;
+  if (g.inDungeon) {
+    // Below: an orb, a fountain, or an altar's stone not yet found (C_B9B2's cases).
+    const kind = here(g) & 0xf0;
+    return kind === 0x70 || kind === 0x90 || (kind === 0xb0 && hasStone(g) === false);
+  }
   const items = g.data.exe.items;
   const row = items.search.finds.find((f) => f.place === s.location && f.x === s.x && f.y === s.y);
   if (!row) return false;
@@ -214,8 +223,122 @@ async function telescope(g: U4Game, view: SearchView): Promise<boolean> {
   return true;
 }
 
-/** C_B9B2: a dungeon's square searched - the orb, the fountains, the altars' stones (U4_SRCH2.C): plan 7's. */
-function dungeonSearch(g: U4Game, say: (text: string) => void): boolean {
-  say(g.data.exe.items.search.lines.nothingHere);
+// --- Below ground (U4_SRCH2.C) -------------------------------------------------------------------------------------
+
+/** D_2E6E: an orb's touch in hundreds of hit points, by dungeon (Deceit ... Hythloth; the Abyss has none). */
+export const ORB_HUNDREDS = [2, 2, 2, 4, 4, 4, 6, 6];
+/** The Apple II's Hythloth (SEAR.s's table: `2,2,2,4,4,4,8,8`): 800, Classic's (decision 2). */
+const HYTHLOTH_CLASSIC = 8;
+/** D_2E7E: the stats an orb raises by 5, by dungeon - strength, dexterity, intelligence. */
+export const ORB_STATS = [
+  [0, 0, 5, 0, 5, 5, 5, 0],
+  [0, 5, 0, 5, 5, 0, 5, 0],
+  [5, 0, 0, 5, 0, 5, 5, 0],
+];
+/** D_010E: the four stones each altar room's key asks for, as stone bits (Truth, Love, Courage). */
+export const KEY_COLOURS = [0x69, 0x5a, 0x74];
+const STAT_MOST = 50;
+const FIRST_DUNGEON = 0x11;
+const HYTHLOTH = 0x17;
+
+/** An orb's touch in hundreds (D_2E6E; Hythloth's 8 in Classic, the Apple II's, and 6 in Story and Modern, the PC's). */
+export function orbHundreds(g: U4Game): number {
+  const i = g.s.location - FIRST_DUNGEON;
+  return i === HYTHLOTH - FIRST_DUNGEON && g.options.rules === 'classic' ? HYTHLOTH_CLASSIC : ORB_HUNDREDS[i];
+}
+
+/** Whether the party already holds this dungeon's stone; null where it has none to give (Hythloth, the Abyss). */
+function hasStone(g: U4Game): boolean | null {
+  const loc = g.s.location;
+  if (loc >= HYTHLOTH) return null;
+  return (g.s.stones & (1 << (loc - FIRST_DUNGEON))) !== 0;
+}
+
+/** C_B730: member `i` struck for `n` (hitChara) - by dungeonHarm's rule (decision 3's Story and Modern: plan 7b). */
+function struck(g: U4Game, i: number, n: number): void {
+  const m = g.s.members[i];
+  if (!dungeonHarm(g).kill) m.hp = Math.max(m.hp - n, 1);
+  else if (m.hp >= n) m.hp -= n;
+  else [m.hp, m.status] = [0, 'D'];
+}
+
+/** AskChara below ("Who touches?", "Who drinks?"): a member by menu (asked only of a party of more than one); null on B. */
+async function askMember(g: U4Game, view: SearchView, title: string): Promise<number | null> {
+  const s = g.s;
+  if (s.size < 2) return 0;
+  const at = await choose(
+    g,
+    title.replace(/\?$/, ''),
+    s.members.slice(0, s.size).map((m, i) => ({ label: m.name, key: 0x31 + i })),
+    0,
+  );
+  view.draw();
+  return at < 0 ? null : at;
+}
+
+/**
+ * C_B9B2: the party's cell searched - an orb (C_B795), a fountain (C_B863), an altar's stone (C_B93F), else "You find
+ * Nothing!". False where the member's question was left (B: nothing done, no turn).
+ */
+async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
+  const s = g.s;
+  const w = g.data.exe.dungeon.lines;
+  const say = (t: string): void => view.say(t);
+  const c = here(g);
+  const kind = c & 0xf0;
+  if (kind === 0x70 || kind === 0x90) {
+    say(kind === 0x70 ? w.orb : w.fountain);
+    const who = await askMember(g, view, kind === 0x70 ? w.touches : w.drinks);
+    if (who === null) return false;
+    const m = s.members[who];
+    if (m.status !== 'G' && m.status !== 'P') {
+      say(w.disabled);
+      return true;
+    }
+    if (kind === 0x70) {
+      // C_B795: the orb gone, its touch, and its stats though the touch kills (5 each, 50 at most).
+      setCell(g, s.z, s.x, s.y, 0);
+      struck(g, who, orbHundreds(g) * 100);
+      const d = s.location - FIRST_DUNGEON;
+      const stats = [
+        ['str', w.strength],
+        ['dex', w.dexterity],
+        ['int', w.intelligence],
+      ] as const;
+      stats.forEach(([k, line], i) => {
+        if (!ORB_STATS[i][d]) return;
+        m[k] = Math.min(m[k] + 5, STAT_MOST);
+        say(line);
+      });
+      return true;
+    }
+    // C_B863: water, heal, acid, cure, poison - never used up.
+    const kindOf = c & 0x0f;
+    if (kindOf === 1 && m.hp !== m.maxHp) {
+      say(w.refreshing);
+      m.hp = m.maxHp;
+    } else if (kindOf === 2) {
+      say(w.nasty);
+      struck(g, who, 100);
+    } else if (kindOf === 3 && m.status === 'P') {
+      m.status = 'G';
+      say(w.delicious);
+    } else if (kindOf === 4 && m.status !== 'P') {
+      m.status = 'P';
+      say(w.choke);
+      struck(g, who, 100);
+    } else say(w.noEffect);
+    return true;
+  }
+  if (kind === 0xb0 && hasStone(g) === false) {
+    // C_B93F: the dungeon's stone (D_0884), once; honor up 5, 200 experience to the Avatar.
+    const i = s.location - FIRST_DUNGEON;
+    s.stones |= 1 << i;
+    say(`${w.findThe} ${g.data.exe.items.stoneColours[i]} ${w.stone}`);
+    deed(g, 'find', say);
+    experience(g, 200);
+    return true;
+  }
+  say(w.nothing);
   return true;
 }

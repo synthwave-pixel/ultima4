@@ -365,7 +365,7 @@ describe('the creatures below (C_95AA, C_9414, C_8743)', () => {
     level(2)[4 * 8 + 2] = 0x14; // a ghost on a chest
     g.s.items |= 1; // the skull
     g.s.karma.fill(50);
-    useItem(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} }, 'skull');
+    void useItem(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} }, 'skull'); // the skull's is at once
     expect([n.tile[0], n.tile[9], level(0)[5 * 8 + 5], level(2)[4 * 8 + 2]]).toEqual([0, 0, 0, 0x10]);
     expect(g.s.karma[0]).toBe(45);
   });

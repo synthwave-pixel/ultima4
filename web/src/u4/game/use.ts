@@ -21,7 +21,7 @@ import { choose, type Item } from '../../game/menu.ts';
 import type { Usable } from '../data/itemText.ts';
 import { setAura } from './aura.ts';
 import type { U4Game } from './game.ts';
-import { ITEM } from './search.ts';
+import { ITEM, KEY_COLOURS } from './search.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
 
@@ -96,20 +96,24 @@ export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
     return false;
   }
   view.say(`${l.which} ${things[i].word}`);
-  useItem(g, view, things[i].what);
+  await useItem(g, view, things[i].what);
   view.panel();
   view.draw();
   return true;
 }
 
 /** D_0434's routines: `what` used. */
-export function useItem(g: U4Game, view: UseView, what: Usable): void {
+export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<void> {
   const s = g.s;
   const l = g.data.exe.items.use.lines;
   const say = (t: string): void => view.say(t);
   const noEffect = (): void => say(l.noEffect);
-  if (what === 'stones' || what === 'key') {
-    // C_0311, C_044C: the stones' altars are a dungeon's (plan 7) and the Abyss's (plan 9); the key's, the Abyss's.
+  if (what === 'stones' && g.inDungeon) {
+    // C_0311 below: in an altar room, the key (C_01E1); on a corridor's altar, the Abyss's alone (plan 9).
+    if (g.battle?.room) return altarRoomKey(g, view);
+    noEffect();
+  } else if (what === 'stones' || what === 'key') {
+    // C_0311, C_044C: no place for the stones outside a dungeon; the key's, the Abyss's (plan 9).
     say(l.noPlace);
   } else if (what === 'bell' || what === 'book' || what === 'candle') {
     // C_0487, C_04C0, C_0501: at the Abyss's mouth, each after the one before it.
@@ -160,4 +164,40 @@ function skull(g: U4Game, say: (text: string) => void): void {
   for (let i = (g.town ? 32 : CREATURES) - 1; i >= 0; i--)
     if (n.baseTile[i] !== LORD_BRITISH) [n.tile[i], n.baseTile[i], n.movement[i], n.talk[i]] = [0, 0, 0, 0];
   deed(g, 'skullAloft', say);
+}
+
+/**
+ * C_01E1: the stones Used in an altar room by the member on its middle square (5,5): "There are holes for 4 stones.
+ * What colors:", four stones asked (1985's typed colours, the port's menus of the stones held, one put in gone from the
+ * next: "None owned!" and "Already used!" cannot be asked for), and for the room's four (D_010E) the part of the Three
+ * Part Key not yet held: "Thou doth find one third of the Three Part Key!" - else "Hmm...No effect!". B at a stone
+ * leaves it, as 1985's empty answer did, saying nothing.
+ */
+async function altarRoomKey(g: U4Game, view: UseView): Promise<void> {
+  const s = g.s;
+  const b = g.battle!;
+  const l = g.data.exe.items.use.lines;
+  const w = g.data.exe.dungeon.lines;
+  const at = b.party[b.turn];
+  const altar = b.room!.altar;
+  if (!at || at.x !== 5 || at.y !== 5 || altar < 0) return view.say(l.noEffect);
+  view.say(w.holes);
+  const colours = g.data.exe.items.stoneColours;
+  let put = 0;
+  for (let n = 0; n < 4; n++) {
+    const held = colours.map((label, i) => ({ label, i })).filter(({ i }) => s.stones & (1 << i) && !(put & (1 << i)));
+    const k = await choose(
+      g,
+      String.fromCharCode(0x41 + n),
+      held.map(({ label }) => ({ label })),
+      0,
+    );
+    view.draw();
+    if (k < 0) return;
+    put |= 1 << held[k].i;
+  }
+  const part = [ITEM.keyT, ITEM.keyL, ITEM.keyC][altar];
+  if (KEY_COLOURS[altar] !== put || has(g, part)) return view.say(l.noEffect);
+  s.items |= 1 << part;
+  view.say(w.keyThird);
 }
