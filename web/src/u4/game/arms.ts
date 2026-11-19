@@ -1,0 +1,148 @@
+/**
+ * arms.ts
+ *
+ * Readying arms and the party's order out of a fight (U4_LOCAT.C CMD_Ready C_7631, CMD_Wear C_7732; U4_Q_N_V.C
+ * CMD_NewOrder C_7034), and the one rule of who may ready what (D_2334, by class) that the fight's Ready (combat.ts)
+ * and the shop's offer (shops.ts) read too.
+ *
+ * As Ultima V's port asks (controller first): who by a menu of the party (a party of one straight to the Avatar, as
+ * AskChara's "1"), then what from the party's stock by the file's names - its 1985 letter the line's key - a ware the
+ * member's class may not ready greyed, the bar resting on it, 1985's refusal (C_75DC: "A Mage may NOT use a Sword") its
+ * note. New Order asks the two to exchange, the Avatar never among them (D_21F4: "<name>, You must lead!"). Both 1985
+ * versions spent the turn on each, done or not; here a command done spends it, and B at any of its menus none (the
+ * port's menus' rule, as Ztats' member menu).
+ */
+
+import { choose, type Item } from '../../game/menu.ts';
+import type { U4Game } from './game.ts';
+
+export type ArmKind = 'weapon' | 'armour';
+
+/** What a command of these needs of the screen: the log, the view (under the menus) and the party's panel again. */
+export interface ArmsView {
+  say(text: string): void;
+  draw(): void;
+  panel(): void;
+}
+
+/** The most of a ware the party holds (the 1985 caps). */
+const MOST = 99;
+
+const stock = (g: U4Game, kind: ArmKind): number[] => (kind === 'weapon' ? g.s.weapons : g.s.armours);
+const names = (g: U4Game, kind: ArmKind): string[] => (kind === 'weapon' ? g.data.exe.weaponNames : g.data.exe.armourNames);
+const readied = (g: U4Game, kind: ArmKind, m: number): number => (kind === 'weapon' ? g.s.members[m].weapon : g.s.members[m].armour);
+
+/** D_2334: whether member `m`'s class may ready ware `w` of `kind` (bit 0x80 >> class; Hands and Skin anyone's). */
+export function classMay(g: U4Game, kind: ArmKind, m: number, w: number): boolean {
+  const masks = kind === 'weapon' ? g.data.exe.weaponClasses : g.data.exe.armourClasses;
+  return ((0x80 >> g.s.members[m].cls) & masks[w]) !== 0;
+}
+
+/** Ware `w` readied by member `m`: the one put away back in the pack (to 99, as C_7631 caps it), `w` out of it. */
+export function readyArm(g: U4Game, kind: ArmKind, m: number, w: number): void {
+  const held = stock(g, kind);
+  const old = readied(g, kind, m);
+  if (old !== 0) held[old] = Math.min(MOST, held[old] + 1);
+  if (w !== 0) held[w]--;
+  if (kind === 'weapon') g.s.members[m].weapon = w;
+  else g.s.members[m].armour = w;
+}
+
+/**
+ * What member `m` may ready of `kind`: Hands (or Skin) first, then each ware the party holds with its count, its 1985
+ * letter its key; where the class may not, greyed and resting, C_75DC's refusal the note ("a" before a weapon).
+ */
+export function wareLines(g: U4Game, kind: ArmKind, m: number): (Item & { w: number })[] {
+  const t = g.data.exe.arms;
+  const held = stock(g, kind);
+  const named = names(g, kind);
+  const out: (Item & { w: number })[] = [];
+  for (let w = 0; w < held.length; w++) {
+    if (w !== 0 && held[w] === 0) continue;
+    const line: Item & { w: number } = { label: w === 0 ? named[0] : `${named[w]} (${held[w]})`, key: 0x41 + w, w };
+    if (!classMay(g, kind, m, w)) {
+      const a = kind === 'weapon' ? 'a ' : '';
+      Object.assign(line, {
+        enabled: false,
+        rest: true,
+        note: `${t.a}${g.data.exe.classNames[g.s.members[m].cls]}${t.mayNot}${a}${named[w]}`,
+      });
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+/** AskChara ("for:"): a member by menu - their digit the key - or the Avatar alone straight; null on B. */
+async function forWho(g: U4Game, view: ArmsView): Promise<number | null> {
+  const s = g.s;
+  let m = 0;
+  if (s.size > 1) {
+    m = await choose(
+      g,
+      'Who',
+      s.members.slice(0, s.size).map((c, i) => ({ label: c.name, key: 0x31 + i })),
+      0,
+    );
+    view.draw();
+    if (m < 0) return null;
+  }
+  view.say(`${g.data.exe.arms.forWho} ${s.members[m].name}`);
+  return m;
+}
+
+/** CMD_Ready (C_7631) or CMD_Wear (C_7732) out of a fight: who, then what; true once readied, 'held' backed out of. */
+export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Promise<true | 'held'> {
+  const t = g.data.exe.arms;
+  view.say(kind === 'weapon' ? t.readyWeapon : t.wearArmour);
+  const m = await forWho(g, view);
+  if (m === null) return 'held';
+  const lines = wareLines(g, kind, m);
+  const at = await choose(g, kind === 'weapon' ? 'Ready Weapon' : 'Wear Armour', lines, 0);
+  view.draw();
+  if (at < 0) return 'held';
+  const w = lines[at].w;
+  readyArm(g, kind, m, w);
+  view.panel();
+  view.say(names(g, kind)[w]);
+  return true;
+}
+
+/**
+ * CMD_NewOrder (C_7034): two of the Avatar's companions exchanged - "Exchange #", then "with #" - by menus of the
+ * companions; with fewer than two, 1985's refusal of the only one left to ask ("<name>, You must lead!").
+ */
+export async function newOrder(g: U4Game, view: ArmsView): Promise<true | 'held'> {
+  const t = g.data.exe.arms;
+  const s = g.s;
+  view.say(t.newOrder);
+  if (s.size < 3) {
+    view.say(`${s.members[0].name}${t.mustLead}`);
+    return true;
+  }
+  const companions = Array.from({ length: s.size - 1 }, (_, i) => i + 1);
+  const ask = async (title: string, among: number[]): Promise<number | null> => {
+    const at = await choose(
+      g,
+      title,
+      among.map((i) => ({ label: s.members[i].name, key: 0x31 + i })),
+      0,
+    );
+    view.draw();
+    return at < 0 ? null : among[at];
+  };
+  const a = await ask('Exchange', companions);
+  if (a === null) return 'held';
+  view.say(`${t.exchange}${a + 1}`);
+  const b = await ask(
+    'With',
+    companions.filter((i) => i !== a),
+  );
+  if (b === null) return 'held';
+  view.say(`${t.with.trim()}${b + 1}`);
+  // C_6FF9: the two records exchanged whole - name, class, arms - so their looks (kept by class: mirror.ts) go with them.
+  [s.members[a], s.members[b]] = [s.members[b], s.members[a]];
+  view.draw();
+  view.panel();
+  return true;
+}

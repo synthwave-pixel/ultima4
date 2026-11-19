@@ -59,6 +59,7 @@ import { castCommand } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
 import { search, somethingHere, type SearchView } from './search.ts';
 import { opensPause, pauseMenu } from './pause.ts';
+import { newOrder, readyCommand } from './arms.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { holeUp, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
@@ -685,6 +686,11 @@ export class U4Play implements MoveWorld {
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     if (!hint) out.push(searchLine);
+    // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock; New Order where there are two
+    // companions to exchange (the Avatar must lead).
+    out.push({ label: 'Ready weapon', act: () => {}, run: () => readyCommand(this.g, this.useView, 'weapon') });
+    out.push({ label: 'Wear armour', act: () => {}, run: () => readyCommand(this.g, this.useView, 'armour') });
+    if (s.size >= 3) out.push({ label: 'New order', act: () => {}, run: () => newOrder(this.g, this.useView) });
     // Ztats (CMD_Ztats, ztats.ts): the party's pages - no turn, the clock still (the owner's).
     out.push({ label: plainName(this.g, 'Ztats'), act: () => {}, run: () => this.ztats() });
     // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
@@ -771,6 +777,10 @@ export class U4Play implements MoveWorld {
     if (k === 0x55) return (await useCommand(g, this.useView)) || 'held';
     if (k === 0x48) return this.holeUp();
     if (k === 0x5a) return this.ztats();
+    // R, W and N (CMD_Ready, CMD_Wear, CMD_NewOrder: arms.ts).
+    if (k === 0x52) return readyCommand(g, this.useView, 'weapon');
+    if (k === 0x57) return readyCommand(g, this.useView, 'armour');
+    if (k === 0x4e) return newOrder(g, this.useView);
     // `?`: the journal, a key 1985 never read (every letter is one of its commands).
     if (k === JOURNAL_KEY) return this.look('Journal', () => journalScreen(g, this.journalView));
     if (k === 0x46) {

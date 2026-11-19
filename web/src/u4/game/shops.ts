@@ -22,6 +22,7 @@ import type { U4Game } from './game.ts';
 import { healer, inn } from './care.ts';
 import { hawkwind } from './hawkwind.ts';
 import { food, guild, pub, reagents } from './provisions.ts';
+import { classMay, readyArm, type ArmKind } from './arms.ts';
 import { log, says } from './talk.ts';
 
 /** What a member's row of the party panel shows in place of the hit points while a ware is weighed. */
@@ -159,10 +160,9 @@ interface Arms {
   held: number[];
   /** What each member has readied, and its worth (weapons' blows, armour's defence). */
   readied: (member: number) => number;
-  /** A ware readied by a member (CMD_Ready's weapon, CMD_Wear's armour). */
-  wear: (member: number, ware: number) => void;
   values: number[];
-  classes: number[];
+  /** Which arms these are (arms.ts: who may ready what, and the readying). */
+  kind: ArmKind;
   /** The Apple II's armourer ends the visit where the party cannot pay for one (SHP1.s:183-188). */
   cantPayEnds: boolean;
 }
@@ -175,9 +175,8 @@ function weaponArms(g: U4Game): Arms {
     plural: (n) => `${n}s`,
     held: g.s.weapons,
     readied: (m) => g.s.members[m].weapon,
-    wear: (m, w) => void (g.s.members[m].weapon = w),
+    kind: 'weapon',
     values: t.weaponValues,
-    classes: t.weaponClasses,
     cantPayEnds: false,
   };
 }
@@ -190,9 +189,8 @@ function armourArms(g: U4Game): Arms {
     plural: (n) => n,
     held: g.s.armours,
     readied: (m) => g.s.members[m].armour,
-    wear: (m, w) => void (g.s.members[m].armour = w),
+    kind: 'armour',
     values: t.armourValues,
-    classes: t.armourClasses,
     cantPayEnds: true,
   };
 }
@@ -205,7 +203,7 @@ function armourArms(g: U4Game): Arms {
 export function weigh(g: U4Game, a: Arms, ware: number): (member: number) => Mark | null {
   return (m) => {
     if (m >= g.s.size) return null;
-    if (((0x80 >> g.s.members[m].cls) & a.classes[ware]) === 0) return { text: '--', colour: Colour.darkGray };
+    if (!classMay(g, a.kind, m, ware)) return { text: '--', colour: Colour.darkGray };
     const d = a.values[ware] - a.values[a.readied(m)];
     if (d === 0) return { text: '=', colour: Colour.brightWhite };
     return d > 0 ? { text: `+${d}`, colour: Colour.brightGreen } : { text: String(d), colour: Colour.brightRed };
@@ -260,8 +258,7 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
 }
 
 /** Whether member `m` may ready the ware: alive, and of a class D_2334 allows it (CMD_Ready's, CMD_Wear's). */
-const mayReady = (g: U4Game, a: Arms, m: number, ware: number): boolean =>
-  g.s.members[m].status !== 'D' && ((0x80 >> g.s.members[m].cls) & a.classes[ware]) !== 0;
+const mayReady = (g: U4Game, a: Arms, m: number, ware: number): boolean => g.s.members[m].status !== 'D' && classMay(g, a.kind, m, ware);
 
 /**
  * A ware just bought readied on the spot, by whom the player names (Ultima V's shops.ts offerReady, the port's): Keep
@@ -295,11 +292,8 @@ async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: numbe
   }
   if (at <= 0) return;
   const m = at - 1;
-  // The one put away back in the pack (to 99, as CMD_Ready's), the ware taken out of it.
-  const old = a.readied(m);
-  if (old !== 0) a.held[old] = Math.min(MOST, a.held[old] + 1);
-  a.held[ware]--;
-  a.wear(m, ware);
+  // The one put away back in the pack (to 99, as CMD_Ready's), the ware taken out of it (arms.ts readyArm).
+  readyArm(g, a.kind, m, ware);
   view?.panel();
   log(g, `${s.members[m].name} readies it.`);
 }

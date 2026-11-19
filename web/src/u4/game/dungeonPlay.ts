@@ -64,6 +64,7 @@ import { enhanced } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import { opensPause } from './pause.ts';
+import { newOrder, readyCommand } from './arms.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -152,6 +153,10 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
   out.push({ label: 'Peer at a gem', enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
   out.push({ label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) });
+  // Ready, Wear and New Order (U4_DNG.C's R, W and N: arms.ts), as above ground.
+  out.push({ label: 'Ready weapon', run: () => readyCommand(g, screen.use, 'weapon') });
+  out.push({ label: 'Wear armour', run: () => readyCommand(g, screen.use, 'armour') });
+  if (s.size >= 3) out.push({ label: 'New order', run: () => newOrder(g, screen.use) });
   if (!hint) out.push(searchLine);
   // The Enhanced screen's Change View (Ultima V's offers.ts switchDungeonView): the line view large and the small map
   // beside it, or the whole level's map large and the view small beside it - kept, no turn.
@@ -245,6 +250,9 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
     return true;
   }
   if (k === 0x43) return (await castCommand(g, screen.magic)) || 'held';
+  if (k === 0x52) return readyCommand(g, screen.use, 'weapon');
+  if (k === 0x57) return readyCommand(g, screen.use, 'armour');
+  if (k === 0x4e) return newOrder(g, screen.use);
   if (k === 0x44) return ladder(g, descend(g, say));
   if (k === 0x47) return getChest(g, screen);
   if (k === 0x48) return (await holeUp(g, screen.camp), true);

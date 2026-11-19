@@ -227,3 +227,46 @@ chosen: `Screen.onTilesReady`) redraws the view and panel unless the game is hel
 - [ ] **Step 2 (optional):** the dev page (`u4title.html?play&ux=standard`, headless Playwright): the Pause menu in
       Britannia, Retro after Interface, a shop's Ready it? - shots `le-shot-*.png` in the scratchpad.
 - [ ] **Step 3:** Commit the record.
+
+### Task 8: Ready, Wear and New Order out of a fight (added at the coordinator's word)
+
+1985's CMD_Ready (C_7631), CMD_Wear (C_7732) and CMD_NewOrder (C_7034) - the keys R, W and N in U4_MAIN.C and
+U4_DNG.C (in a fight R alone, the port's already) - are missing from play. Both 1985 versions (the PC's main loop, the
+Apple's `cmd_done`) spend the turn on each, a refusal or an abort too; New Order refuses the Avatar (D_21F4 ", You
+must lead!"; the Apple "YOU MUST LEAD!").
+
+**Files:** Create `web/src/u4/data/armsText.ts` (the commands' words at DS + D_: 0x235B "Ready a weapon", 0x236B
+"for:", 0x237E "Wear Armour", 0x2322 "A ", 0x2326 " may NOT use ", 0x2206 "New Order!", 0x2212 "Exchange #", 0x2220
+"    with #", 0x21F4 ", You must lead!"), `web/src/u4/game/arms.ts`. Modify `avatarExe.ts` (`arms`), `shops.ts` (its
+offer through `arms.ts`), `combat.ts` (its Ready through `arms.ts`, behaviour unchanged), `play.ts` and
+`dungeonPlay.ts` (A's lines, R, W, N). Test: `web/tests/u4/arms.test.ts` (words), `web/tests/u4/ready.test.ts` (new).
+
+**Interfaces (produced):**
+
+```ts
+export type ArmKind = 'weapon' | 'armour';
+/** D_2334: whether member `m`'s class may ready ware `w` of `kind` (CMD_Ready's, CMD_Wear's, the shop's one rule). */
+export function classMay(g: U4Game, kind: ArmKind, m: number, w: number): boolean;
+/** Ware `w` readied by member `m`: the one put away back in the pack (to 99), `w` out of it. */
+export function readyArm(g: U4Game, kind: ArmKind, m: number, w: number): void;
+/** CMD_Ready / CMD_Wear out of a fight: who (a member menu, a party of one straight to the Avatar), then what. */
+export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Promise<true | 'held'>;
+/** CMD_NewOrder: two members swapped, the Avatar never. */
+export async function newOrder(g: U4Game, view: ArmsView): Promise<true | 'held'>;
+```
+
+What: Hands/Skin always, then each ware in stock "<name> (<count>)", key its 1985 letter ('A' + ware); a ware the
+member's class may not ready greyed with the bar resting on it, its note 1985's "A <class> may NOT use a <ware>". Said
+in the log: the command's line, "for: <name>", the ware's name (1985's). New Order: "Exchange #" and "with #" menus of
+members 2 to the party's size; fewer than two companions, "<Avatar>, You must lead!" (no menu). A's lines Ready weapon,
+Wear armour (Britannia, places, below ground) and New order (a party of three or more). A completed command spends the
+turn; B at any of its menus none (the port's menus' rule).
+
+- [ ] **Step 1: Failing tests**: the words read from GOG's and Steam's files; by pad in Britannia: a fighter readies a
+      sword from stock (the staff back in, the sword out, the turn spent, the log "Ready a weapon", "for: ...",
+      "Sword"); a mage's sword line greyed with its note; a party of one asks no member; Wear leather the same; B spends
+      no turn; New order swaps members 2 and 3 (their class, name and looks with them), refuses with fewer than two
+      companions; below ground by pad; the keys R, W and N with letters (letters and digits).
+- [ ] **Step 2: Run, they fail.**
+- [ ] **Step 3: Implement**; the shop's and the fight's Ready through `classMay` and `readyArm`.
+- [ ] **Step 4: Every check.** Commit.

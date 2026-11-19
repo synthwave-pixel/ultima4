@@ -706,3 +706,22 @@ holds a test in `web/tests/u4/pause.test.ts`.
   they are grey, saying why. Ultima V's Party order (Ultima IV's port has no New Order), Help, Cheats, Tips, Update and
   Load a save are not offered.
 
+
+## Ready, Wear and New Order (plan "loose ends")
+
+1985's R, W and N (CMD_Ready C_7631, CMD_Wear C_7732, CMD_NewOrder C_7034; the Apple's `cmd_ready_weapon`,
+`cmd_wear_armour`, `cmd_new_order`), out of a fight, in Britannia, the places and below ground; their words read from
+AVATAR.EXE (`armsText.ts`). Each holds a test in `web/tests/u4/ready.test.ts`.
+
+- **By menus (the port's).** Who from a menu of the party (a party of one straight to the Avatar, as AskChara's "1"),
+  then what from the party's stock by the file's names, each line keyed by its 1985 letter; New Order's two from menus
+  of the companions alone. 1985's answers are the same: the ware readied, the one put away back in the pack (to 99),
+  the ware's name said; the records exchanged whole.
+- **What cannot be refused is never offered (the port's).** A ware the member's class may not ready (D_2334) is grey,
+  1985's "A <class> may NOT use a <ware>" its note, and cannot be chosen; nothing not in stock is listed ("None left!"
+  cannot arise); the Avatar is not among New Order's choices, and with fewer than two companions N says 1985's
+  "<Avatar>, You must lead!". 1985 printed the refusal after the choice.
+- **The turn (both versions: spent on each, done or not).** Done, the turn is spent, as 1985's; B at any of their menus
+  spends none (the port's menus' rule, as Ztats' and "Who opens?").
+- **One rule for who may ready what.** The shop's offer, the fight's Ready and these read the same table (`arms.ts`
+  classMay), as 1985's C_7631 and C_7732 and the shop's weighing did.

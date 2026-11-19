@@ -26,6 +26,7 @@ import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { opensPause } from './pause.ts';
+import { classMay, readyArm } from './arms.ts';
 import { auraIs } from './aura.ts';
 import { castInFight } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
@@ -337,23 +338,20 @@ function trigger(b: Battle, x: number, y: number): void {
   }
 }
 
-/** CMD_Ready in a fight: another weapon for member `i` - those the party has, a class's own allowed (D_2334). */
+/** CMD_Ready in a fight: another weapon for member `i` - those the party has, a class's own allowed (D_2334, arms.ts). */
 async function ready(g: U4Game, view: CombatView, i: number): Promise<boolean> {
   const s = g.s;
-  const m = s.members[i];
   const t = g.data.exe;
   const lines: (Item & { w: number })[] = [];
   for (let w = 0; w < 16; w++) {
     if (w !== 0 && s.weapons[w] === 0) continue;
-    const allowed = w === 0 || ((0x80 >> m.cls) & t.weaponClasses[w]) !== 0;
+    const allowed = classMay(g, 'weapon', i, w);
     lines.push({ label: w === 0 ? t.weaponNames[0] : `${t.weaponNames[w]} (${s.weapons[w]})`, enabled: allowed, w });
   }
   const at = await choose(g, 'Ready Weapon', lines, 0);
   if (at < 0) return false;
   const w = lines[at].w;
-  if (m.weapon !== 0) s.weapons[m.weapon] = Math.min(99, s.weapons[m.weapon] + 1);
-  if (w !== 0) s.weapons[w]--;
-  m.weapon = w;
+  readyArm(g, 'weapon', i, w); // the one put away back in the pack (to 99), as out of a fight
   view.say(t.weaponNames[w]);
   return true;
 }
