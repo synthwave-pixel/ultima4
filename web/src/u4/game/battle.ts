@@ -11,6 +11,7 @@ import { readCombatMap } from '../data/combatMaps.ts';
 import { worldTile } from '../data/maps.ts';
 import { creatureIndex, foeHp } from './blows.ts';
 import type { U4Game } from './game.ts';
+import { fieldOf, here } from './dungeon.ts';
 
 /** A foe on the field (Fighters, U4.H t_68): what it is, its frame, where it is and was, its hit points. */
 export interface Foe {
@@ -114,9 +115,10 @@ export function fieldFor(transport: number, under: number, foe: number, foeGroun
   return BY_GROUND[under] ?? 'GRASS.CON';
 }
 
-/** The tile under the party (tile_cur): Britannia's, or the place's. */
+/** The tile under the party (tile_cur): Britannia's, the place's, or the dungeon's cell. */
 export function underParty(g: U4Game): number {
   const s = g.s;
+  if (g.inDungeon) return here(g);
   return g.town ? g.town.map[s.y * 32 + s.x] : worldTile(g.world, s.x, s.y);
 }
 
@@ -165,7 +167,8 @@ function leaderOf(g: U4Game, enemy: number, last: boolean): number {
 export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, camp?: string): Battle {
   const s = g.s;
   const enemy = foeTile === PIRATE ? CREW : foeTile;
-  const name = camp ?? fieldFor(s.transport, underParty(g), foeTile, from?.ground ?? underParty(g));
+  // C_7D50: below ground, the field by the party's cell (DNG0-6.CON); else C_7C65's.
+  const name = camp ?? (g.inDungeon ? fieldOf(here(g)) : fieldFor(s.transport, underParty(g), foeTile, from?.ground ?? underParty(g)));
   const con = readCombatMap(g.data.files.get(name));
   const foes: (Foe | null)[] = Array<Foe | null>(16).fill(null);
   for (let left = foeCount(g, enemy, camp !== undefined); left >= 0; left--) {

@@ -23,6 +23,7 @@ import { setAura } from './aura.ts';
 import type { U4Game } from './game.ts';
 import { ITEM } from './search.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
+import { cell, setCell } from './dungeon.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
 export interface UseView {
@@ -95,14 +96,14 @@ export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
     return false;
   }
   view.say(`${l.which} ${things[i].word}`);
-  use(g, view, things[i].what);
+  useItem(g, view, things[i].what);
   view.panel();
   view.draw();
   return true;
 }
 
 /** D_0434's routines: `what` used. */
-function use(g: U4Game, view: UseView, what: Usable): void {
+export function useItem(g: U4Game, view: UseView, what: Usable): void {
   const s = g.s;
   const l = g.data.exe.items.use.lines;
   const say = (t: string): void => view.say(t);
@@ -147,6 +148,15 @@ function skull(g: U4Game, say: (text: string) => void): void {
   const b = g.battle;
   if (b) b.foes.forEach((f, i) => void (f && f.base !== LORD_BRITISH && (b.foes[i] = null)));
   const n = g.monsters;
+  // Below ground every slot is a creature's, and each one's mark in its cell goes with it (B4: 1985 left the marks,
+  // the creatures standing where they were and fought when met).
+  if (g.inDungeon)
+    for (let i = 31; i >= 0; i--) {
+      if (!n.tile[i]) continue;
+      const z = n.movement[i];
+      setCell(g, z, n.x[i], n.y[i], cell(g, z, n.x[i], n.y[i]) & 0xf0);
+      [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.movement[i]] = [0, 0, 0, 0, 0];
+    }
   for (let i = (g.town ? 32 : CREATURES) - 1; i >= 0; i--)
     if (n.baseTile[i] !== LORD_BRITISH) [n.tile[i], n.baseTile[i], n.movement[i], n.talk[i]] = [0, 0, 0, 0];
   deed(g, 'skullAloft', say);

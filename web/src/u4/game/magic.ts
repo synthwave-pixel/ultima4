@@ -23,7 +23,7 @@ import type { MagicLine } from '../data/magicText.ts';
 import { auraIs, setAura, type AuraKind } from './aura.ts';
 import type { Foe } from './battle.ts';
 import { FLEEING } from './blows.ts';
-import { openChest, springChest } from './chest.ts';
+import { chestInFight, openChest } from './chest.ts';
 import { foeAt, nextSquare, strikeFoe, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
@@ -46,9 +46,6 @@ interface Handler {
 /** An aura's ten turns (SPL_Jinx and its fellows). */
 const AURA_TURNS = 10;
 const SHIP_LAST = 0x13;
-const CHEST = 0x3c;
-/** TIL_16: where a chest in a fight was (C_7337). */
-const TILED_FLOOR = 0x16;
 const LORD_BRITISH = 0x5e;
 const BALRON = 0xfc;
 /** C_636D: the undead - ghost, phantom... (TIL_9C, TIL_BC, TIL_C4, TIL_E4). */
@@ -319,14 +316,7 @@ function open(g: U4Game, view: MagicView, caster: number): boolean {
     openChest(g, -1, say);
     return true;
   }
-  const at = b.party[caster]!;
-  if (b.field[at.y * 11 + at.x] !== CHEST) {
-    say(g.data.exe.magic.lines.notHere);
-    return true;
-  }
-  b.field[at.y * 11 + at.x] = TILED_FLOOR;
-  springChest(g, caster, say);
-  view.draw();
+  if (chestInFight(g, caster, say)) view.draw();
   return true;
 }
 

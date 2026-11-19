@@ -16,8 +16,10 @@ import { readDungeon, type Dungeon } from '../data/dungeons.ts';
 import { readNpcs } from '../data/maps.ts';
 import type { U4Game } from './game.ts';
 import { entered } from './journal.ts';
-import { ON_FOOT } from './move.ts';
+import { endTurn, ON_FOOT } from './move.ts';
 import { copyNpcs, leave } from './town.ts';
+import { auraTurn } from './aura.ts';
+import { partyHit } from './wanderers.ts';
 
 /** D_0894: the dungeons' files, by location 0x11-0x18. */
 export const DUNGEON_FILES = ['DECEIT', 'DESPISE', 'DESTARD', 'WRONG', 'COVETOUS', 'SHAME', 'HYTHLOTH', 'ABYSS'] as const;
@@ -220,3 +222,143 @@ export function intoHythloth(g: U4Game, say: (text: string) => void): void {
 export function leaveDungeon(g: U4Game, say: (text: string) => void): void {
   leave(g, say);
 }
+
+// --- The turn, the cell, the creatures (U4_DNG.C C_87E2, U4_EVT.C C_9209, U4_AI.C) -------------------------------
+
+const roll = (g: U4Game, mask: number): number => g.random(0, 255) & mask;
+/** (char)u_rand_a()'s sign: -1, 0 or 1. */
+const signOf = (b: number): number => (b === 0 ? 0 : b & 0x80 ? -1 : 1);
+const conscious = (status: string): boolean => status === 'G' || status === 'P';
+
+/** TIL_90: the first of the dungeons' creatures; a creature's mark in its cell is `(tile - 0x90) / 4 + 1`. */
+const FIRST_CREATURE = 0x90;
+const REAPER = 0xb0;
+const MIMIC = 0xac;
+export const markOf = (tile: number): number => ((tile - FIRST_CREATURE) >> 2) + 1;
+export const creatureOf = (mark: number): number => FIRST_CREATURE + (mark - 1) * 4;
+
+/**
+ * C_87E2, up to the meeting and the rooms (dungeonPlay.ts): sleepers waking one in eight and poison's 2 (move.ts
+ * endTurn, poison and hunger by the rules; no hull mended), food ("Starving!!!"), magic back, the moves; the creatures'
+ * steps (C_9414) and new ones (C_95AA); the light down one; the spell's count; "It's Dark!" with no light.
+ */
+export function dungeonTurn(g: U4Game, say: (text: string) => void): void {
+  const s = g.s;
+  const w = words(g);
+  const { starving } = endTurn(s, (m) => roll(g, m), g.options.rules, false);
+  if (starving) say(w.starving);
+  creaturesMove(g);
+  spawnCreatures(g);
+  if (s.flying) s.flying--;
+  auraTurn(g);
+  if (s.flying === 0) say(w.dark);
+}
+
+/**
+ * C_9209's dungeon half: what the party's cell does to it - a poison field poisons each Good member one time in eight
+ * (C_91D1, the PC's: the Apple II's loop stopped at the first member not Good, O9), a fire field burns the party
+ * (C_1584), a sleep field puts each conscious member to sleep one time in four (C_919A); the winds put the light out,
+ * falling rocks and a pit strike the party. 1985 ran it before every prompt, so a turn in place or a bad key sprang it
+ * again (B3): the port runs it once a turn has passed (dungeonPlay.ts). An energy field is never stood in.
+ */
+export function cellEffect(g: U4Game, say: (text: string) => void): void {
+  const s = g.s;
+  const c = here(g);
+  const w = words(g);
+  if ((c & 0xf0) === 0xa0) {
+    const kind = c & 3;
+    if (kind === 0) {
+      for (let i = s.size - 1; i >= 0; i--) if (s.members[i].status === 'G' && roll(g, 7) === 0) s.members[i].status = 'P';
+    } else if (kind === 2) partyHit(g, say, dungeonHarm(g));
+    else if (kind === 3) {
+      for (let i = s.size - 1; i >= 0; i--) if (conscious(s.members[i].status) && roll(g, 3) === 0) s.members[i].status = 'S';
+    }
+  } else if ((c & 0xf0) === 0x80) {
+    if (c === 0x80) {
+      say(w.winds);
+      s.flying = 0;
+    } else {
+      say(c < 0x88 ? w.rocks : w.pit);
+      partyHit(g, say, dungeonHarm(g));
+    }
+  }
+}
+
+/** C_93A5: whether creature `slot` may step to (x, y): a cell with no mark, not a trap, fountain, field, room or wall - and not back where it came from but one time in eight. */
+function mayStep(g: U4Game, slot: number, x: number, y: number): boolean {
+  const c = cell(g, g.s.z, x, y);
+  if ((c & 0x0f) !== 0 || (c & 0xe0) === 0x80 || (c & 0xf0) === 0xa0 || (c & 0xf0) === 0xd0 || (c & 0xf0) === 0xf0) return false;
+  const n = g.monsters;
+  return roll(g, 7) === 0 || n.prevX[slot] !== x || n.prevY[slot] !== y;
+}
+
+/**
+ * C_9414: each creature of the party's level, but reapers and mimics, not in the party's cell, a step at random - eight
+ * tries of a random way (east-west, half the time first, then north-south, then east-west), never toward the party
+ * by intent; its mark carried with it.
+ */
+export function creaturesMove(g: U4Game): void {
+  const s = g.s;
+  const n = g.monsters;
+  for (let i = 31; i >= 0; i--) {
+    const t = n.tile[i];
+    if (!t || n.movement[i] !== s.z || t === REAPER || t === MIMIC) continue;
+    if (s.x === n.x[i] && s.y === n.y[i]) continue;
+    let to: [number, number] | null = null;
+    for (let k = 0; k < 8 && !to; k++) {
+      const dx = signOf(g.random(0, 255));
+      const dy = signOf(g.random(0, 255));
+      if (roll(g, 1) && dx && mayStep(g, i, (n.x[i] + dx) & 7, n.y[i])) to = [(n.x[i] + dx) & 7, n.y[i]];
+      else if (dy && mayStep(g, i, n.x[i], (n.y[i] + dy) & 7)) to = [n.x[i], (n.y[i] + dy) & 7];
+      else if (mayStep(g, i, (n.x[i] + dx) & 7, n.y[i])) to = [(n.x[i] + dx) & 7, n.y[i]];
+    }
+    if (!to) continue;
+    const level = g.dungeon!.levels[s.z];
+    level[to[1] * 8 + to[0]] |= markOf(t);
+    level[n.y[i] * 8 + n.x[i]] &= 0xf0;
+    [n.prevX[i], n.prevY[i], n.x[i], n.y[i]] = [n.x[i], n.y[i], to[0], to[1]];
+  }
+}
+
+/**
+ * C_95AA: the level's two slots (z*4+1, z*4), each empty one trying a random bare cell (exactly 0) not in the party's
+ * row or column, for a creature of the level's depth - `(rand(4) + z) * 4 + 0x90`, never a mimic.
+ */
+export function spawnCreatures(g: U4Game): void {
+  const s = g.s;
+  const n = g.monsters;
+  for (let i = s.z * 4 + 1; i >= s.z * 4; i--) {
+    if (n.tile[i]) continue;
+    const x = roll(g, 7);
+    const y = roll(g, 7);
+    if (s.x === x || s.y === y || cell(g, s.z, x, y) !== 0) continue;
+    const t = (roll(g, 3) + s.z) * 4 + FIRST_CREATURE;
+    if (t === MIMIC) continue;
+    [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i]] = [t, t, x, y, x, y, s.z];
+    setCell(g, s.z, x, y, markOf(t));
+  }
+}
+
+/**
+ * C_8743: a creature's mark in the party's cell (it stepped in, or the party did) - not a trap's, fountain's,
+ * field's, room's or wall's low nibble - is a fight: its tile, its mark and its slot cleared. Null for none.
+ */
+export function meets(g: U4Game): number | null {
+  const s = g.s;
+  const c = here(g);
+  const kind = c & 0xf0;
+  if ((c & 0x0f) === 0 || kind === 0x80 || kind === 0x90 || kind === 0xa0 || kind === 0xd0 || kind === 0xf0) return null;
+  const tile = creatureOf(c & 0x0f);
+  setCell(g, s.z, s.x, s.y, kind);
+  const n = g.monsters;
+  for (let i = 31; i >= 0; i--)
+    if (n.movement[i] === s.z && n.x[i] === s.x && n.y[i] === s.y && n.tile[i]) {
+      [n.movement[i], n.tile[i], n.baseTile[i], n.x[i], n.y[i]] = [0, 0, 0, 0, 0];
+      break;
+    }
+  return tile;
+}
+
+/** D_256E, D_258E: a corridor fight's field by the party's cell - ladders DNG1-3, a chest DNG4, a door DNG5, a secret door DNG6, the rest DNG0. */
+const FIELD_BY_KIND = [0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 5, 0, 6, 0];
+export const fieldOf = (c: number): string => `DNG${FIELD_BY_KIND[c >> 4]}.CON`;

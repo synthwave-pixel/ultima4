@@ -8,8 +8,8 @@
  * C_9209), as the owner's rules for combat have it: no food eaten, no move counted.
  *
  * Controller first: the d-pad steps, and walks into a foe to strike it (Ultima V's); A opens what can be done (an
- * attack each way a foe is in reach, Ready, Pass, and what later plans bring dimmed); B passes. A keyboard player's
- * letters do as 1985's: A and a direction, R, Space.
+ * attack each way a foe is in reach, Ready, Get chest, Pass, and what later plans bring dimmed); B passes. A keyboard
+ * player's letters do as 1985's: A and a direction, R, G, Space.
  */
 
 import { K, Pad } from '../../game/io.ts';
@@ -28,6 +28,8 @@ import { AUTO_COMBAT } from '../../game/settings.ts';
 import { auraIs } from './aura.ts';
 import { castInFight } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
+import { here, setCell } from './dungeon.ts';
+import { chestInFight } from './chest.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -58,10 +60,14 @@ const SHIP = 0x10;
 const CHEST = 0x3c;
 /** C_8283: the creatures that leave no chest. */
 const NO_CHEST = new Set([0x94, 0xa0, 0xb8, 0xb4, 0xdc]);
+/** C_8283 below ground: TIL_94, TIL_B4, TIL_A0 leave none. */
+const NO_CHEST_BELOW = new Set([0x94, 0xb4, 0xa0]);
+/** A chest's cell below ground. */
+const DUNGEON_CHEST = 0x40;
 /** The letters a fight has no use for (COM_main's w_NotHere): the turn is spent. */
 const NOT_HERE = new Set('BDEFHIJKLMNOPQSTWXY'.split('').map((c) => c.charCodeAt(0)));
-/** Those later plans bring (Get, Ztats): said not yet, and nothing spent. */
-const NOT_YET = new Set('GZ'.split('').map((c) => c.charCodeAt(0)));
+/** Those later plans bring (Ztats): said not yet, and nothing spent. */
+const NOT_YET = new Set('Z'.split('').map((c) => c.charCodeAt(0)));
 
 const conscious = (g: U4Game, i: number): boolean => ['G', 'P'].includes(g.s.members[i].status);
 
@@ -330,7 +336,7 @@ async function askDir(key: () => Promise<number>): Promise<Dir | null> {
 
 /**
  * A's menu in a fight: an attack each way a foe is in reach, Ready, Solo (Ultima V's, by controller, for a party of
- * more than one), Cast (magic.ts), Use (use.ts, where anything is held), Pass; Get and Ztats not yet.
+ * more than one), Cast (magic.ts), Use (use.ts, where anything is held), Get chest (on one), Pass; Ztats not yet.
  */
 function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
@@ -354,7 +360,10 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
   out.push({ label: 'Cast', act: 'cast' });
   out.push({ label: 'Use', act: 'use', enabled: held(g).length > 0 });
-  for (const label of ['Get chest', 'Ztats']) out.push({ label, act: 'none', enabled: false });
+  // C_73B8: the chest the member stands on (a room's, or a chest cell's field).
+  const at = b.party[i];
+  out.push({ label: 'Get chest', act: 'chest', enabled: !!at && b.field[at.y * 11 + at.x] === CHEST });
+  out.push({ label: 'Ztats', act: 'none', enabled: false });
   out.push({ label: 'Pass', act: 'pass' });
   return out;
 }
@@ -408,6 +417,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
       view.say(NAMES[line.d!]);
       return stepAsked(g, view, i, line.d!);
     } else if (line.act === 'ready') return ready(g, view, i);
+    else if (line.act === 'chest') getChest(g, view, i);
     else if (line.act === 'cast') return castInFight(g, view, i);
     else if (line.act === 'use') return useCommand(g, useView(view));
     else if (line.act === 'auto') {
@@ -435,6 +445,10 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     return true;
   }
   if (k === 0x52) return ready(g, view, i);
+  if (k === 0x47) {
+    getChest(g, view, i);
+    return true;
+  }
   if (k === 0x43) return castInFight(g, view, i); // C, or Y (the owner's)
   if (k === 0x55) return useCommand(g, useView(view)); // U: B leaves the list, the turn not spent
   if (NOT_YET.has(k)) {
@@ -447,6 +461,13 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   }
   view.say('Bad command');
   return false;
+}
+
+/** C_73B8: "Get Chest!", and the chest member `i` stands on (chest.ts chestInFight). */
+function getChest(g: U4Game, view: CombatView, i: number): void {
+  view.say(g.data.exe.dungeon.lines.getChest);
+  if (chestInFight(g, i, (t) => view.say(t))) view.draw();
+  view.panel();
 }
 
 /** Use's part of a fight's screen (use.ts). */
@@ -553,6 +574,12 @@ function freeSlot(g: U4Game): number {
 
 /** C_8283: what the foe leaves where it stood - a pirate's ship, or a chest (not from the creatures that carry none). */
 function leftBehind(g: U4Game, b: Battle): void {
+  // Below ground (D_95CC MOD_DUNGEON, a corridor's fight or a camp's): a chest in the party's cell if it is bare
+  // corridor, but not from a bat, insects or slime.
+  if (g.inDungeon) {
+    if (!NO_CHEST_BELOW.has(b.foe) && here(g) === 0) setCell(g, g.s.z, g.s.x, g.s.y, DUNGEON_CHEST);
+    return;
+  }
   const from = b.from;
   if (!from) return;
   const put = (tile: number): void => {

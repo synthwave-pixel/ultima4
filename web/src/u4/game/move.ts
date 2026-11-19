@@ -292,8 +292,14 @@ export function manaCap(cls: number, int: number): number {
  * rules (the owner's, as Ultima V's settings.ts poisonKills and starvation): Classic's kill as 1985's; Story's and
  * Modern's poison stops at 1 hit point, Modern's hunger at half the member's hit points, Story's never hurts.
  */
-export function endTurn(p: Party, rand: (mask: number) => number, rules: Rules = 'classic'): { starving: boolean; hurt: number[] } {
-  if (p.hull < 50 && rand(3) === 0) p.hull++;
+export function endTurn(
+  p: Party,
+  rand: (mask: number) => number,
+  rules: Rules = 'classic',
+  mends = true,
+): { starving: boolean; hurt: number[] } {
+  // The hull mended now and then (C_1C53); a dungeon's turn (C_87E2) mends none: `mends` false.
+  if (mends && p.hull < 50 && rand(3) === 0) p.hull++;
   const hurt: number[] = [];
   const o = { rules };
   const hit = (i: number, n: number, floor = 0): void => {

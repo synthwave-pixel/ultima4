@@ -12,20 +12,25 @@ import { burn } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { harmFor, partyHit } from './wanderers.ts';
+import { here, setCell } from './dungeon.ts';
 
 export type Trap = 'acid' | 'sleep' | 'poison' | 'bomb';
 
 const CHEST = 0x3c;
 const FLOOR = 0x3e;
+/** A chest's cell below ground (C_722F's 0x40), and where one in a fight was (C_7337's TIL_16). */
+const DUNGEON_CHEST = 0x40;
+const TILED_FLOOR = 0x16;
 
 /** The Apple II's trap: the first roll's low two bits and the second's, together. */
 export function trapOf(r1: number, r2: number): Trap {
   return (['acid', 'sleep', 'poison', 'bomb'] as const)[r1 & r2 & 3];
 }
 
-/** The chest underfoot: a thing on the map's (its slot), a town's own ('map'), or none. */
-export function chestUnder(g: U4Game): number | 'map' | null {
+/** The chest underfoot: a thing on the map's (its slot), a town's own ('map'), a dungeon's cell (0x40 exactly), or none. */
+export function chestUnder(g: U4Game): number | 'map' | 'dungeon' | null {
   const s = g.s;
+  if (g.inDungeon) return here(g) === DUNGEON_CHEST ? 'dungeon' : null;
   if (g.town && s.location !== 0 && g.town.map[s.y * 32 + s.x] === CHEST) return 'map';
   const n = g.monsters;
   for (let i = 31; i >= 0; i--) if (n.baseTile[i] === CHEST && n.x[i] === s.x && n.y[i] === s.y) return i;
@@ -40,7 +45,8 @@ export function openChest(g: U4Game, opener: number, say: (text: string) => void
     say('Not Here!');
     return;
   }
-  if (which === 'map') {
+  if (which === 'dungeon') setCell(g, s.z, s.x, s.y, 0);
+  else if (which === 'map') {
     g.town!.map[s.y * 32 + s.x] = FLOOR;
     deed(g, 'townChest', say);
   } else {
@@ -74,4 +80,22 @@ export function springChest(g: U4Game, opener: number, say: (text: string) => vo
   say('The Chest Holds:');
   say(`${gold} Gold`);
   s.gold = Math.min(s.gold + gold, 9999);
+}
+
+/**
+ * C_7337: the chest member `i` stands on in a fight - "Not Here!" for none - its square tiled floor, the corridor's
+ * own chest (a chest cell's fight, DNG4.CON) taken with it, its trap sprung on them. Whether there was one.
+ */
+export function chestInFight(g: U4Game, i: number, say: (text: string) => void): boolean {
+  const b = g.battle!;
+  const at = b.party[i];
+  if (!at || b.field[at.y * 11 + at.x] !== CHEST) {
+    say(g.data.exe.items.common.notHere);
+    return false;
+  }
+  b.field[at.y * 11 + at.x] = TILED_FLOOR;
+  const s = g.s;
+  if (g.inDungeon && here(g) === DUNGEON_CHEST) setCell(g, s.z, s.x, s.y, 0);
+  springChest(g, i, say);
+  return true;
 }
