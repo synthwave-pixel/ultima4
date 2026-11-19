@@ -61,6 +61,7 @@ import { search, somethingHere, type SearchView } from './search.ts';
 import { opensPause, pauseMenu } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
 import { held, useCommand, type UseView } from './use.ts';
+import { abyssOpen, atMouth, stillToUse } from './abyss.ts';
 import { holeUp, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
@@ -603,8 +604,15 @@ export class U4Play implements MoveWorld {
     if (onShip || onHorse || (s.transport === BALLOON && !s.flying))
       out.push({ label: onHorse ? 'Dismount' : plainName(this.g, 'X-it'), act: () => void xit(this) });
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
+    // The Abyss's mouth: Enter grey till C_3FB9's six bits are had, "Can't!" its note (abyss.ts).
+    const shut = atMouth(this.g) && !abyssOpen(this.g);
     if (!this.inTown && placeAt(this.g.data.exe, s.x, s.y))
-      out.unshift({ label: 'Enter', act: () => {}, run: async () => (await this.enter(), true) });
+      out.unshift({
+        label: 'Enter',
+        ...(shut ? { enabled: false, note: this.g.data.exe.items.common.cant } : {}),
+        act: () => {},
+        run: async () => (await this.enter(), true),
+      });
     const say = (t: string): void => this.say(t);
     // A door beside the party, east or west (CMD_Open, CMD_Jimmy): opened, or a locked one jimmied with a key.
     const town = this.g.town;
@@ -677,7 +685,12 @@ export class U4Play implements MoveWorld {
     const hint = somethingHere(this.g);
     if (hint) out.unshift(searchLine);
     // Use (CMD_Use): the list of what is held, where anything is.
-    if (held(this.g).length) out.push({ label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView)) || 'held' });
+    // First at the Abyss's mouth while one of the bell, book and candle is still to use there (abyss.ts).
+    if (held(this.g).length) {
+      const use: Offer = { label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView)) || 'held' };
+      if (stillToUse(this.g)) out.unshift(use);
+      else out.push(use);
+    }
     // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });

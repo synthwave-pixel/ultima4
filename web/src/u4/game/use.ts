@@ -24,6 +24,7 @@ import type { U4Game } from './game.ts';
 import { ITEM, KEY_COLOURS } from './search.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
+import { ABYSS_MOUTH, atMouth, USED } from './abyss.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
 export interface UseView {
@@ -32,10 +33,7 @@ export interface UseView {
   draw(): void;
 }
 
-/** The Abyss's mouth in Britannia (C_0487 and its fellows' 0xE9, 0xE9; AVATAR.EXE's place 24). */
-export const ABYSS_MOUTH: [number, number] = [0xe9, 0xe9];
-/** U4.H's ST_USE_ bits: the bell rung, the book read, the candle lit. */
-const USED = { candle: 10, book: 11, bell: 12 };
+export { ABYSS_MOUTH };
 /** The horn's ten turns (spell_cnt). */
 const HORN_TURNS = 10;
 const SHIP_LAST = 0x13;
@@ -46,7 +44,7 @@ const LORD_BRITISH = 0x5e;
 const CREATURES = 8;
 
 const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
-const atAbyss = (g: U4Game): boolean => g.s.location === 0 && g.s.x === ABYSS_MOUTH[0] && g.s.y === ABYSS_MOUTH[1];
+const atAbyss = atMouth;
 const bits = (n: number): number => [...n.toString(2)].filter((c) => c === '1').length;
 
 /** How many of each the party holds: the stones, the key's parts; one or none of the rest. */
