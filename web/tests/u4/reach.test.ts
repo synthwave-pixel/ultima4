@@ -6,10 +6,11 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { GameFiles } from '../../src/data/files.ts';
+import { GameFiles } from '../../src/data/files.ts';
 import { readDungeon, type Dungeon } from '../../src/u4/data/dungeons.ts';
 import { canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
-import { node, roomExits, type Node } from './dungeonWalk.ts';
+import { node, roomExits, roomSides, type Node } from './dungeonWalk.ts';
+import { entryBlock } from '../../src/u4/game/battle.ts';
 import { u4Files } from './helpers.ts';
 import { data } from './magicHelpers.ts';
 
@@ -102,4 +103,50 @@ describe('every dungeon walked on foot (the audit’s reachability check)', () =
     expect([...cells].some((k) => k.startsWith(`${HYTHLOTH},6,`))).toBe(false);
     expect([...cells].some((k) => k.startsWith(`${HYTHLOTH},5,`))).toBe(true);
   });
+  it('leaves no party of two to eight in a room without a side all may leave by, from every side it may come in by', () => {
+    expect(stranded(data.files)).toEqual([]);
+    // The check bites: Deceit's room 1 with the Avatar's place (come in from the east) walled about, alone.
+    const files = new GameFiles(data.files.names().map((n) => [n, data.files.get(n)]));
+    const deceit = files.get('DECEIT.DNG').slice();
+    const room = 0x200 + 1 * 0x100;
+    [deceit[room + 0x50], deceit[room + 0x58]] = [5, 5];
+    for (const [x, y] of [[4, 5], [6, 5], [5, 4], [5, 6]]) deceit[room + 0x80 + y * 11 + x] = 0x7e; // prettier-ignore
+    files.set('DECEIT.DNG', deceit);
+    expect(stranded(files)).toEqual([
+      'DECEIT room 1 (0,1,L2) from 0, 2',
+      ...[3, 4, 5, 6, 7, 8].map((n) => `DECEIT room 1 (0,1,L2) from 0, ${n}`),
+    ]);
+  });
 });
+
+/** The rooms (and the side come in by, the party's size) where a party of two to eight shares no side to leave by. */
+function stranded(files: GameFiles): string[] {
+  const out: string[] = [];
+  for (let loc = 0x11; loc <= HYTHLOTH; loc++) {
+    const d = readDungeon(files.get(`${DUNGEON_FILES[loc - 0x11]}.DNG`));
+    for (let z = 0; z < 8; z++)
+      for (let i = 0; i < 64; i++) {
+        const c = d.levels[z][i];
+        if (c >> 4 !== 0xd) continue;
+        const [x, y] = [i & 7, i >> 3];
+        for (let facing = 0; facing < 4; facing++) {
+          // Come in going `facing`: from the cell behind it, if that is not a wall.
+          const [bx, by] = stepFrom(x, y, facing, -1);
+          if (d.levels[z][by * 8 + bx] >> 4 === 0xf) continue;
+          const room = d.rooms[c & 0x0f];
+          const block = entryBlock(facing);
+          const places = Array.from({ length: 8 }, (_, k) => room.partyY[block][k] * 11 + room.partyX[block][k]);
+          for (let size = 2; size <= 8; size++) {
+            const party = places.slice(0, size);
+            // What any of them opens, open to all; then each member's sides, and those all share.
+            const { opened } = roomSides(room, party);
+            const shared = party
+              .map((p) => roomSides(room, [p], new Set(opened)).sides)
+              .reduce((a, b) => new Set([...a].filter((f) => b.has(f))));
+            if (shared.size === 0) out.push(`${DUNGEON_FILES[loc - 0x11]} room ${c & 15} (${x},${y},L${z + 1}) from ${facing}, ${size}`);
+          }
+        }
+      }
+  }
+  return out;
+}

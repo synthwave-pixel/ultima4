@@ -221,7 +221,7 @@ describe('harm below under Story and Modern (decision 3)', () => {
     for (const rules of ['classic', 'story', 'modern'] as const) {
       const { g, view, said } = onCell(0x70, 1); // Deceit's: 200
       g.options.rules = rules;
-      const screen = { say: view.say, panel: () => {}, draw: () => {}, idle: () => {}, search: view } as never;
+      const screen = { say: (t: string) => view.say(t), panel: () => {}, draw: () => {}, idle: () => {}, search: view } as never;
       const line = dungeonOffers(g, screen).find((o) => o.label === 'Search')!;
       expect(line.note, rules).toBe(rules === 'classic' ? undefined : 'Touch the orb: 200 hit points');
       await search(g, view);
