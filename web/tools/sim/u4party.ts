@@ -163,7 +163,9 @@ export function faults(g: U4Game): string[] {
     if (m.hp < 0 || m.hp > m.maxHp) out.push(`${m.name}'s hit points ${m.hp} of ${m.maxHp}`);
     if (m.status === 'D' && at) out.push(`${m.name} dead on the field`);
     if (m.status === 'D' && m.hp !== 0) out.push(`${m.name} dead with ${m.hp}`);
-    if (at) stand(at.x, at.y, m.name);
+    // A room may put the whole party on one square (the audit's O4, kept): members may share one there.
+    if (at && !b.room) stand(at.x, at.y, m.name);
+    else if (at && (at.x < 0 || at.y < 0 || at.x > 10 || at.y > 10)) out.push(`${m.name} off the field at ${at.x},${at.y}`);
   }
   b.foes.forEach((f, i) => {
     if (!f) return;

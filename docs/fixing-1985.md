@@ -518,3 +518,90 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   notes: plan 6b (a mantra counts as heard there only whole, `forStub(m, true)`: the vocabulary also keeps words that
   begin with a three-letter mantra - behind, summon, lumber - as plan 3's stub rule keeps any). The dungeons' altars
   and stones (C_0311, C_01E1): plan 7. The Abyss's altars and the Codex (U4_USE.C:80-140, U4_END.C): plan 9.
+
+## Dungeons (plan 7a)
+
+The seven dungeons below ground, ported from the PC's U4_DNG.C, U4_3D.C, U4_SRCH2.C and the dungeon halves of U4_EVT.C,
+U4_AI.C, U4_COMBB.C, U4_COMBC.C, U4_SPELL.C, U4_USE.C, U4_PEER.C and U4_HOLE.C, checked against the Apple II's `ULT4.s`
+and `underworld/` overlays (SEAR.s, USE.s, DNGD.s, TMAP.s) on u4remasteredA2's `documented` branch and the `fixed`
+branch's list, and settled with the owner in `docs/u4-dungeon-audit.md` (section 7, the answers). The rule is the
+spec's: Classic the Apple's design, a bug fixed in every mode. Here one decision has a Story and Modern row (decision
+2); decisions 3, 5, 6 and 7 are plan 7b's, each behind a named hook that keeps 1985's until then. Every line said below
+is the player's (AVATAR.EXE's, `data/dungeonText.ts`), the levels and rooms the player's .DNG files, the fields
+DNG0-6.CON and CAMP.DNG. Each holds a test in `web/tests/u4/` (dungeonText, dungeon, rooms, reach, dungeonSearch,
+dungeonMagic, dungeonView, dungeonPlay).
+
+- **The same in both (checked).** A level of 8x8 cells that wraps, eight levels, read afresh from the file on every
+  entry (C_3E94: every orb and chest again, decision 4 keeps it); in on foot at (1,1) facing east, Lord British's ladder
+  into Hythloth at (5,5) its way out Hythloth's mouth; out by a ladder up on level 1, X-it or Y-up there, "Leaving...",
+  the light out, a balloon by Hythloth. Advance into anything under 0xC0 but an energy field, or a door, room or secret
+  door; Retreat only under 0xC0 (never back through a door or room); turning free (no turn passes). The turn (C_87E2):
+  sleepers waking one in eight, poison and food, magic back, the creatures' steps and new ones, the light down one, "It's
+  Dark!" with none. Two creatures a level, by its depth, never a mimic, never in the party's row or column; their steps
+  at random, never into traps, fountains, fields, rooms or walls, back one time in eight, reapers and mimics still; a
+  creature met is a fight on its cell's field (DNG0-6.CON), its mark gone, a won fight's chest on bare corridor (not a
+  bat's, insects' or slime's). Traps (winds put the light out; rocks and pits strike the party), fields (poison, fire,
+  sleep). Chests (Get: the cell cleared, plan 4's trap and gold). Orbs (the hundreds by dungeon, D_2E6E; the stats of
+  D_2E7E +5 to 50 though the touch kills), fountains (water, heal, acid, cure, poison; never used up), the stones (once,
+  honor +5, 200 experience, never in Hythloth). Rooms: the party's places by the side it came in, the foes the room's,
+  four triggers set off each time stepped on, all leaving by one side ("All must use same exit!"), never ended while one
+  member is in it - no "Victory!", valor or chest, fleeing free (decision 6 is 7b's) - "Leave Room!" one cell on, facing
+  the way left, into a room beyond again; altar rooms (room 15, by x: 3 Love, less Truth, more Courage) leaving by a side
+  into the dungeon D_261A names; the key at the middle square (D_010E's four stones, each part once). Light, X-it, Y-up,
+  Z-down (32 tries for a bare cell; "Failed!" at the bottom or in the Abyss), Dispel and Energy on the cell ahead; Peer
+  and View's level (C_C23B's flood, its glyphs D_2FF2); the camp on CAMP.DNG; the skull. The texts are the PC's (the
+  Apple's differ: "Disabled!" for "YOU FIND NOTHING!", "Hmm--Delicious!" for "MMM--DELICIOUS!").
+- **The broken rooms (both versions' data, the owner's decision 1: patched in every mode).** Hythloth's level 6 could
+  not be crossed on foot (room 7 had no places for the party, room 9 none from the west and not the trigger that opens
+  its west wall: B1), and Destard's rooms 12 and 14 put a party come in from the east or west in a wall's corner (B2).
+  The Apple II remaster's places and trigger (MagerValp's C64 fixes), byte for byte, at the PC's offsets
+  (`data/patches.ts` ROOM_FIXES, applied after v1.01's to GOG's and Steam's copies alike). The reach check
+  (`reach.test.ts`) walks every dungeon from its entrance to its stone and every altar room, Hythloth from above and
+  below, by the port's own rules; unpatched, Hythloth stops at its sixth level.
+- **Light (design: the Apple II's in Classic, the PC's in Story and Modern - decision 2).** A torch or Light: the Apple
+  sets 100 turns (a second torch wastes the first's rest), the PC adds 100 (`dungeon.ts light`; the 16-bit Party.f_1dc
+  its most). Ignite outside a dungeon: the PC's "Not Here!" (the Apple lights anyway), as the owner's Light row.
+- **Hythloth's orbs (design: the Apple II's in Classic, the PC's in Story and Modern - decision 2).** 800 hit points
+  (the Apple's table `2,2,2,4,4,4,8,8`) or 600 (the PC's D_2E6E) (`search.ts orbHundreds`).
+- **A trap or field struck again on a turn in place (both versions' bug, fixed: B3).** C_9209 ran before every prompt,
+  turning passing no turn: turning round on a pit, or a bad key in fire, hurt each time. The cell acts once a turn has
+  passed (`dungeonPlay.ts`). Every mode.
+- **The skull left the creatures below (both versions' bug, fixed: B4).** C_05CE cleared the creature list but not
+  their marks in the cells, so they stood where they were and fought when met (A2fix: "only immobilizes wandering
+  monsters"). Each creature's mark goes with it. Every mode.
+- **A room's empty slots given hit points (PC bug, fixed: B5).** C_7FFD's foe test was the table's address
+  (`if(loc_A._010)`, always true); only a slot with a tile has a foe, as the Apple's `beq @skip_foe`. Harmless in 1985.
+- **The poison field (Apple bug, the PC's: O9).** The Apple's loop stops poisoning at the first member not Good; each
+  Good member, one in eight, as the PC's C_91D1.
+- **Energy below on a cell not bare (PC bug, fixed: the Apple's).** The PC said "Failed!" and laid the field anyway;
+  the Apple fails it, nothing laid (plan 5b's row, now done).
+- **The Apple's own (O1), not the port's.** Z-down at the bottom overflowing its stack, a second exit from a room
+  underflowing it, its Peer's stack too small for Wrong's fifth level, Wrong's ladders and Covetous's room 11 wrong in
+  its data: the PC's are right, and the port is the PC's.
+- **The view (the PC's U4_3D.C, in PC EGA).** Four cells and the wall beyond, the faces ahead and beside in ink 1 or 2 by
+  the facing's parity, doors, ladders and holes in ink 3: EGA.DRV's table at 0x1F3 makes them green, blue and light grey
+  (its Gra_18 blacks a column where its second colour is set, else ORs the first, the same table). Its faces are stepped
+  as EGA.DRV steps them, the top moved with the bottom edge (so a door's top slants as its bottom: the PC look as it
+  was). The things and creatures are SHAPES.EGA's tiles scaled as Gra_01 widens them (48, 32, 16 and 8 pixels high);
+  a trap's glint one draw in 64; nothing in the dark. The border: "L1"-"L8" where the moons are, "DIR: North" where the
+  wind is (C_353D). The port draws the view whole each time (the PC's redraw test missed the farthest cell: B6, moot),
+  but never under a menu's box. Enhanced and Retro alike (the app draws Retro PC EGA until the art's plans); plan 7c
+  draws the Remastered corridor, plan 10 the other machines (`dungeonView.ts lineLook`).
+- **Menus for 1985's typed words (the port's).** "Who touches?", "Who drinks?" and "Who opens?" (asked of a party of
+  more than one), and the key's four colours: a menu of the stones held, one put in gone from the next (so "None
+  owned!" and "Already used!" never arise), in either input; B at any of them does nothing and spends no turn (the key's
+  B, as 1985's empty answer, says nothing). A's menu below: Klimb or Descend on a ladder, Search first where an orb, a
+  fountain or a stone to find lies, Get chest, Ignite (grey with no torch), Use, Cast, Mix, Peer (grey with no gem),
+  Hole up, Virtues, Journal, Pass. The keyboard's letters as DNG_main's; A B E F J L O T X Y "Not Here!" (a turn).
+- **Get chest in a fight (the port's, plan 4's "not yet" done).** G and A's Get chest take the chest a member stands on
+  (C_7337: a room's, or a chest cell's field, whose corridor chest goes with it). Ztats is still to come.
+- **Saves below (the PC's: the Apple can't).** A save below holds the dungeon as it stands (DNGMAP.SAV) beside PARTY.SAV
+  and the creatures, and is taken up there; the game saves itself on each level a ladder reaches (never in a fight),
+  as it does outside a place before going in and on coming out (Ultima IV has no Pause menu's Save yet).
+- **Turning, the moons, a room's turns (both, the audit's calls).** Turning is free; the moons stand still below; a
+  room's rounds eat no food and count no moves (the owner's fight rule); the whole party on one square kept (O4);
+  creatures never hunt (O7); secret doors walked through without finding (O5).
+- **For plan 7b (hooks, 1985's until then).** `dungeonHarm` (decision 3: Story and Modern hurt, never kill), `roomFoes`
+  and `roomLeft` (decisions 5 and 6: rooms left cleared, Modern's valor), `seen` (decision 7: the map and the fog).
+  **Plan 9:** the Abyss - its entrance ("Not open yet"), its altars (the stones on a corridor's altar say "Hmm...No
+  effect!" for now), its rooms (their index is there).
