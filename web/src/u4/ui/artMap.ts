@@ -113,7 +113,7 @@ const MAP = `
 4B  campfire  u5 b3  Ultima V's meat on a spit
 4C  lava  u5 8f  Ultima V's lava
 4D  missile  u5 1d7  Ultima V's small ball
-4E  magic flash  u5 1d4  check: Ultima V's magic bolt, a star of blue as this is (its magic ball, 1D6, the other choice)
+4E  magic flash  u5 1d4  Ultima V's magic bolt, a blue star as this is (its magic ball, 1D6, a plain ball)
 4F  hit flash  u5 00  Ultima V's burst, its own hit (its fire ball, 1D5, is a blue ball)
 
 # Townsfolk
