@@ -607,7 +607,7 @@ dungeonMagic, dungeonView, dungeonPlay).
   fountain or a stone to find lies, Get chest, Ignite (grey with no torch), Use, Cast, Mix, Peer (grey with no gem),
   Hole up, Virtues, Journal, Pass. The keyboard's letters as DNG_main's; A B E F J L O T X Y "Not Here!" (a turn).
 - **Get chest in a fight (the port's, plan 4's "not yet" done).** G and A's Get chest take the chest a member stands on
-  (C_7337: a room's, or a chest cell's field, whose corridor chest goes with it). Ztats is still to come.
+  (C_7337: a room's, or a chest cell's field, whose corridor chest goes with it). Ztats came with plan 8b (below).
 - **Saves below (the PC's: the Apple can't).** A save below holds the dungeon as it stands (DNGMAP.SAV) beside PARTY.SAV
   and the creatures, and is taken up there; the game saves itself on each level a ladder reaches (never in a fight),
   as it does outside a place before going in and on coming out (Ultima IV has no Pause menu's Save yet).
@@ -655,3 +655,20 @@ Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms,
   once a trip, the room staying empty till the party leaves the dungeon (a fresh trip fills it, and pays again). A foe
   not evil among them, a foe fled, or one alive: nothing.
 
+## Ztats (plan 8b)
+
+CMD_Ztats in both interfaces (`web/src/u4/game/ztats.ts`): Retro draws 1985's pages as the PC drew them, Enhanced Ultima
+V's layout with Ultima IV's content; the pages and their order are 1985's, the keys Ultima V's. Each holds a test in
+`web/tests/u4/ztats.test.ts`.
+
+- **The turn (both, as 1985's).** Ztats spends the turn, in Britannia, below and in a fight (the member's), from A's
+  Ztats or Z, as CMD_Ztats did in every mode's loop. B at "Ztats for" (the menu that asks whose, a party of more than
+  one) spends none - the port's menus' rule, as "Who opens?"; 1985's AskChara spent it all the same.
+- **The keys (the port's, Ultima V's).** Right, Down and A turn on, Left and Up back, in 1985's order (after the last
+  member the weapons, before the weapons the last member, round the end); B, Escape or Space leave; 1-8 a member, 0 the
+  weapons (1985's). Any other key does nothing - 1985 left the pages on any. On an Enhanced list longer than its box
+  Up and Down scroll it (Ultima V's listPage); 1985's pages never scrolled, so Retro's turn.
+- **What is shown (display only).** Retro cuts a title to the twelve letters C_45D6 measured it by (1985 printed a
+  longer name whole, its closing bracket past the panel); its mixtures stop at X, three columns of eight, as 1985's did.
+  Enhanced's lists hold what is owned, a name past Ultima V's ten letters shortened ("Mys. Sword"), and scroll to the
+  last.
