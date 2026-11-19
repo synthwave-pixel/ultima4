@@ -22,7 +22,10 @@ import { readPicture } from '../data/pictures.ts';
 import { readTitleExe, type TitleTables } from '../data/titleExe.ts';
 import type { U4Game } from './game.ts';
 import { newGame } from './newGame.ts';
-import { asResource, composeTitle, creatureFrame, DAEMON_X, DRAGON_X } from '../ui/titlePicture.ts';
+import { asResource, composeTitle, creatureFrame, DAEMON_X, DRAGON_X, VIEW_RECT, viewPicture } from '../ui/titlePicture.ts';
+import { readShapes, type Indexed } from '../data/shapes.ts';
+import { TICK_MS } from '../../game/effects.ts';
+import { TitleView } from './titleView.ts';
 
 /** The box's top border, its last row inside, and its bottom border (text rows; the box is pixels 96-191). */
 const TOP_BORDER = 12;
@@ -32,6 +35,8 @@ const BOTTOM_BORDER = 23;
 const BOX_Y = 96;
 /** The line over the menu (C_0B45). */
 const TAGLINE = 'In another world, in a time to come.';
+/** The title's own line (C_0B45's R, D_0130). */
+const RETURN = 'Return to the view';
 const COPYRIGHT = 'Copyright 1987 Lord British';
 /** The menu's prompt in the box's top border, and the cursor after it (Ultima V's "Select:"). */
 const PROMPT = 'Options: ';
@@ -58,10 +63,16 @@ export class U4Title {
   private daemonAt = 0;
   private dragonAt = 0;
   private ticks = 0;
+  /** The view of Britannia and its script, for the title's life: it goes on where it was each time it comes (D_00C4). */
+  readonly view: TitleView;
+  /** SHAPES.EGA's tiles, the view's in every look. */
+  private readonly tiles: Indexed[];
 
   constructor(private readonly g: U4Game) {
     const files = g.data.files;
     this.tables = readTitleExe(files.get('TITLE.EXE'));
+    this.view = new TitleView(this.tables);
+    this.tiles = readShapes(files, 'ega');
     const whole = composeTitle(readPicture(files, 'TITLE', 'ega'), this.tables);
     // The box's bottom border on its own too, to be put back after the menu's lines have cleared its row.
     const border = { ...whole, height: 8, pixels: whole.pixels.slice(BOTTOM_BORDER * 8 * 320, (BOTTOM_BORDER + 1) * 8 * 320) };
@@ -106,6 +117,39 @@ export class U4Title {
     this.daemonAt = (this.daemonAt + 1) & 0x7f;
     this.dragonAt = (this.dragonAt + 1) & 0x3f;
     this.creatures();
+  }
+
+  /** A byte of chance (u_rand_b). */
+  private readonly rand = (): number => this.g.random(0, 0xff);
+
+  /** The view as it now stands, in the box. */
+  private drawView(): void {
+    const v = this.view;
+    this.fx.image(asResource([viewPicture(v.squares, this.tiles, v.flow)]), 0, VIEW_RECT[0], VIEW_RECT[1]);
+  }
+
+  /**
+   * The view (C_05A4): its script a tick each of the engine's ticks, in the box (in Enhanced the box's copper, the
+   * view's hole cut in it, as Ultima V's view), the creatures going on above, until any press; then the title whole.
+   */
+  private async playView(): Promise<void> {
+    const g = this.g;
+    g.draw.chrome?.(true, BOX_Y);
+    g.draw.chromeHole?.(VIEW_RECT);
+    g.p.flushKeys();
+    try {
+      for (;;) {
+        this.view.tick(this.rand);
+        this.drawView();
+        this.tick();
+        if (g.p.pollKey() !== 0) break;
+        await g.p.sleep(TICK_MS);
+      }
+    } finally {
+      g.draw.chromeHole?.(null);
+    }
+    this.draw();
+    this.banner();
   }
 
   /** The box emptied inside, for the new game's questions. */
@@ -171,19 +215,19 @@ export class U4Title {
   /** The title around the engine's menu. */
   content(): TitleContent {
     return {
-      gameKeys: 'JC',
-      // Left waiting, the original went back to the view (R); until the view is here, the menu is drawn again.
+      gameKeys: 'JCR',
+      // Left waiting, the view (1985 waited for ever; the engine's title goes to its view, as Ultima V's).
       idleKey: 'R',
       menuRow: BOX_Y,
       gameLine: (key) => {
-        const text = key === 'J' ? 'Journey Onward' : key === 'C' ? 'Initiate New Game' : null;
+        const text = key === 'J' ? 'Journey Onward' : key === 'C' ? 'Initiate New Game' : key === 'R' ? RETURN : null;
         return text ? [(0x28 - text.length - 2) >> 1, text] : undefined;
       },
       opening: () => {
         this.draw();
         return Promise.resolve(false);
       },
-      attract: () => Promise.resolve(),
+      attract: () => this.playView(),
       drawTitle: () => {
         this.draw();
         return Promise.resolve();
@@ -195,7 +239,7 @@ export class U4Title {
       playTheme: () => {},
       quiet: () => {},
       newCharacter: () => this.newCharacter(),
-      line: () => Promise.resolve(),
+      line: (key) => (key === 'R' ? this.playView() : Promise.resolve()),
     };
   }
 }

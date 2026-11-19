@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { TitleView, VIEW_COLUMNS } from '../../src/u4/game/titleView.ts';
+import { readShapes } from '../../src/u4/data/shapes.ts';
+import { viewPicture } from '../../src/u4/ui/titlePicture.ts';
 import { u4Files } from './helpers.ts';
 
 const t = readTitleExe(u4Files().get('TITLE.EXE'));
@@ -61,5 +63,28 @@ describe('the title’s view of Britannia (C_041A, C_034D)', () => {
     expect(v.flow).toBe(5);
     v.animate(rand);
     expect(v.flow).toBe(6);
+  });
+});
+
+describe('the view drawn (Gra_0)', () => {
+  const tiles = readShapes(u4Files(), 'ega');
+  const px = (p: { width: number; pixels: Uint8Array }, x: number, y: number): number => p.pixels[y * p.width + x];
+
+  it('draws the squares in SHAPES.EGA’s tiles', () => {
+    const pic = viewPicture(t.view, tiles, 0);
+    expect([pic.width, pic.height]).toEqual([304, 80]);
+    const tile = tiles[t.view[22]]; // square (3, 1)
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) expect(px(pic, 48 + x, 16 + y)).toBe(px(tile, x, y));
+  });
+
+  it('runs the water down a row a flow, and leaves the land still', () => {
+    const deep = tiles[0];
+    const pic = viewPicture(new Uint8Array(19 * 5), tiles, 1); // deep water, 0x00, everywhere
+    for (let x = 0; x < 16; x++) {
+      expect(px(pic, x, 0)).toBe(px(deep, x, 15));
+      expect(px(pic, x, 1)).toBe(px(deep, x, 0));
+    }
+    const still = viewPicture(new Uint8Array(19 * 5).fill(0x04), tiles, 5);
+    for (let x = 0; x < 16; x++) expect(px(still, x, 0)).toBe(px(tiles[4], x, 0));
   });
 });

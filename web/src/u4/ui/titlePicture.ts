@@ -13,6 +13,7 @@
 
 import type { TitleTables } from '../data/titleExe.ts';
 import type { Indexed } from '../data/shapes.ts';
+import { FLOWING } from './animate.ts';
 
 const W = 320;
 const H = 200;
@@ -68,6 +69,29 @@ export function composeTitle(title: Indexed, t: TitleTables): Indexed {
   copy(out, title, 33, 6, 3, 81, 80, 3); // "Quest of the Avatar", in two halves, each a row up
   copy(out, title, 33, 6, 3, 87, 86, 3);
   copy(out, title, 40, 96, 0, 96, 96, 0); // the box
+  return out;
+}
+
+/** Where Gra_0 draws the view (EGA pixels, inclusive): the box's inside, 19 squares by 5. */
+export const VIEW_RECT: [number, number, number, number] = [8, 104, 311, 183];
+
+/**
+ * The view's squares (19 by 5, row by row) in SHAPES.EGA's tiles, as Gra_0 draws them: 304 by 80. The flowing tiles
+ * (the waters, the fields, lava: animate.ts FLOWING) run down `flow` rows, the bottom row coming round to the top, as
+ * Gra_animFlow turns them in SHAPES.EGA's own copy.
+ */
+export function viewPicture(squares: ArrayLike<number>, tiles: readonly Indexed[], flow: number): Indexed {
+  const columns = 19;
+  const out = blank(columns * 16, 80, tiles[0].palette);
+  for (let i = 0; i < columns * 5; i++) {
+    const tile = tiles[squares[i]];
+    const run = FLOWING.includes(squares[i]) ? flow & 15 : 0;
+    const [ox, oy] = [(i % columns) * 16, Math.floor(i / columns) * 16];
+    for (let y = 0; y < 16; y++) {
+      const from = ((y - run + 16) & 15) * 16;
+      out.pixels.set(tile.pixels.subarray(from, from + 16), (oy + y) * out.width + ox);
+    }
+  }
   return out;
 }
 
