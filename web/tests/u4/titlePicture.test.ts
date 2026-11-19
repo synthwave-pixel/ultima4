@@ -77,4 +77,18 @@ describe('as a picture the engine draws', () => {
         for (let x = 0; x < p.width; x++) expect((v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15).toBe(at(p, x, y));
     }
   });
+
+  it('carries a mask where it is given one: its set bits clear', () => {
+    const pic = { width: 10, height: 3, pixels: Uint8Array.from({ length: 30 }, (_, i) => i % 16), palette: [] };
+    const mask = Uint8Array.from({ length: 30 }, (_, i) => (i % 7 === 0 ? 1 : 0));
+    const res = asResource([pic, pic], [mask, null]);
+    const [masked, plain] = [picture(res, 0)!, picture(res, 1)!];
+    expect(plain.mask).toBeNull();
+    expect([masked.mask?.width, masked.mask?.height]).toEqual([10, 3]);
+    for (let i = 0; i < 30; i++) {
+      const [x, y] = [i % 10, Math.floor(i / 10)];
+      expect((masked.mask!.bits[y * masked.mask!.stride + (x >> 3)] & (0x80 >> (x & 7))) !== 0).toBe(mask[i] === 1);
+      expect((masked.pixels[y * masked.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15).toBe(i % 16);
+    }
+  });
 });

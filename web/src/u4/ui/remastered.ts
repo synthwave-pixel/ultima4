@@ -53,7 +53,7 @@ export function shippedIn(rgba: Uint8Array, width: number): number[] {
 }
 
 /** The EGA colour nearest (r, g, b): the browser may hand the sheet's colours back a step off. */
-function nearestEga(r: number, g: number, b: number): number {
+export function nearestEga(r: number, g: number, b: number): number {
   let best = 0;
   let least = Infinity;
   EGA_PALETTE.forEach((c, i) => {

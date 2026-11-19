@@ -15,6 +15,9 @@
  *   1. u4-u5-tiles.png - the TILES.16 tiles the map points at and what drawing them reads (u4/ui/remastered.ts
  *      shippedTiles), each at its Ultima V place (32 tiles to a row of 16 pixels, 512 by 256), as EGA colours in an
  *      indexed PNG; every other tile clear. Decision 3(a): no other tile of Ultima V's is shipped.
+ *   2. u4-u5-dungeon.png - the corridor's pieces Ultima IV's cells can draw (u4/ui/corridorArt.ts corridorPiece), each
+ *      at its place in a skin's sheet (ui/skins.ts PIECES), as EGA colours, clear where its mask is; the rest clear.
+ *   3. u4-u5-dungeon.json - the corridor's tables, DATA.OVL's bytes from 0x2E26 to 0x2F2F, as numbers.
  *
  * To change a tile's art: edit its line in web/src/u4/ui/artMap.ts, run `npm run u4remastered`, and look at it on the
  * dev page (`npm run dev`, then /u4tiles.html). The tests hold the bake to the map: tests/u4/remastered.test.ts fails,
@@ -24,9 +27,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { DataOvl } from '../../src/data/dataOvl.ts';
+import { GameFiles } from '../../src/data/files.ts';
+import { loadResource, picture } from '../../src/data/images.ts';
 import { lzwDecompress } from '../../src/data/lzw.ts';
 import { EGA_PALETTE } from '../../src/data/tiles.ts';
+import { PIECES, SKIN_SHEET_H, SKIN_SHEET_W } from '../../src/ui/skins.ts';
 import type { Manifest } from '../../src/ui/standardArt.ts';
+import { CORRIDOR_FILES, TABLES_FROM, TABLES_TO, corridorPiece, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
 import { shippedTiles } from '../../src/u4/ui/remastered.ts';
 
 const U5 = fileURLToPath(new URL('../../../gamedata/ultima5/', import.meta.url));
@@ -85,6 +93,28 @@ export function bakeTiles(tiles: Uint8Array, ship: readonly number[]): Buffer {
   return encodeIndexed(TILE_SHEET_W, TILE_SHEET_H, px, EGA_PALETTE);
 }
 
+/** Step 2: the corridor's sheet, from the .16 files as `expanded` gives them (loadResource's: LZW undone). */
+export function bakeCorridor(expanded: (name: string) => Uint8Array): Buffer {
+  const px = new Uint8Array(SKIN_SHEET_W * SKIN_SHEET_H).fill(CLEAR);
+  for (const p of PIECES) {
+    if (!corridorPiece(p.file, p.i)) continue;
+    const v = picture(expanded(`${p.file}.16`), p.i);
+    if (!v || v.width !== p.w || v.height !== p.h) throw new Error(`${p.file}.16 piece ${p.i} is not ${p.w} by ${p.h}`);
+    for (let y = 0; y < p.h; y++)
+      for (let x = 0; x < p.w; x++) {
+        if (v.mask && v.mask.bits[y * v.mask.stride + (x >> 3)] & (0x80 >> (x & 7))) continue;
+        const b = v.pixels[y * v.stride + (x >> 1)];
+        px[(p.y + y) * SKIN_SHEET_W + p.x + x] = x & 1 ? b & 15 : b >> 4;
+      }
+  }
+  return encodeIndexed(SKIN_SHEET_W, SKIN_SHEET_H, px, EGA_PALETTE);
+}
+
+/** Step 3: the corridor's tables. */
+export function bakeTables(ovl: DataOvl): CorridorTables {
+  return { from: TABLES_FROM, bytes: [...ovl.bytes(TABLES_FROM, TABLES_TO - TABLES_FROM)] };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const u5 = (name: string): Uint8Array => new Uint8Array(readFileSync(U5 + name));
   const manifest = JSON.parse(readFileSync(GRAPHICS + 'standard-tiles.json', 'utf8')) as Manifest;
@@ -92,4 +122,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tilesPng = bakeTiles(lzwDecompress(u5('TILES.16')), ship);
   writeFileSync(GRAPHICS + 'u4-u5-tiles.png', tilesPng);
   console.log(`u4-u5-tiles.png: ${ship.length} of TILES.16's 512 tiles, ${tilesPng.length} bytes`);
+  const names = ['DATA.OVL', ...CORRIDOR_FILES.map((f) => `${f}.16`)];
+  const files = new GameFiles(names.map((n) => [n, u5(n)] as [string, Uint8Array]));
+  const ovl = new DataOvl(u5('DATA.OVL'));
+  const dungeonPng = bakeCorridor((name) => loadResource(files, ovl, name));
+  writeFileSync(GRAPHICS + 'u4-u5-dungeon.png', dungeonPng);
+  const shipped = PIECES.filter((p) => corridorPiece(p.file, p.i)).length;
+  console.log(`u4-u5-dungeon.png: ${shipped} of the corridor's ${PIECES.length} pieces, ${dungeonPng.length} bytes`);
+  const json = `${JSON.stringify(bakeTables(ovl))}\n`;
+  writeFileSync(GRAPHICS + 'u4-u5-dungeon.json', json);
+  console.log(`u4-u5-dungeon.json: DATA.OVL 0x${TABLES_FROM.toString(16)}-0x${(TABLES_TO - 1).toString(16)}, ${json.length} bytes`);
 }

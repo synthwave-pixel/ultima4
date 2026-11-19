@@ -6,7 +6,12 @@ import { ART_MAP } from '../../src/u4/ui/artMap.ts';
 import { bakedTiles, remasteredArt, shippedTiles } from '../../src/u4/ui/remastered.ts';
 import { u4Files } from './helpers.ts';
 import { decodePng } from '../../tools/png.ts';
-import { bakeTiles } from '../../tools/art/u4remastered.ts';
+import { DataOvl } from '../../src/data/dataOvl.ts';
+import { loadResource, picture } from '../../src/data/images.ts';
+import { GameFiles } from '../../src/data/files.ts';
+import { PIECES } from '../../src/ui/skins.ts';
+import { TABLES_FROM, TABLES_TO, corridorFiles, corridorPiece } from '../../src/u4/ui/corridorArt.ts';
+import { bakeCorridor, bakeTables, bakeTiles } from '../../tools/art/u4remastered.ts';
 
 /**
  * The bake (tools/art/u4remastered.ts) run again on the developer's Ultima V files (../gamedata/ultima5) and held
@@ -59,5 +64,35 @@ describe.skipIf(!have)("the bake, from the developer's Ultima V", () => {
         expect(a && b && Buffer.from(a.buffer).equals(Buffer.from(b.buffer)), `0x${row.u4.toString(16)} on ${ground}`).toBe(true);
       }
     }
+  });
+
+  const NAMES = ['DATA.OVL', 'DNG1.16', 'DNG2.16', 'DNG3.16', 'ITEMS.16', ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => `MON${n}.16`)];
+  const files = have ? new GameFiles(NAMES.map((n) => [n, u5(n)] as [string, Uint8Array])) : null;
+  const ovl = have ? new DataOvl(u5('DATA.OVL')) : null;
+  const expanded = (name: string): Uint8Array => loadResource(files!, ovl!, name);
+
+  it('bakes the corridor sheet and its tables as they are committed', () => {
+    const again = decodePng(bakeCorridor(expanded));
+    const committed = decodePng(graphic('u4-u5-dungeon.png'));
+    expect(Buffer.from(again.data).equals(Buffer.from(committed.data))).toBe(true);
+    expect(bakeTables(ovl!)).toEqual(JSON.parse(new TextDecoder().decode(graphic('u4-u5-dungeon.json'))));
+    expect(bakeTables(ovl!).bytes).toEqual([...ovl!.bytes(TABLES_FROM, TABLES_TO - TABLES_FROM)]);
+  });
+
+  it("rebuilds each shipped piece as Ultima V's own file shows it, pixel for pixel, clear where it is clear", () => {
+    const sheet = decodePng(graphic('u4-u5-dungeon.png'));
+    const rebuilt = corridorFiles(sheet.data, sheet.width);
+    const shown = (res: Uint8Array, i: number): number[] => {
+      const v = picture(res, i)!;
+      const out: number[] = [];
+      for (let y = 0; y < v.height; y++)
+        for (let x = 0; x < v.width; x++) {
+          const clear = v.mask && (v.mask.bits[y * v.mask.stride + (x >> 3)] & (0x80 >> (x & 7))) !== 0;
+          out.push(clear ? -1 : (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15);
+        }
+      return out;
+    };
+    for (const p of PIECES)
+      if (corridorPiece(p.file, p.i)) expect(shown(rebuilt[p.file], p.i), `${p.file} ${p.i}`).toEqual(shown(expanded(`${p.file}.16`), p.i));
   });
 });

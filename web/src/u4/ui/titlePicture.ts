@@ -79,13 +79,18 @@ export function creatureFrame(animate: Indexed, t: TitleTables, dragon: boolean,
 }
 
 /**
- * Pictures as one of Ultima V's picture files (data/images.ts picture): a count, then each picture's offset and no
- * mask; each picture its width, height and 16-colour pixels, two a byte, the left in the high nibble, a row padded to
- * a multiple of 8 pixels (4 bytes).
+ * Pictures as one of Ultima V's picture files (data/images.ts picture): a count, then each picture's offset and its
+ * mask's (none: 0); each picture its width, height and 16-colour pixels, two a byte, the left in the high nibble, a
+ * row padded to a multiple of 8 pixels (4 bytes); a mask, where `masks` gives one (1 where the picture is clear), its
+ * width, height and a bit a pixel, set where clear, the leftmost the high bit, a row padded to a byte.
  */
-export function asResource(pics: readonly Indexed[]): Uint8Array {
+export function asResource(pics: readonly Indexed[], masks: readonly (Uint8Array | null)[] = []): Uint8Array {
   const stride = (w: number): number => ((w + 7) >> 3) * 4;
-  const size = pics.reduce((n, p) => n + 4 + stride(p.width) * p.height, 2 + pics.length * 4);
+  const maskStride = (w: number): number => (w + 7) >> 3;
+  const size = pics.reduce(
+    (n, p, i) => n + 4 + stride(p.width) * p.height + (masks[i] ? 4 + maskStride(p.width) * p.height : 0),
+    2 + pics.length * 4,
+  );
   if (size > 0xffff) throw new Error(`asResource: ${size} bytes, more than an offset reaches`);
   const out = new Uint8Array(size);
   const v = new DataView(out.buffer);
@@ -99,6 +104,15 @@ export function asResource(pics: readonly Indexed[]): Uint8Array {
     for (let y = 0; y < p.height; y++)
       for (let x = 0; x < p.width; x++) out[at + 4 + y * s + (x >> 1)] |= (p.pixels[y * p.width + x] & 15) << (x & 1 ? 0 : 4);
     at += 4 + s * p.height;
+    const mask = masks[i];
+    if (!mask) return;
+    v.setUint16(4 + i * 4, at, true);
+    v.setUint16(at, p.width, true);
+    v.setUint16(at + 2, p.height, true);
+    const m = maskStride(p.width);
+    for (let y = 0; y < p.height; y++)
+      for (let x = 0; x < p.width; x++) if (mask[y * p.width + x]) out[at + 4 + y * m + (x >> 3)] |= 0x80 >> (x & 7);
+    at += 4 + m * p.height;
   });
   return out;
 }

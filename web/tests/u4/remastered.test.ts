@@ -14,6 +14,9 @@ import {
   shippedTiles,
   type U4Remastered,
 } from '../../src/u4/ui/remastered.ts';
+import { picture } from '../../src/data/images.ts';
+import { PIECES } from '../../src/ui/skins.ts';
+import { corridorFiles, corridorPiece, corridorTables, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
 
@@ -178,5 +181,35 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     } finally {
       globalThis.fetch = was;
     }
+  });
+});
+
+describe("the corridor's pieces and tables, as baked", () => {
+  it("rebuilds each of Ultima V's twelve files, the pieces Ultima IV's cells draw at their own sizes, the rest empty", () => {
+    const sheet = decodePng(graphic('u4-u5-dungeon.png'));
+    const files = corridorFiles(sheet.data, sheet.width);
+    expect(Object.keys(files)).toEqual(['DNG1', 'DNG2', 'DNG3', 'ITEMS', 'MON0', 'MON1', 'MON2', 'MON3', 'MON4', 'MON5', 'MON6', 'MON7']);
+    for (const p of PIECES) {
+      const v = picture(files[p.file], p.i)!;
+      expect([v.width, v.height], `${p.file} ${p.i}`).toEqual(corridorPiece(p.file, p.i) ? [p.w, p.h] : [0, 0]);
+    }
+    expect(picture(files.DNG1, 28)).toBeNull();
+    expect(picture(files.ITEMS, 0)!.mask).not.toBeNull(); // the ladder, clear round it
+    expect(picture(files.DNG1, 9)!.mask).toBeNull(); // a wall, solid
+  });
+
+  it('ships the pieces Ultima IV can draw and no others', () => {
+    const shipped = PIECES.filter((p) => corridorPiece(p.file, p.i)).map((p) => `${p.file}:${p.i}`);
+    expect(shipped.filter((k) => k.startsWith('DNG1:'))).toEqual(
+      [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map((i) => `DNG1:${i}`),
+    );
+    expect(shipped.filter((k) => k.startsWith('ITEMS:'))).toHaveLength(16);
+    expect(shipped.filter((k) => k.startsWith('MON'))).toHaveLength(48);
+  });
+
+  it("reads the corridor's tables at DATA.OVL's own addresses", () => {
+    const tables = corridorTables(JSON.parse(new TextDecoder().decode(graphic('u4-u5-dungeon.json'))) as CorridorTables);
+    expect([...tables.bytes(0x2e8a, 6)]).toEqual([0xc, 8, 0x18, 8, 0xc, 0xc]); // the face ahead by kind
+    expect(tables.words(0x2e62, 8)).toHaveLength(8);
   });
 });
