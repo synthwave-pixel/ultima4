@@ -1,0 +1,182 @@
+/**
+ * viewArt.ts
+ *
+ * Ultima IV's 11x11 view as the look draws it (docs/u4-remastered-audit.md section 2.11). 1985 lays each creature,
+ * thing and the party over the map's square (view.ts layThings) and draws the square it makes; the PC EGA look and
+ * Retro draw those squares as they are. Remastered draws Ultima V's art by the map of plan 8c (remastered.ts tileOf),
+ * as Ultima V's own view does (world.ts drawView): a figure lifted off its ground over the map's own square, a thing
+ * that stands over the ground round it (Ultima V's groundAround, in Ultima IV's tiles), and every square given its
+ * place on the map - the squares round it in the art's numbers - so that the shores, the woods and the worn earth are
+ * painted between squares by Ultima V's own painters.
+ */
+
+import type { Figure, Place } from '../../game/io.ts';
+import type { U4Remastered } from '../ui/remastered.ts';
+import { remastered } from './enhanced.ts';
+import type { U4Game } from './game.ts';
+import { UNSEEN } from './view.ts';
+
+/** The view's side in squares. */
+const SIDE = 11;
+
+/** The party on foot as it is shown (Ultima V's partyOnFoot): its leader alone, or its leader and a line behind. */
+export interface PartyShown {
+  style: 'one' | 'line';
+  figures: Figure[];
+  /** The squares the leader came through, the nearest first (the line's), on the map. */
+  trail: readonly { x: number; y: number }[];
+}
+
+/** What a view shows (play.ts): 1985's squares, and what lies under them. */
+export interface ViewScene {
+  /** The squares as 1985 draws them: the map's, the creatures, things and party laid on them, what is unseen UNSEEN. */
+  shown: Uint8Array;
+  /** The map's own squares under them (before C_3960 laid anything); null where the view has none apart (a camp, a shrine). */
+  ground: Uint8Array | null;
+  /** The map's square at (x, y) of the view, beyond the view too (a place's five by five); null where there is no map. */
+  terrain: ((x: number, y: number) => number) | null;
+  /** Place.map: 0 Britannia, 2 a fight's or a still field, 0x100 + location * 4 + floor a town's. */
+  map: number;
+  /** The view's top left on the map (Britannia's, a town's); null on a field. */
+  origin: { x: number; y: number } | null;
+  /** The map's size where it wraps round (Britannia), else 0. */
+  wrap: number;
+  /** Which map: a new one starts every glide afresh. */
+  scene: string;
+  /** Who stands on each square of the view that walks (y * 11 + x): a creature's slot, a fight's foe or member. */
+  movers: Map<number, string>;
+  /** The party on foot, where it is drawn as its members; null where 1985's tile is drawn. */
+  party: PartyShown | null;
+}
+
+/** The grounds things stand on (Ultima V's GROUNDS, world.ts): swamp, grass, brush, the tiled, brick and wooden floors. */
+export const U4_GROUNDS: ReadonlySet<number> = new Set([0x03, 0x04, 0x05, 0x16, 0x3e, 0x3f]);
+/** Brush has its bushes drawn in: under a thing that stands, it is the grass it grows in. */
+const BARE: Readonly<Record<number, number>> = { 0x05: 0x04 };
+/** A dungeon's mouth stands in the mountainside, whatever is before it. */
+const MOUTH = 0x09;
+const MOUNTAINS = 0x08;
+const GRASS = 0x04;
+const BRICK = 0x3e;
+/** The moongate rising and risen (C_39BA's gate tile). */
+const GATE = 0x40;
+const GATE_RISEN = 0x43;
+
+/**
+ * Ultima V's groundAmong in Ultima IV's tiles: the ground under a thing `t` (`at(dx, dy)` the square that far from it,
+ * undefined off the view) - the mountains under a dungeon's mouth, else the ground most of the squares round it show,
+ * those beside it counting twice those at its corners, brush as its grass; `otherwise` where none does.
+ */
+export function groundNear(t: number, at: (dx: number, dy: number) => number | undefined, otherwise: number): number {
+  if (t === MOUTH) return MOUNTAINS;
+  const votes = new Map<number, number>();
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const v = dx || dy ? at(dx, dy) : undefined;
+      if (v === undefined || !U4_GROUNDS.has(v)) continue;
+      const bare = BARE[v] ?? v;
+      votes.set(bare, (votes.get(bare) ?? 0) + (dx && dy ? 1 : 2));
+    }
+  let [best, most] = [otherwise, 0];
+  for (const [v, n] of votes) if (n > most) [best, most] = [v, n];
+  return best;
+}
+
+/** The art's number for Ultima IV's tile `t`: Remastered's (U4Remastered.tileOf), else `t` itself. */
+export function artTile(g: U4Game, t: number): number {
+  const r = remastered(g);
+  return r ? r.tileOf[t] : t;
+}
+
+/** Whether view square (x, y) lies under something over the view (g.covers): not drawn (Ultima V's world.ts covered). */
+function covered(g: U4Game, x: number, y: number): boolean {
+  if (g.covers.size === 0) return false;
+  const [x1, y1] = [8 + x * 16, 8 + y * 16];
+  for (const [a, b, c, e] of g.covers.values()) if (x1 <= c && x1 + 15 >= a && y1 <= e && y1 + 15 >= b) return true;
+  return false;
+}
+
+/** How Remastered draws the squares of `v`: each square's tile, ground, floor and place in the art's numbers. */
+class Squares {
+  /** The ground a thing stands on where none round it is one: the town's brick floor, else grass. */
+  private readonly otherwise: number;
+
+  constructor(
+    private readonly g: U4Game,
+    private readonly r: U4Remastered,
+    private readonly v: ViewScene,
+  ) {
+    this.otherwise = v.map >= 0x100 ? BRICK : GRASS;
+  }
+
+  private art(t: number): number {
+    return this.r.tileOf[t];
+  }
+
+  /** The map's square at view (x, y): the terrain's, else the view's own (off it, none). */
+  private mapAt(x: number, y: number): number | undefined {
+    const v = this.v;
+    if (v.terrain) return v.terrain(x, y);
+    if (x < 0 || y < 0 || x >= SIDE || y >= SIDE) return undefined;
+    return (v.ground ?? v.shown)[y * SIDE + x];
+  }
+
+  /** The ground under thing `t` at view (x, y), in Ultima IV's tiles. */
+  private near(t: number, x: number, y: number): number {
+    return groundNear(t, (dx, dy) => this.mapAt(x + dx, y + dy), this.otherwise);
+  }
+
+  /**
+   * Where view square (x, y) is, with the squares round it, for the art's painters; none without a map. Ultima V's
+   * maps hold no figure, and its painters read a map's tile (below 0x100): a square of Ultima IV's map that the art
+   * draws as a figure or in a cell of its own (a chest, a stand-in) is given as the ground it stands on.
+   */
+  place(x: number, y: number): Place | undefined {
+    const { terrain, origin, wrap, map } = this.v;
+    if (!terrain) return undefined;
+    const around = new Uint8Array(25);
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const t = terrain(x + dx, y + dy);
+        const a = this.art(t);
+        around[(dy + 2) * 5 + dx + 2] = a <= 0xff ? a : this.art(this.near(t, x + dx, y + dy));
+      }
+    const at = (o: number, n: number): number => (wrap ? (o + n) & (wrap - 1) : o + n);
+    return { map, x: origin ? at(origin.x, x) : x, y: origin ? at(origin.y, y) : y, around };
+  }
+
+  /** Square (x, y) drawn: 1985's `shown` over the map's own square, or as it stands. */
+  draw(x: number, y: number): void {
+    const d = this.g.draw;
+    const v = this.v;
+    const i = y * SIDE + x;
+    const shown = v.shown[i];
+    if (shown === UNSEEN) return d.tile(this.art(UNSEEN), x, y);
+    const place = this.place(x, y);
+    const base = v.ground?.[i];
+    if (shown >= GATE && shown <= GATE_RISEN) {
+      const rows = this.r.rows(shown) ?? 16;
+      if (rows < 16) return d.moongate(rows, 'grass', x, y);
+      return d.tile(this.art(shown), x, y, this.art(base ?? GRASS), place);
+    }
+    if (base !== undefined && shown !== base) {
+      // A figure on the map's square: the square its ground, and under a ground that is itself a thing (a forest) the
+      // ground round it.
+      const floor = U4_GROUNDS.has(base) ? undefined : this.art(this.near(base, x, y));
+      return d.tile(this.art(shown), x, y, this.art(base), place, 0, floor);
+    }
+    d.tile(this.art(shown), x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place);
+  }
+}
+
+/** The view's squares drawn (but those under g.covers), as the look draws them. */
+export function drawSquares(g: U4Game, v: ViewScene): void {
+  const r = remastered(g);
+  const squares = r ? new Squares(g, r, v) : null;
+  for (let y = 0; y < SIDE; y++)
+    for (let x = 0; x < SIDE; x++) {
+      if (covered(g, x, y)) continue;
+      if (squares) squares.draw(x, y);
+      else g.draw.tile(v.shown[y * SIDE + x], x, y);
+    }
+}

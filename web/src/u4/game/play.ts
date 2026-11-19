@@ -65,6 +65,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
+import { drawSquares, type ViewScene } from './viewArt.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
@@ -99,6 +100,20 @@ const FLASH_MS = 250;
 /** TIL_04: where a balloon may land (CMD_Descend). */
 const GRASS = 0x04;
 
+/** A still view of `tiles` (a camp, a shrine; the start of the others): nothing under its squares, no map round them. */
+const still = (tiles: Uint8Array): ViewScene => ({
+  shown: tiles,
+  ground: null,
+  terrain: null,
+  map: 2,
+  origin: null,
+  wrap: 0,
+  scene: 'still',
+  movers: new Map(),
+  party: null,
+});
+const clamp = (n: number, hi: number): number => Math.max(0, Math.min(hi, n));
+
 export class U4Play implements MoveWorld {
   readonly moons: Moons;
   /** The 32x32 squares of Britannia the game holds about the party (C_26B6), where its creatures live. */
@@ -109,6 +124,8 @@ export class U4Play implements MoveWorld {
   shipY = 0;
   private readonly frame: Uint8Array;
   private view: Uint8Array = new Uint8Array(121);
+  /** The view as last made: its squares, the map's under them, where it is (viewArt.ts). */
+  private scene: ViewScene = still(new Uint8Array(121));
   private near: Around = { here: 0, north: 0, south: 0, east: 0, west: 0 };
   private idles = 0;
   /** What the view shows in place of the map while it is set (the camp: camp.ts). */
@@ -295,12 +312,14 @@ export class U4Play implements MoveWorld {
     if (this.still || this.g.battle || !this.g.inDungeon) liftDungeonMap(this.g);
     if (this.still) {
       this.view = this.still;
+      this.scene = still(this.still);
       this.drawView();
       return;
     }
     const battle = this.g.battle;
     if (battle) {
       this.view = this.battleView(battle);
+      this.scene = { ...still(this.view), ground: battle.field, terrain: (x, y) => battle.field[clamp(y, 10) * 11 + clamp(x, 10)] };
       this.drawView();
       return;
     }
@@ -318,11 +337,28 @@ export class U4Play implements MoveWorld {
     const s = this.p;
     const town = this.g.town;
     const map = town ? townWindow(town.map, s.x, s.y) : worldWindow(this.g.world, s.x, s.y);
+    // The map's own squares, before anything is laid on them: the ground a figure stands on (viewArt.ts).
+    const ground = map.slice();
     const m = this.moons;
     layThings(map, this.npcs, s.x, s.y, town ? null : { x: m.gateX, y: m.gateY, tile: m.gateTile });
     this.near = around(map);
     map[60] = s.transport;
     this.view = s.flying ? map : raycast(map);
+    const [ox, oy] = [s.x - 5, s.y - 5];
+    this.scene = {
+      ...still(this.view),
+      ground,
+      terrain: town
+        ? (x, y) => {
+            const [mx, my] = [ox + x, oy + y];
+            return mx < 0 || my < 0 || mx > 31 || my > 31 ? 0x04 : town.map[my * 32 + mx];
+          }
+        : (x, y) => worldTile(this.g.world, ox + x, oy + y),
+      map: town ? 0x100 + s.location * 4 + town.floor : 0,
+      origin: { x: town ? ox : ox & 0xff, y: town ? oy : oy & 0xff },
+      wrap: town ? 0 : 0x100,
+      scene: town ? `town:${s.location}:${town.floor}` : 'world',
+    };
     this.drawView();
   }
 
@@ -338,16 +374,11 @@ export class U4Play implements MoveWorld {
 
   /**
    * The view's squares drawn, but those under what lies over the view (g.covers: a talk's menu, the townsman's box -
-   * game/menu.ts talkBox, game/speech.ts), as Ultima V's view leaves them (world.ts drawView, covered).
+   * game/menu.ts talkBox, game/speech.ts), as Ultima V's view leaves them (world.ts drawView, covered) - in the look's
+   * art (viewArt.ts).
    */
   private drawView(): void {
-    const d = this.g.draw;
-    const covers = [...this.g.covers.values()];
-    const covered = (x: number, y: number): boolean => {
-      const [x1, y1] = [8 + x * 16, 8 + y * 16];
-      return covers.some(([a, b, c, e]) => x1 <= c && x1 + 15 >= a && y1 <= e && y1 + 15 >= b);
-    };
-    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) if (!covered(x, y)) d.tile(this.view[y * 11 + x], x, y);
+    drawSquares(this.g, this.scene);
   }
 
   /**
