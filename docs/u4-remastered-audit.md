@@ -523,7 +523,10 @@ Each ends playable or testable. 8c can run beside 8a and 8b.
 7. **8g, the mirror** (the Avatar's and the companions' looks, analysis §2 "D"): Ultima V's appearance menu and
    companions' mirror for Ultima IV, Remastered's alone as in Ultima V. Upstream: **[shared]** `appearanceMenu.ts`
    reads Ultima V's Britannia and title scene (`readBritannia`, `intro.ts drawScene`) and its `Game`: a seam for the
-   scene a game shows its mirror in.
+   scene a game shows its mirror in. *Done (plan 8g, `docs/superpowers/plans/2026-11-19-u4-mirror.md`): ultima5 PR
+   #37's `MirrorScene`/`chooseLook`; Ultima IV's scene the title's view of Britannia (TITLE.EXE `D_3683`) under the
+   menu and the player's Britannia behind it (`u4/game/mirror.ts`); offered at the new game and on A's menu in a
+   town.*
 
 ## 7. Decisions for the owner
 
