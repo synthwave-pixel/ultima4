@@ -9,6 +9,9 @@
  * a secret door the wall it looks.
  */
 
+import { dungeonMapSource, passable, type DungeonMapSource, type Kind, type MapLevel } from '../../game/dungeonMap.ts';
+import { cell } from './dungeon.ts';
+import { sightedCreature } from './dungeonView.ts';
 import type { U4Game } from './game.ts';
 
 /** A cell the view (or a gem) has shown. */
@@ -51,3 +54,93 @@ export function validMapped(d: unknown): MappedState {
     if (KEY.test(key) && typeof text === 'string' && DIGITS.test(text)) out[key] = Uint8Array.from(text, (c) => Number(c));
   return out;
 }
+
+/** What each high nibble is on the map (data/dungeons.ts Cell): a trap (8) and a secret door (E) as they look till found. */
+const KINDS: readonly Kind[] = [
+  'floor', // corridor
+  'up',
+  'down',
+  'updown',
+  'chest',
+  'floor', // a hole above: drawn only, in no shipped file
+  'pit', // a hole below
+  'orb',
+  'floor', // a trap, till found
+  'fountain',
+  'field',
+  'altar',
+  'door',
+  'roomDoor',
+  'rock', // a secret door, till found
+  'rock',
+];
+/** A field's colour on the map by its kind (poison 0, energy 1, fire 2, sleep 3): green, blue, red, magenta. */
+const FIELD_COLOUR = [1, 3, 2, 0];
+
+/** The party's level as the dungeon map reads it (game/dungeonMap.ts MapLevel). */
+function u4Level(g: U4Game): MapLevel {
+  const at = (x: number, y: number): number => cell(g, g.s.z, x, y);
+  const found = (x: number, y: number): boolean => ((g.mapped[keyOf(g.s.location, g.s.z)]?.[(y & 7) * 8 + (x & 7)] ?? 0) & FOUND) !== 0;
+  const kind = (x: number, y: number): Kind => {
+    const k = at(x, y) >> 4;
+    if (found(x, y) && k === 8) return 'trap';
+    if (found(x, y) && k === 0xe) return 'door';
+    return KINDS[k];
+  };
+  return {
+    get scene() {
+      return keyOf(g.s.location, g.s.z);
+    },
+    get x() {
+      return g.s.x;
+    },
+    get y() {
+      return g.s.y;
+    },
+    // Party.facing (W 0, N 1, E 2, S 3) as the map's pointer reads it (N 0, E 1, S 2, W 3).
+    get facing() {
+      return (g.s.facing + 3) & 3;
+    },
+    kind,
+    detail: (x, y) => ((at(x, y) & 0xf0) === 0xa0 ? FIELD_COLOUR[at(x, y) & 3] : 0),
+    // A secret door joins the level up, found or not: 1985 walks through it.
+    joins: (x, y) => (at(x, y) & 0xf0) === 0xe0 || passable(kind(x, y)),
+    known: () => g.mapped[keyOf(g.s.location, g.s.z)],
+    // No light: nothing is seen (the view's "It's Dark!"), and the eight round are felt, not kept (game/dungeonMap.ts).
+    get dark() {
+      return g.s.flying === 0;
+    },
+    creatures: () => {
+      const c = sightedCreature(g);
+      return c ? [{ ...c, mover: 'c' }] : [];
+    },
+    // The Retro PC EGA look draws the map's own shapes (the Standard look's tiles come with the art's plans).
+    look: () => ({ tiles: [] }),
+  };
+}
+
+/**
+ * Ultima IV's dungeon as the dungeon map reads it (game/dungeonMap.ts DungeonMapSource): the line view's box (8-0xB7),
+ * Retro PC EGA's map (the corner or the whole view, Settings' "Dungeon map"), the party's level while below.
+ */
+export function u4DungeonMap(g: U4Game): DungeonMapSource {
+  const level = u4Level(g);
+  return {
+    view: { x1: 8, y1: 8, x2: 0xb7, y2: 0xb7 },
+    standard: () => false,
+    compact: () => false,
+    leader: () => null,
+    level: () => (g.inDungeon && g.dungeon && g.s.z >= 0 ? level : null),
+  };
+}
+
+/**
+ * Whether the dungeon is walked by the compass (the port's, as Ultima V's dungeonMap.ts byCompass): the whole map up -
+ * the Standard look's whole-level map, or the map over the whole view.
+ */
+export function byCompass(g: U4Game): boolean {
+  return dungeonMapSource(g)?.standard() ? g.options.dungeonView === 'full' : g.options.dungeonMap === 'full';
+}
+
+/** The map's settings as A's Map line names them (menu.ts's Appearance's "Dungeon map"). */
+export const MAP_NAMES = { off: 'Off', small: 'Corner', full: 'Whole view' } as const;

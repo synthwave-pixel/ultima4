@@ -67,6 +67,8 @@ import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
+import { drawDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
+import { u4DungeonMap } from './levelMap.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -216,6 +218,8 @@ export class U4Play implements MoveWorld {
       },
       animate: () => () => this.idle(),
     });
+    // The dungeon map's (game/dungeonMap.ts): the level below as the map reads it (levelMap.ts).
+    useDungeonMap(g, u4DungeonMap(g));
     // And the menus' (game/menu.ts choose): the map going on round a talk's menu.
     g.play = { ...g.play, animating: () => () => this.idle() };
     this.frame = asResource([readPicture(g.data.files, 'START', 'ega')]);
@@ -282,9 +286,13 @@ export class U4Play implements MoveWorld {
       this.drawView();
       return;
     }
-    // Below ground, the line view (dungeonView.ts) - never over a menu's box or the speech box (g.covers).
+    // Below ground, the line view (dungeonView.ts) and the map over it (decision 7: levelMap.ts) - never over a menu's
+    // box or the speech box (g.covers).
     if (this.g.inDungeon) {
-      if (this.g.covers.size === 0) drawDungeon(this.g, this.frame4, (m) => this.rand(m));
+      if (this.g.covers.size === 0) {
+        drawDungeon(this.g, this.frame4, (m) => this.rand(m));
+        drawDungeonMap(this.g);
+      }
       return;
     }
     const s = this.p;

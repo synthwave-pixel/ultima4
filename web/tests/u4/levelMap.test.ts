@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
+import { drawDungeonMap, dungeonMapSource } from '../../src/game/dungeonMap.ts';
+import { Pad } from '../../src/game/io.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { steps } from './helpers.ts';
 import { advance, cellEffect } from '../../src/u4/game/dungeon.ts';
 import { encodeMapped, FOUND, levelRecord, markCells, SEEN, validMapped } from '../../src/u4/game/levelMap.ts';
 import { dungeonVision } from '../../src/u4/game/peer.ts';
@@ -76,7 +80,7 @@ describe('the record of what the party has seen below (decision 7)', () => {
     expect(levelRecord(g)[3 * 8 + 4]).toBe(SEEN);
     expect(levelRecord(g, 2)[7 * 8 + 7]).toBe(SEEN | FOUND);
     // An older save: no record.
-    const older = { ...d, mapped: undefined };
+    const { mapped: _, ...older } = d;
     restoreU4(g, older);
     expect(g.mapped).toEqual({});
     // Damaged entries dropped, sound ones kept.
@@ -93,5 +97,100 @@ describe('the record of what the party has seen below (decision 7)', () => {
     markCells(g, [[0, 4, 3]], SEEN);
     forgetCharacter(g);
     expect(g.mapped).toEqual({});
+  });
+});
+
+/** A party below (below()) with the play screen made (its map's source set), and what is filled on the screen. */
+function onScreen() {
+  const it = below();
+  const play = new U4Play(it.g);
+  const fills: [number, number, number, number, number][] = [];
+  it.p.draw.fill = (x1, y1, x2, y2) => void fills.push([x1, y1, x2, y2, it.p.draw.pen]);
+  return { ...it, play, fills };
+}
+
+/** Whether a fill of `pen` lies inside the whole-view map's cell (x, y) (8 cells of 20, from 16 in the view 8-0xB7). */
+const inCell = (fills: number[][], x: number, y: number, pen?: number): boolean =>
+  fills.some(
+    ([x1, y1, x2, y2, c]) =>
+      (pen === undefined || c === pen) && x1 >= 16 + x * 20 && x2 < 36 + x * 20 && y1 >= 16 + y * 20 && y2 < 36 + y * 20,
+  );
+
+describe('the dungeon map below (decision 7: Ultima V’s map, every mode)', () => {
+  it('is drawn over the line view: the whole view, its cells seen, none unseen', () => {
+    const { g, fills } = onScreen();
+    g.options.dungeonMap = 'full';
+    markCells(g, [[0, 4, 3], [0, 5, 3]], SEEN); // prettier-ignore
+    drawDungeonMap(g);
+    expect(fills).toContainEqual([8, 8, 0xb7, 0xb7, 0]);
+    for (const x of [4, 5]) expect(inCell(fills, x, 3, 7), `cell ${x}`).toBe(true);
+    expect(inCell(fills, 6, 3)).toBe(false); // never seen
+    expect(inCell(fills, 3, 3, 15)).toBe(true); // the party, white, on its cell
+  });
+
+  it('is in the view’s corner with the map in the corner, and not drawn at all with it off', () => {
+    const { g, fills } = onScreen();
+    markCells(g, [[0, 3, 3]], SEEN);
+    g.options.dungeonMap = 'small';
+    drawDungeonMap(g);
+    expect(fills[0]).toEqual([0xb7 - 67 - 2, 9, 0xb7 - 67 + 65, 76, 0]);
+    fills.length = 0;
+    g.options.dungeonMap = 'off';
+    drawDungeonMap(g);
+    expect(fills).toEqual([]);
+  });
+
+  it('shows each cell by its kind; a trap as the passage till found, a secret door as the wall till found', () => {
+    const { g } = onScreen();
+    const level = g.dungeon!.levels[0];
+    const at = (x: number, v: number) => (level[3 * 8 + x] = v);
+    const lv = dungeonMapSource(g)!.level()!;
+    const kinds = (): string[] => [0, 1, 2, 3, 4, 5, 6, 7].map((x) => lv.kind(x, 3));
+    at(0, 0x90);
+    at(1, 0xa2);
+    at(2, 0xb0);
+    at(3, 0xc0);
+    at(4, 0x70);
+    at(5, 0x88);
+    at(6, 0xd3);
+    at(7, 0xe0);
+    expect(kinds()).toEqual(['fountain', 'field', 'altar', 'door', 'orb', 'floor', 'roomDoor', 'rock']);
+    markCells(g, [[0, 5, 3], [0, 7, 3]], FOUND); // prettier-ignore
+    expect([lv.kind(5, 3), lv.kind(7, 3), lv.joins(7, 3)]).toEqual(['trap', 'door', true]);
+    expect([lv.kind(3, 2), lv.joins(3, 2)]).toEqual(['rock', false]);
+    // A field's colour by its kind: poison green, energy blue, fire red, sleep magenta (the map's 1, 3, 2, 0).
+    expect([0xa0, 0xa1, 0xa2, 0xa3].map((v) => (at(1, v), lv.detail(1, 3)))).toEqual([1, 3, 2, 0]);
+    // The ladders, the chest.
+    at(0, 0x10);
+    at(1, 0x20);
+    at(2, 0x30);
+    at(3, 0x40);
+    expect(kinds().slice(0, 4)).toEqual(['up', 'down', 'updown', 'chest']);
+    // The party's cell and facing, as the map's pointer reads them (north 0): facing east is 1.
+    expect([lv.x, lv.y, lv.facing, lv.scene, lv.dark]).toEqual([3, 3, 1, '17.0', false]);
+    g.s.flying = 0;
+    expect(lv.dark).toBe(true);
+  });
+
+  it('is not drawn under a menu’s box (the line view’s own rule)', () => {
+    const { g, play, fills } = onScreen();
+    g.options.dungeonMap = 'full';
+    g.covers.set('menu', [0, 0, 10, 10]);
+    (play as unknown as { refresh(): void }).refresh();
+    expect(fills).toEqual([]);
+    g.covers.clear();
+    (play as unknown as { refresh(): void }).refresh();
+    expect(fills).toContainEqual([8, 8, 0xb7, 0xb7, 0]);
+  });
+
+  it('is switched by A’s Map line, Corner to Whole view to Off, no turn passing - by the pad alone', async () => {
+    const { g, p, play } = onScreen();
+    const moves = g.s.moves;
+    [g.s.torches, g.s.gems] = [1, 1]; // no line greyed (steps counts Downs over every line)
+    g.options.dungeonMap = 'small';
+    steps(g, p, [Pad.A, 'Map: Corner', Pad.A, 'Map: Whole view', Pad.A, 'Map: Off']);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect(g.options.dungeonMap).toBe('small');
+    expect(g.s.moves).toBe(moves);
   });
 });

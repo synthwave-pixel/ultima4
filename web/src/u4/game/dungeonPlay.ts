@@ -8,7 +8,7 @@
  *
  * Controller first: the d-pad as 1985's arrows - up Advance, down Retreat, left and right turn (free: no turn passes);
  * A opens what can be done here (Klimb or Descend on a ladder, Search first where something lies, Get chest, Ignite,
- * Use, Cast, Mix, Peer, Hole up, Virtues, Journal, Pass). The keyboard's letters as DNG_main's: C, D, G, H, I, K, M,
+ * Use, Cast, Mix, Peer, Hole up, the map, Virtues, Journal, Pass). The keyboard's letters as DNG_main's: C, D, G, H, I, K, M,
  * P, S, U and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
  */
 
@@ -16,6 +16,7 @@ import { K, Pad } from '../../game/io.ts';
 import { autosave } from '../../game/storage.ts';
 import { upper } from '../../game/input.ts';
 import { choose, type Item } from '../../game/menu.ts';
+import { saveOptions } from '../../game/settings.ts';
 import { U4_OWN } from '../ui/fonts.ts';
 import { holeUp, type CampView } from './camp.ts';
 import { chestUnder, openChest } from './chest.ts';
@@ -46,6 +47,7 @@ import { peer, type VisionView } from './peer.ts';
 import { orbCost, search, somethingHere, type SearchView } from './search.ts';
 import type { MagicView } from './spellCard.ts';
 import { held, useCommand, type UseView } from './use.ts';
+import { MAP_NAMES } from './levelMap.ts';
 import { showVirtues } from './virtue.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
@@ -133,6 +135,17 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: 'Peer at a gem', enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
   out.push({ label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) });
   if (!hint) out.push(searchLine);
+  // The port's: the dungeon map (decision 7) in the corner, over the whole view, or off - Settings' "Dungeon map", no turn.
+  const map = g.options.dungeonMap;
+  out.push({
+    label: `Map: ${MAP_NAMES[map]}`,
+    note: "The level's map over the view: in a corner, over all of it, or none.",
+    run: async () => {
+      g.options.dungeonMap = map === 'off' ? 'small' : map === 'small' ? 'full' : 'off';
+      saveOptions(g.options);
+      return 'held';
+    },
+  });
   out.push({ label: 'Virtues', run: async () => (await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (await journalScreen(g, screen.journal), 'held') });
   out.push({ label: 'Pass', run: async () => (say(g.data.exe.dungeon.lines.pass), true) });
