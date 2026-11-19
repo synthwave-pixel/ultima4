@@ -1,14 +1,14 @@
 /**
  * newGame.ts
  *
- * Ultima IV's new game, after TITLE.EXE (C_3030, C_2C12, C_2E04): the Avatar's name and how the Avatar is addressed
- * (the engine's own questions, characterQuestions.ts, as Ultima V asks them), in Remastered the Avatar's look (Ultima
- * V's Appearance screen, in Ultima IV's mirror scene: mirror.ts), Thine Adventure, and the gypsy's
- * reading - until her cards come (the introduction's plan), a menu of the eight virtues stands in for her seven
- * questions: the virtue chosen wins every question it is asked, the others are settled by chance as the cards fall
- * (gypsy). Then the party: PARTY.NEW, the virtue's companion swapped into the Avatar's place, the Avatar's name,
- * address and the gypsy's strength, dexterity and intelligence, the karma she gave, alone, beside the virtue's town;
- * no creatures about.
+ * Ultima IV's new game, after TITLE.EXE (C_3030, C_2883, C_2C12, C_2E04): the Avatar's name and how the Avatar is
+ * addressed (the engine's own questions, characterQuestions.ts, as Ultima V asks them), in Remastered the Avatar's
+ * look (Ultima V's Appearance screen, in Ultima IV's mirror scene: mirror.ts), Thine Adventure; then the story
+ * (storyPages.ts), the gypsy's reading - in Classic her seven questions on the cards (gypsyCards.ts), in Story and
+ * Modern those or a virtue chosen from a menu, the owner's decision 1(b) - and the farewell's two pages. Then the
+ * party: PARTY.NEW, the virtue's companion swapped into the Avatar's place, the Avatar's name, address and the
+ * gypsy's strength, dexterity and intelligence, the karma she gave, alone, beside the virtue's town; no creatures
+ * about.
  */
 
 import { DEFAULT_APPEARANCE, LADY } from '../../game/appearance.ts';
@@ -19,7 +19,10 @@ import type { TitleTables } from '../data/titleExe.ts';
 import { readParty, type Party } from '../state/party.ts';
 import { mirrorOffered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
-import { tellStory } from './storyPages.ts';
+import { farewell, tellStory } from './storyPages.ts';
+import { consultGypsy, threadBeads } from './gypsyCards.ts';
+import type { Indexed } from '../data/shapes.ts';
+import { storyArt } from '../ui/storyPicture.ts';
 import { StoryScreen } from './storyScreen.ts';
 
 /** Ultima IV came out in 1985: Classic plays it as it was then. */
@@ -183,8 +186,8 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   g.draw.fill(0, 0, 319, 199);
   const story = new StoryScreen(g);
   await tellStory(g, t, story);
-  const virtue = await chooseVirtue(g);
-  const reading = readingFor(t, virtue, (n) => g.random(0, n - 1));
+  const { reading, pic } = await theReading(g, t, story);
+  await farewell(t, story, pic);
   g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address!, reading);
   g.monsters = readNpcs(new Uint8Array(256));
   g.outMonsters = readNpcs(new Uint8Array(256));
@@ -193,8 +196,32 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
 }
 
 /**
- * The virtue, from a menu standing in for the gypsy's cards: each the game's own name for it (its shrine's), what the
- * Avatar becomes, and where the journey begins (AVATAR.EXE's classes and towns, in the virtues' order).
+ * The gypsy's reading by the rules (the owner's decision 1(b)): in Classic her seven questions on the cards, as 1985
+ * always asked them; in Story and Modern a choice first, at her table - Consult the gypsy (the cards), or Choose thy
+ * virtue (the menu, the chosen virtue winning each of its questions, the others falling as the cards would, the
+ * abacus threaded as they fell). B at the choice does nothing (no way back within the reading, 1985's); B at Thy
+ * Virtue goes back to the choice. The reading, and the abacus as it ends.
+ */
+async function theReading(g: U4Game, t: TitleTables, s: StoryScreen): Promise<{ reading: Reading; pic: Indexed }> {
+  if (g.options.rules === 'classic') return consultGypsy(g, t, s);
+  const items = [
+    { label: 'Consult the gypsy', note: 'Her cards decide thy path, as in 1985.' },
+    { label: 'Choose thy virtue', note: 'Name the virtue thy path follows; it wins each of its questions.' },
+  ];
+  for (;;) {
+    const i = await choose(g, 'The Reading', items, 0, true);
+    if (i === 0) return consultGypsy(g, t, s);
+    if (i !== 1) continue;
+    const virtue = await chooseVirtue(g);
+    if (virtue < 0) continue;
+    const reading = readingFor(t, virtue, (n) => g.random(0, n - 1));
+    return { reading, pic: threadBeads(storyArt(g.data.files)('ABACUS'), t, reading) };
+  }
+}
+
+/**
+ * The virtue, from a menu: each the game's own name for it (its shrine's), what the Avatar becomes, and where the
+ * journey begins (AVATAR.EXE's classes and towns, in the virtues' order); -1 for B.
  */
 async function chooseVirtue(g: U4Game): Promise<number> {
   const { placeNames, classNames } = g.data.exe;
@@ -202,8 +229,5 @@ async function chooseVirtue(g: U4Game): Promise<number> {
     label: placeNames[24 + v],
     note: `A ${classNames[v].toLowerCase()}, setting out from ${placeNames[4 + v]}.`,
   }));
-  for (;;) {
-    const i = await choose(g, 'Thy Virtue', items, 0, true);
-    if (i >= 0) return i;
-  }
+  return choose(g, 'Thy Virtue', items, 0, true);
 }

@@ -5,6 +5,9 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { CLASSIC_YEAR, gypsy, newGame, newParty, readingFor } from '../../src/u4/game/newGame.ts';
 import { readParty } from '../../src/u4/state/party.ts';
+import { picture } from '../../src/data/images.ts';
+import { readPicture } from '../../src/u4/data/pictures.ts';
+import { MockRandom } from '../mockRandom.ts';
 import { FakePlatform } from '../helpers.ts';
 import { DEFAULT_APPEARANCE, type Appearance } from '../../src/game/appearance.ts';
 import { testArt } from './remasteredHelpers.ts';
@@ -121,7 +124,11 @@ describe('a new game, by controller alone', () => {
       Pad.A,
       Pad.A, // Thine Adventure: Modern
       Pad.B, // the story left for the gypsy's table
+      K.Down, // The Reading: Choose thy virtue
+      Pad.A,
       K.Down, // Thy Virtue: Compassion
+      Pad.A,
+      Pad.A, // the farewell's two pages
       Pad.A,
     ];
     let n = 0;
@@ -140,7 +147,6 @@ describe('a new game, by controller alone', () => {
     expect(g.s.members[0].sex.charCodeAt(0)).toBe(0x0b);
     expect([g.s.x, g.s.y]).toEqual([t.startX[1], t.startY[1]]); // beside Britain
     expect(g.s.members[0].cls).toBe(readParty(files.get('PARTY.NEW')).members[1].cls); // a bard, Iolo's trade
-    // The box emptied for the name; after Thine Adventure, the title drawn again and the box emptied for the question.
     expect(drawn).toEqual(['box']); // the box emptied for the name; the story on a screen of its own after
   });
 
@@ -157,10 +163,87 @@ describe('a new game, by controller alone', () => {
 });
 
 /** The mirror at the new game (plan 8g): Ultima V's Appearance step, after the address, in Remastered alone. */
+/** The reading by the rules (the owner's decision 1(b)): Classic the gypsy's cards; Story and Modern a choice first. */
+describe('a new game’s reading, by controller alone', () => {
+  const NAME = [K.Down, Pad.A, K.Right, Pad.A]; // "Suggest a name", Continue; Sir
+  const play = (keys: number[]) => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(files), p);
+    g.options.input = 'controller';
+    g.options.tileSet = 'original';
+    g.rng = new MockRandom(3);
+    g.text.select(0);
+    const menus: { title: string; labels: string[] }[] = [];
+    let last: Uint8Array | null = null;
+    p.fx.image = (res, i) => {
+      const v = picture(res, i);
+      if (v?.width === 320 && v.height === 152) last = res;
+    };
+    let n = 0;
+    p.next = () => {
+      const m = g.menuShown;
+      if (m && menus.at(-1)?.title !== m.title) menus.push({ title: m.title, labels: [...m.labels] });
+      if (n >= keys.length) throw new Error('spent');
+      return keys[n++];
+    };
+    return {
+      g,
+      menus,
+      lastPicture: () => last,
+      made: () => newGame(g, t, { clearBox: () => {}, redraw: () => {} }),
+    };
+  };
+  const cards = (answer: number): number[] => Array<number[]>(7).fill([Pad.A, answer]).flat();
+  const FAREWELL = [Pad.A, Pad.A];
+
+  it('in Classic consults the gypsy, no choice offered', async () => {
+    const s = play([...NAME, K.Down, Pad.A, Pad.B, ...cards(Pad.A), ...FAREWELL]); // Thine Adventure: Classic
+    expect(await s.made()).toBe(true);
+    expect(s.g.options.rules).toBe('classic');
+    expect(s.menus.map((m) => m.title)).not.toContain('The Reading');
+    expect(s.menus.map((m) => m.title)).not.toContain('Thy Virtue');
+    expect(Math.max(...s.g.s.karma)).toBe(65);
+    const v = s.g.s.karma.indexOf(65);
+    expect([s.g.s.x, s.g.s.y]).toEqual([t.startX[v], t.startY[v]]);
+  });
+
+  it('in Modern offers the choice; Choose thy virtue: the chosen wins each of its questions, its beads threaded', async () => {
+    const s = play([...NAME, Pad.A, Pad.B, K.Down, Pad.A, K.Down, K.Down, Pad.A, ...FAREWELL]);
+    expect(await s.made()).toBe(true);
+    const reading = s.menus.find((m) => m.title === 'The Reading');
+    expect(reading?.labels).toEqual(['Consult the gypsy', 'Choose thy virtue']);
+    expect(s.g.s.karma[2]).toBe(65); // Valor, won three times
+    expect([s.g.s.x, s.g.s.y]).toEqual([t.startX[2], t.startY[2]]); // beside Jhelom
+    // The farewell over the abacus threaded: Valor's white bead in the last question's row.
+    const shown = picture(s.lastPicture()!, 0)!;
+    const px = (x: number, y: number): number => (shown.pixels[y * shown.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+    const abacus = readPicture(files, 'ABACUS', 'ega');
+    for (let dy = 0; dy < 12; dy++)
+      for (let dx = 0; dx < 8; dx++) expect(px(144 + dx, t.beadRows[6] + dy)).toBe(abacus.pixels[(187 + dy) * 320 + 8 + dx]);
+  });
+
+  it('in Story, Consult the gypsy asks the seven questions on the cards', async () => {
+    const s = play([...NAME, K.Down, K.Down, Pad.A, Pad.B, Pad.A, ...cards(Pad.B), ...FAREWELL]); // Thine Adventure: Story
+    expect(await s.made()).toBe(true);
+    expect(s.g.options.rules).toBe('story');
+    expect(s.menus.map((m) => m.title)).toContain('The Reading');
+    expect(s.menus.map((m) => m.title)).not.toContain('Thy Virtue');
+    expect(Math.max(...s.g.s.karma)).toBe(65);
+  });
+
+  it('goes back to the choice with B at Thy Virtue; B at the choice does nothing', async () => {
+    const s = play([...NAME, Pad.A, Pad.B, Pad.B, K.Down, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
+    expect(await s.made()).toBe(true);
+    expect(s.menus.map((m) => m.title).filter((x) => x === 'The Reading')).toHaveLength(2);
+    expect(s.g.s.karma[0]).toBe(65); // Honesty, chosen the second time
+  });
+});
+
 describe('a new game’s mirror, by controller alone', () => {
   const NAME = [K.Down, Pad.A]; // "Suggest a name", then Continue
   const SIR = [K.Right, Pad.A];
-  const REST = [Pad.A, Pad.B, K.Down, Pad.A]; // Thine Adventure: Modern; the story left; Thy Virtue: Compassion
+  // Thine Adventure: Modern; the story left; Choose thy virtue: Compassion; the farewell's two pages.
+  const REST = [Pad.A, Pad.B, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
   const play = (remastered: boolean | 'unmade', keys: number[]) => {
     const p = new FakePlatform();
     const g = new U4Game(loadU4Data(files), p);
@@ -238,7 +321,7 @@ describe('the mirror’s name in the title’s box', () => {
     const g = new U4Game(loadU4Data(files), p);
     Object.assign(g.options, { input: 'controller', tileSet: 'standard', tiles: 'modern-pc' });
     g.remastered = testArt();
-    const keys = [K.Down, Pad.A, K.Right, Pad.A, K.Up, Pad.A, Pad.A, Pad.B, K.Down, Pad.A];
+    const keys = [K.Down, Pad.A, K.Right, Pad.A, K.Up, Pad.A, Pad.A, Pad.B, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
     let n = 0;
     let border = '';
     p.next = () => {

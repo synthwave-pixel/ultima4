@@ -142,8 +142,12 @@ describe("Ultima IV's title, by controller alone", () => {
       Pad.A,
       Pad.A, // Modern
       Pad.B, // the story left for the gypsy's table
+      K.Down, // The Reading: Choose thy virtue
+      Pad.A,
       K.Down, // Thy Virtue: Valor, setting out from Jhelom
       K.Down,
+      Pad.A,
+      Pad.A, // the farewell's two pages
       Pad.A,
       Pad.A, // Journey Onward, lit now and the bar on it
     ];
