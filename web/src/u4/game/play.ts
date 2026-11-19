@@ -90,6 +90,8 @@ type Offer = Item & {
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
 const STATS = 1;
 const MESSAGES = 2;
+/** The log's first row in 1985's layout (START.EGA's); the Enhanced screen's starts a row higher (ENHANCED_LOG_ROW). */
+const LOG_TOP = 0x0c;
 /** The view's tiles go on (the water flowing, the creatures' frames) every this many of the key wait's idles. */
 const ANIMATE_IDLES = 2;
 /** C_9209's troll. */
@@ -265,8 +267,19 @@ export class U4Play implements MoveWorld {
     });
     // The dungeon map's (game/dungeonMap.ts): the level below as the map reads it (levelMap.ts).
     useDungeonMap(g, u4DungeonMap(g));
-    // And the menus' (game/menu.ts choose): the map going on round a talk's menu.
-    g.play = { ...g.play, animating: () => () => this.idle() };
+    // And the menus' (game/menu.ts choose): the map going on round a talk's menu. The screen laid out again for a new
+    // interface or look (the Pause menu's: pause.ts), and drawn again when a look's art is made after it was chosen
+    // (ui/screen.ts onTilesReady) - not under the Pause menu or another menu, which draw it again as they close.
+    g.play = {
+      ...g.play,
+      animating: () => () => this.idle(),
+      relayout: () => this.relayout(),
+      settingChanged: () => {
+        if (g.paused || g.menuShown || !g.inPlay) return;
+        this.refresh();
+        this.panel();
+      },
+    };
     this.frame = asResource([readPicture(g.data.files, 'START', 'ega')]);
   }
 
@@ -932,8 +945,25 @@ export class U4Play implements MoveWorld {
     });
   }
 
-  /** The screen laid out again for a new interface, look or font (the Pause menu's settings). */
+  /**
+   * The screen laid out again for a new interface, look or font (the Pause menu's settings; Ultima V's layout.ts
+   * relayout): the dungeon's small map lifted (its place is the interface's), the log's rows that both interfaces' logs
+   * hold kept and put back, its cursor on the same screen row, everything else of the text let go - the frame, the
+   * panel and the borders drawn afresh - and the view, the panel, the moons and the wind (or the level) drawn again.
+   */
   private async relayout(): Promise<void> {
+    const g = this.g;
+    const t = g.text;
+    liftDungeonMap(g);
+    const log = t.windows[MESSAGES];
+    const row = log.top + log.y;
+    const putBack = t.keep(0x18, LOG_TOP, 0x27, 0x17);
+    t.clearArea(0, 0, 0x27, 0x18);
+    this.layout();
+    putBack();
+    const now = t.windows[MESSAGES];
+    now.y = Math.max(0, Math.min(now.bottom - now.top, row - now.top));
+    t.select(MESSAGES);
     this.refresh();
     this.panel();
   }
