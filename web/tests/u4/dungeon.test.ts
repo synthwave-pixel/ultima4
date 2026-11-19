@@ -213,14 +213,19 @@ describe('the turn below (C_87E2) and the cell’s effect (C_9209)', () => {
     expect([s.flying, said.at(-1)]).toEqual([0, "It's Dark!"]);
     dungeonTurn(g, say);
     expect([s.flying, said.at(-1)]).toEqual([0, "It's Dark!"]);
+    // Every roll 4: Britannia's turn would mend the hull (its roll & 3 is 0); a dungeon's mends none.
+    rolls(g, Array<number>(64).fill(4));
+    dungeonTurn(g, say);
+    expect(s.hull).toBe(20);
   });
   it('poisons each Good member in a poison field, past one not Good (O9: the PC’s, every mode)', () => {
     const { g } = bare(3);
     g.dungeon!.levels[0][3 * 8 + 3] = 0xa0;
-    g.s.members[0].status = 'S';
+    // The sleeper between two Good members (the loop goes from the last): the Apple's stopped at it, the first unpoisoned.
+    g.s.members[1].status = 'S';
     rolls(g, [0, 0, 0]); // each roll 1 in 8: 0
     cellEffect(g, () => {});
-    expect(g.s.members.slice(0, 3).map((m) => m.status)).toEqual(['S', 'P', 'P']);
+    expect(g.s.members.slice(0, 3).map((m) => m.status)).toEqual(['P', 'S', 'P']);
   });
   it('puts a sleep field’s conscious to sleep one in four, and a fire field burns the party', () => {
     const { g, said } = bare(2);

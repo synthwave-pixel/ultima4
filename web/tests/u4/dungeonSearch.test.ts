@@ -154,6 +154,20 @@ describe('the Three Part Key (C_01E1) and the stones below (C_0311)', () => {
     await useCommand(b.g, b.view);
     expect([b.said.at(-1), b.g.s.items & (1 << 7)]).toEqual(['There are holes for 4 stones. What colors:', 0]);
   });
+  it('ends at None owned! when the stones held run out before four, never an empty menu (C_01E1), by pad and keyboard', async () => {
+    for (const input of ['controller', 'keyboard'] as const)
+      for (const n of [1, 2, 3]) {
+        const { g, p, said, view } = atAltar();
+        g.options.input = input;
+        const c = g.data.exe.items.stoneColours;
+        g.s.stones = (1 << n) - 1; // blue; blue and yellow; blue, yellow and red
+        steps(g, p, [n === 1 ? 'Stone' : 'Stones', ...c.slice(0, n)]);
+        await useCommand(g, view);
+        expect(said.at(-1), `${input}, ${n} held`).toBe(g.data.exe.items.use.lines.noneOwned);
+        expect(said.at(-1)).toBe('None owned!');
+        expect(g.s.items & (7 << 5)).toBe(0);
+      }
+  });
   it('says Hmm...No effect! for the stones on a corridor’s altar, and off the middle', async () => {
     const { g, p, said, view } = onCell(0xb0, 1);
     g.s.stones = 1;

@@ -169,7 +169,8 @@ function skull(g: U4Game, say: (text: string) => void): void {
 /**
  * C_01E1: the stones Used in an altar room by the member on its middle square (5,5): "There are holes for 4 stones.
  * What colors:", four stones asked (1985's typed colours, the port's menus of the stones held, one put in gone from the
- * next: "None owned!" and "Already used!" cannot be asked for), and for the room's four (D_010E) the part of the Three
+ * next, so "Already used!" cannot be asked for; with fewer than four held, the menu after the last "None owned!" as
+ * 1985's colour not held), and for the room's four (D_010E) the part of the Three
  * Part Key not yet held: "Thou doth find one third of the Three Part Key!" - else "Hmm...No effect!". B at a stone
  * leaves it, as 1985's empty answer did, saying nothing.
  */
@@ -186,6 +187,8 @@ async function altarRoomKey(g: U4Game, view: UseView): Promise<void> {
   let put = 0;
   for (let n = 0; n < 4; n++) {
     const held = colours.map((label, i) => ({ label, i })).filter(({ i }) => s.stones & (1 << i) && !(put & (1 << i)));
+    // The stones held all put in before the fourth: C_01E1's colour not held, "None owned!" (never an empty menu).
+    if (held.length === 0) return view.say(l.noneOwned);
     const k = await choose(
       g,
       String.fromCharCode(0x41 + n),
