@@ -5,7 +5,9 @@
  * TLKs, cut to four letters as C_A4B4 matches them) - the standard topics (D_2A90: name, look, job, health, join,
  * give, bye), the pubs' six topics (D_5F34: black stone, sextant...), the eight mantras (D_8322: a shrine's menu offers those
  * heard, whole), and the eight virtues (AVATAR.EXE's shrines' names); a new Avatar knows the virtues, which the gypsy's
- * reading named; and Lord British's topics (D_6FF0: truth, love, the abyss, the evil lords...).
+ * reading named; and Lord British's topics (D_6FF0: truth, love, the abyss, the evil lords...). A word heard says one of
+ * them as C_A4B4 matches a typed word (`matches`): by the first four letters, one shorter only whole - "beggars" is not
+ * a beggar's BEG, nor "behind" Honor's BEH - not by Ultima V's rule (words.ts: any word beginning with the stub).
  */
 
 import type { Lexicon } from '../../game/lexicon.ts';
@@ -20,6 +22,16 @@ export const STANDARD_TOPICS = ['name', 'look', 'job', 'health', 'join', 'give',
 
 const cached = new WeakMap<U4Data, Lexicon>();
 
+/** strnicmp(topic, typed, 4) == 0: the first four letters, a shorter topic the whole of it (C_A4B4). */
+export function matches(topic: string, typed: string): boolean {
+  const [a, b] = [`${topic.toLowerCase()}\0`.slice(0, 4), `${typed.toLowerCase()}\0`.slice(0, 4)];
+  for (let i = 0; i < 4; i++) {
+    if (a[i] !== b[i]) return false;
+    if (a[i] === '\0') return true;
+  }
+  return true;
+}
+
 export function u4Lexicon(data: U4Data, more: readonly string[] = []): Lexicon {
   const had = cached.get(data);
   if (had && more.length === 0) return had;
@@ -33,7 +45,7 @@ export function u4Lexicon(data: U4Data, more: readonly string[] = []): Lexicon {
   for (const m of data.exe.shrine.mantras) answers.add(key(m));
   const virtues = data.exe.placeNames.slice(24, 32);
   for (const v of virtues) answers.add(key(v));
-  const lexicon: Lexicon = { answerable: () => answers, startingWords: virtues };
+  const lexicon: Lexicon = { answerable: () => answers, startingWords: virtues, says: matches };
   if (more.length === 0) cached.set(data, lexicon);
   return lexicon;
 }

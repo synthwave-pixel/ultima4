@@ -209,15 +209,8 @@ export async function readWord(g: U4Game, prompt: string, max: number): Promise<
   return s.trim();
 }
 
-/** strnicmp(topic, typed, 4) == 0: the first four letters, a shorter topic the whole of it (C_A4B4). */
-export function matches(topic: string, typed: string): boolean {
-  const [a, b] = [`${topic.toLowerCase()}\0`.slice(0, 4), `${typed.toLowerCase()}\0`.slice(0, 4)];
-  for (let i = 0; i < 4; i++) {
-    if (a[i] !== b[i]) return false;
-    if (a[i] === '\0') return true;
-  }
-  return true;
-}
+/** C_A4B4's match of a typed word (u4Lexicon.ts, where the words heard are matched by it too). */
+export { matches } from './u4Lexicon.ts';
 
 /**
  * "Your Interest:": the topic chosen from the menu, or typed in Keyboard input; 'bye' for Take leave or "bye" typed,

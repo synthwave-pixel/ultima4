@@ -31,6 +31,14 @@ players have known it is brought to the owner first, and becomes a Thine Adventu
 - **The humility question agrees.** Both weigh it only where the record says, a boast -5 and modesty +10 once in a
   while (the PC by sixteen moves, the Apple by the tens digit of its decimal move count: kept as the PC).
 - **Bye.** The PC says "Bye."; the Apple "<pronoun> says: Bye." Kept as the PC.
+- **The words heard, matched as a typed word is (the port's learning, plan "loose ends").** 1985 has no list: the player
+  types, and C_A4B4 matches the first four letters, a keyword shorter than four only whole (`strnicmp(k, typed, 4)`).
+  The port's list learnt Ultima V's way (any word beginning with a keyword of three letters or more), so a beggar's BEG
+  came with "begone", Brigant's IT with "itself", Honor's mantra BEH with "behind", and the topic was offered under a
+  word that typed would not answer. Now a word heard says a keyword, a topic or a mantra as typed it would (u4Lexicon
+  `matches`, the shared Lexicon.says of ultima5 PR #38): BEG is offered once "beg" is heard, as "beg"; a long topic by
+  its first four ("heal" is Lord British's health, as typed). Every mode; of plan 6a's note (Virtue, below), "behind" is
+  no longer learnt for BEH, "summon" still is for SUMM (four letters, as typed), and "lumber" is LUMB's, a keyword.
 
 ## Lord British (plan 3)
 
