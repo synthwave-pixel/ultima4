@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Ultima IV: the art map</title>
+    <link rel="icon" href="pwa-192.png" type="image/png" />
+    <!--
+      Development only (the dev server's /gamedata-u4/): each of Ultima IV's 256 tiles in PC EGA beside its Remastered
+      art on its ground, with its line of the map (src/u4/ui/artMap.ts) - its source and the note on why - and the
+      corridor's pieces as baked, in EGA and restyled. For judging the map's check rows and the stand-ins by eye; a
+      change is a line of artMap.ts and `npm run u4remastered`. The choices are kept in the URL.
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: #111;
+        color: #ddd;
+        font:
+          13px/1.35 -apple-system,
+          'Segoe UI',
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        align-items: center;
+        padding: 10px 16px;
+        background: #1c1c1c;
+        border-bottom: 1px solid #333;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 8px 0 0;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 22px 16px 8px;
+      }
+      header label {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      select,
+      input {
+        font: inherit;
+      }
+      .legend {
+        margin: 0;
+        color: #999;
+        font-size: 12px;
+        flex-basis: 100%;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 8px;
+        padding: 0 16px 16px;
+      }
+      .card {
+        display: flex;
+        gap: 8px;
+        padding: 6px;
+        background: #1a1a1a;
+        border: 2px solid #2a2a2a;
+        border-radius: 4px;
+      }
+      .card.own {
+        border-color: #3a5f9e;
+      }
+      .card.check {
+        border-color: #c9a227;
+      }
+      .card canvas {
+        image-rendering: pixelated;
+        background: #000;
+        flex: none;
+      }
+      .card .text {
+        min-width: 0;
+      }
+      .card b {
+        color: #fff;
+      }
+      .source {
+        color: #9cc;
+      }
+      .note {
+        color: #aaa;
+        font-size: 12px;
+      }
+      .pieces {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 0 16px 16px;
+        align-items: flex-end;
+      }
+      .piece {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 11px;
+        color: #aaa;
+      }
+      .piece canvas {
+        image-rendering: pixelated;
+      }
+      .piece .pair {
+        display: flex;
+        gap: 4px;
+        align-items: flex-end;
+      }
+      .missing {
+        color: #c66;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Ultima IV: the art map</h1>
+      <label
+        >Show
+        <select id="show"></select
+      ></label>
+      <label
+        >Ground
+        <select id="ground"></select
+      ></label>
+      <label
+        >Size
+        <select id="size"></select
+      ></label>
+      <label><input type="checkbox" id="animate" /> Frames in turn</label>
+      <label
+        >Dungeon
+        <select id="dungeon"></select
+      ></label>
+      <p class="legend" id="legend"></p>
+    </header>
+    <main id="main"></main>
+    <script type="module" src="/src/dev/u4tiles.ts"></script>
+  </body>
+</html>
