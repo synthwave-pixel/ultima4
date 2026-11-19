@@ -18,6 +18,7 @@ import { readItems, type ItemTables } from './itemText.ts';
 import { readMagic, type MagicTables } from './magicText.ts';
 import { readShops, type ShopTables } from './shopText.ts';
 import { readShrine, type ShrineText } from './shrineText.ts';
+import { readZtats, type ZtatsText } from './ztatsText.ts';
 
 /** The known AVATAR.EXE (size and CRC-32): GOG's v1.01 and Steam's. */
 export const KNOWN_AVATAR_EXE: readonly string[] = ['98208:c8ff0061'];
@@ -59,6 +60,8 @@ export interface AvatarTables {
   dungeon: DungeonText;
   /** The Codex's words: the Word of Passage, the principles, INFINITY (codexText.ts, from the unpacked image). */
   codex: CodexText;
+  /** Ztats' labels, titles and letters (ztatsText.ts, from the unpacked image). */
+  ztats: ZtatsText;
   /** C_0EB1: what is said as the party dies, from "All is Dark..." to "I feel motion..." (the Avatar's name after the sixth). */
   deathSays: string[];
   /** C_0EB1: Lord British's words to the party raised. */
@@ -192,6 +195,7 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     shrine: readShrine(image),
     dungeon: readDungeonText(image),
     codex: readCodex(image),
+    ztats: readZtats(image),
     deathSays: strings(exe, 0xf7b6, 7),
     raisedSays: strings(exe, 0xf841, 1)[0],
     pirateFleet: Array.from({ length: 8 }, (_, i) => ({ x: exe[0xfba9 + i], y: exe[0xfbb1 + i], facing: exe[0xfbb9 + i] })),
