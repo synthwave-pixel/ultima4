@@ -3,8 +3,10 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { beginBattle } from '../../src/u4/game/battle.ts';
+import { creatureIndex } from '../../src/u4/game/blows.ts';
 import { endFight, fight, strikeFoe } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
+import { foesTurn } from '../../src/u4/game/foes.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
@@ -401,3 +403,54 @@ function endFightAfter(f: ReturnType<typeof field>): void {
   f.g.battle = f.b;
   endFight(f.g, f.view, 'fled');
 }
+
+describe('Modern’s deeds (decisions 6 and 8)', () => {
+  it('gives valor 1 for every victory over evil in Modern, 0 or 1 elsewhere', () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const f = field([]);
+      f.g.options.rules = rules;
+      f.g.random = () => 0; // the coin's 0
+      endFight(f.g, f.view, 'won');
+      expect(f.g.s.karma[VALOR]).toBe(rules === 'modern' ? 51 : 50);
+    }
+  });
+
+  it('pays no sacrifice for a companion’s death in Modern', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const f = field([[3, 5]], 2);
+      f.g.options.rules = rules;
+      f.g.s.members[1].hp = 1;
+      f.b.foes[0]!.x = 3;
+      f.b.foes[0]!.y = 6; // beside the second member
+      f.b.foes[0]!.hp = 100; // not fleeing
+      f.b.party[0] = { x: 9, y: 0, prevX: 9, prevY: 0 }; // the first far off
+      // A roll that is no missile's (its low bits 3), past the armour, and a blow of 2 or more (modulo the orc's
+      // power / 4).
+      const most = data.exe.monsterHp[creatureIndex(0xc0)] >> 2;
+      const roll = [...Array(64).keys()].map((k) => 255 - 4 * k).find((r) => r % most >= 2)!;
+      f.g.random = () => roll;
+      const before = f.g.s.karma[SACRIFICE];
+      await foesTurn(f.g, f.view);
+      expect(f.g.s.members[1].status).toBe('D');
+      expect(f.g.s.karma[SACRIFICE] - before).toBe(rules === 'modern' ? 0 : 1);
+    }
+  });
+
+  it('costs 2 compassion for a creature not evil killed, 5 compassion and 5 justice for a townsman, in Modern alone', () => {
+    const kill = (rules: 'classic' | 'story' | 'modern', tile: number, killer = 0): number[] => {
+      const f = field([[3, 5]], 1, 6, tile);
+      f.g.options.rules = rules;
+      strikeFoe(f.g, f.view, 0, killer, 255);
+      expect(f.b.foes[0]).toBeNull();
+      return [f.g.s.karma[COMPASSION], f.g.s.karma[JUSTICE]];
+    };
+    expect(kill('modern', RAT)).toEqual([48, 50]);
+    expect(kill('modern', 0x50)).toEqual([45, 45]); // a guard, as any townsman
+    expect(kill('modern', 0xc0)).toEqual([50, 50]); // an orc: evil
+    expect(kill('modern', RAT, -1)).toEqual([50, 50]); // killed by no member (a field, another foe)
+    for (const rules of ['classic', 'story'] as const) {
+      expect(kill(rules, RAT)).toEqual([50, 50]);
+      expect(kill(rules, 0x50)).toEqual([50, 50]);
+    }
+  });
+});

@@ -128,7 +128,10 @@ export function reachFoe(g: U4Game, i: number, d: Dir): number {
   return -1;
 }
 
-/** COM_DoDamage: the foe struck for `damage` - killed (the experience to the party, task 1's giveXp), or how hurt. */
+/**
+ * COM_DoDamage: the foe struck for `damage` - killed (the experience to the party, task 1's giveXp; in Modern the
+ * innocent's death costs karma, virtue.ts's killCreature and killTownsman), or how hurt.
+ */
 export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: number, damage: number): void {
   const b = g.battle!;
   const f = b.foes[foe]!;
@@ -136,6 +139,8 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   if (killer >= 0) b.harmed = true;
   if (f.base !== LORD_BRITISH && foeKilled(f.hp, damage)) {
     view.say(`${name} Killed!`);
+    // Modern: harm to the innocent felt (decision 6) - a townsman, or a creature not evil, killed by the party.
+    if (killer >= 0 && notEvil(f.base)) deed(g, f.base < 0x80 ? 'killTownsman' : 'killCreature', (t) => view.say(t));
     if (killer >= 0) {
       const xp = killXp(g.data.exe.monsterHp[creatureIndex(f.base)]);
       giveXp(g.s, killer, xp, g.options.rules);

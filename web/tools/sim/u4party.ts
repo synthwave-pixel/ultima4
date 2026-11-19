@@ -13,7 +13,7 @@ import { u4Files } from '../../tests/u4/helpers.ts';
 import type { Rules } from '../../src/game/settings.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { beginBattle } from '../../src/u4/game/battle.ts';
-import { fight, type CombatView, type Ending } from '../../src/u4/game/combat.ts';
+import { endFight, fight, type CombatView, type Ending } from '../../src/u4/game/combat.ts';
 import { loadU4Data, type U4Data } from '../../src/u4/game/data.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -115,6 +115,8 @@ export interface Result {
   how: Ending;
   lost: number;
   fell: number;
+  /** Each virtue's change over the fight and its end (C_837A), from 50 each: the deed table's (virtue.ts). */
+  karma: number[];
 }
 
 const quiet: CombatView = { draw() {}, say() {}, idle() {}, panel() {} };
@@ -130,15 +132,17 @@ export async function u4Fight(stage: Stage, foe: number, rules: Rules, seed: num
     return K.Space;
   };
   const start = stage.party.map((_, i) => g.s.members[i].hp);
+  g.s.karma.fill(50);
   beginBattle(g, foe, null);
   const how = await fight(g, view, foesTurn);
+  endFight(g, view, how);
   let [lost, fell] = [0, 0];
   stage.party.forEach((_, i) => {
     const m = g.s.members[i];
     if (m.status === 'D') fell++;
     lost += m.status === 'D' ? start[i] : Math.max(0, start[i] - m.hp);
   });
-  return { how, lost: lost / start.reduce((a, b) => a + b, 0), fell };
+  return { how, lost: lost / start.reduce((a, b) => a + b, 0), fell, karma: g.s.karma.map((k) => k - 50) };
 }
 
 /** What must hold of the fight now: a message for each fault. */

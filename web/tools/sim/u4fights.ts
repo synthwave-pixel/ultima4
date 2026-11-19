@@ -4,7 +4,7 @@
  * How hard Ultima IV's fights are under each of the rules (Story, Modern, Classic): Ultima V's armour.ts for Ultima IV
  * - a party at four stages of a game (u4party.ts) against creatures from rats to the Balron, each matchup over many
  * seeds, played by auto combat. For each: how often the party won, lost or fled, how much of its hit points a won fight
- * cost, and how many fell.
+ * cost, how many fell, and what each fight did to compassion, valor, justice and sacrifice (the deed table's).
  *
  *   node --import ./tools/node-ts.mjs tools/sim/u4fights.ts [fights=40] [stage=Mid] [rules=modern] [summary] [Orc ...]
  *
@@ -62,6 +62,17 @@ for (const foe of CREATURES.filter((t) => !only.length || only.includes(creature
           lost: rate('lost'),
           hpLost: mean((r) => r.lost),
           fell: mean((r) => r.fell),
+          // Each fight's karma (fled and lost too), by virtue: compassion, valor, justice, sacrifice.
+          karma: Object.fromEntries(
+            (
+              [
+                ['compassion', 1],
+                ['valor', 2],
+                ['justice', 3],
+                ['sacrifice', 4],
+              ] as const
+            ).map(([name, v]) => [name, all.length ? +(all.reduce((n, r) => n + r.karma[v], 0) / all.length).toFixed(2) : null]),
+          ),
         }),
       );
     }
