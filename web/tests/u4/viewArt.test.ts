@@ -3,7 +3,9 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
-import { drawSquares, groundNear, type ViewScene } from '../../src/u4/game/viewArt.ts';
+import { drawSquares, followTrail, groundNear, partyFigures, PartyWalk, type ViewScene } from '../../src/u4/game/viewArt.ts';
+import { presetLook } from '../../src/game/companionLooks.ts';
+import { K } from '../../src/game/io.ts';
 import { UNSEEN } from '../../src/u4/game/view.ts';
 import { field } from './fightHelpers.ts';
 import { testArt } from './remasteredHelpers.ts';
@@ -159,6 +161,19 @@ describe('a town in Remastered', () => {
   });
 });
 
+/** A view of `shown` on no map. */
+const still = (shown: Uint8Array): ViewScene => ({
+  shown,
+  ground: null,
+  terrain: null,
+  map: 2,
+  origin: null,
+  wrap: 0,
+  scene: 'test',
+  movers: new Map(),
+  party: null,
+});
+
 describe('the rest of the views in Remastered', () => {
   const scene = (shown: Uint8Array, ground: Uint8Array | null): ViewScene => ({
     shown,
@@ -217,5 +232,157 @@ describe('the ground under a thing', () => {
     expect(groundNear(0x3c, () => 0x08, 0x3e)).toBe(0x3e); // no ground round: the place's own
     expect(groundNear(0x09, round(0x04, 0x04), 0x04)).toBe(0x08); // a dungeon's mouth: the mountains
     expect(groundNear(0x3c, () => undefined, 0x04)).toBe(0x04);
+  });
+});
+
+describe('the party on foot (Ultima V’s partyOnFoot)', () => {
+  /** A party of `n`: fighter (the Avatar), bard, druid, mage, all awake. */
+  const party = (s: Seen, n = 4): void => {
+    s.g.s.size = n;
+    s.g.s.members.slice(0, n).forEach((m, i) => Object.assign(m, { status: 'G', hp: 100, maxHp: 100, sex: '\x0b', cls: [2, 1, 3, 0][i] }));
+  };
+  const out = (s: Seen): void => {
+    Object.assign(s.g.s, { x: X, y: Y, location: 0, transport: 0x1f });
+    fill(s, X, Y, 0x04);
+    empty(s);
+  };
+
+  it('walks the leader in Remastered in Britannia: their class’s figure over the ground, undressed', async () => {
+    const s = seen();
+    party(s);
+    out(s);
+    await drawOnce(s);
+    const leader = s.at(5, 5);
+    expect([art(0x24), art(0x25)]).toContain(leader.tile); // the fighter
+    expect(leader.ground).toBe(art(0x04));
+    expect(leader.dress).toBeNull();
+  });
+
+  it('walks the Avatar asleep in front, tinted; the first living, dressed, where the Avatar is dead; the party’s tile where none lives', async () => {
+    const a = seen();
+    party(a);
+    a.g.s.members[0].status = 'S';
+    out(a);
+    await drawOnce(a).catch(() => {});
+    expect([art(0x24), art(0x25)]).toContain(a.at(5, 5).tile);
+    expect(a.at(5, 5).tint).toBe(0xb8a0ff);
+    const s = seen();
+    party(s);
+    s.g.s.members[0].status = 'D';
+    out(s);
+    await drawOnce(s);
+    const leader = s.at(5, 5);
+    expect([art(0x22), art(0x23)]).toContain(leader.tile); // the bard
+    expect(leader.dress?.look).toEqual(presetLook('Iolo', false));
+    // None living (the moment before Lord British raises them): the party's own tile.
+    const t = seen();
+    party(t);
+    t.g.s.members.slice(0, 4).forEach((m) => (m.status = 'D'));
+    expect(partyFigures(t.g, new PartyWalk())).toEqual([]);
+    const ground = new Uint8Array(121).fill(0x04);
+    const shown = ground.slice();
+    shown[60] = 0x1f;
+    drawSquares(t.g, { ...still(shown), ground, party: { style: 'one', figures: [], trail: [] } });
+    expect(t.at(5, 5).tile).toBe(art(0x1f));
+  });
+
+  it('keeps the ship aboard ship, and the Avatar in PC EGA', async () => {
+    const s = seen();
+    party(s);
+    out(s);
+    fill(s, X, Y, 0x00);
+    s.g.s.transport = 0x11;
+    await drawOnce(s);
+    expect(s.at(5, 5).tile).toBe(art(0x11));
+    const e = seen(false);
+    Object.assign(e.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
+    party(e);
+    out(e);
+    await drawOnce(e);
+    expect(e.at(5, 5).tile).toBe(0x1f);
+  });
+
+  for (const look of ['modern-pc', 'pc-ega'] as const)
+    it(`walks the party in a line behind its leader in a town (${look})`, async () => {
+      const s = seen(look === 'modern-pc');
+      Object.assign(s.g.options, { tileSet: 'standard', tiles: look });
+      party(s);
+      const map = new Uint8Array(32 * 32).fill(0x3e);
+      s.g.town = { map, talk: [], floor: 1, door: null };
+      Object.assign(s.g.s, { x: 10, y: 16, location: 5, transport: 0x1f });
+      empty(s);
+      s.p.keys.push(K.Right, K.Right, K.Right);
+      await drawOnce(s);
+      const tile = (t: number): number => (look === 'pc-ega' ? t : art(t));
+      expect([tile(0x24), tile(0x25)]).toContain(s.at(5, 5).tile);
+      expect([tile(0x22), tile(0x23)]).toContain(s.at(4, 5).tile); // the bard a square behind
+      expect([tile(0x26), tile(0x27)]).toContain(s.at(3, 5).tile); // the druid two
+      expect([tile(0x20), tile(0x21)]).toContain(s.at(2, 5).tile); // the mage three
+      expect(s.at(1, 5).tile).toBe(tile(0x3e));
+      if (look === 'modern-pc') {
+        expect(s.at(4, 5).dress?.look).toEqual(presetLook('Iolo', false));
+        expect(s.at(4, 5).ground).toBe(art(0x3e));
+      }
+    });
+
+  it('leaves out a follower whose square someone stands on, the next behind on theirs', async () => {
+    const s = seen();
+    party(s);
+    const map = new Uint8Array(32 * 32).fill(0x3e);
+    s.g.town = { map, talk: [], floor: 1, door: null };
+    Object.assign(s.g.s, { x: 10, y: 16, location: 5, transport: 0x1f });
+    empty(s);
+    s.p.keys.push(K.Right, K.Right, K.Right);
+    // Then a townsman steps onto the square behind the leader (the bard's), and a turn passes (Space).
+    let passed = false;
+    s.p.next = () => {
+      if (passed) return undefined;
+      passed = true;
+      put(s, 0, 12, 16, 0x52);
+      return 0x20;
+    };
+    await drawOnce(s);
+    expect([art(0x52), art(0x53)]).toContain(s.at(4, 5).tile);
+    expect([art(0x26), art(0x27)]).toContain(s.at(3, 5).tile);
+  });
+
+  it('keeps the squares the leader came through, a step at a time, and starts afresh elsewhere', () => {
+    const at = (key: string, x: number, y: number) => ({ key, x, y });
+    let trail = followTrail([], null, at('town:5:1', 10, 16));
+    expect(trail).toEqual([]);
+    trail = followTrail(trail, at('town:5:1', 10, 16), at('town:5:1', 11, 16));
+    trail = followTrail(trail, at('town:5:1', 11, 16), at('town:5:1', 11, 16)); // no step: as it was
+    trail = followTrail(trail, at('town:5:1', 11, 16), at('town:5:1', 11, 17));
+    expect(trail).toEqual([
+      { x: 11, y: 16 },
+      { x: 10, y: 16 },
+    ]);
+    for (let i = 0; i < 10; i++) trail = followTrail(trail, at('town:5:1', 11, 17 + i), at('town:5:1', 11, 18 + i));
+    expect(trail).toHaveLength(7); // eight members: seven behind
+    expect(followTrail(trail, at('town:5:1', 11, 27), at('town:5:2', 11, 27))).toEqual([]); // up a ladder
+    expect(followTrail(trail, at('town:5:1', 11, 27), at('town:6:1', 1, 15))).toEqual([]); // another town
+    expect(followTrail(trail, at('town:5:1', 11, 27), at('town:5:1', 13, 27))).toEqual([]); // no step: a leap
+  });
+
+  it('turns each member’s walk through both its frames', () => {
+    const walk = new PartyWalk();
+    const seenFrames = Array.from({ length: 8 }, () => new Set<number>());
+    for (let i = 0; i < 32; i++) {
+      walk.step();
+      for (let m = 0; m < 8; m++) seenFrames[m].add(walk.frame(m));
+    }
+    for (const f of seenFrames) expect([...f].sort()).toEqual([0, 1]);
+  });
+
+  it('dresses each member in a fight by their class', async () => {
+    const f = field([[5, 2]], 3);
+    f.g.s.members.slice(0, 3).forEach((m, i) => Object.assign(m, { cls: [2, 1, 3][i], sex: '\x0b' }));
+    const s = seen();
+    s.g.s = f.g.s;
+    s.g.battle = f.b;
+    await drawOnce(s);
+    expect(s.at(2, 5).dress).toBeNull();
+    expect(s.at(2, 6)).toMatchObject({ tile: art(0x22), dress: { look: presetLook('Iolo', false) } });
+    expect(s.at(2, 7).dress?.look).toEqual(presetLook('Jaana', false));
   });
 });

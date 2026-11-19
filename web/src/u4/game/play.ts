@@ -12,7 +12,7 @@
  */
 
 import { autosave } from '../../game/storage.ts';
-import { K, Pad } from '../../game/io.ts';
+import { K, Pad, type Figure } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
 import { choose, type Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
@@ -65,7 +65,9 @@ import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
-import { drawSquares, type ViewScene } from './viewArt.ts';
+import { drawSquares, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
+import { memberDressing } from './dressing.ts';
+import { remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
@@ -124,6 +126,10 @@ export class U4Play implements MoveWorld {
   shipY = 0;
   private readonly frame: Uint8Array;
   private view: Uint8Array = new Uint8Array(121);
+  /** The party's walk, and the squares its leader came through in a town, for its line (viewArt.ts). */
+  private readonly walk = new PartyWalk();
+  private trail: { x: number; y: number }[] = [];
+  private trailAt: TrailAt | null = null;
   /** The view as last made: its squares, the map's under them, where it is (viewArt.ts). */
   private scene: ViewScene = still(new Uint8Array(121));
   private near: Around = { here: 0, north: 0, south: 0, east: 0, west: 0 };
@@ -319,7 +325,12 @@ export class U4Play implements MoveWorld {
     const battle = this.g.battle;
     if (battle) {
       this.view = this.battleView(battle);
-      this.scene = { ...still(this.view), ground: battle.field, terrain: (x, y) => battle.field[clamp(y, 10) * 11 + clamp(x, 10)] };
+      this.scene = {
+        ...still(this.view),
+        ground: battle.field,
+        terrain: (x, y) => battle.field[clamp(y, 10) * 11 + clamp(x, 10)],
+        figures: this.fighters(battle),
+      };
       this.drawView();
       return;
     }
@@ -345,6 +356,12 @@ export class U4Play implements MoveWorld {
     map[60] = s.transport;
     this.view = s.flying ? map : raycast(map);
     const [ox, oy] = [s.x - 5, s.y - 5];
+    // The squares the leader came through in a town, for the line behind (Ultima V's g.trail): kept a step at a time.
+    const at = { key: town ? `town:${s.location}:${town.floor}` : 'world', x: s.x, y: s.y };
+    this.trail = town ? followTrail(this.trail, this.trailAt, at) : [];
+    this.trailAt = at;
+    const style = partyOnFoot(this.g);
+    const figures = style ? partyFigures(this.g, this.walk) : [];
     this.scene = {
       ...still(this.view),
       ground,
@@ -357,7 +374,8 @@ export class U4Play implements MoveWorld {
       map: town ? 0x100 + s.location * 4 + town.floor : 0,
       origin: { x: town ? ox : ox & 0xff, y: town ? oy : oy & 0xff },
       wrap: town ? 0 : 0x100,
-      scene: town ? `town:${s.location}:${town.floor}` : 'world',
+      scene: at.key,
+      party: style && figures.length ? { style, figures, trail: this.trail } : null,
     };
     this.drawView();
   }
@@ -370,6 +388,16 @@ export class U4Play implements MoveWorld {
       if (at) view[at.y * 11 + at.x] = memberTile(this.g, i);
     });
     return view;
+  }
+
+  /** A fight's members in Remastered, each their figure (memberTile) dressed by class (dressing.ts), by their square. */
+  private fighters(b: Battle): Map<number, Figure> | undefined {
+    if (!remastered(this.g)) return undefined;
+    const out = new Map<number, Figure>();
+    b.party.forEach((at, i) => {
+      if (at) out.set(at.y * 11 + at.x, { tile: memberTile(this.g, i), tint: 0, dress: memberDressing(this.g, i) });
+    });
+    return out;
   }
 
   /**
@@ -463,6 +491,7 @@ export class U4Play implements MoveWorld {
     if (++this.idles < ANIMATE_IDLES) return;
     this.idles = 0;
     this.g.p.animateTiles();
+    this.walk.step();
     // Below ground the creatures' table is the level's (their marks in the cells): a frame for the view's instead.
     if (this.g.inDungeon) this.frame4 = this.rand(3);
     else animateCreatures(this.npcs, (m) => this.rand(m));

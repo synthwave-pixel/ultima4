@@ -12,8 +12,10 @@
 
 import type { Figure, Place } from '../../game/io.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
-import { remastered } from './enhanced.ts';
+import { memberDressing } from './dressing.ts';
+import { enhanced, remastered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
+import { ON_FOOT } from './move.ts';
 import { UNSEEN } from './view.ts';
 
 /** The view's side in squares. */
@@ -47,6 +49,8 @@ export interface ViewScene {
   movers: Map<number, string>;
   /** The party on foot, where it is drawn as its members; null where 1985's tile is drawn. */
   party: PartyShown | null;
+  /** Figures drawn in place of 1985's tile on their squares (y * 11 + x), over the map's: a fight's members, dressed. */
+  figures?: Map<number, Figure> | undefined;
 }
 
 /** The grounds things stand on (Ultima V's GROUNDS, world.ts): swamp, grass, brush, the tiled, brick and wooden floors. */
@@ -145,8 +149,8 @@ class Squares {
     return { map, x: origin ? at(origin.x, x) : x, y: origin ? at(origin.y, y) : y, around };
   }
 
-  /** Square (x, y) drawn: 1985's `shown` over the map's own square, or as it stands. */
-  draw(x: number, y: number): void {
+  /** Square (x, y) drawn: 1985's `shown` over the map's own square, or as it stands; `figure` in place of it. */
+  draw(x: number, y: number, figure?: Figure): void {
     const d = this.g.draw;
     const v = this.v;
     const i = y * SIDE + x;
@@ -154,6 +158,15 @@ class Squares {
     if (shown === UNSEEN) return d.tile(this.art(UNSEEN), x, y);
     const place = this.place(x, y);
     const base = v.ground?.[i];
+    if (figure) {
+      // A member over the map's square, as Ultima V's drawView draws the party's and its line's: dressed, tinted.
+      const under = base ?? shown;
+      const floor = U4_GROUNDS.has(under) ? undefined : this.art(this.near(under, x, y));
+      if (figure.dress) d.dressAs?.(figure.dress);
+      d.tile(this.art(figure.tile), x, y, this.art(under), place, figure.tint, floor);
+      if (figure.dress) d.dressAs?.(null);
+      return;
+    }
     if (shown >= GATE && shown <= GATE_RISEN) {
       const rows = this.r.rows(shown) ?? 16;
       if (rows < 16) return d.moongate(rows, 'grass', x, y);
@@ -169,14 +182,106 @@ class Squares {
   }
 }
 
+/**
+ * The figures drawn in place of 1985's tiles (Ultima V's drawView): the fight's members, and the party on foot - its
+ * leader on its square, and in a line the next members on the squares the leader came through, each where it is in
+ * sight and nobody else stands (the party's own square is the leader's).
+ */
+function figuresOf(v: ViewScene): Map<number, Figure> {
+  const out = new Map(v.figures ?? []);
+  const party = v.party;
+  if (!party?.figures.length) return out;
+  out.set(5 * SIDE + 5, party.figures[0]);
+  if (party.style !== 'line' || !v.origin) return out;
+  party.trail.forEach((at, k) => {
+    const f = party.figures[k + 1];
+    const [x, y] = [at.x - v.origin!.x, at.y - v.origin!.y];
+    if (!f || x < 0 || y < 0 || x >= SIDE || y >= SIDE) return;
+    const i = y * SIDE + x;
+    const shown = v.shown[i];
+    if (out.has(i) || shown === UNSEEN || (v.ground && shown !== v.ground[i])) return;
+    out.set(i, f);
+  });
+  return out;
+}
+
 /** The view's squares drawn (but those under g.covers), as the look draws them. */
 export function drawSquares(g: U4Game, v: ViewScene): void {
   const r = remastered(g);
   const squares = r ? new Squares(g, r, v) : null;
+  const figures = figuresOf(v);
   for (let y = 0; y < SIDE; y++)
     for (let x = 0; x < SIDE; x++) {
       if (covered(g, x, y)) continue;
-      if (squares) squares.draw(x, y);
-      else g.draw.tile(v.shown[y * SIDE + x], x, y);
+      const figure = figures.get(y * SIDE + x);
+      if (squares) squares.draw(x, y, figure);
+      else g.draw.tile(figure?.tile ?? v.shown[y * SIDE + x], x, y);
     }
+}
+
+/**
+ * Ultima V's partyOnFoot for Ultima IV: how the party on foot is drawn in the Enhanced interface - in Britannia its
+ * leader alone, walking ('one'), in Remastered (every other look draws the Avatar, as its computer did); in a town its
+ * leader and the rest behind in a line ('line'), in any look. Null for 1985's own tile: aboard, mounted, Retro.
+ */
+export function partyOnFoot(g: U4Game): 'one' | 'line' | null {
+  if (!enhanced(g) || g.s.transport !== ON_FOOT || g.battle || g.inDungeon) return null;
+  if (g.town) return 'line';
+  return g.s.location === 0 && remastered(g) ? 'one' : null;
+}
+
+/** Ultima V's tints for the party's states (world.ts FIGURE_TINT): poisoned green, asleep lavender. */
+const FIGURE_TINT: Readonly<Record<string, number>> = { P: 0x40ff40, S: 0xb8a0ff };
+
+/**
+ * Where each member is in their walk (Ultima V's partyFrames, animateParty): one of their class's two frames, turned
+ * about every other tick, each on their own - by a generator of its own, not the game's dice.
+ */
+export class PartyWalk {
+  private readonly frames = new Uint8Array(8);
+  private seed = 0x2545;
+
+  /** The walk moved on a tick. */
+  step(): void {
+    for (let i = 0; i < this.frames.length; i++) {
+      this.seed = (Math.imul(this.seed, 1103515245) + 12345) >>> 0;
+      if ((this.seed >>> 16) & 1) this.frames[i] ^= 1;
+    }
+  }
+
+  /** Member `i`'s frame now. */
+  frame(i: number): 0 | 1 {
+    return (this.frames[i & 7] & 1) as 0 | 1;
+  }
+}
+
+/** The living members in marching order, each their class's figure (1985's tiles) in the frame of their walk, tinted by state, dressed. */
+export function partyFigures(g: U4Game, walk: PartyWalk): Figure[] {
+  const out: Figure[] = [];
+  for (let m = 0; m < g.s.size; m++) {
+    const p = g.s.members[m];
+    if (p.status === 'D') continue;
+    out.push({
+      tile: 0x20 + p.cls * 2 + walk.frame(m),
+      tint: FIGURE_TINT[p.status] ?? 0,
+      dress: remastered(g) ? memberDressing(g, m) : null,
+    });
+  }
+  return out;
+}
+
+/** Where the party stands (`key` its map and floor): a step from `was`, the square left at the trail's head (seven kept). */
+export interface TrailAt {
+  key: string;
+  x: number;
+  y: number;
+}
+
+/** The squares the leader came through, the nearest first, after `was` to `now`: a step of one square adds the square left, the same square keeps them, anything else (another map or floor, a leap) none. */
+export function followTrail(trail: readonly { x: number; y: number }[], was: TrailAt | null, now: TrailAt): { x: number; y: number }[] {
+  if (!was || was.key !== now.key) return [];
+  const step = Math.abs(now.x - was.x) + Math.abs(now.y - was.y);
+  if (step === 0) return [...trail];
+  if (step !== 1) return [];
+  return [{ x: was.x, y: was.y }, ...trail].slice(0, 7);
 }
