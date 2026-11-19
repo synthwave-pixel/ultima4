@@ -148,7 +148,7 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   strike from, round walls and over nothing that burns, poisons or sleeps where it can. A dagger only at arm's
   length; oil (but for the last flask, kept), and a halberd with a foe beside (it reaches two squares, not one), left
   to the player for that turn: the party's stock theirs to throw. Thirty turns, or twelve rounds, with no foe hurt hand the fight
-  back. Until Ultima IV has a Pause menu, the line is the fight's.
+  back. The line is the fight's, and the Pause menu's too (plan "loose ends").
 - **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
   takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.
 
@@ -624,7 +624,7 @@ dungeonMagic, dungeonView, dungeonPlay).
   (C_7337: a room's, or a chest cell's field, whose corridor chest goes with it). Ztats came with plan 8b (below).
 - **Saves below (the PC's: the Apple can't).** A save below holds the dungeon as it stands (DNGMAP.SAV) beside PARTY.SAV
   and the creatures, and is taken up there; the game saves itself on each level a ladder reaches (never in a fight),
-  as it does outside a place before going in and on coming out (Ultima IV has no Pause menu's Save yet).
+  as it does outside a place before going in and on coming out (and the Pause menu's Save game saves there: plan "loose ends").
 - **Turning, the moons, a room's turns (both, the audit's calls).** Turning is free; the moons stand still below; a
   room's rounds eat no food and count no moves (the owner's fight rule); the whole party on one square kept (O4);
   creatures never hunt (O7); secret doors walked through without finding (O5).
@@ -643,7 +643,7 @@ Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms,
 
 - **The dungeon map (the port's, decision 7: every mode).** Ultima V's map over the line view: in the view's corner,
   over the whole view, or off (Settings' Appearance "Dungeon map", Corner by default; and A's "Map:" line below, no
-  turn, as Ultima IV has no Pause menu yet). It shows the cells the view has shown (`dungeonView.ts shownCells`: each
+  turn, as it was before Ultima IV had a Pause menu; Appearance's Dungeon map line sets the same). It shows the cells the view has shown (`dungeonView.ts shownCells`: each
   depth's cell C_B4DF reaches, its sides where drawn, the wall beyond where drawn; nothing in the dark), the creature
   the view shows (C_ADEF's first down the line), the party and the way it faces. A trap shows as the passage it lies in
   till it springs (C_9209) or Peer or View shows it; a secret door as the wall it looks till it is walked into or Peer
@@ -690,3 +690,19 @@ V's layout with Ultima IV's content; the pages and their order are 1985's, the k
   longer name whole, its closing bracket past the panel); its mixtures stop at X, three columns of eight, as 1985's did.
   Enhanced's lists hold what the party has - the arms the members hold readied counted in, marked * - a name past
   Ultima V's ten letters shortened ("Mys. Sword"), and scroll to the last.
+
+## The Pause menu (plan "loose ends")
+
+Ultima V's port's Pause menu, Ultima IV's lines (`pause.ts`); 1985 had none - its settings were none and Q saved. Each
+holds a test in `web/tests/u4/pause.test.ts`.
+
+- **Opened at a prompt (the port's).** Start, Select or Escape at Britannia's, a place's or the dungeon's prompt, or a
+  member's turn in a fight - there Escape by controller only: with letters it is 1985's pass, as Ultima V's port keeps
+  it. The window losing focus opens it too with Auto Pause on. No turn, no clock: Resume puts the prompt back as it
+  stood. Not inside a command's own menus (Start does nothing there).
+- **Its lines.** Resume; Auto combat (the fight's line too); Audio, Gameplay (the Interface: the screen laid out again
+  for Enhanced or Retro where the party stands), Appearance (the Look: Remastered or PC EGA, drawn again), Settings;
+  Save game and Save and quit. 1985's Q saved in Britannia and below ground only, and so do these: in a town or a fight
+  they are grey, saying why. Ultima V's Party order (Ultima IV's port has no New Order), Help, Cheats, Tips, Update and
+  Load a save are not offered.
+

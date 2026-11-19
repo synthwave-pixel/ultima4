@@ -58,6 +58,7 @@ import { mixCommand } from './mix.ts';
 import { castCommand } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
 import { search, somethingHere, type SearchView } from './search.ts';
+import { opensPause, pauseMenu } from './pause.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { holeUp, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
@@ -144,6 +145,7 @@ export class U4Play implements MoveWorld {
     say: (t) => this.say(t),
     idle: () => this.idle(),
     panel: (weigh) => this.panel(weigh),
+    pause: () => this.pause(),
   };
 
   /** Magic's part of the screen (spellCard.ts): the log, the panel, the view, Britannia's window and wind. */
@@ -240,6 +242,7 @@ export class U4Play implements MoveWorld {
     vision: this.visionView,
     journal: this.journalView,
     ztats: this.ztatsView,
+    pause: () => this.pause(),
   };
   /** The clock held for the next prompt (a look that spent no time: Ztats). */
   private clockStill = false;
@@ -686,6 +689,13 @@ export class U4Play implements MoveWorld {
   /** A command: true, the turn passes; false, no such command ("Bad command!"); 'held', backed out of, nothing said. */
   private async command(raw: number): Promise<boolean | 'held'> {
     const g = this.g;
+    // Start, Select, Escape, a lost focus: the Pause menu (pause.ts) - no turn, the clock held, the prompt standing.
+    if (opensPause(g, raw, false)) {
+      await this.pause();
+      this.clockStill = true;
+      this.prompted = true;
+      return 'held';
+    }
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const d = dirs[raw];
     if (d) {
@@ -911,6 +921,23 @@ export class U4Play implements MoveWorld {
     return how;
   }
 
+  /** The Pause menu (pause.ts) over the screen as it stands, the screen drawn again after. */
+  private async pause(): Promise<void> {
+    await pauseMenu(this.g, {
+      redraw: () => {
+        this.refresh();
+        this.panel();
+      },
+      relayout: () => this.relayout(),
+    });
+  }
+
+  /** The screen laid out again for a new interface, look or font (the Pause menu's settings). */
+  private async relayout(): Promise<void> {
+    this.refresh();
+    this.panel();
+  }
+
   /** Round and round, as U4_MAIN.C's main: never returns while the game goes on. */
   async run(): Promise<never> {
     const g = this.g;
@@ -944,7 +971,9 @@ export class U4Play implements MoveWorld {
         if (!this.prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
         this.prompted = false;
         t.font = 0;
-        const k = await g.p.waitKey(() => this.idle());
+        // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
+        g.awaitingCommand = true;
+        const k = await g.p.waitKey(() => this.idle()).finally(() => (g.awaitingCommand = false));
         const done = await this.command(k);
         if (done === false) this.say('Bad command!');
         // Into a dungeon (Enter, Lord British's ladder): no turn of Britannia's or the town's (C_3EE4 goes to DNG_main).

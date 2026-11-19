@@ -25,6 +25,7 @@ import { raised } from './death.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
+import { opensPause } from './pause.ts';
 import { auraIs } from './aura.ts';
 import { castInFight } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
@@ -42,6 +43,8 @@ export interface CombatView {
   idle(): void;
   /** The party panel again; with `weigh`, each member's mark in place of the hit points (XP on Ztats: ztats.ts). */
   panel(weigh?: (member: number) => Mark | null): void;
+  /** The Pause menu (pause.ts), where the screen has one. */
+  pause?(): Promise<void>;
 }
 
 export type Ending = 'won' | 'fled' | 'lost';
@@ -382,7 +385,7 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   if (marksCost(g) && fleeCosts(g, i))
     for (const d of DIRS) if (offField(b, i, d)) out.push({ label: `Flee! (${NAMES[d].toLowerCase()})`, act: 'flee', d });
   out.push({ label: 'Ready weapon', act: 'ready' });
-  // Auto combat (Ultima V's Pause line, here till Ultima IV has a Pause menu): a press goes round Off, Allies, All.
+  // Auto combat (Ultima V's Pause line, on Ultima IV's Pause menu too: plan 4b): a press goes round Off, Allies, All.
   const auto = g.options.autoCombat;
   out.push({ label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`, act: 'auto', note: AUTO_COMBAT_NOTES[auto] });
   const solo = b.solo;
@@ -414,7 +417,14 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     auto.push(...autoKeys(g, i, (t) => view.say(t)));
   }
   const key = (): Promise<number> => (auto.length ? Promise.resolve(auto.shift()!) : g.p.waitKey(() => view.idle()));
-  const raw = await key();
+  // The member's command waited for (a lost focus opens the Pause menu: Auto Pause, ui/pageHooks.ts).
+  g.awaitingCommand = auto.length === 0;
+  const raw = await key().finally(() => (g.awaitingCommand = false));
+  // Start, Select, a lost focus - and Escape by controller (with letters 1985's pass): the Pause menu, the turn kept.
+  if (view.pause && opensPause(g, raw, true)) {
+    await view.pause();
+    return false;
+  }
   // Snap attacks (Ultima V's): X strikes the target; LB and RB go round the others, no turn spent.
   if (raw === Pad.X && g.options.autoAim) {
     const t = snapTarget(g, i);

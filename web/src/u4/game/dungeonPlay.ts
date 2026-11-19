@@ -63,6 +63,7 @@ import { showVirtues } from './virtue.ts';
 import { enhanced } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
+import { opensPause } from './pause.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -79,6 +80,8 @@ export interface DungeonScreen {
   vision: VisionView;
   journal: JournalView;
   ztats: ZtatsView;
+  /** The Pause menu (pause.ts), where the screen has one. */
+  pause?(): Promise<void>;
 }
 
 /** A command's answer: true, a turn passes; false, no such command ("Bad command"); 'held', none passes (a turn, B). */
@@ -321,8 +324,13 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       t.font = U4_OWN;
       g.printChar(0x10); // the prompt
       t.font = 0;
-      const k = await g.p.waitKey(() => screen.idle());
-      done = await command(g, screen, k);
+      // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
+      g.awaitingCommand = true;
+      const k = await g.p.waitKey(() => screen.idle()).finally(() => (g.awaitingCommand = false));
+      if (screen.pause && opensPause(g, k, false)) {
+        await screen.pause();
+        done = 'held';
+      } else done = await command(g, screen, k);
       if (done === false) say(g.data.exe.dungeon.lines.badCommand);
     } else {
       say(g.data.exe.dungeon.lines.zzzzz);

@@ -1,0 +1,122 @@
+/**
+ * pause.ts
+ *
+ * Ultima IV's Pause menu (the port's; Ultima V's menu.ts pauseMenu, whose lines are its Game's): Start, Select or
+ * Escape at a prompt - or the window losing focus, with Auto Pause on - holds the game and offers what is not part of
+ * playing: Auto combat, the settings (Audio, Gameplay with the Interface, Appearance with the Look, Settings), and the
+ * saving and leaving of the game. Each settings list is the title's own (menu.ts, GameCore's); an interface, a look or
+ * a font changed in play lays the screen out again as its list closes (U4Play.relayout), as Ultima V's Gameplay does.
+ *
+ * Not Ultima V's Party order (Ultima IV's port has no New Order), Help, Cheats or Tips (Ultima V's own pages), Update
+ * (the title's), nor Load a save (play cannot take a save up where it stands: the title's Journey Onward does).
+ * Saving is where 1985's Q saves - Britannia or below ground (saves.ts canAutosave) - never in a fight or a town.
+ */
+
+import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
+import { appearanceMenu, audioMenu, choose, confirm, gameplayMenu, settingsMenu, showText, wrap, type Item } from '../../game/menu.ts';
+import { saveCodec } from '../../game/saveCodec.ts';
+import { autosave, localSave } from '../../game/storage.ts';
+import { AUTO_COMBAT } from '../../game/settings.ts';
+import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, setAutoCombat } from './autocombat.ts';
+import type { U4Game } from './game.ts';
+
+/** What the Pause menu needs of the play screen: drawn again under it, or laid out again for a new interface or look. */
+export interface PauseView {
+  redraw(): void;
+  relayout(): Promise<void>;
+}
+
+/**
+ * Whether a key at a prompt opens the Pause menu: Start, Select, a lost focus (Auto Pause: ui/pageHooks.ts sends it only
+ * while a command is waited for), and Escape - but in a fight with letters, where Escape is 1985's pass (Ultima V's
+ * input.ts rule).
+ */
+export function opensPause(g: U4Game, key: number, inFight: boolean): boolean {
+  if (key === Pad.Start || key === Pad.Select || key === LOST_FOCUS) return true;
+  return key === K.Escape && (!inFight || g.options.input === 'controller');
+}
+
+/** A line of the menu: what it does; 'leave' closes the menu after. */
+type Line = Item & { act?: () => Promise<'leave' | void> };
+
+/** Why the game cannot be saved here, or null where it can. */
+function noSave(g: U4Game): string | null {
+  if (g.battle) return 'Not in a fight.';
+  if (saveCodec().canAutosave(g)) return null;
+  return 'Not in a town: the game is saved in Britannia or below ground, as 1985 saved it.';
+}
+
+/** The settings that change how the screen is laid out or drawn: the interface, the look, the font. */
+const screenOf = (g: U4Game): string => [g.options.tileSet, g.options.tiles, g.options.font].join();
+
+/** The Pause menu: the game held while it is up; no turn, nothing of the game's moved. */
+export async function pauseMenu(g: U4Game, view: PauseView): Promise<void> {
+  /** A list of settings opened, the screen laid out again where it changed what the screen is. */
+  const settings = (open: () => Promise<number>) => async (): Promise<void> => {
+    const was = screenOf(g);
+    await open();
+    if (screenOf(g) !== was) await view.relayout();
+  };
+  g.pause(true);
+  try {
+    let at = 0;
+    for (;;) {
+      const why = noSave(g);
+      // A saving line greyed says why, the bar resting on it (Item.rest).
+      const saving: Partial<Item> = why ? { enabled: false, rest: true, note: why } : {};
+      const auto = g.options.autoCombat;
+      const lines: Line[] = [
+        { label: 'Resume' },
+        {
+          // A press goes round Off, Allies and All (plan 4b's line, on the fight's A menu too); no turn.
+          label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`,
+          note: AUTO_COMBAT_NOTES[auto],
+          act: async () => setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(auto) + 1) % AUTO_COMBAT.length]),
+        },
+        { label: 'Audio', note: 'The soundtrack, the sound effects, and how loud each is.', act: settings(() => audioMenu(g)) },
+        { label: 'Gameplay', note: 'How the game plays: interface, input, rules and more.', act: settings(() => gameplayMenu(g)) },
+        {
+          label: 'Appearance',
+          note: 'How the game looks: the look, font, dialog, scanlines, smooth motion.',
+          act: settings(() => appearanceMenu(g)),
+        },
+        { label: 'Settings', act: settings(() => settingsMenu(g)) },
+        {
+          label: 'Save game',
+          ...saving,
+          act: async () => {
+            view.redraw();
+            autosave(g);
+            return 'leave';
+          },
+        },
+        {
+          label: 'Save and quit',
+          ...saving,
+          act: async () => {
+            if (!(await confirm(g, 'Save the game and leave off playing?'))) return;
+            // Left only once it is kept: where it could not be, the player is told, and plays on.
+            if (!localSave.write(g)) {
+              await showText(
+                g,
+                'Not saved!',
+                wrap('The game could not be saved here. It goes on as it was; the saves before are as they were.'),
+              );
+              return;
+            }
+            location.reload();
+            return 'leave';
+          },
+        },
+      ];
+      at = await choose(g, 'Paused', lines, at);
+      if (at <= 0) break;
+      const done = await lines[at].act?.();
+      if (done === 'leave') return;
+      view.redraw();
+    }
+  } finally {
+    g.pause(false);
+  }
+  view.redraw();
+}
