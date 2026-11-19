@@ -24,7 +24,7 @@ import type { U4Game } from './game.ts';
 import { lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
-import { deed, easedKarma, hundred } from './virtue.ts';
+import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
@@ -110,8 +110,13 @@ const tierTurned = (g: U4Game): boolean => g.s.moves >> 4 !== g.s.lastKarmaTalk;
  */
 async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   await says(g, r.question);
-  const yes = await yesNo(g);
-  if (yes === null) return;
+  // Story asks before a boast would lose an Eighth (decision 5), the question asked again on No.
+  let yes: boolean | null;
+  for (;;) {
+    yes = await yesNo(g);
+    if (yes === null) return;
+    if (!yes || !r.humility || (await keepsEighth(g, lowers(g, 'boast')))) break;
+  }
   log(g, `You say: ${yes ? 'Yes' : 'No'}`);
   const s = g.s;
   const say = (t: string): void => log(g, t);

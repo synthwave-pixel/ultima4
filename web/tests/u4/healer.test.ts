@@ -96,7 +96,7 @@ describe('the healer (SHP_healer)', () => {
     const keep = healer(0);
     [keep.g.s.members[0].hp, keep.g.s.members[0].maxHp] = [400, 400];
     keep.g.s.karma[SACRIFICE] = 0;
-    steps(keep.g, keep.p, ['No', 'No']);
+    steps(keep.g, keep.p, ['No', 'No!']); // (marked as costing in Story and Modern: virtue.test)
     await talkTo(keep.g, keep.dir, fakeView());
     expect(said(keep.p)).toMatch(/Thou hast lost an Eighth!/);
     expect([keep.g.s.members[0].hp, keep.g.s.karma[SACRIFICE]]).toEqual([400, 94]);

@@ -9,6 +9,7 @@
  * (VirtueState), kept in the save beside PARTY.SAV and never in it, so a save carried to DOS still plays.
  */
 
+import { choose } from '../../game/menu.ts';
 import type { Rules } from '../../game/settings.ts';
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
@@ -153,6 +154,28 @@ export function deed(g: U4Game, name: DeedName, say: (text: string) => void, tim
 export function lowers(g: U4Game, name: DeedName): number[] {
   return DEEDS[name][g.options.rules].filter(([, a]) => typeof a === 'number' && a < 0).map(([v]) => v);
 }
+
+/** Whether an act lowering `virtues` would lose an Eighth: one of them is 0 (karma_dec's "Thou hast lost an Eighth!"). */
+export const eighthAtRisk = (g: U4Game, virtues: readonly number[]): boolean => virtues.some((v) => g.s.karma[v] === 0);
+
+/**
+ * Story's question before an act that would lose an Eighth (decision 5, the port's words): "Lose an Eighth?", No first
+ * (B is No too), each virtue at stake named. True to go on: always in Classic and Modern, and where nothing is at
+ * stake. Never asked of what 1985 hides (a mantra's rightness).
+ */
+export async function keepsEighth(g: U4Game, virtues: readonly number[]): Promise<boolean> {
+  if (g.options.rules !== 'story' || !eighthAtRisk(g, virtues)) return true;
+  const names = virtues.filter((v) => g.s.karma[v] === 0).map((v) => g.data.exe.names[151 + v]);
+  const note = `${names.join(', ')}: thine Eighth of Avatarhood would be lost.`;
+  const i = await choose(g, 'Lose an Eighth?', [
+    { label: 'No', note },
+    { label: 'Yes, lose it', note },
+  ]);
+  return i === 1;
+}
+
+/** Story's and Modern's mark on an act that costs karma (decision 5: as the port's Attack!, Steal chest, Skull!). */
+export const marksCost = (g: U4Game): boolean => easedKarma(g.options.rules);
 
 /** The hundred moves now (the shrines' and Hawkwind's tier, `moves / 100` as f_1ea holds it). */
 export const hundred = (s: Party): number => Math.floor(s.moves / 100) & 0xffff;

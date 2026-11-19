@@ -14,7 +14,7 @@ import type { U4Game } from './game.ts';
 import { manaCap, ON_FOOT } from './move.ts';
 import { ask, letter, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log } from './talk.ts';
-import { deed, easedKarma, hundred } from './virtue.ts';
+import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
 
 /** C_DBF5: the hit points an Avatar must have to be asked for blood, and what is given. */
 const BLOOD_AT = 400;
@@ -90,9 +90,17 @@ async function blood(g: U4Game, view: ShopView | null): Promise<void> {
   const l = g.data.exe.shops.healer.lines;
   const s = g.s;
   await say(g, l.blood);
+  // Story and Modern: the No marked as costing (decision 5); Story asks again where it would lose an Eighth.
   let yes: boolean | null;
-  do yes = await yesNo(g);
-  while (yes === null);
+  for (;;) {
+    do
+      yes = await ask(g, 'You say', [
+        { label: 'Yes', key: letter('Y') },
+        { label: marksCost(g) ? 'No!' : 'No', key: letter('N') },
+      ]).then((i) => (i < 0 ? null : i === 0));
+    while (yes === null);
+    if (yes || (await keepsEighth(g, lowers(g, 'bloodRefused')))) break;
+  }
   if (yes) {
     deed(g, 'blood', (t) => log(g, t));
     await say(g, l.greatHelp);

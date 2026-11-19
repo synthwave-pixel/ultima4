@@ -20,7 +20,7 @@ import { beginBattle, type Battle, type FoeFrom } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { DIRS, slowGround, walkable, type Dir } from './move.ts';
-import { deed, easedKarma, hundred } from './virtue.ts';
+import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
 import { raised } from './death.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
@@ -230,6 +230,38 @@ export function fleeCosts(g: U4Game, i: number): boolean {
   return !b.ambush && !notEvil(b.enemy) && m.hp === m.maxHp;
 }
 
+/**
+ * The virtues member `i` stepping off the field now would lower: valor and sacrifice for fleeing unhurt (fleeCosts),
+ * and valor for "Battle is lost!" where they are the last on the field and the foe evil (C_837A).
+ */
+function fleeRisk(g: U4Game, i: number): number[] {
+  const b = g.battle!;
+  const risk = fleeCosts(g, i) ? lowers(g, 'fleeUnhurt') : [];
+  const last = b.party.every((p, j) => j === i || p === null);
+  if (last && !notEvil(b.foe)) risk.push(...lowers(g, 'battleLost'));
+  return risk;
+}
+
+/** Whether member `i`'s step `d` takes them off the field (C_7AE3: fleeing). */
+const offField = (b: Battle, i: number, d: Dir): boolean => {
+  const at = b.party[i]!;
+  const [x, y] = [at.x + STEP[d][0], at.y + STEP[d][1]];
+  return x < 0 || y < 0 || x > 10 || y > 10;
+};
+
+/**
+ * Member `i`'s step `d`, Story's question first where it would flee and lose an Eighth (virtue.ts keepsEighth): false
+ * where the question was answered No (no turn spent).
+ */
+async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir): Promise<boolean> {
+  if (offField(g.battle!, i, d) && !(await keepsEighth(g, fleeRisk(g, i)))) {
+    view.draw();
+    return false;
+  }
+  if (stepMember(g, view, i, d) === 'foe') await attackDir(g, view, i, d);
+  return true;
+}
+
 /** C_7962: member `i` off the field - fled; valor and sacrifice down for fleeing an evil foe unhurt (fleeCosts). */
 function flee(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
@@ -301,12 +333,21 @@ async function askDir(key: () => Promise<number>): Promise<Dir | null> {
  */
 function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
-  for (const d of DIRS) if (reachFoe(g, i, d) >= 0) out.push({ label: `Attack (${NAMES[d].toLowerCase()})`, act: 'attack', d });
+  const b = g.battle!;
+  for (const d of DIRS) {
+    const foe = reachFoe(g, i, d);
+    // Modern: killing the innocent costs (decision 6), so striking one is Attack! (decision 5's marks).
+    const word = foe >= 0 && g.options.rules === 'modern' && notEvil(b.foes[foe]!.base) ? 'Attack!' : 'Attack';
+    if (foe >= 0) out.push({ label: `${word} (${NAMES[d].toLowerCase()})`, act: 'attack', d });
+  }
+  // Story and Modern: a flee that costs karma, marked (decision 5) - offered where the member stands at the edge.
+  if (marksCost(g) && fleeCosts(g, i))
+    for (const d of DIRS) if (offField(b, i, d)) out.push({ label: `Flee! (${NAMES[d].toLowerCase()})`, act: 'flee', d });
   out.push({ label: 'Ready weapon', act: 'ready' });
   // Auto combat (Ultima V's Pause line, here till Ultima IV has a Pause menu): a press goes round Off, Allies, All.
   const auto = g.options.autoCombat;
   out.push({ label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`, act: 'auto', note: AUTO_COMBAT_NOTES[auto] });
-  const solo = g.battle!.solo;
+  const solo = b.solo;
   if (solo === i) out.push({ label: 'Cancel Solo', act: 'solo' });
   else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
   out.push({ label: 'Cast', act: 'cast' });
@@ -320,6 +361,9 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
 async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boolean> {
   const m = g.s.members[i];
   view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
+  // Story and Modern: at the field's edge, a flee that would cost karma is said (decision 5's marks).
+  const b = g.battle!;
+  if (marksCost(g) && fleeCosts(g, i) && DIRS.some((d) => offField(b, i, d))) view.say('Fleeing now costs valor and sacrifice!');
   view.draw();
   markSnap(g, i);
   // Auto combat's keys first (autocombat.ts), the player's after.
@@ -349,8 +393,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   const d = KEYS[raw];
   if (d) {
     view.say(NAMES[d]);
-    if (stepMember(g, view, i, d) === 'foe') await attackDir(g, view, i, d);
-    return true;
+    return stepAsked(g, view, i, d);
   }
   const k = raw === Pad.Y ? 0x43 : upper(raw); // Y: Cast (the owner's), as C
   if (k === Pad.A || k === K.Enter) {
@@ -359,7 +402,10 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     if (at < 0) return false;
     const line = lines[at];
     if (line.act === 'attack') await attackDir(g, view, i, line.d!);
-    else if (line.act === 'ready') return ready(g, view, i);
+    else if (line.act === 'flee') {
+      view.say(NAMES[line.d!]);
+      return stepAsked(g, view, i, line.d!);
+    } else if (line.act === 'ready') return ready(g, view, i);
     else if (line.act === 'cast') return castInFight(g, view, i);
     else if (line.act === 'use') return useCommand(g, useView(view));
     else if (line.act === 'auto') {

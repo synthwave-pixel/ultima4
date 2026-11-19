@@ -12,6 +12,8 @@ import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { useCommand } from '../../src/u4/game/use.ts';
 import { DEEDS, deed, newVirtueState, type DeedName } from '../../src/u4/game/virtue.ts';
 import { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
@@ -320,7 +322,7 @@ describe('Story’s and Modern’s throttles (decision 2, decision 7)', () => {
       expect([g.s.members[0].hp, g.s.karma[SACRIFICE], g.virtue.blood]).toEqual([700, 55, 2]);
       expect(said(p).match(/give 100pts of thy blood/g)).toHaveLength(1);
       g.s.moves = 300;
-      steps(g, p, ['No', 'No']); // asked again: refused, 5 lost
+      steps(g, p, ['No', 'No!']); // asked again: refused, 5 lost
       await talkTo(g, dir, fakeView());
       expect(g.s.karma[SACRIFICE]).toBe(50);
     }
@@ -451,6 +453,159 @@ describe('Modern’s deeds (decisions 6 and 8)', () => {
     for (const rules of ['classic', 'story'] as const) {
       expect(kill(rules, RAT)).toEqual([50, 50]);
       expect(kill(rules, 0x50)).toEqual([50, 50]);
+    }
+  });
+});
+
+describe('the acts that cost, marked; Story’s question before an Eighth is lost (decision 5)', () => {
+  /** A fight on grass, the member at the west edge against an orc: a flee west costs (evil, unhurt, wandering). */
+  const atEdge = (rules: 'classic' | 'story' | 'modern'): ReturnType<typeof field> => {
+    const f = field([[8, 5]]);
+    f.g.options.rules = rules;
+    f.b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
+    return f;
+  };
+  /** The menu's lines each time a key is waited for, the keys given in turn. */
+  const menus = (f: { g: U4Game; p: FakePlatform }, keys: (number | string)[]): string[][] => {
+    const shown: string[][] = [];
+    const next = (steps(f.g, f.p, keys), f.p.next!);
+    f.p.next = () => {
+      shown.push([...(f.g.menuShown?.labels ?? [])]);
+      return next();
+    };
+    return shown;
+  };
+
+  it('marks a flee that costs in Story and Modern, and never in Classic', async () => {
+    for (const rules of ['story', 'modern'] as const) {
+      const f = atEdge(rules);
+      steps(f.g, f.p, [Pad.A, 'Flee! (west)']);
+      expect(await fight(f.g, f.view)).toBe('fled');
+      expect(f.said).toContain('Fleeing now costs valor and sacrifice!');
+      expect([f.g.s.karma[VALOR], f.g.s.karma[SACRIFICE]]).toEqual([48, 48]);
+      // Hurt, a flee costs nothing: no mark.
+      const hurt = atEdge(rules);
+      hurt.g.s.members[0].hp = 99;
+      const shown = menus(hurt, [Pad.A, K.Escape, K.Left]);
+      await fight(hurt.g, hurt.view);
+      expect(shown[1]).not.toContain('Flee! (west)');
+      expect(hurt.said).not.toContain('Fleeing now costs valor and sacrifice!');
+    }
+    const c = atEdge('classic');
+    const shown = menus(c, [Pad.A, K.Escape, K.Left]);
+    expect(await fight(c.g, c.view)).toBe('fled');
+    expect(shown[1].some((l) => l.startsWith('Flee'))).toBe(false);
+    expect(c.said).not.toContain('Fleeing now costs valor and sacrifice!');
+    expect(c.g.s.karma[VALOR]).toBe(48);
+  });
+
+  it('marks the killing of the innocent in a fight Attack! in Modern', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const f = field([[3, 5]], 1, 6, RAT);
+      f.g.options.rules = rules;
+      const shown = menus(f, [Pad.A, K.Escape, K.Space]);
+      await expect(fight(f.g, f.view)).rejects.toThrow(/ran out of keys/);
+      expect(shown[1][0]).toBe(rules === 'modern' ? 'Attack! (east)' : 'Attack (east)');
+    }
+  });
+
+  it('marks blood’s No in Story and Modern', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const { g, p, dir } = atShop(data, 6, 'healer');
+      g.options.rules = rules;
+      g.s.size = 1;
+      Object.assign(g.s.members[0], { hp: 400, maxHp: 400, status: 'G' });
+      g.s.karma.fill(50);
+      steps(g, p, ['No', rules === 'classic' ? 'No' : 'No!']);
+      await talkTo(g, dir, fakeView());
+      expect(g.s.karma[SACRIFICE]).toBe(45);
+    }
+  });
+
+  it('asks in Story before an act would lose an Eighth, by controller alone; B does nothing', async () => {
+    // The flee: No (and B) keep the member on the field, no turn spent; Yes, lose it flees.
+    const f = atEdge('story');
+    f.g.s.karma[VALOR] = 0;
+    steps(f.g, f.p, [K.Left, 'No', K.Left, K.Escape, K.Left, 'Yes, lose it']);
+    expect(await fight(f.g, f.view)).toBe('fled');
+    expect(f.said.filter((t) => t === 'Thou hast lost an Eighth!')).toHaveLength(1);
+    expect(f.g.s.karma[VALOR]).toBe(97);
+    // Blood refused: asked again on No; Yes gives it.
+    const h = atShop(data, 6, 'healer');
+    h.g.options.rules = 'story';
+    h.g.s.size = 1;
+    Object.assign(h.g.s.members[0], { hp: 400, maxHp: 400, status: 'G' });
+    h.g.s.karma[SACRIFICE] = 0;
+    steps(h.g, h.p, ['No', 'No!', 'No', 'Yes']);
+    await talkTo(h.g, h.dir, fakeView());
+    expect([h.g.s.karma[SACRIFICE], h.g.s.members[0].hp]).toEqual([0, 300]);
+    // A boast: asked again on No.
+    const j = beside(14);
+    j.g.options.rules = 'story';
+    j.g.words.learn(j.g, 'nature');
+    j.g.s.karma[HUMILITY] = 0;
+    steps(j.g, j.p, ['nature', 'Yes', 'No', 'No', K.Escape]);
+    await talkTo(j.g, 'E');
+    expect(j.g.s.karma[HUMILITY]).toBe(0);
+    expect(j.p.log).toMatch(/You say: No/);
+    // Paying short: dialled again on No.
+    const r = atShop(data, 5, 'reagents');
+    r.g.options.rules = 'story';
+    r.g.s.gold = 100;
+    r.g.s.karma[HONESTY] = 0;
+    steps(r.g, r.p, ['Yes', 'Sulfur Ash 2gp', K.Up, K.Up, Pad.A, K.Down, Pad.A, 'No', Pad.A, 'No']);
+    await talkTo(r.g, r.dir, fakeView());
+    expect([r.g.s.karma[HONESTY], r.g.s.gold]).toEqual([0, 94]);
+    // The skull held aloft: B at the question uses nothing.
+    const u = beside(14);
+    u.g.options.rules = 'story';
+    u.g.s.items |= 1; // the skull
+    u.g.s.karma[SPIRITUALITY] = 0;
+    steps(u.g, u.p, ['Skull!', K.Escape]);
+    expect(await useCommand(u.g, { say: () => {}, panel: () => {}, draw: () => {} })).toBe(false);
+    expect(u.g.s.karma[SPIRITUALITY]).toBe(0);
+    expect(u.g.monsters.baseTile.some((t) => t !== 0)).toBe(true);
+  });
+
+  it('asks before an attack or a town’s chest in play, the turn kept on No', async () => {
+    const a = beside(14);
+    a.g.options.rules = 'story';
+    a.g.s.karma[COMPASSION] = 0;
+    a.g.s.moves = 100;
+    steps(a.g, a.p, [Pad.A, 'Attack! (east)', 'No']);
+    await expect(new U4Play(a.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(a.p.log).not.toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect([a.g.s.karma[COMPASSION], a.g.s.moves]).toEqual([0, 100]);
+    steps(a.g, a.p, [Pad.A, 'Attack! (east)', 'Yes, lose it']);
+    await expect(new U4Play(a.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(a.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect(a.g.s.karma[COMPASSION]).toBe(94);
+    // A town's own chest (Moonglow's).
+    const p = new FakePlatform();
+    const g = new U4Game(data, p);
+    g.options.input = 'controller';
+    g.options.rules = 'story';
+    g.s.size = 1;
+    g.s.karma.fill(50);
+    g.s.karma[HONOR] = 0;
+    [g.s.x, g.s.y] = data.exe.places[4];
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+    const at = g.town!.map.indexOf(0x3c);
+    [g.s.x, g.s.y] = [at % 32, at >> 5];
+    g.s.moves = 100;
+    steps(g, p, [Pad.A, 'Steal chest', 'No']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect([g.town!.map[at], g.s.karma[HONOR], g.s.moves]).toEqual([0x3c, 0, 100]);
+  });
+
+  it('never asks in Classic or Modern', async () => {
+    for (const rules of ['classic', 'modern'] as const) {
+      const f = atEdge(rules);
+      f.g.s.karma[VALOR] = 0;
+      f.p.keys.push(K.Left);
+      expect(await fight(f.g, f.view)).toBe('fled');
+      expect(f.g.s.karma[VALOR]).toBe(97);
     }
   });
 });

@@ -22,7 +22,7 @@ import type { Usable } from '../data/itemText.ts';
 import { setAura } from './aura.ts';
 import type { U4Game } from './game.ts';
 import { ITEM } from './search.ts';
-import { deed } from './virtue.ts';
+import { deed, keepsEighth, lowers } from './virtue.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
 export interface UseView {
@@ -89,6 +89,11 @@ export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
   const i = await choose(g, l.which.replace(/:$/, ''), lines, 0);
   view.draw();
   if (i < 0) return false;
+  // Story asks before the skull held aloft would lose an Eighth (decision 5): No uses nothing, no turn.
+  if (things[i].what === 'skull' && !atAbyss(g) && !(await keepsEighth(g, lowers(g, 'skullAloft')))) {
+    view.draw();
+    return false;
+  }
   view.say(`${l.which} ${things[i].word}`);
   use(g, view, things[i].what);
   view.panel();

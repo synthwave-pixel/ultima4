@@ -50,6 +50,7 @@ import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windo
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
+import { keepsEighth, lowers } from './virtue.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
 import { castCommand } from './magic.ts';
@@ -484,7 +485,7 @@ export class U4Play implements MoveWorld {
       if (magic === 'cast') return this.cast();
       if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
       if (talk) await talkTo(g, talk, this.shopView);
-      else if (attack) await this.attack(attack);
+      else if (attack) return this.attack(attack);
       else if (chest) return this.getChest();
       else items[i].act();
       return true;
@@ -507,8 +508,7 @@ export class U4Play implements MoveWorld {
     }
     if (k === 0x41) {
       const d = await this.askDir('Attack: ');
-      if (d) await this.attack(d);
-      return d !== null;
+      return d ? this.attack(d) : false;
     }
     if (k === 0x45) {
       this.enter();
@@ -573,14 +573,22 @@ export class U4Play implements MoveWorld {
     return true;
   }
 
-  /** CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to. False if none is picked. */
-  private async getChest(): Promise<boolean> {
+  /**
+   * CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to. False if none is picked;
+   * 'held' where Story's question was answered No.
+   */
+  private async getChest(): Promise<boolean | 'held'> {
     const g = this.g;
     const s = this.p;
     const say = (t: string): void => this.say(t);
     if (s.flying) {
       say('Drift Only!');
       return true;
+    }
+    // A town's own chest: Story's question first where it would lose an Eighth (virtue.ts keepsEighth).
+    if (chestUnder(g) === 'map' && !(await keepsEighth(g, lowers(g, 'townChest')))) {
+      this.refresh();
+      return 'held';
     }
     say('Get Chest!');
     const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
@@ -600,10 +608,20 @@ export class U4Play implements MoveWorld {
     return true;
   }
 
-  /** CMD_Attack `d`, and the fight with whoever is there. */
-  private async attack(d: Dir): Promise<void> {
-    const slot = attackAt(this.g, d, (t) => this.say(t));
+  /**
+   * CMD_Attack `d`, and the fight with whoever is there - Story's question first where attacking the innocent would
+   * lose an Eighth (virtue.ts keepsEighth): 'held' on No, no turn.
+   */
+  private async attack(d: Dir): Promise<true | 'held'> {
+    const g = this.g;
+    const at = this.p.flying ? -1 : attackable(g, d);
+    if (at >= 0 && costsKarma(g, at) && !(await keepsEighth(g, lowers(g, 'attackInnocent')))) {
+      this.refresh();
+      return 'held';
+    }
+    const slot = attackAt(g, d, (t) => this.say(t));
     if (slot !== null) await this.fightWith(slot);
+    return true;
   }
 
   /** C_7DFE: a fight with the one in `slot` (taken off the map), then the map again. */

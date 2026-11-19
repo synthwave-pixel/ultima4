@@ -12,7 +12,7 @@ import { key } from '../../game/words.ts';
 import type { U4Game } from './game.ts';
 import { ask, dial, dialStart, letter, MOST, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log, readLine } from './talk.ts';
-import { deed, easedKarma } from './virtue.ts';
+import { deed, easedKarma, keepsEighth, lowers } from './virtue.ts';
 
 /** Food is kept in hundredths of a ration, 9999 rations at most (Party._food). */
 const RATION = 100;
@@ -215,9 +215,13 @@ export const reagents: Shop = async (g, view) => {
         else {
           // The price offered first; nothing paid is asked again (the Apple II's: the PC took nothing for nothing).
           const start = g.options.input === 'letters' ? 0 : Math.min(total, s.gold);
+          // Story asks before a short payment would lose an Eighth (decision 5), the price dialled again on No.
           let paid: number | null;
-          do paid = await dial(g, 0, s.gold, start, 'You pay');
-          while (paid === 0);
+          for (;;) {
+            do paid = await dial(g, 0, s.gold, start, 'You pay');
+            while (paid === 0);
+            if (paid === null || paid >= total || (await keepsEighth(g, lowers(g, 'reagentsShort')))) break;
+          }
           if (paid !== null) {
             const said = (text: string): void => log(g, text);
             if (paid < total) deed(g, 'reagentsShort', said);
