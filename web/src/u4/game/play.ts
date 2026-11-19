@@ -50,7 +50,7 @@ import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windo
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
-import { keepsEighth, lowers } from './virtue.ts';
+import { keepsEighth, lowers, showVirtues } from './virtue.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
 import { castCommand } from './magic.ts';
@@ -454,6 +454,8 @@ export class U4Play implements MoveWorld {
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     if (!hint) out.push(searchLine);
+    // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
+    out.push({ label: 'Virtues', act: () => {}, run: async () => (await showVirtues(this.g, this.visionView), 'held') });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }

@@ -14,7 +14,7 @@ import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { useCommand } from '../../src/u4/game/use.ts';
-import { DEEDS, deed, newVirtueState, type DeedName } from '../../src/u4/game/virtue.ts';
+import { bandWord, DEEDS, deed, newVirtueState, type DeedName } from '../../src/u4/game/virtue.ts';
 import { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
@@ -607,5 +607,41 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
       expect(await fight(f.g, f.view)).toBe('fled');
       expect(f.g.s.karma[VALOR]).toBe(97);
     }
+  });
+});
+
+describe('the virtues shown (decision 4)', () => {
+  it('names each virtue’s band as Hawkwind reads it: four words and Ready at 99, the ankh for an Eighth', () => {
+    expect([0, 1, 19, 20, 39, 40, 59, 60, 98, 99].map(bandWord)).toEqual([
+      null,
+      'Astray',
+      'Astray',
+      'Wavering',
+      'Wavering',
+      'Seeking',
+      'Seeking',
+      'Steadfast',
+      'Steadfast',
+      'Ready',
+    ]);
+  });
+
+  it('shows the eight from A’s menu by controller alone, no turn, no numbers', async () => {
+    const { g, p } = beside(14);
+    g.s.karma = [0, 10, 25, 45, 70, 99, 50, 98];
+    g.s.moves = 100;
+    g.s.gems = 1; // (the bar steps over a grey line: none on the way)
+    steps(g, p, [Pad.A, 'Virtues', Pad.B]);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.s.moves).toBe(100);
+    const rows = p.rows.map((r) => r.slice(1, 23).join(''));
+    const names = data.exe.names.slice(151, 159);
+    const words = ['\0', 'Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready', 'Seeking', 'Steadfast'];
+    names.forEach((name, v) => {
+      const row = rows.find((r) => r.trimStart().startsWith(name))!;
+      expect(row).toBeDefined();
+      expect(row.trimEnd().endsWith(words[v])).toBe(true);
+      expect(row).not.toMatch(/\d/);
+    });
   });
 });
