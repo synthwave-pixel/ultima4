@@ -4,7 +4,7 @@
  * Britannia's sixteen castles, towns and villages (U4_LOC.H: 1-4 castles, 1 Lord British's; 5-12 towns; 13-16 the
  * villages): entering one from its square (CMD_Enter, U4_EXPLO.C), its map and people (the .ULT: a 32x32 map and its
  * table of 32) and its conversations (the .TLK) taken up while Britannia's creatures wait (OUTMONST, C_3E30), and
- * leaving it by any edge (C_2747). The dungeons, the shrines and the Abyss are not open yet (their plans).
+ * leaving it by any edge (C_2747). The dungeons are entered here and played in dungeon.ts; the Abyss is plan 9's.
  */
 
 import type { AvatarTables } from '../data/avatarExe.ts';
@@ -13,6 +13,7 @@ import { readTalk, type TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import type { Dir } from './move.ts';
 import { entered } from './journal.ts';
+import { ABYSS, enterDungeon, intoHythloth } from './dungeon.ts';
 
 /** The places' files, by location 1-16 (C_3E30's D_0824, EXPLO's D_1738): NAME.ULT and NAME.TLK. */
 export const PLACE_FILES: readonly string[] = [
@@ -76,9 +77,16 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
   const tile = worldTile(g.world, s.x, s.y);
   const kind =
     tile === 0x0a ? 'towne' : tile === 0x0c ? 'village' : tile === 0x1d ? 'ruin' : tile === 0x0b || tile === 0x0e ? 'castle' : null;
+  // A dungeon (TIL_09): CMD_Enter's "dungeon!", its name, and C_3F03 (dungeon.ts). The Abyss is plan 9's.
+  if (tile === 0x09 && loc > 16 && loc < ABYSS) {
+    s.location = loc;
+    [s.outX, s.outY] = [s.x, s.y];
+    say(`Enter ${g.data.exe.dungeon.lines.enterDungeon}\n\n${name}\n`);
+    return enterDungeon(g, say);
+  }
   if (kind === null || loc > 16) {
-    // The dungeons and the Abyss have their plans: said as CMD_Enter says them, and not gone into. (A shrine is U4Play's
-    // to enter, shrine.ts, before this is called: here it is only said.)
+    // The Abyss has its plan: said as CMD_Enter says it, and not gone into. (A shrine is U4Play's to enter, shrine.ts,
+    // before this is called: here it is only said.)
     if (tile === 0x09) say(`Enter dungeon!\n\n${name}\n\nNot open yet.`);
     else if (tile === 0x1e) say(`Enter the Shrine of\n${name}\n\nNot open yet.`);
     else if (tile === 0x46 || tile === 0x4c) say('Enter\n\nNot open yet.');
@@ -105,16 +113,17 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
   return true;
 }
 
-/** C_2747: out of the place to its square in Britannia, Britannia's creatures as they were. */
+/** C_2747: out of the place or dungeon to its square in Britannia, Britannia's creatures as they were. */
 export function leave(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
   say('Leaving...');
   g.monsters = g.outMonsters;
   [s.x, s.y] = [s.outX, s.outY];
   s.location = 0;
-  s.flying = 0;
+  s.flying = 0; // the balloon landed, or the dungeon's light out (Party.f_1dc)
   g.town = null;
-  // Out of Hythloth by Lord British's castle's way down: a balloon waits by its mouth (the dungeons' plan comes by it).
+  g.dungeon = null;
+  // Out of Hythloth by Lord British's castle's way down: a balloon waits by its mouth.
   if (s.x === 0xef && s.y === 0xf0) {
     g.monsters.tile[31] = g.monsters.baseTile[31] = 0x18;
     [g.monsters.x[31], g.monsters.y[31]] = [0xe9, 0xf2];
@@ -245,7 +254,7 @@ export function descend(g: U4Game, say: (text: string) => void): void {
     return;
   }
   if (s.y === 2) {
-    say('Descend into the depths!\n\nNot open yet.');
+    intoHythloth(g, say);
     return;
   }
   floor(g, 1);

@@ -19,6 +19,7 @@ describe("the dungeons' words (AVATAR.EXE, unpacked)", () => {
     expect([l.advance, l.retreat, l.turnLeft, l.turnRight]).toEqual(['Advance', 'Retreat', 'Turn Left', 'Turn Right']);
     expect([l.klimb, l.up, l.toLevel, l.descend, l.downToLevel]).toEqual(['Klimb', 'up!', 'To level', 'Descend', 'down to level']);
     expect([l.dark, l.starving, l.badCommand]).toEqual(["It's Dark!", 'Starving!!!', 'Bad command']);
+    expect([l.blocked, l.pass, l.zzzzz]).toEqual(['Blocked!', 'Pass', 'Zzzzz']);
     expect([l.winds, l.rocks, l.pit]).toEqual(['Winds!', 'Falling Rocks!', 'Pit!']);
     expect([l.search, l.nothing, l.orb, l.touches, l.disabled]).toEqual([
       'Search...',

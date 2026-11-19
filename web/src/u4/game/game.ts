@@ -15,6 +15,7 @@ import type { U4Data } from './data.ts';
 import type { Battle } from './battle.ts';
 import { noAura, type Aura } from './aura.ts';
 import type { TownState } from './town.ts';
+import type { DungeonState } from './dungeon.ts';
 import { Vocabulary } from '../../game/words.ts';
 import { newVirtueState, type VirtueState } from './virtue.ts';
 import { newJournalState, type JournalState } from './journal.ts';
@@ -33,6 +34,8 @@ export class U4Game extends GameCore {
   battle: Battle | null = null;
   /** The castle, town or village the party is in (town.ts), or null in Britannia. */
   town: TownState | null = null;
+  /** The dungeon the party is in, its levels as they now stand (dungeon.ts; DNGMAP.SAV), or null. */
+  dungeon: DungeonState | null = null;
   /** The words the party has learnt (game/words.ts), from Ultima IV's lexicon (u4Lexicon.ts, set before the game is made). */
   words = new Vocabulary();
   /** The townsman talked to now (the people's table's slot, talk.ts), or -1. */

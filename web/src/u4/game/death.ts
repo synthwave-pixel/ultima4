@@ -25,6 +25,7 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   const line = (text: string): void => say(text.replace(/\n$/, ''));
   for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['D', 0];
   g.battle = null;
+  g.dungeon = null; // out of any dungeon (C_0EB1 closes its file)
   g.aura = noAura(); // spell_sta = 7
   t.deathSays.slice(0, 6).forEach(line);
   say(s.members[0].name);

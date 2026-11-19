@@ -121,13 +121,13 @@ describe('Lord British’s castle’s floors (CMD_Klimb, CMD_Descend)', () => {
     expect(said.at(-1)).toBe('Klimb What?');
   });
 
-  it('says the way into the depths is not open yet', () => {
+  it('goes down the ladder on the second row into the depths: Hythloth (dungeon.ts intoHythloth)', () => {
     const { g, said, say } = onLadder(0x1c);
     g.s.y = 2;
     set(g, 3, 2, 0x1c);
     descend(g, say);
-    expect(g.s.location).toBe(1);
-    expect(said.at(-1)).toMatch(/into the depths!\n\nNot open yet\./);
+    expect([g.s.location, g.s.x, g.s.y]).toEqual([0x17, 5, 5]);
+    expect(said.at(-1)).toBe('Descend into the depths!');
   });
 
   it('takes the balloon up and down in Britannia', () => {

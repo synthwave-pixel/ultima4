@@ -56,7 +56,10 @@ export type DungeonLine =
   | 'alreadyUsed'
   | 'keyThird'
   | 'enterDungeon'
-  | 'intoDepths';
+  | 'intoDepths'
+  | 'blocked'
+  | 'pass'
+  | 'zzzzz';
 
 /** Each line's D_ address. */
 const LINES: Record<DungeonLine, number> = {
@@ -106,6 +109,9 @@ const LINES: Record<DungeonLine, number> = {
   keyThird: 0x00bc,
   enterDungeon: 0x176c,
   intoDepths: 0x1898,
+  blocked: 0x0929,
+  pass: 0x04ca,
+  zzzzz: 0x2633,
 };
 /** C_353D's names, by Party._dir (W 0, N 1, E 2, S 3), and t_callback's "DIR:". */
 const DIR_NAMES = [0x1647, 0x1632, 0x1640, 0x1639];

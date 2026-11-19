@@ -61,8 +61,8 @@ describe('entering and leaving (C_3F4A, C_3E30, C_2747)', () => {
     expect(said.join('\n')).toContain('Enter castle!');
   });
 
-  it('says the dungeons and shrines are not open yet, and stays in Britannia', () => {
-    for (const loc of [0x11, 0x19]) {
+  it('says the Abyss and a shrine are not open yet here, and stays in Britannia (shrines are U4Play’s, dungeon.test the dungeons)', () => {
+    for (const loc of [0x18, 0x19]) {
       const { g, said } = at(loc);
       expect(enter(g, (t) => said.push(t))).toBe(false);
       expect(g.s.location).toBe(0);
