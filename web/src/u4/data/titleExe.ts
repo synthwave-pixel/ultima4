@@ -3,7 +3,8 @@
  *
  * What TITLE.EXE holds of the title and a new game, read from the player's copy (SRC-TITLE/DATA.C, TITLE_0.C,
  * TITLE_1.C): Lord British's signature, the two creatures' frames and the order they play in, the gypsy's gifts of
- * strength, dexterity and intelligence by virtue, and where each virtue's new Avatar begins. The data segment begins
+ * strength, dexterity and intelligence by virtue, where each virtue's new Avatar begins, and the title's view of
+ * Britannia (the mirror's scene, u4/game/mirror.ts). The data segment begins
  * 0x4000 into the file: a table at DS:D_xxxx is at 0x4000 + 0xxxxx (D_346E, the signature, at 0x746E).
  *
  * Only one TITLE.EXE is known, the 1.01's (GOG's and, as Steam ships it, the same file): 44672 bytes.
@@ -31,6 +32,8 @@ export interface TitleTables {
   /** Where a new Avatar of each virtue begins (D_30DC, D_30E4). */
   startX: number[];
   startY: number[];
+  /** The title's view of Britannia (D_3683): 19 by 5 squares, a row at a time, as C_05A4 draws it at y 104. */
+  view: number[];
 }
 
 /** TITLE.EXE's tables; throws where the file is not the one known. */
@@ -54,5 +57,6 @@ export function readTitleExe(exe: Uint8Array): TitleTables {
     intGift: bytes(0x30c2, 8),
     startX: bytes(0x30dc, 8),
     startY: bytes(0x30e4, 8),
+    view: bytes(0x3683, 19 * 5),
   };
 }

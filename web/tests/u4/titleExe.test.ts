@@ -45,6 +45,13 @@ describe('TITLE.EXE', () => {
     }
   });
 
+  it('reads the title’s view of Britannia (D_3683): 19 by 5, Lord British’s castle in its top row, grass below it', () => {
+    expect(t.view).toHaveLength(19 * 5);
+    expect(t.view.slice(15, 18)).toEqual([0x0d, 0x0e, 0x0f]);
+    expect(t.view[19 + 16]).toBe(0x04);
+    expect(t.view[2 * 19 + 14]).toBe(0x0a); // a towne
+  });
+
   it('reads Steam’s copy the same', () => {
     expect(readTitleExe(steamFiles().get('TITLE.EXE'))).toEqual(t);
   });

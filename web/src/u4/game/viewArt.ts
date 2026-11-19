@@ -119,6 +119,23 @@ export function artTile(g: U4Game, t: number): number {
   return r ? r.tileOf[t] : t;
 }
 
+/**
+ * The squares round a square in the art's numbers, for the art's painters (Place.around): `at(dx, dy)` Ultima IV's tile
+ * that far from it. Ultima V's maps hold no figure, and its painters read a map's tile (below 0x100): a square the art
+ * draws as a figure or in a cell of its own (a chest, a stand-in) is given as the ground near it (`otherwise` where
+ * none round it is one).
+ */
+export function aroundOf(r: U4Remastered, at: (dx: number, dy: number) => number, otherwise: number): Uint8Array {
+  const around = new Uint8Array(25);
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -2; dx <= 2; dx++) {
+      const t = at(dx, dy);
+      const a = r.tileOf[t];
+      around[(dy + 2) * 5 + dx + 2] = a <= 0xff ? a : r.tileOf[groundNear(t, (ex, ey) => at(dx + ex, dy + ey), otherwise)];
+    }
+  return around;
+}
+
 /** Whether view square (x, y) lies under something over the view (g.covers): not drawn (Ultima V's world.ts covered). */
 function covered(g: U4Game, x: number, y: number): boolean {
   if (g.covers.size === 0) return false;
@@ -160,21 +177,11 @@ class Squares {
     return groundNear(t, (dx, dy) => this.mapAt(x + dx, y + dy), this.otherwise);
   }
 
-  /**
-   * Where view square (x, y) is, with the squares round it, for the art's painters; none without a map. Ultima V's
-   * maps hold no figure, and its painters read a map's tile (below 0x100): a square of Ultima IV's map that the art
-   * draws as a figure or in a cell of its own (a chest, a stand-in) is given as the ground it stands on.
-   */
+  /** Where view square (x, y) is, with the squares round it (aroundOf), for the art's painters; none without a map. */
   place(x: number, y: number): Place | undefined {
     const { terrain, origin, wrap, map } = this.v;
     if (!terrain) return undefined;
-    const around = new Uint8Array(25);
-    for (let dy = -2; dy <= 2; dy++)
-      for (let dx = -2; dx <= 2; dx++) {
-        const t = terrain(x + dx, y + dy);
-        const a = this.art(t);
-        around[(dy + 2) * 5 + dx + 2] = a <= 0xff ? a : this.art(this.near(t, x + dx, y + dy));
-      }
+    const around = aroundOf(this.r, (dx, dy) => terrain(x + dx, y + dy), this.otherwise);
     const at = (o: number, n: number): number => (wrap ? (o + n) & (wrap - 1) : o + n);
     return { map, x: origin ? at(origin.x, x) : x, y: origin ? at(origin.y, y) : y, around };
   }
