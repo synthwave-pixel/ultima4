@@ -69,6 +69,7 @@ import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
+import { drawEnhancedFrame, enhanced } from './enhanced.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -252,10 +253,11 @@ export class U4Play implements MoveWorld {
     t.select(was);
   }
 
-  /** The screen laid out: the frame and the text windows. */
+  /** The screen laid out: the frame and the text windows - 1985's (START.EGA), or the Enhanced screen's (enhanced.ts). */
   private layout(): void {
     const g = this.g;
     const t = g.text;
+    if (enhanced(g)) return drawEnhancedFrame(g);
     g.draw.chrome?.(false);
     g.p.fx.page(0);
     g.p.fx.image(this.frame, 0, 0, 0);
