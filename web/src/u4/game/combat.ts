@@ -44,8 +44,8 @@ export interface CombatView {
   idle(): void;
   /** The party panel again; with `weigh`, each member's mark in place of the hit points (XP on Ztats: ztats.ts). */
   panel(weigh?: (member: number) => Mark | null): void;
-  /** The Pause menu (pause.ts), where the screen has one. */
-  pause?(): Promise<void>;
+  /** The Pause menu (pause.ts), where the screen has one (its Party order grey in a fight). */
+  pause?(): Promise<unknown>;
 }
 
 export type Ending = 'won' | 'fled' | 'lost';

@@ -81,8 +81,8 @@ export interface DungeonScreen {
   vision: VisionView;
   journal: JournalView;
   ztats: ZtatsView;
-  /** The Pause menu (pause.ts), where the screen has one. */
-  pause?(): Promise<void>;
+  /** The Pause menu (pause.ts), where the screen has one: 'partyOrder' where Party order was chosen there. */
+  pause?(): Promise<'partyOrder' | void>;
 }
 
 /** A command's answer: true, a turn passes; false, no such command ("Bad command"); 'held', none passes (a turn, B). */
@@ -153,10 +153,9 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
   out.push({ label: 'Peer at a gem', enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
   out.push({ label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) });
-  // Ready, Wear and New Order (U4_DNG.C's R, W and N: arms.ts), as above ground.
+  // Ready and Wear (U4_DNG.C's R and W: arms.ts), as above ground; New Order the Pause menu's Party order, and N.
   out.push({ label: 'Ready weapon', run: () => readyCommand(g, screen.use, 'weapon') });
   out.push({ label: 'Wear armour', run: () => readyCommand(g, screen.use, 'armour') });
-  if (s.size >= 3) out.push({ label: 'New order', run: () => newOrder(g, screen.use) });
   if (!hint) out.push(searchLine);
   // The Enhanced screen's Change View (Ultima V's offers.ts switchDungeonView): the line view large and the small map
   // beside it, or the whole level's map large and the view small beside it - kept, no turn.
@@ -335,10 +334,8 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
       g.awaitingCommand = true;
       const k = await g.p.waitKey(() => screen.idle()).finally(() => (g.awaitingCommand = false));
-      if (screen.pause && opensPause(g, k, false)) {
-        await screen.pause();
-        done = 'held';
-      } else done = await command(g, screen, k);
+      if (screen.pause && opensPause(g, k, false)) done = (await screen.pause()) === 'partyOrder' ? await newOrder(g, screen.use) : 'held';
+      else done = await command(g, screen, k);
       if (done === false) say(g.data.exe.dungeon.lines.badCommand);
     } else {
       say(g.data.exe.dungeon.lines.zzzzz);

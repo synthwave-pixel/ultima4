@@ -686,11 +686,10 @@ export class U4Play implements MoveWorld {
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     if (!hint) out.push(searchLine);
-    // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock; New Order where there are two
-    // companions to exchange (the Avatar must lead).
+    // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock. (New Order is the Pause menu's
+    // Party order, and N.)
     out.push({ label: 'Ready weapon', act: () => {}, run: () => readyCommand(this.g, this.useView, 'weapon') });
     out.push({ label: 'Wear armour', act: () => {}, run: () => readyCommand(this.g, this.useView, 'armour') });
-    if (s.size >= 3) out.push({ label: 'New order', act: () => {}, run: () => newOrder(this.g, this.useView) });
     // Ztats (CMD_Ztats, ztats.ts): the party's pages - no turn, the clock still (the owner's).
     out.push({ label: plainName(this.g, 'Ztats'), act: () => {}, run: () => this.ztats() });
     // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
@@ -710,7 +709,8 @@ export class U4Play implements MoveWorld {
     const g = this.g;
     // Start, Select, Escape, a lost focus: the Pause menu (pause.ts) - no turn, the clock held, the prompt standing.
     if (opensPause(g, raw, false)) {
-      await this.pause();
+      // Party order chosen there: New Order asked as the command it is (the turn spent once done).
+      if ((await this.pause()) === 'partyOrder') return newOrder(g, this.useView);
       this.clockStill = true;
       this.prompted = true;
       return 'held';
@@ -945,8 +945,8 @@ export class U4Play implements MoveWorld {
   }
 
   /** The Pause menu (pause.ts) over the screen as it stands, the screen drawn again after. */
-  private async pause(): Promise<void> {
-    await pauseMenu(this.g, {
+  private async pause(): Promise<'partyOrder' | void> {
+    return pauseMenu(this.g, {
       redraw: () => {
         this.refresh();
         this.panel();

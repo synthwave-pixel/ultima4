@@ -117,7 +117,7 @@ describe('New Order out of a fight, by pad', () => {
     g.s.members[2].cls = 4;
     g.s.members[3].cls = 6;
     const moves = g.s.moves;
-    const seen = script(g, p, [Pad.A, 'New order', 'M2', 'M3']);
+    const seen = script(g, p, [Pad.Start, 'Party order', 'M2', 'M3']);
     await ranOut(new U4Play(g).run());
     expect(seen.find((m) => m.title === 'Exchange')?.labels).toEqual(['M1', 'M2', 'M3']);
     expect(seen.find((m) => m.title === 'With')?.labels).toEqual(['M1', 'M3']);
@@ -131,8 +131,8 @@ describe('New Order out of a fight, by pad', () => {
     expect(says(p, ['New Order!', 'Exchange #3', 'with #4'])).toBe(true);
   });
 
-  it('is not on A’s menu with fewer than two companions, and N says the Avatar must lead', async () => {
-    const { g, p } = party(2);
+  it('is never on A’s menu (the Pause menu’s Party order), and N says the Avatar must lead with fewer than two companions', async () => {
+    const { g, p } = party(4);
     const seen = script(g, p, [Pad.A, Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(seen[0].labels).not.toContain('New order');

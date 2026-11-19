@@ -7,8 +7,10 @@
  * saving and leaving of the game. Each settings list is the title's own (menu.ts, GameCore's); an interface, a look or
  * a font changed in play lays the screen out again as its list closes (U4Play.relayout), as Ultima V's Gameplay does.
  *
- * Not Ultima V's Party order (Ultima IV's port has no New Order), Help, Cheats or Tips (Ultima V's own pages), Update
- * (the title's), nor Load a save (play cannot take a save up where it stands: the title's Journey Onward does).
+ * Party order is 1985's New Order (arms.ts newOrder), set seldom, so here as Ultima V has it rather than on A's menu (N
+ * still asks it with letters): chosen, the menu closes and the command asks which two, spending the turn. Not Ultima
+ * V's Help, Cheats or Tips (its own pages), Update (the title's), nor Load a save (play cannot take a save up where it
+ * stands: the title's Journey Onward does).
  * Saving is where 1985's Q saves - Britannia or below ground (saves.ts canAutosave) - never in a fight or a town.
  */
 
@@ -36,8 +38,14 @@ export function opensPause(g: U4Game, key: number, inFight: boolean): boolean {
   return key === K.Escape && (!inFight || g.options.input === 'controller');
 }
 
-/** A line of the menu: what it does; 'leave' closes the menu after. */
-type Line = Item & { act?: () => Promise<'leave' | void> };
+/** A line of the menu: what it does; 'leave' closes the menu after, 'partyOrder' closes it for New Order. */
+type Line = Item & { act?: () => Promise<'leave' | 'partyOrder' | void> };
+
+/** Why Party order cannot be had here (Ultima V's reasons), or null where it can. */
+function noPartyOrder(g: U4Game): string | null {
+  if (g.battle) return 'Not in a fight.';
+  return g.s.size >= 3 ? null : 'Needs two companions to swap: the Avatar always leads.';
+}
 
 /** Why the game cannot be saved here, or null where it can. */
 function noSave(g: U4Game): string | null {
@@ -49,8 +57,11 @@ function noSave(g: U4Game): string | null {
 /** The settings that change how the screen is laid out or drawn: the interface, the look, the font. */
 const screenOf = (g: U4Game): string => [g.options.tileSet, g.options.tiles, g.options.font].join();
 
-/** The Pause menu: the game held while it is up; no turn, nothing of the game's moved. */
-export async function pauseMenu(g: U4Game, view: PauseView): Promise<void> {
+/**
+ * The Pause menu: the game held while it is up; no turn, nothing of the game's moved. 'partyOrder' where Party order
+ * was chosen: the prompt's to ask (newOrder), as a command.
+ */
+export async function pauseMenu(g: U4Game, view: PauseView): Promise<'partyOrder' | void> {
   /** A list of settings opened, the screen laid out again where it changed what the screen is. */
   const settings = (open: () => Promise<number>) => async (): Promise<void> => {
     const was = screenOf(g);
@@ -72,6 +83,12 @@ export async function pauseMenu(g: U4Game, view: PauseView): Promise<void> {
           label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`,
           note: AUTO_COMBAT_NOTES[auto],
           act: async () => setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(auto) + 1) % AUTO_COMBAT.length]),
+        },
+        {
+          // Party order (Ultima V's line), greyed where it cannot be had, saying why, the bar resting on it.
+          label: 'Party order',
+          ...(noPartyOrder(g) ? { enabled: false, rest: true, note: noPartyOrder(g)! } : {}),
+          act: async () => 'partyOrder' as const,
         },
         { label: 'Audio', note: 'The soundtrack, the sound effects, and how loud each is.', act: settings(() => audioMenu(g)) },
         { label: 'Gameplay', note: 'How the game plays: interface, input, rules and more.', act: settings(() => gameplayMenu(g)) },
@@ -113,6 +130,10 @@ export async function pauseMenu(g: U4Game, view: PauseView): Promise<void> {
       if (at <= 0) break;
       const done = await lines[at].act?.();
       if (done === 'leave') return;
+      if (done === 'partyOrder') {
+        view.redraw();
+        return done;
+      }
       view.redraw();
     }
   } finally {
