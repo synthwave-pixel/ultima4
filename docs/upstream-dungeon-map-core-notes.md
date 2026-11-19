@@ -41,3 +41,10 @@ the Standard look's small and whole-level maps, the felt cells in the dark. `dun
   the dark), the whole-level map with the small view beside it, a compass step south. EGA look: the corner map and the
   whole-view map, the level's creature a red mark. No console errors. (Keys reached the game only once the canvas had
   focus - the same on main.)
+
+## Follow-ups for the PR (from ultima4's review of plan 7b)
+
+- `dungeonMap.ts`'s `const LOG = 2` (the text window the Standard look's small map covers) duplicates Ultima V's
+  `frame.ts Win.messages`: it should come from the source (a `log` window number beside `view`), or carry a comment that
+  it must match `Win.messages`. Not changed in #34 as opened.
+

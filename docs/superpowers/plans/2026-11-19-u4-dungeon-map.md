@@ -253,3 +253,8 @@ the executor's report.
 - Not done: the Standard look's map for Ultima IV (its tiles come with the art's plans: `look()` gives none, `standard()`
   is false); the Abyss's rooms are cleared as any dungeon's (plan 9 may differ).
 
+Review follow-ups (2026-11-19): the map's drawing by the play screen tested (a seen cell after refresh); decision 5
+clears a room whose foes all fled or died (a room of rats wounded till they flee is not farmed in one trip; Modern's
+valor still needs all killed, none fled); decision 6's "once" is once a trip; tests for the door ahead ending the view's
+walk, the map's level outside a dungeon, and a compass left turn; the upstream PR's `LOG = 2` noted as a follow-up.
+

@@ -153,6 +153,9 @@ describe('what the view shows, kept for the map (decision 7)', () => {
     // Four bare cells and the wall beyond at depth 4 (wrapping to (3,7)); an open cell there is not drawn, not kept.
     const far = view(1, [[3, 2, 0], [3, 1, 0], [3, 0, 0]]); // prettier-ignore
     expect(shownCells(far.g)).toContainEqual([3, 7]);
+    // A door ahead past the party's cell ends the walk at its face: nothing beside it, nothing beyond.
+    const door = view(1, [[3, 2, 0], [3, 1, 0xc0], [3, 0, 0], [2, 1, 0], [4, 1, 0]]); // prettier-ignore
+    expect(sorted(shownCells(door.g))).toEqual(['3,3', '2,3', '4,3', '3,2', '2,2', '4,2', '3,1'].sort());
     const open = view(1, [[3, 2, 0], [3, 1, 0], [3, 0, 0], [3, 7, 0]]); // prettier-ignore
     expect(shownCells(open.g)).not.toContainEqual([3, 6]);
     expect(shownCells(open.g)).not.toContainEqual([3, 7]);

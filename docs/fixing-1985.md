@@ -573,8 +573,8 @@ dungeonMagic, dungeonView, dungeonPlay).
   but a member killed in a room still pays sacrifice +1 (C_96B9, foes.ts) and a foe not evil fleeing a room still pays
   compassion and justice +1 each (C_9C56) - the rounds are COM_main's, as any fight's. So in Classic, rooms filling
   again each time they are entered (O3), a room of foes not evil is a small compassion and justice farm, kept as Classic
-  keeps its farms; in Story and Modern decision 5 (a room left cleared stays empty till the party leaves the dungeon:
-  plan 7b) limits it.
+  keeps its farms; in Story and Modern decision 5 (a room left with none of its foes in it - killed or fled - stays
+  empty till the party leaves the dungeon: plan 7b) limits it to once a trip.
 - **A trap or field struck again on a turn in place (both versions' bug, fixed: B3).** C_9209 ran before every prompt,
   turning passing no turn: turning round on a pit, or a bad key in fire, hurt each time. The cell acts once a turn has
   passed (`dungeonPlay.ts`). Every mode.
@@ -644,12 +644,14 @@ Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms,
   turn passing (nothing springs again: B3), and the next press steps. A wall is turned to, not bumped ("Blocked!" spends
   a turn); a secret door turned to is walked through at the next press, as 1985 walks through them. With the map in the
   corner or off, 1985's keys (up Advance, down Retreat, left and right turn).
-- **Rooms left cleared (design: Story and Modern, decision 5; Classic 1985's).** A room left with all the foes it began
-  with dead - none fled - stays empty till the party leaves the dungeon (the dungeon read afresh on entry, C_3E94, fills
-  them all again; a save below keeps them); still a room, its triggers and exits as ever. Classic fills it every time
-  (O3, F3). It also ends the small compassion-and-justice farm of a room of foes not evil fleeing (7a's karma row) under
-  Story and Modern.
+- **Rooms left cleared (design: Story and Modern, decision 5; Classic 1985's).** A room left with none of the foes it
+  began with on the field - each killed or fled - stays empty till the party leaves the dungeon (the dungeon read afresh
+  on entry, C_3E94, fills them all again; a save below keeps them); still a room, its triggers and exits as ever.
+  Classic fills it every time (O3, F3). A room left with a foe in it fills again. Counting the fled with the dead limits
+  the small compassion-and-justice farm of a room of foes not evil wounded till they flee (7a's karma row, C_9C56) to
+  once a trip under Story and Modern.
 - **Valor for a room (design: Modern alone, decision 6).** A room of evil foes left with all of them dead pays the Modern
   table's valor +1 (`virtue.ts DEEDS.roomCleared`; Story and Classic nothing, as 1985's room never says "Victory!"):
-  once, the room staying empty after. A foe not evil among them, a foe fled, or one alive: nothing.
+  once a trip, the room staying empty till the party leaves the dungeon (a fresh trip fills it, and pays again). A foe
+  not evil among them, a foe fled, or one alive: nothing.
 

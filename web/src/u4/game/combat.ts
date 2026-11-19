@@ -661,15 +661,17 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
 }
 
 /**
- * A room left (the port's, `docs/u4-dungeon-audit.md` decisions 5 and 6): one begun with foes and left with all of them
- * dead - none fled (C_9C56) - is kept cleared for the trip under Story and Modern (roomFoes leaves it empty till the
- * party leaves the dungeon), and, all of them evil, pays the Modern table's valor (DEEDS.roomCleared: Modern's alone).
+ * A room left (the port's, `docs/u4-dungeon-audit.md` decisions 5 and 6): one begun with foes and left with none of them
+ * on the field - killed or fled - is kept cleared for the trip under Story and Modern (roomFoes leaves it empty till the
+ * party leaves the dungeon), so a room of foes not evil wounded till they flee (C_9C56's compassion and justice) is not
+ * farmed again; and one whose foes were all evil and all killed - none fled - pays the Modern table's valor
+ * (DEEDS.roomCleared: Modern's alone).
  */
 export function roomLeft(g: U4Game, b: Battle, say: (text: string) => void): void {
   const r = b.room!;
-  if (r.began.length === 0 || r.fled || b.foes.some((f) => f !== null)) return;
+  if (r.began.length === 0 || b.foes.some((f) => f !== null)) return;
   if (g.options.rules !== 'classic') g.dungeon!.cleared.add(r.number);
-  if (r.began.every((t) => !notEvil(t))) deed(g, 'roomCleared', say);
+  if (!r.fled && r.began.every((t) => !notEvil(t))) deed(g, 'roomCleared', say);
 }
 
 /**

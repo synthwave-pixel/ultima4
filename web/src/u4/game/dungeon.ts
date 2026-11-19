@@ -29,7 +29,8 @@ export const ABYSS = 0x18;
 
 /**
  * The dungeon the party is in: its levels as they now stand, its file (the rooms, read as C_7FFD reads them), and the
- * rooms left with all their foes dead this trip (decision 5: Story and Modern keep them empty till the party leaves).
+ * rooms left with all their foes gone this trip, killed or fled (decision 5: Story and Modern keep them empty till the party
+ * leaves).
  */
 export interface DungeonState {
   levels: Uint8Array[];

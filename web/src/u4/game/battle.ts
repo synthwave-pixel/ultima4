@@ -81,7 +81,7 @@ export interface RoomState {
   exitX: number;
   exitY: number;
   altar: -1 | 0 | 1 | 2;
-  /** The foes it began with (their tiles), and whether one fled (C_9C56): decisions 5 and 6 read them as it is left. */
+  /** The foes it began with (their tiles), and whether one fled (C_9C56): decision 6 reads them as it is left. */
   began: number[];
   fled: boolean;
 }
@@ -257,7 +257,7 @@ export function altarOf(g: U4Game): -1 | 0 | 1 | 2 {
 }
 
 /**
- * The room's foes as its file has them, by slot - but none in a room left with all its foes dead this trip, under Story
+ * The room's foes as its file has them, by slot - but none in a room left with all its foes gone this trip, under Story
  * and Modern (decision 5: it stays empty till the party leaves the dungeon); Classic fills it every time, as 1985.
  */
 export function roomFoes(g: U4Game, room: Room): { tile: number; x: number; y: number }[] {

@@ -196,6 +196,20 @@ describe('walking by the compass with the whole map up (the port’s, as Ultima 
     expect(it.p.log).toContain('Turn Right');
     expect(it.p.log).not.toContain('Blocked!');
   });
+  it('turns left a quarter, not right three, and about by two rights', async () => {
+    const it = compass();
+    const s = it.g.s;
+    it.p.keys.push(K.Left);
+    await play(it);
+    expect([s.x, s.y, s.facing]).toEqual([2, 3, 0]); // west, a step
+    expect(count(it.p.log, 'Turn Left')).toBe(1);
+    expect(it.p.log).not.toContain('Turn Right');
+    const about = compass();
+    about.p.keys.push(K.Down);
+    await play(about);
+    expect([about.g.s.x, about.g.s.y, about.g.s.facing]).toEqual([3, 4, 3]);
+    expect(count(about.p.log, 'Turn Right')).toBe(2);
+  });
   it('only turns toward a wall, no turn passing and nothing sprung again', async () => {
     const it = compass();
     const s = it.g.s;

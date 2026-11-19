@@ -168,19 +168,29 @@ describe('the dungeon map below (decision 7: Ultima V’s map, every mode)', () 
     expect(kinds().slice(0, 4)).toEqual(['up', 'down', 'updown', 'chest']);
     // The party's cell and facing, as the map's pointer reads them (north 0): facing east is 1.
     expect([lv.x, lv.y, lv.facing, lv.scene, lv.dark]).toEqual([3, 3, 1, '17.0', false]);
+    // No level outside a dungeon: climbed out (z -1, before C_2747), or out with the dungeon's map still held.
+    const source = dungeonMapSource(g)!;
+    g.s.z = -1;
+    expect(source.level()).toBeNull();
+    g.s.z = 0;
+    g.s.location = 0;
+    expect(source.level()).toBeNull();
+    g.s.location = 0x11;
     g.s.flying = 0;
     expect(lv.dark).toBe(true);
   });
 
-  it('is not drawn under a menu’s box (the line view’s own rule)', () => {
+  it('is drawn by the play screen over the line view, but not under a menu’s box (the line view’s own rule)', () => {
     const { g, play, fills } = onScreen();
     g.options.dungeonMap = 'full';
+    markCells(g, [[0, 5, 3]], SEEN);
     g.covers.set('menu', [0, 0, 10, 10]);
     (play as unknown as { refresh(): void }).refresh();
     expect(fills).toEqual([]);
     g.covers.clear();
     (play as unknown as { refresh(): void }).refresh();
-    expect(fills).toContainEqual([8, 8, 0xb7, 0xb7, 0]);
+    // The map's own cell, light grey inside its square (the line view draws no fills but its clear).
+    expect(inCell(fills, 5, 3, 7)).toBe(true);
   });
 
   it('is switched by A’s Map line, Corner to Whole view to Off, no turn passing - by the pad alone', async () => {

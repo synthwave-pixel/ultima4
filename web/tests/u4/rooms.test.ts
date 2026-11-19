@@ -242,13 +242,20 @@ describe('rooms left cleared (decision 5: Story and Modern; Classic refills)', (
       endFight(it.g, view(it.said), 'won');
       expect(it.said).toContain('Leave Room!');
     });
-  it('refills a room a foe fled, or one left with foes alive', () => {
-    const fled = onRoom(1, 0, 1, 0);
-    leaveRoom1(fled, (b) => {
+  it('keeps a room empty whose foes all fled or died - no farming a room of rats that flee (Modern) - and refills one left with foes in it', () => {
+    // A room of rats (0x90, not evil), wounded till they fled: each paid compassion and justice (C_9C56).
+    const rats = (b: ReturnType<typeof beginRoom>): void => {
+      b.room!.began = [0x90, 0x90];
       b.foes.fill(null);
       b.room!.fled = true;
-    });
-    expect(foesIn(beginRoom(fled.g, () => {}))).toBe(5);
+    };
+    const modern = onRoom(1, 0, 1, 0);
+    leaveRoom1(modern, rats);
+    expect(foesIn(beginRoom(modern.g, () => {}))).toBe(0);
+    const classic = onRoom(1, 0, 1, 0);
+    classic.g.options.rules = 'classic';
+    leaveRoom1(classic, rats);
+    expect(foesIn(beginRoom(classic.g, () => {}))).toBe(5);
     const alive = onRoom(1, 0, 1, 0);
     leaveRoom1(alive, (b) => b.foes.fill(null, 9));
     expect(foesIn(beginRoom(alive.g, () => {}))).toBe(5);

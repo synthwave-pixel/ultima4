@@ -154,7 +154,7 @@ function flees(g: U4Game, view: CombatView, i: number): void {
   const f = b.foes[i]!;
   view.say(`${creatureName(g.data.exe, f.base)} Flees!`);
   if (notEvil(f.base)) deed(g, 'foeFlees', (t) => view.say(t));
-  if (b.room) b.room.fled = true; // a room a foe fled is not left cleared (decisions 5, 6)
+  if (b.room) b.room.fled = true; // a room a foe fled pays no valor (decision 6)
   b.foes[i] = null;
 }
 
