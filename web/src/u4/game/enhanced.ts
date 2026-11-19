@@ -103,7 +103,7 @@ function cap(g: U4Game, side: number): void {
 }
 
 /** A state's colour (Ultima V's frame.ts stateColour, as the ultima3 port's): poisoned green, asleep lavender, dead grey. */
-const STATE_COLOUR: Record<string, number> = { P: Colour.brightGreen, S: Colour.lavender, D: Colour.lightGray };
+export const STATE_COLOUR: Record<string, number> = { P: Colour.brightGreen, S: Colour.lavender, D: Colour.lightGray };
 
 /** Hit points' colour: bright red under a tenth, bright yellow under a quarter, else `plain`. */
 const lowColour = (m: Member, plain: number): number =>
@@ -160,16 +160,42 @@ function auraName(g: U4Game, kind: AuraKind): string {
   return kind === 'H' ? 'Horn' : g.data.exe.spellNames[kind.charCodeAt(0) - 0x41];
 }
 
-/** The band under the party (Ultima V's frame.ts drawBand): the spell at work (aura.ts) by name, and its turns. */
-function drawBand(g: U4Game): void {
+/** The band under the party painted empty (Ultima V's frame.ts clearSpellBar), the last label's letters forgotten. */
+function paintBand(g: U4Game): void {
   const d = g.draw;
-  const t = g.text;
-  t.clearArea(LEFT, 10, 0x27, 10); // the last label's letters forgotten, then the band painted over them
+  g.text.clearArea(LEFT, 10, 0x27, 10);
   d.pen = Colour.blue;
   d.fill(192, BAND + 1, 319, BAND + 6);
   d.pen = Colour.brightWhite;
   d.line(191, BAND, 312, BAND);
   d.line(191, BAND + 7, 319, BAND + 7);
+}
+
+/**
+ * The band with one mark on it between caps (Ultima V's frame.ts borderChar, at its column 0x1E): the arrows of a list
+ * that goes on above or below - or, `code` 0, the band empty (clearBorderChar).
+ */
+export function bandMark(g: U4Game, code: number): void {
+  const t = g.text;
+  const was = t.current;
+  t.select(0);
+  paintBand(g);
+  if (code) {
+    const fg = t.win.fg;
+    t.win.fg = Colour.brightWhite;
+    t.moveTo(0x1e, 10);
+    cap(g, 2);
+    g.printChar(code);
+    cap(g, 1);
+    t.win.fg = fg;
+  }
+  t.select(was);
+}
+
+/** The band under the party (Ultima V's frame.ts drawBand): the spell at work (aura.ts) by name, and its turns. */
+function drawBand(g: U4Game): void {
+  const t = g.text;
+  paintBand(g);
   const a = g.aura;
   if (!a.kind || a.turns <= 0) return;
   const label = `${auraName(g, a.kind)} ${a.turns}`;
@@ -255,5 +281,47 @@ export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: numb
   for (const c of line) g.printChar(c);
   cap(g, 1);
   t.win.fg = fg;
+  t.select(was);
+}
+
+/** The party box's top border painted plain: the last title's letters forgotten (Ultima V's frame.ts clearBorderTitle). */
+function paintBoxTop(g: U4Game): void {
+  const d = g.draw;
+  g.text.clearArea(LEFT, 0, LEFT + WIDTH - 1, 0);
+  d.pen = Colour.blue;
+  d.fill(192, 0, 311, 6);
+  d.pen = Colour.brightWhite;
+  d.line(191, 7, 312, 7);
+}
+
+/** The most a title on the party box's top border may be (frame.ts BORDER_TITLE): its fifteen cells, less the caps. */
+const BOX_TITLE = 13;
+
+/**
+ * A title on the party box's top border, between caps (Ultima V's frame.ts borderTitle): a Ztats page's, or what the
+ * panel's numbers are (XP). Centred as Ultima V's, its left cap at column 30 less half its length.
+ */
+export function boxTitle(g: U4Game, title: string): void {
+  const t = g.text;
+  const was = t.current;
+  t.select(0);
+  paintBoxTop(g);
+  const text = title.slice(0, BOX_TITLE);
+  const fg = t.win.fg;
+  t.win.fg = Colour.brightWhite;
+  t.moveTo(30 - (text.length >> 1), 0);
+  cap(g, 2);
+  g.print(text);
+  cap(g, 1);
+  t.win.fg = fg;
+  t.select(was);
+}
+
+/** The party box's top border without a title (Ultima V's frame.ts clearBorderTitle: Ultima IV has no regalia to name). */
+export function clearBoxTitle(g: U4Game): void {
+  const t = g.text;
+  const was = t.current;
+  t.select(0);
+  paintBoxTop(g);
   t.select(was);
 }

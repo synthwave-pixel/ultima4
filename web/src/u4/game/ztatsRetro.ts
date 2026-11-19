@@ -29,7 +29,7 @@ function at(g: U4Game, x: number, y: number, text: string): void {
 }
 
 /** u4_putl: `n` at least `width` wide, filled before with `pad`. */
-const putl = (n: number, width: number, pad: string): string => String(n).padStart(width, pad);
+export const putl = (n: number, width: number, pad: string): string => String(n).padStart(width, pad);
 
 /** One of CHARSET's own signs (the font that is 1985's lettering untouched) at (x, y), in `colour`. */
 function own(g: U4Game, x: number, y: number, code: number, colour?: number): void {
@@ -137,15 +137,14 @@ function equipment(g: U4Game): void {
 }
 
 /**
- * C_4A3D: the items, a line for each kind held - the stones' and runes' letters, the bell, book and candle (its "e"
- * left off where both others fill the line), the key's parts, the horn, wheel and skull.
+ * C_4A3D's lines: a line for each kind of item held - the stones' and runes' letters, the bell, book and candle (its
+ * "e" left off where both others fill the line), the key's parts, the horn, wheel and skull.
  */
-function items(g: U4Game): void {
+export function itemLines(g: U4Game): string[] {
   const s = g.s;
   const z = g.data.exe.ztats;
   const has = (bit: number): boolean => (s.items & (1 << bit)) !== 0;
   const letters = (mask: number, of: string): string => [...of].filter((_, i) => mask & (1 << i)).join('');
-  centred(g, 0, z.items);
   const lines: string[] = [];
   if (s.stones) lines.push(`${z.stones}${letters(s.stones, z.stoneLetters)}`);
   if (s.runes) lines.push(`${z.runes}${letters(s.runes, z.runeLetters)}`);
@@ -159,7 +158,13 @@ function items(g: U4Game): void {
   if (has(ITEM.horn)) lines.push(z.horn);
   if (has(ITEM.wheel)) lines.push(z.wheel);
   if (has(ITEM.skull)) lines.push(z.skull);
-  lines.forEach((l, i) => at(g, LEFT, 1 + i, l));
+  return lines;
+}
+
+/** C_4A3D: the items held, line by line. */
+function items(g: U4Game): void {
+  centred(g, 0, g.data.exe.ztats.items);
+  itemLines(g).forEach((l, i) => at(g, LEFT, 1 + i, l));
 }
 
 /** C_4BC7: the reagents held. */
