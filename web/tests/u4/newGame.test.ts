@@ -231,6 +231,22 @@ describe('a new game’s reading, by controller alone', () => {
     expect(Math.max(...s.g.s.karma)).toBe(65);
   });
 
+  it('lets the title’s creatures go once the story begins: none drawn over its pictures, or the reading’s menus', async () => {
+    const s = play([...NAME, Pad.A, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
+    // The title's tick while its questions are asked (title.ts newCharacter), let go as the story's first picture comes:
+    // the menus' waits call it (characterQuestions.ts, menu.ts), and it draws the creatures in the screen's corners.
+    const atStory: unknown[] = [];
+    const image = s.g.p.fx.image.bind(s.g.p.fx);
+    s.g.p.fx.image = (res, i, x, y) => {
+      image(res, i, x, y);
+      if (picture(res, i)?.height === 152) atStory.push(s.g.titleIdle);
+    };
+    s.g.titleIdle = () => {};
+    expect(await s.made()).toBe(true);
+    expect(atStory.length).toBeGreaterThan(0);
+    expect(atStory.every((idle) => idle === null)).toBe(true);
+  });
+
   it('goes back to the choice with B at Thy Virtue; B at the choice does nothing', async () => {
     const s = play([...NAME, Pad.A, Pad.B, Pad.B, K.Down, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
     expect(await s.made()).toBe(true);

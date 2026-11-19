@@ -179,7 +179,9 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
     }
   }
   await askAdventure(g, CLASSIC_YEAR);
-  // The story (C_2883) on a screen of its own, the title gone (Enhanced's copper too, as Ultima V's gypsy's pages).
+  // The story (C_2883) on a screen of its own, the title gone (Enhanced's copper too, as Ultima V's gypsy's pages), and
+  // its creatures with it: the menus' waits no longer turn them over the pictures.
+  g.titleIdle = null;
   g.draw.chrome?.(false);
   g.text.clearArea(0, 0, 0x27, 0x18);
   g.draw.pen = 0;

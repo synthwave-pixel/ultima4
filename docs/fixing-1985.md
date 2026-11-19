@@ -747,3 +747,35 @@ TITLE.EXE's opening and view, read from the player's TITLE.EXE, TITLE.EGA, ANIMA
   for ever, the engine's title goes to the view when left idle, as Ultima V's. Any press ends the view.
 - **Both interfaces, 1985's pixels.** The view is SHAPES.EGA's tiles in Enhanced too (Remastered's art is the map's, not
   the title's); Enhanced puts the box in its copper with the view's hole cut, as Ultima V's view.
+
+## Creation (plan 9b)
+
+A new game as TITLE.EXE plays it, after the port's name, Lady or Sir, mirror (Remastered) and Thine Adventure: the
+story, the gypsy's reading, the farewell - every word read from the player's TITLE.EXE (D_2EE6's 67 strings), every
+picture from its LZW pictures (`storyPages.ts`, `gypsyCards.ts`, `storyPicture.ts`). Each holds a test in
+`web/tests/u4/story.test.ts`, `gypsyCards.test.ts`, `storyPicture.test.ts`, `newGame.test.ts` or `titleExe.test.ts`.
+
+- **"Honestly claim" (PC text slip, fixed: B3, the spec's small text fixes).** The dilemma of Honesty and Valor
+  (STR(0x02)) reads "thou may Honesty claim obedience" on the PC; the Apple II prints "Honestly" (NEWGAME.s). The
+  port fixes the string as it reads it (`data/patches.ts TEXT_FIXES`, applied only where the words are 1985's). Every
+  mode. 1985's grammar otherwise kept ("Thou has been prohibited", the dilemmas' "thee did"): the Apple's remaster's
+  grammar pass is not taken (audit O14).
+- **The story as 1985's (C_2883).** Its 24 pages each under its picture as TITLE.EXE changes them once a page is
+  printed, the moongate rising out of the ground on the fourth and sinking on the sixth (C_273E, C_27E0; the keys
+  pressed meanwhile let go, as 1985's flush). A key a page; the port's own: Left back a page (its picture as it then
+  stood, the gate unmoved), B straight to the gypsy's table. The Apple's towne tune from the fair's page is plan 11's.
+- **The reading by the rules (the owner's decision 1(b)).** Classic: her seven questions on the cards, always, as 1985
+  (it never let the player choose). Story and Modern: at her table, "Consult the gypsy" (the cards) or "Choose thy
+  virtue" (the virtue's menu; it wins each of its three questions, the others fall as the cards would, and the abacus
+  is threaded with those beads); B at the choice does nothing, B at Thy Virtue goes back to it.
+- **The cards as 1985's (C_2C12).** The lower virtue's card on the left; the page naming them, a key; the dilemma, A
+  the left card's virtue and B the right's; a white bead for the chosen, a black for the other, in the question's row.
+  No way back within the reading (both versions). Retro answers as 1985: A or B typed, a controller's A and B. Enhanced
+  sets the question across the band under the cards and each answer under its card (the shared choice's layout, ultima5
+  PR #39), the d-pad lighting a card - its answer white, its fire on it - and A taking it; A or B typed with letters
+  input; B at a card nothing.
+- **The pages in each interface.** Retro prints them from row 19 as C_271D did, and waits as 1985 (no blinking arrow:
+  its six rows fill the band). Enhanced sets them anew in the band under the picture, a paragraph at a time, the port's
+  arrow blinking; where the look sets nothing (no fonts), Retro's.
+- **The farewell (STR(0x42), STR(0x43))** over the abacus as the reading left it, a key each; then the title, Journey
+  Onward lit (Ultima V's creation returns to its title the same way; 1985 left for DOS and AVATAR.EXE).
