@@ -323,7 +323,7 @@ art go into one 512-tile buffer and one derive (my call), with no shared change.
 
 ### What it reads and writes
 
-A tool **[new, shared folder]** `web/tools/art/u4remastered.ts` (`npm run u4remastered`), reading
+A tool **[new, shared folder]** `web/tools/art/u4bake.ts` (`npm run u4bake`), reading
 `../gamedata/ultima5/` as `tools/art/u4fonts.ts` does, writing to `web/public/graphics/` **[new, shared folder]**:
 
 | Output | What | Size (estimate) |
@@ -489,7 +489,7 @@ Each ends playable or testable. 8c can run beside 8a and 8b.
    **[shared]** the small dungeon map's slot from the source (`dungeonMap.ts:41-44`).
 2. **8b, Ztats for eight** (decision 4), both interfaces, in `u4/`: the members' pages and the party's lists, pad-only
    tests. No upstream change.
-3. **8c, the bake and the art map.** `tools/art/u4remastered.ts` and its three outputs **[new, shared folder]**;
+3. **8c, the bake and the art map.** `tools/art/u4bake.ts` and its three outputs **[new, shared folder]**;
    `u4/ui/artMap.ts` (all 256, frames, stand-ins); a dev page `u4tiles.html` / `src/dev/u4tiles.ts` **[new, shared
    folder]**, as `u4world`, showing each Ultima IV tile in PC EGA beside Remastered on its ground, and the corridor's
    pieces. Ends **testable**: the data and no-data tests of section 3; the page for the *check* rows and decision 1.

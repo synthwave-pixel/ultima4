@@ -3,7 +3,7 @@
  *
  * The Ultima IV-to-art map (docs/u4-remastered-audit.md section 2): where each of Ultima IV's 256 tiles takes its
  * Remastered art from, a line a tile, in SHAPES.EGA's order. The table below is the one place to change it; a change
- * of mind about a tile is that line and a re-bake (tools/art/u4remastered.ts says how, and how to check it on the dev
+ * of mind about a tile is that line and a re-bake (tools/art/u4bake.ts says how, and how to check it on the dev
  * page, u4tiles.html).
  *
  * A line: the tile's number (hex), its name (the port's own words), its source, and a note on why - two or more

@@ -17,7 +17,7 @@ import { picture, type Picture } from '../data/images.ts';
 import { EGA_PALETTE } from '../data/tiles.ts';
 import { TILE_NAMES } from '../data/tileNames.ts';
 import { HI_WIDTH } from '../ui/framebuffer.ts';
-import { loadStandardArt } from '../ui/loadArt.ts';
+import { loadStandardFont } from '../ui/loadArt.ts';
 import type { PieceFile } from '../ui/skins.ts';
 import { CELL } from '../ui/standardArt.ts';
 import { restyle, type PictureKind, type WallOf } from '../ui/standardPictures.ts';
@@ -179,8 +179,8 @@ function egaPicture(v: Picture): Uint32Array {
 async function start(): Promise<void> {
   const files = await u4Files();
   const shapes = files.get('SHAPES.EGA');
-  const lettering = await loadStandardArt();
-  const r = await loadRemastered(shapes, lettering);
+  // The plates' lettering alone (the page draws no frame, so no caps, no runes): not the whole Standard sheet again.
+  const r = await loadRemastered(shapes, { font: await loadStandardFont(), runes: null, caps: null });
   if (!r) throw new Error('the Remastered art could not be made: are the baked sheets in public/graphics?');
   const sheet = await fetch('/graphics/u4-u5-dungeon.png').then((res) => res.blob());
   const bitmap = await createImageBitmap(sheet, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });

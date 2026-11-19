@@ -76,16 +76,17 @@ describe('the Ultima IV-to-art map', () => {
     ]);
   });
 
-  it("stands the player's own tile in where Ultima V has no art (decision 1(a))", () => {
+  it("stands the player's own tile in only where Ultima V has no art, or where a ruling says so (decision 1(a))", () => {
     const range = (a: number, b: number): number[] => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-    const own = [
+    // docs/u4-remastered-audit.md section 2: the tiles it found no Ultima V art for (new art, or the u3 atlases'):
+    // the balloon; the druid, tinker, paladin and ranger; the hull's ends, the wheel, the ankh; the altar; the bull;
+    // the nixie and twister; the rogue, cyclops, wisp, liche, lava lizard, zorn, hydra and balron.
+    const noArt = [
       0x18,
-      0x19,
-      0x1a,
+      ...range(0x26, 0x2d),
       ...range(0x31, 0x34),
       0x36,
       0x3d,
-      0x48,
       0x4a,
       0x5c,
       0x5d,
@@ -93,15 +94,28 @@ describe('the Ultima IV-to-art map', () => {
       0x85,
       0x8e,
       0x8f,
-      ...range(0xbc, 0xbf),
       ...range(0xc8, 0xcb),
       ...range(0xd8, 0xdf),
       ...range(0xe4, 0xef),
       ...range(0xf4, 0xf7),
       ...range(0xfc, 0xff),
     ];
-    expect(own).toHaveLength(53);
-    expect(ART_MAP.filter((r) => r.source.kind === 'own').map((r) => r.u4)).toEqual(own);
+    // Plan 8c's rulings: the bridge's two rails and the hull side (no Ultima V piece draws them), the phantom (Ultima V's
+    // other ghost is the trapped souls', in raw colours).
+    const ruled = [0x19, 0x1a, 0x48, ...range(0xbc, 0xbf)];
+    for (const r of ART_MAP)
+      if (r.source.kind === 'own' || r.source.kind === 'new')
+        expect([...noArt, ...ruled], `0x${r.u4.toString(16)} ${r.name}`).toContain(r.u4);
+  });
+
+  it("points a `u5` row only at a tile Remastered draws from the original (originals.ts's sets), never one it leaves blank", () => {
+    for (const r of ART_MAP)
+      if (r.source.kind === 'u5') {
+        const t = r.source.tile;
+        expect(ORIGINALS.has(t) || OUTDOORS.has(t) || STRUCTURE.has(t), `0x${r.u4.toString(16)} ${r.name}: u5 ${t.toString(16)}`).toBe(
+          true,
+        );
+      }
   });
 
   it('marks the rows still to judge by a note beginning "check:"', () => {

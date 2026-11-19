@@ -1,12 +1,12 @@
 /**
- * u4remastered.ts
+ * u4bake.ts
  *
  * The bake for Ultima IV's Remastered look (docs/u4-remastered-audit.md section 3): what of Ultima V's own art Ultima
  * IV draws in it, taken from the developer's Ultima V files at development time, so the app and its build read no
  * Ultima V file. Ultima IV's own art is never read here: a tile Ultima V has no art for is the player's own, lifted
  * from their SHAPES.EGA as the game runs (u4/ui/remastered.ts).
  *
- *   npm run u4remastered
+ *   npm run u4bake
  *
  * Inputs: ../gamedata/ultima5/ (gamedata/README.md) - TILES.16; DATA.OVL, DNG1-3.16, ITEMS.16 and MON0-7.16 for the
  * corridor - and public/graphics/standard-tiles.json (what the Standard sheet draws under a tile).
@@ -19,9 +19,18 @@
  *      at its place in a skin's sheet (ui/skins.ts PIECES), as EGA colours, clear where its mask is; the rest clear.
  *   3. u4-u5-dungeon.json - the corridor's tables, DATA.OVL's bytes from 0x2E26 to 0x2F2F, as numbers.
  *
- * To change a tile's art: edit its line in web/src/u4/ui/artMap.ts, run `npm run u4remastered`, and look at it on the
- * dev page (`npm run dev`, then /u4tiles.html). The tests hold the bake to the map: tests/u4/remastered.test.ts fails,
- * naming the tiles, until a changed map is baked again; tests/u4/u4remasteredBake.test.ts re-runs the bake.
+ * A change of mind about a tile's art is one row and one command:
+ *   1. Edit the tile's line in web/src/u4/ui/artMap.ts - its source (`u5 <tile>`, `sheet <tile>`, `own`, `plate
+ *      <glyph>`) and its note. No other file names a tile's source: the loader, the stand-ins' cells and the dev page
+ *      all follow the table.
+ *   2. Run `npm run u4bake` (needs ../gamedata/ultima5). Only a row moved to or from an Ultima V tile changes the
+ *      outputs; an `own` or `plate` row needs no bake, but baking again is harmless.
+ *   3. Look at it on the dev page (`npm run dev`, then /u4tiles.html; "rows to check" or "stand-ins").
+ * Then the tests check it: tests/u4/artMap.test.ts that the table still holds the map's rules (a stand-in only where
+ * Ultima V has no art or a ruling says so, a figure's frames one Ultima V figure's, a `u5` tile one the derive draws);
+ * tests/u4/remastered.test.ts, with no Ultima V file, that the baked sheet ships exactly the tiles the table needs (it
+ * fails naming them until step 2 is run) and every tile draws; tests/u4/u4bake.test.ts, with Ultima V's files, that
+ * the bake run again matches what is committed and each tile draws from the shipped tiles as from the whole TILES.16.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';

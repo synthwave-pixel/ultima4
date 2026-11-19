@@ -2,7 +2,7 @@
  * remastered.ts
  *
  * Ultima IV in the Remastered look (docs/u4-remastered-audit.md sections 1-3): Ultima V's Standard art made from
- * Ultima V's tiles as the bake ships them (tools/art/u4remastered.ts: public/graphics/u4-u5-tiles.png) and from the
+ * Ultima V's tiles as the bake ships them (tools/art/u4bake.ts: public/graphics/u4-u5-tiles.png) and from the
  * player's own Ultima IV tiles where Ultima V has none, as the map (artMap.ts) says. Everything Ultima V's Remastered
  * does to its own tiles - lifted off their ground, toned, the shores and the worn earth painted from the map - is done
  * by its own machinery (ui/standardArt.ts, ui/originals.ts), here as there.
@@ -211,7 +211,9 @@ export async function loadRemastered(shapes: Uint8Array, lettering: Lettering | 
       fetchSheet('u4-u5-tiles.png', true),
     ]);
     const px = new Uint8Array(baked.px.buffer, baked.px.byteOffset, baked.px.length);
-    return remasteredArt(new Uint32Array(sheet.px.buffer.slice(0)), sheet.width, manifest, bakedTiles(px, baked.width), shapes, lettering);
+    // Read only: remasteredArt copies the sheet into its own, grown.
+    const rgba = new Uint32Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length / 4);
+    return remasteredArt(rgba, sheet.width, manifest, bakedTiles(px, baked.width), shapes, lettering);
   } catch {
     return null;
   }

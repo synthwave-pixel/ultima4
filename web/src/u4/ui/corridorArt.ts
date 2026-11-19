@@ -2,7 +2,7 @@
  * corridorArt.ts
  *
  * Ultima V's dungeon corridor for Ultima IV's Remastered look (docs/u4-remastered-audit.md section 5), as the bake
- * ships it (tools/art/u4remastered.ts): the pieces of DNG1-3.16, ITEMS.16 and MON0-7.16 Ultima IV's cells can draw,
+ * ships it (tools/art/u4bake.ts): the pieces of DNG1-3.16, ITEMS.16 and MON0-7.16 Ultima IV's cells can draw,
  * laid out as a skin's sheet is (ui/skins.ts PIECES), in public/graphics/u4-u5-dungeon.png; and the corridor's tables
  * from DATA.OVL (where each piece goes, the face ahead by the cell's kind, the creatures' halves, the fields and the
  * fountain), in u4-u5-dungeon.json. Each file is rebuilt here as the picture resource the engine draws (Effects.image),

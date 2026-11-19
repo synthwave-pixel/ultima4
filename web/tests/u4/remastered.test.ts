@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { finerFont } from '../../src/ui/loadArt.ts';
 import { TONED, original } from '../../src/ui/originals.ts';
 import { CELL, type Manifest } from '../../src/ui/standardArt.ts';
@@ -22,7 +22,7 @@ import { u4Files } from './helpers.ts';
 
 /**
  * Ultima IV's Remastered art as the app makes it, from what the repository ships alone: the baked sheets in
- * public/graphics (tools/art/u4remastered.ts) and the player's own Ultima IV files - no Ultima V file is read.
+ * public/graphics (tools/art/u4bake.ts) and the player's own Ultima IV files - no Ultima V file is read.
  */
 
 const graphic = (file: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../public/graphics/${file}`, import.meta.url)));
@@ -34,7 +34,7 @@ describe('the TILES.16 tiles the bake ships (decision 3(a))', () => {
     const sheet = decodePng(graphic('u4-u5-tiles.png'));
     const [want, got] = [shippedTiles(manifest), shippedIn(sheet.data, sheet.width)];
     const differ = [...want.filter((t) => !got.includes(t)), ...got.filter((t) => !want.includes(t))];
-    expect(differ, `the baked tiles differ from the map's at ${hex(differ)}: npm run u4remastered`).toEqual([]);
+    expect(differ, `the baked tiles differ from the map's at ${hex(differ)}: npm run u4bake`).toEqual([]);
   });
 
   it('follows a tile to the tiles drawn under it, and ships what deriving any reads', () => {
@@ -42,12 +42,25 @@ describe('the TILES.16 tiles the bake ships (decision 3(a))', () => {
     expect(ship).toContain(0x1d); // the bridge
     expect(ship).toContain(0x02); // the water under it (standard-tiles.json under)
     for (const t of READS) expect(ship).toContain(t);
-    expect(ship).not.toContain(0x110);
+    // A figure no row names is not shipped (nothing is drawn under a figure).
+    const named = new Set(ART_MAP.flatMap((r) => (r.source.kind === 'u5' ? [r.source.tile] : [])));
+    const unnamed = Array.from({ length: 0x100 }, (_, i) => 0x100 + i).find((t) => !named.has(t))!;
+    expect(ship).not.toContain(unnamed);
+  });
+
+  it('follows a row moved onto a bridge over a river down to the river and its water', () => {
+    const moved = ART_MAP.map((r) => (r.u4 === 0x17 ? { ...r, source: { kind: 'u5' as const, tile: 0x6a } } : r));
+    const ship = shippedTiles(manifest, moved);
+    expect(ship).toContain(0x6a);
+    expect(ship).toContain(0x60); // the river under it (useOriginals' own under)
+    expect(ship).toContain(0x02); // the water under the river (standard-tiles.json under)
   });
 
   it('ships a tile a row is changed to', () => {
-    const moved = ART_MAP.map((r) => (r.u4 === 0x14 ? { ...r, source: { kind: 'u5' as const, tile: 0x110 } } : r));
-    expect(shippedTiles(manifest, moved)).toContain(0x110);
+    const named = new Set(ART_MAP.flatMap((r) => (r.source.kind === 'u5' ? [r.source.tile] : [])));
+    const unnamed = Array.from({ length: 0x100 }, (_, i) => 0x100 + i).find((t) => !named.has(t))!;
+    const moved = ART_MAP.map((r) => (r.u4 === 0x14 ? { ...r, source: { kind: 'u5' as const, tile: unnamed } } : r));
+    expect(shippedTiles(manifest, moved)).toContain(unnamed);
   });
 });
 
@@ -110,10 +123,10 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     const own = ART_MAP.filter((row) => row.source.kind === 'own' || row.source.kind === 'plate').map((row) => row.u4);
     const cells = own.map((t) => r.tileOf[t]);
     expect(new Set(cells).size).toBe(cells.length);
-    expect(Math.min(...cells)).toBe(640); // the sheet's 20 rows of 32
+    expect(Math.min(...cells)).toBe(640 + (own[0] & 3)); // past the sheet's 20 rows of 32
     for (const t of own) expect(r.tileOf[t] & 3, `0x${t.toString(16)}`).toBe(t & 3);
-    for (let t = 0xbc; t < 0x100; t += 4) if (own.includes(t)) expect(r.tileOf[t + 3]).toBe(r.tileOf[t] + 3);
-    expect(ownCells(640).get(0x18)).toBe(640);
+    for (const t of own) if ((t & 3) === 0 && own.includes(t + 3)) expect(r.tileOf[t + 3]).toBe(r.tileOf[t] + 3);
+    expect(ownCells(640).get(own[0])).toBe(640 + (own[0] & 3));
   });
 
   it("draws a stand-in as Ultima V's originals are drawn, the player's tile lifted off its black and toned", () => {
@@ -125,15 +138,30 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
       alone.set(r.tiles.subarray(cell(row.u4) * 128, cell(row.u4) * 128 + 128), cell(row.u4) * 128);
       expect(r.art.figure(cell(row.u4)), `0x${row.u4.toString(16)}`).toEqual(original(alone, cell(row.u4)));
     }
-    const at = (t: number, x: number, y: number): number => r.art.figure(cell(t))[y * 4 * CELL + x * 4] >>> 24;
-    expect(at(0x18, 0, 0)).toBe(0); // the balloon's black lifted
-    expect(r.art.figure(cell(0x48)).every((v) => v >>> 24 === 255)).toBe(true); // the hull side whole
-    expect([at(0x19, 0, 0), at(0x19, 0, 5)]).toEqual([0, 255]); // the rail's water lifted, its planks kept
+  });
+
+  it('keeps every pixel of a stand-in that is not black, and lifts the black at its edge', () => {
+    const shapes = u4Files().get('SHAPES.EGA');
+    for (const row of ART_MAP) {
+      if (row.source.kind !== 'own') continue;
+      const fig = r.art.figure(r.tileOf[row.u4]);
+      for (let y = 0; y < 16; y++)
+        for (let x = 0; x < 16; x++) {
+          const ega = (shapes[row.u4 * 128 + y * 8 + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+          const edge = x === 0 || y === 0 || x === 15 || y === 15;
+          const shown = fig[y * 4 * CELL + x * 4] >>> 24;
+          if (ega !== 0) expect(shown, `0x${row.u4.toString(16)} (${x}, ${y})`).toBe(255);
+          else if (edge) expect(shown, `0x${row.u4.toString(16)} (${x}, ${y})`).toBe(0);
+        }
+    }
   });
 
   it("letters a plate from the port's lettering, in its edges", () => {
-    const a = r.art.figure(r.tileOf[0x60]);
-    const glyph = (r.art.font ?? new Uint8Array()).subarray((0x41 - 0x20) * 1024, (0x42 - 0x20) * 1024);
+    const plates = ART_MAP.flatMap((row) => (row.source.kind === 'plate' ? [{ u4: row.u4, ...row.source }] : []));
+    const lettered = plates.find((p) => p.glyph !== '')!;
+    const a = r.art.figure(r.tileOf[lettered.u4]);
+    const code = lettered.glyph.charCodeAt(0);
+    const glyph = (r.art.font ?? new Uint8Array()).subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
     let ink = 0;
     for (let y = 4; y < 60; y++)
       for (let x = 0; x < 64; x++) {
@@ -143,8 +171,8 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
       }
     expect(ink).toBeGreaterThan(100);
     for (const x of [0, 31, 63]) expect([a[x], a[3 * CELL + x], a[60 * CELL + x]]).toEqual(Array(3).fill(rgba(TONED[13])));
-    const left = r.art.figure(r.tileOf[0x7c]);
-    const right = r.art.figure(r.tileOf[0x7b]);
+    const left = r.art.figure(r.tileOf[plates.find((p) => p.left && !p.right)!.u4]);
+    const right = r.art.figure(r.tileOf[plates.find((p) => p.right && !p.left)!.u4]);
     expect([left[30 * CELL], left[30 * CELL + 63], right[30 * CELL], right[30 * CELL + 63]]).toEqual([
       rgba(TONED[13]),
       rgba(0x16141a),
@@ -155,32 +183,75 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
 
   it('draws the plates plain where there is no lettering', () => {
     const plain = make(false);
-    for (let t = 0x60; t <= 0x7d; t++) expect(plain.art.figure(plain.tileOf[t]).includes(rgba(TONED[11]))).toBe(false);
+    for (const row of ART_MAP)
+      if (row.source.kind === 'plate') expect(plain.art.figure(plain.tileOf[row.u4]).includes(rgba(TONED[11]))).toBe(false);
   });
 
   it("raises the moongate as far as the player's own frames do", () => {
     const shapes = u4Files().get('SHAPES.EGA');
-    for (let k = 0; k < 4; k++) {
+    const rising = ART_MAP.filter((row) => row.source.kind === 'u5' && row.source.rows !== undefined);
+    expect(rising.length).toBeGreaterThan(0);
+    for (const row of rising) {
       let risen = 0;
       for (let y = 0; y < 16; y++) {
         let gate = false;
-        for (let x = 0; x < 16; x++) if (((shapes[(0x40 + k) * 128 + y * 8 + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15) === 14) gate = true;
+        for (let x = 0; x < 16; x++) if (((shapes[row.u4 * 128 + y * 8 + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15) === 14) gate = true;
         if (gate) risen++;
       }
-      expect(risen).toBe(3 * (k + 1)); // of a gate twelve rows tall
-      expect(r.rows(0x40 + k)).toBe((risen * 16) / 12);
+      expect(r.rows(row.u4), `0x${row.u4.toString(16)}`).toBe((risen * 16) / 12); // of a gate twelve rows tall
     }
-    expect(r.rows(0x3f)).toBeUndefined();
+    expect(r.rows(ART_MAP.find((row) => row.source.kind !== 'u5' || row.source.rows === undefined)!.u4)).toBeUndefined();
   });
 
-  it('gives no art, and no throw, where the sheets cannot be had', async () => {
-    const was = globalThis.fetch;
-    globalThis.fetch = () => Promise.reject(new Error('offline'));
-    try {
+  it("draws Ultima V's moongate again each tick, as Ultima V's own art does", () => {
+    const fresh = make(false);
+    fresh.art.tick();
+    expect(fresh.art.figure(0xdc)).toEqual(original(fresh.tiles, 0xdc, 1));
+    expect(fresh.art.figure(0xdc)).not.toEqual(original(fresh.tiles, 0xdc, 0));
+  });
+
+  describe('as the app loads it', () => {
+    // The browser's own: a fetch of public/graphics, a picture decoded by createImageBitmap and read back off an
+    // OffscreenCanvas - stood in for here by the files and tools/png.ts.
+    const g = globalThis as unknown as Record<string, unknown>;
+    const was = { fetch: g.fetch, createImageBitmap: g.createImageBitmap, OffscreenCanvas: g.OffscreenCanvas };
+    const serve = (missing?: string): void => {
+      g.fetch = async (url: string) => {
+        const file = String(url).split('/').pop()!;
+        return file === missing ? new Response('not found', { status: 404 }) : new Response(new Blob([graphic(file).slice()]));
+      };
+      g.createImageBitmap = async (blob: Blob) => decodePng(new Uint8Array(await blob.arrayBuffer()));
+      g.OffscreenCanvas = class {
+        private drawn: { width: number; height: number; data: Uint8Array } | null = null;
+        getContext(): unknown {
+          return {
+            drawImage: (b: { width: number; height: number; data: Uint8Array }) => (this.drawn = b),
+            getImageData: () => ({ data: new Uint8ClampedArray(this.drawn!.data) }),
+          };
+        }
+      };
+    };
+    afterEach(() => Object.assign(g, was));
+
+    it('makes the art from the sheets the app fetches', async () => {
+      serve();
+      const got = await loadRemastered(u4Files().get('SHAPES.EGA'), null);
+      expect(got).not.toBeNull();
+      expect(Array.from(got!.tileOf)).toEqual(Array.from(r.tileOf));
+      expect(got!.art.figure(got!.tileOf[0x90])).toEqual(r.art.figure(r.tileOf[0x90]));
+    });
+
+    for (const missing of ['u4-u5-tiles.png', 'standard-tiles.png', 'standard-tiles.json'])
+      it(`gives no art, and no throw, where ${missing} is not to be had`, async () => {
+        serve(missing);
+        expect(await loadRemastered(u4Files().get('SHAPES.EGA'), null)).toBeNull();
+      });
+
+    it('gives no art, and no throw, offline', async () => {
+      serve();
+      g.fetch = () => Promise.reject(new Error('offline'));
       expect(await loadRemastered(u4Files().get('SHAPES.EGA'), null)).toBeNull();
-    } finally {
-      globalThis.fetch = was;
-    }
+    });
   });
 });
 

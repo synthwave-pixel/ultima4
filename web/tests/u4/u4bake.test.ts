@@ -11,10 +11,10 @@ import { loadResource, picture } from '../../src/data/images.ts';
 import { GameFiles } from '../../src/data/files.ts';
 import { PIECES } from '../../src/ui/skins.ts';
 import { TABLES_FROM, TABLES_TO, corridorFiles, corridorPiece } from '../../src/u4/ui/corridorArt.ts';
-import { bakeCorridor, bakeTables, bakeTiles } from '../../tools/art/u4remastered.ts';
+import { bakeCorridor, bakeTables, bakeTiles } from '../../tools/art/u4bake.ts';
 
 /**
- * The bake (tools/art/u4remastered.ts) run again on the developer's Ultima V files (../gamedata/ultima5) and held
+ * The bake (tools/art/u4bake.ts) run again on the developer's Ultima V files (../gamedata/ultima5) and held
  * against what is committed in public/graphics. Skipped where Ultima V's files are not to hand.
  */
 
