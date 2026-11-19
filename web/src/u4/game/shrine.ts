@@ -27,6 +27,7 @@ import { readPicture } from '../data/pictures.ts';
 import type { U4Game } from './game.ts';
 import { log, matches, readWord, tell } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
+import { cameTo, visionSeen } from './journal.ts';
 
 /** What a shrine needs of the play screen: the log, the panel, SHRINE.CON shown on the view (null: the map), the view. */
 export interface ShrineView {
@@ -183,6 +184,7 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
     view.panel();
     await aKey(g, () => view.idle?.());
     await tell(g, t.visions[v][cycles - 1]);
+    visionSeen(g, v, cycles);
     await aKey(g, () => view.idle?.());
   } else {
     // Partial Avatarhood: the screen flashed (Gra_09, twice), the virtue 0 (an Eighth: no spirituality for it).
@@ -206,6 +208,7 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
  */
 export async function shrine(g: U4Game, view: ShrineView, loc: number): Promise<void> {
   const v = loc - FIRST_SHRINE;
+  cameTo(g, v);
   if (!(g.s.runes & (1 << v))) {
     await tell(g, g.data.exe.shrine.lines.noRune);
     return;

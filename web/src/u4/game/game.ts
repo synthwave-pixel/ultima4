@@ -17,6 +17,7 @@ import { noAura, type Aura } from './aura.ts';
 import type { TownState } from './town.ts';
 import { Vocabulary } from '../../game/words.ts';
 import { newVirtueState, type VirtueState } from './virtue.ts';
+import { newJournalState, type JournalState } from './journal.ts';
 
 /** An empty table of 32 creatures or things. */
 const noOne = (): Npcs => readNpcs(new Uint8Array(256));
@@ -43,6 +44,8 @@ export class U4Game extends GameCore {
   lastSpell = new Map<number, number>();
   /** The port's own throttles of Story's and Modern's deeds (virtue.ts), saved beside PARTY.SAV. */
   virtue: VirtueState = newVirtueState();
+  /** What the journal remembers (journal.ts), saved beside PARTY.SAV. */
+  journal: JournalState = newJournalState();
   /** The squares of Britannia a spell changed (Dispel's), by their index in `world`, till the window is read again. */
   readonly worldEdits = new Set<number>();
   private ownWorld: Uint8Array | null = null;

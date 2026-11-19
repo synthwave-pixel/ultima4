@@ -1,0 +1,305 @@
+/**
+ * journal.ts
+ *
+ * What Ultima IV's journal remembers (the port's, the virtue audit's section 6: 1985 left it to the player's own
+ * notebook, as Ultima V's 1988 did): the places entered, the shrines come to, the visions seen, the syllables of the
+ * Word of Passage heard, the townsfolk's clues heard and the things heard of, the companions who would not join - and
+ * the notes, each clue as it was said, with who said it, where and the move. PARTY.SAV holds none of it: it is kept in
+ * the save beside it (JournalState), as plan 6a keeps its VirtueState, so a save carried to DOS still plays; an older
+ * save has an empty journal.
+ *
+ * What is said is taken down as it is said (`heard`, from talk.ts's `says`: the townsfolk, the merchants, Hawkwind and
+ * Lord British), the visions as they are granted (`visionSeen`). A clue is what Ultima V's journal calls one: an answer
+ * that names one of the clue words (CLUES, the audit's), a mantra or a syllable, or answers a keyword that is one - and
+ * the reply to the question asked after such a keyword, taken down with its question. Nothing here is shown: the
+ * journal's pages (journalPages.ts) read it.
+ */
+
+import { creatureName } from '../data/avatarExe.ts';
+import { syllables } from '../data/codexText.ts';
+import type { TalkRecord } from '../data/talk.ts';
+import type { U4Game } from './game.ts';
+
+/** A note: who said it, where (a place 1-16, a shrine 0x19-0x20, 0 Britannia), the move, and the clue words in it. */
+export interface JournalNote {
+  who: string;
+  place: number;
+  text: string;
+  move: number;
+  /** The clue words it was taken down for (CLUES' words, "mantra" or "syllable"): its topics (journalPages.ts). */
+  words: string[];
+}
+
+/** The journal's own state, saved beside PARTY.SAV. */
+export interface JournalState {
+  /** The places entered (CMD_Enter's locations: 1-16, the dungeons 0x11-0x18 with plan 7). */
+  entered: number[];
+  /** The virtues whose shrine the party has come to (C_E72C), let in or kept out. */
+  shrines: number[];
+  /** The visions seen (D_8332): virtue * 3 + cycles - 1. */
+  visions: number[];
+  /** The syllables of the Word of Passage heard, by principle (0-2). */
+  syllables: number[];
+  /** What of the townsfolk's has been heard: "<place>.<record>.<clue>" (clueFields' ids), and "....name". */
+  heard: string[];
+  /** What has been heard of: a thing ("bell", "mysticArmour"...), "stone:<n>", "companion:<class>". */
+  named: string[];
+  /** The companions who would not join for their virtue (TLK_join), by class. */
+  refused: number[];
+  notes: JournalNote[];
+}
+
+export const newJournalState = (): JournalState => ({
+  entered: [],
+  shrines: [],
+  visions: [],
+  syllables: [],
+  heard: [],
+  named: [],
+  refused: [],
+  notes: [],
+});
+
+/** The most notes kept (Ultima V's journal's): the oldest go. */
+const MAX_NOTES = 200;
+
+/** A save's journal as far as it is sound; an empty one for what is not (older saves have none). */
+export function validJournalState(d: unknown): JournalState {
+  const j = newJournalState();
+  if (!d || typeof d !== 'object') return j;
+  const o = d as Partial<Record<keyof JournalState, unknown>>;
+  const ints = (x: unknown): number[] => (Array.isArray(x) ? x.filter((n): n is number => Number.isInteger(n)) : []);
+  const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
+  j.entered = ints(o.entered);
+  j.shrines = ints(o.shrines);
+  j.visions = ints(o.visions);
+  j.syllables = ints(o.syllables);
+  j.heard = strs(o.heard);
+  j.named = strs(o.named);
+  j.refused = ints(o.refused);
+  if (Array.isArray(o.notes))
+    for (const n of o.notes as Partial<JournalNote>[])
+      if (n && typeof n.who === 'string' && typeof n.text === 'string' && Number.isInteger(n.place) && Number.isInteger(n.move))
+        j.notes.push({ who: n.who, place: n.place!, text: n.text, move: n.move!, words: strs(n.words) });
+  return j;
+}
+
+/** A record's text as one paragraph: the 1985 breaks (the PC's sixteen columns) spaces (talk.ts's reflow). */
+export const flow = (text: string): string => text.replace(/\s*\n\s*/g, ' ').trim();
+
+/**
+ * The words that make what is said a clue (the virtue audit's CLUES, the port's, as Ultima V's placeClues keeps its),
+ * matched whole, a plural too; and a townsman's keyword is a clue's where it begins as one of them does (C_A4B4 matches
+ * on four letters: MANT, RUNE, STON...). "Word of passage" stands for PASSAGE (the guards' passages are none); the
+ * sextant, telescope, mystic arms and the gate (Merlin's black stone) are the journal's things.
+ */
+export const CLUES = [
+  'mantra',
+  'rune',
+  'stone',
+  'shrine',
+  'abyss',
+  'codex',
+  'bell',
+  'book',
+  'candle',
+  'skull',
+  'horn',
+  'wheel',
+  'key',
+  'syllable',
+  'word of passage',
+  'avatar',
+  'moongate',
+  'moon gate',
+  'mandrake',
+  'nightshade',
+  'sextant',
+  'telescope',
+  'mystic',
+];
+/** A keyword's four letters that make its answer a clue, by the clue word it stands for. */
+export const CLUE_STEMS: Record<string, string> = {
+  ...Object.fromEntries(CLUES.filter((w) => !w.includes(' ')).map((w) => [w.slice(0, 4).toUpperCase(), w])),
+  WORD: 'word of passage',
+  GATE: 'moongate',
+};
+const CLUE_RE = new RegExp(`\\b(${CLUES.join('|')})(s|es)?\\b`, 'gi');
+
+/** The NPC's tile: Lord British on his throne (talk.ts), a merchant across a counter (shops.ts). */
+const LORD_BRITISH = 0x5e;
+/** D_1E98: Lord British's name. */
+const LB_NAME = 92;
+
+/** A word whole, its case aside. */
+const whole = (w: string): RegExp => new RegExp(`(^|[^a-z])${w.replace(/[^a-z]/gi, '')}([^a-z]|$)`, 'i');
+
+/** The clue words in what was said: CLUES', and "mantra" for a mantra, "syllable" for a syllable of the Word. */
+export function cluesIn(g: U4Game, said: string): string[] {
+  const out = new Set<string>();
+  for (const m of said.matchAll(CLUE_RE)) out.add(m[1].toLowerCase().replace('moon gate', 'moongate'));
+  if (g.data.exe.shrine.mantras.some((m) => whole(m).test(said))) out.add('mantra');
+  if (syllables(g.data.exe.codex.passage).some((s) => whole(s).test(said))) out.add('syllable');
+  return [...out];
+}
+
+/** The fields of a record, as C_A4B4 answers them. */
+type Field = 'job' | 'health' | 'answer1' | 'answer2' | 'question' | 'yes' | 'no';
+const FIELDS: Field[] = ['job', 'health', 'answer1', 'answer2', 'question', 'yes', 'no'];
+
+/** A clue of a record: the fields that tell it (the reply's either), and the clue words it is kept under. */
+export interface Clue {
+  fields: Field[];
+  words: string[];
+}
+
+/** The clue word a keyword stands for, if it is one's (its four letters, CLUE_STEMS). */
+const stemOf = (keyword: string): string | undefined => CLUE_STEMS[keyword.trim().toUpperCase().slice(0, 4)];
+
+/**
+ * A record's clues, by id: an answer to a keyword that is a clue word's, or whose words name one; the reply to the
+ * question asked after such a keyword ('reply', yes or no, either telling it); any other field whose words name one.
+ */
+export function clueFields(g: U4Game, r: TalkRecord): Map<string, Clue> {
+  const out = new Map<string, Clue>();
+  const words = (f: Field): string[] => cluesIn(g, flow(r[f]));
+  const keyed: Partial<Record<Field, string | undefined>> = { answer1: stemOf(r.keyword1), answer2: stemOf(r.keyword2) };
+  const after = r.questionAfter === 'keyword1' ? keyed.answer1 : r.questionAfter === 'keyword2' ? keyed.answer2 : undefined;
+  for (const f of FIELDS) {
+    if (f === 'yes' || f === 'no') continue;
+    const w = new Set([...words(f), ...(keyed[f] ? [keyed[f]] : [])]);
+    if (w.size) out.set(f, { fields: [f], words: [...w] });
+  }
+  if (after) out.set('reply', { fields: ['yes', 'no'], words: [...new Set([after, ...words('yes'), ...words('no')])] });
+  else for (const f of ['yes', 'no'] as const) if (words(f).length) out.set(f, { fields: [f], words: words(f) });
+  return out;
+}
+
+/** Where a note was taken, as the journal says it: the place's name, a shrine's, or Britannia. */
+export function placeName(g: U4Game, place: number): string {
+  const exe = g.data.exe;
+  if (place >= 0x19 && place <= 0x20) {
+    const of = exe.shrine.lines.shrineOf;
+    return `${of.charAt(0).toUpperCase()}${of.slice(1)} ${exe.names[151 + place - 0x19]}`;
+  }
+  return place >= 1 && place <= 32 ? exe.placeNames[place - 1] : exe.placeNames[0];
+}
+
+const add = <T>(list: T[], x: T): void => {
+  if (!list.includes(x)) list.push(x);
+};
+
+/** A note taken: once for the same words, the oldest going past MAX_NOTES. */
+function note(g: U4Game, who: string, place: number, text: string, words: string[]): void {
+  const j = g.journal;
+  if (!text || j.notes.some((n) => n.text === text)) return;
+  j.notes.push({ who, place, text, move: g.s.moves, words });
+  if (j.notes.length > MAX_NOTES) j.notes.splice(0, j.notes.length - MAX_NOTES);
+}
+
+/** What the journal hears of things by their names (the port's words), each kept in `named` once heard. */
+export const THINGS: Record<string, RegExp> = {
+  bell: /\bbell\b/i,
+  book: /\bbook\b/i,
+  candle: /\bcandle\b/i,
+  horn: /\bhorn\b/i,
+  wheel: /\bwheel\b/i,
+  skull: /\bskull\b/i,
+  sextant: /\bsextants?\b/i,
+  telescope: /\btelescope\b/i,
+  mysticArmour: /\bmystics\b|\bmystic (arms|armou?r|robes?)\b/i,
+  mysticWeapons: /\bmystics\b|\bmystic (arms|weapons?|swords?)\b/i,
+};
+
+/**
+ * Hearing of things by name: the quest's things, the stones by their colour (D_0884's), the syllables of the Word (whole:
+ * "ver", not "very"), the companions by their names (the party's roster).
+ */
+function hearsOf(g: U4Game, said: string): void {
+  const j = g.journal;
+  for (const [thing, re] of Object.entries(THINGS)) if (re.test(said)) add(j.named, thing);
+  g.data.exe.items.stoneColours.forEach((c, i) => {
+    if (new RegExp(`\\b${c} stone`, 'i').test(said)) add(j.named, `stone:${i}`);
+  });
+  syllables(g.data.exe.codex.passage).forEach((syl, i) => {
+    if (whole(syl).test(said)) add(j.syllables, i);
+  });
+  const s = g.s;
+  for (const m of s.members) if (m.name && m.cls !== s.members[0].cls && whole(m.name).test(said)) add(j.named, `companion:${m.cls}`);
+}
+
+/** Who a townsman is to the journal: their name, once the party has heard it said (C_A4B4's "I am"), else their look. */
+function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): string {
+  return g.journal.heard.includes(`${place}.${record}.name`) ? flow(r.name) : flow(r.look).replace(/[.!]$/, '');
+}
+
+/**
+ * What was said to the party (talk.ts's `says`): the things, stones, syllables and companions named heard of; and, said
+ * by someone talked to, a clue of theirs taken down - a townsman's by their record (clueFields), Lord British's or a
+ * merchant's where its words name one.
+ */
+export function heard(g: U4Game, text: string): void {
+  const said = flow(text);
+  // (What the party sees of someone, C_A4B4's look, is no word of theirs: "a mystic wizard" is no mystic arms.)
+  if (!said || said.startsWith('You see ')) return;
+  hearsOf(g, said);
+  const slot = g.talkingTo;
+  const town = g.town;
+  if (slot < 0 || !town) return;
+  const n = g.monsters;
+  const place = g.s.location;
+  const record = n.talk[slot];
+  const r = record && n.baseTile[slot] !== LORD_BRITISH ? town.talk[record - 1] : null;
+  const j = g.journal;
+  if (r) {
+    // TLK_join's companion is a town's record 1 (talk.ts join): met.
+    if (place >= 5 && place <= 12 && record === 1) add(j.named, `companion:${place - 5}`);
+    if (said.endsWith(`I am ${flow(r.name)}`)) return add(j.heard, `${place}.${record}.name`);
+    for (const [id, clue] of clueFields(g, r)) {
+      const f = clue.fields.find((k) => flow(r[k]) === said);
+      if (!f) continue;
+      add(j.heard, `${place}.${record}.${id}`);
+      const asked = f === 'yes' || f === 'no' ? `${flow(r.question)} ` : '';
+      return note(g, whoIs(g, place, record, r), place, `${asked}${said}`, clue.words);
+    }
+    // A townsman's answer that is no clue; else what is said across a counter (a merchant's own words, shops.ts).
+    if (FIELDS.some((f) => flow(r[f]) === said)) return;
+  }
+  const words = cluesIn(g, said);
+  if (!words.length) return;
+  const who = n.baseTile[slot] === LORD_BRITISH ? g.data.exe.names[LB_NAME] : creatureName(g.data.exe, n.baseTile[slot]);
+  note(g, who, place, said, words);
+}
+
+/** Something said taken down whole, clue or not (Hawkwind's counsel, SHP_hawkwind): `who` said it, where the party is. */
+export function noteSaid(g: U4Game, who: string, text: string): void {
+  const said = flow(text);
+  hearsOf(g, said);
+  note(g, who, g.s.location, said, cluesIn(g, said));
+}
+
+/** C_E72C: the party at the shrine of virtue `v`, let in or kept out. */
+export function cameTo(g: U4Game, v: number): void {
+  add(g.journal.shrines, v);
+}
+
+/** Who a vision's note says told it (the port's word). */
+export const VISION = 'A vision';
+
+/** The vision of `cycles` granted at the shrine of virtue `v` (D_8332): seen, and taken down, a vision its teller. */
+export function visionSeen(g: U4Game, v: number, cycles: number): void {
+  add(g.journal.visions, v * 3 + cycles - 1);
+  const said = flow(g.data.exe.shrine.visions[v][cycles - 1]);
+  hearsOf(g, said);
+  note(g, VISION, 0x19 + v, said, cluesIn(g, said));
+}
+
+/** CMD_Enter: into place `loc`. */
+export function entered(g: U4Game, loc: number): void {
+  add(g.journal.entered, loc);
+}
+
+/** TLK_join: the companion of class `cls` would not join, their virtue too low. */
+export function refused(g: U4Game, cls: number): void {
+  add(g.journal.refused, cls);
+}

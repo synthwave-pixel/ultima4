@@ -15,6 +15,7 @@ import type { U4Game } from './game.ts';
 import { ask, say, type Shop } from './shops.ts';
 import { log, matches, readLine } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
+import { noteSaid } from './journal.ts';
 
 /** D_1E98[151...158]: the virtues' names. */
 const VIRTUES = 151;
@@ -67,6 +68,8 @@ export const hawkwind: Shop = async (g) => {
       continue;
     }
     const band = counselBand(s.karma[v]);
+    // Taken down whole (the journal's, the audit's section 6), his name his own words' (D_3D29's "I am Hawkwind").
+    noteSaid(g, /I am (\w+)/.exec(l.intro)?.[1] ?? '', t.counsel[band][v]);
     await say(g, t.counsel[band][v]);
     if (band === 4) {
       await say(g, l.shrine);

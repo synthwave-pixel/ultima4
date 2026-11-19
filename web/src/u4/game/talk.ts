@@ -25,6 +25,7 @@ import { lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
+import { heard, refused } from './journal.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
@@ -90,13 +91,14 @@ async function wrapped(g: U4Game, text: string): Promise<void> {
 
 /**
  * The townsman's words: in the speech box with Dialog on Play (paged as it fills), else the log - each word wrapped to
- * the window, and learnt from.
+ * the window, learnt from, and heard by the journal (journal.ts: a clue taken down).
  */
 export async function says(g: U4Game, text: string): Promise<void> {
   if (speech.speechOn(g)) speech.speak(g);
   else toLog(g);
   await wrapped(g, flow(text));
   g.words.learn(g, text);
+  heard(g, text);
 }
 
 /** Words to the log that are no townsman's (a shrine's): each of their lines wrapped to the window, and learnt from. */
@@ -276,6 +278,7 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   }
   if (s.karma[cls] < 40 && s.karma[cls] !== 0) {
     await says(g, `Thou art not ${VIRTUES[cls]} enough for me to join thee.`);
+    refused(g, cls);
     return false;
   }
   if (100 * s.size + 100 > s.members[0].maxHp) {

@@ -19,6 +19,7 @@ import { readNpcs, writeNpcs } from '../data/maps.ts';
 import { PARTY_SIZE, readParty, writeParty } from '../state/party.ts';
 import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
+import { validJournalState, type JournalState } from './journal.ts';
 
 export const U4_SAVE_VERSION = 1;
 
@@ -33,6 +34,8 @@ export interface U4SaveData extends StoredSave {
   appearance?: unknown;
   /** The throttles of Story's and Modern's deeds (virtue.ts); older saves have none. */
   virtue?: VirtueState;
+  /** What the journal remembers (journal.ts); older saves have none, and an empty journal. */
+  journal?: JournalState;
 }
 
 const NPCS_SIZE = 256;
@@ -50,6 +53,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     tipsShown: [...g.tipsShown],
     appearance: g.appearance,
     virtue: g.virtue,
+    journal: g.journal,
   };
 }
 
@@ -87,6 +91,7 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.tipsShown = new Set(Array.isArray(d.tipsShown) ? d.tipsShown.filter((t): t is string => typeof t === 'string') : []);
   g.appearance = validAppearance(d.appearance);
   g.virtue = validVirtueState(d.virtue);
+  g.journal = validJournalState(d.journal);
 }
 
 const party = (d: StoredSave) => readParty(fromBase64(d.save));

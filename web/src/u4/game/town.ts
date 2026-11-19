@@ -12,6 +12,7 @@ import { readNpcs, readTown, worldTile, type Npcs } from '../data/maps.ts';
 import { readTalk, type TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import type { Dir } from './move.ts';
+import { entered } from './journal.ts';
 
 /** The places' files, by location 1-16 (C_3E30's D_0824, EXPLO's D_1738): NAME.ULT and NAME.TLK. */
 export const PLACE_FILES: readonly string[] = [
@@ -85,6 +86,7 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
     return false;
   }
   s.location = loc;
+  entered(g, loc);
   s.outX = s.x;
   s.outY = s.y;
   g.outMonsters = copyNpcs(g.monsters);
