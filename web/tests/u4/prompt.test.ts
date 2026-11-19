@@ -56,7 +56,8 @@ function inBritain(): Seen & { printed: () => string; play: U4Play; states: stri
 }
 const run = async (s: { play: U4Play }) => expect(s.play.run()).rejects.toThrow(/ran out of keys/);
 /** Two prompts with no line between them. */
-const doubled = (raw: string): boolean => /\x10[^\n]*\x10/.test(raw);
+const PROMPT = String.fromCharCode(0x10);
+const doubled = (raw: string): boolean => raw.split('\n').some((line) => line.split(PROMPT).length > 2);
 
 describe('the prompt after a look that spends no turn', () => {
   for (const [name, script] of [
