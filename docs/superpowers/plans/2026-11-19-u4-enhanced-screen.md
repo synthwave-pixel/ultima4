@@ -212,3 +212,20 @@ the compass with 'full' as `byCompass` already reads.
       maps. Commit.
 
 ## Progress
+
+## Progress (2026-11-19)
+
+Tasks 1-6 done. Upstream: ultima5 PR #35 (`u4-enhanced-seams`, `4750802`, base `dungeon-map-core` - stacked on #34;
+open, not merged), merged into ultima4 main (`3de017b`, cleanly). On ultima4 main, committed locally: the Interface
+honoured and PC EGA the one look (task 3), the Enhanced frame, panel and borders (task 4), the dungeon map's Standard
+modes and Change View (task 5). `docs/fixing-1985.md` unchanged: 8a changes no rule of the game. The rulings are in
+the executor's ledger and report.
+
+- Checks: `npm test` 370 files, 3001 passed; `test:nodata` 547; lint, build, prettier clean; the fuzzer 2000 fights,
+  0 with faults.
+- Browser (headless Playwright against the dev server, the GOG zip given to the installer): the title in Enhanced, a
+  new game in Enhanced PC EGA (the panel, the moons, "Wind:" and its arrow), Deceit's first level with the small map
+  over the log and, by Change View's option, the whole level with the view small beside it and a compass step; no
+  console errors.
+- Not done (their plans): Ztats (8b); Remastered and the bake (8c-8e); a mid-game change of interface (no in-play
+  Settings yet); the party box's title (Mana, XP) with Ztats.
