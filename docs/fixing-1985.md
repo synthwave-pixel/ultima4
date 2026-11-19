@@ -489,6 +489,14 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   digit; Escape there is B (nothing said at the virtue; no spirituality lost at a mantra), and an empty line 1985's
   wrong answer. The elevation's rune stays in the view till the key (the review's fix: the play's idle redrew
   SHRINE.CON over it).
+- **Humility's mantra, heard turned about (the owner's, plan 6b's follow-up).** 1985 never says it: Magincia's ghost
+  Faultless gives pride's mantra, Humility's turned about ("...is 'MUL'"), and Vesper's Gem says Humility's is its
+  opposite; a typist of 1985 turned it about in their head. The port's vocabulary learns a word turned about only from
+  five letters (Goeth's, words.ts), so the shrine's list never had it. Now, Humility's alone (no other word or mantra is
+  turned about, `u4Lexicon.ts` TURNED_MANTRA, pinned against every TLK): heard whole, the word is kept as said, and the
+  shrine's list offers it - a wrong mantra, its 3 spirituality as any - and Humility's own beside it. Keyboard input
+  types as ever. The journal shows it as it was heard ("Mantra heard: MUL"), never Humility's own (shrine.test,
+  journalPages.test).
 - **Entering.** A's Enter (and E) on a shrine's square (TIL_1E) says "Enter the Shrine of" and its virtue (CMD_Enter),
   then C_E72C; the full moons' open gate (phase 4 both: C_2A91's test; the analysis's "new moon" is wrong) flashes the
   view and enters the Shrine of Spirituality, unannounced as the PC's. Either way the party is back on the square it
