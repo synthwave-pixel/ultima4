@@ -661,14 +661,18 @@ CMD_Ztats in both interfaces (`web/src/u4/game/ztats.ts`): Retro draws 1985's pa
 V's layout with Ultima IV's content; the pages and their order are 1985's, the keys Ultima V's. Each holds a test in
 `web/tests/u4/ztats.test.ts`.
 
-- **The turn (both, as 1985's).** Ztats spends the turn, in Britannia, below and in a fight (the member's), from A's
-  Ztats or Z, as CMD_Ztats did in every mode's loop. B at "Ztats for" (the menu that asks whose, a party of more than
-  one) spends none - the port's menus' rule, as "Who opens?"; 1985's AskChara spent it all the same.
+- **No turn (the owner's, every mode: a change from 1985).** "Let's not have checking stats cost a turn." 1985's
+  CMD_Ztats spent the turn in every loop (U4_MAIN.C, U4_DNG.C, U4_COMBA.C); the port's costs none, in Britannia, below
+  and in a fight. Out of a fight no move is counted and nothing of a turn passes - no food eaten, no creature's move,
+  no torch burnt below, and not even the clock's tick before the next prompt (the wind, the moons and the creatures'
+  frames as they were). In a fight the member keeps their turn and acts after it, as Ultima V's port's Ztats does
+  (`game/combat.ts` `again`). B at "Ztats for" spends nothing either.
 - **The keys (the port's, Ultima V's).** Right, Down and A turn on, Left and Up back, in 1985's order (after the last
   member the weapons, before the weapons the last member, round the end); B, Escape or Space leave; 1-8 a member, 0 the
-  weapons (1985's). Any other key does nothing - 1985 left the pages on any. On an Enhanced list longer than its box
+  weapons (1985's). By controller A's menu names it Stats (and Klimb Climb), as Ultima V's controller menu does;
+  Classic input keeps 1985's words. Any other key does nothing - 1985 left the pages on any. On an Enhanced list longer than its box
   Up and Down scroll it (Ultima V's listPage); 1985's pages never scrolled, so Retro's turn.
 - **What is shown (display only).** Retro cuts a title to the twelve letters C_45D6 measured it by (1985 printed a
   longer name whole, its closing bracket past the panel); its mixtures stop at X, three columns of eight, as 1985's did.
-  Enhanced's lists hold what is owned, a name past Ultima V's ten letters shortened ("Mys. Sword"), and scroll to the
-  last.
+  Enhanced's lists hold what the party has - the arms the members hold readied counted in, marked * - a name past
+  Ultima V's ten letters shortened ("Mys. Sword"), and scroll to the last.

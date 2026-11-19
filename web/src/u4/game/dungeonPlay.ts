@@ -59,6 +59,7 @@ import { sightedCreature } from './dungeonView.ts';
 import { showVirtues } from './virtue.ts';
 import { enhanced } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
+import { plainName } from './plainName.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -131,7 +132,7 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   const say = (t: string): void => screen.say(t);
   const c = here(g);
   const out: Offer[] = [];
-  if (ladderUp(c)) out.push({ label: 'Klimb', run: async () => ladder(g, klimb(g, say)) });
+  if (ladderUp(c)) out.push({ label: plainName(g, 'Klimb'), run: async () => ladder(g, klimb(g, say)) });
   if (ladderDown(c)) out.push({ label: 'Descend', run: async () => ladder(g, descend(g, say)) });
   const searchLine: Offer = { label: 'Search', run: async () => (await search(g, screen.search)) || 'held' };
   // Story and Modern: an orb's touch, said on its line (decision 3).
@@ -170,7 +171,7 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
         return 'held';
       },
     });
-  out.push({ label: 'Ztats', run: () => ztatsCommand(g, screen.ztats) });
+  out.push({ label: plainName(g, 'Ztats'), run: () => ztatsCommand(g, screen.ztats) });
   out.push({ label: 'Virtues', run: async () => (await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (await journalScreen(g, screen.journal), 'held') });
   out.push({ label: 'Pass', run: async () => (say(g.data.exe.dungeon.lines.pass), true) });
@@ -222,7 +223,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   if (k === Pad.A || k === K.Enter) {
     const items = dungeonOffers(g, screen);
     // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
-    const unwatch = watchXp(g, screen.ztats, (at) => items[at]?.label === 'Ztats');
+    const unwatch = watchXp(g, screen.ztats, (at) => items[at]?.label === plainName(g, 'Ztats'));
     let i: number;
     try {
       i = await choose(g, 'Commands', items, 0);

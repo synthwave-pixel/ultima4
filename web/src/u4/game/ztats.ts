@@ -82,16 +82,16 @@ export async function showZtats(g: U4Game, view: ZtatsView, first: number): Prom
 
 /**
  * CMD_Ztats: in a fight "Ztats" and the page of the member whose turn it is; else whose ("Ztats for", asked of a party
- * of more than one; the keyboard's 0 the party's weapons), and the pages. True: a turn passes, as 1985's; 'held', B at
- * the menu (the port's menus spend none).
+ * of more than one; the keyboard's 0 the party's weapons), and the pages. Always 'held': a look costs no turn, in a
+ * fight or out (the owner's; 1985 spent one) - the member keeps theirs, as Ultima V's port's Ztats does.
  */
-export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<true | 'held'> {
+export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<'held'> {
   const s = g.s;
   const z = g.data.exe.ztats;
   if (g.battle) {
     view.say(z.ztats);
     await showZtats(g, view, Math.max(0, g.battle.turn));
-    return true;
+    return 'held';
   }
   let first = 0;
   if (s.size > 1) {
@@ -113,9 +113,9 @@ export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<true | '
     else if (at < 0) return 'held';
     else first = at;
   }
-  view.say(`${z.ztatsFor} ${first === WEAPONS ? '0' : s.members[first].name}`);
+  view.say(`${z.ztatsFor} ${first === WEAPONS ? z.weapons : s.members[first].name}`);
   await showZtats(g, view, first);
-  return true;
+  return 'held';
 }
 
 /** Experience as the panel has room for it (Ultima V's frame.ts thousands): whole under a thousand, else to a tenth. */

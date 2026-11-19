@@ -46,14 +46,25 @@ export function fitName(name: string, width = SHORT): string {
   return name.slice(0, width);
 }
 
-/** A boxed list's lines (listLine): what is owned, each its count two wide, a dash and its name; null off a list. */
+/**
+ * A boxed list's lines (listLine): what is owned, each its count two wide, a mark and its name; null off a list. The
+ * arms count those the members hold readied as well as the party's stock - what the party has, as Ultima V counts its
+ * armaments - marked * where any are readied (else -), so the list is never empty while anyone is armed.
+ */
 export function listLines(g: U4Game, page: number): string[] | null {
   const s = g.s;
   const exe = g.data.exe;
-  const lines = (counts: number[], names: string[], from = 0): string[] =>
-    counts.flatMap((n, i) => (i >= from && n > 0 ? [`${putl(n, 2, ' ')}-${fitName(names[i] ?? '')}`] : []));
-  if (page === WEAPONS) return lines(s.weapons, exe.weaponNames, 1);
-  if (page === ARMOUR) return lines(s.armours, exe.armourNames, 1);
+  // (Three figures where the stock and the readied pass 99, as Ultima V's arrows do: the name a letter shorter.)
+  const line = (n: number, worn: boolean, name: string): string => {
+    const count = putl(n, 2, ' ');
+    return `${count}${worn ? '*' : '-'}${fitName(name, INSIDE - count.length - 1)}`;
+  };
+  const lines = (counts: number[], names: string[], from = 0, held: (i: number) => number = () => 0): string[] =>
+    counts.flatMap((n, i) => (i >= from && n + held(i) > 0 ? [line(n + held(i), held(i) > 0, names[i] ?? '')] : []));
+  const members = s.members.slice(0, s.size);
+  const readied = (arm: 'weapon' | 'armour') => (i: number) => members.filter((m) => m[arm] === i).length;
+  if (page === WEAPONS) return lines(s.weapons, exe.weaponNames, 1, readied('weapon'));
+  if (page === ARMOUR) return lines(s.armours, exe.armourNames, 1, readied('armour'));
   if (page === REAGENTS) return lines(s.reagents, exe.reagentNames);
   if (page === MIXTURES) return lines(s.mixtures, exe.spellNames);
   return null;

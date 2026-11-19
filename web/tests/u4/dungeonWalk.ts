@@ -238,7 +238,7 @@ export function pilot(g: U4Game, goals: Goal[], met: (goal: Goal) => boolean): (
       return queued.shift() as number;
     }
     if (way.first === 'up' || way.first === 'down') {
-      queued.push(Pad.A, way.first === 'up' ? 'Klimb' : 'Descend');
+      queued.push(Pad.A, way.first === 'up' ? 'Climb' : 'Descend');
       return queued.shift() as number;
     }
     const f = way.first;

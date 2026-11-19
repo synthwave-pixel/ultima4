@@ -55,7 +55,7 @@ describe('playing below (DNG_main)', () => {
     const shown = it.g.menuShown!;
     expect(shown.labels[0]).toBe('Search');
     expect(shown.enabled[shown.labels.indexOf('Ignite torch')]).toBe(false);
-    expect(shown.labels).not.toContain('Klimb');
+    expect(shown.labels).not.toContain('Climb');
     // A chest: Get chest; a ladder down: Descend, to level 2.
     const chest = below();
     chest.g.dungeon!.levels[0][3 * 8 + 3] = 0x40;
@@ -147,7 +147,7 @@ describe('playing below (DNG_main)', () => {
   it('enters Deceit from its square and climbs out again, by controller alone, saved outside', async () => {
     const it = atDungeon(DECEIT);
     it.g.options.input = 'controller';
-    steps(it.g, it.p, [Pad.A, 'Enter', Pad.A, 'Klimb']);
+    steps(it.g, it.p, [Pad.A, 'Enter', Pad.A, 'Climb']);
     const before = localSave.writes;
     await play(it);
     expect([it.g.s.location, it.g.s.x, it.g.s.y]).toEqual([0, ...data.exe.places[DECEIT - 1]]);
@@ -346,7 +346,7 @@ describe('saves below (DNGMAP.SAV)', () => {
     const it = below();
     it.g.dungeon!.levels[0][3 * 8 + 3] = 0x20;
     it.g.dungeon!.levels[1][3 * 8 + 3] = 0x10;
-    steps(it.g, it.p, [Pad.A, 'Descend', Pad.A, 'Klimb']);
+    steps(it.g, it.p, [Pad.A, 'Descend', Pad.A, 'Climb']);
     const before = localSave.writes;
     await play(it);
     expect(localSave.writes - before).toBe(3); // the journey's start, level 2, level 1

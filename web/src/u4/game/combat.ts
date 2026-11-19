@@ -32,6 +32,7 @@ import { EAST, here, loadDungeon, NORTH, setCell, SOUTH, stepFrom, WEST } from '
 import { entered } from './journal.ts';
 import { chestInFight } from './chest.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
+import { plainName } from './plainName.ts';
 import type { Mark } from './shops.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
@@ -392,7 +393,7 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   // C_73B8: the chest the member stands on (a room's, or a chest cell's field).
   const at = b.party[i];
   out.push({ label: 'Get chest', act: 'chest', enabled: !!at && b.field[at.y * 11 + at.x] === CHEST });
-  out.push({ label: 'Ztats', act: 'ztats' });
+  out.push({ label: plainName(g, 'Ztats'), act: 'ztats' });
   out.push({ label: 'Pass', act: 'pass' });
   return out;
 }
@@ -456,7 +457,8 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     else if (line.act === 'chest') getChest(g, view, i);
     else if (line.act === 'cast') return castInFight(g, view, i);
     else if (line.act === 'use') return useCommand(g, useView(view));
-    else if (line.act === 'ztats') return (await ztatsCommand(g, ztatsView(view)), true);
+    else if (line.act === 'ztats')
+      return (await ztatsCommand(g, ztatsView(view)), false); // a look: the turn kept
     else if (line.act === 'auto') {
       setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(g.options.autoCombat) + 1) % AUTO_COMBAT.length]);
       view.say(`Auto combat: ${AUTO_COMBAT_NAMES[g.options.autoCombat]}`);
@@ -488,7 +490,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   }
   if (k === 0x43) return castInFight(g, view, i); // C, or Y (the owner's)
   if (k === 0x55) return useCommand(g, useView(view)); // U: B leaves the list, the turn not spent
-  if (k === 0x5a) return (await ztatsCommand(g, ztatsView(view)), true); // Z: the turn's member's page, the turn spent (1985's)
+  if (k === 0x5a) return (await ztatsCommand(g, ztatsView(view)), false); // Z: the turn's member's page, the turn kept
   if (NOT_HERE.has(k)) {
     view.say('Not Here!');
     return true;

@@ -235,6 +235,7 @@ describe("Ultima V's Enhanced layout, Ultima IV's content (ztatsEnhanced.ts)", (
     const { g, p, cells } = make('standard');
     g.s.weapons[1] = 3;
     g.s.weapons[15] = 1;
+    g.s.members[0].weapon = 0; // hands: nothing readied to count
     drawEnhancedPage(g, WEAPONS, 0);
     expect(cells(0)).toBe('   \x02Weapons\x01   ');
     expect(cells(1)).toBe(`\x10${'\x11'.repeat(13)}\x13`);
@@ -261,6 +262,22 @@ describe("Ultima V's Enhanced layout, Ultima IV's content (ztatsEnhanced.ts)", (
     drawEnhancedPage(g, MIXTURES, 19);
     expect(cells(8)).toBe(`\x17${`12-${data.exe.spellNames[25]}`.padEnd(13)}\x17`);
     expect(p.rows[10].slice(30, 33).join('')).toBe('\x02\x18\x01');
+  });
+
+  it('lists the arms the members hold, marked, so Weapons and Armour are never empty while anyone is armed', () => {
+    const { g, cells } = make('standard');
+    g.s.size = 2;
+    Object.assign(g.s.members[1], { name: 'Iolo', weapon: 6, armour: 2, status: 'G' }); // the Avatar: sword, leather
+    g.s.weapons[6] = 1;
+    drawEnhancedPage(g, WEAPONS, 0);
+    expect(listLines(g, WEAPONS)).toEqual([' 3*Sword']);
+    expect(cells(5)).not.toContain(data.exe.items.use.lines.noneOwned);
+    expect(listLines(g, ARMOUR)).toEqual([' 2*Leather']);
+    g.s.weapons[1] = 4;
+    expect(listLines(g, WEAPONS)).toEqual([' 4-Staff', ' 3*Sword']);
+    g.s.weapons[15] = 99;
+    g.s.members[1].weapon = 15;
+    expect(listLines(g, WEAPONS)?.at(-1)).toBe('100*My. Sword'); // three figures: the name a letter shorter (fitName to nine)
   });
 
   it('says none owned from the file where a list or the items are empty', () => {
@@ -363,7 +380,7 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     const { g, p } = party(3);
     g.options.tileSet = 'standard';
     const moves = g.s.moves;
-    steps(g, p, [Pad.A, 'Ztats', 'M1', K.Right, K.Right, K.Right, K.Left, Pad.B]);
+    steps(g, p, [Pad.A, 'Stats', 'M1', K.Right, K.Right, K.Right, K.Left, Pad.B]);
     const seen = watching(p, () => titleOf(p));
     let menu = '';
     const next = p.next;
@@ -375,14 +392,25 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     expect(menu).toBe('Ztats for: M0,M1,M2');
     expect(seen.slice(-6)).toEqual(['M1', 'M2', 'Weapons', 'Armour', 'Weapons', '']);
     expect(p.rows[9].slice(24, 26).join('')).toBe('F:');
-    expect(g.s.moves - moves).toBe(1); // a turn, as 1985's
+    expect(g.s.moves - moves).toBe(0); // no turn (the owner's: not 1985's)
     expect(p.log).toContain(`${data.exe.ztats.ztatsFor} M1`);
+  });
+
+  it('costs no turn in Britannia: no move counted, no food eaten, the moons, wind and creatures still', async () => {
+    const { g, p } = party(3);
+    g.s.food = 50000;
+    steps(g, p, [Pad.A, 'Stats', 'M0', Pad.B]);
+    const state = (): string =>
+      JSON.stringify([g.s.moves, g.s.food, g.s.trammel, g.s.felucca, p.rows[23].join(''), [...g.monsters.x], [...g.monsters.y]]);
+    const seen = watching(p, state);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(seen.at(-1)).toBe(seen[0]); // the prompt after Ztats as the one before it
   });
 
   it('spends no turn where B leaves the member’s menu', async () => {
     const { g, p } = party(3);
     const moves = g.s.moves;
-    steps(g, p, [Pad.A, 'Ztats', Pad.B]);
+    steps(g, p, [Pad.A, 'Stats', Pad.B]);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(g.s.moves).toBe(moves);
     expect(p.log).not.toContain(data.exe.ztats.ztatsFor);
@@ -390,7 +418,7 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
 
   it('goes straight to the Avatar with a party of one, and to no member who is not there', async () => {
     const { g, p } = party(1);
-    steps(g, p, [Pad.A, 'Ztats', K.Left, 0x32, K.Right, Pad.B]);
+    steps(g, p, [Pad.A, 'Stats', K.Left, 0x32, K.Right, Pad.B]);
     const seen = watching(p, () => titleOf(p));
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(seen.slice(-5)).toEqual(['M0', 'Mixtures', 'Mixtures', 'M0', '']);
@@ -400,7 +428,7 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     const { g, p } = party(1);
     g.s.mixtures.fill(5);
     const look = (): string => `${p.rows[2].slice(25, 27).join('')}${p.rows[2][28]}|${p.rows[10][31]}`;
-    steps(g, p, [Pad.A, 'Ztats', K.Left, K.Up, K.Down, ...Array<number>(19).fill(K.Down), K.Right, Pad.B]);
+    steps(g, p, [Pad.A, 'Stats', K.Left, K.Up, K.Down, ...Array<number>(19).fill(K.Down), K.Right, Pad.B]);
     const seen = watching(p, look);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     const pages = seen.slice(-25);
@@ -431,45 +459,89 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     g.options.tileSet = 'original';
     const fills: number[][] = [];
     p.draw.fill = (x1, y1, x2, y2) => void fills.push([x1, y1, x2, y2, p.draw.pen]);
-    steps(g, p, [Pad.A, 'Ztats', 'M0', K.Right, K.Right, K.Right, K.Down, Pad.B]);
+    steps(g, p, [Pad.A, 'Stats', 'M0', K.Right, K.Right, K.Right, K.Down, Pad.B]);
     const seen = watching(p, () => titleOf(p));
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(seen.slice(-6)).toEqual(['M0', 'M1', 'M2', 'Weapons', 'Armour', '']);
     expect(fills).toContainEqual([192, 0, 311, 6, Colour.brightBlue]);
   });
 
-  it('shows the member whose turn it is in a fight, A’s Ztats or Z, the turn spent', async () => {
+  it('shows the member whose turn it is in a fight, A’s Stats or Z, and they keep their turn', async () => {
     for (const keys of [
-      [Pad.A, 'Ztats', Pad.B],
-      [0x5a, Pad.B],
+      [K.Space, Pad.A, 'Stats', Pad.B, K.Space],
+      [K.Space, 0x5a, Pad.B, K.Space],
     ]) {
       const f = field([[8, 5]], 2);
       const { g, p, b } = f;
       g.s.members[0].name = 'First';
       g.s.members[1].name = 'Second';
       steps(g, p, keys);
-      const seen = watching(p, () => titleOf(p));
+      const seen = watching(p, () => `${b.turn}:${titleOf(p)}`);
       await expect(fight(g, f.view)).rejects.toThrow(/ran out of keys/);
-      expect(seen.at(-2)).toBe('First');
-      expect(b.turn).toBe(1); // the next member's turn: the first's spent
+      // The first passes; the second looks (their page, B), then acts again (Space); the next round the first's.
+      expect(seen.filter((x) => x.endsWith('Second'))).toHaveLength(1);
+      expect(seen.at(-2)).toBe('1:'); // the second's own turn again after Ztats, their Space
+      expect(seen.at(-1)).toBe('0:'); // the round over: the first's turn
       expect(f.said).toContain(data.exe.ztats.ztats);
     }
   });
 
-  it('is in A’s menu below, and Z, a turn each', async () => {
+  it('is in A’s menu below, and Z, no turn either way: no move, the torch unburnt', async () => {
     for (const keys of [
-      [Pad.A, 'Ztats', Pad.B],
+      [Pad.A, 'Stats', Pad.B],
       [0x5a, Pad.B],
     ]) {
       const it = inDungeon(DECEIT, 1);
       it.g.options.input = 'controller';
+      it.g.s.flying = 50;
       const moves = it.g.s.moves;
       steps(it.g, it.p, keys);
       const seen = watching(it.p, () => titleOf(it.p));
       await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
       expect(seen).toContain(it.g.s.members[0].name);
-      expect(it.g.s.moves - moves).toBe(1);
+      expect([it.g.s.moves - moves, it.g.s.flying]).toEqual([0, 50]);
     }
+  });
+
+  it('turns the page by A, takes 1-8 and 0 on a page, leaves by Escape or Space, and does nothing for another key', async () => {
+    const run = async (keys: (string | number)[]): Promise<string[]> => {
+      const { g, p } = party(3);
+      steps(g, p, keys);
+      const seen = watching(p, () => titleOf(p));
+      await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+      return seen;
+    };
+    expect((await run([Pad.A, 'Stats', 'M0', Pad.A, Pad.A, Pad.B])).slice(-4)).toEqual(['M0', 'M1', 'M2', '']);
+    expect((await run([Pad.A, 'Stats', 'M0', K.Enter, Pad.B])).slice(-3)).toEqual(['M0', 'M1', '']); // Enter by pad
+    expect((await run([Pad.A, 'Stats', 'M0', 0x30, 0x33, Pad.B])).slice(-4)).toEqual(['M0', 'Weapons', 'M2', '']);
+    expect((await run([Pad.A, 'Stats', 'M0', 0x41, K.Escape])).slice(-3)).toEqual(['M0', 'M0', '']);
+    expect((await run([Pad.A, 'Stats', 'M0', K.Space])).slice(-2)).toEqual(['M0', '']);
+  });
+
+  it('names Climb and Stats plainly by controller, Klimb and Ztats with letters, as Ultima V’s menu', async () => {
+    for (const input of ['controller', 'letters'] as const) {
+      const { g, p } = party(1);
+      g.options.input = input;
+      p.keys.push(Pad.A);
+      await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+      expect(g.menuShown?.labels).toContain(input === 'controller' ? 'Stats' : 'Ztats');
+      const it = inDungeon(DECEIT, 1);
+      it.g.options.input = input;
+      it.g.dungeon!.levels[it.g.s.z][it.g.s.y * 8 + it.g.s.x] = 0x10; // a ladder up
+      it.p.keys.push(Pad.A);
+      await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
+      expect(it.g.menuShown?.labels.slice(0, 1)).toEqual([input === 'controller' ? 'Climb' : 'Klimb']);
+    }
+  });
+
+  it('says the weapons’ title where the keyboard’s 0 asked for the party', async () => {
+    const { g, p } = party(3);
+    g.options.input = 'letters';
+    p.keys.push(0x5a, 0x30, K.Escape);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    const log = p.log.replace(/\s+/g, ' ');
+    expect(log).toContain(`${data.exe.ztats.ztatsFor} ${data.exe.ztats.weapons}`);
+    expect(log).not.toContain(`${data.exe.ztats.ztatsFor} 0`);
   });
 });
 
@@ -529,7 +601,7 @@ describe('XP on the Ztats line (Enhanced; Ultima V’s frame.ts xpNumbers)', () 
         if (queue.length) return queue.shift();
         const shown = g.menuShown;
         if (stage === 0 && shown?.title === 'Commands') {
-          const at = shown.labels.indexOf('Ztats');
+          const at = shown.labels.indexOf('Stats');
           queue.push(...Array<number>(shown.enabled.slice(1, at + 1).filter(Boolean).length).fill(K.Down));
           stage = 1;
           return queue.shift();
@@ -562,7 +634,7 @@ describe('XP on the Ztats line, in a fight and below', () => {
       if (queue.length) return queue.shift();
       const shown = g.menuShown;
       if (stage === 0 && shown?.title === 'Commands') {
-        const at = shown.labels.indexOf('Ztats');
+        const at = shown.labels.indexOf('Stats');
         queue.push(...Array<number>(shown.enabled.slice(1, at + 1).filter(Boolean).length).fill(K.Down));
         stage = 1;
         return queue.shift() ?? ((stage = 2), seen.push(titleOf(p)), Pad.B);

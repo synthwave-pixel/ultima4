@@ -254,7 +254,7 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     expect(g.mapOverLog).toBe(true);
     // Up the ladder on level 1 and out (Klimb): the log whole again.
     g.dungeon!.levels[0][3 * 8 + 3] = 0x10;
-    steps(g, p, [Pad.A, 'Klimb']);
+    steps(g, p, [Pad.A, 'Climb']);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
     expect(g.s.location).toBe(0);
     expect(g.mapOverLog).toBe(false);

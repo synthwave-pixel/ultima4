@@ -71,6 +71,7 @@ import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeo
 import { u4DungeonMap } from './levelMap.ts';
 import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
+import { plainName } from './plainName.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -214,6 +215,8 @@ export class U4Play implements MoveWorld {
     journal: this.journalView,
     ztats: this.ztatsView,
   };
+  /** The clock held for the next prompt (a look that spent no time: Ztats). */
+  private clockStill = false;
   /** A creature's frame in the view below (C_AD6A's D_8CFA), rolled again as the view goes on. */
   private frame4 = 0;
 
@@ -504,7 +507,7 @@ export class U4Play implements MoveWorld {
     }
     // A ladder underfoot in Lord British's castle; the balloon's height in Britannia.
     const ground = town ? town.map[s.y * 32 + s.x] : -1;
-    if (s.location === 1 && ground === 0x1b) out.unshift({ label: 'Klimb', act: () => klimb(this.g, say) });
+    if (s.location === 1 && ground === 0x1b) out.unshift({ label: plainName(this.g, 'Klimb'), act: () => klimb(this.g, say) });
     if (s.location === 1 && ground === 0x1c) out.unshift({ label: 'Descend', act: () => descend(this.g, say) });
     // Someone with a conversation beside the party (CMD_Talk), or a merchant across a counter.
     if (town)
@@ -530,7 +533,7 @@ export class U4Play implements MoveWorld {
       }
     if (s.transport === BALLOON && !town)
       out.unshift({
-        label: s.flying ? 'Land balloon' : 'Klimb',
+        label: s.flying ? 'Land balloon' : plainName(this.g, 'Klimb'),
         // CMD_Descend lands on grass alone: grey elsewhere (the keyboard's D still says "Not Here!").
         enabled: !s.flying || worldTile(this.g.world, s.x, s.y) === GRASS,
         act: () => (s.flying ? descend : klimb)(this.g, say),
@@ -566,8 +569,8 @@ export class U4Play implements MoveWorld {
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     if (!hint) out.push(searchLine);
-    // Ztats (CMD_Ztats, ztats.ts): the party's pages - a turn, as 1985's.
-    out.push({ label: 'Ztats', act: () => {}, run: () => ztatsCommand(this.g, this.ztatsView) });
+    // Ztats (CMD_Ztats, ztats.ts): the party's pages - no turn, the clock still (the owner's).
+    out.push({ label: plainName(this.g, 'Ztats'), act: () => {}, run: () => this.ztats() });
     // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
     out.push({ label: 'Virtues', act: () => {}, run: async () => (await showVirtues(this.g, this.visionView), 'held') });
     // The journal (journalScreen.ts, the port's): a look, no turn.
@@ -602,7 +605,7 @@ export class U4Play implements MoveWorld {
     if (k === Pad.A || k === K.Enter) {
       const items = this.offers();
       // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
-      const unwatch = watchXp(g, this.ztatsView, (at) => items[at]?.label === 'Ztats');
+      const unwatch = watchXp(g, this.ztatsView, (at) => items[at]?.label === plainName(g, 'Ztats'));
       let i: number;
       try {
         i = await choose(g, 'Commands', items, 0);
@@ -632,7 +635,7 @@ export class U4Play implements MoveWorld {
     if (k === 0x53) return (await search(g, this.searchView)) || 'held';
     if (k === 0x55) return (await useCommand(g, this.useView)) || 'held';
     if (k === 0x48) return this.holeUp();
-    if (k === 0x5a) return ztatsCommand(g, this.ztatsView);
+    if (k === 0x5a) return this.ztats();
     // `?`: the journal, a key 1985 never read (every letter is one of its commands).
     if (k === JOURNAL_KEY) return (await journalScreen(g, this.journalView), 'held');
     if (k === 0x46) {
@@ -680,6 +683,15 @@ export class U4Play implements MoveWorld {
       return true;
     }
     return false;
+  }
+
+  /**
+   * CMD_Ztats (ztats.ts): a look that costs no turn (the owner's) - nor the clock's tick before the next prompt: the
+   * wind, the moons and the creatures' frames as they were.
+   */
+  private async ztats(): Promise<'held'> {
+    this.clockStill = true;
+    return ztatsCommand(this.g, this.ztatsView);
   }
 
   /** CMD_Cast (magic.ts), and the view as the spell left it: backed out of or refused before it was paid, 'held'. */
@@ -785,7 +797,11 @@ export class U4Play implements MoveWorld {
         }
         continue;
       }
-      this.tick();
+      if (this.clockStill) {
+        this.clockStill = false;
+        this.refresh();
+        this.panel();
+      } else this.tick();
       let turn: boolean;
       if (awake(this.p)) {
         const t = this.g.text;
