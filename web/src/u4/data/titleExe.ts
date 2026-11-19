@@ -4,7 +4,7 @@
  * What TITLE.EXE holds of the title and a new game, read from the player's copy (SRC-TITLE/DATA.C, TITLE_0.C,
  * TITLE_1.C): Lord British's signature, the two creatures' frames and the order they play in, the gypsy's gifts of
  * strength, dexterity and intelligence by virtue, where each virtue's new Avatar begins, and the title's view of
- * Britannia (the mirror's scene, u4/game/mirror.ts). The data segment begins
+ * Britannia (the mirror's scene, u4/game/mirror.ts) and the script played over it (u4/game/titleView.ts). The data segment begins
  * 0x4000 into the file: a table at DS:D_xxxx is at 0x4000 + 0xxxxx (D_346E, the signature, at 0x746E).
  *
  * Only one TITLE.EXE is known, the 1.01's (GOG's and, as Steam ships it, the same file): 44672 bytes.
@@ -34,6 +34,24 @@ export interface TitleTables {
   startY: number[];
   /** The title's view of Britannia (D_3683): 19 by 5 squares, a row at a time, as C_05A4 draws it at y 104. */
   view: number[];
+  /**
+   * The view's script (D_36E2, C_041A's), to and with its first byte of 0x90 or more, which starts it again: an actor
+   * put (two bytes), an actor taken off (0x7n), a frame shown and its wait (0x8n).
+   */
+  viewScript: number[];
+  /** The base tile of each of the view's fifteen actors (D_00C8): the moongate, the ships, the walkers... */
+  viewBase: number[];
+}
+
+/** D_36E2: C_041A's script, its entries walked to the byte that starts it again. */
+function script(exe: Uint8Array): number[] {
+  const at = DS + 0x36e2;
+  for (let i = 0; at + i < exe.length;) {
+    const b = exe[at + i];
+    if (b >= 0x90) return [...exe.subarray(at, at + i + 1)];
+    i += b < 0x70 ? 2 : 1;
+  }
+  throw new Error('TITLE.EXE: the view’s script runs on');
 }
 
 /** TITLE.EXE's tables; throws where the file is not the one known. */
@@ -58,5 +76,7 @@ export function readTitleExe(exe: Uint8Array): TitleTables {
     startX: bytes(0x30dc, 8),
     startY: bytes(0x30e4, 8),
     view: bytes(0x3683, 19 * 5),
+    viewScript: script(exe),
+    viewBase: bytes(0xc8, 15),
   };
 }

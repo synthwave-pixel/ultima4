@@ -52,6 +52,13 @@ describe('TITLE.EXE', () => {
     expect(t.view[2 * 19 + 14]).toBe(0x0a); // a towne
   });
 
+  it('reads the view’s script and its actors (D_36E2, D_00C8)', () => {
+    expect(t.viewScript).toHaveLength(548);
+    expect(t.viewScript[0]).toBe(0x88);
+    expect(t.viewScript.at(-1)).toBeGreaterThanOrEqual(0x90);
+    expect(t.viewBase).toEqual([0x40, 0x80, 0x10, 0x38, 0x38, 0xc8, 0xc8, 0x24, 0x20, 0x88, 0xf0, 0xf8, 0x4d, 0x4f, 0x4e]);
+  });
+
   it('reads Steam’s copy the same', () => {
     expect(readTitleExe(steamFiles().get('TITLE.EXE'))).toEqual(t);
   });
