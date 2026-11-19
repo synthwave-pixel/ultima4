@@ -725,3 +725,36 @@ AVATAR.EXE (`armsText.ts`). Each holds a test in `web/tests/u4/ready.test.ts`.
   spends none (the port's menus' rule, as Ztats' and "Who opens?").
 - **One rule for who may ready what.** The shop's offer, the fight's Ready and these read the same table (`arms.ts`
   classMay), as 1985's C_7631 and C_7732 and the shop's weighing did.
+
+## The Abyss (plan 9c)
+
+The Great Stygian Abyss from its mouth to its eighth altar: CMD_Enter's C_3FB9 (U4_EXPLO.C) and C_0311 at location
+0x18 (U4_USE.C), checked against the Apple's `try_enter_abyss` (ULT4.s) and `use_stone_in_abyss` and `ask_virtue`
+(USE.s), settled with the owner in `docs/u4-endgame-audit.md` (sections 2, 3 and 8). Every line said is AVATAR.EXE's
+(`data/endText.ts`), the levels and rooms ABYSS.DNG's. Each holds a test in `web/tests/u4/` (abyss, endText, reach,
+dungeonPlay).
+
+- **The same in both (checked).** Enter on the mouth's square takes the bell, book and candle held and rung, read and lit
+  there, or says "Can't!"; then the Abyss's name and in on foot at (1,1) of level 1 facing east, its way out the mouth.
+  Nothing else is asked at the door (the key, the Word, the party of eight and Avatarhood are the Codex's, plan 9d). Below,
+  any dungeon's rules (plan 7), magic weapons only, no Y-up or Z-down, no stone to find. Each level's altar asks, when the
+  stones are Used on it, the virtue that stems from its principles (the eighth: the one independent of them), then the
+  stone, the level's own: "Hmm...No effect!" for a wrong one, "You have none!" for a colour not held, nothing for an
+  empty answer; answered, the altar is a ladder down; on the eighth, the Codex. Nothing is lost for a wrong answer.
+- **By menus (the port's).** A's menu offers Enter on the mouth grey, "Can't!" its note, while a bit is missing, and
+  Use first there while one of the three is still to use (as Search goes first where something lies). On an altar of
+  the Abyss A's first line is "Use stones" (as U and the stones typed). The virtue is a menu of the eight the party
+  knows (all, from the gypsy's reading), the stone a menu of the stones held (as an altar room's), so "You have none!"
+  cannot be asked for by pad; B at either is 1985's empty answer - nothing said, the turn spent (both versions spent
+  it). In the Standard look the small map is lifted off the log while the voice asks, its question there to read.
+- **Typed (Keyboard input): four letters (the Apple's, O2).** The PC compared the whole word, the Apple the first four
+  letters ("HONE"); the port matches as its shrines and talk do (four letters, a word under four whole).
+- **Kept: 1985's data.** Level 2's plain ladder down at (1,1) (O4): the reach test shows it leads only into a pocket of
+  level 3 - its row 1 and column 1, the ladder back up the one way on - so it skips nothing (the audit had it skipping
+  Love's question). Two altars on levels 2 and 5, either a way down (O5). The Abyss comes back whole on each entry (O6:
+  an altar answered is a ladder only in the level held, as both versions; the dungeon audit's decision 4). A foe in a
+  room's secret door (0x49) cannot be struck there (COM_CheckHitable), as 1985: a party with no spell that reaches every
+  foe (Tremor, Undead, Sleep, Jinx) can be held in a room's pocket by one (the reach pilot met it in a room of level 7).
+- **Fixed for the Codex (B2, both versions' slip; read in 9c, used in 9d).** The square a party failing Humility's
+  question is sent to is the new game's start beside Magincia (0xBA, 0xAB), grass, not 1985's (0xBA, 0xAC), the sea
+  (`data/endText.ts` returns).

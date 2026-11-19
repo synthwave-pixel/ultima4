@@ -226,6 +226,19 @@ describe('the altars (C_0311 at 0x18)', () => {
     expect(said).toEqual([noEffect]);
   });
 
+  it('lifts the Standard look’s small map off the log while it asks, the question to be read', async () => {
+    const { g, p, use } = onAltar(0);
+    g.mapOverLog = true; // Enhanced below ground: the level's small map lies over the log
+    let over: boolean | null = null;
+    p.next = () => {
+      over = g.mapOverLog;
+      return Pad.B;
+    };
+    await useItem(g, use, 'stones');
+    expect(g.menuShown).toBeNull();
+    expect(over).toBe(false);
+  });
+
   it('hands the eighth altar to the Codex, its own question asked', async () => {
     const { g, p, said, use } = onAltar(7);
     script(g, p, [VIRTUES[7], COLOURS[7]]);

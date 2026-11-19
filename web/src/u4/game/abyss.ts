@@ -20,6 +20,7 @@
  * nothing said, the turn spent. Keyboard input types both, matched on four letters (the Apple's, as the shrines).
  */
 
+import { liftDungeonMap } from '../../game/dungeonMap.ts';
 import { choose } from '../../game/menu.ts';
 import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
@@ -97,6 +98,8 @@ export async function abyssAltar(g: U4Game, view: UseView): Promise<void> {
   const z = s.z;
   const t = g.data.exe.end.altar;
   const noEffect = g.data.exe.items.use.lines.noEffect;
+  // The Standard look's small map off the log while the voice asks (Ultima V's lift for a prompt), its question read.
+  liftDungeonMap(g);
   view.say(z === LAST ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`);
   const names = g.data.exe.names.slice(NAMES, NAMES + 8);
   const known = names.map((n, v) => (g.words.forStub(n, true) !== null ? v : -1)).filter((v) => v >= 0);

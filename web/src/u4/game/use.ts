@@ -2,7 +2,7 @@
  * use.ts
  *
  * Use (U4_USE.C): the thing named and what it does where it is used - the bell rung, the book read and the candle lit
- * at the Abyss's mouth, in that order (C_0487, C_04C0, C_0501: the way into the Abyss, plan 9); the horn sounded in
+ * at the Abyss's mouth, in that order (C_0487, C_04C0, C_0501: the way into the Abyss, abyss.ts); the horn sounded in
  * Britannia, ten turns that keep the Isle of Deeds' daemons away (C_0553, C_27D9); the wheel mounted on a whole ship
  * (C_058C: its hull 99); the skull held aloft - every creature about gone, every virtue down 5 (C_05CE) - or cast into
  * the Abyss from its mouth, every virtue up 10; the stones and the key with no place to be used outside a dungeon.
@@ -14,7 +14,7 @@
  * fixed - the stones' line alone outside a dungeon (the PC fell on into the altar room's question), the skull's karma
  * at the Abyss (the Apple's wrote it past the virtues), and in a fight only the fight's foes and Britannia's creatures
  * gone (the PC's took every thing on the map, the party's ship and balloon among them). Plans to come: the stones on a
- * dungeon's altars and in its altar rooms (C_0311, C_01E1: plan 7), at the Abyss's last altar (plan 9).
+ * dungeon's altars and in its altar rooms (C_0311, C_01E1: plan 7), on the Abyss's altars (abyss.ts abyssAltar, plan 9c).
  */
 
 import { choose, type Item } from '../../game/menu.ts';
@@ -122,7 +122,7 @@ export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<v
     if (onAbyssAltar(g)) return abyssAltar(g, view);
     noEffect();
   } else if (what === 'stones' || what === 'key') {
-    // C_0311, C_044C: no place for the stones outside a dungeon; the key's, the Abyss's (plan 9).
+    // C_0311, C_044C: no place for the stones outside a dungeon; the key's, the Codex's (plan 9d).
     say(l.noPlace);
   } else if (what === 'bell' || what === 'book' || what === 'candle') {
     // C_0487, C_04C0, C_0501: at the Abyss's mouth, each after the one before it.
