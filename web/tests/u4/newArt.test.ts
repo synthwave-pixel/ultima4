@@ -1,7 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ART_MAP } from '../../src/u4/ui/artMap.ts';
-import { NEW_TILES_FILE, newTilesFrom } from '../../src/u4/ui/newArt.ts';
+import {
+  NEW_CREATURES,
+  NEW_CREATURE_OF_MARK,
+  NEW_DUNGEON_FILE,
+  NEW_THINGS,
+  NEW_TILES_FILE,
+  THING_AS,
+  newCorridorFrom,
+  newTilesFrom,
+} from '../../src/u4/ui/newArt.ts';
+import { LACKING_CREATURES } from '../../src/u4/ui/corridorArt.ts';
+import { picture } from '../../src/data/images.ts';
+import { pieceAt } from '../../src/ui/skins.ts';
+import { restyle } from '../../src/ui/standardPictures.ts';
+import { PIECE_CLEAR, drawNewCorridor } from '../../tools/art/u4newCorridor.ts';
 import { drawNewTiles, mirror } from '../../tools/art/u4newTiles.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
@@ -95,5 +109,60 @@ describe("the new tiles are not 1985's", () => {
         expect(same, hex(t)).toBeLessThan(drawn.length / 2);
       }
     }
+  });
+});
+
+describe("the corridor's new pieces, in Ultima V's own forms", () => {
+  const drawn = drawNewCorridor();
+  const sheet = decodePng(graphic(NEW_DUNGEON_FILE));
+  const back = newCorridorFrom(sheet.data, sheet.width);
+  const size = (p: { w: number; h: number }): [number, number] => [p.w, p.h];
+
+  it("gives each Ultima IV creature Ultima V's corridor has not a new one, by its mark (8e's lacking seven)", () => {
+    const marks = Object.keys(NEW_CREATURE_OF_MARK).map(Number);
+    expect(marks.map((m) => 0x90 + (m - 1) * 4)).toEqual([...LACKING_CREATURES]);
+    expect(marks.map((m) => NEW_CREATURE_OF_MARK[m])).toEqual([...NEW_CREATURES]);
+    expect(THING_AS).toEqual({ orb: 4, altar: 12 }); // the fountain's sizes and place, the chest's
+  });
+
+  it("draws a creature as a MON file's six halves and a thing as its ITEMS piece's four, at Ultima V's sizes", () => {
+    for (const k of NEW_CREATURES) {
+      expect(drawn.creatures[k]).toHaveLength(6);
+      drawn.creatures[k].forEach((p, i) => expect(size(p), `${k} ${i}`).toEqual(size(pieceAt('MON0', i)!)));
+    }
+    for (const k of NEW_THINGS) {
+      expect(drawn.things[k]).toHaveLength(4);
+      drawn.things[k].forEach((p, d) => expect(size(p), `${k} ${d}`).toEqual(size(pieceAt('ITEMS', THING_AS[k] + d)!)));
+    }
+  });
+
+  it('draws each piece with something in it and clear round it, and two different halves a creature at each depth', () => {
+    const all = [...NEW_CREATURES.flatMap((k) => drawn.creatures[k]), ...NEW_THINGS.flatMap((k) => drawn.things[k])];
+    for (const p of all) {
+      expect(p.px.some((v) => v === PIECE_CLEAR)).toBe(true);
+      expect(p.px.some((v) => v !== PIECE_CLEAR && v !== 0)).toBe(true);
+    }
+    for (const k of NEW_CREATURES)
+      for (let d = 0; d < 3; d++) expect(drawn.creatures[k][d].px, `${k} depth ${d + 1}`).not.toEqual(drawn.creatures[k][3 + d].px);
+  });
+
+  it('ships them as drawn: the committed sheet read back is drawNewCorridor() (else run tools/art/u4art.ts)', () => {
+    const check = (res: Uint8Array, i: number, p: { w: number; h: number; px: Uint8Array }, what: string): void => {
+      const v = picture(res, i)!;
+      expect([v.width, v.height], what).toEqual([p.w, p.h]);
+      for (let y = 0; y < p.h; y++)
+        for (let x = 0; x < p.w; x++) {
+          const clear = !!v.mask && (v.mask.bits[y * v.mask.stride + (x >> 3)] & (0x80 >> (x & 7))) !== 0;
+          const ega = (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+          expect(clear ? PIECE_CLEAR : ega, `${what} (${x}, ${y}): run tools/art/u4art.ts`).toBe(p.px[y * p.w + x]);
+        }
+    };
+    for (const k of NEW_CREATURES) drawn.creatures[k].forEach((p, i) => check(back.creatures[k], i, p, `${k} ${i}`));
+    for (const k of NEW_THINGS) drawn.things[k].forEach((p, d) => check(back.things[k], d, p, `${k} ${d}`));
+  });
+
+  it("restyles as Ultima V's creatures are, at twice the size", () => {
+    const v = picture(back.creatures.orc, 0)!;
+    expect(restyle(v, 'creature')).toHaveLength(v.width * 2 * v.height * 2);
   });
 });

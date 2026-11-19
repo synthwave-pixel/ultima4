@@ -15,6 +15,7 @@ import { EGA_PALETTE } from '../../data/tiles.ts';
 import { TONED } from '../../ui/originals.ts';
 import { PIECES, type PieceFile } from '../../ui/skins.ts';
 import { CELL } from '../../ui/standardArt.ts';
+import { NEW_DUNGEON_FILE, newCorridorFrom, type NewCorridor } from './newArt.ts';
 import { fetchSheet, nearestEga, type U4Remastered } from './remastered.ts';
 import { asResource } from './titlePicture.ts';
 
@@ -162,29 +163,54 @@ export function lackingPieces(r: U4Remastered): Uint8Array {
   return asResource(pics, masks);
 }
 
-/** The corridor as Remastered draws it: Ultima V's pieces rebuilt, its tables, and the pieces it has not. */
+/**
+ * The corridor as Remastered draws it: Ultima V's pieces rebuilt, its tables, the new pieces for what it has not (plan
+ * 8f, newArt.ts: drawn as Ultima V's own are) and, where their sheet is not to be had, the lacking pieces in their place.
+ */
 export interface CorridorArt {
   files: Record<PieceFile, Uint8Array>;
   tables: DataOvl;
   lacking: Uint8Array;
+  /** The orb, the altar and the seven creatures drawn new; null where their sheet was not to be had (`lacking` then). */
+  fresh: NewCorridor | null;
 }
 
-/** The corridor made for `r` from the baked sheet (RGBA, `width` wide) and tables. */
-export function makeCorridor(r: U4Remastered, rgba: Uint8Array, width: number, tables: CorridorTables): CorridorArt {
-  return { files: corridorFiles(rgba, width), tables: corridorTables(tables), lacking: lackingPieces(r) };
+/** The corridor made for `r` from the baked sheet (RGBA, `width` wide) and tables, and the new pieces (`fresh`) if had. */
+export function makeCorridor(
+  r: U4Remastered,
+  rgba: Uint8Array,
+  width: number,
+  tables: CorridorTables,
+  fresh: NewCorridor | null = null,
+): CorridorArt {
+  return { files: corridorFiles(rgba, width), tables: corridorTables(tables), lacking: lackingPieces(r), fresh };
 }
 
-/** The corridor fetched as the app runs (u4-u5-dungeon.png and .json) and made for `r`; null where either cannot be had. */
+/** The new pieces (NEW_DUNGEON_FILE) fetched as the app runs; null where they cannot be had. */
+export async function loadNewCorridor(): Promise<NewCorridor | null> {
+  try {
+    const sheet = await fetchSheet(NEW_DUNGEON_FILE, true);
+    return newCorridorFrom(new Uint8Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length), sheet.width);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The corridor fetched as the app runs (u4-u5-dungeon.png and .json, and the new pieces' sheet) and made for `r`; null
+ * where either of Ultima V's cannot be had (the new pieces' failing alone leaves the lacking pieces in their place).
+ */
 export async function loadCorridor(r: U4Remastered): Promise<CorridorArt | null> {
   try {
-    const [sheet, tables] = await Promise.all([
+    const [sheet, tables, fresh] = await Promise.all([
       fetchSheet('u4-u5-dungeon.png', true),
       fetch(`${import.meta.env.BASE_URL}graphics/u4-u5-dungeon.json`).then((res) => {
         if (!res.ok) throw new Error(`u4-u5-dungeon.json: ${res.status}`);
         return res.json() as Promise<CorridorTables>;
       }),
+      loadNewCorridor(),
     ]);
-    return makeCorridor(r, new Uint8Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length), sheet.width, tables);
+    return makeCorridor(r, new Uint8Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length), sheet.width, tables, fresh);
   } catch {
     return null;
   }

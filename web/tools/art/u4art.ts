@@ -27,8 +27,9 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { EGA_PALETTE } from '../../src/data/tiles.ts';
-import { NEW_TILES_COLUMNS, NEW_TILES_FILE } from '../../src/u4/ui/newArt.ts';
+import { NEW_DUNGEON_FILE, NEW_DUNGEON_H, NEW_DUNGEON_W, NEW_PIECES, NEW_TILES_COLUMNS, NEW_TILES_FILE } from '../../src/u4/ui/newArt.ts';
 import { CLEAR, encodeIndexed } from './u4bake.ts';
+import { PIECE_CLEAR, drawNewCorridor, type Drawn } from './u4newCorridor.ts';
 import { drawNewTiles, type Tile } from './u4newTiles.ts';
 
 const GRAPHICS = fileURLToPath(new URL('../../public/graphics/', import.meta.url));
@@ -44,9 +45,29 @@ export function newTilesPng(tiles: ReadonlyMap<number, Tile>): Buffer {
   return encodeIndexed(W, W, px, EGA_PALETTE);
 }
 
+/** Step 2: the corridor's sheet, each piece at its place (NEW_PIECES), the rest clear. */
+export function newDungeonPng(drawn: ReturnType<typeof drawNewCorridor>): Buffer {
+  const px = new Uint8Array(NEW_DUNGEON_W * NEW_DUNGEON_H).fill(CLEAR);
+  for (const p of NEW_PIECES) {
+    const d: Drawn =
+      p.kind in drawn.creatures
+        ? drawn.creatures[p.kind as keyof typeof drawn.creatures][p.i]
+        : drawn.things[p.kind as keyof typeof drawn.things][p.i];
+    for (let y = 0; y < p.h; y++)
+      for (let x = 0; x < p.w; x++) {
+        const v = d.px[y * p.w + x];
+        px[(p.y + y) * NEW_DUNGEON_W + p.x + x] = v === PIECE_CLEAR ? CLEAR : v;
+      }
+  }
+  return encodeIndexed(NEW_DUNGEON_W, NEW_DUNGEON_H, px, EGA_PALETTE);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tiles = drawNewTiles();
   const png = newTilesPng(tiles);
   writeFileSync(GRAPHICS + NEW_TILES_FILE, png);
   console.log(`${NEW_TILES_FILE}: ${tiles.size} new tiles, ${png.length} bytes`);
+  const dungeon = newDungeonPng(drawNewCorridor());
+  writeFileSync(GRAPHICS + NEW_DUNGEON_FILE, dungeon);
+  console.log(`${NEW_DUNGEON_FILE}: ${NEW_PIECES.length} new corridor pieces, ${dungeon.length} bytes`);
 }

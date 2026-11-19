@@ -14,7 +14,7 @@ import { doubled, restyle, type WallOf } from '../../src/ui/standardPictures.ts'
 import { bakedTiles, remasteredArt, type U4Remastered } from '../../src/u4/ui/remastered.ts';
 import { makeCorridor, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
 import { ART_MAP, type ArtRow } from '../../src/u4/ui/artMap.ts';
-import { NEW_TILES_FILE, newTilesFrom } from '../../src/u4/ui/newArt.ts';
+import { NEW_DUNGEON_FILE, NEW_TILES_FILE, newCorridorFrom, newTilesFrom } from '../../src/u4/ui/newArt.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
 
@@ -94,7 +94,8 @@ export function testCorridor(): U4Remastered {
     const r = testArt();
     const sheet = decodePng(graphic('u4-u5-dungeon.png'));
     const tables = JSON.parse(new TextDecoder().decode(graphic('u4-u5-dungeon.json'))) as CorridorTables;
-    withCorridor = { ...r, corridor: makeCorridor(r, sheet.data, sheet.width, tables) };
+    const fresh = decodePng(graphic(NEW_DUNGEON_FILE));
+    withCorridor = { ...r, corridor: makeCorridor(r, sheet.data, sheet.width, tables, newCorridorFrom(fresh.data, fresh.width)) };
   }
   return withCorridor;
 }

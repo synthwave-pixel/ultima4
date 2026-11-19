@@ -3,7 +3,7 @@ import { picture } from '../../src/data/images.ts';
 import { TONED } from '../../src/ui/originals.ts';
 import { CELL } from '../../src/ui/standardArt.ts';
 import { PC_LINES } from '../../src/u4/game/dungeonView.ts';
-import { corridorFiles, CORRIDOR_FILES, lackingIndex, loadCorridor, THING_BOXES } from '../../src/u4/ui/corridorArt.ts';
+import { corridorFiles, CORRIDOR_FILES, lackingIndex, loadCorridor, loadNewCorridor, THING_BOXES } from '../../src/u4/ui/corridorArt.ts';
 import { decodePng } from '../../tools/png.ts';
 import { graphic, testArt, testCorridor } from './remasteredHelpers.ts';
 
@@ -91,5 +91,10 @@ describe('the corridor made', () => {
   it('is none where its sheet cannot be had', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
     expect(await loadCorridor(testArt())).toBeNull();
+  });
+  it('has no new pieces where their sheet cannot be had: the lacking pieces then (plan 8f)', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    expect(await loadNewCorridor()).toBeNull();
+    expect(testCorridor().corridor!.fresh).not.toBeNull();
   });
 });

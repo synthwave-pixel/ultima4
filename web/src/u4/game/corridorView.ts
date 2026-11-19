@@ -10,14 +10,16 @@
  * Ultima V's composition at four depths, no far wall; Ultima IV's rule that a field ends the view, the rest of
  * Ultima IV's stops too (a door ahead, a room, a secret door, a wall: dungeonView.ts shownCells); every cell's contents
  * drawn, far to near; Ultima V's dark, the view drawn as if lit and all but what gives its own light put out. What
- * Ultima V's corridor has no picture for - the orb, the altar, seven of Ultima IV's creatures - Remastered's own tiles
- * scaled into 1985's C_AC23 boxes (corridorArt.ts lackingPieces).
+ * Ultima V's corridor has no picture for - the orb, the altar, seven of Ultima IV's creatures - plan 8f's new pieces,
+ * drawn as Ultima V's own are (u4/ui/newArt.ts: a creature by its halves, a thing as the ITEMS piece it stands as); where
+ * their sheet is not to be had, Remastered's own tiles scaled into 1985's C_AC23 boxes (corridorArt.ts lackingPieces).
  */
 
 import { Colour, DUNGEON_TINTS, OWN_COLOURS, OWN_ROCK_LIGHT } from '../../ui/colours.ts';
 import { smallView } from '../../game/dungeonMap.ts';
 import { pieceAt, type PieceFile } from '../../ui/skins.ts';
 import { lackingIndex, THING_BOXES, type CorridorArt } from '../ui/corridorArt.ts';
+import { NEW_CREATURE_OF_MARK, THING_AS, type NewThing } from '../ui/newArt.ts';
 import { atDepth, cell } from './dungeon.ts';
 import { remastered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
@@ -175,8 +177,8 @@ class Corridor {
     const hole = this.t.bytes(0x2f1e, 8)[6] + depth * 2;
     if (kind === 5) this.both(hole, 1);
     if (kind === 8 && c & 0x0f && this.roll(0x3f) === 0) this.both(hole, (c & 0x0f) < 8 ? 1 : 0);
-    if (kind === 7) this.lacking(ORB, depth);
-    if (kind === 0xb) this.lacking(ALTAR, depth);
+    if (kind === 7) this.thing('orb', ORB, depth);
+    if (kind === 0xb) this.thing('altar', ALTAR, depth);
     const mark = c & 0x0f;
     if (depth > 0 && mark && kind !== 8 && kind !== 9 && kind !== 0xa && kind < 0xd) this.creature(mark, depth);
     if (depth === 0 && ++sparkle > 2) sparkle = 0;
@@ -189,13 +191,37 @@ class Corridor {
    */
   creature(mark: number, depth: number): void {
     const mon = MON_OF_MARK[mark];
-    if (mon === undefined) return this.lacking(creatureTile(mark) + (this.frame & 3), depth);
+    if (mon !== undefined) return this.halves(this.art.files[`MON${mon}` as PieceFile], `MON${mon}.16`, depth);
+    // Plan 8f's new creature, drawn as Ultima V's own are; where its sheet is not to be had, Remastered's tile scaled.
+    const kind = NEW_CREATURE_OF_MARK[mark];
+    const fresh = this.art.fresh;
+    if (kind && fresh) return this.halves(fresh.creatures[kind], `U4NEW-${kind}`, depth);
+    this.lacking(creatureTile(mark) + (this.frame & 3), depth);
+  }
+
+  /** A creature's halves from `res` (a MON file's six), at `depth`: the left `frame >> 1`'s, the right `frame & 1`'s mirrored. */
+  private halves(res: Uint8Array, name: string, depth: number): void {
     const fx = this.g.p.fx;
-    const res = this.art.files[`MON${mon}` as PieceFile];
     const y = this.t.words(0x2e32, 8)[depth];
     const [left, right] = [(this.frame >> 1) & 1, this.frame & 1];
-    fx.image(res, left * 3 + depth - 1, this.t.words(0x2e2a, 4)[depth], y, 0, 'creature', `MON${mon}.16`);
-    fx.image(res, right * 3 + depth - 1, 0x60, y, 2, 'creature', `MON${mon}.16`);
+    fx.image(res, left * 3 + depth - 1, this.t.words(0x2e2a, 4)[depth], y, 0, 'creature', name);
+    fx.image(res, right * 3 + depth - 1, 0x60, y, 2, 'creature', name);
+  }
+
+  /**
+   * Plan 8f's new thing (the orb, the altar) at `depth`, as Ultima V's piece() draws the ITEMS piece it stands as
+   * (newArt.ts THING_AS: the fountain's place, the chest's) - its halves, the right mirrored - or, where the new pieces
+   * are not to be had, Remastered's tile scaled (lacking).
+   */
+  thing(kind: NewThing, tile: number, depth: number): void {
+    const fresh = this.art.fresh;
+    if (!fresh) return this.lacking(tile, depth);
+    const i = THING_AS[kind] + depth;
+    const ys = this.t.words(0x2e7a, 8);
+    const y = i < 8 ? 0x60 : ys[depth];
+    const fx = this.g.p.fx;
+    fx.image(fresh.things[kind], depth, this.t.words(0x2e72, 4)[depth], y, 0, 'thing', `U4NEW-${kind}`);
+    fx.image(fresh.things[kind], depth, 0x60, y, 2, 'thing', `U4NEW-${kind}`);
   }
 
   /**

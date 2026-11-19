@@ -69,8 +69,14 @@ describe('the corridor on a colour page', () => {
     expect(changed.length).toBeGreaterThan(100);
     const palette = new Set([...TONED, OUTLINE, OPENING].map(abgr));
     expect(changed.every((v) => palette.has(v))).toBe(true);
-    // Only within its box (80-111 across, 120-151 down).
-    expect(differing(box(page(OPEN2), 64, 80, 79, 119), box(page([[3, 2, 0x0d], [3, 1, 0]]), 64, 80, 79, 119))).toBe(0); // prettier-ignore
+    // A new creature (plan 8f) where Ultima V's stands, its halves at 72-119 across and 86-151 down: nothing beside them.
+    const cells: [number, number, number][] = [[3, 2, 0x0d], [3, 1, 0]]; // prettier-ignore
+    for (const [x0, y0, x1, y1] of [
+      [16, 14, 71, 177],
+      [120, 14, 175, 177],
+      [72, 14, 119, 85],
+    ] as const)
+      expect(differing(box(page(OPEN2), x0, y0, x1, y1), box(page(cells), x0, y0, x1, y1))).toBe(0);
   });
   it('draws the orb and the altar', () => {
     const empty = box(page(OPEN2), 64, 80, 127, 152);

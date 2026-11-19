@@ -7,6 +7,7 @@ import { drawDungeon } from '../../src/u4/game/dungeonView.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { CORRIDOR_FILES, lackingIndex } from '../../src/u4/ui/corridorArt.ts';
+import { NEW_CREATURES, NEW_CREATURE_OF_MARK, NEW_THINGS } from '../../src/u4/ui/newArt.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 import { testCorridor } from './remasteredHelpers.ts';
@@ -24,9 +25,15 @@ afterEach(() => useStore());
 
 const r = testCorridor();
 const c = r.corridor!;
-const names = new Map<Uint8Array, string>([...CORRIDOR_FILES.map((f): [Uint8Array, string] => [c.files[f], f]), [c.lacking, 'LACK']]);
+const names = new Map<Uint8Array, string>([
+  ...CORRIDOR_FILES.map((f): [Uint8Array, string] => [c.files[f], f]),
+  [c.lacking, 'LACK'],
+  ...NEW_CREATURES.map((k): [Uint8Array, string] => [c.fresh!.creatures[k], `NEW-${k}`]),
+  ...NEW_THINGS.map((k): [Uint8Array, string] => [c.fresh!.things[k], `NEW-${k}`]),
+]);
 
-type Look = 'remastered' | 'pc-ega' | 'retro' | 'no-corridor';
+/** 'no-new': Remastered's corridor without the new pieces' sheet (8e's scaled tiles then). */
+type Look = 'remastered' | 'pc-ega' | 'retro' | 'no-corridor' | 'no-new';
 
 /**
  * A party at (3,3) of level 1 of dungeon `loc` - all wall but what `open` says ([x, y, value]) - facing `facing` (W 0,
@@ -42,7 +49,7 @@ function view(
   it.g.s.location = o.loc ?? DECEIT;
   const look = o.look ?? 'remastered';
   Object.assign(it.g.options, { tileSet: look === 'retro' ? 'original' : 'standard', tiles: look === 'pc-ega' ? 'pc-ega' : 'modern-pc' });
-  it.g.remastered = look === 'no-corridor' ? { ...r, corridor: null } : r;
+  it.g.remastered = look === 'no-corridor' ? { ...r, corridor: null } : look === 'no-new' ? { ...r, corridor: { ...c, fresh: null } } : r;
   const s = it.g.s;
   [s.x, s.y, s.z, s.facing, s.flying] = [3, 3, 0, o.facing ?? 1, o.light ?? 50];
   const level = it.g.dungeon!.levels[0];
@@ -122,7 +129,31 @@ describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s 
     expect(items(0x80, 0)).toEqual([]);
     expect(items(0x88, 1)).toEqual([]);
   });
-  it('draws Ultima V’s creatures by their halves and the frame, the rest from the lacking pieces', () => {
+  it('draws the seven new creatures as Ultima V’s own are, by their halves and the frame, where Ultima V draws its own (plan 8f)', () => {
+    const drawn = (cells: [number, number, number][], frame: number): string[] =>
+      view(cells, { frame }).images.filter((s) => s.startsWith('MON') || s.startsWith('NEW') || s.startsWith('LACK'));
+    const ahead = (depth: number, mark: number): [number, number, number][] =>
+      [0, 1, 2].map((k): [number, number, number] => [3, 2 - k, k === depth - 1 ? mark : 0]);
+    for (const [mark, kind] of Object.entries(NEW_CREATURE_OF_MARK))
+      for (let depth = 1; depth <= 3; depth++)
+        for (let frame = 0; frame < 4; frame++) {
+          const rat = drawn(ahead(depth, 1), frame).map((s) => s.replace('MON0', `NEW-${kind}`));
+          expect(drawn(ahead(depth, Number(mark)), frame), `${kind} at ${depth}, frame ${frame}`).toEqual(rat);
+        }
+  });
+  it('draws the orb as Ultima V draws a fountain and the altar as a chest, from the new pieces (plan 8f)', () => {
+    const things = (cells: [number, number, number][]): string[] =>
+      view(cells).images.filter((s) => s.startsWith('ITEMS') || s.startsWith('NEW') || s.startsWith('LACK'));
+    const at = (depth: number, v: number): [number, number, number][] =>
+      depth === 0 ? [[3, 3, v]] : [0, 1, 2].map((k): [number, number, number] => [3, 2 - k, k === depth - 1 ? v : 0]);
+    const as = (s: string, from: number, kind: string): string =>
+      s.replace(/^ITEMS (\d+)/, (_, i: string) => `NEW-${kind} ${Number(i) - from}`);
+    for (let depth = 0; depth <= 3; depth++) {
+      expect(things(at(depth, 0x70)), `orb at ${depth}`).toEqual(things(at(depth, 0x90)).map((s) => as(s, 4, 'orb')));
+      expect(things(at(depth, 0xb0)), `altar at ${depth}`).toEqual(things(at(depth, 0x40)).map((s) => as(s, 12, 'altar')));
+    }
+  });
+  it('draws Ultima V’s creatures by their halves and the frame, the rest from the lacking pieces where the new are not to be had', () => {
     const rat = (frame: number): string[] => view([[3, 2, 0x01]], { frame }).images.filter((s) => s.startsWith('MON'));
     expect(rat(0)).toEqual(['MON0 0 72,86 0 creature', 'MON0 0 96,86 2 creature']);
     expect(rat(3)).toEqual(['MON0 3 72,86 0 creature', 'MON0 3 96,86 2 creature']);
@@ -134,26 +165,32 @@ describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s 
         .split(' ')[0];
     expect([mon(11), mon(9), mon(7), mon(2)]).toEqual(['MON6', 'MON7', 'MON5', 'MON1']);
     // An orc (mark 13) at depth 1, its frame 1: from the lacking pieces, centred, its foot on the floor's line.
-    expect(view([[3, 2, 0x0d]], { frame: 1 }).images.filter((s) => s.startsWith('LACK'))).toEqual([
+    expect(view([[3, 2, 0x0d]], { frame: 1, look: 'no-new' }).images.filter((s) => s.startsWith('LACK'))).toEqual([
       `LACK ${lackingIndex(0xc1, 1)} 80,120 0 creature`,
     ]);
     // At depth 2 and 3.
     expect(
-      view([
-        [3, 2, 0],
-        [3, 1, 0x0f],
-      ]).images.filter((s) => s.startsWith('LACK')),
+      view(
+        [
+          [3, 2, 0],
+          [3, 1, 0x0f],
+        ],
+        { look: 'no-new' },
+      ).images.filter((s) => s.startsWith('LACK')),
     ).toEqual([`LACK ${lackingIndex(0xc8, 2)} 88,104 0 creature`]);
     expect(
-      view([
-        [3, 2, 0],
-        [3, 1, 0],
-        [3, 0, 0x06],
-      ]).images.filter((s) => s.startsWith('LACK')),
+      view(
+        [
+          [3, 2, 0],
+          [3, 1, 0],
+          [3, 0, 0x06],
+        ],
+        { look: 'no-new' },
+      ).images.filter((s) => s.startsWith('LACK')),
     ).toEqual([`LACK ${lackingIndex(0xa4, 3)} 88,96 0 creature`]);
   });
-  it('draws the orb and the altar from the lacking pieces, the party’s own cell too', () => {
-    const lack = (open: [number, number, number][]): string[] => view(open).images.filter((s) => s.startsWith('LACK'));
+  it('draws the orb and the altar from the lacking pieces where the new are not to be had, the party’s own cell too', () => {
+    const lack = (open: [number, number, number][]): string[] => view(open, { look: 'no-new' }).images.filter((s) => s.startsWith('LACK'));
     expect(lack([[3, 3, 0x70]])).toEqual([`LACK 0 80,128 0 creature`]);
     expect(
       lack([
