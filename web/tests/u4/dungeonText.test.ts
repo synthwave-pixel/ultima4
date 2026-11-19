@@ -4,6 +4,8 @@ import { readDungeonText } from '../../src/u4/data/dungeonText.ts';
 import { unpackExe } from '../../src/u4/data/exepack.ts';
 import { DS } from '../../src/u4/data/itemText.ts';
 import { u4Files } from './helpers.ts';
+import { ALTAR_LINKS } from '../../src/u4/game/battle.ts';
+import { DUNGEON_FILES, fieldOf } from '../../src/u4/game/dungeon.ts';
 
 const image = unpackExe(u4Files().get('AVATAR.EXE'));
 const t = readDungeonText(image);
@@ -60,5 +62,19 @@ describe("the dungeons' words (AVATAR.EXE, unpacked)", () => {
   });
   it('is part of AVATAR.EXE’s tables', () => {
     expect(readAvatarExe(u4Files().get('AVATAR.EXE')).dungeon.lines.leaveRoom).toBe('Leave Room!');
+  });
+});
+
+describe("the dungeons' tables the port writes, against AVATAR.EXE", () => {
+  it('pins the altar rooms’ links (D_261A), the fields by cell (D_256E) and the dungeons’ files (D_0894)', () => {
+    expect(ALTAR_LINKS.flat()).toEqual(bytesAt(0x261a, 12));
+    const byKind = bytesAt(0x256e, 16, true);
+    for (let k = 0; k < 16; k++) expect(fieldOf(k << 4)).toBe(`DNG${byKind[k]}.CON`);
+    const names = bytesAt(0x0894, 8, true).map((p) => {
+      let end = DS + p;
+      while (image[end] !== 0) end++;
+      return String.fromCharCode(...image.subarray(DS + p, end));
+    });
+    expect(names.map((n) => n.toUpperCase())).toEqual(DUNGEON_FILES.map((n) => `${n}.DNG`)); // "Deceit.Dng": DOS asks in any case
   });
 });
