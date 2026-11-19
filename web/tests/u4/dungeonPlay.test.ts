@@ -178,6 +178,64 @@ describe('playing below (DNG_main)', () => {
   });
 });
 
+describe('walking by the compass with the whole map up (the port’s, as Ultima V’s)', () => {
+  /** A party below (3,3) facing north, the map over the whole view. */
+  function compass(map: 'full' | 'small' = 'full') {
+    const it = below();
+    it.g.options.dungeonMap = map;
+    return it;
+  }
+  it('faces the way pressed and steps: a turn for the step, the turns free', async () => {
+    const it = compass();
+    const s = it.g.s;
+    const moves = s.moves;
+    it.p.keys.push(K.Right, K.Down);
+    await play(it);
+    // East to (4,3), then south to (4,4): two turns passed.
+    expect([s.x, s.y, s.facing, s.moves - moves]).toEqual([4, 4, 3, 2]);
+    expect(it.p.log).toContain('Turn Right');
+    expect(it.p.log).not.toContain('Blocked!');
+  });
+  it('only turns toward a wall, no turn passing and nothing sprung again', async () => {
+    const it = compass();
+    const s = it.g.s;
+    it.g.dungeon!.levels[0][3 * 8 + 2] = 0xf0; // a wall west
+    it.g.dungeon!.levels[0][3 * 8 + 3] = 0x88; // the party stands on a pit
+    const [moves, hp] = [s.moves, s.members[0].hp];
+    it.p.keys.push(K.Left);
+    await play(it);
+    expect([s.x, s.y, s.facing, s.moves - moves, s.members[0].hp]).toEqual([3, 3, 0, 0, hp]);
+    expect(it.p.log).not.toContain('Blocked!');
+  });
+  it('turns toward something worth a look first, and steps onto it at the next press', async () => {
+    const it = compass();
+    const s = it.g.s;
+    it.g.dungeon!.levels[0][3 * 8 + 4] = 0x10; // a ladder east
+    it.p.keys.push(K.Right);
+    await play(it);
+    expect([s.x, s.facing]).toEqual([3, 2]);
+    const again = compass();
+    again.g.dungeon!.levels[0][3 * 8 + 4] = 0x10;
+    again.p.keys.push(K.Right, K.Right);
+    await play(again);
+    expect([again.g.s.x, again.g.s.facing]).toEqual([4, 2]);
+  });
+  it('walks through a secret door it has turned to (1985 walks through them)', async () => {
+    const it = compass();
+    it.g.dungeon!.levels[0][3 * 8 + 4] = 0xe0;
+    it.p.keys.push(K.Right, K.Right);
+    await play(it);
+    expect([it.g.s.x, it.g.s.facing]).toEqual([4, 2]);
+  });
+  it('keeps 1985’s keys with the map in the corner: Right turns', async () => {
+    const it = compass('small');
+    const s = it.g.s;
+    it.p.keys.push(K.Right);
+    await play(it);
+    expect([s.x, s.y, s.facing]).toEqual([3, 3, 2]);
+  });
+});
+
 describe('a dungeon walked through, by the controller alone', () => {
   /** Each dungeon's stone's altar, and its altar rooms on level 8 (room 15 cells), from its file. */
   const sights = (loc: number): { altar: [number, number, number] | null; rooms: [number, number][] } => {

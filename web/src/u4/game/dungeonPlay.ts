@@ -6,7 +6,8 @@
  * cell's effect (C_9209) once a turn has passed (B3: 1985 ran it before every prompt, so a turn in place or a bad key
  * sprang a trap again). Till the party climbs out (z -1: C_2747) or is raised by Lord British.
  *
- * Controller first: the d-pad as 1985's arrows - up Advance, down Retreat, left and right turn (free: no turn passes);
+ * Controller first: the d-pad as 1985's arrows - up Advance, down Retreat, left and right turn (free: no turn passes) -
+ * or, with the whole map up, by the compass (compassStep);
  * A opens what can be done here (Klimb or Descend on a ladder, Search first where something lies, Get chest, Ignite,
  * Use, Cast, Mix, Peer, Hole up, the map, Virtues, Journal, Pass). The keyboard's letters as DNG_main's: C, D, G, H, I, K, M,
  * P, S, U and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
@@ -35,7 +36,12 @@ import {
   leaveDungeon,
   meets,
   retreat,
+  stepFrom,
   turn,
+  EAST,
+  NORTH,
+  SOUTH,
+  WEST,
 } from './dungeon.ts';
 import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
@@ -47,7 +53,9 @@ import { peer, type VisionView } from './peer.ts';
 import { orbCost, search, somethingHere, type SearchView } from './search.ts';
 import type { MagicView } from './spellCard.ts';
 import { held, useCommand, type UseView } from './use.ts';
-import { MAP_NAMES } from './levelMap.ts';
+import { byCompass, MAP_NAMES } from './levelMap.ts';
+import { dungeonMapSource } from '../../game/dungeonMap.ts';
+import { sightedCreature } from './dungeonView.ts';
 import { showVirtues } from './virtue.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
@@ -152,9 +160,41 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   return out;
 }
 
+/**
+ * Whether the cell at (x, y) holds something the party would act on, or be acted on by, stepping into it - as the map
+ * shows it (a trap not found being the passage it looks): the creature sighted there, anything but bare passage and a
+ * door; and rock, which only "Blocked!" would answer.
+ */
+function worthALook(g: U4Game, x: number, y: number): boolean {
+  const c = sightedCreature(g);
+  if (c && c.x === x && c.y === y) return true;
+  const kind = dungeonMapSource(g)?.level()?.kind(x, y) ?? 'floor';
+  return kind !== 'floor' && kind !== 'door';
+}
+
+/**
+ * A step by the compass (the port's, as Ultima V's dungeon.ts compassStep): with the whole map up the d-pad is north,
+ * east, south and west. The way faced, Advance (a turn). Another way, the party turns to it - each quarter "Turn Left"
+ * or "Turn Right", free as 1985's turning - and Advances; but where the step would meet something (worthALook) it only
+ * turns, no turn passing, and the next press acts.
+ */
+function compassStep(g: U4Game, raw: number, say: (text: string) => void): Done {
+  const s = g.s;
+  const heading = raw === K.Up ? NORTH : raw === K.Right ? EAST : raw === K.Down ? SOUTH : WEST;
+  if (heading !== s.facing) {
+    const quarter = (heading - s.facing) & 3;
+    if (quarter === 3) turn(g, -1, say);
+    else for (let i = 0; i < quarter; i++) turn(g, 1, say);
+    if (worthALook(g, ...stepFrom(s.x, s.y, heading))) return 'held';
+  }
+  return advance(g, say) || true;
+}
+
 /** DNG_main's switch: the key's command. */
 async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<Done> {
   const say = (t: string): void => screen.say(t);
+  // The whole map up: the d-pad by the compass (compassStep).
+  if ((raw === K.Up || raw === K.Down || raw === K.Left || raw === K.Right) && byCompass(g)) return compassStep(g, raw, say);
   if (raw === K.Up) return advance(g, say) || true; // blocked, a turn all the same
   if (raw === K.Down) return retreat(g, say) || true;
   if (raw === K.Left || raw === K.Right) {
