@@ -67,7 +67,7 @@ import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
-import { drawDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
+import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
 import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel } from './enhanced.ts';
 
@@ -277,6 +277,9 @@ export class U4Play implements MoveWorld {
    * Britannia's alone), what the party can see.
    */
   private refresh(): void {
+    // The Enhanced screen's small map over the log, taken off it while a camp, a shrine or a fight has the view, and
+    // outside a dungeon: the log whole again (game/dungeonMap.ts).
+    if (this.still || this.g.battle || !this.g.inDungeon) liftDungeonMap(this.g);
     if (this.still) {
       this.view = this.still;
       this.drawView();
@@ -293,6 +296,8 @@ export class U4Play implements MoveWorld {
     if (this.g.inDungeon) {
       if (this.g.covers.size === 0) {
         drawDungeon(this.g, this.frame4, (m) => this.rand(m));
+        // The Enhanced screen's whole-level map shows the view small beside it, from the page off the screen.
+        if (enhanced(this.g) && this.g.options.dungeonView === 'full') this.g.p.fx.transfer(0, 1, 8, 8, 0xb7, 0xb7);
         drawDungeonMap(this.g);
       }
       return;

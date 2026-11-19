@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { K } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
+import { loadOptions } from '../../src/game/settings.ts';
+import type { Battle } from '../../src/u4/game/battle.ts';
+import { memberTile } from '../../src/u4/game/battle.ts';
 import { drawDungeonMap, dungeonMapSource } from '../../src/game/dungeonMap.ts';
 import { Pad } from '../../src/game/io.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
@@ -101,8 +105,9 @@ describe('the record of what the party has seen below (decision 7)', () => {
 });
 
 /** A party below (below()) with the play screen made (its map's source set), and what is filled on the screen. */
-function onScreen() {
+function onScreen(tileSet: 'original' | 'standard' = 'original') {
   const it = below();
+  it.g.options.tileSet = tileSet; // the Retro interface's maps, unless the Enhanced screen's are asked
   const play = new U4Play(it.g);
   const fills: [number, number, number, number, number][] = [];
   it.p.draw.fill = (x1, y1, x2, y2) => void fills.push([x1, y1, x2, y2, it.p.draw.pen]);
@@ -202,5 +207,73 @@ describe('the dungeon map below (decision 7: Ultima V’s map, every mode)', () 
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
     expect(g.options.dungeonMap).toBe('small');
     expect(g.s.moves).toBe(moves);
+  });
+});
+
+describe('the dungeon map in the Enhanced screen (the Standard look’s modes)', () => {
+  it('is the Standard look’s: the small map over the log’s rows 11-19, the leader’s figure, PC EGA’s tiles', () => {
+    const { g, fills, play } = onScreen('standard');
+    const src = dungeonMapSource(g)!;
+    expect([src.standard(), src.compact(), src.slotRow, src.leader()]).toEqual([true, true, 11, memberTile(g, 0)]);
+    const lv = src.level()!;
+    expect(lv.look('field', 2)).toEqual({ tiles: [{ tile: 0x16 }, { tile: 0x46 }] });
+    expect(lv.look('rock', 0)).toEqual({ tiles: [{ tile: 0x7f }] });
+    expect(lv.look('updown', 0)).toEqual({ tiles: [{ tile: 0x1c }, { tile: 0x1b }] });
+    expect(lv.look('pit', 0)).toEqual({ tiles: [{ tile: 0x16 }], box: 0 });
+    markCells(g, [[0, 3, 3]], SEEN);
+    g.options.dungeonView = 'mini';
+    (play as unknown as { refresh(): void }).refresh();
+    expect(g.mapOverLog).toBe(true);
+    expect(fills).toContainEqual([0xc0, 88, 0x13f, 159, 0]);
+  });
+
+  it('puts the whole level in the view’s place, the view small beside it, copied off the screen first', () => {
+    const { g, p, fills, play } = onScreen('standard');
+    const moves: string[] = [];
+    p.fx.transfer = (from, to, x1, y1, x2, y2) => void moves.push(`transfer ${[from, to, x1, y1, x2, y2].join()}`);
+    p.fx.transferScaled = (from, to) => void moves.push(`scaled ${from},${to}`);
+    markCells(g, [[0, 3, 3]], SEEN);
+    g.options.dungeonView = 'full';
+    (play as unknown as { refresh(): void }).refresh();
+    expect(fills).toContainEqual([8, 8, 8 + 0xb0 - 1, 8 + 0xb0 - 1, 0]);
+    expect(moves).toEqual(['transfer 0,1,8,8,183,183', 'scaled 1,0']);
+  });
+
+  it('is taken off the log when the party climbs out, and while a fight has the view', async () => {
+    const { g, p, play } = onScreen('standard');
+    markCells(g, [[0, 3, 3]], SEEN);
+    (play as unknown as { refresh(): void }).refresh();
+    expect(g.mapOverLog).toBe(true);
+    g.battle = { turn: 0, field: new Uint8Array(121), foes: [], party: [] } as unknown as Battle;
+    expect(dungeonMapSource(g)!.level()).toBeNull();
+    (play as unknown as { refresh(): void }).refresh();
+    expect(g.mapOverLog).toBe(false);
+    g.battle = null;
+    (play as unknown as { refresh(): void }).refresh();
+    expect(g.mapOverLog).toBe(true);
+    // Up the ladder on level 1 and out (Klimb): the log whole again.
+    g.dungeon!.levels[0][3 * 8 + 3] = 0x10;
+    steps(g, p, [Pad.A, 'Klimb']);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect(g.s.location).toBe(0);
+    expect(g.mapOverLog).toBe(false);
+  });
+
+  it('is switched by A’s Change View, the view or the level large, kept, no turn passing - by the pad alone', async () => {
+    const { g, p, play } = onScreen('standard');
+    const moves = g.s.moves;
+    [g.s.torches, g.s.gems] = [1, 1]; // no line greyed (steps counts Downs over every line)
+    g.options.dungeonView = 'mini';
+    steps(g, p, [Pad.A, 'Change View']);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect([g.options.dungeonView, loadOptions().dungeonView]).toEqual(['full', 'full']);
+    expect(g.s.moves).toBe(moves);
+    // The whole level up: the d-pad by the compass - Right, east, the way faced: a step.
+    p.keys.push(K.Right);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect([g.s.x, g.s.facing]).toEqual([4, 2]);
+    steps(g, p, [Pad.A, 'Change View']);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect(g.options.dungeonView).toBe('mini');
   });
 });

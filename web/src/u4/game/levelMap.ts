@@ -9,7 +9,10 @@
  * a secret door the wall it looks.
  */
 
-import { dungeonMapSource, passable, type DungeonMapSource, type Kind, type MapLevel } from '../../game/dungeonMap.ts';
+import { dungeonMapSource, passable, type CellLook, type DungeonMapSource, type Kind, type MapLevel } from '../../game/dungeonMap.ts';
+import { Colour } from '../../ui/colours.ts';
+import { memberTile } from './battle.ts';
+import { ENHANCED_LOG_ROW, enhanced } from './enhanced.ts';
 import { cell } from './dungeon.ts';
 import { sightedCreature } from './dungeonView.ts';
 import type { U4Game } from './game.ts';
@@ -77,6 +80,36 @@ const KINDS: readonly Kind[] = [
 /** A field's colour on the map by its kind (poison 0, energy 1, fire 2, sleep 3): green, blue, red, magenta. */
 const FIELD_COLOUR = [1, 3, 2, 0];
 
+/**
+ * The Standard look's cells in PC EGA (the Enhanced screen's map, game/dungeonMap.ts CellLook): Ultima IV's own tiles -
+ * the rock the brick wall and a passage the tiled floor of DNG0-6.CON's rooms (0x7F, 0x16), and what stands in the
+ * passage over it, as the line view draws it (dungeonView.ts: the chest, the orb, the fountain's water, the altar, a
+ * field); a pit the original's black box, a trap found a red one.
+ */
+const WALL = 0x7f;
+const FLOOR = 0x16;
+const STANDS: Partial<Record<Kind, number[]>> = {
+  up: [0x1b],
+  down: [0x1c],
+  updown: [0x1c, 0x1b], // the up ladder over the down
+  chest: [FLOOR, 0x3c],
+  fountain: [FLOOR, 0x02],
+  orb: [FLOOR, 0x4e],
+  altar: [FLOOR, 0x4a],
+  door: [FLOOR, 0x3b],
+  roomDoor: [FLOOR, 0x3b],
+};
+/** A field's tile by its kind on the map (the colour's order, FIELD_COLOUR's inverse): sleep, poison, fire, energy. */
+const FIELD_TILE = [0x47, 0x44, 0x46, 0x45];
+
+function pcEgaLook(kind: Kind, detail: number): CellLook {
+  if (kind === 'rock' || kind === 'rubble') return { tiles: [{ tile: WALL }] };
+  if (kind === 'field') return { tiles: [{ tile: FLOOR }, { tile: FIELD_TILE[detail & 3] }] };
+  if (kind === 'pit') return { tiles: [{ tile: FLOOR }], box: Colour.black };
+  if (kind === 'trap') return { tiles: [{ tile: FLOOR }], box: Colour.red };
+  return { tiles: (STANDS[kind] ?? [FLOOR]).map((tile) => ({ tile })) };
+}
+
 /** The party's level as the dungeon map reads it (game/dungeonMap.ts MapLevel). */
 function u4Level(g: U4Game): MapLevel {
   const at = (x: number, y: number): number => cell(g, g.s.z, x, y);
@@ -114,23 +147,27 @@ function u4Level(g: U4Game): MapLevel {
       const c = sightedCreature(g);
       return c ? [{ ...c, mover: 'c' }] : [];
     },
-    // The Retro PC EGA look draws the map's own shapes (the Standard look's tiles come with the art's plans).
-    look: () => ({ tiles: [] }),
+    // The Enhanced screen's map in PC EGA's tiles (pcEgaLook); Retro's draws the map's own shapes.
+    look: (kind, detail) => (enhanced(g) ? pcEgaLook(kind, detail) : { tiles: [] }),
   };
 }
 
 /**
- * Ultima IV's dungeon as the dungeon map reads it (game/dungeonMap.ts DungeonMapSource): the line view's box (8-0xB7),
- * Retro PC EGA's map (the corner or the whole view, Settings' "Dungeon map"), the party's level while below.
+ * Ultima IV's dungeon as the dungeon map reads it (game/dungeonMap.ts DungeonMapSource): the line view's box (8-0xB7,
+ * the Enhanced screen's map square too); in Retro the map over the view (the corner or the whole view, Settings'
+ * "Dungeon map"), in Enhanced the Standard look's - the small map round the party over the log under the panel for
+ * eight (from row 11: enhanced.ts), or the whole level in the view's place (Change View), the leader's figure on it;
+ * the party's level while below, and not while a fight has the view.
  */
 export function u4DungeonMap(g: U4Game): DungeonMapSource {
   const level = u4Level(g);
   return {
     view: { x1: 8, y1: 8, x2: 0xb7, y2: 0xb7 },
-    standard: () => false,
-    compact: () => false,
-    leader: () => null,
-    level: () => (g.inDungeon && g.dungeon && g.s.z >= 0 ? level : null),
+    standard: () => enhanced(g),
+    compact: () => enhanced(g),
+    slotRow: ENHANCED_LOG_ROW,
+    leader: () => memberTile(g, 0),
+    level: () => (g.inDungeon && g.dungeon && g.s.z >= 0 && !g.battle ? level : null),
   };
 }
 

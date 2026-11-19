@@ -57,6 +57,7 @@ import { byCompass, MAP_NAMES } from './levelMap.ts';
 import { dungeonMapSource } from '../../game/dungeonMap.ts';
 import { sightedCreature } from './dungeonView.ts';
 import { showVirtues } from './virtue.ts';
+import { enhanced } from './enhanced.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -143,17 +144,30 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: 'Peer at a gem', enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
   out.push({ label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) });
   if (!hint) out.push(searchLine);
-  // The port's: the dungeon map (decision 7) in the corner, over the whole view, or off - Settings' "Dungeon map", no turn.
+  // The Enhanced screen's Change View (Ultima V's offers.ts switchDungeonView): the line view large and the small map
+  // beside it, or the whole level's map large and the view small beside it - kept, no turn.
+  if (enhanced(g))
+    out.push({
+      label: 'Change View',
+      note: "The view large and the level's map small, or the other way round.",
+      run: async () => {
+        g.options.dungeonView = g.options.dungeonView === 'full' ? 'mini' : 'full';
+        saveOptions(g.options);
+        return 'held';
+      },
+    });
+  // Retro's: the dungeon map (decision 7) in the corner, over the whole view, or off - Settings' "Dungeon map", no turn.
   const map = g.options.dungeonMap;
-  out.push({
-    label: `Map: ${MAP_NAMES[map]}`,
-    note: "The level's map over the view: in a corner, over all of it, or none.",
-    run: async () => {
-      g.options.dungeonMap = map === 'off' ? 'small' : map === 'small' ? 'full' : 'off';
-      saveOptions(g.options);
-      return 'held';
-    },
-  });
+  if (!enhanced(g))
+    out.push({
+      label: `Map: ${MAP_NAMES[map]}`,
+      note: "The level's map over the view: in a corner, over all of it, or none.",
+      run: async () => {
+        g.options.dungeonMap = map === 'off' ? 'small' : map === 'small' ? 'full' : 'off';
+        saveOptions(g.options);
+        return 'held';
+      },
+    });
   out.push({ label: 'Virtues', run: async () => (await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (await journalScreen(g, screen.journal), 'held') });
   out.push({ label: 'Pass', run: async () => (say(g.data.exe.dungeon.lines.pass), true) });

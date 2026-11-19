@@ -183,6 +183,7 @@ describe('walking by the compass with the whole map up (the port’s, as Ultima 
   /** A party below (3,3) facing north, the map over the whole view. */
   function compass(map: 'full' | 'small' = 'full') {
     const it = below();
+    it.g.options.tileSet = 'original'; // the Retro maps' (the Enhanced screen's compass: levelMap.test.ts)
     it.g.options.dungeonMap = map;
     return it;
   }
