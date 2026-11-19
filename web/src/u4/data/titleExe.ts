@@ -46,7 +46,7 @@ export interface TitleTables {
 /** D_36E2: C_041A's script, its entries walked to the byte that starts it again. */
 function script(exe: Uint8Array): number[] {
   const at = DS + 0x36e2;
-  for (let i = 0; at + i < exe.length;) {
+  for (let i = 0; at + i < exe.length; ) {
     const b = exe[at + i];
     if (b >= 0x90) return [...exe.subarray(at, at + i + 1)];
     i += b < 0x70 ? 2 : 1;
