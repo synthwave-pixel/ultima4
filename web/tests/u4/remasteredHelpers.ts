@@ -13,6 +13,8 @@ import { picture } from '../../src/data/images.ts';
 import { doubled, restyle, type WallOf } from '../../src/ui/standardPictures.ts';
 import { bakedTiles, remasteredArt, type U4Remastered } from '../../src/u4/ui/remastered.ts';
 import { makeCorridor, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
+import { ART_MAP, type ArtRow } from '../../src/u4/ui/artMap.ts';
+import { NEW_TILES_FILE, newTilesFrom } from '../../src/u4/ui/newArt.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
 
@@ -20,10 +22,14 @@ export const graphic = (file: string): Uint8Array =>
   new Uint8Array(readFileSync(new URL(`../../public/graphics/${file}`, import.meta.url)));
 export const manifest = JSON.parse(new TextDecoder().decode(graphic('standard-tiles.json'))) as Manifest;
 
-/** The art made afresh (its own buffers, to animate or change), lettered by the port's font or not. */
-export function makeArt(withLettering = true): U4Remastered {
+/**
+ * The art made afresh (its own buffers, to animate or change), lettered by the port's font or not, by `map`, with the
+ * new art's sheet (u4-new-tiles.png) or without it (every new row its stand-in).
+ */
+export function makeArt(withLettering = true, map: readonly ArtRow[] = ART_MAP, withNew = true): U4Remastered {
   const png = decodePng(graphic('standard-tiles.png'));
   const baked = decodePng(graphic('u4-u5-tiles.png'));
+  const fresh = decodePng(graphic(NEW_TILES_FILE));
   const glyphs = decodePng(graphic('standard-font.png'));
   const count = Math.floor(glyphs.width / 16);
   const raw = new Uint8Array(count * 256);
@@ -38,6 +44,8 @@ export function makeArt(withLettering = true): U4Remastered {
     bakedTiles(baked.data, baked.width),
     u4Files().get('SHAPES.EGA'),
     lettering,
+    map,
+    withNew ? newTilesFrom(fresh.data, fresh.width) : null,
   );
 }
 

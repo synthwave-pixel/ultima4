@@ -69,10 +69,10 @@ describe("Ultima IV's looks for the screen", () => {
     const animator = looks.effects(screen);
     expect(await looks.make('modern-pc')).toBe(r.art);
     expect(made).toEqual([r]);
-    // The EGA page under a stand-in is the player's own tile, not a read past the buffer.
+    // The EGA page under a new row's cell is the tile the art drew it from (the new art's), not a read past the buffer.
     const own = ownCells(640);
     for (const row of ART_MAP)
-      if (row.source.kind === 'own') expect(tile(screen, own.get(row.u4)!), row.u4.toString(16)).toEqual(tile(shapes, row.u4));
+      if (row.source.kind === 'new') expect(tile(screen, own.get(row.u4)!), row.u4.toString(16)).toEqual(tile(r.tiles, own.get(row.u4)!));
     const [water, flowing] = [tile(r.tiles, 0x02), tile(screen, 0x00)];
     animator.tick();
     expect(tile(r.tiles, 0x02)).not.toEqual(water); // Ultima V's flow on the baked water

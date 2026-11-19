@@ -13,6 +13,7 @@ import { HI } from '../../ui/framebuffer.ts';
 import { TONED, original } from '../../ui/originals.ts';
 import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
 import { ART_MAP, type ArtRow } from './artMap.ts';
+import { NEW_TILES_FILE, newTilesFrom, type NewTiles } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
 
 /**
@@ -157,13 +158,30 @@ function plate(p: { glyph: string; left: boolean; right: boolean }, font: Uint8A
   return out;
 }
 
+/** The letters' ink on the board (plan 8f): the toned yellow, gilt on the dark wood (and on 1985's plate, where it stands in). */
+export const LETTER_INK = TONED[14];
+
+/** A sign's letter on the plain board's square (`board`, CELL x CELL), the lettering's glyph doubled: the board alone without a font. */
+function lettered(board: Uint32Array, glyph: string, font: Uint8Array | null): Uint32Array {
+  const out = board.slice();
+  if (!font || !glyph) return out;
+  const code = glyph.charCodeAt(0);
+  const g = font.subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
+  for (let i = 0; i < CELL * CELL; i++) if (g[((i / CELL) >> 1) * 32 + ((i % CELL) >> 1)]) out[i] = rgba(LETTER_INK);
+  return out;
+}
+
+/** The plain board's place in the map: the square the signs' letters are lettered on. */
+const BOARD = 0x7a;
+
 /**
  * Remastered's art for Ultima IV (one buffer, one derive: the audit's section 2.11). The Standard sheet (`sheet`,
  * `sheetWidth` wide, `manifest`) grown by rows of cells past its own for Ultima IV's own tiles and plates; Ultima V's
- * originals from the baked tiles (`baked`, bakedTiles) by useOriginals, as Ultima V's are from its TILES.16; the
- * player's own tiles (`shapes`, SHAPES.EGA) put in their cells of the same buffer and drawn by the same original(),
- * lifted off black;
- * the plates lettered as `lettering` is.
+ * originals from the baked tiles (`baked`, bakedTiles) by useOriginals, as Ultima V's are from its TILES.16; a `new`
+ * row's new tile (`fresh`, newArt.ts: plan 8f) where its sheet has one, else - and for an `own` row - the player's own
+ * tile (`shapes`, SHAPES.EGA), put in their cells of the same buffer and drawn by the same original(), lifted off
+ * black; the signs' letters lettered as `lettering` is on the plain board's square (or, where the board is itself a
+ * `plate` row, on a plate).
  */
 export function remasteredArt(
   sheet: Uint32Array,
@@ -173,6 +191,7 @@ export function remasteredArt(
   shapes: Uint8Array,
   lettering: Lettering | null,
   map: readonly ArtRow[] = ART_MAP,
+  fresh: NewTiles | null = null,
 ): U4Remastered {
   const first = sheet.length / (CELL * CELL);
   const own = ownCells(first, map);
@@ -188,7 +207,8 @@ export function remasteredArt(
   for (const r of map)
     if (r.source.kind === 'own' || r.source.kind === 'new') {
       const cell = own.get(r.u4)!;
-      tiles.set(shapes.subarray(r.u4 * 128, r.u4 * 128 + 128), cell * 128);
+      const from = r.source.kind === 'new' && fresh?.drawn.has(r.u4) ? fresh.tiles : shapes;
+      tiles.set(from.subarray(r.u4 * 128, r.u4 * 128 + 128), cell * 128);
       standIns.push(cell);
     }
   art.useOriginals(tiles);
@@ -201,9 +221,11 @@ export function remasteredArt(
     alone.set(from.subarray(t * 128, t * 128 + 128), t * 128);
     return original(alone, t, tick);
   });
-  for (const r of map) if (r.source.kind === 'plate') art.put(own.get(r.u4)!, plate(r.source, art.font));
   for (const c of furnitureCells(first, map)) art.furniture.add(c);
   const tileOf = Uint16Array.from(map, (r) => (r.source.kind === 'u5' || r.source.kind === 'sheet' ? r.source.tile : own.get(r.u4)!));
+  const board = map[BOARD] && map[BOARD].source.kind !== 'plate' ? art.figure(tileOf[BOARD]) : null;
+  for (const r of map)
+    if (r.source.kind === 'plate') art.put(own.get(r.u4)!, board ? lettered(board, r.source.glyph, art.font) : plate(r.source, art.font));
   return { art, tiles, tileOf, rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined) };
 }
 
@@ -218,23 +240,39 @@ export async function fetchSheet(file: string, exact = false): Promise<{ px: Uin
   return { px: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data, width: bitmap.width };
 }
 
+/** The new art's tiles (newArt.ts), fetched as the app runs; null where its sheet cannot be had (the stand-ins then). */
+export async function loadNewTiles(): Promise<NewTiles | null> {
+  try {
+    const sheet = await fetchSheet(NEW_TILES_FILE, true);
+    return newTilesFrom(new Uint8Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length), sheet.width);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Remastered's art for Ultima IV, fetched as the app runs: the Standard sheet and its manifest, the baked tiles, and
- * the player's `shapes` (SHAPES.EGA). Null where a sheet cannot be had (offline, its cache not yet filled), as
- * loadStandardArt's is.
+ * Remastered's art for Ultima IV, fetched as the app runs: the Standard sheet and its manifest, the baked tiles, the
+ * new art's (where it cannot be had, its rows' stand-ins), and the player's `shapes` (SHAPES.EGA); by `map` (the dev
+ * pages give standIns() for the art before the new). Null where a sheet but the new art's cannot be had (offline, its
+ * cache not yet filled), as loadStandardArt's is.
  */
-export async function loadRemastered(shapes: Uint8Array, lettering: Lettering | null): Promise<U4Remastered | null> {
+export async function loadRemastered(
+  shapes: Uint8Array,
+  lettering: Lettering | null,
+  map: readonly ArtRow[] = ART_MAP,
+): Promise<U4Remastered | null> {
   try {
     const base = `${import.meta.env.BASE_URL}graphics/`;
-    const [sheet, manifest, baked] = await Promise.all([
+    const [sheet, manifest, baked, fresh] = await Promise.all([
       fetchSheet('standard-tiles.png'),
       fetch(`${base}standard-tiles.json`).then((r) => r.json() as Promise<Manifest>),
       fetchSheet('u4-u5-tiles.png', true),
+      loadNewTiles(),
     ]);
     const px = new Uint8Array(baked.px.buffer, baked.px.byteOffset, baked.px.length);
     // Read only: remasteredArt copies the sheet into its own, grown.
     const rgba = new Uint32Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length / 4);
-    return remasteredArt(rgba, sheet.width, manifest, bakedTiles(px, baked.width), shapes, lettering);
+    return remasteredArt(rgba, sheet.width, manifest, bakedTiles(px, baked.width), shapes, lettering, map, fresh);
   } catch {
     return null;
   }

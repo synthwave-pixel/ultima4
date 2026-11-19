@@ -2,8 +2,19 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TONED, original } from '../../src/ui/originals.ts';
 import { CELL, OUTLINE_COLOUR, type Manifest } from '../../src/ui/standardArt.ts';
-import { ART_MAP } from '../../src/u4/ui/artMap.ts';
-import { READS, bakedTiles, furnitureCells, loadRemastered, ownCells, shippedIn, shippedTiles } from '../../src/u4/ui/remastered.ts';
+import { ART_MAP, standIns } from '../../src/u4/ui/artMap.ts';
+import {
+  LETTER_INK,
+  READS,
+  bakedTiles,
+  furnitureCells,
+  loadNewTiles,
+  loadRemastered,
+  ownCells,
+  shippedIn,
+  shippedTiles,
+} from '../../src/u4/ui/remastered.ts';
+import { NEW_TILES_FILE, newTilesFrom } from '../../src/u4/ui/newArt.ts';
 import { picture } from '../../src/data/images.ts';
 import { PIECES } from '../../src/ui/skins.ts';
 import { corridorFiles, corridorPiece, corridorTables, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
@@ -75,6 +86,9 @@ describe('the baked sheet unpacked', () => {
 });
 
 const make = makeArt;
+let stood: ReturnType<typeof makeArt> | undefined;
+/** The art as it was before the new art: every new row its stand-in. */
+const standing = (): ReturnType<typeof makeArt> => (stood ??= makeArt(true, standIns()));
 
 /** 0xRRGGBB as RGBA in memory order, opaque. */
 const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
@@ -104,8 +118,9 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
   });
 
   it("draws a stand-in as Ultima V's originals are drawn, the player's tile lifted off its black and toned", () => {
+    const r = standing();
     const cell = (t: number): number => r.tileOf[t];
-    for (const row of ART_MAP) {
+    for (const row of standIns()) {
       if (row.source.kind !== 'own') continue;
       // Off black alone: Ultima V's grounds' patterns are not Ultima IV's (the hull side would lose the hex floor's lines).
       const alone = new Uint8Array(r.tiles.length);
@@ -115,8 +130,9 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
   });
 
   it('keeps every pixel of a stand-in that is not black, and lifts the black at its edge', () => {
+    const r = standing();
     const shapes = u4Files().get('SHAPES.EGA');
-    for (const row of ART_MAP) {
+    for (const row of standIns()) {
       if (row.source.kind !== 'own') continue;
       const fig = r.art.figure(r.tileOf[row.u4]);
       for (let y = 0; y < 16; y++)
@@ -130,8 +146,12 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     }
   });
 
-  it("letters a plate from the port's lettering, in its edges", () => {
-    const plates = ART_MAP.flatMap((row) => (row.source.kind === 'plate' ? [{ u4: row.u4, ...row.source }] : []));
+  it("letters a plate from the port's lettering, in its edges, where the plain board is a plate (8c's rows)", () => {
+    const plated = ART_MAP.map((row) =>
+      row.u4 === 0x7a ? { ...row, source: { kind: 'plate' as const, glyph: '', left: false, right: false } } : row,
+    );
+    const r = makeArt(true, plated);
+    const plates = plated.flatMap((row) => (row.source.kind === 'plate' ? [{ u4: row.u4, ...row.source }] : []));
     const lettered = plates.find((p) => p.glyph !== '')!;
     const a = r.art.figure(r.tileOf[lettered.u4]);
     const code = lettered.glyph.charCodeAt(0);
@@ -147,10 +167,85 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     for (const x of [0, 31, 63]) expect([a[x], a[3 * CELL + x], a[60 * CELL + x]]).toEqual(Array(3).fill(rgba(TONED[13])));
   });
 
-  it('draws the plates plain where there is no lettering', () => {
+  it('draws the plates plain where there is no lettering: the board as it is', () => {
     const plain = make(false);
-    for (const row of ART_MAP)
-      if (row.source.kind === 'plate') expect(plain.art.figure(plain.tileOf[row.u4]).includes(rgba(TONED[11]))).toBe(false);
+    const board = plain.art.figure(plain.tileOf[0x7a]);
+    for (const row of ART_MAP) if (row.source.kind === 'plate') expect(plain.art.figure(plain.tileOf[row.u4])).toEqual(board);
+  });
+
+  it("letters each sign on the plain board's square, in the letters' ink (plan 8f)", () => {
+    const board = r.art.figure(r.tileOf[0x7a]);
+    const font = r.art.font ?? new Uint8Array();
+    for (const row of ART_MAP) {
+      if (row.source.kind !== 'plate') continue;
+      const code = row.source.glyph.charCodeAt(0);
+      const glyph = font.subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
+      const a = r.art.figure(r.tileOf[row.u4]);
+      let ink = 0;
+      for (let i = 0; i < CELL * CELL; i++) {
+        const on = glyph[((i / CELL) >> 1) * 32 + ((i % CELL) >> 1)] !== 0;
+        if (on) ink++;
+        expect(a[i], `${row.name} (${i % CELL}, ${Math.floor(i / CELL)})`).toBe(on ? rgba(LETTER_INK) : board[i]);
+      }
+      expect(ink, row.name).toBeGreaterThan(40);
+    }
+  });
+
+  it("letters the signs on 1985's plain plate where the new sheet is not to be had", () => {
+    const r = makeArt(true, ART_MAP, false);
+    const board = r.art.figure(r.tileOf[0x7a]);
+    const shapes = u4Files().get('SHAPES.EGA');
+    expect(r.tiles.subarray(r.tileOf[0x7a] * 128, r.tileOf[0x7a] * 128 + 128)).toEqual(shapes.subarray(0x7a * 128, 0x7b * 128));
+    const a = r.art.figure(r.tileOf[0x60]);
+    expect(a.filter((v, i) => v !== board[i]).every((v) => v === rgba(LETTER_INK))).toBe(true);
+  });
+
+  it('draws each new row from the new sheet, lifted off its black alone and toned as a stand-in is', () => {
+    const sheet = decodePng(graphic(NEW_TILES_FILE));
+    const fresh = newTilesFrom(sheet.data, sheet.width);
+    for (const row of ART_MAP) {
+      if (row.source.kind !== 'new') continue;
+      const cell = r.tileOf[row.u4];
+      expect(r.tiles.subarray(cell * 128, cell * 128 + 128), `0x${row.u4.toString(16)}`).toEqual(
+        fresh.tiles.subarray(row.u4 * 128, row.u4 * 128 + 128),
+      );
+      const alone = new Uint8Array(r.tiles.length);
+      alone.set(r.tiles.subarray(cell * 128, cell * 128 + 128), cell * 128);
+      expect(r.art.figure(cell), `0x${row.u4.toString(16)}`).toEqual(original(alone, cell));
+    }
+  });
+
+  it("draws a new row as its stand-in, the player's own, where the new sheet has none or is not to be had", () => {
+    const shapes = u4Files().get('SHAPES.EGA');
+    for (const r of [makeArt(true, ART_MAP, false), makeArt(true, standIns())])
+      for (const row of ART_MAP) {
+        if (row.source.kind !== 'new') continue;
+        const cell = r.tileOf[row.u4];
+        expect(r.tiles.subarray(cell * 128, cell * 128 + 128), `0x${row.u4.toString(16)}`).toEqual(
+          shapes.subarray(row.u4 * 128, row.u4 * 128 + 128),
+        );
+      }
+  });
+
+  it('outlines the new figures, never the new furniture (the castle, the rails, the hull, the wheel, the ankh, the altar, the boards)', () => {
+    const r = makeArt();
+    r.art.outlined = true; // Settings' Outlines on
+    const outlined = (t: number): boolean => r.art.figure(r.tileOf[t]).includes(OUTLINE_COLOUR);
+    for (const t of [0x18, 0x5c, 0x84, 0xbc, 0xfc]) expect(outlined(t), `0x${t.toString(16)}`).toBe(true);
+    for (const t of [0x0d, 0x0e, 0x0f, 0x19, 0x31, 0x36, 0x3d, 0x48, 0x4a, 0x7a, 0x7d]) {
+      expect(r.art.furniture.has(r.tileOf[t]), `0x${t.toString(16)}`).toBe(true);
+      expect(outlined(t), `0x${t.toString(16)}`).toBe(false);
+    }
+  });
+
+  it('gives no new sheet where it cannot be fetched (the stand-ins then)', async () => {
+    const was = globalThis.fetch;
+    globalThis.fetch = () => Promise.reject(new Error('offline'));
+    try {
+      expect(await loadNewTiles()).toBeNull();
+    } finally {
+      globalThis.fetch = was;
+    }
   });
 
   it("raises the moongate as far as the player's own frames do", () => {

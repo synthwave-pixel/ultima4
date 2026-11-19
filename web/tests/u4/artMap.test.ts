@@ -44,7 +44,7 @@ describe('the Ultima IV-to-art map', () => {
     }
   });
 
-  it("gives each two-frame figure two different frames of one Ultima V figure, or two new", () => {
+  it('gives each two-frame figure two different frames of one Ultima V figure, or two new', () => {
     const pairs = [0x20, 0x50, 0x84].flatMap((from) => Array.from({ length: (from === 0x84 ? 12 : 16) / 2 }, (_, k) => from + k * 2));
     for (const t of pairs) {
       if (row(t).source.kind === 'new') {
