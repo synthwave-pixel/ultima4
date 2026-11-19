@@ -141,6 +141,7 @@ describe("Ultima IV's title, by controller alone", () => {
       K.Left, // Lady
       Pad.A,
       Pad.A, // Modern
+      Pad.B, // the story left for the gypsy's table
       K.Down, // Thy Virtue: Valor, setting out from Jhelom
       K.Down,
       Pad.A,

@@ -120,6 +120,7 @@ describe('a new game, by controller alone', () => {
       K.Right, // Sir
       Pad.A,
       Pad.A, // Thine Adventure: Modern
+      Pad.B, // the story left for the gypsy's table
       K.Down, // Thy Virtue: Compassion
       Pad.A,
     ];
@@ -140,7 +141,7 @@ describe('a new game, by controller alone', () => {
     expect([g.s.x, g.s.y]).toEqual([t.startX[1], t.startY[1]]); // beside Britain
     expect(g.s.members[0].cls).toBe(readParty(files.get('PARTY.NEW')).members[1].cls); // a bard, Iolo's trade
     // The box emptied for the name; after Thine Adventure, the title drawn again and the box emptied for the question.
-    expect(drawn).toEqual(['box', 'title', 'box']);
+    expect(drawn).toEqual(['box']); // the box emptied for the name; the story on a screen of its own after
   });
 
   it('goes back to the title with B on an empty name', async () => {
@@ -159,7 +160,7 @@ describe('a new game, by controller alone', () => {
 describe('a new game’s mirror, by controller alone', () => {
   const NAME = [K.Down, Pad.A]; // "Suggest a name", then Continue
   const SIR = [K.Right, Pad.A];
-  const REST = [Pad.A, K.Down, Pad.A]; // Thine Adventure: Modern; Thy Virtue: Compassion
+  const REST = [Pad.A, Pad.B, K.Down, Pad.A]; // Thine Adventure: Modern; the story left; Thy Virtue: Compassion
   const play = (remastered: boolean | 'unmade', keys: number[]) => {
     const p = new FakePlatform();
     const g = new U4Game(loadU4Data(files), p);
@@ -237,7 +238,7 @@ describe('the mirror’s name in the title’s box', () => {
     const g = new U4Game(loadU4Data(files), p);
     Object.assign(g.options, { input: 'controller', tileSet: 'standard', tiles: 'modern-pc' });
     g.remastered = testArt();
-    const keys = [K.Down, Pad.A, K.Right, Pad.A, K.Up, Pad.A, Pad.A, K.Down, Pad.A];
+    const keys = [K.Down, Pad.A, K.Right, Pad.A, K.Up, Pad.A, Pad.A, Pad.B, K.Down, Pad.A];
     let n = 0;
     let border = '';
     p.next = () => {

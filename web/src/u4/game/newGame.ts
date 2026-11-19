@@ -19,6 +19,8 @@ import type { TitleTables } from '../data/titleExe.ts';
 import { readParty, type Party } from '../state/party.ts';
 import { mirrorOffered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
+import { tellStory } from './storyPages.ts';
+import { StoryScreen } from './storyScreen.ts';
 
 /** Ultima IV came out in 1985: Classic plays it as it was then. */
 export const CLASSIC_YEAR = 1985;
@@ -89,9 +91,8 @@ export function newParty(partyNew: Uint8Array, t: TitleTables, name: string, add
   return p;
 }
 
-/** The questions' rows, in the title's box (C_3030): the question at 16, the name at row 19 from column 12. */
+/** The questions' rows, in the title's box (C_3030): the question at 16, the name (at row 19) from column 12. */
 const QUESTION_ROW = 16;
-const NAME_ROW = 19;
 const NAME_ROW_AT = 12;
 /** The name's menu under it, in the box's last three rows (Ultima V's stands a row lower). */
 const NAME_MENU_ROW = 0x14;
@@ -156,11 +157,13 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
     }
   }
   await askAdventure(g, CLASSIC_YEAR);
-  // Thine Adventure's box gone from over the title before the next comes up, the name still given below.
-  box.redraw();
-  question();
-  text.moveTo(NAME_ROW_AT, NAME_ROW);
-  g.print(name);
+  // The story (C_2883) on a screen of its own, the title gone (Enhanced's copper too, as Ultima V's gypsy's pages).
+  g.draw.chrome?.(false);
+  g.text.clearArea(0, 0, 0x27, 0x18);
+  g.draw.pen = 0;
+  g.draw.fill(0, 0, 319, 199);
+  const story = new StoryScreen(g);
+  await tellStory(g, t, story);
   const virtue = await chooseVirtue(g);
   const reading = readingFor(t, virtue, (n) => g.random(0, n - 1));
   g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address!, reading);
