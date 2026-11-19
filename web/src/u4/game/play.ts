@@ -66,7 +66,7 @@ import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
-import { remastered } from './enhanced.ts';
+import { mirrorOffered, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
@@ -669,6 +669,9 @@ export class U4Play implements MoveWorld {
     out.push({ label: 'Virtues', act: () => {}, run: async () => (await showVirtues(this.g, this.visionView), 'held') });
     // The journal (journalScreen.ts, the port's): a look, no turn.
     out.push({ label: 'Journal', act: () => {}, run: async () => (await journalScreen(this.g, this.journalView), 'held') });
+    // The mirror (mirror.ts, plan 8g): Ultima IV's world has none to look at, so its place's own line - in a castle,
+    // town or village, where Ultima V's hang - in Remastered; a look, no turn.
+    if (town && mirrorOffered(this.g)) out.push({ label: 'Mirror', act: () => {}, run: async () => (await this.mirror(), 'held') });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -803,6 +806,14 @@ export class U4Play implements MoveWorld {
     this.refresh();
     this.panel();
     return true;
+  }
+
+  /** The mirror (mirror.ts): the Appearance screen over the whole screen, the view and panel again after it. */
+  private async mirror(): Promise<void> {
+    const { atMirror } = await import('./mirror.ts');
+    await atMirror(this.g);
+    this.refresh();
+    this.panel();
   }
 
   /** CMD_Peer (peer.ts): a gem's map, the view and panel again after it. */

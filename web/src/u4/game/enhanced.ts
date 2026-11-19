@@ -36,6 +36,12 @@ export function remastered(g: U4Game): U4Remastered | null {
   return enhanced(g) && g.options.tiles === 'modern-pc' ? g.remastered : null;
 }
 
+/**
+ * Whether the mirror is offered (mirror.ts, plan 8g): where Remastered is drawn, the only look that draws the Avatar as
+ * the player makes them - as Ultima V offers it only in its art (appearance.ts customisable), and only once made.
+ */
+export const mirrorOffered = (g: U4Game): boolean => remastered(g) !== null;
+
 /** The text windows: the party panel's and the log's. */
 const STATS = 1;
 const MESSAGES = 2;

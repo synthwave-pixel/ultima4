@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_APPEARANCE, HUES } from '../../src/game/appearance.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { type Appearance, DEFAULT_APPEARANCE, HUES } from '../../src/game/appearance.ts';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { presetLook } from '../../src/game/companionLooks.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { enter } from '../../src/u4/game/town.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { avatarLady } from '../../src/u4/game/game.ts';
+import { steps } from './helpers.ts';
 import { LARGE_AT } from '../../src/game/appearanceMenu.ts';
 import type { Place } from '../../src/game/io.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
@@ -113,5 +122,107 @@ describe('Ultima IV’s mirror scene', () => {
     } finally {
       r.art.setAppearance(null);
     }
+  });
+});
+
+/** The mirror in play (plan 8g): a line on A's menu in a castle, town or village - Ultima IV has no mirror to look at. */
+describe('the mirror in a town, by controller alone', () => {
+  beforeEach(() => {
+    const m = new Map<string, string>();
+    useStore({
+      get length() {
+        return m.size;
+      },
+      key: (i) => [...m.keys()][i] ?? null,
+      getItem: (k) => m.get(k) ?? null,
+      setItem: (k, v) => void m.set(k, String(v)),
+      removeItem: (k) => void m.delete(k),
+      clear: () => m.clear(),
+    });
+    useSaves(ultima4Saves);
+  });
+  afterEach(() => useStore());
+
+  /** A game in Britain (or Britannia), the Avatar and, with `jaana`, Jaana beside. */
+  const inBritain = (jaana: boolean, town = true) => {
+    const s = seen();
+    const g = s.g;
+    Object.assign(g.s, { location: 0, transport: 0x1f, moves: 100, gems: 1 }); // (a gem: no grey line on A's menu for the bar to step over)
+    const britain = g.data.exe.placeNames.indexOf('Britain') + 1;
+    [g.s.x, g.s.y] = g.data.exe.places[britain - 1];
+    if (town) expect(enter(g, () => {})).toBe(true);
+    if (jaana) {
+      g.s.size = 2;
+      Object.assign(g.s.members[1], { name: 'Jaana', cls: 3, status: 'G', hp: 100, maxHp: 100, sex: '\x0c' });
+    }
+    const avatars: [Appearance, boolean | undefined, number | undefined][] = [];
+    s.p.draw.avatar = (look, lady, base) => void avatars.push([{ ...look }, lady, base]);
+    const titles: string[] = [];
+    return { ...s, avatars, titles };
+  };
+  const run = async (g: ReturnType<typeof inBritain>['g']) => expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+  const lines = (s: ReturnType<typeof inBritain>, script: (string | number)[]): void => {
+    steps(s.g, s.p, script);
+    const next = s.p.next!;
+    s.p.next = () => {
+      const title = s.g.menuShown?.title;
+      if (title && s.titles[s.titles.length - 1] !== title) s.titles.push(title);
+      return next();
+    };
+  };
+
+  it('changes a companion’s colours, kept by their class’s companion, no turn spent', async () => {
+    const s = inBritain(true);
+    // Whose reflection? Jaana; down to Clothes, one on; down to Done.
+    lines(s, [Pad.A, 'Mirror', 'Jaana', K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
+    await run(s.g);
+    expect(s.titles).toContain('Whose reflection?');
+    expect(s.titles).toContain('Jaana');
+    const was = presetLook('Jaana', false);
+    expect(s.g.companionLooks.get('Jaana')).toEqual({ ...was, main: was.main + 1 });
+    expect(s.g.s.moves).toBe(100);
+    // Jaana's figure in the Avatar's place while she was made, and the Avatar given back after.
+    expect(s.avatars.some(([, lady, base]) => lady === true && base === artTile(s.g, 0x26) - (artTile(s.g, 0x26) & 3))).toBe(true);
+    expect(s.avatars[s.avatars.length - 1]).toEqual([s.g.appearance, avatarLady(s.g), undefined]);
+  });
+
+  it('goes straight to the Avatar’s screen for a party of one, and keeps the look', async () => {
+    const s = inBritain(false);
+    lines(s, [Pad.A, 'Mirror', K.Right, K.Up, Pad.A]);
+    await run(s.g);
+    expect(s.titles).not.toContain('Whose reflection?');
+    expect(s.titles).toContain('Appearance');
+    expect(s.g.appearance).toEqual({ ...DEFAULT_APPEARANCE, figure: 1 });
+    expect(s.avatars[s.avatars.length - 1]).toEqual([{ ...DEFAULT_APPEARANCE, figure: 1 }, avatarLady(s.g), undefined]);
+  });
+
+  it('leaves the look as it was on B', async () => {
+    const s = inBritain(true);
+    lines(s, [Pad.A, 'Mirror', 'Jaana', K.Right, Pad.B]);
+    await run(s.g);
+    expect(s.g.companionLooks.size).toBe(0);
+    expect(s.g.appearance).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it('offers no Mirror in Britannia, in PC EGA, or while Remastered is not made', async () => {
+    const offered = async (s: ReturnType<typeof inBritain>): Promise<string[]> => {
+      let labels: string[] = [];
+      let n = 0;
+      s.p.next = () => {
+        if (n++ === 0) return Pad.A;
+        labels = s.g.menuShown?.labels ?? [];
+        return undefined;
+      };
+      await run(s.g);
+      return labels;
+    };
+    expect(await offered(inBritain(false))).toContain('Mirror');
+    expect(await offered(inBritain(false, false))).not.toContain('Mirror');
+    const ega = inBritain(false);
+    ega.g.options.tiles = 'pc-ega';
+    expect(await offered(ega)).not.toContain('Mirror');
+    const unmade = inBritain(false);
+    unmade.g.remastered = null;
+    expect(await offered(unmade)).not.toContain('Mirror');
   });
 });

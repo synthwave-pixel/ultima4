@@ -6,6 +6,8 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { CLASSIC_YEAR, gypsy, newGame, newParty, readingFor } from '../../src/u4/game/newGame.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 import { FakePlatform } from '../helpers.ts';
+import { DEFAULT_APPEARANCE, type Appearance } from '../../src/game/appearance.ts';
+import { testArt } from './remasteredHelpers.ts';
 import { u4Files } from './helpers.ts';
 
 const files = u4Files();
@@ -132,5 +134,79 @@ describe('a new game, by controller alone', () => {
     p.keys.push(Pad.B, Pad.B);
     expect(await newGame(g, t, { clearBox: () => {}, redraw: () => {} })).toBe(false);
     expect(g.s).toBe(before);
+  });
+});
+
+/** The mirror at the new game (plan 8g): Ultima V's Appearance step, after the address, in Remastered alone. */
+describe('a new game’s mirror, by controller alone', () => {
+  const NAME = [K.Down, Pad.A]; // "Suggest a name", then Continue
+  const SIR = [K.Right, Pad.A];
+  const REST = [Pad.A, K.Down, Pad.A]; // Thine Adventure: Modern; Thy Virtue: Compassion
+  const play = (remastered: boolean | 'unmade', keys: number[]) => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(files), p);
+    g.options.input = 'controller';
+    g.text.select(0);
+    if (remastered) {
+      Object.assign(g.options, { tileSet: 'standard', tiles: 'modern-pc' });
+      g.remastered = remastered === 'unmade' ? null : testArt();
+    }
+    const titles: string[] = [];
+    const avatars: [Appearance, boolean | undefined][] = [];
+    p.draw.avatar = (look, lady) => void avatars.push([{ ...look }, lady]);
+    let n = 0;
+    let last: string | undefined;
+    p.next = () => {
+      // Each menu as it comes up (the address's question has none of its own).
+      const title = g.menuShown?.title;
+      if (title !== last && title) titles.push(title);
+      last = title;
+      return keys[n++];
+    };
+    return { g, p, titles, avatars, made: () => newGame(g, t, { clearBox: () => {}, redraw: () => {} }) };
+  };
+
+  it('asks the Avatar’s look after the address, Ultima V’s screen, and keeps it', async () => {
+    const s = play(true, [...NAME, ...SIR, K.Right, K.Up, Pad.A, ...REST]);
+    expect(await s.made()).toBe(true);
+    expect(s.titles).toContain('Appearance');
+    expect(s.g.appearance).toEqual({ ...DEFAULT_APPEARANCE, figure: 1 });
+    expect(s.g.s.members[0].sex.charCodeAt(0)).toBe(0x0b);
+  });
+
+  it('goes back to the address with B, and on again', async () => {
+    const s = play(true, [...NAME, ...SIR, K.Right, Pad.B, K.Left, Pad.A, K.Up, Pad.A, ...REST]);
+    expect(await s.made()).toBe(true);
+    expect(s.titles.filter((x) => x === 'Appearance')).toHaveLength(2);
+    expect(s.g.appearance).toEqual(DEFAULT_APPEARANCE); // the turned figure given up with B
+    expect(s.g.s.members[0].sex.charCodeAt(0)).toBe(0x0c); // Lady, the second time
+  });
+
+  it('draws a Lady as she is from the address just chosen, before her party exists', async () => {
+    const s = play(true, [...NAME, K.Left, Pad.A, K.Right, K.Up, Pad.A, ...REST]);
+    expect(await s.made()).toBe(true);
+    expect(s.avatars.length).toBeGreaterThan(0);
+    expect(s.avatars.every(([, lady]) => lady === true)).toBe(true);
+  });
+
+  it('asks nothing of the look in PC EGA, in Retro, or while Remastered is not yet made', async () => {
+    for (const mode of [false, 'unmade'] as const) {
+      const s = play(mode, [...NAME, ...SIR, ...REST]);
+      expect(await s.made()).toBe(true);
+      expect(s.titles).not.toContain('Appearance');
+    }
+    const ega = play(true, [...NAME, ...SIR, ...REST]);
+    ega.g.options.tiles = 'pc-ega';
+    expect(await ega.made()).toBe(true);
+    expect(ega.titles).not.toContain('Appearance');
+  });
+
+  it('begins the character’s looks afresh', async () => {
+    const s = play(false, [...NAME, ...SIR, ...REST]);
+    s.g.appearance = { ...DEFAULT_APPEARANCE, figure: 3 };
+    s.g.companionLooks.set('Iolo', { ...DEFAULT_APPEARANCE, main: 2 });
+    expect(await s.made()).toBe(true);
+    expect(s.g.appearance).toEqual(DEFAULT_APPEARANCE);
+    expect(s.g.companionLooks.size).toBe(0);
   });
 });

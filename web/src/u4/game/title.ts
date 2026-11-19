@@ -115,13 +115,18 @@ export class U4Title {
     d.fill(8, BOX_Y + 8, 311, (LAST_ROW + 1) * 8 - 1);
   }
 
-  /** The copyright, in the box's bottom border (put back first: the menu's lines clear its row). */
+  /** The copyright, in the box's bottom border. */
   private banner(): void {
+    this.bottom(COPYRIGHT);
+  }
+
+  /** `text` in the box's bottom border (put back first: the menu's lines clear its row) - the copyright, or the mirror's name. */
+  private bottom(text: string): void {
     const g = this.g;
     this.fx.image(this.title, 1, 0, BOTTOM_BORDER * 8);
     const t = g.text;
-    t.moveTo((40 - COPYRIGHT.length - 2) >> 1, BOTTOM_BORDER);
-    g.print(` ${COPYRIGHT} `);
+    t.moveTo((40 - text.length - 2) >> 1, BOTTOM_BORDER);
+    g.print(` ${text} `);
   }
 
   private prompt(): void {
@@ -150,7 +155,7 @@ export class U4Title {
         this.draw();
         this.banner();
       };
-      made = await newGame(g, this.tables, { clearBox: () => this.clearBox(), redraw });
+      made = await newGame(g, this.tables, { clearBox: () => this.clearBox(), redraw, banner: (n) => this.bottom(n) });
     } finally {
       g.titleIdle = null;
     }

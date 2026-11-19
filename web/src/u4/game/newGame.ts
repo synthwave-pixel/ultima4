@@ -2,7 +2,8 @@
  * newGame.ts
  *
  * Ultima IV's new game, after TITLE.EXE (C_3030, C_2C12, C_2E04): the Avatar's name and how the Avatar is addressed
- * (the engine's own questions, characterQuestions.ts, as Ultima V asks them), Thine Adventure, and the gypsy's
+ * (the engine's own questions, characterQuestions.ts, as Ultima V asks them), in Remastered the Avatar's look (Ultima
+ * V's Appearance screen, in Ultima IV's mirror scene: mirror.ts), Thine Adventure, and the gypsy's
  * reading - until her cards come (the introduction's plan), a menu of the eight virtues stands in for her seven
  * questions: the virtue chosen wins every question it is asked, the others are settled by chance as the cards fall
  * (gypsy). Then the party: PARTY.NEW, the virtue's companion swapped into the Avatar's place, the Avatar's name,
@@ -10,11 +11,13 @@
  * no creatures about.
  */
 
+import { DEFAULT_APPEARANCE, LADY } from '../../game/appearance.ts';
 import { askAddress, askAdventure, askName } from '../../game/characterQuestions.ts';
 import { choose } from '../../game/menu.ts';
 import { readNpcs } from '../data/maps.ts';
 import type { TitleTables } from '../data/titleExe.ts';
 import { readParty, type Party } from '../state/party.ts';
+import { mirrorOffered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 
 /** Ultima IV came out in 1985: Classic plays it as it was then. */
@@ -97,11 +100,14 @@ const NAME_MENU_ROW = 0x14;
 export interface TitleBox {
   clearBox(): void;
   redraw(): void;
+  /** `name` in the box's bottom border, as the title names the mirror's scene (the copyright's place). */
+  banner?(name: string): void;
 }
 
 /**
- * The questions, in the title's box: the name, how the Avatar is addressed (B goes back to the name), Thine Adventure,
- * and the virtue; the game made anew from them. False if the player backed out of the name.
+ * The questions, in the title's box: the name, how the Avatar is addressed (B goes back to the name), the Avatar's look
+ * where the mirror is offered (B goes back to the address), Thine Adventure, and the virtue; the game made anew from
+ * them. False if the player backed out of the name. A new character's looks begin afresh, as Ultima V's intro.ts has it.
  */
 export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise<boolean> {
   const text = g.text;
@@ -113,13 +119,41 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
     g.print('in this world and time?');
   };
   let name = '';
-  let address: number | null;
+  let address: number | null = null;
+  g.appearance = { ...DEFAULT_APPEARANCE };
+  g.companionLooks.clear();
+  let step: 'name' | 'address' | 'appearance' = 'name';
   for (;;) {
-    question();
-    name = await askName(g, NAME_MAX, NAME_ROW_AT, name, NAME_MENU_ROW);
-    if (!name) return false;
-    address = await askAddress(g);
-    if (address !== null) break;
+    if (step === 'name') {
+      question();
+      name = await askName(g, NAME_MAX, NAME_ROW_AT, name, NAME_MENU_ROW);
+      if (!name) return false;
+      step = 'address';
+    } else if (step === 'address') {
+      address = await askAddress(g);
+      step = address === null ? 'name' : 'appearance';
+    } else {
+      if (mirrorOffered(g)) {
+        const { chooseLook } = await import('../../game/appearanceMenu.ts');
+        const { u4Mirror } = await import('./mirror.ts');
+        const lady = address === LADY;
+        const look = await chooseLook(
+          g,
+          g.appearance,
+          u4Mirror(
+            g,
+            () => lady,
+            (n) => box.banner?.(n),
+          ),
+        );
+        if (!look) {
+          step = 'address';
+          continue;
+        }
+        g.appearance = look;
+      }
+      break;
+    }
   }
   await askAdventure(g, CLASSIC_YEAR);
   // Thine Adventure's box gone from over the title before the next comes up, the name still given below.
@@ -129,7 +163,7 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   g.print(name);
   const virtue = await chooseVirtue(g);
   const reading = readingFor(t, virtue, (n) => g.random(0, n - 1));
-  g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address, reading);
+  g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address!, reading);
   g.monsters = readNpcs(new Uint8Array(256));
   g.outMonsters = readNpcs(new Uint8Array(256));
   g.words.clear(); // a new Avatar knows what every one does (u4Lexicon.ts's starting words)
