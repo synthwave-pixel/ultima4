@@ -1,10 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { useStore } from '../../src/game/keyStore.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { ARMOUR, EQUIPMENT, ITEMS, MIXTURES, REAGENTS, WEAPONS } from '../../src/u4/game/ztats.ts';
+import { ARMOUR, EQUIPMENT, ITEMS, MIXTURES, PAGES, REAGENTS, showZtats, turnPage, WEAPONS } from '../../src/u4/game/ztats.ts';
+import { K, Pad } from '../../src/game/io.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { fight } from '../../src/u4/game/combat.ts';
+import { memoryStore, party } from './magicHelpers.ts';
+import { field } from './fightHelpers.ts';
+import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { drawRetroPage, retroDone } from '../../src/u4/game/ztatsRetro.ts';
 import { drawEnhancedPage, fitName, LIST_ROWS, listLines } from '../../src/u4/game/ztatsEnhanced.ts';
-import { boxTitle, clearBoxTitle } from '../../src/u4/game/enhanced.ts';
+import { boxTitle, clearBoxTitle, drawEnhancedFrame, enhancedPanel } from '../../src/u4/game/enhanced.ts';
+import { setAura } from '../../src/u4/game/aura.ts';
 import { U4_OWN } from '../../src/u4/ui/fonts.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -16,6 +24,9 @@ import { u4Files } from './helpers.ts';
  */
 
 const data = loadU4Data(u4Files());
+
+beforeEach(memoryStore);
+afterEach(() => useStore());
 
 /** A game whose screen keeps each cell's font and code, and the fills and lines drawn. */
 function make(tileSet: 'original' | 'standard' = 'original') {
@@ -294,5 +305,193 @@ describe("Ultima V's Enhanced layout, Ultima IV's content (ztatsEnhanced.ts)", (
       drawEnhancedPage(g, page, 0);
       for (let r = 0; r <= 10; r++) expect(p.rows[r][39], `page ${page} row ${r}`).toBe(' ');
     }
+  });
+});
+
+/**
+ * Each step a menu line chosen by its label, the bar moved down to it as the menu moves it - over the lines it steps
+ * past, greyed ones not counted (helpers.ts steps counts them) - or a key as it is.
+ */
+function steps(g: U4Game, p: FakePlatform, script: (string | number)[]): void {
+  const queue: number[] = [];
+  let i = 0;
+  p.next = () => {
+    if (queue.length) return queue.shift();
+    const s = script[i];
+    if (s === undefined) return undefined;
+    i++;
+    if (typeof s === 'number') return s;
+    const shown = g.menuShown;
+    const at = (shown?.labels ?? []).indexOf(s);
+    if (!shown || at < 0) throw new Error(`no line ${s} in ${JSON.stringify(shown?.labels)}`);
+    const downs = shown.enabled.slice(1, at + 1).filter(Boolean).length;
+    queue.push(...Array<number>(downs).fill(K.Down), Pad.A);
+    return queue.shift();
+  };
+}
+
+/** The party box's title as row 0 shows it (columns 24-38), its caps left out. */
+const titleOf = (p: FakePlatform): string =>
+  p.rows[0]
+    .slice(24, 39)
+    .join('')
+    .replace(/[\x01\x02\x10\x11]/g, '')
+    .trim();
+
+/** Each key asked for, what `look` sees first. */
+function watching(p: FakePlatform, look: () => string): string[] {
+  const seen: string[] = [];
+  const next = p.next;
+  p.next = () => {
+    seen.push(look());
+    return next?.();
+  };
+  return seen;
+}
+
+describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
+  it('turns as 1985 did: after the last member the weapons, before the weapons the last member, round the end', () => {
+    expect([turnPage(0, 1, 1), turnPage(WEAPONS, 1, -1), turnPage(MIXTURES, 1, 1), turnPage(0, 1, -1)]).toEqual([WEAPONS, 0, 0, MIXTURES]);
+    expect([turnPage(1, 3, 1), turnPage(2, 3, 1), turnPage(WEAPONS, 3, -1), turnPage(ARMOUR, 3, -1)]).toEqual([2, WEAPONS, 2, WEAPONS]);
+    expect([turnPage(7, 8, 1), turnPage(WEAPONS, 8, -1), turnPage(REAGENTS, 8, 1)]).toEqual([WEAPONS, 7, MIXTURES]);
+    expect(PAGES).toBe(14);
+  });
+
+  it('asks whose by a menu and turns the pages by the d-pad, B putting the panel back - by controller alone', async () => {
+    const { g, p } = party(3);
+    g.options.tileSet = 'standard';
+    const moves = g.s.moves;
+    steps(g, p, [Pad.A, 'Ztats', 'M1', K.Right, K.Right, K.Right, K.Left, Pad.B]);
+    const seen = watching(p, () => titleOf(p));
+    let menu = '';
+    const next = p.next;
+    p.next = () => {
+      if (g.menuShown?.title.startsWith('Ztats')) menu = `${g.menuShown.title}: ${g.menuShown.labels.join()}`;
+      return next?.();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(menu).toBe('Ztats for: M0,M1,M2');
+    expect(seen.slice(-6)).toEqual(['M1', 'M2', 'Weapons', 'Armour', 'Weapons', '']);
+    expect(p.rows[9].slice(24, 26).join('')).toBe('F:');
+    expect(g.s.moves - moves).toBe(1); // a turn, as 1985's
+    expect(p.log).toContain(`${data.exe.ztats.ztatsFor} M1`);
+  });
+
+  it('spends no turn where B leaves the member’s menu', async () => {
+    const { g, p } = party(3);
+    const moves = g.s.moves;
+    steps(g, p, [Pad.A, 'Ztats', Pad.B]);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.s.moves).toBe(moves);
+    expect(p.log).not.toContain(data.exe.ztats.ztatsFor);
+  });
+
+  it('goes straight to the Avatar with a party of one, and to no member who is not there', async () => {
+    const { g, p } = party(1);
+    steps(g, p, [Pad.A, 'Ztats', K.Left, 0x32, K.Right, Pad.B]);
+    const seen = watching(p, () => titleOf(p));
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(seen.slice(-5)).toEqual(['M0', 'Mixtures', 'Mixtures', 'M0', '']);
+  });
+
+  it('scrolls an Enhanced list by Up and Down, its arrows on the band, and turns by Left and Right', async () => {
+    const { g, p } = party(1);
+    g.s.mixtures.fill(5);
+    const look = (): string => `${p.rows[2].slice(25, 27).join('')}${p.rows[2][28]}|${p.rows[10][31]}`;
+    steps(g, p, [Pad.A, 'Ztats', K.Left, K.Up, K.Down, ...Array<number>(19).fill(K.Down), K.Right, Pad.B]);
+    const seen = watching(p, look);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    const pages = seen.slice(-25);
+    expect(pages[1]).toBe(` 5${data.exe.spellNames[0][0]}|\x19`); // Mixtures from A: more below
+    expect(pages[2]).toBe(` 5${data.exe.spellNames[0][0]}|\x19`); // Up at the top: nothing
+    expect(pages[3]).toBe(` 5${data.exe.spellNames[1][0]}|\x12`); // Down: from B, more both ways
+    expect(pages[21]).toBe(` 5${data.exe.spellNames[19][0]}|\x18`); // at the end
+    expect(pages[22]).toBe(` 5${data.exe.spellNames[19][0]}|\x18`); // Down there: nothing
+    expect(pages[23].endsWith('|\x18')).toBe(false); // Right: the Avatar's page, the band empty
+  });
+
+  it('takes the keyboard’s Z, and 0 at the menu for the party’s weapons', async () => {
+    const { g, p } = party(3);
+    g.options.input = 'letters';
+    p.keys.push(0x5a, 0x30);
+    const seen = watching(p, () => titleOf(p));
+    p.next = (() => {
+      const next = p.next!;
+      let n = 0;
+      return () => (n++ === 0 ? (next(), Pad.B) : next());
+    })();
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(seen[0]).toBe('Weapons');
+  });
+
+  it('drives Retro alike, 1985’s pages turned by Down too, and lays the border back', async () => {
+    const { g, p } = party(3);
+    g.options.tileSet = 'original';
+    const fills: number[][] = [];
+    p.draw.fill = (x1, y1, x2, y2) => void fills.push([x1, y1, x2, y2, p.draw.pen]);
+    steps(g, p, [Pad.A, 'Ztats', 'M0', K.Right, K.Right, K.Right, K.Down, Pad.B]);
+    const seen = watching(p, () => titleOf(p));
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(seen.slice(-6)).toEqual(['M0', 'M1', 'M2', 'Weapons', 'Armour', '']);
+    expect(fills).toContainEqual([192, 0, 311, 6, Colour.brightBlue]);
+  });
+
+  it('shows the member whose turn it is in a fight, A’s Ztats or Z, the turn spent', async () => {
+    for (const keys of [
+      [Pad.A, 'Ztats', Pad.B],
+      [0x5a, Pad.B],
+    ]) {
+      const f = field([[8, 5]], 2);
+      const { g, p, b } = f;
+      g.s.members[0].name = 'First';
+      g.s.members[1].name = 'Second';
+      steps(g, p, keys);
+      const seen = watching(p, () => titleOf(p));
+      await expect(fight(g, f.view)).rejects.toThrow(/ran out of keys/);
+      expect(seen.at(-2)).toBe('First');
+      expect(b.turn).toBe(1); // the next member's turn: the first's spent
+      expect(f.said).toContain(data.exe.ztats.ztats);
+    }
+  });
+
+  it('is in A’s menu below, and Z, a turn each', async () => {
+    for (const keys of [
+      [Pad.A, 'Ztats', Pad.B],
+      [0x5a, Pad.B],
+    ]) {
+      const it = inDungeon(DECEIT, 1);
+      it.g.options.input = 'controller';
+      const moves = it.g.s.moves;
+      steps(it.g, it.p, keys);
+      const seen = watching(it.p, () => titleOf(it.p));
+      await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
+      expect(seen).toContain(it.g.s.members[0].name);
+      expect(it.g.s.moves - moves).toBe(1);
+    }
+  });
+});
+
+describe('the screen put back after (C_4CC1’s dspl_Stats)', () => {
+  it('gives an Enhanced fight back its turn’s bar, food and gold, and the spell at work on the band', async () => {
+    const f = field([[8, 5]], 2);
+    const { g, p, b } = f;
+    g.options.tileSet = 'standard';
+    const bg = new Map<string, number>();
+    const out = (p.text as unknown as { out: { glyph: (...a: number[]) => void } }).out;
+    const glyph = out.glyph.bind(out);
+    out.glyph = (font, code, c, r, fgc, bgc, ...rest) => {
+      bg.set(`${r},${c}`, bgc);
+      glyph(font, code, c, r, fgc, bgc, ...rest);
+    };
+    drawEnhancedFrame(g);
+    setAura(g, 'P', 7);
+    b.turn = 0;
+    f.view.panel = () => enhancedPanel(g);
+    p.keys.push(K.Right, Pad.B);
+    await showZtats(g, { ...f.view, panel: () => f.view.panel() }, 0);
+    expect(bg.get('1,24')).not.toBe(0); // the turn's bar
+    expect(p.rows[9].slice(24, 26).join('')).toBe('F:');
+    expect(p.rows[10].join('')).toContain(`${data.exe.spellNames[15]} 7`);
+    expect(titleOf(p)).toBe('');
   });
 });

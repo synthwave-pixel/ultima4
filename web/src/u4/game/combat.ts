@@ -31,6 +31,7 @@ import { held, useCommand, type UseView } from './use.ts';
 import { EAST, here, loadDungeon, NORTH, setCell, SOUTH, stepFrom, WEST } from './dungeon.ts';
 import { entered } from './journal.ts';
 import { chestInFight } from './chest.ts';
+import { ztatsCommand, type ZtatsView } from './ztats.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -67,8 +68,6 @@ const NO_CHEST_BELOW = new Set([0x94, 0xb4, 0xa0]);
 const DUNGEON_CHEST = 0x40;
 /** The letters a fight has no use for (COM_main's w_NotHere): the turn is spent. */
 const NOT_HERE = new Set('BDEFHIJKLMNOPQSTWXY'.split('').map((c) => c.charCodeAt(0)));
-/** Those later plans bring (Ztats): said not yet, and nothing spent. */
-const NOT_YET = new Set('Z'.split('').map((c) => c.charCodeAt(0)));
 
 const conscious = (g: U4Game, i: number): boolean => ['G', 'P'].includes(g.s.members[i].status);
 
@@ -364,7 +363,7 @@ async function askDir(key: () => Promise<number>): Promise<Dir | null> {
 
 /**
  * A's menu in a fight: an attack each way a foe is in reach, Ready, Solo (Ultima V's, by controller, for a party of
- * more than one), Cast (magic.ts), Use (use.ts, where anything is held), Get chest (on one), Pass; Ztats not yet.
+ * more than one), Cast (magic.ts), Use (use.ts, where anything is held), Get chest (on one), Ztats (ztats.ts), Pass.
  */
 function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
@@ -391,7 +390,7 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   // C_73B8: the chest the member stands on (a room's, or a chest cell's field).
   const at = b.party[i];
   out.push({ label: 'Get chest', act: 'chest', enabled: !!at && b.field[at.y * 11 + at.x] === CHEST });
-  out.push({ label: 'Ztats', act: 'none', enabled: false });
+  out.push({ label: 'Ztats', act: 'ztats' });
   out.push({ label: 'Pass', act: 'pass' });
   return out;
 }
@@ -448,6 +447,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     else if (line.act === 'chest') getChest(g, view, i);
     else if (line.act === 'cast') return castInFight(g, view, i);
     else if (line.act === 'use') return useCommand(g, useView(view));
+    else if (line.act === 'ztats') return (await ztatsCommand(g, ztatsView(view)), true);
     else if (line.act === 'auto') {
       setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(g.options.autoCombat) + 1) % AUTO_COMBAT.length]);
       view.say(`Auto combat: ${AUTO_COMBAT_NAMES[g.options.autoCombat]}`);
@@ -479,10 +479,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   }
   if (k === 0x43) return castInFight(g, view, i); // C, or Y (the owner's)
   if (k === 0x55) return useCommand(g, useView(view)); // U: B leaves the list, the turn not spent
-  if (NOT_YET.has(k)) {
-    view.say('Not yet!');
-    return false;
-  }
+  if (k === 0x5a) return (await ztatsCommand(g, ztatsView(view)), true); // Z: the turn's member's page, the turn spent (1985's)
   if (NOT_HERE.has(k)) {
     view.say('Not Here!');
     return true;
@@ -497,6 +494,14 @@ function getChest(g: U4Game, view: CombatView, i: number): void {
   if (chestInFight(g, i, (t) => view.say(t))) view.draw();
   view.panel();
 }
+
+/** Ztats' part of a fight's screen (ztats.ts). */
+const ztatsView = (view: CombatView): ZtatsView => ({
+  say: (t) => view.say(t),
+  panel: () => view.panel(),
+  draw: () => view.draw(),
+  idle: () => view.idle(),
+});
 
 /** Use's part of a fight's screen (use.ts). */
 const useView = (view: CombatView): UseView => ({ say: (t) => view.say(t), panel: () => view.panel(), draw: () => view.draw() });

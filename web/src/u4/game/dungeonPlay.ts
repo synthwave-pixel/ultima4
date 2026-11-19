@@ -9,8 +9,8 @@
  * Controller first: the d-pad as 1985's arrows - up Advance, down Retreat, left and right turn (free: no turn passes) -
  * or, with the whole map up, by the compass (compassStep);
  * A opens what can be done here (Klimb or Descend on a ladder, Search first where something lies, Get chest, Ignite,
- * Use, Cast, Mix, Peer, Hole up, the map, Virtues, Journal, Pass). The keyboard's letters as DNG_main's: C, D, G, H, I, K, M,
- * P, S, U and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
+ * Use, Cast, Mix, Peer, Hole up, the map, Ztats, Virtues, Journal, Pass). The keyboard's letters as DNG_main's: C, D, G, H, I,
+ * K, M, P, S, U, Z and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
  */
 
 import { K, Pad } from '../../game/io.ts';
@@ -58,6 +58,7 @@ import { dungeonMapSource } from '../../game/dungeonMap.ts';
 import { sightedCreature } from './dungeonView.ts';
 import { showVirtues } from './virtue.ts';
 import { enhanced } from './enhanced.ts';
+import { ztatsCommand, type ZtatsView } from './ztats.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -73,6 +74,7 @@ export interface DungeonScreen {
   use: UseView;
   vision: VisionView;
   journal: JournalView;
+  ztats: ZtatsView;
 }
 
 /** A command's answer: true, a turn passes; false, no such command ("Bad command"); 'held', none passes (a turn, B). */
@@ -168,6 +170,7 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
         return 'held';
       },
     });
+  out.push({ label: 'Ztats', run: () => ztatsCommand(g, screen.ztats) });
   out.push({ label: 'Virtues', run: async () => (await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (await journalScreen(g, screen.journal), 'held') });
   out.push({ label: 'Pass', run: async () => (say(g.data.exe.dungeon.lines.pass), true) });
@@ -236,6 +239,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   if (k === 0x50) return (await peer(g, screen.vision, say), true);
   if (k === 0x53) return (await search(g, screen.search)) || 'held';
   if (k === 0x55) return (await useCommand(g, screen.use)) || 'held';
+  if (k === 0x5a) return ztatsCommand(g, screen.ztats);
   if (k === JOURNAL_KEY) return (await journalScreen(g, screen.journal), 'held');
   if (NOT_HERE.has(k)) {
     say(g.data.exe.items.common.notHere);

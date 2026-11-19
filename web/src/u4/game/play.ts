@@ -70,6 +70,7 @@ import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
 import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel } from './enhanced.ts';
+import { ztatsCommand, type ZtatsView } from './ztats.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -184,6 +185,14 @@ export class U4Play implements MoveWorld {
     panel: () => this.panel(),
   };
 
+  /** Ztats' (ztats.ts): the log, the panel again after, the view under the member's menu, the map going on. */
+  private readonly ztatsView: ZtatsView = {
+    say: (t) => this.say(t),
+    panel: (weigh) => this.panel(weigh),
+    draw: () => this.refresh(),
+    idle: () => this.idle(),
+  };
+
   /** A shop's part of the screen (shops.ts): the panel, a ware weighed on it, and the inn's fight. */
   private readonly shopView: ShopView = {
     panel: (weigh) => this.panel(weigh),
@@ -203,6 +212,7 @@ export class U4Play implements MoveWorld {
     use: this.useView,
     vision: this.visionView,
     journal: this.journalView,
+    ztats: this.ztatsView,
   };
   /** A creature's frame in the view below (C_AD6A's D_8CFA), rolled again as the view goes on. */
   private frame4 = 0;
@@ -556,6 +566,8 @@ export class U4Play implements MoveWorld {
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     if (!hint) out.push(searchLine);
+    // Ztats (CMD_Ztats, ztats.ts): the party's pages - a turn, as 1985's.
+    out.push({ label: 'Ztats', act: () => {}, run: () => ztatsCommand(this.g, this.ztatsView) });
     // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
     out.push({ label: 'Virtues', act: () => {}, run: async () => (await showVirtues(this.g, this.visionView), 'held') });
     // The journal (journalScreen.ts, the port's): a look, no turn.
@@ -613,6 +625,7 @@ export class U4Play implements MoveWorld {
     if (k === 0x53) return (await search(g, this.searchView)) || 'held';
     if (k === 0x55) return (await useCommand(g, this.useView)) || 'held';
     if (k === 0x48) return this.holeUp();
+    if (k === 0x5a) return ztatsCommand(g, this.ztatsView);
     // `?`: the journal, a key 1985 never read (every letter is one of its commands).
     if (k === JOURNAL_KEY) return (await journalScreen(g, this.journalView), 'held');
     if (k === 0x46) {
