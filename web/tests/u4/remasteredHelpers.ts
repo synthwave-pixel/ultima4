@@ -6,7 +6,9 @@
 
 import { readFileSync } from 'node:fs';
 import { finerFont } from '../../src/ui/loadArt.ts';
-import type { Manifest } from '../../src/ui/standardArt.ts';
+import { Framebuffer, HI, HI_WIDTH } from '../../src/ui/framebuffer.ts';
+import { CELL, type Manifest } from '../../src/ui/standardArt.ts';
+import type { Draw } from '../../src/game/io.ts';
 import { bakedTiles, remasteredArt, type U4Remastered } from '../../src/u4/ui/remastered.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
@@ -39,3 +41,32 @@ export function makeArt(withLettering = true): U4Remastered {
 let made: U4Remastered | undefined;
 /** The art, made once for the file's tests that only read it. */
 export const testArt = (): U4Remastered => (made ??= makeArt());
+
+/** A Draw's tile, moongate and dressing routed to a real Framebuffer drawing in `r`'s art, as the screen routes them. */
+export function framed(draw: Draw, r: U4Remastered, tiles: Uint8Array = new Uint8Array(1024 * 128)): Framebuffer {
+  const fb = new Framebuffer(tiles, [{ rows: new Uint8Array(128 * 8) }, { rows: new Uint8Array(128 * 8) }]);
+  fb.art = r.art;
+  const [tile, moongate, dressAs] = [draw.tile, draw.moongate, draw.dressAs];
+  draw.tile = (t, x, y, ground, place, tint, floor) => {
+    tile.call(draw, t, x, y, ground, place, tint, floor);
+    fb.tile(t, 8 + x * 16, 8 + y * 16, undefined, ground, place, tint, floor);
+  };
+  draw.moongate = (rows, floor, x, y) => {
+    moongate.call(draw, rows, floor, x, y);
+    fb.moongateRise(rows, floor === 'brick' ? 0x44 : 0x05, 8 + x * 16, 8 + y * 16);
+  };
+  draw.dressAs = (d) => {
+    dressAs?.call(draw, d);
+    r.art.dressing = d;
+  };
+  return fb;
+}
+
+/** View square (x, y) as the colour page shows it: CELL by CELL, RGBA in memory order. */
+export function squareOf(fb: Framebuffer, x: number, y: number): Uint32Array {
+  const out = new Uint32Array(CELL * CELL);
+  const page = fb.hi[0];
+  const [left, top] = [(8 + x * 16) * HI, (8 + y * 16) * HI];
+  for (let r = 0; r < CELL; r++) out.set(page.subarray((top + r) * HI_WIDTH + left, (top + r) * HI_WIDTH + left + CELL), r * CELL);
+  return out;
+}
