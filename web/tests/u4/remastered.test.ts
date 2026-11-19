@@ -1,9 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Manifest } from '../../src/ui/standardArt.ts';
+import { finerFont } from '../../src/ui/loadArt.ts';
+import { TONED, original } from '../../src/ui/originals.ts';
+import { CELL, type Manifest } from '../../src/ui/standardArt.ts';
 import { ART_MAP } from '../../src/u4/ui/artMap.ts';
-import { READS, bakedTiles, shippedIn, shippedTiles } from '../../src/u4/ui/remastered.ts';
+import {
+  READS,
+  bakedTiles,
+  loadRemastered,
+  ownCells,
+  remasteredArt,
+  shippedIn,
+  shippedTiles,
+  type U4Remastered,
+} from '../../src/u4/ui/remastered.ts';
 import { decodePng } from '../../tools/png.ts';
+import { u4Files } from './helpers.ts';
 
 /**
  * Ultima IV's Remastered art as the app makes it, from what the repository ships alone: the baked sheets in
@@ -52,5 +64,119 @@ describe('the baked sheet unpacked', () => {
     rgba.set([0, 0, 0, 0xff], (16 * 512 + 16) * 4); // tile 33's first pixel, black and opaque
     expect(shippedIn(rgba, 512)).toEqual([33]);
     expect(bakedTiles(rgba, 512).every((b) => b === 0)).toBe(true);
+  });
+});
+
+/** The Standard sheet, the baked tiles and the lettering as the app loads them (loadArt.ts), read here from the files. */
+function make(withLettering = true): U4Remastered {
+  const png = decodePng(graphic('standard-tiles.png'));
+  const baked = decodePng(graphic('u4-u5-tiles.png'));
+  const glyphs = decodePng(graphic('standard-font.png'));
+  const count = Math.floor(glyphs.width / 16);
+  const raw = new Uint8Array(count * 256);
+  for (let g = 0; g < count; g++)
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) raw[g * 256 + y * 16 + x] = glyphs.data[(y * glyphs.width + g * 16 + x) * 4 + 3] > 127 ? 1 : 0;
+  const lettering = withLettering ? { font: finerFont(raw, count), runes: null, caps: null } : null;
+  return remasteredArt(
+    new Uint32Array(png.data.buffer.slice(0)),
+    png.width,
+    manifest,
+    bakedTiles(baked.data, baked.width),
+    u4Files().get('SHAPES.EGA'),
+    lettering,
+  );
+}
+
+/** 0xRRGGBB as RGBA in memory order, opaque. */
+const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
+
+describe("Remastered for Ultima IV, from the bake and the player's own tiles", () => {
+  const r = make();
+
+  it('has art for each of the 256 tiles', () => {
+    for (let t = 0; t < 256; t++)
+      expect(
+        r.art.figure(r.tileOf[t]).some((v) => v >>> 24 !== 0),
+        `0x${t.toString(16)}`,
+      ).toBe(true);
+  });
+
+  it("draws an Ultima V row as Ultima V's tile, and Ultima IV's own in cells past the Standard sheet's", () => {
+    for (const row of ART_MAP) if (row.source.kind === 'u5' || row.source.kind === 'sheet') expect(r.tileOf[row.u4]).toBe(row.source.tile);
+    const own = ART_MAP.filter((row) => row.source.kind === 'own' || row.source.kind === 'plate').map((row) => row.u4);
+    const cells = own.map((t) => r.tileOf[t]);
+    expect(new Set(cells).size).toBe(cells.length);
+    expect(Math.min(...cells)).toBe(640); // the sheet's 20 rows of 32
+    for (const t of own) expect(r.tileOf[t] & 3, `0x${t.toString(16)}`).toBe(t & 3);
+    for (let t = 0xbc; t < 0x100; t += 4) if (own.includes(t)) expect(r.tileOf[t + 3]).toBe(r.tileOf[t] + 3);
+    expect(ownCells(640).get(0x18)).toBe(640);
+  });
+
+  it("draws a stand-in as Ultima V's originals are drawn, the player's tile lifted off its black and toned", () => {
+    const cell = (t: number): number => r.tileOf[t];
+    for (const row of ART_MAP) {
+      if (row.source.kind !== 'own') continue;
+      // Off black alone: Ultima V's grounds' patterns are not Ultima IV's (the hull side would lose the hex floor's lines).
+      const alone = new Uint8Array(r.tiles.length);
+      alone.set(r.tiles.subarray(cell(row.u4) * 128, cell(row.u4) * 128 + 128), cell(row.u4) * 128);
+      expect(r.art.figure(cell(row.u4)), `0x${row.u4.toString(16)}`).toEqual(original(alone, cell(row.u4)));
+    }
+    const at = (t: number, x: number, y: number): number => r.art.figure(cell(t))[y * 4 * CELL + x * 4] >>> 24;
+    expect(at(0x18, 0, 0)).toBe(0); // the balloon's black lifted
+    expect(r.art.figure(cell(0x48)).every((v) => v >>> 24 === 255)).toBe(true); // the hull side whole
+    expect([at(0x19, 0, 0), at(0x19, 0, 5)]).toEqual([0, 255]); // the rail's water lifted, its planks kept
+  });
+
+  it("letters a plate from the port's lettering, in its edges", () => {
+    const a = r.art.figure(r.tileOf[0x60]);
+    const glyph = (r.art.font ?? new Uint8Array()).subarray((0x41 - 0x20) * 1024, (0x42 - 0x20) * 1024);
+    let ink = 0;
+    for (let y = 4; y < 60; y++)
+      for (let x = 0; x < 64; x++) {
+        const on = glyph[(y >> 1) * 32 + (x >> 1)] !== 0;
+        if (on) ink++;
+        expect(a[y * CELL + x] === rgba(TONED[11]), `(${x}, ${y})`).toBe(on);
+      }
+    expect(ink).toBeGreaterThan(100);
+    for (const x of [0, 31, 63]) expect([a[x], a[3 * CELL + x], a[60 * CELL + x]]).toEqual(Array(3).fill(rgba(TONED[13])));
+    const left = r.art.figure(r.tileOf[0x7c]);
+    const right = r.art.figure(r.tileOf[0x7b]);
+    expect([left[30 * CELL], left[30 * CELL + 63], right[30 * CELL], right[30 * CELL + 63]]).toEqual([
+      rgba(TONED[13]),
+      rgba(0x16141a),
+      rgba(0x16141a),
+      rgba(TONED[13]),
+    ]);
+  });
+
+  it('draws the plates plain where there is no lettering', () => {
+    const plain = make(false);
+    for (let t = 0x60; t <= 0x7d; t++) expect(plain.art.figure(plain.tileOf[t]).includes(rgba(TONED[11]))).toBe(false);
+  });
+
+  it("raises the moongate as far as the player's own frames do", () => {
+    const shapes = u4Files().get('SHAPES.EGA');
+    for (let k = 0; k < 4; k++) {
+      let risen = 0;
+      for (let y = 0; y < 16; y++) {
+        let gate = false;
+        for (let x = 0; x < 16; x++) if (((shapes[(0x40 + k) * 128 + y * 8 + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15) === 14) gate = true;
+        if (gate) risen++;
+      }
+      expect(risen).toBe(3 * (k + 1)); // of a gate twelve rows tall
+      expect(r.rows(0x40 + k)).toBe((risen * 16) / 12);
+    }
+    expect(r.rows(0x3f)).toBeUndefined();
+  });
+
+  it('gives no art, and no throw, where the sheets cannot be had', async () => {
+    const was = globalThis.fetch;
+    globalThis.fetch = () => Promise.reject(new Error('offline'));
+    try {
+      expect(await loadRemastered(u4Files().get('SHAPES.EGA'), null)).toBeNull();
+    } finally {
+      globalThis.fetch = was;
+    }
   });
 });

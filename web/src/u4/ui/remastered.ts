@@ -9,7 +9,9 @@
  */
 
 import { EGA_PALETTE } from '../../data/tiles.ts';
-import type { Manifest } from '../../ui/standardArt.ts';
+import { HI } from '../../ui/framebuffer.ts';
+import { TONED, original } from '../../ui/originals.ts';
+import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
 import { ART_MAP, type ArtRow } from './artMap.ts';
 
 /**
@@ -77,4 +79,140 @@ export function bakedTiles(rgba: Uint8Array, width: number): Uint8Array {
       }
   }
   return out;
+}
+
+/** The art for Ultima IV, and how its tiles are drawn in it. */
+export interface U4Remastered {
+  art: StandardArt;
+  /** What the art is derived from: Ultima V's baked tiles at their numbers, the player's own in their cells past the sheet's. */
+  tiles: Uint8Array;
+  /** Ultima IV's tile t as the art draws it: an Ultima V number, the sheet's, or a cell of Ultima IV's own. */
+  tileOf: Uint16Array;
+  /** How many rows of the moongate are risen, for its tiles (0x40-0x43: StandardArt.rising); undefined for the rest. */
+  rows(u4: number): number | undefined;
+}
+
+/** What the art is lettered with (loadStandardArt's): the font, the runes' English, the border's caps. */
+export type Lettering = Pick<StandardArt, 'font' | 'runes' | 'caps'>;
+
+/** Whether a row's art is drawn in a cell of its own: the player's own tile (or new art's stand-in), or a plate. */
+const ownCell = (r: ArtRow): boolean => r.source.kind === 'own' || r.source.kind === 'new' || r.source.kind === 'plate';
+
+/**
+ * The cells Ultima IV's own tiles and plates are drawn in, from `first`: each of Ultima IV's blocks of four with one
+ * in it given a block of four cells, in order, the tile at its own place in it - so a figure's frames are a block
+ * of their own, as Ultima V's are (the outline and the smooth motion take a figure's frames by its block).
+ */
+export function ownCells(first: number, map: readonly ArtRow[] = ART_MAP): Map<number, number> {
+  const out = new Map<number, number>();
+  const blocks = new Map<number, number>();
+  for (const r of map) {
+    if (!ownCell(r)) continue;
+    if (!blocks.has(r.u4 >> 2)) blocks.set(r.u4 >> 2, first + blocks.size * 4);
+    out.set(r.u4, blocks.get(r.u4 >> 2)! + (r.u4 & 3));
+  }
+  return out;
+}
+
+/** 0xRRGGBB as RGBA in memory order, opaque. */
+const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
+
+/** A plate: Remastered's black (originals.ts TONED), its edges the toned magenta, its letter the toned light cyan - 1985's sign in Remastered's colours. */
+const PLATE = TONED[0];
+const EDGE = TONED[13];
+const INK = TONED[11];
+/** The edges' width: a pixel of the original's, at the art's grain. */
+const RIM = HI;
+
+/** A sign's plate (CELL x CELL, opaque), its letter the lettering's glyph doubled (32 to 64): none without a font. */
+function plate(p: { glyph: string; left: boolean; right: boolean }, font: Uint8Array | null): Uint32Array {
+  const out = new Uint32Array(CELL * CELL).fill(rgba(PLATE));
+  const glyph = font && p.glyph ? font.subarray((p.glyph.charCodeAt(0) - 0x20) * 1024, (p.glyph.charCodeAt(0) - 0x1f) * 1024) : null;
+  for (let y = 0; y < CELL; y++)
+    for (let x = 0; x < CELL; x++) {
+      const edge = y < RIM || y >= CELL - RIM || (p.left && x < RIM) || (p.right && x >= CELL - RIM);
+      if (edge) out[y * CELL + x] = rgba(EDGE);
+      else if (glyph?.[(y >> 1) * 32 + (x >> 1)]) out[y * CELL + x] = rgba(INK);
+    }
+  return out;
+}
+
+/**
+ * Remastered's art for Ultima IV (one buffer, one derive: the audit's section 2.11). The Standard sheet (`sheet`,
+ * `sheetWidth` wide, `manifest`) grown by rows of cells past its own for Ultima IV's own tiles and plates; Ultima V's
+ * originals from the baked tiles (`baked`, bakedTiles) by useOriginals, as Ultima V's are from its TILES.16; the
+ * player's own tiles (`shapes`, SHAPES.EGA) put in their cells of the same buffer and drawn by the same original(),
+ * lifted off black;
+ * the plates lettered as `lettering` is.
+ */
+export function remasteredArt(
+  sheet: Uint32Array,
+  sheetWidth: number,
+  manifest: Manifest,
+  baked: Uint8Array,
+  shapes: Uint8Array,
+  lettering: Lettering | null,
+  map: readonly ArtRow[] = ART_MAP,
+): U4Remastered {
+  const first = sheet.length / (CELL * CELL);
+  const own = ownCells(first, map);
+  const last = Math.max(first - 1, ...own.values());
+  const rowCells = sheetWidth / CELL;
+  const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);
+  grown.set(sheet);
+  const art = new StandardArt(grown, sheetWidth, manifest);
+  if (lettering) [art.font, art.runes, art.caps] = [lettering.font, lettering.runes, lettering.caps];
+  const tiles = new Uint8Array((last + 1) * 128);
+  tiles.set(baked.subarray(0, 512 * 128));
+  const standIns: number[] = [];
+  for (const r of map)
+    if (r.source.kind === 'own' || r.source.kind === 'new') {
+      const cell = own.get(r.u4)!;
+      tiles.set(shapes.subarray(r.u4 * 128, r.u4 * 128 + 128), cell * 128);
+      standIns.push(cell);
+    }
+  art.useOriginals(tiles);
+  // A stand-in lifted off black alone: original() lifts a tile off whichever of Ultima V's grounds its edge matches
+  // most (originals.ts GROUNDS), and those are not Ultima IV's - the white hull side would lose the hex floor's lines.
+  // So it is derived from a buffer holding it alone, the grounds' places empty; Ultima V's own as before.
+  const alone = new Uint8Array(tiles.length);
+  art.useDerived(tiles, standIns, (from, t, tick) => {
+    if (t < first) return original(from, t, tick);
+    alone.set(from.subarray(t * 128, t * 128 + 128), t * 128);
+    return original(alone, t, tick);
+  });
+  for (const r of map) if (r.source.kind === 'plate') art.put(own.get(r.u4)!, plate(r.source, art.font));
+  const tileOf = Uint16Array.from(map, (r) => (r.source.kind === 'u5' || r.source.kind === 'sheet' ? r.source.tile : own.get(r.u4)!));
+  return { art, tiles, tileOf, rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined) };
+}
+
+/** A sheet in public/graphics as RGBA, its width; `exact`, its colours as stored (the baked sheet's EGA values). */
+async function fetchSheet(file: string, exact = false): Promise<{ px: Uint8ClampedArray; width: number }> {
+  const res = await fetch(`${import.meta.env.BASE_URL}graphics/${file}`);
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
+  const bitmap = await createImageBitmap(await res.blob(), exact ? { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } : {});
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(bitmap, 0, 0);
+  return { px: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data, width: bitmap.width };
+}
+
+/**
+ * Remastered's art for Ultima IV, fetched as the app runs: the Standard sheet and its manifest, the baked tiles, and
+ * the player's `shapes` (SHAPES.EGA). Null where a sheet cannot be had (offline, its cache not yet filled), as
+ * loadStandardArt's is.
+ */
+export async function loadRemastered(shapes: Uint8Array, lettering: Lettering | null): Promise<U4Remastered | null> {
+  try {
+    const base = `${import.meta.env.BASE_URL}graphics/`;
+    const [sheet, manifest, baked] = await Promise.all([
+      fetchSheet('standard-tiles.png'),
+      fetch(`${base}standard-tiles.json`).then((r) => r.json() as Promise<Manifest>),
+      fetchSheet('u4-u5-tiles.png', true),
+    ]);
+    const px = new Uint8Array(baked.px.buffer, baked.px.byteOffset, baked.px.length);
+    return remasteredArt(new Uint32Array(sheet.px.buffer.slice(0)), sheet.width, manifest, bakedTiles(px, baked.width), shapes, lettering);
+  } catch {
+    return null;
+  }
 }
