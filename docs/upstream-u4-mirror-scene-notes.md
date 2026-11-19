@@ -22,3 +22,6 @@ Ultima V's own: Britannia (`readBritannia`, `g.cycles`), the title's bedroom (MI
 - The worktree needed `npm ci` in `web/` and `desktop/`, and the `gamedata/` links (as #36's).
 - Suites: branch 296 files, 2384 passed, 5 skipped; nodata 65 files, 547. tsc, lint, build, prettier clean.
 - Merged into ultima4 main cleanly (plan 8g, task 2).
+- Review (plan 8g): `bca5264` on the branch adds Ultima V's Lady at the mirror ("draws a Lady Avatar as she is ... a Sir
+  as he is"; a mutation of `ultima5Mirror`'s `lady` to false kills it). Suites: 296 files, 2385 passed, 5 skipped;
+  nodata 547; tsc, lint, build, prettier clean. Pushed to PR #37 and merged into ultima4 again.
