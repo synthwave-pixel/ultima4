@@ -12,8 +12,8 @@
  * own questions leaving the cast with nothing spent, and the spell list's grey (spellCard.ts) so no mixture is lost
  * to "M.P. too low!". A keyboard player's letters as 1985's: C, the member's number, the spell's letter, the arrows.
  *
- * Dungeons are plan 7: the dungeon-only spells say "Dungeon Only!" as 1985 does outside one, and their effects in one
- * are a hook (dungeonSpell). View's map is Peer's (peer.ts vision).
+ * Below ground (plan 7a): Light as a torch (dungeon.ts light), X-it out, Y-up and Z-down a level to a bare cell, Dispel
+ * and Energy on the cell ahead. View's map is Peer's (peer.ts vision), a level's below.
  */
 
 import { K, Pad } from '../../game/io.ts';
@@ -30,6 +30,7 @@ import { manaCap, walkable, type Dir } from './move.ts';
 import { inWindow, windowAt } from './wanderers.ts';
 import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
+import { ABYSS, ahead, cell, light, setCell, stepFrom } from './dungeon.ts';
 
 /** A spell's question answered: a member, a way, a phase, a field and a way - or null, backed out of (B). */
 type Answer = number | Dir | { field: number; d: Dir } | null;
@@ -132,9 +133,31 @@ const mend = (from: string, refuse: Handler['refuse'] = () => null): Handler => 
   },
 });
 
-/** The dungeon's effects (Light, X-it, Y-up, Z-down; Dispel's and Energy's in a dungeon): plan 7's. */
-function dungeonSpell(): boolean {
-  return false;
+/**
+ * SPL_Y_up's and SPL_Z_down's landing: 32 tries of a random cell of level `z`, the first bare one (exactly 0), or null.
+ */
+export function randomBare(g: U4Game, z: number): [number, number] | null {
+  for (let k = 32; k > 0; k--) {
+    const x = g.random(0, 255) & 7;
+    const y = g.random(0, 255) & 7;
+    if (cell(g, z, x, y) === 0) return [x, y];
+  }
+  return null;
+}
+
+/** SPL_Y_up (-1) and SPL_Z_down (1): a level up or down to a bare cell - "Failed!" in the Abyss, at the bottom, or for none; up from level 1 out. */
+function climbSpell(g: U4Game, by: -1 | 1): boolean {
+  const s = g.s;
+  if (s.location === ABYSS || (by > 0 && s.z === 7)) return false;
+  if (s.z + by < 0) {
+    s.z = -1; // DNG_main's way out
+    return true;
+  }
+  const to = randomBare(g, s.z + by);
+  if (!to) return false;
+  s.z += by;
+  [s.x, s.y] = to;
+  return true;
 }
 
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
@@ -177,12 +200,18 @@ async function askPhase(g: U4Game, view: MagicView): Promise<number | null> {
 
 /**
  * SPL_Dispel out of a fight: a field beside the party, the way asked, made the ground the party stands on - in a
- * town on its map, in Britannia on the window's (put back as the window moves on: U4Game.restoreWorld). In a
- * dungeon, plan 7's.
+ * town on its map, in Britannia on the window's (put back as the window moves on: U4Game.restoreWorld); below, the
+ * cell ahead's.
  */
 function dispel(g: U4Game, view: MagicView, caster: number, d: Dir): boolean {
   const s = g.s;
-  if (inDungeon(g)) return dungeonSpell();
+  // Below: the cell ahead's field gone to corridor (no way asked).
+  if (inDungeon(g)) {
+    if ((ahead(g) & 0xf0) !== 0xa0) return false;
+    const [x, y] = stepFrom(s.x, s.y, s.facing);
+    setCell(g, s.z, x, y, 0);
+    return true;
+  }
   if (inFight(g)) return dispelInFight(g, caster, d);
   const [x, y] = [s.x + STEP[d][0], s.y + STEP[d][1]];
   const town = g.town;
@@ -299,7 +328,14 @@ async function askField(g: U4Game, view: MagicView): Promise<number | null> {
 
 /** SPL_Energy: in a fight, the field asked laid beside the caster the way asked, on ground one may stand on. */
 function energy(g: U4Game, view: MagicView, caster: number, a: { field: number; d: Dir }): boolean {
-  if (inDungeon(g)) return dungeonSpell();
+  // Below: the field laid on the cell ahead if it is bare; else "Failed!" with nothing laid (the Apple's; the PC laid it
+  // over whatever stood there and said Failed!).
+  if (inDungeon(g)) {
+    if (ahead(g) !== 0) return false;
+    const [x, y] = stepFrom(g.s.x, g.s.y, g.s.facing);
+    setCell(g, g.s.z, x, y, 0xa0 | (a.field & 3));
+    return true;
+  }
   const b = g.battle!;
   const i = besideInFight(g, caster, a.d);
   if (i === null || !walkable(b.field[i])) return false;
@@ -366,7 +402,7 @@ const HANDLERS: Handler[] = [
   /* I Iceball */ missile((r) => (r % 224) | 32),
   /* J Jinx */ aura('J'),
   /* K Kill */ missile(() => 232),
-  /* L Light */ { refuse: dungeonOnly, run: dungeonSpell },
+  /* L Light */ { refuse: dungeonOnly, run: (g) => (light(g), true) },
   /* M Magic Missile */ missile((r) => (r % 64) | 16),
   /* N Negate */ aura('N'),
   /* O Open */ { run: open },
@@ -392,9 +428,9 @@ const HANDLERS: Handler[] = [
       return true;
     },
   },
-  /* X X-it */ { refuse: dungeonOnly, run: dungeonSpell },
-  /* Y Y-up */ { refuse: dungeonOnly, run: dungeonSpell },
-  /* Z Z-down */ { refuse: dungeonOnly, run: dungeonSpell },
+  /* X X-it */ { refuse: dungeonOnly, run: (g) => ((g.s.z = -1), true) },
+  /* Y Y-up */ { refuse: dungeonOnly, run: (g) => climbSpell(g, -1) },
+  /* Z Z-down */ { refuse: dungeonOnly, run: (g) => climbSpell(g, 1) },
 ];
 
 /**

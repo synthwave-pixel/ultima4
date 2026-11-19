@@ -4,13 +4,15 @@
  * A gem's map (U4_PEER.C): CMD_Peer spends a gem ("Peer at a Gem!", "What?" with none) and shows the place from above
  * (C_C403) - in Britannia the 32x32 squares the game holds about the party (C_26B6's window), in a town its map - each
  * square a cell of 4x4 dots by its tile's class (C_B9EF, D_2F72 read from AVATAR.EXE), the party's square flashing,
- * till a key is pressed. The View spell shows the same (SPL_View). In a dungeon 1985 draws the level (C_C23B): plan 7.
+ * till a key is pressed. The View spell shows the same (SPL_View). In a dungeon, the level (C_C23B: dungeonVision).
  * Both 1985 versions alike (the Apple II's TMAP.s draws the same 32x32 cells).
  */
 
 import { Colour } from '../../ui/colours.ts';
 import type { U4Game } from './game.ts';
 import { inWindow, windowAt, type Window } from './wanderers.ts';
+import { cell, seen } from './dungeon.ts';
+import { U4_OWN } from '../ui/fonts.ts';
 
 /** EGA.DRV's colours for Gra_dot's 1-3 (its table at 0x1F3): green, blue, light grey (the decompile's "white"). */
 export const VISION_COLOURS = [0, Colour.green, Colour.blue, Colour.lightGray];
@@ -87,16 +89,68 @@ export async function showVision(g: U4Game, view: VisionView, map: Uint8Array, p
   view.draw();
 }
 
-/** The dungeon's level from above (C_C23B): plan 7's. */
-async function dungeonVision(): Promise<void> {}
+/** C_C23B's text cells: 22 by 22, from column and row 1 (the view's pixels 8-183); the party's at 11, 11. */
+const VISION_CELLS = 22;
+const PARTY_CELL = 11;
+/** Ultima IV's own glyph for the party on the level's map. */
+const PARTY_GLYPH = 0x01;
+
+/**
+ * C_C23B: the dungeon's level from above - the view cleared, the party's glyph at text cell (11, 11), and a flood out
+ * from it through every cell but walls, each of the eight round a cell drawn as its kind's glyph (D_2FF2, Ultima IV's
+ * own font) at its text cell, walls drawn but not passed, the level repeated as it wraps (22 cells across, 8 a level);
+ * a key ends it. (1985's stack of 600 never fills: every start cell of every level checked, the audit.)
+ */
+export async function dungeonVision(g: U4Game, view: VisionView): Promise<void> {
+  const s = g.s;
+  const glyphs = g.data.exe.dungeon.peerGlyphs;
+  const t = g.text;
+  const was = t.current;
+  const d = g.draw;
+  d.pen = 0;
+  d.fill(8, 8, 0xb7, 0xb7);
+  t.select(0);
+  t.font = U4_OWN;
+  const put = (col: number, row: number, glyph: number): void => {
+    t.moveTo(col, row);
+    g.printChar(glyph);
+  };
+  const done = new Set<number>([PARTY_CELL * 32 + PARTY_CELL]);
+  put(PARTY_CELL, PARTY_CELL, PARTY_GLYPH);
+  const flooded: [number, number, number][] = [[s.z, s.x, s.y]];
+  const stack: [number, number, number, number][] = [[PARTY_CELL, PARTY_CELL, s.x, s.y]];
+  while (stack.length) {
+    const [col, row, x, y] = stack.pop()!;
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++) {
+        if (!(dx | dy)) continue;
+        const [c, r] = [col + dx, row + dy];
+        if (c < 1 || c > VISION_CELLS || r < 1 || r > VISION_CELLS || done.has(r * 32 + c)) continue;
+        const [cx, cy] = [(x + dx) & 7, (y + dy) & 7];
+        const at = cell(g, s.z, cx, cy);
+        put(c, r, glyphs[at >> 4]);
+        if ((at & 0xf0) === 0xf0) continue;
+        done.add(r * 32 + c);
+        stack.push([c, r, cx, cy]);
+        flooded.push([s.z, cx, cy]);
+      }
+  }
+  t.font = 0;
+  t.select(was);
+  seen(g, flooded);
+  g.p.breakHolds?.();
+  g.p.flushKeys();
+  await g.p.waitKey(() => {});
+  view.draw();
+}
 
 /**
  * C_C403: the place the party is in from above - a town's map as it stands, or Britannia's window about the party
- * (read afresh about it where a balloon has drifted out of the one held). In a dungeon, plan 7's.
+ * (read afresh about it where a balloon has drifted out of the one held). In a dungeon, its level (C_C23B).
  */
 export async function vision(g: U4Game, view: VisionView): Promise<void> {
   const s = g.s;
-  if (g.inDungeon) return dungeonVision();
+  if (g.inDungeon) return dungeonVision(g, view);
   if (g.town) return showVision(g, view, g.town.map, [s.x, s.y]);
   let w = view.window?.() ?? windowAt(s.x, s.y);
   if (!inWindow(w, s.x, s.y)) w = windowAt(s.x, s.y);
