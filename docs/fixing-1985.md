@@ -456,13 +456,16 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
 - **Hawkwind and the shrines (the owner's, decision 7).** Classic: Hawkwind's farewell and the shrine share Party.f_1ea
   (1985's: a party he sends to the Shrine of Spirituality through Britain's gate is "still weary"). Story and Modern:
   his own hundred moves; and a wrong mantra costs its 3 but gives the hundred moves back.
-- **Modern's deeds (the owner's, decisions 6 and 8; Modern alone).** A creature not evil killed by the party (a blow or
-  a spell) costs 2 compassion, a townsman (any tile under 0x80: a guard too) 5 compassion and 5 justice - Justice's
-  third vision, "Kill not a non-evil beast..."; every victory over evil 1 valor (1985's 0 or 1); a companion's death
-  no sacrifice. Story keeps Classic's amounts here, the answers naming Modern alone. The fight simulator
-  (`tools/sim/u4fights.ts`, its karma column): an auto-combat party fighting rats to the end loses 4 compassion a
-  fight at level 3, 12 at level 5 and 15 at level 8 in Modern (none in Classic or Story); against orcs Modern's valor
-  is 1 a fight, Classic's and Story's 0.47.
+- **Story's and Modern's deeds (the owner's, decisions 6 and 8).** Decision 8, Story and Modern: every victory over
+  evil 1 valor (1985's 0 or 1), a companion's death no sacrifice. Decision 6, Modern alone, and only in a fight the
+  party began (`Battle.provoked`: its own Attack on a creature or a townsman, or a town whose guards its attack turned on
+  it - their "Attacked by" fights after): a creature not evil killed by the party (a blow or a spell) costs 2
+  compassion, a townsman (any tile under 0x80: a guard too) 5 compassion and 5 justice - Justice's third vision, "Kill
+  not a non-evil beast...". A creature not evil that came at the party (rats in Britannia) may be killed for nothing;
+  the fight's Attack! mark follows the same rule. The fight simulator (`tools/sim/u4fights.ts`, its karma column; its
+  fights are begun by the creatures): rats fought to the end by auto combat now cost Modern no compassion (as Classic
+  and Story: +0.3 to +1.2 a fight from the rats that flee); against orcs Story's and Modern's valor is 1 a fight,
+  Classic's 0.47. (Before the owner's answer, Modern lost 4 to 15 compassion a rat fight from level 3 to 8.)
 - **The acts that cost, marked (the owner's, decision 5).** Every mode keeps the port's marks (Attack!, Steal chest,
   Skull!). Story and Modern add: a flee that costs (unhurt, from evil, in a wandering fight) said at the member's turn
   at the field's edge ("Fleeing now costs valor and sacrifice!") and offered as Flee! (and the way) on the fight's menu;
@@ -481,7 +484,11 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   to focus"); each mantra a list of those the party has heard, whole (the mantras are words the game answers to now,
   u4Lexicon), the bar on the last chanted. B at the virtue or the cycles sends the party out with nothing done (1985's
   Escape at the cycles); B at a mantra too, with no spirituality lost - Classic's hundred moves spent as 1985 spent
-  them, Story's and Modern's given back. Keyboard input types the virtue and the mantra, and the cycles' digit.
+  them, Story's and Modern's given back. A controller party that has heard no mantra is "unable to focus" before
+  anything is spent (an empty list: the review's fix). Keyboard input types the virtue and the mantra, and the cycles'
+  digit; Escape there is B (nothing said at the virtue; no spirituality lost at a mantra), and an empty line 1985's
+  wrong answer. The elevation's rune stays in the view till the key (the review's fix: the play's idle redrew
+  SHRINE.CON over it).
 - **Entering.** A's Enter (and E) on a shrine's square (TIL_1E) says "Enter the Shrine of" and its virtue (CMD_Enter),
   then C_E72C; the full moons' open gate (phase 4 both: C_2A91's test; the analysis's "new moon" is wrong) flashes the
   view and enters the Shrine of Spirituality, unannounced as the PC's. Either way the party is back on the square it
@@ -492,7 +499,14 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
 - **Readers of karma, checked.** A companion joins at 40 or an Eighth (TLK_join); Hawkwind's partial line at 0; Lord
   British's help moves from rule 3 (no Eighth) to the stones once one is held (the Apple's test, plan 3); the mystic
   arms for all eight at 0 (plan 5c). The Codex's "Thou art not ready" is plan 9's.
-- **Not this plan's.** The mystic arms found again (A7: search needs none *in stock*, and readied arms are not stock,
-  in both versions): the items record's, a question for the owner (a flag, or the readied counted). A dungeon room's
-  victory judged on a stale tile (A8): plan 7. The journal's virtues, visions and notes: plan 6b. The dungeons' altars
+- **The mystic arms found again (both versions' bug, fixed: the audit's A7).** Search gives the eight robes or the
+  eight mystic swords to an Avatar who has none *in stock* (U4_SRCH.C:180, 198; towne SEAR.s:186, 211); readied arms
+  are not stock, so a party that readied them found eight more and 400 experience each search. Arms readied by a
+  member of the party count as held: found once, in every mode (search.ts holdsMystic; search.test).
+- **"Thou hast lost an Eighth!" read from the player's file.** karma_dec's line (U4_UTIL.C:77) was written into the
+  port; it is read from AVATAR.EXE at D_04D0 (the decompile names no D_; "\n Thou hast lost\n  an Eighth!\n", the
+  audit's D_04D2 its "Thou"), its status-area breaks one space in the log (shrineText.test).
+- **Not this plan's.** A dungeon room's victory judged on a stale tile (A8): plan 7. The journal's virtues, visions and
+  notes: plan 6b (a mantra counts as heard there only whole, `forStub(m, true)`: the vocabulary also keeps words that
+  begin with a three-letter mantra - behind, summon, lumber - as plan 3's stub rule keeps any). The dungeons' altars
   and stones (C_0311, C_01E1): plan 7. The Abyss's altars and the Codex (U4_USE.C:80-140, U4_END.C): plan 9.
