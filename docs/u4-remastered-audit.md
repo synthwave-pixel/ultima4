@@ -299,6 +299,11 @@ colour), the same grain as a 16-pixel original at 4x, so they
 sit beside Remastered's originals, but in brighter flat colours: they would be toned and rimmed by the tool, as
 `tools/art/figures.ts` does for the Standard sheet.
 
+*As built (plans 8c-8f):* the classes went to Ultima V's figures dressed (decision 2(a)); the u3 atlases were not
+used; plan 8f drew new art (`tools/art/u4newTiles.ts`) for the 53 rows 8c left as stand-ins, Lord British's castle
+(0x0D-0x0F) and the board (0x7A-0x7D) - 60 tiles - and the corridor's orb, altar and seven creatures
+(`tools/art/u4newCorridor.ts`), the owner's later answer to decision 1 (section 8).
+
 **A stand-in that needs no art** (decision 1): every one of the 54 u3 and new tiles has the player's own Ultima IV
 tile, and Remastered *is* original EGA tiles lifted off their ground and toned (`original()`); fed Ultima IV's tile,
 it gives 1985's drawing in Remastered's light and grain, nothing shipped.
