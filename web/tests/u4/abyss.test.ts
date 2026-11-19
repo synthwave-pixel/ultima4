@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Pad } from '../../src/game/io.ts';
+import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
-import { ABYSS, EAST } from '../../src/u4/game/dungeon.ts';
+import { ABYSS, EAST, leaveDungeon } from '../../src/u4/game/dungeon.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
-import { ABYSS_MOUTH } from '../../src/u4/game/use.ts';
+import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
+import { DECEIT, inDungeon } from './dungeonHelpers.ts';
+import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { script } from './menuScript.ts';
 
@@ -91,5 +93,157 @@ describe('the mouth (C_3FB9)', () => {
     script(g, p, [Pad.A, 'Enter', Pad.A, 'Climb']);
     await ranOut(new U4Play(g).run());
     expect([g.s.location, g.s.x, g.s.y]).toEqual([0, ...ABYSS_MOUTH]);
+  });
+});
+
+const VIRTUES = data.exe.names.slice(151, 159);
+const COLOURS = data.exe.items.stoneColours;
+const end = data.exe.end;
+/** The log without its spaces (the scroll's wrapping takes a space at each break). */
+const log = (p: { log: string }): string => p.log.replace(/\s+/g, '');
+/** Whether `text` says each of `lines` (spaces aside), in order. */
+function inOrder(text: string, lines: string[]): boolean {
+  let at = 0;
+  for (const l of lines.map((w) => w.replace(/\s+/g, ''))) {
+    at = text.indexOf(l, at);
+    if (at < 0) return false;
+    at += l.length;
+  }
+  return true;
+}
+
+/** The first altar (0xB0) of level z in the Abyss's file. */
+function altarOf(z: number): [number, number] {
+  const i = data.files
+    .get('ABYSS.DNG')
+    .subarray(z * 64, z * 64 + 64)
+    .indexOf(0xb0);
+  return [i & 7, i >> 3];
+}
+
+/** A party of one in the Abyss on level z's altar, every stone held, lit; a view keeping what is said. */
+function onAltar(z: number): ReturnType<typeof party> & { use: UseView } {
+  const it = atMouth(ALL_SIX);
+  enter(it.g, () => {});
+  const s = it.g.s;
+  [s.x, s.y] = altarOf(z);
+  [s.z, s.stones, s.flying] = [z, 0xff, 99];
+  it.said.length = 0;
+  const use: UseView = { say: (t) => void it.said.push(t), panel: () => {}, draw: () => {} };
+  return { ...it, use };
+}
+
+describe('the altars (C_0311 at 0x18)', () => {
+  it('asks the virtue then the stone, by pad, on every level: the altar a ladder down, a turn spent', async () => {
+    for (let z = 0; z < 7; z++) {
+      const { g, p } = onAltar(z);
+      const moves = g.s.moves;
+      const seen = script(g, p, [Pad.A, 'Use stones', VIRTUES[z], COLOURS[z]]);
+      await ranOut(new U4Play(g).run());
+      expect(seen[0].labels[0], `level ${z + 1}`).toBe('Use stones');
+      expect(seen.find((m) => m.title === 'Virtue')!.labels).toEqual(VIRTUES);
+      expect(seen.find((m) => m.title === 'Color')!.labels).toEqual(COLOURS);
+      const [x, y] = altarOf(z);
+      expect(g.dungeon!.levels[z][y * 8 + x], `level ${z + 1}`).toBe(0x20);
+      expect(g.s.moves).toBe(moves + 1);
+      const question = `${end.altar.approach}${end.altar.of[z]}?`;
+      expect(
+        inOrder(log(p), [question, VIRTUES[z], end.altar.useStone, end.altar.colour, COLOURS[z], end.altar.changes]),
+        `level ${z + 1}`,
+      ).toBe(true);
+    }
+  });
+
+  it('offers only the stones held', async () => {
+    const { g, p, use } = onAltar(0);
+    g.s.stones = 0b101; // blue, red
+    const seen = script(g, p, [VIRTUES[0], Pad.B]);
+    await useItem(g, use, 'stones');
+    expect(seen.find((m) => m.title === 'Color')!.labels).toEqual([COLOURS[0], COLOURS[2]]);
+  });
+
+  it('says No effect for a wrong virtue or stone, and nothing for B - a turn spent all the same', async () => {
+    const noEffect = data.exe.items.use.lines.noEffect;
+    const wrongVirtue = onAltar(0);
+    script(wrongVirtue.g, wrongVirtue.p, [VIRTUES[1]]);
+    await useItem(wrongVirtue.g, wrongVirtue.use, 'stones');
+    expect(wrongVirtue.said.at(-1)).toBe(noEffect);
+    expect(wrongVirtue.said).not.toContain(end.altar.useStone);
+    const wrongStone = onAltar(0);
+    script(wrongStone.g, wrongStone.p, [VIRTUES[0], COLOURS[1]]);
+    await useItem(wrongStone.g, wrongStone.use, 'stones');
+    expect(wrongStone.said.at(-1)).toBe(noEffect);
+    for (const keysIn of [[Pad.B], [VIRTUES[0], Pad.B]]) {
+      const b = onAltar(0);
+      script(b.g, b.p, keysIn);
+      await useItem(b.g, b.use, 'stones');
+      expect(b.said.at(-1)).not.toBe(noEffect);
+      expect(b.said).not.toContain(end.altar.changes);
+      const [x, y] = altarOf(0);
+      expect(b.g.dungeon!.levels[0][y * 8 + x]).toBe(0xb0);
+    }
+    // B at the virtue, on A's menu: the turn spent (1985's empty answer).
+    const { g, p } = onAltar(0);
+    const moves = g.s.moves;
+    script(g, p, [Pad.A, 'Use stones', Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(g.s.moves).toBe(moves + 1);
+  });
+
+  it('takes typed answers in Keyboard input, on four letters: You have none! for a colour not held', async () => {
+    const red = onAltar(0);
+    red.g.options.input = 'letters';
+    red.g.s.stones = 0xff & ~(1 << 2); // no red
+    red.p.keys.push(...keys('HoNeStY', K.Enter, 'RED', K.Enter));
+    await useItem(red.g, red.use, 'stones');
+    expect(red.said.at(-1)).toBe(end.altar.none);
+    const four = onAltar(0);
+    four.g.options.input = 'letters';
+    four.p.keys.push(...keys('hone', K.Enter, 'blue', K.Enter));
+    await useItem(four.g, four.use, 'stones');
+    expect(four.said.at(-1)).toBe(end.altar.changes);
+    const nothing = onAltar(0);
+    nothing.g.options.input = 'letters';
+    nothing.p.keys.push(K.Enter);
+    await useItem(nothing.g, nothing.use, 'stones');
+    expect(nothing.said).toEqual([`${end.altar.approach}${end.altar.of[0]}?`]); // an empty answer: nothing more
+  });
+
+  it('says No effect off an altar, and on another dungeon’s altar', async () => {
+    const noEffect = data.exe.items.use.lines.noEffect;
+    const bare = onAltar(0);
+    [bare.g.s.x, bare.g.s.y] = [3, 5]; // bare corridor beside level 1's altar
+    await useItem(bare.g, bare.use, 'stones');
+    expect(bare.said).toEqual([noEffect]);
+    const deceit = inDungeon(DECEIT);
+    deceit.g.s.stones = 0xff;
+    const levels = deceit.g.dungeon!.levels;
+    const at = levels.findIndex((l) => l.includes(0xb0));
+    const i = levels[at].indexOf(0xb0);
+    [deceit.g.s.z, deceit.g.s.x, deceit.g.s.y] = [at, i & 7, i >> 3];
+    const said: string[] = [];
+    await useItem(deceit.g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} }, 'stones');
+    expect(said).toEqual([noEffect]);
+  });
+
+  it('hands the eighth altar to the Codex, its own question asked', async () => {
+    const { g, p, said, use } = onAltar(7);
+    script(g, p, [VIRTUES[7], COLOURS[7]]);
+    await useItem(g, use, 'stones');
+    expect(said[0]).toBe(`${end.altar.of[7]}?`);
+    expect(said.at(-1)).toBe(end.codex.darkness);
+    const [x, y] = altarOf(7);
+    expect(g.dungeon!.levels[7][y * 8 + x]).toBe(0xb0);
+  });
+
+  it('comes back whole: an altar answered asks again once the party has left and come in again (O6)', async () => {
+    const { g, p, use } = onAltar(0);
+    script(g, p, [VIRTUES[0], COLOURS[0]]);
+    await useItem(g, use, 'stones');
+    const [x, y] = altarOf(0);
+    expect(g.dungeon!.levels[0][y * 8 + x]).toBe(0x20);
+    leaveDungeon(g, () => {});
+    expect(enter(g, () => {})).toBe(true);
+    expect(g.dungeon!.levels[0][y * 8 + x]).toBe(0xb0);
   });
 });

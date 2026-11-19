@@ -54,7 +54,8 @@ import { awake } from './move.ts';
 import { peer, type VisionView } from './peer.ts';
 import { orbCost, search, somethingHere, type SearchView } from './search.ts';
 import type { MagicView } from './spellCard.ts';
-import { held, useCommand, type UseView } from './use.ts';
+import { held, useCommand, useStones, type UseView } from './use.ts';
+import { onAbyssAltar } from './abyss.ts';
 import { byCompass, MAP_NAMES } from './levelMap.ts';
 import { dungeonMapSource } from '../../game/dungeonMap.ts';
 
@@ -149,6 +150,8 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen) });
   out.push({ label: 'Ignite torch', enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
   if (held(g).length) out.push({ label: 'Use', run: async () => (await useCommand(g, screen.use)) || 'held' });
+  // On an altar of the Abyss with a stone held: the stones Used at once, first (abyss.ts).
+  if (onAbyssAltar(g) && s.stones) out.unshift({ label: 'Use stones', run: async () => (await useStones(g, screen.use), true) });
   out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic)) || 'held' });
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
   out.push({ label: 'Peer at a gem', enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });

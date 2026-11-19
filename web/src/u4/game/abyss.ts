@@ -7,12 +7,26 @@
  * of Passage, the party of eight and Avatarhood are the Codex's: codex.ts). Below, its eight levels are any
  * dungeon's (dungeon.ts, dungeonPlay.ts; its 64 rooms battle.ts roomIndex), read afresh on every entry (O6).
  *
+ * Each level's altar (tile 0xB0) asks, when the stones are Used on it (C_0311 at location 0x18, U4_USE.C): what virtue
+ * stems from the level's principles (the eighth: what virtue exists independently of them) - its own virtue - then
+ * "Color:", its own stone (level z's, Party.mStones' bit z). Answered, the altar is a ladder down in the level held
+ * (gone on the next entry, O6); on the eighth, the Codex (codex.ts). A wrong word or stone "Hmm...No effect!", a
+ * colour not held "You have none!", an empty answer nothing; nothing is lost.
+ *
  * The port's (docs/u4-endgame-audit.md section 3): A's menu offers Enter on the mouth grey, "Can't!" its note, while a
- * bit is missing, and Use first while one of the three is still to use there.
+ * bit is missing, and Use first while one of the three is still to use there; on an altar of the Abyss, "Use stones"
+ * first. The virtue is a menu of the eight the party knows (all, from the gypsy's reading: u4Lexicon's startingWords),
+ * the stone a menu of those held (as an altar room's, use.ts altarRoomKey); B at either is 1985's empty answer -
+ * nothing said, the turn spent. Keyboard input types both, matched on four letters (the Apple's, as the shrines).
  */
 
+import { choose } from '../../game/menu.ts';
+import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
+import { codexChamber } from './codex.ts';
 import { ITEM } from './search.ts';
+import { matches, readWord } from './talk.ts';
+import type { UseView } from './use.ts';
 
 /** The Abyss's mouth in Britannia (C_0487 and its fellows' 0xE9, 0xE9; AVATAR.EXE's place 24). */
 export const ABYSS_MOUTH: [number, number] = [0xe9, 0xe9];
@@ -33,4 +47,72 @@ export function abyssOpen(g: U4Game): boolean {
 /** At the mouth, one of the three held and not yet used there: Use goes first on A's menu. */
 export function stillToUse(g: U4Game): boolean {
   return atMouth(g) && THREE.some((t) => has(g, ITEM[t]) && !has(g, USED[t]));
+}
+
+/** D_1E98[151 + v]: the virtues' names. */
+const NAMES = 151;
+/** The eighth level: its altar the Codex's door. */
+const LAST = 7;
+const ALTAR = 0xb0;
+const LADDER_DOWN = 0x20;
+/** C_0311's u4_gets: the virtue's 13 letters, the colour's 11. */
+const VIRTUE_LETTERS = 13;
+const COLOUR_LETTERS = 11;
+
+/** Whether the party stands on an altar of the Abyss (C_0311's `tile_cur == 0xb0 && _loc == 0x18`), out of a fight. */
+export const onAbyssAltar = (g: U4Game): boolean => g.s.location === ABYSS && !g.battle && (here(g) & 0xf0) === ALTAR;
+
+/**
+ * One of `words` answered: by a menu of the `offered` (their indexes; B none), or typed in Keyboard input and matched
+ * on four letters (Escape or an empty line none). The index answered, -1 for a typed word none of them, null for none.
+ */
+async function answer(
+  g: U4Game,
+  view: UseView,
+  title: string,
+  words: string[],
+  offered: number[],
+  letters: number,
+): Promise<number | null> {
+  if (g.options.input !== 'controller') {
+    const typed = await readWord(g, '', letters);
+    if (!typed) return null;
+    return words.findIndex((w) => matches(w, typed));
+  }
+  const i = await choose(
+    g,
+    title,
+    offered.map((k) => ({ label: words[k] })),
+    0,
+  );
+  view.draw();
+  if (i < 0) return null;
+  view.say(words[offered[i]]);
+  return offered[i];
+}
+
+/** C_0311 below in the Abyss, on its altar: the virtue asked, then the stone; the altar a ladder down, or the Codex. */
+export async function abyssAltar(g: U4Game, view: UseView): Promise<void> {
+  const s = g.s;
+  const z = s.z;
+  const t = g.data.exe.end.altar;
+  const noEffect = g.data.exe.items.use.lines.noEffect;
+  view.say(z === LAST ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`);
+  const names = g.data.exe.names.slice(NAMES, NAMES + 8);
+  const known = names.map((n, v) => (g.words.forStub(n, true) !== null ? v : -1)).filter((v) => v >= 0);
+  const v = await answer(g, view, 'Virtue', names, known, VIRTUE_LETTERS);
+  if (v === null) return;
+  if (v !== z) return view.say(noEffect);
+  view.say(t.useStone);
+  view.say(t.colour);
+  const colours = g.data.exe.items.stoneColours;
+  const held = colours.map((_, c) => c).filter((c) => s.stones & (1 << c));
+  const c = await answer(g, view, t.colour.replace(/:$/, ''), colours, held, COLOUR_LETTERS);
+  if (c === null) return;
+  if (c < 0) return view.say(noEffect);
+  if (!(s.stones & (1 << c))) return view.say(t.none);
+  if (c !== z) return view.say(noEffect);
+  if (z === LAST) return codexChamber(g, view);
+  setCell(g, z, s.x, s.y, LADDER_DOWN);
+  view.say(t.changes);
 }

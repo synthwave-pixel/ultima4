@@ -24,7 +24,7 @@ import type { U4Game } from './game.ts';
 import { ITEM, KEY_COLOURS } from './search.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
-import { ABYSS_MOUTH, atMouth, USED } from './abyss.ts';
+import { ABYSS_MOUTH, abyssAltar, atMouth, onAbyssAltar, USED } from './abyss.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
 export interface UseView {
@@ -44,7 +44,7 @@ const LORD_BRITISH = 0x5e;
 const CREATURES = 8;
 
 const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
-const atAbyss = atMouth;
+const atAbyss = (g: U4Game): boolean => atMouth(g);
 const bits = (n: number): number => [...n.toString(2)].filter((c) => c === '1').length;
 
 /** How many of each the party holds: the stones, the key's parts; one or none of the rest. */
@@ -100,6 +100,16 @@ export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
   return true;
 }
 
+/** A's "Use stones" on an altar of the Abyss: as U and the stones' word typed - said so, then used (C_0311). */
+export async function useStones(g: U4Game, view: UseView): Promise<void> {
+  const stones = held(g).find((t) => t.what === 'stones');
+  if (!stones) return;
+  view.say(`${g.data.exe.items.use.lines.which} ${stones.word}`);
+  await useItem(g, view, 'stones');
+  view.panel();
+  view.draw();
+}
+
 /** D_0434's routines: `what` used. */
 export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<void> {
   const s = g.s;
@@ -107,8 +117,9 @@ export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<v
   const say = (t: string): void => view.say(t);
   const noEffect = (): void => say(l.noEffect);
   if (what === 'stones' && g.inDungeon) {
-    // C_0311 below: in an altar room, the key (C_01E1); on a corridor's altar, the Abyss's alone (plan 9).
+    // C_0311 below: in an altar room, the key (C_01E1); on a corridor's altar, the Abyss's alone (abyss.ts).
     if (g.battle?.room) return altarRoomKey(g, view);
+    if (onAbyssAltar(g)) return abyssAltar(g, view);
     noEffect();
   } else if (what === 'stones' || what === 'key') {
     // C_0311, C_044C: no place for the stones outside a dungeon; the key's, the Abyss's (plan 9).
