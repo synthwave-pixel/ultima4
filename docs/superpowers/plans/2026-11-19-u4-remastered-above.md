@@ -367,3 +367,12 @@ Tasks 1-9 done; the ledger is `.superpowers/sdd/2026-11-19-u4-remastered-above/p
   plates of 8c's map, a purple-edged box; the Avatar's figure (the paladin's, the druid's, the tinker's, the
   ranger's: Ultima V's 0x14C) in the Avatar's default look is near Jaana's green (decision 2(a)'s cost, as the audit
   says: "a druid walks as the Avatar does").
+
+Review fixes (2026-11-19): the dungeon map's creature in Remastered's art; the Avatar drawn as Ultima V draws the
+Avatar (its walking figure in the player's look, `AVATAR_FRAMES`) on foot, in a fight and as the dungeon map's
+leader, the companions still dressed by class; Remastered tried again when chosen again after its sheets were not to
+be had (`U4Looks.make` fails rather than gives none); PC EGA's town line tinted by state; the shrine's gold by
+`GameCore.chromePlace`; tests that can fail for the walk and a town's ground. Lord British's throne stays as plates
+(1985's 0x7A-0x7D are the same magenta-edged boxes as the signs' spaces and the towns' tables): on 8f's list. Checks:
+`npm test` 382 files, 3147 passed; `test:nodata` 552; lint, build, prettier clean; the fuzzer 2000 fights, 0 with
+faults.
