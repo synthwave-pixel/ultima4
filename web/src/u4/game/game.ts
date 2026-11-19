@@ -7,6 +7,7 @@
  * Britannia, 0x01-0x04 the castles, 0x05-0x10 the towns, 0x11-0x18 the dungeons).
  */
 
+import { LADY } from '../../game/appearance.ts';
 import { GameCore } from '../../game/gameCore.ts';
 import type { Platform } from '../../game/io.ts';
 import { readNpcs, type Npcs } from '../data/maps.ts';
@@ -66,6 +67,8 @@ export class U4Game extends GameCore {
   ) {
     super(p);
     this.s = party ?? readParty(data.files.get('PARTY.NEW'));
+    // How the Avatar is addressed, for the page's settings (pageHooks.ts draws the Avatar in its look by it).
+    this.play = { ...this.play, avatarLady: () => avatarLady(this) };
   }
 
   /**
@@ -103,4 +106,9 @@ export class U4Game extends GameCore {
   placeName(): string {
     return this.s.location === 0 ? 'Britannia' : (this.data.exe.placeNames[this.s.location - 1] ?? 'Britannia');
   }
+}
+
+/** Whether the Avatar is addressed as Lady (PARTY.SAV's sex, 0x0C): drawn as she is in the player's look. */
+export function avatarLady(g: U4Game): boolean {
+  return g.s.members[0].sex.charCodeAt(0) === LADY;
 }

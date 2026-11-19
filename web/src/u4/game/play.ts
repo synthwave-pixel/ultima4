@@ -18,7 +18,7 @@ import { choose, type Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { U4_OWN } from '../ui/fonts.ts';
 import { asResource } from '../ui/titlePicture.ts';
-import type { U4Game } from './game.ts';
+import { avatarLady, type U4Game } from './game.ts';
 import { Moons } from './moons.ts';
 import {
   awake,
@@ -877,6 +877,8 @@ export class U4Play implements MoveWorld {
   async run(): Promise<never> {
     const g = this.g;
     g.inPlay = true;
+    // The Avatar in the game's look (a save taken up, a new game made), as Ultima V's restore draws it.
+    g.draw.avatar?.(g.appearance, avatarLady(g));
     this.layout();
     this.tick();
     autosave(g);

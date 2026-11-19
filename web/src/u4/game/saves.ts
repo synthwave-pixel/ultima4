@@ -3,7 +3,7 @@
  *
  * Ultima IV's saves as the engine's saves' machinery keeps them (game/saveCodec.ts, storage.ts: characters, the last
  * save and seven earlier ones, every write read back): JSON holding PARTY.SAV and the creatures' two tables
- * (MONSTERS.SAV, OUTMONST.SAV) base64 - below ground DNGMAP.SAV too - with the port's own notes, tips given and the Avatar's appearance. Ultima V's
+ * (MONSTERS.SAV, OUTMONST.SAV) base64 - below ground DNGMAP.SAV too - with the port's own notes, tips given and the Avatar's and the companions' looks. Ultima V's
  * saves are not Ultima IV's: either game's is refused by the other (the party's size, 502 bytes here).
  *
  * The first of these, enough for the title's Journey Onward (task 4). What the land map and the words learnt keep
@@ -35,6 +35,8 @@ export interface U4SaveData extends StoredSave {
   words?: WordData;
   tipsShown?: string[];
   appearance?: unknown;
+  /** The companions' looks made at the mirror, by name (dressing.ts companionKey; older saves have none: each as they begin). */
+  companions?: Record<string, unknown>;
   /** The throttles of Story's and Modern's deeds (virtue.ts); older saves have none. */
   virtue?: VirtueState;
   /** What the journal remembers (journal.ts); older saves have none, and an empty journal. */
@@ -62,6 +64,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     words: g.words.encode(),
     tipsShown: [...g.tipsShown],
     appearance: g.appearance,
+    companions: Object.fromEntries(g.companionLooks),
     virtue: g.virtue,
     journal: g.journal,
     mapped: encodeMapped(g.mapped),
@@ -117,6 +120,8 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.words = Vocabulary.decode(d.words);
   g.tipsShown = new Set(Array.isArray(d.tipsShown) ? d.tipsShown.filter((t): t is string => typeof t === 'string') : []);
   g.appearance = validAppearance(d.appearance);
+  const made = typeof d.companions === 'object' && d.companions !== null ? Object.entries(d.companions) : [];
+  g.companionLooks = new Map(made.map(([name, look]) => [name, validAppearance(look)]));
   g.virtue = validVirtueState(d.virtue);
   g.journal = validJournalState(d.journal);
   g.mapped = validMapped(d.mapped);

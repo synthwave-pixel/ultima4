@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { presetLook } from '../../src/game/companionLooks.ts';
-import { CLASS_COMPANION, memberDressing } from '../../src/u4/game/dressing.ts';
-import { seen } from './viewHelpers.ts';
+import { DEFAULT_APPEARANCE, type Appearance } from '../../src/game/appearance.ts';
+import { CLASS_COMPANION, companionKey, companionLook, memberDressing } from '../../src/u4/game/dressing.ts';
+import { avatarLady } from '../../src/u4/game/game.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { drawOnce, seen } from './viewHelpers.ts';
 
 /** The party dressed as Ultima V dresses a companion (decision 2(a)): each class its companion's colours. */
 describe("the party's dressing, by class", () => {
@@ -34,5 +39,71 @@ describe("the party's dressing, by class", () => {
 
   it('dresses no one past the party', () => {
     expect(memberDressing(party(), 4)).toBeNull();
+  });
+});
+
+/** The looks the mirror made (plan 8g): kept by the companion - their class's - and worn wherever they are. */
+describe('the looks made at the mirror, worn', () => {
+  const party = () => {
+    const s = seen();
+    s.g.s.size = 4;
+    s.g.s.members.slice(0, 4).forEach((m, i) => Object.assign(m, { status: 'G', name: `Member${i}`, sex: '\x0b', cls: [2, 3, 0, 1][i] }));
+    return s.g;
+  };
+  const red: Appearance = { ...DEFAULT_APPEARANCE, main: 1, trim: 5, hair: 2 };
+
+  it('keeps a companion’s look by their class’s companion, none for the Avatar', () => {
+    const g = party();
+    expect(companionKey(g, 1)).toBe('Jaana');
+    expect(companionKey(g, 2)).toBe('Mariah');
+    expect(companionKey(g, 0)).toBeUndefined();
+  });
+
+  it('dresses a druid in the look the mirror gave Jaana, a bard still in Iolo’s', () => {
+    const g = party();
+    g.companionLooks.set('Jaana', red);
+    expect(companionLook(g, 1)).toEqual(red);
+    expect(memberDressing(g, 1)).toEqual({ look: red, lady: false });
+    expect(memberDressing(g, 3)).toEqual({ look: presetLook('Iolo', false), lady: false });
+  });
+
+  it('keeps the look with the companion when the party’s order changes (New Order)', () => {
+    const g = party();
+    g.companionLooks.set('Jaana', red);
+    [g.s.members[1], g.s.members[3]] = [g.s.members[3], g.s.members[1]];
+    expect(memberDressing(g, 3)?.look).toEqual(red);
+    expect(memberDressing(g, 1)?.look).toEqual(presetLook('Iolo', false));
+  });
+
+  it('tells how the Avatar is addressed, to the screen and the page’s settings (PlayHooks.avatarLady)', () => {
+    const g = party();
+    expect(avatarLady(g)).toBe(false);
+    expect(g.play.avatarLady?.()).toBe(false);
+    g.s.members[0].sex = '\x0c';
+    expect(avatarLady(g)).toBe(true);
+    expect(g.play.avatarLady?.()).toBe(true);
+  });
+
+  it('draws the Avatar in the game’s look when play begins (a save taken up)', async () => {
+    const m = new Map<string, string>();
+    useStore({
+      get length() {
+        return m.size;
+      },
+      key: (i) => [...m.keys()][i] ?? null,
+      getItem: (k) => m.get(k) ?? null,
+      setItem: (k, v) => void m.set(k, String(v)),
+      removeItem: (k) => void m.delete(k),
+      clear: () => m.clear(),
+    });
+    useSaves(ultima4Saves);
+    const s = seen();
+    s.g.appearance = { ...DEFAULT_APPEARANCE, figure: 1 };
+    s.g.s.members[0].sex = '\x0c';
+    const given: [Appearance, boolean | undefined][] = [];
+    s.p.draw.avatar = (look, lady) => void given.push([look, lady]);
+    await drawOnce(s);
+    expect(given[0]).toEqual([s.g.appearance, true]);
+    useStore();
   });
 });

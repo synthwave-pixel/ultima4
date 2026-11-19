@@ -8,7 +8,8 @@ import { TitleMenu } from '../../src/game/titleMenu.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { parseU4, serializeU4, ultima4Saves } from '../../src/u4/game/saves.ts';
+import { parseU4, restoreU4, serializeU4, ultima4Saves } from '../../src/u4/game/saves.ts';
+import { DEFAULT_APPEARANCE } from '../../src/game/appearance.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
@@ -57,6 +58,33 @@ describe("Ultima IV's saves (saves.ts)", () => {
     expect(other.s.members[0].name).toBe('Shalom');
     expect(other.s.x).toBe(12);
     expect(other.monsters.tile[3]).toBe(0x80);
+  });
+
+  it('keeps the looks made at the mirror beside PARTY.SAV, as Ultima V keeps them (plan 8g)', () => {
+    const { g } = make();
+    const party = serializeU4(g).save;
+    g.appearance = { ...DEFAULT_APPEARANCE, figure: 2, main: 4 };
+    g.companionLooks.set('Jaana', { ...DEFAULT_APPEARANCE, main: 1, trim: 9 });
+    const d = serializeU4(g);
+    expect(d.save).toBe(party); // PARTY.SAV's bytes untouched by a look
+    expect(d.companions).toEqual({ Jaana: { ...DEFAULT_APPEARANCE, main: 1, trim: 9 } });
+    const { g: other } = make();
+    restoreU4(other, parseU4(JSON.stringify(d)));
+    expect(other.appearance).toEqual(g.appearance);
+    expect([...other.companionLooks]).toEqual([['Jaana', { ...DEFAULT_APPEARANCE, main: 1, trim: 9 }]]);
+  });
+
+  it('takes up a save from before the mirror, or a damaged look, as each begins', () => {
+    const { g } = make();
+    const d = serializeU4(g);
+    delete d.companions;
+    const { g: other } = make();
+    other.companionLooks.set('Iolo', { ...DEFAULT_APPEARANCE, main: 3 });
+    restoreU4(other, parseU4(JSON.stringify(d)));
+    expect(other.companionLooks.size).toBe(0);
+    const damaged = { ...serializeU4(g), companions: { Mariah: { figure: 0, skin: 99, hair: 0, main: 0, trim: 0 } } };
+    restoreU4(other, parseU4(JSON.stringify(damaged)));
+    expect(other.companionLooks.get('Mariah')).toEqual(DEFAULT_APPEARANCE);
   });
 
   it('refuses an Ultima V save, and one of another game', () => {
