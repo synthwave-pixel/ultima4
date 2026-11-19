@@ -167,6 +167,7 @@ describe('playing below (DNG_main)', () => {
   });
   it('dies to a trap and wakes at the castle', async () => {
     const it = below();
+    it.g.options.rules = 'classic'; // (Story and Modern leave 1: decision 3)
     it.g.dungeon!.levels[0][2 * 8 + 3] = 0x88;
     it.g.s.members[0].hp = 1;
     it.g.random = () => 20; // the pit's blow: 20

@@ -46,9 +46,12 @@ const LIGHT_TURNS = 100;
 /** Party.f_1dc is 16 bits. */
 const MOST_LIGHT = 0xffff;
 
-/** The harm of a dungeon's traps, fire, orbs and foul fountains (wanderers.ts Harm): 1985's for now (decision 3: 7b). */
-export function dungeonHarm(_g: U4Game): { hull: boolean; sink: boolean; kill: boolean } {
-  return { hull: false, sink: false, kill: true };
+/**
+ * The harm of a dungeon's traps, fire, orbs and foul fountains (wanderers.ts Harm): 1985's in Classic; in Story and
+ * Modern it hurts, never kills - a member left at 1, as a chest's bomb (the owner's decision 3).
+ */
+export function dungeonHarm(g: U4Game): { hull: boolean; sink: boolean; kill: boolean } {
+  return { hull: false, sink: false, kill: g.options.rules === 'classic' };
 }
 
 /** The cells the party has seen (the view, Peer's flood), as [z, x, y]: nothing yet (decision 7's map: 7b). */

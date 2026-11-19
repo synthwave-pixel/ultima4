@@ -4,7 +4,9 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { unpackExe } from '../../src/u4/data/exepack.ts';
 import { DS } from '../../src/u4/data/itemText.ts';
 import { beginRoom } from '../../src/u4/game/battle.ts';
-import { KEY_COLOURS, ORB_HUNDREDS, ORB_STATS, search, somethingHere, type SearchView } from '../../src/u4/game/search.ts';
+import { KEY_COLOURS, orbCost, ORB_HUNDREDS, ORB_STATS, search, somethingHere, type SearchView } from '../../src/u4/game/search.ts';
+import { cellEffect } from '../../src/u4/game/dungeon.ts';
+import { dungeonOffers } from '../../src/u4/game/dungeonPlay.ts';
 import { useCommand } from '../../src/u4/game/use.ts';
 import { DECEIT, HYTHLOTH, inDungeon } from './dungeonHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
@@ -35,6 +37,7 @@ describe('Search below (C_B9B2)', () => {
   });
   it('touches an orb by controller alone: the hundreds by dungeon, the stats to 50 though it kills, the orb gone', async () => {
     const { g, p, said, view } = onCell(0x70, 2, 0x16); // Shame: 400, strength and intelligence
+    g.options.rules = 'classic'; // 1985's: the touch may kill (decision 3's Story and Modern below)
     g.s.members[1].str = 48;
     steps(g, p, ['M1']);
     expect(await search(g, view)).toBe(true);
@@ -179,5 +182,51 @@ describe('the Three Part Key (C_01E1) and the stones below (C_0311)', () => {
     steps(off.g, off.p, ['Stones']);
     await useCommand(off.g, off.view);
     expect(off.said.at(-1)).toBe('Hmm...No effect!');
+  });
+});
+
+describe('harm below under Story and Modern (decision 3)', () => {
+  it('lets traps, fire, an orb’s touch and a foul fountain hurt but never kill in Story and Modern; Classic’s kill', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const kills = rules === 'classic';
+      // A pit: the party's blow (a roll under 128, then 20).
+      const pit = onCell(0x88, 1);
+      pit.g.options.rules = rules;
+      pit.g.s.members[0].hp = 5;
+      pit.g.random = () => 20;
+      cellEffect(pit.g, () => {});
+      expect([pit.g.s.members[0].hp, pit.g.s.members[0].status], `${rules} pit`).toEqual(kills ? [0, 'D'] : [1, 'G']);
+      const fire = onCell(0xa2, 1);
+      fire.g.options.rules = rules;
+      fire.g.s.members[0].hp = 5;
+      fire.g.random = () => 20;
+      cellEffect(fire.g, () => {});
+      expect(fire.g.s.members[0].hp, `${rules} fire`).toBe(kills ? 0 : 1);
+      // An orb of 400 (Shame's) on 150: left at 1, its stats given.
+      const orb = onCell(0x70, 1, 0x16);
+      orb.g.options.rules = rules;
+      await search(orb.g, orb.view);
+      expect([orb.g.s.members[0].hp, orb.g.s.members[0].str], `${rules} orb`).toEqual([kills ? 0 : 1, 25]);
+      // Acid and poison (100) on 50.
+      for (const c of [0x92, 0x94]) {
+        const f = onCell(c, 1);
+        f.g.options.rules = rules;
+        f.g.s.members[0].hp = 50;
+        await search(f.g, f.view);
+        expect(f.g.s.members[0].hp, `${rules} fountain ${c.toString(16)}`).toBe(kills ? 0 : 1);
+      }
+    }
+  });
+  it('says what an orb’s touch costs, on A’s line and at the touch, in Story and Modern alone', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const { g, view, said } = onCell(0x70, 1); // Deceit's: 200
+      g.options.rules = rules;
+      const screen = { say: view.say, panel: () => {}, draw: () => {}, idle: () => {}, search: view } as never;
+      const line = dungeonOffers(g, screen).find((o) => o.label === 'Search')!;
+      expect(line.note, rules).toBe(rules === 'classic' ? undefined : 'Touch the orb: 200 hit points');
+      await search(g, view);
+      expect(said.includes('Touch the orb: 200 hit points'), rules).toBe(rules !== 'classic');
+    }
+    expect(orbCost(onCell(0x70, 1, 0x17).g)).toBe('Touch the orb: 600 hit points'); // Hythloth, Modern's
   });
 });

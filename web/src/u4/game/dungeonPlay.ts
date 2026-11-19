@@ -43,7 +43,7 @@ import { castCommand } from './magic.ts';
 import { mixCommand } from './mix.ts';
 import { awake } from './move.ts';
 import { peer, type VisionView } from './peer.ts';
-import { search, somethingHere, type SearchView } from './search.ts';
+import { orbCost, search, somethingHere, type SearchView } from './search.ts';
 import type { MagicView } from './spellCard.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { showVirtues } from './virtue.ts';
@@ -121,6 +121,8 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   if (ladderUp(c)) out.push({ label: 'Klimb', run: async () => ladder(g, klimb(g, say)) });
   if (ladderDown(c)) out.push({ label: 'Descend', run: async () => ladder(g, descend(g, say)) });
   const searchLine: Offer = { label: 'Search', run: async () => (await search(g, screen.search)) || 'held' };
+  // Story and Modern: an orb's touch, said on its line (decision 3).
+  if ((c & 0xf0) === 0x70 && g.options.rules !== 'classic') searchLine.note = orbCost(g);
   const hint = somethingHere(g);
   if (hint) out.push(searchLine);
   if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen) });

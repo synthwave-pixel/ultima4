@@ -247,6 +247,12 @@ export function orbHundreds(g: U4Game): number {
   return i === HYTHLOTH - FIRST_DUNGEON && g.options.rules === 'classic' ? HYTHLOTH_CLASSIC : ORB_HUNDREDS[i];
 }
 
+/**
+ * What an orb's touch costs, said in Story and Modern (decision 3: there it never kills, and the player is told what it
+ * takes): the port's words.
+ */
+export const orbCost = (g: U4Game): string => `Touch the orb: ${orbHundreds(g) * 100} hit points`;
+
 /** Whether the party already holds this dungeon's stone; null where it has none to give (Hythloth, the Abyss). */
 function hasStone(g: U4Game): boolean | null {
   const loc = g.s.location;
@@ -254,7 +260,7 @@ function hasStone(g: U4Game): boolean | null {
   return (g.s.stones & (1 << (loc - FIRST_DUNGEON))) !== 0;
 }
 
-/** C_B730: member `i` struck for `n` (hitChara) - by dungeonHarm's rule (decision 3's Story and Modern: plan 7b). */
+/** C_B730: member `i` struck for `n` (hitChara) - by dungeonHarm's rule (decision 3: Story and Modern leave 1). */
 function struck(g: U4Game, i: number, n: number): void {
   const m = g.s.members[i];
   if (!dungeonHarm(g).kill) m.hp = Math.max(m.hp - n, 1);
@@ -288,6 +294,7 @@ async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
   const kind = c & 0xf0;
   if (kind === 0x70 || kind === 0x90) {
     say(kind === 0x70 ? w.orb : w.fountain);
+    if (kind === 0x70 && g.options.rules !== 'classic') say(orbCost(g));
     const who = await askMember(g, view, kind === 0x70 ? w.touches : w.drinks);
     if (who === null) return false;
     const m = s.members[who];
