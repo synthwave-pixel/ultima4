@@ -749,7 +749,9 @@ dungeonPlay).
   the Abyss A's first line is "Use stones" (as U and the stones typed). The virtue is a menu of the eight the party
   knows (all, from the gypsy's reading), the stone a menu of the stones held (as an altar room's), so "You have none!"
   cannot be asked for by pad; B at either is 1985's empty answer - nothing said, the turn spent (both versions spent
-  it). In the Standard look the small map is lifted off the log while the voice asks, its question there to read.
+  it). In the Enhanced screen the small map is lifted off the log for the whole exchange, the question and the answers
+  there to read (abyss.ts voiceView, the Codex's to use), and below ground the log's next line is put under the map,
+  in sight.
 - **Typed (Keyboard input): four letters (the Apple's, O2).** The PC compared the whole word, the Apple the first four
   letters ("HONE"); the port matches as its shrines and talk do (four letters, a word under four whole).
 - **Kept: 1985's data.** Level 2's plain ladder down at (1,1) (O4): the reach test shows it leads only into a pocket of

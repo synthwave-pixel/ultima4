@@ -56,6 +56,22 @@ describe('the mouth (C_3FB9)', () => {
     expect(g.journal.entered).toContain(ABYSS);
   });
 
+  it('goes in from lava on the mouth’s square too (TIL_4C falls through to C_3FB9)', () => {
+    const { g, said } = atMouth(ALL_SIX);
+    g.world[ABYSS_MOUTH[1] * 256 + ABYSS_MOUTH[0]] = 0x4c;
+    expect(enter(g, (t) => void said.push(t))).toBe(true);
+    expect(g.s.location).toBe(ABYSS);
+  });
+
+  it('puts Use first only at the mouth: the bell held and unrung elsewhere leaves it in its place', async () => {
+    const { g, p } = atMouth(THREE_HELD);
+    [g.s.x, g.s.y] = data.exe.places[5]; // Britain's square: Enter first, as anywhere but the mouth
+    p.keys.push(Pad.A);
+    await ranOut(new U4Play(g).run());
+    expect(g.menuShown!.labels[0]).toBe('Enter');
+    expect(g.menuShown!.labels).toContain('Use');
+  });
+
   it('goes in on foot only', () => {
     const { g, said } = atMouth(ALL_SIX);
     g.s.transport = 0x14; // a horse
@@ -154,6 +170,32 @@ describe('the altars (C_0311 at 0x18)', () => {
     }
   });
 
+  it('says the virtue and the colour chosen after their questions, as typed words were echoed', async () => {
+    const { g, p, said, use } = onAltar(0);
+    script(g, p, [VIRTUES[0], COLOURS[0]]);
+    await useItem(g, use, 'stones');
+    const a = end.altar;
+    expect(said).toEqual([`${a.approach}${a.of[0]}?`, VIRTUES[0], a.useStone, a.colour, COLOURS[0], a.changes]);
+  });
+
+  it('offers no Use stones on an altar with no stone held', async () => {
+    const { g, p } = onAltar(0);
+    g.s.stones = 0;
+    p.keys.push(Pad.A);
+    await ranOut(new U4Play(g).run());
+    expect(g.menuShown!.labels).not.toContain('Use stones');
+  });
+
+  it('spends the turn for B at the stone’s menu reached from A’s menu', async () => {
+    const { g, p } = onAltar(0);
+    const moves = g.s.moves;
+    script(g, p, [Pad.A, 'Use stones', VIRTUES[0], Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(g.s.moves).toBe(moves + 1);
+    const [x, y] = altarOf(0);
+    expect(g.dungeon!.levels[0][y * 8 + x]).toBe(0xb0);
+  });
+
   it('offers only the stones held', async () => {
     const { g, p, use } = onAltar(0);
     g.s.stones = 0b101; // blue, red
@@ -202,6 +244,11 @@ describe('the altars (C_0311 at 0x18)', () => {
     four.p.keys.push(...keys('hone', K.Enter, 'blue', K.Enter));
     await useItem(four.g, four.use, 'stones');
     expect(four.said.at(-1)).toBe(end.altar.changes);
+    const mauve = onAltar(0);
+    mauve.g.options.input = 'letters';
+    mauve.p.keys.push(...keys('honesty', K.Enter, 'mauve', K.Enter));
+    await useItem(mauve.g, mauve.use, 'stones');
+    expect(mauve.said.at(-1)).toBe(data.exe.items.use.lines.noEffect); // a word naming no colour (C_03A1 with a word)
     const nothing = onAltar(0);
     nothing.g.options.input = 'letters';
     nothing.p.keys.push(K.Enter);
@@ -237,6 +284,24 @@ describe('the altars (C_0311 at 0x18)', () => {
     await useItem(g, use, 'stones');
     expect(g.menuShown).toBeNull();
     expect(over).toBe(false);
+  });
+
+  it('keeps the small map off the log through the whole exchange in Enhanced, the stone’s menu too - then lays it back', async () => {
+    const { g, p } = onAltar(1);
+    g.options.tileSet = 'standard'; // Enhanced: the small map over the log below ground
+    const over: Record<string, boolean[]> = { Virtue: [], Color: [] };
+    script(g, p, [Pad.A, 'Use stones', VIRTUES[1], COLOURS[1]]);
+    const next = p.next!;
+    p.next = () => {
+      const title = g.menuShown?.title ?? '';
+      if (title in over) over[title].push(g.mapOverLog);
+      return next();
+    };
+    await ranOut(new U4Play(g).run());
+    expect(over.Virtue.length).toBeGreaterThan(0);
+    expect(over.Color.length).toBeGreaterThan(0);
+    expect([...over.Virtue, ...over.Color].every((o) => !o)).toBe(true);
+    expect(g.mapOverLog).toBe(true); // the exchange over: the map back on the next prompt
   });
 
   it('hands the eighth altar to the Codex, its own question asked', async () => {

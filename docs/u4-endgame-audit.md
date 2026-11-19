@@ -110,7 +110,7 @@ So a Fighter or Paladin Avatar starts at level 3, a Shepherd at level 1. Food 30
 | Level | Altar(s) | Way down besides | The voice asks: what virtue stems from... | Answer | Stone |
 |---|---|---|---|---|---|
 | 1 | (5,5) | none | Truth | Honesty | blue |
-| 2 | (7,3), (3,7) | **a ladder at (1,1)** (O4) | Love | Compassion | yellow |
+| 2 | (7,3), (3,7) | a ladder at (1,1), into a closed pocket of level 3 (O4) | Love | Compassion | yellow |
 | 3 | (5,5) | none | Courage | Valor | red |
 | 4 | (1,1) | none | Truth and Love | Justice | green |
 | 5 | (7,3), (3,7) | none | Love and Courage | Sacrifice | orange |
@@ -196,7 +196,7 @@ design - the owner's call (a rules row or a Story/Modern change).
 | O1 | **Tries at the Codex**: the PC three for the Word, each of the eleven and "infinity" (`C_310F`; U4_END.C:233-251); the Apple one (END.s:107-114, 163-174, 229-240). | | Design (differ) | Decision 4 |
 | O2 | **How an answer is matched.** PC: the whole word (strnicmp 14-16) at the altars and the Codex. Apple: four letters (USE.s `compare_keywords_all`; END.s `answer_table` "HONE"..."INFI", 559-572), so "HONEYDEW" passes; the Word as its nine letters with anything after. | | Design (differ) | Moot in menus; Keyboard input: my call below |
 | O3 | **The Apple's unused answer "SELF"** between COUR and INFI (END.s:228, 571): a twelfth question cut before release. | | Curiosity | Nothing |
-| O4 | **Abyss level 2 has a plain ladder down at (1,1)** beside its two altars, and every way from the arrival (5,5) to the altars runs along row 1 past it (ABYSS.DNG level 2), so Love's question can be skipped. The yellow stone is still needed for the key's Love part (D_010E). To be walked by 9c's reach test. | data, both | Design (1985's data) | Keep |
+| O4 | **Abyss level 2 has a plain ladder down at (1,1)** beside its two altars. Walked by 9c's reach test (corrected 2026-11-19): it leads only into a closed pocket of level 3 - its row 1 and column 1, the ladder back up the one way on - so Love's question cannot be skipped; and the way from the arrival (5,5) to the altars need not pass row 1 (the rooms lead round by (0,7) and column 1). See `fixing-1985.md`, "The Abyss (plan 9c)". | data, both | Design (1985's data) | Keep |
 | O5 | **Two altars on levels 2 and 5**; either one, answered, is a way down. | data | Design | Keep |
 | O6 | **The Abyss comes back whole**: an altar answered is a ladder only in the level held in memory (U4_USE.C:138; USE.s:227-233); out and in again, or thrown out of the Codex, every altar and room is new. | C_3E94 | Design (both) | Keep (the dungeon audit's decision 4: levels come back) |
 | O7 | **The Codex asks the Word before it counts the party and the virtues** (U4_END.C:188-200; END.s:107-150), and the key before all. | | Design (both) | Keep |

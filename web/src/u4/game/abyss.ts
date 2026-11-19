@@ -92,14 +92,29 @@ async function answer(
   return offered[i];
 }
 
+/**
+ * The view while the voice speaks below ground (the altars here, the Codex's chamber in 9d): the Standard look's small
+ * map lifted off the log (Ultima V's lift for a prompt), and lifted again after every draw of the view - which lays it
+ * back - so the whole exchange is read; the next prompt's draw lays it back.
+ */
+export function voiceView(g: U4Game, view: UseView): UseView {
+  liftDungeonMap(g);
+  return {
+    ...view,
+    draw: () => {
+      view.draw();
+      liftDungeonMap(g);
+    },
+  };
+}
+
 /** C_0311 below in the Abyss, on its altar: the virtue asked, then the stone; the altar a ladder down, or the Codex. */
-export async function abyssAltar(g: U4Game, view: UseView): Promise<void> {
+export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   const s = g.s;
   const z = s.z;
   const t = g.data.exe.end.altar;
   const noEffect = g.data.exe.items.use.lines.noEffect;
-  // The Standard look's small map off the log while the voice asks (Ultima V's lift for a prompt), its question read.
-  liftDungeonMap(g);
+  const view = voiceView(g, use);
   view.say(z === LAST ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`);
   const names = g.data.exe.names.slice(NAMES, NAMES + 8);
   const known = names.map((n, v) => (g.words.forStub(n, true) !== null ? v : -1)).filter((v) => v >= 0);

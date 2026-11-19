@@ -69,7 +69,7 @@ import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
-import { logCursor, mirrorOffered, remastered } from './enhanced.ts';
+import { logCursor, logInSight, mirrorOffered, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
@@ -367,6 +367,7 @@ export class U4Play implements MoveWorld {
         // The Enhanced screen's whole-level map shows the view small beside it, from the page off the screen.
         if (enhanced(this.g) && this.g.options.dungeonView === 'full') this.g.p.fx.transfer(0, 1, 8, 8, 0xb7, 0xb7);
         drawDungeonMap(this.g);
+        logInSight(this.g); // the next line said under the map, not beneath it
       }
       return;
     }
