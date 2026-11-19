@@ -309,3 +309,20 @@ rule, fixing-1985.md:74-76); the whole party on one square kept (O4); the creatu
 versions; a room's dead member leaves no tile, a sleeper must wake to leave (both); the PC's Peer flood (22x22, wraps);
 the keyboard as 1985 (up Advance, down Retreat, left and right turn), the d-pad the same, by the compass with the whole
 map up; the Abyss's X-it, altars and rooms left to plan 9 (X-it works there in both: U4_SPELL.C:539-546, ULT4.s:1883-1886).
+
+## 7. The owner's answers (2026-11-18)
+
+Every recommendation in section 6 was taken, and the calls under it stand:
+
+1. The broken rooms: **(a)** patched in every mode (B1, B2), beside the v1.01 patches.
+2. The PC and the Apple: **(a)** Classic the Apple's (a torch or Light sets 100; Hythloth's orbs 800); Story and
+   Modern the PC's (100 added; 600).
+3. Harm below ground under Story and Modern: **(a)** it hurts, never kills (a member left at 1), and A's menu says what
+   an orb's touch costs.
+4. The level coming back: **(a)** 1985's in every mode.
+5. Rooms refilling: **(a)** Story and Modern: a room left with all its foes dead stays empty until the party leaves
+   the dungeon; Classic refills.
+6. Valor for a room under Modern: **(a)** +1 for a room of evil foes left with all of them dead.
+7. The dungeon map: **(a)** cells seen; traps and secret doors once found or seen by Peer or View; Peer and View mark
+   the whole flood; in every mode.
+8. The Remastered corridor: **(a)** 7c draws the missing pieces as the Remastered tiles scaled; new pieces with plan 8.
