@@ -48,6 +48,7 @@ describe('the party’s panel (dspl_Stats)', () => {
     g.s.members[0].hp = 7;
     g.s.food = 12345;
     g.s.gold = 42;
+    g.options.tileSet = 'original'; // 1985's panel (the Enhanced one: enhanced.test.ts)
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     const row = (r: number): string => p.rows[r].join('').slice(24);
     expect(row(1)).toBe('1-Shalomen   7G '); // the hit points in columns 35-37, the status in 38

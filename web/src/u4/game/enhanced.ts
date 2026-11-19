@@ -13,7 +13,13 @@
 
 import type { GameCore } from '../../game/gameCore.ts';
 import type { Tiles } from '../../game/settings.ts';
+import { Colour } from '../../ui/colours.ts';
+import { Ctl } from '../../ui/text.ts';
+import type { Member } from '../state/party.ts';
+import type { AuraKind } from './aura.ts';
 import type { U4Game } from './game.ts';
+import { HORSE_W } from './move.ts';
+import type { Mark } from './shops.ts';
 
 /** The looks Ultima IV offers in Appearance (settings.ts useLooks), the first a fresh player's. */
 export const U4_LOOKS: readonly Tiles[] = ['pc-ega'];
@@ -27,13 +33,223 @@ const MESSAGES = 2;
 /** The log's first row in Enhanced: under the eight members, food and gold (row 9) and the band (row 10). */
 export const ENHANCED_LOG_ROW = 11;
 
-/** The Enhanced screen laid out: the frame and the text windows. */
+/** The panel's first column, its line's width (Ultima V's: fifteen cells, the frame's edge the sixteenth). */
+const LEFT = 0x18;
+const WIDTH = 15;
+/** The party's box's foot and the band's top, in pixels (Ultima V's 1988 panel's: the box nine rows tall). */
+const BAND = 80;
+
+/**
+ * The Enhanced screen laid out (Ultima V's playScreen.ts drawFrame, frame.ts drawColumn): the border round the map and
+ * the right-hand column in the EGA's blue, the boxes in white lines - the party's box nine rows tall (the eight members,
+ * food and gold), the band under it, the log's left edge below - and the text windows.
+ */
 export function drawEnhancedFrame(g: U4Game): void {
+  const d = g.draw;
   const t = g.text;
-  g.draw.chrome?.(true);
+  d.chrome?.(true);
   g.p.fx.page(0);
+  d.pen = Colour.black;
+  d.fill(0, 0, 319, 199);
+  // The text's record emptied with the screen: the title's lines would otherwise come back on a repaint.
+  t.clearArea(0, 0, 0x27, 0x18);
+  d.pen = Colour.blue;
+  d.fill(0, 0, 319, 6);
+  d.fill(0, 185, 191, 191);
+  d.fill(0, 0, 6, 191);
+  d.fill(185, 0, 191, 191);
   t.setWindow(0, 0, 0, 0x27, 0x18);
-  t.setWindow(STATS, 0x18, 1, 0x27, 9);
-  t.setWindow(MESSAGES, 0x18, ENHANCED_LOG_ROW, 0x27, 0x17);
+  t.select(0);
+  t.win.fg = Colour.blue;
+  for (const [c, x, y] of [
+    [0x7b, 0, 0],
+    [0x7c, 39, 0],
+    [0x7d, 0, 23],
+  ]) {
+    t.moveTo(x, y);
+    g.printChar(c);
+  }
+  d.pen = Colour.brightWhite;
+  d.line(7, 7, 184, 7);
+  d.line(184, 7, 184, 184);
+  d.line(184, 184, 7, 184);
+  d.line(7, 184, 7, 7);
+  // The right-hand column (frame.ts drawColumn at the 1988 height): the box, the band, the log's edge.
+  d.pen = Colour.black;
+  d.fill(192, 8, 319, BAND + 7);
+  d.pen = Colour.blue;
+  d.fill(313, 0, 319, BAND + 7);
+  d.fill(192, BAND, 312, BAND + 7);
+  d.pen = Colour.brightWhite;
+  d.line(191, 191, 191, BAND + 7);
+  d.line(191, BAND + 7, 319, BAND + 7);
+  d.line(191, 7, 312, 7);
+  d.line(312, 7, 312, BAND);
+  d.line(312, BAND, 191, BAND);
+  d.line(191, BAND, 191, 7);
+  t.win.fg = Colour.brightWhite;
+  t.setWindow(STATS, LEFT, 1, 0x27, 9);
+  t.setWindow(MESSAGES, LEFT, ENHANCED_LOG_ROW, 0x27, 0x17);
   t.select(MESSAGES);
+}
+
+/** A border's cap in its blue (frame.ts capArrow): 2 the left, 1 the right, its white joins drawn with it. */
+function cap(g: U4Game, side: number): void {
+  const w = g.text.win;
+  const [fg, bg] = [w.fg, w.bg];
+  [w.fg, w.bg] = [Colour.blue, 0];
+  g.text.printCap(side);
+  [w.fg, w.bg] = [fg, bg];
+}
+
+/** A state's colour (Ultima V's frame.ts stateColour, as the ultima3 port's): poisoned green, asleep lavender, dead grey. */
+const STATE_COLOUR: Record<string, number> = { P: Colour.brightGreen, S: Colour.lavender, D: Colour.lightGray };
+
+/** Hit points' colour: bright red under a tenth, bright yellow under a quarter, else `plain`. */
+const lowColour = (m: Member, plain: number): number =>
+  m.hp * 10 < m.maxHp ? Colour.brightRed : m.hp * 4 < m.maxHp ? Colour.brightYellow : plain;
+
+/**
+ * Member `i`'s line (Ultima V's frame.ts standardLine): the name in its state's colour and the hit points now over the
+ * most at the line's end - now yellow when low and red when nearly gone, the most grey; dead, all grey - or a weighed
+ * ware's mark in their place (shops.ts, magic.ts); the member whose turn it is in a fight one bar in that colour. On
+ * the frame (Draw.mark): the one fighting alone's arrow (Solo) to the left, and their state's letter to the right where
+ * Status letters asks.
+ */
+function memberLine(g: U4Game, i: number, weigh?: (member: number) => Mark | null): void {
+  const s = g.s;
+  const t = g.text;
+  const row = 1 + i;
+  t.moveTo(LEFT, row);
+  if (i >= s.size) {
+    g.print(' '.repeat(WIDTH));
+    g.draw.mark?.(row, 'left', 0, 0, '');
+    g.draw.mark?.(row, 'right', 0, 0, '');
+    return;
+  }
+  const m = s.members[i];
+  const fg = t.win.fg;
+  const dead = m.status === 'D';
+  const state = STATE_COLOUR[m.status];
+  const name = m.name.slice(0, 8);
+  const mark = weigh?.(i) ?? null;
+  const [now, most, nowColour] = mark
+    ? [mark.text, '', mark.colour]
+    : [String(m.hp), `/${m.maxHp}`, dead ? Colour.lightGray : lowColour(m, fg)];
+  const gap = Math.max(0, WIDTH - name.length - now.length - most.length);
+  const b = g.battle;
+  const turn = b !== null && b.turn === i;
+  const bar = turn ? (state ?? lowColour(m, fg)) : undefined;
+  if (turn) g.print(Ctl.inverse);
+  t.win.fg = bar ?? state ?? fg;
+  g.print(name + ' '.repeat(gap));
+  t.win.fg = bar ?? nowColour;
+  g.print(now);
+  t.win.fg = bar ?? (dead ? Colour.lightGray : mark ? mark.colour : Colour.lightGray);
+  g.print(most);
+  t.win.fg = fg;
+  if (turn) g.print(Ctl.inverse);
+  const line = `${name}${' '.repeat(gap)}${now}${most}`.padEnd(WIDTH);
+  g.draw.mark?.(row, 'left', b?.solo === i ? 0x1a : 0, Colour.brightWhite, line);
+  const letter = g.options.statusLetters && m.status !== 'G' ? m.status.charCodeAt(0) : 0;
+  g.draw.mark?.(row, 'right', letter, Colour.brightWhite, line);
+}
+
+/** The spell at work as the band names it: the spell's own name (AVATAR.EXE's), the horn the port's word. */
+function auraName(g: U4Game, kind: AuraKind): string {
+  return kind === 'H' ? 'Horn' : g.data.exe.spellNames[kind.charCodeAt(0) - 0x41];
+}
+
+/** The band under the party (Ultima V's frame.ts drawBand): the spell at work (aura.ts) by name, and its turns. */
+function drawBand(g: U4Game): void {
+  const d = g.draw;
+  const t = g.text;
+  t.clearArea(LEFT, 10, 0x27, 10); // the last label's letters forgotten, then the band painted over them
+  d.pen = Colour.blue;
+  d.fill(192, BAND + 1, 319, BAND + 6);
+  d.pen = Colour.brightWhite;
+  d.line(191, BAND, 312, BAND);
+  d.line(191, BAND + 7, 319, BAND + 7);
+  const a = g.aura;
+  if (!a.kind || a.turns <= 0) return;
+  const label = `${auraName(g, a.kind)} ${a.turns}`;
+  t.win.fg = Colour.brightWhite;
+  // Capped where it fits, as Ultima V's.
+  if (label.length <= 14) {
+    t.moveTo(LEFT + ((16 - label.length - 2) >> 1), 10);
+    cap(g, 2);
+    g.print(label);
+    cap(g, 1);
+  } else {
+    t.moveTo(LEFT + ((16 - label.length) >> 1), 10);
+    g.print(label);
+  }
+}
+
+/**
+ * The Enhanced party panel (dspl_Stats, as Ultima V's Enhanced draws its own): the eight members' lines (rows 1-8),
+ * food and gold - or the hull aboard ship - straight under them (row 9), and the band (row 10). `weigh`, a ware's mark
+ * for each member in place of their hit points.
+ */
+export function enhancedPanel(g: U4Game, weigh?: (member: number) => Mark | null): void {
+  const t = g.text;
+  const s = g.s;
+  const was = t.current;
+  t.select(0);
+  for (let i = 0; i < 8; i++) memberLine(g, i, weigh);
+  const four = (n: number): string => String(n).padStart(4, '0');
+  t.moveTo(LEFT, 9);
+  const food = `F:${four(Math.floor(s.food / 100))}`.padEnd(9);
+  g.print(`${food}${s.transport < HORSE_W ? `SHP:${String(s.hull).padStart(2, '0')}` : `G:${four(s.gold)}`}`.padEnd(WIDTH));
+  drawBand(g);
+  t.select(was);
+}
+
+/** The wind's way as an arrow, by Ultima IV's wind (W, N, E, S): the way it blows toward (a north wind southward). */
+const WIND_ARROWS = [0x1a, 0x19, 0x1b, 0x18];
+/** The moons' phases in RUNES.CH (Ultima V's, frame.ts drawMoons): new 0x30 through full 0x34 to the last 0x37. */
+const PHASES = 0x30;
+
+/**
+ * The map's borders (Ultima V's frame.ts drawMoons, drawBottomLine; 1985's C_3A80 and C_353D): on the top, both moons'
+ * phases side by side - no sky, Ultima IV has no hour - and on the bottom the wind's way, always (as 1985). Below
+ * ground (`sky` null) the level on the top and the way faced on the bottom.
+ */
+export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: number; wind: number } | null): void {
+  const d = g.draw;
+  const t = g.text;
+  const was = t.current;
+  t.select(0);
+  const fg = t.win.fg;
+  t.clearArea(5, 0, 18, 0);
+  d.pen = Colour.blue;
+  d.fill(40, 0, 151, 6);
+  d.pen = Colour.brightWhite;
+  d.line(40, 7, 151, 7);
+  t.moveTo(10, 0);
+  cap(g, 2);
+  if (sky) {
+    t.font = 1;
+    t.win.fg = Colour.lightGray;
+    g.printChar(PHASES + (sky.trammel & 7));
+    g.printChar(PHASES + (sky.felucca & 7));
+    t.font = 0;
+    t.win.fg = fg;
+  } else g.print(`L${g.s.z + 1}`);
+  cap(g, 1);
+  t.clearArea(1, 0x17, 22, 0x17);
+  d.pen = Colour.blue;
+  d.fill(8, 185, 183, 191);
+  d.pen = Colour.brightWhite;
+  d.line(7, 184, 184, 184);
+  const line = sky
+    ? [...'Wind:'].map((c) => c.charCodeAt(0)).concat(WIND_ARROWS[sky.wind & 3])
+    : [...g.data.exe.dungeon.dirNames[g.s.facing & 3].trim()].map((c) => c.charCodeAt(0));
+  t.win.fg = Colour.brightWhite;
+  t.moveTo(12 - Math.ceil((line.length + 2) / 2), 0x17);
+  cap(g, 2);
+  for (const c of line) g.printChar(c);
+  cap(g, 1);
+  t.win.fg = fg;
+  t.select(was);
 }

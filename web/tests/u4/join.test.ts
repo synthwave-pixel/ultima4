@@ -112,8 +112,12 @@ describe('JOIN (TLK_join)', () => {
     const { g, p } = beside(1);
     steps(g, p, ['Join']);
     await talkTo(g, 'E');
+    g.options.tileSet = 'original'; // 1985's panel
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.rows[2].join('').slice(24, 30)).toBe('2-Iolo');
+    g.options.tileSet = 'standard'; // and the Enhanced one's
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(p.rows[2].join('').slice(24, 28)).toBe('Iolo');
   });
 });
 

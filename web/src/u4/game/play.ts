@@ -69,7 +69,7 @@ import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
-import { drawEnhancedFrame, enhanced } from './enhanced.ts';
+import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel } from './enhanced.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -340,6 +340,13 @@ export class U4Play implements MoveWorld {
   private panel(weigh?: (member: number) => Mark | null): void {
     const g = this.g;
     const t = g.text;
+    // The Enhanced screen's (enhanced.ts): the panel for eight, the moons and the wind - or below, the level and facing.
+    if (enhanced(g)) {
+      enhancedPanel(g, weigh);
+      const m = this.moons;
+      enhancedBorders(g, g.inDungeon ? null : { trammel: m.trammelPhase, felucca: m.feluccaPhase, wind: this.wind });
+      return;
+    }
     const was = t.current;
     t.select(0);
     const s = this.p;

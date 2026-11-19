@@ -67,6 +67,7 @@ describe('the spell at work (spell_sta, spell_cnt)', () => {
     expect(auraSign(g)).toBe(7);
     setAura(g, 'P', 10);
     expect(auraSign(g)).toBe(0x50);
+    g.options.tileSet = 'original'; // 1985's panel
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.rows[10][24 + 7]).toBe('P');
   });

@@ -118,8 +118,9 @@ describe('playing below (DNG_main)', () => {
     await play(it);
     expect(count(it.p.log, 'Pit!')).toBe(2); // a turn passed there: again
   });
-  it('draws the view and the border’s DIR and level, the moons and wind gone', async () => {
+  it('draws the view and the border’s DIR and level, the moons and wind gone (Retro)', async () => {
     const it = below();
+    it.g.options.tileSet = 'original';
     let fills = 0;
     it.p.draw.fill = () => void fills++;
     it.g.s.z = 0;
@@ -320,6 +321,7 @@ describe('saves below (DNGMAP.SAV)', () => {
     const p = new FakePlatform();
     const again = new U4Game(back.data, p);
     restoreU4(again, d);
+    again.options.tileSet = 'original'; // 1985's border
     await expect(new U4Play(again).run()).rejects.toThrow(/ran out of keys/);
     expect(p.rows[23].slice(7, 17).join('')).toBe('DIR: North');
   });
