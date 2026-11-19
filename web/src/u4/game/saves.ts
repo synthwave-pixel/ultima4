@@ -3,7 +3,7 @@
  *
  * Ultima IV's saves as the engine's saves' machinery keeps them (game/saveCodec.ts, storage.ts: characters, the last
  * save and seven earlier ones, every write read back): JSON holding PARTY.SAV and the creatures' two tables
- * (MONSTERS.SAV, OUTMONST.SAV) base64, with the port's own notes, tips given and the Avatar's appearance. Ultima V's
+ * (MONSTERS.SAV, OUTMONST.SAV) base64 - below ground DNGMAP.SAV too - with the port's own notes, tips given and the Avatar's appearance. Ultima V's
  * saves are not Ultima IV's: either game's is refused by the other (the party's size, 502 bytes here).
  *
  * The first of these, enough for the title's Journey Onward (task 4). What the land map and the words learnt keep
@@ -17,6 +17,8 @@ import { validAppearance } from '../../game/appearance.ts';
 import { Vocabulary, type WordData } from '../../game/words.ts';
 import { readNpcs, writeNpcs } from '../data/maps.ts';
 import { PARTY_SIZE, readParty, writeParty } from '../state/party.ts';
+import { readDungeonState, writeDungeonState } from '../state/objects.ts';
+import { ABYSS, FIRST_DUNGEON, loadDungeon } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
 import { validJournalState, type JournalState } from './journal.ts';
@@ -36,9 +38,12 @@ export interface U4SaveData extends StoredSave {
   virtue?: VirtueState;
   /** What the journal remembers (journal.ts); older saves have none, and an empty journal. */
   journal?: JournalState;
+  /** DNGMAP.SAV, base64: the dungeon the party is in as it now stands; none outside one (and in older saves). */
+  dngmap?: string;
 }
 
 const NPCS_SIZE = 256;
+const DNGMAP_SIZE = 512;
 
 export function serializeU4(g: U4Game): U4SaveData {
   return {
@@ -54,6 +59,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     appearance: g.appearance,
     virtue: g.virtue,
     journal: g.journal,
+    ...(g.dungeon ? { dngmap: toBase64(writeDungeonState(g.dungeon.levels)) } : {}),
   };
 }
 
@@ -70,6 +76,8 @@ export function parseU4(text: string): U4SaveData {
     fromBase64(d.outmonst).length !== NPCS_SIZE
   )
     throw new Error('the save is damaged');
+  if (d.dngmap !== undefined && (typeof d.dngmap !== 'string' || fromBase64(d.dngmap).length !== DNGMAP_SIZE))
+    throw new Error('the save is damaged');
   return d as U4SaveData;
 }
 
@@ -79,6 +87,17 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.monsters = readNpcs(fromBase64(d.monsters));
   g.outMonsters = readNpcs(fromBase64(d.outmonst));
   g.town = null;
+  g.dungeon = null;
+  g.battle = null;
+  // A save made below ground is taken up there, as the PC's main goes straight to DNG_main: its map as it was
+  // (DNGMAP.SAV), or - a save with none - afresh from its file; the creatures (MONSTERS.SAV) the level's.
+  if (g.s.location >= FIRST_DUNGEON && g.s.location <= ABYSS) {
+    if (d.dngmap) {
+      loadDungeon(g);
+      g.dungeon!.levels = readDungeonState(fromBase64(d.dngmap));
+      g.monsters = readNpcs(fromBase64(d.monsters));
+    } else loadDungeon(g);
+  }
   // A save made in a castle, town or village is taken up outside it, as the 1985 game's start puts a party (main:
   // _loc = 0 but in a dungeon): the place's map is not saved, only Britannia's creatures beside its people.
   const s = g.s;
@@ -102,7 +121,7 @@ export const ultima4Saves: SaveCodec = {
   parse: (text) => parseU4(text),
   same: (a, b) => {
     const [x, y] = [a as U4SaveData, b as U4SaveData];
-    return x.save === y.save && x.monsters === y.monsters && x.outmonst === y.outmonst;
+    return x.save === y.save && x.monsters === y.monsters && x.outmonst === y.outmonst && x.dngmap === y.dngmap;
   },
   avatarName: (d) => party(d).members[0].name.trim(),
   // Ultima IV's level is the Avatar's most hit points, by the hundred.
@@ -115,7 +134,8 @@ export const ultima4Saves: SaveCodec = {
     const s = (g as U4Game).s;
     // Never in a fight: the 1985 game saves none, and a fight is not in its files (plan 4, Review Focus 4).
     if ((g as U4Game).battle) return false;
-    return s.location === 0 && s.members.slice(0, s.size).some((m) => m.status !== 'D');
+    // In Britannia, or below ground (the PC's Q saves there; a dungeon's map is the save's DNGMAP.SAV).
+    return (s.location === 0 || (g as U4Game).inDungeon) && s.members.slice(0, s.size).some((m) => m.status !== 'D');
   },
   restore: (g, d) => restoreU4(g as U4Game, d as U4SaveData),
 };

@@ -378,6 +378,12 @@ export class U4Play implements MoveWorld {
 
   /** t_callback: the wind, the balloon's drift, the moons (in Britannia: C_3B83 leaves them be in a place), the view. */
   tick(): void {
+    // Below ground the clock moves nothing (no wind, the moons still: only Britannia's view steps them).
+    if (this.g.inDungeon) {
+      this.refresh();
+      this.panel();
+      return;
+    }
     if (this.p.transport === BALLOON && this.p.flying && !this.inTown) drift(this);
     this.wind = windTurn(this.wind, (m) => this.rand(m));
     if (!this.inTown) this.moons.step(this.p, this.gates);

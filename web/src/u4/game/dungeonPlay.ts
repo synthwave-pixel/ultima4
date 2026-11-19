@@ -13,6 +13,7 @@
  */
 
 import { K, Pad } from '../../game/io.ts';
+import { autosave } from '../../game/storage.ts';
 import { upper } from '../../game/input.ts';
 import { choose, type Item } from '../../game/menu.ts';
 import { U4_OWN } from '../ui/fonts.ts';
@@ -102,14 +103,23 @@ async function getChest(g: U4Game, screen: DungeonScreen): Promise<Done> {
   return true;
 }
 
+/**
+ * After Klimb or Descend (a turn either way): a level reached by a ladder saved on (the port's: Ultima V's saves are the
+ * player's, and Ultima IV's PC saved below with Q; a level is where a dungeon's way is won).
+ */
+function ladder(g: U4Game, went: boolean): true {
+  if (went && g.s.z >= 0) autosave(g);
+  return true;
+}
+
 /** A's menu below: what can be done here. */
 export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   const s = g.s;
   const say = (t: string): void => screen.say(t);
   const c = here(g);
   const out: Offer[] = [];
-  if (ladderUp(c)) out.push({ label: 'Klimb', run: async () => klimb(g, say) || true });
-  if (ladderDown(c)) out.push({ label: 'Descend', run: async () => descend(g, say) || true });
+  if (ladderUp(c)) out.push({ label: 'Klimb', run: async () => ladder(g, klimb(g, say)) });
+  if (ladderDown(c)) out.push({ label: 'Descend', run: async () => ladder(g, descend(g, say)) });
   const searchLine: Offer = { label: 'Search', run: async () => (await search(g, screen.search)) || 'held' };
   const hint = somethingHere(g);
   if (hint) out.push(searchLine);
@@ -148,11 +158,11 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
     return true;
   }
   if (k === 0x43) return (await castCommand(g, screen.magic)) || 'held';
-  if (k === 0x44) return descend(g, say) || true;
+  if (k === 0x44) return ladder(g, descend(g, say));
   if (k === 0x47) return getChest(g, screen);
   if (k === 0x48) return (await holeUp(g, screen.camp), true);
   if (k === 0x49) return (ignite(g, say), true);
-  if (k === 0x4b) return klimb(g, say) || true;
+  if (k === 0x4b) return ladder(g, klimb(g, say));
   if (k === 0x4d) return (await mixCommand(g, screen.magic), true);
   if (k === 0x50) return (await peer(g, screen.vision, say), true);
   if (k === 0x53) return (await search(g, screen.search)) || 'held';

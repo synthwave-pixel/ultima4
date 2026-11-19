@@ -3,10 +3,13 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { localSave } from '../../src/game/storage.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
+import { parseU4, restoreU4, serializeU4, ultima4Saves } from '../../src/u4/game/saves.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { DUNGEON_FILES, leaveDungeon } from '../../src/u4/game/dungeon.ts';
+import { FakePlatform } from '../helpers.ts';
 import { atDungeon, DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { steps } from './helpers.ts';
 import { pilot } from './dungeonWalk.ts';
-import { DUNGEON_FILES } from '../../src/u4/game/dungeon.ts';
 import { data, memoryStore } from './magicHelpers.ts';
 
 beforeEach(memoryStore);
@@ -200,4 +203,59 @@ describe('a dungeon walked through, by the controller alone', () => {
       if (altar) expect(g.s.stones & bit).toBe(bit);
       for (const [x, y] of rooms) expect(entered.has(`${loc},${x},${y}`), `the altar room at (${x},${y})`).toBe(true);
     });
+});
+
+describe('saves below (DNGMAP.SAV)', () => {
+  it('saves in a dungeon and restores into it, its map and creatures as they were', async () => {
+    const it = below();
+    const g = it.g;
+    g.dungeon!.levels[0][5 * 8 + 5] = 0x40;
+    g.dungeon!.levels[0][6 * 8 + 6] = 0x02;
+    [g.monsters.tile[1], g.monsters.baseTile[1], g.monsters.x[1], g.monsters.y[1], g.monsters.movement[1]] = [0x94, 0x94, 6, 6, 0];
+    const text = JSON.stringify(serializeU4(g));
+    const d = parseU4(text);
+    expect(d.dngmap).toBeDefined();
+    const back = inDungeon(0x13).g; // another game, elsewhere
+    restoreU4(back, d);
+    expect([back.s.location, back.s.x, back.s.y, back.s.z, back.s.facing]).toEqual([DECEIT, 3, 3, 0, 1]);
+    expect(back.dungeon!.levels).toEqual(g.dungeon!.levels);
+    expect(back.dungeon!.file).toEqual(g.dungeon!.file);
+    expect([back.monsters.tile[1], back.monsters.x[1]]).toEqual([0x94, 6]);
+    expect(ultima4Saves.same(d, parseU4(text))).toBe(true);
+    // Played on from there: the dungeon's border.
+    const p = new FakePlatform();
+    const again = new U4Game(back.data, p);
+    restoreU4(again, d);
+    await expect(new U4Play(again).run()).rejects.toThrow(/ran out of keys/);
+    expect(p.rows[23].slice(7, 17).join('')).toBe('DIR: North');
+  });
+  it('restores an older save, or one outside, as before; a dungeon without its map read afresh', () => {
+    const out = below();
+    leaveDungeon(out.g, () => {});
+    const d = parseU4(JSON.stringify(serializeU4(out.g)));
+    expect(d.dngmap).toBeUndefined();
+    const back = inDungeon(0x13).g;
+    restoreU4(back, d);
+    expect([back.s.location, back.dungeon]).toEqual([0, null]);
+    // A save below with no map (a hand-made one): the dungeon's map afresh from its file.
+    const old = parseU4(JSON.stringify(serializeU4(below().g)));
+    delete old.dngmap;
+    const g2 = inDungeon(0x13).g;
+    restoreU4(g2, old);
+    expect(g2.dungeon!.levels).toEqual(g2.dungeon!.file.levels);
+    expect(() => parseU4(JSON.stringify({ ...old, dngmap: 'AAAA' }))).toThrow(/damaged/);
+  });
+  it('saves on each level reached by a ladder, never in a fight', async () => {
+    const it = below();
+    it.g.dungeon!.levels[0][3 * 8 + 3] = 0x20;
+    it.g.dungeon!.levels[1][3 * 8 + 3] = 0x10;
+    steps(it.g, it.p, [Pad.A, 'Descend', Pad.A, 'Klimb']);
+    const before = localSave.writes;
+    await play(it);
+    expect(localSave.writes - before).toBe(3); // the journey's start, level 2, level 1
+    it.g.battle = { room: null } as never;
+    expect(ultima4Saves.canAutosave(it.g)).toBe(false);
+    it.g.battle = null;
+    expect(ultima4Saves.canAutosave(it.g)).toBe(true);
+  });
 });
