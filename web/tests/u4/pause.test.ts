@@ -294,4 +294,3 @@ describe('an interface or look changed in play: the screen laid out again', () =
     expect('relayout' in g.play).toBe(true);
   });
 });
-
