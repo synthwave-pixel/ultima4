@@ -32,12 +32,13 @@ export function karmaUp(p: Party, v: number, n: number): void {
 
 /**
  * karma_dec: down by `n`, 1 at least (the PC's unsigned word wrapped: a bug, fixed); from 0, an Eighth is lost
- * ("Thou hast lost an Eighth!") and it is 99 less `n`.
+ * (its line AVATAR.EXE's, shrineText.ts lostEighth) and it is 99 less `n`.
  */
-export function karmaDown(p: Party, v: number, n: number, say: (text: string) => void): void {
+export function karmaDown(g: U4Game, v: number, n: number, say: (text: string) => void): void {
+  const p = g.s;
   if (p.karma[v] === 0) {
     p.karma[v] = 99;
-    say('Thou hast lost an Eighth!');
+    say(g.data.exe.shrine.lines.lostEighth);
   }
   p.karma[v] = Math.max(1, p.karma[v] - n);
 }
@@ -148,7 +149,7 @@ export function deed(g: U4Game, name: DeedName, say: (text: string) => void, tim
   for (const [v, amount] of DEEDS[name][g.options.rules]) {
     const n = (amount === 'coin' ? g.random(0, 255) & 1 : amount) * times;
     if (n > 0) karmaUp(s, v, n);
-    else if (n < 0) karmaDown(s, v, -n, say);
+    else if (n < 0) karmaDown(g, v, -n, say);
   }
 }
 

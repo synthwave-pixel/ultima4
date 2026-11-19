@@ -29,6 +29,12 @@ describe("the shrines' text (U4_SHRIN.C, AVATAR.EXE unpacked)", () => {
     expect(l.partial).toMatch(/^Thou hast achieved partial Avatarhood in the Virtue of$/);
     expect(l.vision).toBe('Thou art granted a vision!');
     expect(l.shrineOf).toBe('the Shrine of');
+    // karma_dec's line (U4_UTIL.C:77, no D_ name in the decompile): its string begins at D_04D0 ("\n Thou...", the
+    // audit's D_04D2 its "Thou"), a NUL before it; its breaks for the status area one space each.
+    expect(image[DS + 0x4cf]).toBe(0);
+    expect(String.fromCharCode(...image.subarray(DS + 0x4d0, DS + 0x4ee))).toBe('\n Thou hast lost\n  an Eighth!\n');
+    expect(image[DS + 0x4ee]).toBe(0);
+    expect(l.lostEighth).toBe('Thou hast lost an Eighth!');
   });
 
   it('reads the mantras, the Apple II’s table the same', () => {

@@ -203,7 +203,8 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
 
 describe('karma (karma_inc, karma_dec)', () => {
   it('keeps the helpers’ rules: up to 99, an Eighth kept at 0; down to 1, an Eighth lost from 0', () => {
-    const p = data.files && new U4Game(data, new FakePlatform()).s;
+    const g = new U4Game(data, new FakePlatform());
+    const p = g.s;
     p.karma[0] = 95;
     karmaUp(p, 0, 10);
     expect(p.karma[0]).toBe(99);
@@ -211,12 +212,14 @@ describe('karma (karma_inc, karma_dec)', () => {
     karmaUp(p, 1, 10);
     expect(p.karma[1]).toBe(0);
     p.karma[2] = 3;
-    karmaDown(p, 2, 5, () => {});
+    karmaDown(g, 2, 5, () => {});
     expect(p.karma[2]).toBe(1);
     const said: string[] = [];
     p.karma[3] = 0;
-    karmaDown(p, 3, 5, (t) => said.push(t));
-    expect([p.karma[3], said]).toEqual([94, ['Thou hast lost an Eighth!']]); // 99, less the 5
+    karmaDown(g, 3, 5, (t) => said.push(t));
+    // 99, less the 5; the line AVATAR.EXE's (karma_dec's, its status-area breaks a space in the log).
+    expect([p.karma[3], said]).toEqual([94, [data.exe.shrine.lines.lostEighth]]);
+    expect(data.exe.shrine.lines.lostEighth).toBe('Thou hast lost an Eighth!');
     expect(VIRTUES.length).toBe(8);
   });
 });

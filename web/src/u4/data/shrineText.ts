@@ -1,7 +1,7 @@
 /**
  * shrineText.ts
  *
- * The shrines' words (U4_SHRIN.C), read from the player's own AVATAR.EXE as DOS has it unpacked (exepack.ts), at the
+ * The shrines' words (U4_SHRIN.C) and karma_dec's lost Eighth (U4_UTIL.C), read from the player's own AVATAR.EXE as DOS has it unpacked (exepack.ts), at the
  * one data segment of plan 5c (itemText.ts DS): every line C_E72C says, the eight mantras (D_8322), the three visions
  * of each virtue (D_8332, by the cycles meditated) and the pictures of the runes C_E6DF shows an Avatar elevated
  * (D_8362's names, RUNE_n with the look's ".ega"). The pointer tables are followed as the game follows them. The
@@ -23,7 +23,8 @@ type ShrineLine =
   | 'pure'
   | 'partial'
   | 'vision'
-  | 'shrineOf';
+  | 'shrineOf'
+  | 'lostEighth';
 
 export interface ShrineText {
   lines: Record<ShrineLine, string>;
@@ -50,6 +51,8 @@ const LINES: Record<ShrineLine, number> = {
   partial: 0x853e,
   vision: 0x8577,
   shrineOf: 0x179d,
+  /** karma_dec's (U4_UTIL.C:77; the decompile names no D_ for it): "\n Thou hast lost\n  an Eighth!\n". */
+  lostEighth: 0x4d0,
 };
 
 /** The string at image offset `at`: its control bytes (but newlines) gone, its first newlines and its last newlines and spaces too. */
@@ -69,6 +72,8 @@ const pointed = (image: Uint8Array, d: number): string => text(image, DS + word(
 
 export function readShrine(image: Uint8Array): ShrineText {
   const lines = Object.fromEntries(Object.entries<number>(LINES).map(([k, d]) => [k, text(image, DS + d)])) as Record<ShrineLine, string>;
+  // The PC's breaks for its status area (txt 31,10): one line in the log.
+  lines.lostEighth = lines.lostEighth.replace(/\s+/g, ' ').trim();
   return {
     lines,
     mantras: Array.from({ length: 8 }, (_, v) => pointed(image, 0x8322 + 2 * v)),
