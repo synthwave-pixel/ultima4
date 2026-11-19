@@ -11,6 +11,7 @@
  */
 
 import { fingerprint } from '../../install/gameFiles.ts';
+import { readCodex, type CodexText } from './codexText.ts';
 import { unpackExe } from './exepack.ts';
 import { readItems, type ItemTables } from './itemText.ts';
 import { readMagic, type MagicTables } from './magicText.ts';
@@ -53,6 +54,8 @@ export interface AvatarTables {
   items: ItemTables;
   /** The shrines' words, mantras, visions and runes' pictures (shrineText.ts, from the unpacked image). */
   shrine: ShrineText;
+  /** The Codex's words: the Word of Passage, the principles, INFINITY (codexText.ts, from the unpacked image). */
+  codex: CodexText;
   /** C_0EB1: what is said as the party dies, from "All is Dark..." to "I feel motion..." (the Avatar's name after the sixth). */
   deathSays: string[];
   /** C_0EB1: Lord British's words to the party raised. */
@@ -184,6 +187,7 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     magic: readMagic(exe),
     items: readItems(image),
     shrine: readShrine(image),
+    codex: readCodex(image),
     deathSays: strings(exe, 0xf7b6, 7),
     raisedSays: strings(exe, 0xf841, 1)[0],
     pirateFleet: Array.from({ length: 8 }, (_, i) => ({ x: exe[0xfba9 + i], y: exe[0xfbb1 + i], facing: exe[0xfbb9 + i] })),
