@@ -159,6 +159,8 @@ interface Arms {
   held: number[];
   /** What each member has readied, and its worth (weapons' blows, armour's defence). */
   readied: (member: number) => number;
+  /** A ware readied by a member (CMD_Ready's weapon, CMD_Wear's armour). */
+  wear: (member: number, ware: number) => void;
   values: number[];
   classes: number[];
   /** The Apple II's armourer ends the visit where the party cannot pay for one (SHP1.s:183-188). */
@@ -173,6 +175,7 @@ function weaponArms(g: U4Game): Arms {
     plural: (n) => `${n}s`,
     held: g.s.weapons,
     readied: (m) => g.s.members[m].weapon,
+    wear: (m, w) => void (g.s.members[m].weapon = w),
     values: t.weaponValues,
     classes: t.weaponClasses,
     cantPayEnds: false,
@@ -187,6 +190,7 @@ function armourArms(g: U4Game): Arms {
     plural: (n) => n,
     held: g.s.armours,
     readied: (m) => g.s.members[m].armour,
+    wear: (m, w) => void (g.s.members[m].armour = w),
     values: t.armourValues,
     classes: t.armourClasses,
     cantPayEnds: true,
@@ -247,11 +251,57 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
         pay(g, view, price * n);
         a.held[ware] += n;
         await say(g, `${keeper}${l.fine}`);
+        await offerReady(g, view, a, ware);
       }
     }
     await say(g, l.anythingElse);
     if ((await yesNo(g)) !== true) return;
   }
+}
+
+/** Whether member `m` may ready the ware: alive, and of a class D_2334 allows it (CMD_Ready's, CMD_Wear's). */
+const mayReady = (g: U4Game, a: Arms, m: number, ware: number): boolean =>
+  g.s.members[m].status !== 'D' && ((0x80 >> g.s.members[m].cls) & a.classes[ware]) !== 0;
+
+/**
+ * A ware just bought readied on the spot, by whom the player names (Ultima V's shops.ts offerReady, the port's): Keep
+ * it packed first, then each member with what they would put away for it - greyed where the member is dead or their
+ * class may not ready it; the panel weighing the ware meanwhile. Asked only where someone may; in every mode.
+ */
+async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: number): Promise<void> {
+  const s = g.s;
+  const party = Array.from({ length: s.size }, (_, m) => m);
+  if (!party.some((m) => mayReady(g, a, m, ware))) return;
+  const items: Item[] = [
+    { label: 'Keep it packed' },
+    ...party.map((m) => {
+      // What they would put away named in full where the line has room ("Iolo (Leather)"), else cut short.
+      const who = s.members[m].name.slice(0, 8);
+      return {
+        label: `${who} (${a.names[a.readied(m)].slice(0, 16 - who.length)})`,
+        key: letter('1') + m,
+        enabled: mayReady(g, a, m, ware),
+      };
+    }),
+  ];
+  const was = g.choiceWatch;
+  g.choiceWatch = () => view?.panel(weigh(g, a, ware));
+  let at: number;
+  try {
+    at = await ask(g, 'Ready it?', items);
+  } finally {
+    g.choiceWatch = was;
+    view?.panel();
+  }
+  if (at <= 0) return;
+  const m = at - 1;
+  // The one put away back in the pack (to 99, as CMD_Ready's), the ware taken out of it.
+  const old = a.readied(m);
+  if (old !== 0) a.held[old] = Math.min(MOST, a.held[old] + 1);
+  a.held[ware]--;
+  a.wear(m, ware);
+  view?.panel();
+  log(g, `${s.members[m].name} readies it.`);
 }
 
 /** C_CEBE and C_D2F8: what the party has bought back, each piece at half its price (the Apple II's, floored apiece). */

@@ -3,8 +3,10 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
+import type { U4Game } from '../../src/u4/game/game.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import type { FakePlatform } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
 import { atShop, fakeView, said } from './shopHelpers.ts';
 
@@ -143,5 +145,107 @@ describe('the armourer (SHP_armor)', () => {
       null,
       null,
     ]);
+  });
+});
+
+/** Who stands in the shop: the members as given ([class, weapon, armour, status]), named Iolo, Dupre, ... */
+function crew(
+  g: { s: { size: number; members: { cls: number; weapon: number; armour: number; status: string; name: string; hp: number }[] } },
+  who: [number, number, number, string][],
+): void {
+  const names = ['Iolo', 'Dupre', 'Jaana'];
+  g.s.size = who.length;
+  who.forEach(([cls, weapon, armour, status], i) =>
+    Object.assign(g.s.members[i], { cls, weapon, armour, status, name: names[i], hp: 100 }),
+  );
+}
+
+/** Each menu's title and labels as it is first shown, for the script's run. */
+function menus(g: U4Game, p: FakePlatform): { title: string; labels: string[]; enabled: boolean[] }[] {
+  const seen: { title: string; labels: string[]; enabled: boolean[] }[] = [];
+  const next = p.next!;
+  p.next = () => {
+    const m = g.menuShown;
+    if (m && seen.at(-1)?.title !== m.title) seen.push({ title: m.title, labels: [...m.labels], enabled: [...m.enabled] });
+    return next();
+  };
+  return seen;
+}
+
+describe('a ware readied as it is bought (Ultima V’s shops.ts offerReady)', () => {
+  const STAFF = 1;
+  const SWORD = 6;
+
+  it('readies two daggers’ one in a fighter’s hands, the staff back in the pack, by pad', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    crew(g, [[2, STAFF, 0, 'G']]);
+    g.s.gold = 100;
+    steps(g, p, ['Buy', 'Daggers 2gp', K.Up, Pad.A, 'Iolo (Staff)', 'No']);
+    const shown = menus(g, p);
+    await talkTo(g, dir, fakeView());
+    expect(shown.find((m) => m.title === 'Ready it?')?.labels).toEqual(['Keep it packed', 'Iolo (Staff)']);
+    expect([g.s.members[0].weapon, g.s.weapons[DAGGER], g.s.weapons[STAFF], g.s.gold]).toEqual([DAGGER, 1, 1, 96]);
+    expect(said(p)).toMatch(/Iolo readies it\./);
+  });
+
+  it('greys a member whose class may not ready it, and a dead one: the bar steps to who may', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    crew(g, [
+      [0, 0, 0, 'G'], // a mage: no sword
+      [2, 0, 0, 'D'], // a dead fighter
+      [2, 0, 0, 'G'],
+    ]);
+    g.s.gold = 400;
+    steps(g, p, ['Buy', 'Swords 300gp', Pad.A, K.Down, Pad.A, 'No']);
+    const shown = menus(g, p);
+    await talkTo(g, dir, fakeView());
+    expect(shown.find((m) => m.title === 'Ready it?')?.enabled).toEqual([true, false, false, true]);
+    expect(g.s.members.slice(0, 3).map((m) => m.weapon)).toEqual([0, 0, SWORD]);
+    expect(g.s.weapons[SWORD]).toBe(0);
+  });
+
+  it('wears leather bought, Skin before', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'armour');
+    crew(g, [[2, 0, 0, 'G']]);
+    g.s.gold = 500;
+    steps(g, p, ['Buy', 'Leather 200gp', Pad.A, `Iolo (${data.exe.armourNames[0]})`, 'No']);
+    await talkTo(g, dir, fakeView());
+    expect([g.s.members[0].armour, g.s.armours[LEATHER], g.s.armours[0]]).toEqual([LEATHER, 0, 0]);
+  });
+
+  it('keeps it packed on B or Keep it packed', async () => {
+    for (const keep of [Pad.B, 'Keep it packed'] as const) {
+      const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+      crew(g, [[2, STAFF, 0, 'G']]);
+      g.s.gold = 100;
+      steps(g, p, ['Buy', 'Daggers 2gp', Pad.A, keep, 'No']);
+      await talkTo(g, dir, fakeView());
+      expect([g.s.members[0].weapon, g.s.weapons[DAGGER]]).toEqual([STAFF, 1]);
+      expect(said(p)).toMatch(/Anything else\?/);
+    }
+  });
+
+  it('asks nothing where no one may ready it (a mage at the swords)', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    crew(g, [[0, 0, 0, 'G']]);
+    g.s.gold = 400;
+    steps(g, p, ['Buy', 'Swords 300gp', Pad.A, 'No']);
+    const shown = menus(g, p);
+    await talkTo(g, dir, fakeView());
+    expect(shown.map((m) => m.title)).not.toContain('Ready it?');
+    expect(g.s.weapons[SWORD]).toBe(1);
+  });
+
+  it('takes the member’s number with letters', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    g.options.input = 'letters';
+    crew(g, [
+      [2, 0, 0, 'G'],
+      [2, 0, 0, 'G'],
+    ]);
+    g.s.gold = 100;
+    p.keys.push(0x42, 0x43, 0x31, K.Enter, 0x32, 0x4e); // B, C (the dagger), 1, Enter, 2 (Dupre), N
+    await talkTo(g, dir, fakeView());
+    expect(g.s.members.slice(0, 2).map((m) => m.weapon)).toEqual([0, DAGGER]);
   });
 });

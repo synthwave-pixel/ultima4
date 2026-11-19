@@ -160,6 +160,12 @@ SHP6 inn, SHP7 guild, SHP8 horses, SHP9 Hawkwind; the counter in `ULT4.s`) and t
 is the spec's: the Apple's design where the two differ, a bug fixed. No row has a Story or Modern difference. Each holds
 a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
 
+- **Readied as bought (the port's, Ultima V's port's; plan "loose ends").** 1985 sold a weapon or armour into the
+  pack, to be readied after with R or worn with W. The weaponsmith and the armourer now ask "Ready it?" after a sale:
+  Keep it packed (the bar on it, and B: 1985's outcome), or a member, beside what they have readied (the file's name,
+  Hands or Skin for none); greyed where the member is dead or their class may not (D_2334, as CMD_Ready reads it), and
+  not asked where no one may. Readied, the one put away goes back in the pack (to 99, as Ready's), the ware out of
+  it. Every mode and both inputs (the member's digit with letters), as Ultima V's port offers it in all.
 - **Serpent's Hold's healer could not be reached (both versions' bug, fixed).** The counters' table (D_2CD4, the
   Apple's SHPS file, byte for byte the same) puts the castle's healer on row 0x0C; his counter is on row 0x12, the only
   way to him, so both 1985 games answered "Funny, no response!". The remaster patches SHPS (0x0C to 0x12); the port

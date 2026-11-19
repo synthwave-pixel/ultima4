@@ -26,7 +26,7 @@ import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
 import { heard, refused, refusedNoMore } from './journal.ts';
-import { learnTurned } from './u4Lexicon.ts';
+import { learnTurned, matches } from './u4Lexicon.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
@@ -210,7 +210,7 @@ export async function readWord(g: U4Game, prompt: string, max: number): Promise<
 }
 
 /** C_A4B4's match of a typed word (u4Lexicon.ts, where the words heard are matched by it too). */
-export { matches } from './u4Lexicon.ts';
+export { matches };
 
 /**
  * "Your Interest:": the topic chosen from the menu, or typed in Keyboard input; 'bye' for Take leave or "bye" typed,
