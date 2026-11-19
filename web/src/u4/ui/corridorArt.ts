@@ -12,8 +12,10 @@
 import { DataOvl } from '../../data/dataOvl.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { EGA_PALETTE } from '../../data/tiles.ts';
+import { TONED } from '../../ui/originals.ts';
 import { PIECES, type PieceFile } from '../../ui/skins.ts';
-import { nearestEga } from './remastered.ts';
+import { CELL } from '../../ui/standardArt.ts';
+import { fetchSheet, nearestEga, type U4Remastered } from './remastered.ts';
 import { asResource } from './titlePicture.ts';
 
 /** The files, in PIECES' order. */
@@ -90,4 +92,101 @@ export function corridorFiles(rgba: Uint8Array, width: number): Record<PieceFile
     out[file] = asResource(pics, masks);
   }
   return out;
+}
+
+/** C_AC23's boxes by depth 0-3, EGA pixels across and down (dungeonView.ts PC_LINES.things): a thing's tile scaled into them. */
+export const THING_BOXES: readonly { w: number; h: number }[] = [
+  { w: 32, h: 48 },
+  { w: 32, h: 32 },
+  { w: 16, h: 16 },
+  { w: 16, h: 8 },
+];
+
+/** What Ultima V's corridor has no piece for (docs/u4-remastered-audit.md section 5): the orb (the magic flash), the altar. */
+export const LACKING_THINGS: readonly number[] = [0x4e, 0x4a];
+/** And seven of Ultima IV's fifteen corridor creatures, by their first frame: troll, mimic, insects, phantom, orc, skeleton, rogue. */
+export const LACKING_CREATURES: readonly number[] = [0xa4, 0xac, 0xb4, 0xbc, 0xc0, 0xc4, 0xc8];
+/** The creatures are drawn at depths 1-3 only, as Ultima V's (drawMonster): the party's own cell is a fight. */
+const CREATURE_DEPTHS = 3;
+
+/**
+ * The picture of Ultima IV's tile `tile` at `depth` in the lacking pieces (lackingPieces): the orb 0-3 and the altar
+ * 4-7 by depth; a creature's frame tile at depth 1-3 from 8, its frames together. -1 where there is none.
+ */
+export function lackingIndex(tile: number, depth: number): number {
+  const thing = LACKING_THINGS.indexOf(tile);
+  if (thing >= 0) return depth >= 0 && depth < 4 ? thing * 4 + depth : -1;
+  const k = LACKING_CREATURES.indexOf(tile & ~3);
+  if (k < 0 || depth < 1 || depth > CREATURE_DEPTHS) return -1;
+  return LACKING_THINGS.length * 4 + (k * 4 + (tile & 3)) * CREATURE_DEPTHS + depth - 1;
+}
+
+/** The toned colour (originals.ts TONED) nearest a pixel (RGBA in memory order), as its EGA index. */
+function nearestToned(v: number): number {
+  const [r, g, b] = [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff];
+  let best = 0;
+  let least = Infinity;
+  TONED.forEach((c, i) => {
+    const d = ((c >> 16) - r) ** 2 + (((c >> 8) & 0xff) - g) ** 2 + ((c & 0xff) - b) ** 2;
+    if (d < least) [best, least] = [i, d];
+  });
+  return best;
+}
+
+/**
+ * The pieces Ultima V's corridor has not, as one picture file (lackingIndex): each Ultima IV tile's Remastered square
+ * (the art's own, StandardArt.figure - Ultima V's tile, or the player's own lifted and toned: decision 1(a)) scaled,
+ * nearest, into its depth's box as 1985's C_AC23 scales a tile, clear where the square is, each pixel the toned colour
+ * nearest it - so that restyle's 'creature' (Screen.styled) draws it back in Remastered's own colours, a block a pixel,
+ * as it draws Ultima V's creatures.
+ */
+export function lackingPieces(r: U4Remastered): Uint8Array {
+  const pics: Indexed[] = [];
+  const masks: (Uint8Array | null)[] = [];
+  const add = (tile: number, depth: number): void => {
+    const { w, h } = THING_BOXES[depth];
+    const square = r.art.figure(r.tileOf[tile]);
+    const pixels = new Uint8Array(w * h);
+    const mask = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const v = square[Math.floor(((y + 0.5) * CELL) / h) * CELL + Math.floor(((x + 0.5) * CELL) / w)];
+        if (v >>> 24 < 128) mask[y * w + x] = 1;
+        else pixels[y * w + x] = nearestToned(v);
+      }
+    pics.push({ width: w, height: h, pixels, palette: EGA_PALETTE });
+    masks.push(mask.includes(1) ? mask : null);
+  };
+  for (const t of LACKING_THINGS) for (let d = 0; d < 4; d++) add(t, d);
+  for (const t of LACKING_CREATURES)
+    for (let f = 0; f < 4; f++) for (let d = 1; d <= CREATURE_DEPTHS; d++) add(t + f, d);
+  return asResource(pics, masks);
+}
+
+/** The corridor as Remastered draws it: Ultima V's pieces rebuilt, its tables, and the pieces it has not. */
+export interface CorridorArt {
+  files: Record<PieceFile, Uint8Array>;
+  tables: DataOvl;
+  lacking: Uint8Array;
+}
+
+/** The corridor made for `r` from the baked sheet (RGBA, `width` wide) and tables. */
+export function makeCorridor(r: U4Remastered, rgba: Uint8Array, width: number, tables: CorridorTables): CorridorArt {
+  return { files: corridorFiles(rgba, width), tables: corridorTables(tables), lacking: lackingPieces(r) };
+}
+
+/** The corridor fetched as the app runs (u4-u5-dungeon.png and .json) and made for `r`; null where either cannot be had. */
+export async function loadCorridor(r: U4Remastered): Promise<CorridorArt | null> {
+  try {
+    const [sheet, tables] = await Promise.all([
+      fetchSheet('u4-u5-dungeon.png', true),
+      fetch(`${import.meta.env.BASE_URL}graphics/u4-u5-dungeon.json`).then((res) => {
+        if (!res.ok) throw new Error(`u4-u5-dungeon.json: ${res.status}`);
+        return res.json() as Promise<CorridorTables>;
+      }),
+    ]);
+    return makeCorridor(r, new Uint8Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length), sheet.width, tables);
+  } catch {
+    return null;
+  }
 }

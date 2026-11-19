@@ -10,6 +10,7 @@ import { Framebuffer, HI, HI_WIDTH } from '../../src/ui/framebuffer.ts';
 import { CELL, type Manifest } from '../../src/ui/standardArt.ts';
 import type { Draw } from '../../src/game/io.ts';
 import { bakedTiles, remasteredArt, type U4Remastered } from '../../src/u4/ui/remastered.ts';
+import { makeCorridor, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
 
@@ -71,4 +72,15 @@ export function squareOf(fb: Framebuffer, x: number, y: number): Uint32Array {
   const [left, top] = [(8 + x * 16) * HI, (8 + y * 16) * HI];
   for (let r = 0; r < CELL; r++) out.set(page.subarray((top + r) * HI_WIDTH + left, (top + r) * HI_WIDTH + left + CELL), r * CELL);
   return out;
+}
+
+/** The art's corridor (u4/ui/corridorArt.ts) made from the committed sheet and tables, set on testArt() once: its art too. */
+export function testCorridor(): U4Remastered {
+  const r = testArt();
+  if (!r.corridor) {
+    const sheet = decodePng(graphic('u4-u5-dungeon.png'));
+    const tables = JSON.parse(new TextDecoder().decode(graphic('u4-u5-dungeon.json'))) as CorridorTables;
+    r.corridor = makeCorridor(r, sheet.data, sheet.width, tables);
+  }
+  return r;
 }

@@ -14,12 +14,23 @@ import { egaTileArt } from '../../ui/egaTiles.ts';
 import { loadCaps, loadStandardFont } from '../../ui/loadArt.ts';
 import type { StandardArt } from '../../ui/standardArt.ts';
 import { U4Animator, U4TileEffects } from './animate.ts';
+import { loadCorridor } from './corridorArt.ts';
 import { loadRemastered, type Lettering, type U4Remastered } from './remastered.ts';
 
 /** The port's lettering, as loadStandardArt has it but without the tile sheet: `font` the loading notice's, already asked for. */
 export async function loadLettering(font: Promise<Uint8Array | null>): Promise<Lettering | null> {
   const [f, runes, caps] = await Promise.all([font, loadStandardFont('standard-runes.png'), loadCaps()]);
   return f || runes || caps ? { font: f, runes, caps } : null;
+}
+
+/**
+ * Remastered's art, and its corridor for the dungeons (corridorArt.ts) - the art made whether or not the corridor's
+ * sheet can be had: without it, the line view below (dungeonView.ts).
+ */
+export async function loadRemasteredWhole(shapes: Uint8Array, lettering: Lettering | null): Promise<U4Remastered | null> {
+  const r = await loadRemastered(shapes, lettering);
+  if (r) r.corridor = await loadCorridor(r);
+  return r;
 }
 
 export class U4Looks {
@@ -33,7 +44,7 @@ export class U4Looks {
     private readonly lettering: Promise<Lettering | null>,
     /** Remastered made: the game told (U4Game.remastered), so its drawing points map their tiles by it. */
     private readonly made: (r: U4Remastered) => void,
-    private readonly load: (shapes: Uint8Array, lettering: Lettering | null) => Promise<U4Remastered | null> = loadRemastered,
+    private readonly load: (shapes: Uint8Array, lettering: Lettering | null) => Promise<U4Remastered | null> = loadRemasteredWhole,
   ) {}
 
   /** What animates the screen's tiles (the Screen's constructor asks): Ultima IV's own, and Remastered's once made. */

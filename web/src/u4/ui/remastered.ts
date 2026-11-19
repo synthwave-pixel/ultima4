@@ -13,6 +13,7 @@ import { HI } from '../../ui/framebuffer.ts';
 import { TONED, original } from '../../ui/originals.ts';
 import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
 import { ART_MAP, type ArtRow } from './artMap.ts';
+import type { CorridorArt } from './corridorArt.ts';
 
 /**
  * What deriving and drawing a mapped tile reads besides itself, by Ultima V's numbers: the grounds an original is
@@ -90,6 +91,8 @@ export interface U4Remastered {
   tileOf: Uint16Array;
   /** How many rows of the moongate are risen, for its tiles (0x40-0x43: StandardArt.rising); undefined for the rest. */
   rows(u4: number): number | undefined;
+  /** Ultima V's corridor for the dungeons (corridorArt.ts); null or absent where its sheet was not to be had. */
+  corridor?: CorridorArt | null;
 }
 
 /** What the art is lettered with (loadStandardArt's): the font, the runes' English, the border's caps. */
@@ -205,7 +208,7 @@ export function remasteredArt(
 }
 
 /** A sheet in public/graphics as RGBA, its width; `exact`, its colours as stored (the baked sheet's EGA values). */
-async function fetchSheet(file: string, exact = false): Promise<{ px: Uint8ClampedArray; width: number }> {
+export async function fetchSheet(file: string, exact = false): Promise<{ px: Uint8ClampedArray; width: number }> {
   const res = await fetch(`${import.meta.env.BASE_URL}graphics/${file}`);
   if (!res.ok) throw new Error(`${file}: ${res.status}`);
   const bitmap = await createImageBitmap(await res.blob(), exact ? { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } : {});
