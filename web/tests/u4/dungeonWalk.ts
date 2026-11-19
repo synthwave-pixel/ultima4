@@ -5,10 +5,11 @@
 
 import { K, Pad } from '../../src/game/io.ts';
 import { readDungeon, type Dungeon, type Room } from '../../src/u4/data/dungeons.ts';
-import { ALTAR_LINKS, entryBlock } from '../../src/u4/game/battle.ts';
-import { ahead, canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
+import { ALTAR_LINKS, entryBlock, roomNumber } from '../../src/u4/game/battle.ts';
+import { ABYSS, ahead, canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { walkable } from '../../src/u4/game/move.ts';
+import { reachFoe } from '../../src/u4/game/combat.ts';
 /** A cell of a dungeon: "loc,z,x,y". */
 export type Node = string;
 export const node = (loc: number, z: number, x: number, y: number): Node => `${loc},${z},${x},${y}`;
@@ -65,8 +66,9 @@ export function roomExits(
 ): [number, number, number][] {
   const d = dungeons.get(loc)!;
   const c = d.levels[z][y * 8 + x];
-  const room = d.rooms[c & 0x0f];
-  const altar = (c & 0x0f) === 15 ? (x === 3 ? 1 : x < 3 ? 0 : 2) : -1;
+  const room = d.rooms[roomNumber(loc, z, c)];
+  // Room 15 an altar room but in the Abyss (U4_COMBC.C:437).
+  const altar = (c & 0x0f) === 15 && loc < ABYSS ? (x === 3 ? 1 : x < 3 ? 0 : 2) : -1;
   const block = entryBlock(facing);
   const { sides } = roomSides(room, [room.partyY[block][0] * 11 + room.partyX[block][0]]); // the Avatar's place
   return [...sides].map((f) => [altar >= 0 ? ALTAR_LINKS[altar][(f - 1) & 3] : loc, f, 0]);
@@ -80,18 +82,21 @@ export interface Goal {
   y: number;
   /** Search there on coming (a stone's altar). */
   search?: boolean;
+  /** An altar of the Abyss: answered there on coming - A, Use stones, the virtue, the colour (C_0311). */
+  altar?: { virtue: string; colour: string };
 }
 
 const ARROW = [K.Left, K.Up, K.Right, K.Down];
 
 /**
  * The pilot: a party of one walked to each goal in turn by the controller alone, at every key the game asks for - the
- * d-pad to turn and advance, A's menu to Klimb, Descend, Cast Dispel at a field and Search; in a fight, the d-pad off
+ * d-pad to turn and advance, A's menu to Klimb, Descend, Cast Dispel at a field, Search and an Abyss altar's Use
+ * stones (its virtue and stone from their menus); in a fight, the d-pad off
  * the field (a room by the side that leads on, a corridor's by the nearest). It plans afresh each time, by the
  * dungeons' files for the rooms (roomExits) and the level as it stands for the rest. Undefined when every goal is met.
  */
 export function pilot(g: U4Game, goals: Goal[], met: (goal: Goal) => boolean): () => number | undefined {
-  const files = new Map(DUNGEON_FILES.slice(0, 7).map((n, i) => [0x11 + i, readDungeon(g.data.files.get(`${n}.DNG`))]));
+  const files = new Map(DUNGEON_FILES.map((n, i) => [0x11 + i, readDungeon(g.data.files.get(`${n}.DNG`))]));
   const queued: (number | string)[] = [];
   const level = (loc: number, z: number): Uint8Array => (loc === g.s.location ? g.dungeon!.levels[z] : files.get(loc)!.levels[z]);
   /** A place in the walk: a cell (`f` -1), or a room's cell come into going `f`. */
@@ -181,6 +186,14 @@ export function pilot(g: U4Game, goals: Goal[], met: (goal: Goal) => boolean): (
     /** A step (its facing) found through fields: taken, or the field beside dispelled (Cast, Dispel, the way). */
     const take = (f: number): number => {
       const [nx, ny] = [at.x + DIRS[f][1], at.y + DIRS[f][2]];
+      // A foe standing in the way (one that stays put beside the party, as the Abyss's do): struck from A's menu - or,
+      // in a secret door (0x49, which COM_CheckHitable will not strike into), shaken by Tremor (the party's to give).
+      if (b.foes.some((foe) => foe && foe.x === nx && foe.y === ny)) {
+        const d = (['W', 'N', 'E', 'S'] as const)[f];
+        if (reachFoe(g, b.turn, d) >= 0) queued.push(`Attack (${['west', 'north', 'east', 'south'][f]})`);
+        else queued.push('Cast', 'Tremor');
+        return Pad.A;
+      }
       if (!isField(b.field[ny * 11 + nx])) return ARROW[f];
       const ways = g.data.exe.magic.ways; // North, South, East, West
       queued.push('Cast', 'Dispel', [ways[3], ways[0], ways[2], ways[1]][f]);
@@ -234,7 +247,7 @@ export function pilot(g: U4Game, goals: Goal[], met: (goal: Goal) => boolean): (
     const way = plan([s.location, s.z, s.x, s.y, -1], aim);
     if (!way) throw new Error(`no way from ${[s.location, s.z, s.x, s.y].join(',')} to ${JSON.stringify(aim)}`);
     if (way.first === 'here') {
-      queued.push(Pad.A, 'Search');
+      queued.push(Pad.A, ...(aim.altar ? ['Use stones', aim.altar.virtue, aim.altar.colour] : ['Search']));
       return queued.shift() as number;
     }
     if (way.first === 'up' || way.first === 'down') {
