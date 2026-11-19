@@ -289,3 +289,22 @@ does), `web/tests/u4/dungeonPlay.test.ts` (the pilot in Remastered); this plan's
       door, ladders up and down, a fountain, an orb, an altar room's altar, a field, a Ultima V creature and a lacking
       one, the dark, a few dungeons' wall sets, a room's fight - each to `scratchpad/8e-shot-*.png`; no console error.
 - [ ] **Step 4: The checks** (Global Constraints), this plan's Progress, `docs/fixing-1985.md` unchanged. Commit.
+
+## Progress (2026-11-19)
+
+Tasks 1-6 done; the ledger is `.superpowers/sdd/2026-11-19-u4-remastered-corridor/progress.md`. No shared change: the
+rebuilt resources took the engine's restyling path as they are (`Screen.styled`, `restyle`, `wallOf`), and the pieces
+Ultima V has not went through it too, as a picture file made at run time. The bake did not grow (8c's 121 pieces are
+every one Ultima IV's cells draw). `docs/fixing-1985.md` unchanged: 8e changes no rule of the game (the view and the
+map only).
+
+- Checks: `npm test` 385 files, 3185 passed; `test:nodata` 67 files, 552; lint, build, prettier clean; the fuzzer 2000
+  fights, 0 with faults. The dungeon pilot walks all seven dungeons to their stones and altar rooms in PC EGA and again
+  in Remastered's corridor.
+- Browser (headless Playwright against the dev server, `u4title.html?play&ux=standard`, Deceit entered from its square,
+  the level's cells set through `window.u4`): a corridor with an opening and a side door, a door ahead, ladders up and
+  down, a fountain, an orb, the corridor's altar, an energy field and a fire field, Ultima V's rat and reaper, the
+  lacking orc and troll, the dark with a poison field, Despise, Shame, Hythloth, the Abyss and Wrong's wall sets, the
+  altar room of Truth's fight (its walls in Deceit's light), PC EGA's line view - `8e-shot-*.png` in the scratchpad; no
+  console error but the dev page's favicon.
+- Found on the way: a flaky 8d test (a town's sleeper woke one run in four on the game's dice), fixed.
