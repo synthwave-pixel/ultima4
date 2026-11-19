@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameFiles } from '../../src/data/files.ts';
-import { applyPatches, V101 } from '../../src/u4/data/patches.ts';
+import { applyPatches, fixText, TEXT_FIXES, V101 } from '../../src/u4/data/patches.ts';
 import { steamFiles, u4Files } from './helpers.ts';
 
 const SIX = ['COVE.TLK', 'YEW.TLK', 'MINOC.TLK', 'SKARA.TLK', 'LCB.TLK', 'SERPENT.ULT'];
@@ -37,5 +37,18 @@ describe("v1.01's fixes", () => {
   it('say what each fixes', () => {
     expect(V101.length).toBe(7);
     expect(V101.every((p) => p.why.length > 10)).toBe(true);
+  });
+});
+
+describe('the text fixes (the spec’s small text fixes, fixing-1985.md)', () => {
+  it('fix a string only where it reads as 1985’s', () => {
+    expect(fixText('TITLE.EXE', 0x02, 'thou may Honesty claim obedience')).toBe('thou may Honestly claim obedience');
+    expect(fixText('TITLE.EXE', 0x02, 'a mod’s own words')).toBe('a mod’s own words');
+    expect(fixText('TITLE.EXE', 0x03, 'thou may Honesty claim obedience')).toBe('thou may Honesty claim obedience');
+    expect(fixText('AVATAR.EXE', 0x02, 'thou may Honesty claim obedience')).toBe('thou may Honesty claim obedience');
+  });
+  it('say what each fixes', () => {
+    expect(TEXT_FIXES.length).toBeGreaterThan(0);
+    expect(TEXT_FIXES.every((f) => f.why.length > 10)).toBe(true);
   });
 });
