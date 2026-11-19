@@ -70,7 +70,7 @@ import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
 import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel } from './enhanced.ts';
-import { ztatsCommand, type ZtatsView } from './ztats.ts';
+import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -117,7 +117,7 @@ export class U4Play implements MoveWorld {
     draw: () => this.refresh(),
     say: (t) => this.say(t),
     idle: () => this.idle(),
-    panel: () => this.panel(),
+    panel: (weigh) => this.panel(weigh),
   };
 
   /** Magic's part of the screen (spellCard.ts): the log, the panel, the view, Britannia's window and wind. */
@@ -601,7 +601,14 @@ export class U4Play implements MoveWorld {
     const k = upper(raw);
     if (k === Pad.A || k === K.Enter) {
       const items = this.offers();
-      const i = await choose(g, 'Commands', items, 0);
+      // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
+      const unwatch = watchXp(g, this.ztatsView, (at) => items[at]?.label === 'Ztats');
+      let i: number;
+      try {
+        i = await choose(g, 'Commands', items, 0);
+      } finally {
+        unwatch();
+      }
       this.refresh();
       if (i < 0) return false;
       const { talk, attack, chest, magic, run } = items[i];

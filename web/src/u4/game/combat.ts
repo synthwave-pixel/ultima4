@@ -31,14 +31,16 @@ import { held, useCommand, type UseView } from './use.ts';
 import { EAST, here, loadDungeon, NORTH, setCell, SOUTH, stepFrom, WEST } from './dungeon.ts';
 import { entered } from './journal.ts';
 import { chestInFight } from './chest.ts';
-import { ztatsCommand, type ZtatsView } from './ztats.ts';
+import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
+import type { Mark } from './shops.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
   draw(): void;
   say(text: string): void;
   idle(): void;
-  panel(): void;
+  /** The party panel again; with `weigh`, each member's mark in place of the hit points (XP on Ztats: ztats.ts). */
+  panel(weigh?: (member: number) => Mark | null): void;
 }
 
 export type Ending = 'won' | 'fled' | 'lost';
@@ -436,7 +438,14 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   const k = raw === Pad.Y ? 0x43 : upper(raw); // Y: Cast (the owner's), as C
   if (k === Pad.A || k === K.Enter) {
     const lines = offers(g, i);
-    const at = await choose(g, 'Commands', lines, 0);
+    // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
+    const unwatch = watchXp(g, ztatsView(view), (bar) => lines[bar]?.act === 'ztats');
+    let at: number;
+    try {
+      at = await choose(g, 'Commands', lines, 0);
+    } finally {
+      unwatch();
+    }
     if (at < 0) return false;
     const line = lines[at];
     if (line.act === 'attack') await attackDir(g, view, i, line.d!);
@@ -498,7 +507,7 @@ function getChest(g: U4Game, view: CombatView, i: number): void {
 /** Ztats' part of a fight's screen (ztats.ts). */
 const ztatsView = (view: CombatView): ZtatsView => ({
   say: (t) => view.say(t),
-  panel: () => view.panel(),
+  panel: (weigh) => view.panel(weigh),
   draw: () => view.draw(),
   idle: () => view.idle(),
 });

@@ -25,7 +25,7 @@ const KEY_C = 5;
 const KEY_L = 6;
 const KEY_T = 7;
 /** The highest level (C_E4C3 reaches it at 6400 experience; a save's 16 bits would carry it past). */
-const TOP_LEVEL = 8;
+export const TOP_LEVEL = 8;
 /** His list's first three: bye, help, health (C_E59B's 0, 1, 2); from 3 on, D_7028 answers. */
 const BYE = 0;
 const HELP = 1;

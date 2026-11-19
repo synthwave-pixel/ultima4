@@ -16,7 +16,9 @@
 
 import { K, Pad } from '../../game/io.ts';
 import { choose, LEFT_FOR_HOOK } from '../../game/menu.ts';
-import { clearBoxTitle, enhanced } from './enhanced.ts';
+import { Colour } from '../../ui/colours.ts';
+import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
+import { levelFor, TOP_LEVEL } from './lordBritish.ts';
 import type { U4Game } from './game.ts';
 import type { Mark } from './shops.ts';
 import { drawEnhancedPage, LIST_ROWS, listLines } from './ztatsEnhanced.ts';
@@ -114,4 +116,64 @@ export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<true | '
   view.say(`${z.ztatsFor} ${first === WEAPONS ? '0' : s.members[first].name}`);
   await showZtats(g, view, first);
   return true;
+}
+
+/** Experience as the panel has room for it (Ultima V's frame.ts thousands): whole under a thousand, else to a tenth. */
+function thousands(n: number, tenths = true): string {
+  if (n < 1000) return String(n);
+  if (n >= 10000 || !tenths) return `${Math.floor(n / 1000)}k`;
+  return `${(Math.floor(n / 100) / 10).toFixed(1)}k`;
+}
+
+/**
+ * Each member's experience over the next level's (Ultima V's frame.ts xpNumbers), as a mark for the Enhanced panel:
+ * the level 1985's page shows (maxHp / 100), the next at 100 doubled each level (C_E4C3); shortened by Ultima V's steps
+ * to the room the name leaves - and at the top level, the experience and MAX, shortened too where Ultima V's would run
+ * onto the frame. Bright white, Ultima V's level blue where Lord British would raise them (levelFor), grey dead.
+ */
+export function xpMarks(g: U4Game): (member: number) => Mark | null {
+  return (i) => {
+    const m = g.s.members[i];
+    const level = Math.max(1, Math.floor(m.maxHp / 100));
+    const room = 15 - Math.min(8, m.name.length);
+    const colour = m.status === 'D' ? Colour.lightGray : levelFor(m.xp) > level ? Colour.levelBlue : Colour.brightWhite;
+    const fits = (s: string): boolean => s.length <= room;
+    if (level >= TOP_LEVEL) {
+      const forms = [`${thousands(m.xp)} MAX`, `${thousands(m.xp, false)} MAX`, 'MAX'];
+      return { text: forms.find(fits) ?? 'MAX', colour };
+    }
+    const next = `/${thousands(100 << (level - 1))}`;
+    // Under a thousand against a next level in thousands, in tenths of a thousand as the next is (".8/1.6k").
+    const tenth = m.xp < 1000 ? (Math.floor(m.xp / 100) / 10).toFixed(1).replace(/^0/, '') : '';
+    const nows = [thousands(m.xp), thousands(m.xp).replace('k', ''), thousands(m.xp, false).replace('k', ''), tenth];
+    const now = nows.find((n) => n && fits(n + next)) ?? thousands(m.xp, false).replace('k', '');
+    return { text: now + next, colour };
+  };
+}
+
+/**
+ * While A's menu ('Commands') is up in Enhanced, its bar on the line `isZtats` names: the panel shows each member's
+ * experience (xpMarks) and the box's top border says XP, as Ultima V's command menu does on Ztats (offers.ts); off it,
+ * the hit points again. Chains the menu's earlier watcher; the function given back ends it, the panel put back.
+ */
+export function watchXp(g: U4Game, view: Pick<ZtatsView, 'panel'>, isZtats: (at: number) => boolean): () => void {
+  const was = g.choiceWatch;
+  let shown = false;
+  g.choiceWatch = (at, title) => {
+    was?.(at, title);
+    if (title !== 'Commands' || !enhanced(g)) return;
+    const on = isZtats(at);
+    if (on === shown) return;
+    shown = on;
+    view.panel(on ? xpMarks(g) : undefined);
+    if (on) boxTitle(g, 'XP');
+    else clearBoxTitle(g);
+  };
+  return () => {
+    g.choiceWatch = was;
+    if (!shown) return;
+    shown = false;
+    view.panel();
+    clearBoxTitle(g);
+  };
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { ARMOUR, EQUIPMENT, ITEMS, MIXTURES, PAGES, REAGENTS, showZtats, turnPage, WEAPONS } from '../../src/u4/game/ztats.ts';
+import { ARMOUR, EQUIPMENT, ITEMS, MIXTURES, PAGES, REAGENTS, showZtats, turnPage, WEAPONS, xpMarks } from '../../src/u4/game/ztats.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { fight } from '../../src/u4/game/combat.ts';
@@ -495,5 +495,111 @@ describe('the screen put back after (C_4CC1’s dspl_Stats)', () => {
     expect(p.rows[9].slice(24, 26).join('')).toBe('F:');
     expect(p.rows[10].join('')).toContain(`${data.exe.spellNames[15]} 7`);
     expect(titleOf(p)).toBe('');
+  });
+});
+
+describe('XP on the Ztats line (Enhanced; Ultima V’s frame.ts xpNumbers)', () => {
+  it('gives each member’s experience over the next level’s, blue where a level is due, within the line', () => {
+    const { g } = make('standard');
+    const m = g.s.members[0];
+    Object.assign(m, { name: 'Avatar', maxHp: 300, xp: 350 });
+    expect(xpMarks(g)(0)).toEqual({ text: '350/400', colour: Colour.brightWhite });
+    m.xp = 450; // levelFor(450) is 4: Lord British would raise them
+    expect(xpMarks(g)(0)).toEqual({ text: '450/400', colour: Colour.levelBlue });
+    Object.assign(m, { name: 'Abcdefgh', maxHp: 500, xp: 1650 });
+    expect(xpMarks(g)(0)?.text).toBe('1/1.6k');
+    Object.assign(m, { name: 'Avatar', maxHp: 800, xp: 6400 });
+    expect(xpMarks(g)(0)?.text).toBe('6.4k MAX');
+    m.name = 'Abcdefgh';
+    expect(xpMarks(g)(0)?.text).toBe('6k MAX');
+    Object.assign(m, { status: 'D', maxHp: 300, xp: 350 });
+    expect(xpMarks(g)(0)?.colour).toBe(Colour.lightGray);
+  });
+
+  it('shows XP on the panel while A’s bar rests on Ztats, and hit points again off it - by controller alone', async () => {
+    for (const tileSet of ['standard', 'original'] as const) {
+      const { g, p } = party(3);
+      g.options.tileSet = tileSet;
+      g.s.members.forEach((m) => (m.xp = 150));
+      const seen: string[] = [];
+      const look = (): string => `${titleOf(p)}|${p.rows[1].slice(24, 39).join('')}`;
+      const queue: number[] = [Pad.A];
+      let stage = 0;
+      p.next = () => {
+        if (queue.length) return queue.shift();
+        const shown = g.menuShown;
+        if (stage === 0 && shown?.title === 'Commands') {
+          const at = shown.labels.indexOf('Ztats');
+          queue.push(...Array<number>(shown.enabled.slice(1, at + 1).filter(Boolean).length).fill(K.Down));
+          stage = 1;
+          return queue.shift();
+        }
+        if (stage === 1) {
+          seen.push(look()); // the bar on Ztats
+          stage = 2;
+          return K.Down;
+        }
+        if (stage === 2) {
+          seen.push(look()); // the bar on the line after
+          stage = 3;
+          return Pad.B;
+        }
+        return undefined;
+      };
+      await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+      if (tileSet === 'standard') expect(seen).toEqual(['XP|M0      150/200', '|M0      100/200']);
+      else expect(seen[0]).toBe(seen[1]); // Retro: the panel as 1985's, nothing on the border
+    }
+  });
+});
+
+describe('XP on the Ztats line, in a fight and below', () => {
+  /** A, the bar moved onto Ztats (what row 0 and row 1 then read noted), and B twice. */
+  function hover(g: U4Game, p: FakePlatform, seen: string[]): void {
+    const queue: number[] = [Pad.A];
+    let stage = 0;
+    p.next = () => {
+      if (queue.length) return queue.shift();
+      const shown = g.menuShown;
+      if (stage === 0 && shown?.title === 'Commands') {
+        const at = shown.labels.indexOf('Ztats');
+        queue.push(...Array<number>(shown.enabled.slice(1, at + 1).filter(Boolean).length).fill(K.Down));
+        stage = 1;
+        return queue.shift() ?? ((stage = 2), seen.push(titleOf(p)), Pad.B);
+      }
+      if (stage === 1) {
+        seen.push(titleOf(p));
+        stage = 2;
+        return Pad.B;
+      }
+      if (stage === 2) {
+        seen.push(titleOf(p));
+        stage = 3;
+        return K.Space;
+      }
+      return undefined;
+    };
+  }
+
+  it('names XP on the box over a fight’s menu, and takes it away after', async () => {
+    const f = field([[8, 5]], 2);
+    const { g, p } = f;
+    g.options.tileSet = 'standard';
+    drawEnhancedFrame(g);
+    f.view.panel = (weigh) => enhancedPanel(g, weigh);
+    const seen: string[] = [];
+    hover(g, p, seen);
+    await expect(fight(g, f.view)).rejects.toThrow(/ran out of keys/);
+    expect(seen.slice(0, 2)).toEqual(['XP', '']);
+  });
+
+  it('names XP on the box over the menu below', async () => {
+    const it = inDungeon(DECEIT, 1);
+    it.g.options.input = 'controller';
+    it.g.options.tileSet = 'standard';
+    const seen: string[] = [];
+    hover(it.g, it.p, seen);
+    await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(seen.slice(0, 2)).toEqual(['XP', '']);
   });
 });

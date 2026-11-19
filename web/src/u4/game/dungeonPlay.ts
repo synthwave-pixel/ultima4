@@ -58,7 +58,7 @@ import { dungeonMapSource } from '../../game/dungeonMap.ts';
 import { sightedCreature } from './dungeonView.ts';
 import { showVirtues } from './virtue.ts';
 import { enhanced } from './enhanced.ts';
-import { ztatsCommand, type ZtatsView } from './ztats.ts';
+import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -221,7 +221,14 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   const k = upper(raw);
   if (k === Pad.A || k === K.Enter) {
     const items = dungeonOffers(g, screen);
-    const i = await choose(g, 'Commands', items, 0);
+    // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
+    const unwatch = watchXp(g, screen.ztats, (at) => items[at]?.label === 'Ztats');
+    let i: number;
+    try {
+      i = await choose(g, 'Commands', items, 0);
+    } finally {
+      unwatch();
+    }
     screen.draw();
     return i < 0 ? 'held' : items[i].run();
   }
