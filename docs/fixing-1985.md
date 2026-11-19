@@ -396,3 +396,103 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   the stones at a dungeon's altar and in its altar room (C_0311, C_01E1: plan 7). The Abyss (plan 9): the stones at its
   last altar (C_0311 at 0x18) and what the bell, book and candle open (the Abyss's door: Enter says "Not open yet").
   Shrines (plan 6): nothing of this plan's is used at one (their runes are asked for at the door).
+
+## Virtue (plan 6a)
+
+The eight karmas, the shrines and partial Avatarhood, ported from the PC's U4_SHRIN.C, karma_inc and karma_dec
+(U4_UTIL.C) and every routine that moves karma, checked against the Apple II's `britannia/SHRN.s`, `towne/TALK.s` and
+`ULT4.s` on u4remasteredA2's `documented` branch and settled with the owner in `docs/u4-virtue-audit.md` (its section 8,
+the ten answers). The rule is the spec's: Classic the Apple's design, a bug fixed in every mode; here Story and Modern
+take the owner's throttles and marks, and Modern alone the owner's new deeds. Every karma change is a row of
+`virtue.ts`'s DEEDS (Classic, Story and Modern columns), applied through karma_inc and karma_dec; the port's own
+throttle state is kept in the save beside PARTY.SAV, never in it, so a save carried to DOS still plays. Every line,
+mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_8362 and U4_SHRIN.C's lines,
+`data/shrineText.ts`; RUNE_n.EGA). Each holds a test in `web/tests/u4/` (shrineText, virtue, shrine).
+
+- **The same in both (checked).** Every deed's virtues and amounts but the rows below (the audit's section 1): a boast
+  -5 humility, a humble answer +10, alms +2 compassion, attacking the innocent (the Apple's 5/3/3, plan 4), a town's
+  chest 1 each, fleeing unhurt -2 valor and sacrifice, "Battle is lost!" -2 valor, all fled from the innocent +2
+  compassion and justice, such a foe fleeing +1 each, "Victory!" over evil 0 or 1 valor, a member killed +1 sacrifice,
+  reagents +2 each (paid short -4 first: the Apple's, plan 5a), blood +5 and its refusal -5, Hawkwind's +3
+  spirituality, every find +5 honor, the skull -5 each aloft and +10 each cast (the PC's, plan 5c); karma 0-99, an
+  Eighth (0) never raised and lost to 99 less the decrement. The shrine's flow (the rune, the virtue, the cycles 0-3,
+  0 cycles or another virtue "unable to focus" with nothing spent, the hundred moves spent before the mantras, a wrong
+  mantra -3, three cycles at exactly 99 elevating with no spirituality for it, +3 a cycle else), the mantras (SHRN.s's
+  `virtues_and_mantras` is D_8322, on four letters) and the runes' letters of INFINITY.
+- **Fleeing a night's ambush (port bug, fixed).** C_7962 takes valor and sacrifice for a member stepping off the field
+  unhurt from an evil foe only in a wandering creature's fight (the PC's `CurMode == MOD_COMBAT`, U4_COMBB.C:101; the
+  Apple's `mode_combat_wandering`, ULT4.s:7308-7310); the port took it in the camp's and the inn's ambushes too. A
+  town's fight is a wandering one (MOD_COMBAT) in both, so costs. "Battle is lost!" (C_837A) still counts in an ambush,
+  as both. Every mode (combat.ts fleeCosts; virtue.test).
+- **The last gold to a beggar (both versions' bug, fixed: decision 3).** Sacrifice's first vision ("To give thy last
+  gold piece unto the needy...", D_7F11) and the shipped HINTS.TXT promise sacrifice for it; the PC gives nothing
+  (TLK_give), the Apple +3 *honor* (TALK.s:553-559, "BUG: awarded HONOR (5)... SACRIFICE (4)"). +3 sacrifice, every
+  mode, unthrottled (the party must find more gold to give its last again); the alms' compassion as ever beside it.
+- **The talk timer (design: the Apple II's, decision 9).** The PC resets Party.f_1ec after every answer to any
+  townsman's question (U4_TALK.C:85), so a plain question answered kept the next alms or humble answer back for the
+  tier; the Apple resets it only for a boast, and for a humble answer or a gift that pays (TALK.s:561-565, 640-654).
+  The Apple's, every mode; the tier is still the PC's moves by 16 (plan 3). Story and Modern write it the same (a save
+  switched to Classic finds it as Classic would), but read their own throttles (below).
+- **The Apple's talk overlay's own `dec_virtue` (Apple bug, nothing to do).** TALK.s:699-724 tests the borrow before
+  the zero (`bcs` before `bne`): a boast at humility 5 leaves it 0 - an Eighth with no shrine - and at 1-4 wraps to
+  96-99. Not fixed by the remaster. The port's karma_dec (plan 3's fix of the PC's unsigned wrap, above) covers both.
+- **The vision per cycle (Apple bug, fixed).** The Apple's `shrine_msg_per_cycle` is `$18,0,0,0,...` (SHRN.s:362, "BUG:
+  always msg 0"), so every meditation showed a virtue's first vision and the bell, book and candle's order and the two
+  stones' places were never seen on the original Apple II; the remaster and the C64 remaster fix it. The PC indexes
+  D_8332 by the cycles meditated (U4_SHRIN.C:142): the PC's, every mode (shrine.test).
+- **The mantra's prompt times out (Apple bug, moot).** SHRN.s's `get_string` submits what was typed when its key wait
+  times out (SHRN.s:399-402), so a slow typist lost 3 spirituality. The port's menus and typed lines wait.
+- **The virtue and mantra matched (design, moot with menus).** The PC compares the whole word (`strnicmp(.., 16)`),
+  the Apple its first four letters. Menus offer the words themselves; typed in Keyboard input, four letters (the
+  Apple's, as the port's talk and Hawkwind).
+- **The rune of entry.** The PC keeps the bit as `1 << v` (TST_MSK), the Apple as `$80 >> v`: the PC's, PARTY.SAV's.
+- **"Thou hast lost an Eighth!"** The PC prints it in the status area (txt 31,10), the Apple in the log: the log.
+- **The farms under Story and Modern (the owner's, decision 2).** Classic keeps 1985's. Story and Modern: each
+  humility asker's No counted once a game (the place and the record), a boast still costing every time; each beggar
+  once in a hundred moves; the reagents' +2 once a shop visit and never for a short payment (its -4 still taken); blood
+  asked once in a hundred moves (the question itself: neither the gift nor a refusal again in that hundred); fleeing
+  the innocent paid only where no foe was struck by the party (a blow or a spell, `Battle.harmed`), once in a hundred
+  moves. The targeted throttles stand in for the 16-move tier, not beside it (virtue.test).
+- **Hawkwind and the shrines (the owner's, decision 7).** Classic: Hawkwind's farewell and the shrine share Party.f_1ea
+  (1985's: a party he sends to the Shrine of Spirituality through Britain's gate is "still weary"). Story and Modern:
+  his own hundred moves; and a wrong mantra costs its 3 but gives the hundred moves back.
+- **Modern's deeds (the owner's, decisions 6 and 8; Modern alone).** A creature not evil killed by the party (a blow or
+  a spell) costs 2 compassion, a townsman (any tile under 0x80: a guard too) 5 compassion and 5 justice - Justice's
+  third vision, "Kill not a non-evil beast..."; every victory over evil 1 valor (1985's 0 or 1); a companion's death
+  no sacrifice. Story keeps Classic's amounts here, the answers naming Modern alone. The fight simulator
+  (`tools/sim/u4fights.ts`, its karma column): an auto-combat party fighting rats to the end loses 4 compassion a
+  fight at level 3, 12 at level 5 and 15 at level 8 in Modern (none in Classic or Story); against orcs Modern's valor
+  is 1 a fight, Classic's and Story's 0.47.
+- **The acts that cost, marked (the owner's, decision 5).** Every mode keeps the port's marks (Attack!, Steal chest,
+  Skull!). Story and Modern add: a flee that costs (unhurt, from evil, in a wandering fight) said at the member's turn
+  at the field's edge ("Fleeing now costs valor and sacrifice!") and offered as Flee! (and the way) on the fight's menu;
+  blood's refusal as No!; and in Modern a blow at a foe not evil as Attack! in a fight. Story asks "Lose an Eighth?"
+  (No first, B is No; each virtue at stake named) before an act would lose an Eighth: an attack on the innocent, a
+  town's chest, the skull held aloft, a flee (valor and sacrifice, or the last member's "Battle is lost!"), blood
+  refused, a boast, a short payment. No spends nothing and no turn: blood and the boast are asked again, the payment
+  dialled again. Nothing is asked of a mantra - the question would tell which is right.
+- **The virtues shown (the owner's, decision 4).** A's menu offers Virtues in Britannia and the places, every mode, no
+  turn: the eight in the view, each with its band as Hawkwind's counsel reads it (SHP_hawkwind: under 20, 40, 60, 99,
+  and 99) in the port's words - Astray, Wavering, Seeking, Steadfast, and Ready at 99 - or Ultima IV's own ankh
+  (CHARSET's 0) for an Eighth. No numbers: 1985 showed none but its debug readout (the PC's Alt-Z Ctrl-S, the Apple's
+  Ctrl-S), and Ultima IV has no dev cheats page yet to show them on (plan 6b's).
+- **The shrine as menus (the port's, the spec's word menus).** The virtue a list of the eight the party knows (all
+  eight from the start: the gypsy's reading named them); the cycles a list 0-3 by their digits (1985's 0 kept, "unable
+  to focus"); each mantra a list of those the party has heard, whole (the mantras are words the game answers to now,
+  u4Lexicon), the bar on the last chanted. B at the virtue or the cycles sends the party out with nothing done (1985's
+  Escape at the cycles); B at a mantra too, with no spirituality lost - Classic's hundred moves spent as 1985 spent
+  them, Story's and Modern's given back. Keyboard input types the virtue and the mantra, and the cycles' digit.
+- **Entering.** A's Enter (and E) on a shrine's square (TIL_1E) says "Enter the Shrine of" and its virtue (CMD_Enter),
+  then C_E72C; the full moons' open gate (phase 4 both: C_2A91's test; the analysis's "new moon" is wrong) flashes the
+  view and enters the Shrine of Spirituality, unannounced as the PC's. Either way the party is back on the square it
+  stood on (MOD_OUTDOORS), SHRINE.CON shown meanwhile, figures none (C_3C54 draws none in MOD_SHRINE).
+- **The elevation's vision.** C_E6DF draws RUNE_n (the PC's EGA; CGA and the Upgrade's VGA with their looks) with
+  Gra_16 at 0, 0: each picture lies within the view, so the port draws the view's part, cleared first (Gra_10).
+  Meditating at an elevated virtue's shrine again gives the vision and the spirituality, the Eighth kept (both).
+- **Readers of karma, checked.** A companion joins at 40 or an Eighth (TLK_join); Hawkwind's partial line at 0; Lord
+  British's help moves from rule 3 (no Eighth) to the stones once one is held (the Apple's test, plan 3); the mystic
+  arms for all eight at 0 (plan 5c). The Codex's "Thou art not ready" is plan 9's.
+- **Not this plan's.** The mystic arms found again (A7: search needs none *in stock*, and readied arms are not stock,
+  in both versions): the items record's, a question for the owner (a flag, or the readied counted). A dungeon room's
+  victory judged on a stale tile (A8): plan 7. The journal's virtues, visions and notes: plan 6b. The dungeons' altars
+  and stones (C_0311, C_01E1): plan 7. The Abyss's altars and the Codex (U4_USE.C:80-140, U4_END.C): plan 9.
