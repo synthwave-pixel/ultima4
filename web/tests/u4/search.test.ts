@@ -212,6 +212,26 @@ describe('Search (CMD_Search)', () => {
     }
   });
 
+  it('finds the mystic arms once: those readied count as held (audit A7, a bug of both versions fixed)', async () => {
+    for (const what of ['mysticArmour', 'mysticWeapons'] as const) {
+      const { g, said, view } = on(what);
+      g.s.karma.fill(0);
+      g.s.size = 2;
+      await search(g, view);
+      // All eight readied by the party's members: none in stock, yet none to find again.
+      const m = g.s.members[1];
+      if (what === 'mysticArmour') [g.s.armours[7], m.armour] = [0, 7];
+      else [g.s.weapons[15], m.weapon] = [0, 15];
+      expect(somethingHere(g)).toBe(false);
+      await search(g, view);
+      expect(said.at(-1)).toBe('Nothing Here!');
+      expect(what === 'mysticArmour' ? g.s.armours[7] : g.s.weapons[15]).toBe(0);
+      // Readied by one beyond the party (its size): not the party's.
+      g.s.size = 1;
+      expect(somethingHere(g)).toBe(true);
+    }
+  });
+
   it('turns the telescope’s knob to a place’s map, and B to nothing', async () => {
     const { g, p, said, view } = on('telescope');
     let dots = 0;

@@ -34,6 +34,18 @@ const WHITE_STONE = 6;
 const MYSTIC = { armour: 7, weapon: 15 };
 /** The mystic arms: eight of each (C_9027, C_9076). */
 const MYSTIC_COUNT = 8;
+
+/**
+ * Whether the party holds any of a kind of the mystic arms: in its stock (1985's test, U4_SRCH.C:180, 198; the Apple
+ * II's towne/SEAR.s:186, 211), or readied by a member - both versions counted the stock alone, so arms readied could
+ * be found again, eight more and 400 experience each time (the virtue audit's A7: a bug fixed, every mode).
+ */
+function holdsMystic(g: U4Game, kind: 'armour' | 'weapon'): boolean {
+  const s = g.s;
+  const at = MYSTIC[kind];
+  if ((kind === 'armour' ? s.armours : s.weapons)[at]) return true;
+  return s.members.slice(0, s.size).some((m) => (kind === 'armour' ? m.armour : m.weapon) === at);
+}
 const MANDRAKE = 7;
 const NIGHTSHADE = 6;
 const MOST = 99;
@@ -99,10 +111,10 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
     experience(g, 200);
     return true;
   };
-  /** C_9027, C_9076: eight of the mystic arms, for an Avatar who has none. */
-  const mystic = (list: number[], at: number, line: string): true => {
-    if (list[at] || !avatar(g)) return nothing();
-    list[at] = MYSTIC_COUNT;
+  /** C_9027, C_9076: eight of the mystic arms, for an Avatar who has none (readied ones counted: holdsMystic). */
+  const mystic = (kind: 'armour' | 'weapon', line: string): true => {
+    if (holdsMystic(g, kind) || !avatar(g)) return nothing();
+    (kind === 'armour' ? s.armours : s.weapons)[MYSTIC[kind]] = MYSTIC_COUNT;
     found(line);
     experience(g, 400);
     return true;
@@ -122,8 +134,8 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
     else item(ITEM.skull, l.skull);
   } else if (row.what === 'blackStone') stone(BLACK_STONE, l.blackStone, true);
   else if (row.what === 'whiteStone') stone(WHITE_STONE, l.whiteStone, false);
-  else if (row.what === 'mysticArmour') mystic(s.armours, MYSTIC.armour, l.mysticArmour);
-  else if (row.what === 'mysticWeapons') mystic(s.weapons, MYSTIC.weapon, l.mysticWeapons);
+  else if (row.what === 'mysticArmour') mystic('armour', l.mysticArmour);
+  else if (row.what === 'mysticWeapons') mystic('weapon', l.mysticWeapons);
   else if (row.what === 'rune') rune(g, found, nothing);
   else done = await telescope(g, view);
   view.panel();
@@ -170,9 +182,9 @@ export function somethingHere(g: U4Game): boolean {
     case 'whiteStone':
       return !(s.stones & (1 << WHITE_STONE));
     case 'mysticArmour':
-      return avatar(g) && !s.armours[MYSTIC.armour];
+      return avatar(g) && !holdsMystic(g, 'armour');
     case 'mysticWeapons':
-      return avatar(g) && !s.weapons[MYSTIC.weapon];
+      return avatar(g) && !holdsMystic(g, 'weapon');
     case 'rune': {
       const i = items.search.runes.findIndex((r) => r.place === s.location);
       return i >= 0 && !(s.runes & items.search.runes[i].bit);
