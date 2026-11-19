@@ -247,15 +247,17 @@ const ORB: Part[] = [
   [E(0.46, 0.38, 0.05, 0.04), 'w'],
 ];
 
-/** The altar: a stone block under a slab, a blue cloth over it edged in gold. */
+/** The altar: a stone block under a slab, a blue cloth over it edged in gold, a candle burning at each end. */
 const ALTAR: Part[] = [
-  [R(0.1, 0.2, 0.9, 1), 'l'],
-  ...both(R(0.1, 0.2, 0.14, 1), 'p'),
-  [R(0.04, 0, 0.96, 0.22), 'w'],
-  [R(0.3, 0, 0.7, 0.75), 'b'],
-  ...both(R(0.3, 0, 0.33, 0.75), 'y'),
-  [R(0.3, 0.72, 0.7, 0.75), 'y'],
-  [E(0.5, 0.4, 0.06, 0.1), 'y'],
+  [R(0.08, 0.58, 0.92, 1), 'l'],
+  ...both(R(0.08, 0.58, 0.13, 1), 'p'),
+  [R(0.02, 0.5, 0.98, 0.6), 'w'],
+  [R(0.3, 0.5, 0.7, 0.9), 'b'],
+  ...both(R(0.3, 0.5, 0.34, 0.9), 'y'),
+  [R(0.3, 0.87, 0.7, 0.9), 'y'],
+  [E(0.5, 0.68, 0.07, 0.06), 'y'],
+  ...both(L(0.16, 0.36, 0.16, 0.5, 0.06), 'w'),
+  ...both(E(0.16, 0.31, 0.04, 0.05), 'y'),
 ];
 
 const CREATURES: Record<NewCreature, (v: number) => Part[]> = {
