@@ -17,7 +17,7 @@
 import { Colour, DUNGEON_TINTS, OWN_COLOURS, OWN_ROCK_LIGHT } from '../../ui/colours.ts';
 import { smallView } from '../../game/dungeonMap.ts';
 import { pieceAt, type PieceFile } from '../../ui/skins.ts';
-import { lackingIndex, THING_BOXES, type CorridorArt } from '../ui/corridorArt.ts';
+import { lackingFile, lackingIndex, THING_BOXES, type CorridorArt } from '../ui/corridorArt.ts';
 import { atDepth, cell } from './dungeon.ts';
 import { remastered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
@@ -199,15 +199,21 @@ class Corridor {
   }
 
   /**
-   * Ultima IV's `tile` at `depth` from the lacking pieces: in C_AC23's box, across the view's middle, its foot where
-   * Ultima V's chest stands at that depth (0x2E7A's floor and ITEMS 12-15's height).
+   * Ultima IV's `tile` at `depth` from the lacking pieces: the orb or the altar in C_AC23's box across the view's middle,
+   * its foot where Ultima V's chest stands at that depth (0x2E7A's floor and ITEMS 12-15's height); a creature where
+   * Ultima V's stands (drawMonster: x 0x2E2A, y 0x2E32), in its box (creatureBox).
    */
   lacking(tile: number, depth: number): void {
     const i = lackingIndex(tile, depth);
-    if (i < 0) return;
-    const { w, h } = THING_BOXES[depth];
-    const foot = this.t.words(0x2e7a, 4)[depth] + pieceAt('ITEMS', 12 + depth)!.h;
-    this.g.p.fx.image(this.art.lacking, i, 0x60 - w / 2, foot - h, 0, 'creature', 'U4LACKING');
+    const res = this.art.lacking.get(lackingFile(tile));
+    if (i < 0 || !res) return;
+    const fx = this.g.p.fx;
+    if (tile === ORB || tile === ALTAR) {
+      const { w, h } = THING_BOXES[depth];
+      const foot = this.t.words(0x2e7a, 4)[depth] + pieceAt('ITEMS', 12 + depth)!.h;
+      return fx.image(res, i, 0x60 - w / 2, foot - h, 0, 'creature', 'U4LACKING');
+    }
+    fx.image(res, i, this.t.words(0x2e2a, 4)[depth], this.t.words(0x2e32, 8)[depth], 0, 'creature', 'U4LACKING');
   }
 
   /** DUNGEON_127e: a field's crackle at `depth` in its kind's colour (by the view's own dice). */

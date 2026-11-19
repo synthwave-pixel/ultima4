@@ -93,6 +93,8 @@ export interface U4Remastered {
   rows(u4: number): number | undefined;
   /** Ultima V's corridor for the dungeons (corridorArt.ts); null or absent where its sheet was not to be had. */
   corridor?: CorridorArt | null;
+  /** Its sheet fetched again where it was not to be had (corridorArt.ts attachCorridor), at the next dungeon entered. */
+  retryCorridor?: () => void;
 }
 
 /** What the art is lettered with (loadStandardArt's): the font, the runes' English, the border's caps. */

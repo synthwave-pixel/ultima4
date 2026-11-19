@@ -208,6 +208,8 @@ export function loadDungeon(g: U4Game): void {
 
 /** C_3EE4: the dungeon taken up, level 1, facing east. */
 function begin(g: U4Game): void {
+  // Remastered's corridor fetched again if its sheet was not to be had (corridorArt.ts attachCorridor).
+  g.remastered?.retryCorridor?.();
   loadDungeon(g);
   g.s.facing = EAST;
   g.s.z = 0;

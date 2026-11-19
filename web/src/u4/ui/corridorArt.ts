@@ -13,7 +13,7 @@ import { DataOvl } from '../../data/dataOvl.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { EGA_PALETTE } from '../../data/tiles.ts';
 import { TONED } from '../../ui/originals.ts';
-import { PIECES, type PieceFile } from '../../ui/skins.ts';
+import { pieceAt, PIECES, type PieceFile } from '../../ui/skins.ts';
 import { CELL } from '../../ui/standardArt.ts';
 import { fetchSheet, nearestEga, type U4Remastered } from './remastered.ts';
 import { asResource } from './titlePicture.ts';
@@ -109,16 +109,29 @@ export const LACKING_CREATURES: readonly number[] = [0xa4, 0xac, 0xb4, 0xbc, 0xc
 /** The creatures are drawn at depths 1-3 only, as Ultima V's (drawMonster): the party's own cell is a fight. */
 const CREATURE_DEPTHS = 3;
 
+/** Ultima V's creature's box at `depth` (1-3), EGA pixels: its two halves side by side (MON0-7's pieces, 48x66, 32x25, 16x6). */
+export function creatureBox(depth: number): { w: number; h: number } {
+  const half = pieceAt('MON0', depth - 1)!;
+  return { w: half.w * 2, h: half.h };
+}
+
 /**
- * The picture of Ultima IV's tile `tile` at `depth` in the lacking pieces (lackingPieces): the orb 0-3 and the altar
- * 4-7 by depth; a creature's frame tile at depth 1-3 from 8, its frames together. -1 where there is none.
+ * Which of the lacking pieces' files (lackingPieces) holds Ultima IV's tile `tile`: the orb's or the altar's by its
+ * tile, a creature's by its first frame; -1 for none.
+ */
+export function lackingFile(tile: number): number {
+  if (LACKING_THINGS.includes(tile)) return tile;
+  return LACKING_CREATURES.includes(tile & ~3) ? tile & ~3 : -1;
+}
+
+/**
+ * The picture of Ultima IV's tile `tile` at `depth` in its file (lackingFile): the orb's and the altar's by depth
+ * (0-3); a creature's by its frame and depth (1-3), its frame's three together. -1 where there is none.
  */
 export function lackingIndex(tile: number, depth: number): number {
-  const thing = LACKING_THINGS.indexOf(tile);
-  if (thing >= 0) return depth >= 0 && depth < 4 ? thing * 4 + depth : -1;
-  const k = LACKING_CREATURES.indexOf(tile & ~3);
-  if (k < 0 || depth < 1 || depth > CREATURE_DEPTHS) return -1;
-  return LACKING_THINGS.length * 4 + (k * 4 + (tile & 3)) * CREATURE_DEPTHS + depth - 1;
+  if (LACKING_THINGS.includes(tile)) return depth >= 0 && depth < 4 ? depth : -1;
+  if (lackingFile(tile) < 0 || depth < 1 || depth > CREATURE_DEPTHS) return -1;
+  return (tile & 3) * CREATURE_DEPTHS + depth - 1;
 }
 
 /** The toned colour (originals.ts TONED) nearest a pixel (RGBA in memory order), as its EGA index. */
@@ -133,40 +146,81 @@ function nearestToned(v: number): number {
   return best;
 }
 
+/** The opaque part of `squares` together (alpha 128 up): [x0, y0, x1, y1] in the square, or none (x1 -1). */
+function boundsOf(squares: readonly Uint32Array[]): [number, number, number, number] {
+  let [x0, y0, x1, y1] = [CELL, CELL, -1, -1];
+  for (const sq of squares)
+    for (let y = 0; y < CELL; y++)
+      for (let x = 0; x < CELL; x++)
+        if (sq[y * CELL + x] >>> 24 >= 128) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+  return [x0, y0, x1, y1];
+}
+
 /**
- * The pieces Ultima V's corridor has not, as one picture file (lackingIndex): each Ultima IV tile's Remastered square
- * (the art's own, StandardArt.figure - Ultima V's tile, or the player's own lifted and toned: decision 1(a)) scaled,
- * nearest, into its depth's box as 1985's C_AC23 scales a tile, clear where the square is, each pixel the toned colour
- * nearest it - so that restyle's 'creature' (Screen.styled) draws it back in Remastered's own colours, a block a pixel,
- * as it draws Ultima V's creatures.
+ * The pieces Ultima V's corridor has not, a picture file each by its tile (lackingFile, lackingIndex): each Ultima IV tile's Remastered square
+ * (the art's own, StandardArt.figure - Ultima V's tile, or the player's own lifted and toned: decision 1(a)), clear where
+ * the square is, each pixel the toned colour nearest it - so that restyle's 'creature' (Screen.styled) draws it back in
+ * Remastered's own colours, a block a pixel, as it draws Ultima V's creatures. The orb and the altar scaled, nearest,
+ * into C_AC23's box for their depth, as 1985 scales a tile; a creature in Ultima V's creature's box (creatureBox), its
+ * figure - the outline of its four frames together, so that only what moves moves - made as tall as the box or as wide,
+ * whichever it reaches first, standing on the box's foot, centred across (Framebuffer.figure's fitting).
  */
-export function lackingPieces(r: U4Remastered): Uint8Array {
-  const pics: Indexed[] = [];
-  const masks: (Uint8Array | null)[] = [];
-  const add = (tile: number, depth: number): void => {
-    const { w, h } = THING_BOXES[depth];
-    const square = r.art.figure(r.tileOf[tile]);
+export function lackingPieces(r: U4Remastered): Map<number, Uint8Array> {
+  const out = new Map<number, Uint8Array>();
+  let pics: Indexed[] = [];
+  let masks: (Uint8Array | null)[] = [];
+  /** The pictures made since the last, as the file of `tile`. */
+  const file = (tile: number): void => {
+    out.set(tile, asResource(pics, masks));
+    [pics, masks] = [[], []];
+  };
+  /** `square` into a w by h picture: pixel (x, y) is the square's at `from(x, y)`, or clear (null). */
+  const add = (square: Uint32Array, w: number, h: number, from: (x: number, y: number) => number | null): void => {
     const pixels = new Uint8Array(w * h);
     const mask = new Uint8Array(w * h);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        const v = square[Math.floor(((y + 0.5) * CELL) / h) * CELL + Math.floor(((x + 0.5) * CELL) / w)];
+        const at = from(x, y);
+        const v = at === null ? 0 : square[at];
         if (v >>> 24 < 128) mask[y * w + x] = 1;
         else pixels[y * w + x] = nearestToned(v);
       }
     pics.push({ width: w, height: h, pixels, palette: EGA_PALETTE });
     masks.push(mask.includes(1) ? mask : null);
   };
-  for (const t of LACKING_THINGS) for (let d = 0; d < 4; d++) add(t, d);
-  for (const t of LACKING_CREATURES) for (let f = 0; f < 4; f++) for (let d = 1; d <= CREATURE_DEPTHS; d++) add(t + f, d);
-  return asResource(pics, masks);
+  for (const t of LACKING_THINGS)
+    for (let d = 0; d < 4; d++) {
+      const { w, h } = THING_BOXES[d];
+      add(r.art.figure(r.tileOf[t]), w, h, (x, y) => Math.floor(((y + 0.5) * CELL) / h) * CELL + Math.floor(((x + 0.5) * CELL) / w));
+      if (d === 3) file(t);
+    }
+  for (const t of LACKING_CREATURES) {
+    const squares = [0, 1, 2, 3].map((f) => r.art.figure(r.tileOf[t + f]));
+    const [x0, y0, x1, y1] = boundsOf(squares);
+    const [fw, fh] = [x1 - x0 + 1, y1 - y0 + 1];
+    for (let f = 0; f < 4; f++)
+      for (let d = 1; d <= CREATURE_DEPTHS; d++) {
+        const { w, h } = creatureBox(d);
+        const k = x1 < 0 ? 1 : Math.min(w / fw, h / fh);
+        const [dw, dh] = [Math.max(1, Math.round(fw * k)), Math.max(1, Math.round(fh * k))];
+        const [ox, oy] = [Math.floor((w - dw) / 2), h - dh];
+        add(squares[f], w, h, (x, y) =>
+          x1 < 0 || x < ox || x >= ox + dw || y < oy
+            ? null
+            : (y0 + Math.min(fh - 1, Math.floor((y - oy) / k))) * CELL + x0 + Math.min(fw - 1, Math.floor((x - ox) / k)),
+        );
+      }
+    file(t);
+  }
+  return out;
 }
 
 /** The corridor as Remastered draws it: Ultima V's pieces rebuilt, its tables, and the pieces it has not. */
 export interface CorridorArt {
   files: Record<PieceFile, Uint8Array>;
   tables: DataOvl;
-  lacking: Uint8Array;
+  /** The pieces it has not, a file each by Ultima IV's tile (lackingFile). */
+  lacking: Map<number, Uint8Array>;
 }
 
 /** The corridor made for `r` from the baked sheet (RGBA, `width` wide) and tables. */
@@ -174,8 +228,15 @@ export function makeCorridor(r: U4Remastered, rgba: Uint8Array, width: number, t
   return { files: corridorFiles(rgba, width), tables: corridorTables(tables), lacking: lackingPieces(r) };
 }
 
-/** The corridor fetched as the app runs (u4-u5-dungeon.png and .json) and made for `r`; null where either cannot be had. */
-export async function loadCorridor(r: U4Remastered): Promise<CorridorArt | null> {
+/** What the corridor is made from, fetched: the baked sheet (RGBA, `width` wide) and the tables. */
+export interface CorridorSource {
+  rgba: Uint8Array;
+  width: number;
+  tables: CorridorTables;
+}
+
+/** The corridor's sheet and tables fetched as the app runs (u4-u5-dungeon.png and .json); null where either cannot be had. */
+export async function fetchCorridor(): Promise<CorridorSource | null> {
   try {
     const [sheet, tables] = await Promise.all([
       fetchSheet('u4-u5-dungeon.png', true),
@@ -184,8 +245,39 @@ export async function loadCorridor(r: U4Remastered): Promise<CorridorArt | null>
         return res.json() as Promise<CorridorTables>;
       }),
     ]);
-    return makeCorridor(r, new Uint8Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length), sheet.width, tables);
+    return { rgba: new Uint8Array(sheet.px.buffer, sheet.px.byteOffset, sheet.px.length), width: sheet.width, tables };
   } catch {
     return null;
   }
+}
+
+/** The corridor fetched and made for `r`; null where it cannot be had. */
+export async function loadCorridor(r: U4Remastered): Promise<CorridorArt | null> {
+  const s = await fetchCorridor();
+  return s && makeCorridor(r, s.rgba, s.width, s.tables);
+}
+
+/**
+ * The corridor given to `r` as `source` yields it, the art not waiting on it (the line view below meanwhile:
+ * corridorView.ts corridorOf). Where it yields none, `r.retryCorridor` fetches it again by `fetch` - the game asks at
+ * the next dungeon entered (dungeon.ts) - one fetch at a time, none once had.
+ */
+export function attachCorridor(r: U4Remastered, source: Promise<CorridorSource | null>, fetch = fetchCorridor): Promise<void> {
+  let fetching = true;
+  r.corridor = null;
+  const take = (p: Promise<CorridorSource | null>): Promise<void> =>
+    p
+      .then((s) => {
+        if (s) r.corridor = makeCorridor(r, s.rgba, s.width, s.tables);
+      })
+      .catch(() => {})
+      .finally(() => {
+        fetching = false;
+      });
+  r.retryCorridor = () => {
+    if (r.corridor || fetching) return;
+    fetching = true;
+    void take(fetch());
+  };
+  return take(source);
 }

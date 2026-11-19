@@ -24,7 +24,10 @@ afterEach(() => useStore());
 
 const r = testCorridor();
 const c = r.corridor!;
-const names = new Map<Uint8Array, string>([...CORRIDOR_FILES.map((f): [Uint8Array, string] => [c.files[f], f]), [c.lacking, 'LACK']]);
+const names = new Map<Uint8Array, string>([
+  ...CORRIDOR_FILES.map((f): [Uint8Array, string] => [c.files[f], f]),
+  ...[...c.lacking].map(([t, res]): [Uint8Array, string] => [res, `LACK:${t.toString(16)}`]),
+]);
 
 type Look = 'remastered' | 'pc-ega' | 'retro' | 'no-corridor';
 
@@ -133,9 +136,9 @@ describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s 
         .images.find((s) => s.startsWith('MON'))!
         .split(' ')[0];
     expect([mon(11), mon(9), mon(7), mon(2)]).toEqual(['MON6', 'MON7', 'MON5', 'MON1']);
-    // An orc (mark 13) at depth 1, its frame 1: from the lacking pieces, centred, its foot on the floor's line.
+    // An orc (mark 13) at depth 1, its frame 1: from the lacking pieces, where Ultima V's creature stands.
     expect(view([[3, 2, 0x0d]], { frame: 1 }).images.filter((s) => s.startsWith('LACK'))).toEqual([
-      `LACK ${lackingIndex(0xc1, 1)} 80,120 0 creature`,
+      `LACK:c0 ${lackingIndex(0xc1, 1)} 72,86 0 creature`,
     ]);
     // At depth 2 and 3.
     expect(
@@ -143,24 +146,24 @@ describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s 
         [3, 2, 0],
         [3, 1, 0x0f],
       ]).images.filter((s) => s.startsWith('LACK')),
-    ).toEqual([`LACK ${lackingIndex(0xc8, 2)} 88,104 0 creature`]);
+    ).toEqual([`LACK:c8 ${lackingIndex(0xc8, 2)} 80,96 0 creature`]);
     expect(
       view([
         [3, 2, 0],
         [3, 1, 0],
         [3, 0, 0x06],
       ]).images.filter((s) => s.startsWith('LACK')),
-    ).toEqual([`LACK ${lackingIndex(0xa4, 3)} 88,96 0 creature`]);
+    ).toEqual([`LACK:a4 ${lackingIndex(0xa4, 3)} 88,98 0 creature`]);
   });
   it('draws the orb and the altar from the lacking pieces, the party’s own cell too', () => {
     const lack = (open: [number, number, number][]): string[] => view(open).images.filter((s) => s.startsWith('LACK'));
-    expect(lack([[3, 3, 0x70]])).toEqual([`LACK 0 80,128 0 creature`]);
+    expect(lack([[3, 3, 0x70]])).toEqual([`LACK:4e 0 80,128 0 creature`]);
     expect(
       lack([
         [3, 2, 0],
         [3, 1, 0xb0],
       ]),
-    ).toEqual([`LACK 6 88,104 0 creature`]);
+    ).toEqual([`LACK:4a 2 88,104 0 creature`]);
   });
   it('draws each cell’s contents far to near, the thing under a creature first', () => {
     const v = view([
