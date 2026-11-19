@@ -208,4 +208,62 @@ describe('the shrines (C_E72C)', () => {
     expect(said(gate.p)).toContain(as(t.lines.enter));
     expect([s.location, s.x, s.y]).toEqual([0, gx, gy]);
   });
+
+  it('keeps the rune’s picture till the key, the view’s idle redrawing nothing over it (review)', async () => {
+    const { g, p, view } = atShrine();
+    g.s.karma[0] = 99;
+    const events: string[] = [];
+    const plot = g.draw.plot.bind(g.draw);
+    g.draw.plot = (x, y) => {
+      events.push('rune');
+      plot(x, y);
+    };
+    // An idle as U4Play's: it would redraw SHRINE.CON over the view.
+    view.idle = () => void events.push('redraw');
+    const waitKey = p.waitKey.bind(p);
+    p.waitKey = async (idle?: () => void) => {
+      idle?.();
+      return waitKey();
+    };
+    steps(g, p, ['Honesty', '3', 'Ahm', 'Ahm', 'Ahm', Pad.A, Pad.A]);
+    await shrine(g, view, HONESTY);
+    expect(g.s.karma[0]).toBe(0);
+    expect(events.lastIndexOf('redraw')).toBeLessThan(events.indexOf('rune'));
+  });
+
+  it('spends nothing where the party has heard no mantra to chant (review)', async () => {
+    for (const rules of ['classic', 'modern'] as const) {
+      const { g, p, view, log } = atShrine();
+      g.options.rules = rules;
+      g.words = new (g.words.constructor as new () => typeof g.words)(); // the virtues alone
+      steps(g, p, ['Honesty', '1']);
+      await shrine(g, view, HONESTY);
+      expect(log()).toContain(as(t.lines.unable));
+      expect(log()).not.toContain(as(t.lines.begin));
+      expect([g.s.karma[SPIRITUALITY], g.s.lastMeditation]).toEqual([50, 0]);
+    }
+  });
+
+  it('backs out on Escape in Keyboard input: nothing said at the virtue, nothing spent at a mantra (review)', async () => {
+    const type = (b: ReturnType<typeof atShrine>, word: string): void =>
+      void b.p.keys.push(...[...word].map((c) => c.charCodeAt(0)), K.Enter);
+    const atVirtue = atShrine();
+    atVirtue.g.options.input = 'letters';
+    atVirtue.p.keys.push(K.Escape);
+    await shrine(atVirtue.g, atVirtue.view, HONESTY);
+    expect(atVirtue.log()).not.toContain(as(t.lines.howMany));
+    expect(atVirtue.log()).not.toContain(as(t.lines.unable));
+    for (const rules of ['classic', 'story'] as const) {
+      const b = atShrine();
+      b.g.options.input = 'letters';
+      b.g.options.rules = rules;
+      b.g.s.karma[SPIRITUALITY] = 0; // an Eighth, not to be lost unasked
+      type(b, 'honesty');
+      b.p.keys.push(0x31, K.Escape); // 1 cycle; Escape at the mantra
+      await shrine(b.g, b.view, HONESTY);
+      expect(b.log()).not.toContain(as(t.lines.wrongMantra));
+      expect(b.g.s.karma[SPIRITUALITY]).toBe(0);
+      expect(b.g.s.lastMeditation).toBe(rules === 'classic' ? 2 : 0);
+    }
+  });
 });

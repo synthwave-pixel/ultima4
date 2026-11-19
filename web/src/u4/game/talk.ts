@@ -178,6 +178,11 @@ export async function yesNo(g: U4Game): Promise<boolean | null> {
 
 /** A line typed, up to `max` letters (u4_gets): Enter ends it; Backspace rubs out; B or Escape is nothing. */
 export async function readLine(g: U4Game, prompt: string, max: number): Promise<string> {
+  return (await readWord(g, prompt, max)) ?? '';
+}
+
+/** A line typed, as readLine, but null where B or Escape backed out of it (an empty line is ''). */
+export async function readWord(g: U4Game, prompt: string, max: number): Promise<string | null> {
   toLog(g);
   g.print(prompt);
   let s = '';
@@ -185,8 +190,8 @@ export async function readLine(g: U4Game, prompt: string, max: number): Promise<
     const k = await g.p.waitKey(() => g.play.animating?.()?.());
     if (k === K.Enter) break;
     if (k === K.Escape || k === Pad.B) {
-      s = '';
-      break;
+      g.printChar('\n');
+      return null;
     }
     if (k === K.Backspace && s.length) {
       s = s.slice(0, -1);

@@ -25,7 +25,7 @@ import { choose, type Item } from '../../game/menu.ts';
 import { readShrineMap } from '../data/combatMaps.ts';
 import { readPicture } from '../data/pictures.ts';
 import type { U4Game } from './game.ts';
-import { log, matches, readLine, tell } from './talk.ts';
+import { log, matches, readWord, tell } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
 
 /** What a shrine needs of the play screen: the log, the panel, SHRINE.CON shown on the view (null: the map), the view. */
@@ -49,10 +49,10 @@ const NAMES = 151;
 /** A typed word that is none of the list. */
 const OTHER = -1;
 
-/** A key pressed (u_kbread), the view going on meanwhile. */
-const aKey = async (g: U4Game, view: ShrineView): Promise<void> => {
+/** A key pressed (u_kbread), the view going on meanwhile (`idle`: none while a picture is shown). */
+const aKey = async (g: U4Game, idle?: () => void): Promise<void> => {
   g.p.flushKeys();
-  await g.p.waitKey(() => view.idle?.());
+  await g.p.waitKey(() => idle?.());
 };
 
 /**
@@ -62,10 +62,10 @@ const aKey = async (g: U4Game, view: ShrineView): Promise<void> => {
 async function virtueAsked(g: U4Game): Promise<number | null> {
   const names = g.data.exe.names.slice(NAMES, NAMES + 8);
   if (g.options.input !== 'controller') {
-    const typed = await readLine(g, '', 15);
-    if (!typed) return OTHER;
-    const v = names.findIndex((n) => matches(n, typed));
-    return v;
+    // Escape backs out, as B; an empty line is no virtue (1985's: the cycles still asked, then "unable to focus").
+    const typed = await readWord(g, '', 15);
+    if (typed === null) return null;
+    return typed ? names.findIndex((n) => matches(n, typed)) : OTHER;
   }
   const known = names.map((name, v) => ({ name, v })).filter(({ name }) => g.words.forStub(name, true) !== null);
   const i = await choose(
@@ -87,6 +87,12 @@ async function cyclesAsked(g: U4Game, prompt: string): Promise<number | null> {
   return i;
 }
 
+/** The mantras the party has heard, whole (Mu is not "much"), each with its virtue. */
+const heardMantras = (g: U4Game): { word: string; v: number }[] =>
+  g.data.exe.shrine.mantras
+    .map((m, v) => ({ word: g.words.forStub(m, true), v }))
+    .filter((h): h is { word: string; v: number } => h.word !== null);
+
 /**
  * "Mantra:": the mantra's virtue, OTHER for a word that is none of them, or null for none (B). The list is the mantras
  * the party has heard, whole (Mu is not "much"), the bar on the last one chanted.
@@ -94,22 +100,23 @@ async function cyclesAsked(g: U4Game, prompt: string): Promise<number | null> {
 async function mantraAsked(g: U4Game, prompt: string, last: number): Promise<number | null> {
   const mantras = g.data.exe.shrine.mantras;
   if (g.options.input !== 'controller') {
-    const typed = await readLine(g, `${prompt} `, 15);
-    if (!typed) return OTHER;
-    return mantras.findIndex((m) => matches(m, typed));
+    // Escape backs out, as B (nothing lost); an empty line is a wrong mantra, as 1985's.
+    const typed = await readWord(g, `${prompt} `, 15);
+    if (typed === null) return null;
+    return typed ? mantras.findIndex((m) => matches(m, typed)) : OTHER;
   }
-  const heard = mantras.map((m, v) => ({ word: g.words.forStub(m, true), v })).filter(({ word }) => word !== null);
+  const heard = heardMantras(g);
   const i = await choose(
     g,
     prompt.replace(/:$/, ''),
-    heard.map(({ word }) => ({ label: word!.charAt(0).toUpperCase() + word!.slice(1).toLowerCase() })),
+    heard.map(({ word }) => ({ label: word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() })),
     Math.max(
       0,
       heard.findIndex(({ v }) => v === last),
     ),
   );
   if (i < 0) return null;
-  log(g, `${prompt} ${heard[i].word!.toLowerCase()}`);
+  log(g, `${prompt} ${heard[i].word.toLowerCase()}`);
   return heard[i].v;
 }
 
@@ -142,6 +149,9 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
   if (cycles === null) return;
   if (cycles === 0 || named !== v) return tell(g, l.unable);
   if (hundred(s) === s.lastMeditation) return tell(g, l.weary);
+  // No mantra heard, a controller has none to chant (an empty list): unable to focus, nothing spent (the port's: 1985's
+  // typist could chant any word, and lost 3 for it).
+  if (g.options.input === 'controller' && heardMantras(g).length === 0) return tell(g, l.unable);
   // The hundred moves spent now, before the mantras (both 1985 versions); Story and Modern give them back to a wrong
   // mantra, or one backed out of (decision 7).
   const was = s.lastMeditation;
@@ -171,8 +181,9 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
     await tell(g, l.pure);
     deed(g, 'meditation', say, cycles);
     view.panel();
-    await aKey(g, view);
+    await aKey(g, () => view.idle?.());
     await tell(g, t.visions[v][cycles - 1]);
+    await aKey(g, () => view.idle?.());
   } else {
     // Partial Avatarhood: the screen flashed (Gra_09, twice), the virtue 0 (an Eighth: no spirituality for it).
     await tell(g, `${l.partial}\n${g.data.exe.names[NAMES + v]}`);
@@ -181,11 +192,12 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
     g.draw.invert(8, 8, 0xb7, 0xb7);
     s.karma[v] = 0;
     view.panel();
-    await aKey(g, view);
+    await aKey(g, () => view.idle?.());
     await tell(g, l.vision);
     drawRune(g, v);
+    // The rune stays till the key: no idle (the play's would draw SHRINE.CON over it).
+    await aKey(g);
   }
-  await aKey(g, view);
 }
 
 /**
