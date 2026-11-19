@@ -46,17 +46,19 @@ export const testArt = (): U4Remastered => (made ??= makeArt());
 export function framed(draw: Draw, r: U4Remastered, tiles: Uint8Array = new Uint8Array(1024 * 128)): Framebuffer {
   const fb = new Framebuffer(tiles, [{ rows: new Uint8Array(128 * 8) }, { rows: new Uint8Array(128 * 8) }]);
   fb.art = r.art;
-  const [tile, moongate, dressAs] = [draw.tile, draw.moongate, draw.dressAs];
+  const tile = draw.tile.bind(draw);
+  const moongate = draw.moongate.bind(draw);
+  const dressAs = draw.dressAs?.bind(draw);
   draw.tile = (t, x, y, ground, place, tint, floor) => {
-    tile.call(draw, t, x, y, ground, place, tint, floor);
+    tile(t, x, y, ground, place, tint, floor);
     fb.tile(t, 8 + x * 16, 8 + y * 16, undefined, ground, place, tint, floor);
   };
   draw.moongate = (rows, floor, x, y) => {
-    moongate.call(draw, rows, floor, x, y);
+    moongate(rows, floor, x, y);
     fb.moongateRise(rows, floor === 'brick' ? 0x44 : 0x05, 8 + x * 16, 8 + y * 16);
   };
   draw.dressAs = (d) => {
-    dressAs?.call(draw, d);
+    dressAs?.(d);
     r.art.dressing = d;
   };
   return fb;

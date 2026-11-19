@@ -348,3 +348,22 @@ sampled.
       party of several in a fight - each to `scratchpad/8d-shot-*.png`; no console error.
 - [ ] **Step 4: The checks** (Global Constraints), this plan's Progress, `docs/fixing-1985.md` unchanged (no rule
       changed). Commit.
+
+## Progress (2026-11-19)
+
+Tasks 1-9 done; the ledger is `.superpowers/sdd/2026-11-19-u4-remastered-above/progress.md`. Upstream: ultima5 PR #36
+(`u4-remastered-seams`, `85aad40`, base `main`; open, not merged), merged into ultima4 main (`d8759ac`, cleanly).
+`docs/fixing-1985.md` unchanged: 8d changes no rule of the game (the screen only).
+
+- Checks: `npm test` 382 files, 3143 passed; `test:nodata` 67 files, 552; lint, build, prettier clean; the fuzzer 2000
+  fights, 0 with faults.
+- Browser (headless Playwright against the dev server, the dev title page `u4title.html?play&ux=standard`, the game
+  driven through `window.u4`): Britannia's land and shore, the sea with the party's ship and a pirate, a moongate,
+  Britain with the party's line behind its leader, Lord British's throne room, a fight of four against orcs - each in
+  Remastered, the frame blue in Britannia and copper in the towns; no console error.
+- Below ground in Remastered: the PC line view (plan 8e's corridor to come), its things and the dungeon map's cells
+  in Remastered's art.
+- Seen on the page, for 8f's eye: Lord British's throne (LCB_2's 0x7A-0x7D, 1985's counter pieces) draws as the
+  plates of 8c's map, a purple-edged box; the Avatar's figure (the paladin's, the druid's, the tinker's, the
+  ranger's: Ultima V's 0x14C) in the Avatar's default look is near Jaana's green (decision 2(a)'s cost, as the audit
+  says: "a druid walks as the Avatar does").

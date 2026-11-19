@@ -92,7 +92,7 @@ describe('Remastered’s places, drawn', () => {
     s.g.monsters.tile.fill(0);
     await drawOnce(s);
     const ship = squareOf(fb, 5, 5);
-    const water = bareOf(s.views.at(-1)!.cells[60]!);
+    const water = bareOf(s.views.at(-1)!.cells[60]);
     expect(corner(ship)).toBe(corner(water));
     expect(middle(ship)).not.toBe(middle(water));
   });
