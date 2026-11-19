@@ -70,12 +70,36 @@ const GATE = 0x40;
 const GATE_RISEN = 0x43;
 
 /**
+ * A ship's hull's ends (SHIP*.CON): plan 8f's new art draws the hull alone, its sea lifted off, so the sea round the
+ * ship is drawn under them - Remastered's own water, rolling as the rest - not the deck beside them.
+ */
+const HULL_ENDS: ReadonlySet<number> = new Set([0x31, 0x32, 0x33, 0x34]);
+/** The waters, deep to shallow. */
+const WATERS: readonly number[] = [0x00, 0x01, 0x02];
+const WATER = 0x01;
+
+/** The water most of the squares round a hull's end show (those beside counting twice those at its corners), else the water. */
+function seaNear(at: (dx: number, dy: number) => number | undefined): number {
+  const votes = new Map<number, number>();
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const v = dx || dy ? at(dx, dy) : undefined;
+      if (v !== undefined && WATERS.includes(v)) votes.set(v, (votes.get(v) ?? 0) + (dx && dy ? 1 : 2));
+    }
+  let [best, most] = [WATER, 0];
+  for (const [v, n] of votes) if (n > most) [best, most] = [v, n];
+  return best;
+}
+
+/**
  * Ultima V's groundAmong in Ultima IV's tiles: the ground under a thing `t` (`at(dx, dy)` the square that far from it,
- * undefined off the view) - the mountains under a dungeon's mouth, else the ground most of the squares round it show,
- * those beside it counting twice those at its corners, brush as its grass; `otherwise` where none does.
+ * undefined off the view) - the mountains under a dungeon's mouth, the sea under a hull's end (seaNear), else the ground
+ * most of the squares round it show, those beside it counting twice those at its corners, brush as its grass; `otherwise`
+ * where none does.
  */
 export function groundNear(t: number, at: (dx: number, dy: number) => number | undefined, otherwise: number): number {
   if (t === MOUTH) return MOUNTAINS;
+  if (HULL_ENDS.has(t)) return seaNear(at);
   const votes = new Map<number, number>();
   for (let dy = -1; dy <= 1; dy++)
     for (let dx = -1; dx <= 1; dx++) {

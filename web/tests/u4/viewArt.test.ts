@@ -268,6 +268,19 @@ describe('the ground under a thing', () => {
     expect(groundNear(0x09, round(0x04, 0x04), 0x04)).toBe(0x08); // a dungeon's mouth: the mountains
     expect(groundNear(0x3c, () => undefined, 0x04)).toBe(0x04);
   });
+
+  it("gives a hull's end the sea round it (plan 8f review): the water most of its squares show, the deck never", () => {
+    const round = (beside: number, corner: number) => (dx: number, dy: number) => (dx && dy ? corner : beside);
+    for (const t of [0x31, 0x32, 0x33, 0x34]) {
+      expect(groundNear(t, round(0x3f, 0x02), 0x04), t.toString(16)).toBe(0x02);
+      expect(groundNear(t, round(0x01, 0x3f), 0x04), t.toString(16)).toBe(0x01);
+      expect(
+        groundNear(t, () => 0x3f, 0x04),
+        t.toString(16),
+      ).toBe(0x01); // no water round: the sea all the same
+    }
+    expect(groundNear(0x48, round(0x3f, 0x02), 0x04)).toBe(0x3f); // the hull's side is whole: as any thing
+  });
 });
 
 describe('the party on foot (Ultima V’s partyOnFoot)', () => {

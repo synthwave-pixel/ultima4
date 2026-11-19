@@ -337,13 +337,20 @@ A tool **[new, shared folder]** `web/tools/art/u4bake.ts` (`npm run u4bake`), re
 | `u4-u5-dungeon.png` | DNG1-3.16, ITEMS.16, MON0-7.16 laid out as `skins.ts PIECES` (152 pieces), EGA colours, alpha where each piece's mask is clear. At load each file is rebuilt as a picture resource (`asResource`, `u4/ui/titlePicture.ts:86`, given masks), so `fx.image(res, i, ..., 'DNG2.16')` and `Screen.styled`/`restyle`/`wallOf` work as for Ultima V. | 40-90 KB (the pieces deflate to 36 KB, measured) |
 | `u4-u5-dungeon.json` | The corridor's DATA.OVL tables (0x2E26-0x2F2C: positions, the face ahead by kind, ceiling and floor things, creature halves' frames, the field and fountain tables), as numbers | under 2 KB |
 
-And **[new, shared folder]** `web/tools/art/u4art.ts` for what is drawn (decision 1): the new tiles in the
-`beasts.ts`/`fittings.ts` manner, the u3 figures toned, into `u4-remastered-new.png` (36 tiles and their frames:
-25-40 KB) and, for the corridor, the orb, the altar and 7 creatures' halves in a `PIECES`-like sheet (20-40 KB).
+And, as built in plan 8f, **[new, shared folder]** `web/tools/art/u4art.ts` (`npm run u4art`, no game file read)
+for what is drawn - every row the map calls `new`, drawn by code in `tools/art/u4newTiles.ts` (sixteen by sixteen EGA
+tiles in the manner of Ultima V's own, derived by Remastered as a stand-in is) and the corridor's nine in
+`tools/art/u4newCorridor.ts`; no u3 figure used:
 
-Ultima IV's own SHAPES.EGA is never read by either tool: the new art is drawn in code with the player's tiles "only as
-a guide" (as `build.ts` says of Ultima V's), the letters come from the port's font, and a stand-in is lifted at run time
-from the player's file.
+| Output | What | Size |
+|---|---|---|
+| `u4-new-tiles.png` | The 60 new tiles (the 53 former stand-ins, Lord British's castle 0x0D-0x0F, the board 0x7A-0x7D) at their Ultima IV numbers, 16 to a row (256 x 256), indexed EGA, the rest clear. Read at load (`u4/ui/newArt.ts newTilesFrom`) into the art's own cells; where it cannot be had, each row its stand-in. | 3.3 KB |
+| `u4-new-dungeon.png` | The corridor's new pieces (`newArt.ts NEW_PIECES`): the troll, mimic, insects, phantom, orc, skeleton and rogue as six MON halves each at Ultima V's sizes (made whole per frame at load, `creatureFrames`), the orb and the altar at C_AC23's four boxes - the source of the corridor's lacking files (`corridorArt.ts lackingPieces`); where it cannot be had, 8e's Remastered tiles scaled. | 5.4 KB |
+
+Ultima IV's own SHAPES.EGA is never read by either tool: the new art is drawn from code alone (a test with the player's
+files checks no new tile is 1985's, by pixels and by silhouette), the letters come from the port's font, and a
+stand-in is lifted at run time from the player's file. The new art is compared with what it replaces on
+`u4newart.html`.
 
 ### How Ultima V's sheets are made and shipped (for comparison)
 
@@ -359,7 +366,7 @@ from the player's file.
 
 ### Shipped, and the tests
 
-Added to the build: about 100-150 KB with new art, 60-110 KB without. The Ultima IV build already carries
+Added to the build (estimated before the bake): about 100-150 KB with new art, 60-110 KB without; as built, the bake's three files 48 KB and the new art's two 9 KB. The Ultima IV build already carries
 `standard-tiles.png`, the fonts and caps (shared `public/graphics`). Tests: a data test that re-runs the bake against
 `gamedata/ultima5` and compares (as `known4`'s); a no-data test that makes Remastered with no Ultima V file present
 (only `gamedata/ultima4` and `public/graphics`); every one of the 256 tiles mapped, each frame count right.

@@ -12,7 +12,7 @@
  * drawn at each depth's size, so one drawing serves every depth. `.` paints black (a mouth, an eye's socket); two
  * colours a checker, as Ultima V's pictures dither. Drawn from code alone, never from Ultima IV's tiles.
  *
- * To change one: edit its shapes here, run `node --import ./tools/node-ts.mjs tools/art/u4art.ts` (from web/), and look
+ * To change one: edit its shapes here, run `npm run u4art` (from web/), and look
  * at it on the preview page (/u4newart.html), at each depth beside 8e's scaled stand-in.
  */
 

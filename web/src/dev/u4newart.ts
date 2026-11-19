@@ -23,8 +23,16 @@ import { CELL } from '../ui/standardArt.ts';
 import { restyle } from '../ui/standardPictures.ts';
 import { ART_MAP, standIns, type ArtRow } from '../u4/ui/artMap.ts';
 import { lackingFile, lackingIndex, lackingPieces, loadNewCorridor } from '../u4/ui/corridorArt.ts';
-import { NEW_CREATURES, NEW_CREATURE_OF_MARK, NEW_THINGS, type NewCreature, type NewThing } from '../u4/ui/newArt.ts';
-import { loadRemastered, type U4Remastered } from '../u4/ui/remastered.ts';
+import {
+  NEW_CREATURES,
+  NEW_CREATURE_OF_MARK,
+  NEW_DUNGEON_FILE,
+  NEW_THINGS,
+  NEW_TILES_FILE,
+  type NewCreature,
+  type NewThing,
+} from '../u4/ui/newArt.ts';
+import { loadNewTiles, loadRemastered, type U4Remastered } from '../u4/ui/remastered.ts';
 
 const params = new URLSearchParams(location.search);
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -135,16 +143,26 @@ async function start(): Promise<void> {
   const files = await u4Files();
   const shapes = files.get('SHAPES.EGA');
   const lettering = { font: await loadStandardFont(), runes: null, caps: null };
-  const [art, before, fresh] = await Promise.all([
+  const [art, before, fresh, sheet] = await Promise.all([
     loadRemastered(shapes, lettering),
     loadRemastered(shapes, lettering, standIns()),
     loadNewCorridor(),
+    loadNewTiles(),
   ]);
   if (!art || !before) throw new Error('the Remastered art could not be made: are the sheets in public/graphics?');
-  if (!fresh) throw new Error("the corridor's new pieces could not be had: run tools/art/u4art.ts");
+  // A sheet that could not be had is said plainly: the art goes on with the stand-ins (the app's own fallback).
+  const missing = [
+    ...(sheet ? [] : [`${NEW_TILES_FILE}: every new tile below is its stand-in`]),
+    ...(fresh ? [] : [`${NEW_DUNGEON_FILE}: the corridor's new pieces are not shown`]),
+  ];
+  if (missing.length) {
+    const banner = $('banner');
+    banner.hidden = false;
+    banner.textContent = `Could not load ${missing.join('; ')}. Run \`npm run u4art\` and reload.`;
+  }
   // The corridor's lacking files as the new art makes them, and 8e's interim as it was before the new art: Remastered's
   // tiles (the stand-ins') scaled into the boxes.
-  const made = lackingPieces(art, fresh);
+  const made = fresh ? lackingPieces(art, fresh) : null;
   const interim = lackingPieces(before);
 
   const isNew = (row: ArtRow): boolean => row.source.kind === 'new';
@@ -155,7 +173,7 @@ async function start(): Promise<void> {
     'Each new tile: Ultima IV in PC EGA (the player’s own file), the stand-in it replaces (the player’s own, lifted and ' +
     'toned), and the new art - drawn by code, tools/art/u4newTiles.ts. Below, the corridor’s new pieces at each depth ' +
     '(tools/art/u4newCorridor.ts) beside 8e’s interim (Remastered’s tile scaled). Redraw: edit the drawing, run ' +
-    '`node --import ./tools/node-ts.mjs tools/art/u4art.ts`, reload.';
+    '`npm run u4art`, reload.';
 
   const select = (id: string, options: [string, string][], chosen: string | null): HTMLSelectElement => {
     const s = $<HTMLSelectElement>(id);
@@ -196,6 +214,7 @@ async function start(): Promise<void> {
     drawers = [];
     const scale = Number(size.value);
     const chosen = GROUNDS.find(([v]) => v === ground.value)!;
+    signCard(scale);
     const heading = document.createElement('h2');
     heading.textContent = only.checked ? `The new tiles (${tiles})` : `Every tile of the map, the new ones (${tiles}) marked`;
     main.append(heading);
@@ -239,7 +258,47 @@ async function start(): Promise<void> {
     corridor(scale);
   };
 
+  /** A sign as a town has it: BRITISH on the board, its ends closed (0x7C, the letters, 0x7B), before and now. */
+  const signCard = (scale: number): void => {
+    const heading = document.createElement('h2');
+    heading.textContent = 'A sign: BRITISH on the board (0x7C, the letters 0x60-0x79, 0x7B), as a town shows it';
+    const card = document.createElement('div');
+    card.className = 'card new sign';
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = 'NEW';
+    const sign = [0x7c, ...[...'BRITISH'].map((c) => 0x60 + c.charCodeAt(0) - 65), 0x7b];
+    const shown = 24 * scale;
+    const strip = (r: U4Remastered, caption: string, isFresh: boolean): HTMLElement => {
+      const c = canvas(CELL * sign.length, CELL, shown / CELL);
+      const px = new Uint32Array(CELL * sign.length * CELL);
+      sign.forEach((t, k) => {
+        const sq = square(r, t, undefined);
+        for (let y = 0; y < CELL; y++) px.set(sq.subarray(y * CELL, y * CELL + CELL), y * CELL * sign.length + k * CELL);
+      });
+      put(c, px);
+      return figure(c, caption, isFresh);
+    };
+    const pc = canvas(16 * sign.length, 16, shown / 16);
+    const px = new Uint32Array(16 * sign.length * 16);
+    sign.forEach((t, k) => {
+      const sq = ega(shapes, t);
+      for (let y = 0; y < 16; y++) px.set(sq.subarray(y * 16, y * 16 + 16), y * 16 * sign.length + k * 16);
+    });
+    put(pc, px);
+    const rows = document.createElement('div');
+    rows.className = 'stack';
+    rows.append(
+      figure(pc, 'Ultima IV (PC EGA)'),
+      strip(before, 'stand-in (before)', false),
+      strip(art, 'new art: gilt on the board', true),
+    );
+    card.append(badge, rows);
+    main.append(heading, card);
+  };
+
   const corridor = (scale: number): void => {
+    if (!made) return;
     const heading = document.createElement('h2');
     heading.textContent = `The corridor's new pieces (${pieces}): each depth whole, restyled, beside 8e's interim (Remastered's tile scaled)`;
     main.append(heading);

@@ -12,7 +12,7 @@
  * off where it reaches the edge, kept where it is enclosed (an eye, a hood's dark). A figure's further frames are made
  * by code from its two drawn poses (`blink`, `flare`, `bob`), as the map's rows say.
  *
- * To change one: edit its grid or shape here, run `node --import ./tools/node-ts.mjs tools/art/u4art.ts` (from web/),
+ * To change one: edit its grid or shape here, run `npm run u4art` (from web/),
  * and look at it on the preview page (`npm run dev`, then /u4newart.html).
  */
 
@@ -68,6 +68,8 @@ export function patch(t: Tile, y: number, over: readonly string[]): Tile {
   });
   return out;
 }
+
+import { ART_MAP, type ArtRow } from '../../src/u4/ui/artMap.ts';
 
 /** A blank tile, all black. */
 const blank = (): Tile => new Uint8Array(256);
@@ -152,42 +154,43 @@ const TWISTER = [
   ]),
 ];
 
+/** The bull head on, charging: its horns wide, its head low, its shoulders' hump behind; the second a forefoot pawing. */
 const BULL = [
   grid([
     '................',
-    '................',
-    '.ww.............',
-    '..ww..nn........',
-    '...wnnnnn.......',
-    '..wnnynnnnnnnnn.',
-    '...nnnnnnnnnnnnn',
-    '...n.nnnnnnnnnnn',
-    '..RR..nnnnnnnn.n',
-    '......nnnnnnnn.n',
-    '.......nn..nn..n',
-    '.......nn..nn...',
-    '.......n....n...',
-    '.......n....n...',
-    '......pp...pp...',
-    '................',
+    'w..............w',
+    'ww............ww',
+    '.ww..nnnnnn..ww.',
+    '..wwnnnnnnnnww..',
+    '.nnnnnnnnnnnnnn.',
+    'nnnnnRnnnnRnnnnn',
+    'nnnn.nnnnnn.nnnn',
+    'nnnnnnppppnnnnnn',
+    '.nnn.pp..pp.nnn.',
+    '.nnn..pppp..nnn.',
+    '..nn...yy...nn..',
+    '..nn........nn..',
+    '..nn........nn..',
+    '..nn........nn..',
+    '..pp........pp..',
   ]),
   grid([
     '................',
-    '................',
-    '................',
-    '.ww...nn........',
-    '..wwnnnnn.......',
-    '.wwnnynnnnnnnnn.',
-    '...nnnnnnnnnnnnn',
-    '...n.nnnnnnnnnnn',
-    '..RR..nnnnnnnn.n',
-    '......nnnnnnnn.n',
-    '......nn...nn..n',
-    '.....nn....nn...',
-    '.....n.....n....',
-    '....n......n....',
-    '...pp.....pp....',
-    '................',
+    'w..............w',
+    'ww............ww',
+    '.ww..nnnnnn..ww.',
+    '..wwnnnnnnnnww..',
+    '.nnnnnnnnnnnnnn.',
+    'nnnnnRnnnnRnnnnn',
+    'nnnn.nnnnnn.nnnn',
+    'nnnnnnppppnnnnnn',
+    '.nnn.pp..pp.nnn.',
+    '.nnn..pppp..nnn.',
+    '..nn..lyyl..nn..',
+    '..nn........nn..',
+    '...nn.......nn..',
+    '....pp......nn..',
+    '............pp..',
   ]),
 ];
 
@@ -631,29 +634,14 @@ function hullAt(x: number, y: number): number {
 }
 
 /**
- * The sea drawn in beside the hull: blue and black in a checker - as dark as Remastered's deep water, once toned - its
- * light blue crests in dashes as Ultima V's water has them; blue, never black, at the tile's edge (black there would be
- * lifted off, the deck showing through).
- */
-function seaAt(x: number, y: number): number {
-  const run = (x + y * 5 + (y & 1) * 7) % 12;
-  if (run < 3 && y % 2 === 0) return 9;
-  const edge = x === 0 || y === 0 || x === 15 || y === 15;
-  return (x + y) & 1 || edge ? 1 : 0;
-}
-
-/**
- * A hull piece: the hull's planks where `inside(x, y)`, a white rail along its edge, the sea beyond drawn in (the
- * piece is opaque: lifted, the ground under it would be the deck's, not the sea).
+ * A hull piece: the hull's planks where `inside(x, y)`, a white rail along its edge, and beyond it black - lifted off,
+ * so the sea round the ship rolls on under the end (u4/game/viewArt.ts groundNear gives a hull's end the water).
  */
 function hull(inside: (x: number, y: number) => boolean): Tile {
   const out = blank();
   for (let y = 0; y < 16; y++)
     for (let x = 0; x < 16; x++) {
-      if (!inside(x, y)) {
-        out[y * 16 + x] = seaAt(x, y);
-        continue;
-      }
+      if (!inside(x, y)) continue;
       const edge = [
         [1, 0],
         [-1, 0],
@@ -779,8 +767,20 @@ function four(a: Tile, b: Tile, third: (t: Tile) => Tile, fourth: (t: Tile) => T
   return [a, b, third(a), fourth(b)];
 }
 
-/** Every new tile, by Ultima IV's number: 256 EGA indices, row by row, black what it is lifted off. */
-export function drawNewTiles(): Map<number, Tile> {
+/**
+ * The new tiles the map (`map`, artMap.ts) calls for: each `new` row's drawing, by Ultima IV's number - 256 EGA indices,
+ * row by row, black what it is lifted off. The drawings are a library (DRAWINGS): a row moved to another source is
+ * left out of the sheet, a row moved back drawn again, by one edit of the map and one run of the tool.
+ */
+export function drawNewTiles(map: readonly ArtRow[] = ART_MAP): Map<number, Tile> {
+  const all = DRAWINGS();
+  const out = new Map<number, Tile>();
+  for (const r of map) if (r.source.kind === 'new' && all.has(r.u4)) out.set(r.u4, all.get(r.u4)!);
+  return out;
+}
+
+/** Every drawing, by Ultima IV's number, whether or not the map calls for it now. */
+export function DRAWINGS(): Map<number, Tile> {
   const out = new Map<number, Tile>();
   const put = (from: number, tiles: readonly Tile[]): void => tiles.forEach((t, i) => out.set(from + i, t));
   put(0x0d, castle());

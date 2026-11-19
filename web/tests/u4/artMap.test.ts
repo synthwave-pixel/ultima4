@@ -73,7 +73,7 @@ describe('the Ultima IV-to-art map', () => {
     ]);
   });
 
-  it("stands the player's own tile in only where Ultima V has no art, or where a ruling says so (decision 1(a))", () => {
+  it("stands the player's own tile in, or new art, only where Ultima V has no art or a ruling says so (decision 1, plan 8f)", () => {
     const range = (a: number, b: number): number[] => Array.from({ length: b - a + 1 }, (_, i) => a + i);
     // docs/u4-remastered-audit.md section 2: the tiles it found no Ultima V art for (new art, or the u3 atlases'):
     // the balloon; the druid, tinker, paladin and ranger; the hull's ends, the wheel, the ankh; the altar; the bull;
@@ -104,36 +104,6 @@ describe('the Ultima IV-to-art map', () => {
     for (const r of ART_MAP)
       if (r.source.kind === 'own' || r.source.kind === 'new')
         expect([...noArt, ...ruled], `0x${r.u4.toString(16)} ${r.name}`).toContain(r.u4);
-  });
-
-  it('has new art wherever it had a stand-in, and for the castle and the boards (the owner, 2026-11-19)', () => {
-    const range = (a: number, b: number): number[] => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-    const stood = [
-      0x18,
-      0x19,
-      0x1a,
-      ...range(0x31, 0x34),
-      0x36,
-      0x3d,
-      0x48,
-      0x4a,
-      0x5c,
-      0x5d,
-      0x84,
-      0x85,
-      0x8e,
-      0x8f,
-      ...range(0xbc, 0xbf),
-      ...range(0xc8, 0xcb),
-      ...range(0xd8, 0xdf),
-      ...range(0xe4, 0xef),
-      ...range(0xf4, 0xf7),
-      ...range(0xfc, 0xff),
-    ];
-    expect(stood).toHaveLength(53);
-    const fresh = ART_MAP.filter((r) => r.source.kind === 'new').map((r) => r.u4);
-    expect(fresh).toEqual([0x0d, 0x0e, 0x0f, ...stood, ...range(0x7a, 0x7d)].sort((a, b) => a - b));
-    expect(ART_MAP.filter((r) => r.source.kind === 'own')).toEqual([]);
   });
 
   it("gives back the stand-ins the new art replaced: each `new` row the player's own, the rest as they are", () => {

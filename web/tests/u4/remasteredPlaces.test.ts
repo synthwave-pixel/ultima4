@@ -9,7 +9,7 @@ import { readTown } from '../../src/u4/data/maps.ts';
 import { AVATAR_FRAMES, drawSquares } from '../../src/u4/game/viewArt.ts';
 import type { Framebuffer } from '../../src/ui/framebuffer.ts';
 import { field } from './fightHelpers.ts';
-import { framed, squareOf, testArt } from './remasteredHelpers.ts';
+import { framed, makeArt, squareOf, testArt } from './remasteredHelpers.ts';
 import { drawOnce, seen, type Seen } from './viewHelpers.ts';
 
 /**
@@ -139,6 +139,35 @@ describe('Remastered’s places, drawn', () => {
     expect(at).toBeGreaterThanOrEqual(0);
     expect([art(0x5e), art(0x5f)]).toContain(s.at(at % 11, Math.floor(at / 11)).tile);
     expect(figuresOverGround(s, fb)).toBeGreaterThan(0);
+  });
+
+  it('a ship fight: the bow’s end over the sea, the sea rolling on under it (plan 8f review)', async () => {
+    const own = makeArt();
+    /** The fight drawn in `own`: water all round, a bow's end (0x32) at (5,5) against the hull's side and the deck. */
+    const draw = async (): Promise<{ bow: Uint32Array; sea: Uint32Array }> => {
+      const f = field([[9, 1]], 1);
+      const s = seen();
+      s.g.remastered = own;
+      const fb = framed(s.p.draw, own);
+      s.g.s = f.g.s;
+      s.g.battle = f.b;
+      f.b.field.fill(0x02);
+      for (const [x, y, t] of [[5, 5, 0x32], [6, 5, 0x48], [5, 6, 0x48], [6, 6, 0x3f]]) f.b.field[y * 11 + x] = t; // prettier-ignore
+      await drawOnce(s);
+      return { bow: squareOf(fb, 5, 5), sea: squareOf(fb, 2, 2) };
+    };
+    const end = own.art.figure(own.tileOf[0x32]);
+    const seaPart = [...end.keys()].filter((i) => end[i] >>> 24 < 128);
+    expect(seaPart.length).toBeGreaterThan(CELL * 10);
+    const before = await draw();
+    for (const i of seaPart) expect(before.bow[i], `pixel ${i}`).toBe(before.sea[i]);
+    // The water rolls (as Ultima V's animator moves its rows): the sea under the bow with it.
+    const w = own.tileOf[0x02] * 128;
+    own.tiles.copyWithin(w, w + 8, w + 128);
+    own.art.tick();
+    const after = await draw();
+    expect(seaPart.some((i) => after.bow[i] !== before.bow[i])).toBe(true);
+    for (const i of seaPart) expect(after.bow[i], `pixel ${i}`).toBe(after.sea[i]);
   });
 
   it('a fight on the grass: each foe over it', async () => {

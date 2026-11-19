@@ -5,7 +5,7 @@
  * Ultima V has no art for, drawn by code and written as sheets the app reads (u4/ui/newArt.ts). No game file is read:
  * the drawings are this folder's code alone.
  *
- *   node --import ./tools/node-ts.mjs tools/art/u4art.ts      (from web/)
+ *   npm run u4art      (from web/; node --import ./tools/node-ts.mjs tools/art/u4art.ts)
  *
  * Inputs: the drawings - tools/art/u4newTiles.ts (the tiles) and tools/art/u4newCorridor.ts (the corridor's pieces).
  * Steps and outputs, in public/graphics/:
@@ -17,7 +17,7 @@
  * To change one piece of new art:
  *   1. Edit its grid or shape in u4newTiles.ts (a tile) or u4newCorridor.ts (a corridor piece). A tile Ultima V has art
  *      for is not drawn here: move its row in artMap.ts instead (and `npm run u4bake`, tools/art/u4bake.ts).
- *   2. Run this tool. To draw a tile that is not yet new, change its row in artMap.ts to `new` first and draw it.
+ *   2. Run this tool (`npm run u4art`). To draw a tile that is not yet new, change its row in artMap.ts to `new` first and draw it.
  *   3. Look at it on the preview page (`npm run dev`, then /u4newart.html): Ultima IV's own tile, the stand-in it
  *      replaces and the new art side by side; the corridor's pieces at each depth beside 8e's scaled stand-ins.
  * Then the tests check it: tests/u4/newArt.test.ts that the committed sheets are the drawings (it fails naming a
@@ -69,5 +69,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`${NEW_TILES_FILE}: ${tiles.size} new tiles, ${png.length} bytes`);
   const dungeon = newDungeonPng(drawNewCorridor());
   writeFileSync(GRAPHICS + NEW_DUNGEON_FILE, dungeon);
-  console.log(`${NEW_DUNGEON_FILE}: ${NEW_PIECES.length} new corridor pieces, ${dungeon.length} bytes`);
+  const kinds = new Set(NEW_PIECES.map((p) => p.kind)).size;
+  console.log(
+    `${NEW_DUNGEON_FILE}: ${kinds} new corridor pieces (7 creatures in six halves each, the orb and the altar at four depths: ${NEW_PIECES.length} pictures), ${dungeon.length} bytes`,
+  );
 }

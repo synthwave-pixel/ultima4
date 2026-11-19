@@ -16,7 +16,7 @@
  *   own               the player's own Ultima IV tile, lifted and toned as an Ultima V original is (decision 1(a)):
  *                     nothing shipped, read from their SHAPES.EGA as the game runs
  *   new               new art (the owner, 2026-11-19: "new art for anything missing"), a sixteen by sixteen EGA tile
- *                     drawn in code (tools/art/u4newTiles.ts, written by tools/art/u4art.ts to u4-new-tiles.png) and
+ *                     drawn in code (tools/art/u4newTiles.ts, written to u4-new-tiles.png by `npm run u4art`) and
  *                     drawn by Remastered as a stand-in is; where the sheet has none, as own (standIns below)
  *   plate <glyph>     a sign's letter on its plate, drawn from the port's own lettering (standard-font.png); `-` the
  *                     plain plate, `[` `]` `[]` its left, right or both ends closed
@@ -84,7 +84,7 @@ const MAP = `
 
 # Towns, ships and things
 30  pillar  u5 46  Ultima V's pillar
-31  hull end 1  new  Ultima V has no hull's end: the planks curving round the deck's corner, the sea drawn in (SHIP*.CON)
+31  hull end 1  new  Ultima V has no hull's end: the planks round the deck's corner, the sea beyond lifted off so the sea rolls under it (viewArt.ts groundNear; SHIP*.CON)
 32  hull end 2  new  as 31, the next corner
 33  hull end 3  new  as 31
 34  hull end 4  new  as 31
@@ -109,7 +109,7 @@ const MAP = `
 45  energy field  u5 1eb  Ultima V's energy field
 46  fire field  u5 1ea  Ultima V's fire field
 47  sleep field  u5 1e9  Ultima V's sleep field
-48  hull side  new  Ultima V's rail runs north and south only: the hull's planks, the sea drawn in (SHIP*.CON)
+48  hull side  new  Ultima V's rail runs north and south only: the hull's planks whole, as it runs either way round the deck (SHIP*.CON)
 49  secret door  u5 4e  Ultima V's hidden door
 4A  altar  new  Ultima V has no altar: a stone table under a cloth
 4B  campfire  u5 b3  Ultima V's meat on a spit
@@ -131,8 +131,8 @@ const MAP = `
 59  beggar 2  u5 16f  frame 4
 5A  child 1  u5 168  Ultima V's child, frame 1
 5B  child 2  u5 169  frame 2
-5C  bull 1  new  Ultima V has no bull: horned, head down
-5D  bull 2  new  as 5C, a hoof raised
+5C  bull 1  new  Ultima V has no bull: head on, charging, its horns wide (not 1985's side-on bull)
+5D  bull 2  new  as 5C, a forefoot pawing
 5E  Lord British 1  u5 17c  Ultima V's Lord British, frame 1
 5F  Lord British 2  u5 17d  frame 2
 

@@ -59,6 +59,23 @@
       a {
         color: #8cf;
       }
+      .banner {
+        margin: 12px 16px 0;
+        padding: 8px 12px;
+        border-radius: 4px;
+        background: #6b1d1d;
+        color: #fff;
+        font-weight: 600;
+      }
+      .card.sign {
+        margin: 0 16px;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: flex-start;
+      }
       .count {
         color: #7fdc7f;
         font-weight: 600;
@@ -154,6 +171,7 @@
       <a href="u4tiles.html">The whole art map</a>
       <p class="legend" id="legend"></p>
     </header>
+    <p class="banner" id="banner" hidden></p>
     <main id="main"></main>
     <script type="module" src="/src/dev/u4newart.ts"></script>
   </body>

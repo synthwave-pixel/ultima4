@@ -31,6 +31,7 @@
     "known4": "node --import ./tools/node-ts.mjs tools/install/known4.ts",
     "u4fonts": "node --import ./tools/node-ts.mjs tools/art/u4fonts.ts",
     "u4bake": "node --import ./tools/node-ts.mjs tools/art/u4bake.ts",
+    "u4art": "node --import ./tools/node-ts.mjs tools/art/u4art.ts",
     "music": "node --import ./tools/node-ts.mjs tools/music/render.ts",
     "sfx": "node --import ./tools/node-ts.mjs tools/sfx/render.ts"
   },

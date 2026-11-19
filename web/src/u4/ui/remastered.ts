@@ -182,8 +182,8 @@ const BOARD = 0x7a;
  * originals from the baked tiles (`baked`, bakedTiles) by useOriginals, as Ultima V's are from its TILES.16; a `new`
  * row's new tile (`fresh`, newArt.ts: plan 8f) where its sheet has one, else - and for an `own` row - the player's own
  * tile (`shapes`, SHAPES.EGA), put in their cells of the same buffer and drawn by the same original(), lifted off
- * black; the signs' letters lettered as `lettering` is on the plain board's square (or, where the board is itself a
- * `plate` row, on a plate).
+ * black; the signs' letters lettered as `lettering` is on the new board's square where the new sheet draws it, else on
+ * 8c's opaque plate (plate()) - never on 1985's plain plate lifted off its black.
  */
 export function remasteredArt(
   sheet: Uint32Array,
@@ -225,7 +225,7 @@ export function remasteredArt(
   });
   for (const c of furnitureCells(first, map)) art.furniture.add(c);
   const tileOf = Uint16Array.from(map, (r) => (r.source.kind === 'u5' || r.source.kind === 'sheet' ? r.source.tile : own.get(r.u4)!));
-  const board = map[BOARD] && map[BOARD].source.kind !== 'plate' ? art.figure(tileOf[BOARD]) : null;
+  const board = map[BOARD]?.source.kind === 'new' && fresh?.drawn.has(BOARD) ? art.figure(tileOf[BOARD]) : null;
   for (const r of map)
     if (r.source.kind === 'plate') art.put(own.get(r.u4)!, board ? lettered(board, r.source.glyph, art.font) : plate(r.source, art.font));
   return { art, tiles, tileOf, rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined) };

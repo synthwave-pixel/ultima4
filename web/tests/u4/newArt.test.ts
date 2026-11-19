@@ -17,7 +17,7 @@ import { picture } from '../../src/data/images.ts';
 import { pieceAt } from '../../src/ui/skins.ts';
 import { restyle } from '../../src/ui/standardPictures.ts';
 import { PIECE_CLEAR, drawNewCorridor } from '../../tools/art/u4newCorridor.ts';
-import { drawNewTiles, mirror } from '../../tools/art/u4newTiles.ts';
+import { DRAWINGS, bob, drawNewTiles, mirror } from '../../tools/art/u4newTiles.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
 
@@ -35,11 +35,20 @@ const at = (t: number, x: number, y: number): number => tile(t)[y * 16 + x];
 const edge = (t: number): number[] => Array.from({ length: 16 }, (_, i) => [at(t, i, 0), at(t, i, 15), at(t, 0, i), at(t, 15, i)]).flat();
 const differ = (a: number, b: number): boolean => tile(a).some((v, i) => v !== tile(b)[i]);
 /** Furniture and opaque pieces: the castle, the rails, the hull, the boards - every other new tile a figure or a thing lifted whole. */
-const HULL = [0x31, 0x32, 0x33, 0x34, 0x48];
+const HULL_SIDE = 0x48;
 
 describe('the new tiles drawn', () => {
   it('draws every `new` row of the map, and nothing the map does not call new', () => {
     expect([...tiles.keys()].sort((a, b) => a - b)).toEqual(fresh);
+  });
+
+  it('follows the map: a row moved off `new` is left out of the sheet, its drawing kept for a move back (review)', () => {
+    const t = fresh[fresh.length - 1];
+    const moved = ART_MAP.map((r) => (r.u4 === t ? { ...r, source: { kind: 'own' as const } } : r));
+    const less = drawNewTiles(moved);
+    expect(less.has(t)).toBe(false);
+    expect(less.size).toBe(tiles.size - 1);
+    expect(DRAWINGS().get(t)).toEqual(tile(t));
   });
 
   it("draws each in the EGA's sixteen colours, sixteen by sixteen", () => {
@@ -58,12 +67,24 @@ describe('the new tiles drawn', () => {
         tile(t).some((v) => v !== 0),
         hex(t),
       ).toBe(true);
-      if (!HULL.includes(t) && !(t >= 0x7a && t <= 0x7d)) expect(edge(t), hex(t)).toContain(0);
+      if (t !== HULL_SIDE && !(t >= 0x7a && t <= 0x7d)) expect(edge(t), hex(t)).toContain(0);
     }
   });
 
-  it('draws the hull whole, its sea drawn in: no black at its edge for the ground to show through', () => {
-    for (const t of HULL) expect(edge(t), hex(t)).not.toContain(0);
+  it("draws the hull's side whole, and its ends the hull alone: their sea black, lifted off for the sea beneath (review)", () => {
+    if (fresh.includes(HULL_SIDE)) expect(edge(HULL_SIDE)).not.toContain(0);
+    // Each end's sea corner, as 1985's corners lie: the top right, top left, bottom right, bottom left.
+    const corners: [number, number, number][] = [
+      [0x31, 15, 0],
+      [0x32, 0, 0],
+      [0x33, 15, 15],
+      [0x34, 0, 15],
+    ];
+    for (const [t, x, y] of corners) {
+      if (!fresh.includes(t)) continue;
+      expect(at(t, x, y), hex(t)).toBe(0);
+      expect(at(t, 15 - x, 15 - y), hex(t)).not.toBe(0);
+    }
   });
 
   it('gives each four-frame creature its four frames, its first two different, and each two-frame row two', () => {
@@ -72,10 +93,11 @@ describe('the new tiles drawn', () => {
       for (let f = 0; f < 4; f++) expect(tiles.has(t + f), hex(t + f)).toBe(true);
       expect(differ(t, t + 1), hex(t)).toBe(true);
     }
-    for (const t of [0x5c, 0x84, 0x8e]) expect(differ(t, t + 1), hex(t)).toBe(true);
+    for (const t of [0x5c, 0x84, 0x8e]) if (fresh.includes(t)) expect(differ(t, t + 1), hex(t)).toBe(true);
   });
 
   it('lays the plain board so a row of boards is one, and closes its ends where the map says', () => {
+    if (![0x7a, 0x7b, 0x7c, 0x7d].every((t) => fresh.includes(t))) return;
     const column = (t: number, x: number): number[] => Array.from({ length: 16 }, (_, y) => at(t, x, y));
     expect(column(0x7a, 0)).toEqual(column(0x7a, 15));
     expect(column(0x7b, 15)).not.toEqual(column(0x7b, 0)); // closed on the right
@@ -84,27 +106,64 @@ describe('the new tiles drawn', () => {
     expect(column(0x7d, 15)).toEqual(column(0x7b, 15));
   });
 
-  it('ships them as drawn: the committed sheet read back is drawNewTiles() (else run tools/art/u4art.ts)', () => {
+  it('ships them as drawn: the committed sheet read back is drawNewTiles() (else npm run u4art)', () => {
     const png = decodePng(graphic(NEW_TILES_FILE));
     const back = newTilesFrom(png.data, png.width);
     expect(
       [...back.drawn].sort((a, b) => a - b),
-      'run tools/art/u4art.ts',
+      'npm run u4art',
     ).toEqual(fresh);
     for (const t of fresh) {
       const packed = back.tiles.subarray(t * 128, t * 128 + 128);
       const px = Array.from({ length: 256 }, (_, i) => (i & 1 ? packed[i >> 1] & 15 : packed[i >> 1] >> 4));
-      expect(px, `${hex(t)}: run tools/art/u4art.ts`).toEqual([...tile(t)]);
+      expect(px, `${hex(t)}: npm run u4art`).toEqual([...tile(t)]);
     }
   });
 });
 
+/**
+ * How much two tiles' silhouettes (their pixels not black) coincide: the most, over `b` and its mirror moved up to two
+ * pixels any way, of the pixels drawn in both over those drawn in either. 1 for one tile traced or recoloured from the
+ * other; null where neither has black (two opaque squares, which no silhouette tells apart).
+ */
+function silhouette(a: Uint8Array, b: Uint8Array): number | null {
+  if (!a.includes(0) && !b.includes(0)) return null;
+  let best = 0;
+  for (const c of [b, mirror(b)])
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        let [both, either] = [0, 0];
+        for (let y = 0; y < 16; y++)
+          for (let x = 0; x < 16; x++) {
+            const [sx, sy] = [x - dx, y - dy];
+            const inA = a[y * 16 + x] !== 0;
+            const inB = sx >= 0 && sy >= 0 && sx < 16 && sy < 16 && c[sy * 16 + sx] !== 0;
+            if (inA && inB) both++;
+            if (inA || inB) either++;
+          }
+        if (either) best = Math.max(best, both / either);
+      }
+  return best;
+}
+
 describe("the new tiles are not 1985's", () => {
-  it("matches no tile of the player's SHAPES.EGA, nor its mirror, and shares under half its drawn pixels with it", () => {
-    const shapes = u4Files().get('SHAPES.EGA');
+  const shapes = u4Files().get('SHAPES.EGA');
+  const old = (t: number): Uint8Array => Uint8Array.from({ length: 256 }, (_, i) => (shapes[t * 128 + (i >> 1)] >> (i & 1 ? 0 : 4)) & 15);
+
+  it('tells a tile traced from 1985 by its silhouette: recoloured, moved a pixel, or mirrored', () => {
+    const balloon = old(0x18);
+    const recoloured = balloon.map((v) => (v === 0 ? 0 : (v % 15) + 1));
+    expect(silhouette(recoloured, balloon)).toBe(1);
+    expect(silhouette(bob(recoloured, 1), balloon)).toBeGreaterThanOrEqual(0.8);
+    expect(silhouette(mirror(recoloured), balloon)).toBe(1);
+    expect(silhouette(new Uint8Array(256).fill(6), new Uint8Array(256).fill(15))).toBeNull();
+  });
+
+  it("matches no tile of the player's SHAPES.EGA by silhouette (under 0.8, moved or mirrored), and shares under half its drawn pixels", () => {
     for (const t of fresh) {
-      const old = Uint8Array.from({ length: 256 }, (_, i) => (shapes[t * 128 + (i >> 1)] >> (i & 1 ? 0 : 4)) & 15);
-      for (const theirs of [old, mirror(old)]) {
+      const shape = silhouette(tile(t), old(t));
+      if (shape !== null) expect(shape, `${hex(t)}'s silhouette`).toBeLessThan(0.8);
+      for (const theirs of [old(t), mirror(old(t))]) {
         const drawn = [...tile(t).keys()].filter((i) => tile(t)[i] !== 0 || theirs[i] !== 0);
         const same = drawn.filter((i) => tile(t)[i] === theirs[i]).length;
         expect(same, hex(t)).toBeLessThan(drawn.length / 2);
@@ -147,7 +206,7 @@ describe("the corridor's new pieces, in Ultima V's own forms", () => {
       for (let d = 0; d < 3; d++) expect(drawn.creatures[k][d].px, `${k} depth ${d + 1}`).not.toEqual(drawn.creatures[k][3 + d].px);
   });
 
-  it('ships them as drawn: the committed sheet read back is drawNewCorridor() (else run tools/art/u4art.ts)', () => {
+  it('ships them as drawn: the committed sheet read back is drawNewCorridor() (else npm run u4art)', () => {
     const check = (res: Uint8Array, i: number, p: { w: number; h: number; px: Uint8Array }, what: string): void => {
       const v = picture(res, i)!;
       expect([v.width, v.height], what).toEqual([p.w, p.h]);
@@ -155,7 +214,7 @@ describe("the corridor's new pieces, in Ultima V's own forms", () => {
         for (let x = 0; x < p.w; x++) {
           const clear = !!v.mask && (v.mask.bits[y * v.mask.stride + (x >> 3)] & (0x80 >> (x & 7))) !== 0;
           const ega = (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
-          expect(clear ? PIECE_CLEAR : ega, `${what} (${x}, ${y}): run tools/art/u4art.ts`).toBe(p.px[y * p.w + x]);
+          expect(clear ? PIECE_CLEAR : ega, `${what} (${x}, ${y}): npm run u4art`).toBe(p.px[y * p.w + x]);
         }
     };
     for (const k of NEW_CREATURES) drawn.creatures[k].forEach((p, i) => check(back.creatures[k], i, p, `${k} ${i}`));

@@ -191,13 +191,29 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     }
   });
 
-  it("letters the signs on 1985's plain plate where the new sheet is not to be had", () => {
+  it("letters the signs on 8c's opaque plate where the new sheet is not to be had (review): its edges, its ink, every letter's", () => {
     const r = makeArt(true, ART_MAP, false);
-    const board = r.art.figure(r.tileOf[0x7a]);
-    const shapes = u4Files().get('SHAPES.EGA');
-    expect(r.tiles.subarray(r.tileOf[0x7a] * 128, r.tileOf[0x7a] * 128 + 128)).toEqual(shapes.subarray(0x7a * 128, 0x7b * 128));
-    const a = r.art.figure(r.tileOf[0x60]);
-    expect(a.filter((v, i) => v !== board[i]).every((v) => v === rgba(LETTER_INK))).toBe(true);
+    const font = r.art.font ?? new Uint8Array();
+    for (const row of ART_MAP) {
+      if (row.source.kind !== 'plate') continue;
+      const code = row.source.glyph.charCodeAt(0);
+      const glyph = font.subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
+      const a = r.art.figure(r.tileOf[row.u4]);
+      expect(
+        a.every((v) => v >>> 24 === 0xff),
+        row.name,
+      ).toBe(true); // opaque, not 1985's plate lifted off its black
+      for (const x of [0, 31, 63]) expect([a[x], a[60 * CELL + x]], row.name).toEqual([rgba(TONED[13]), rgba(TONED[13])]);
+      let [ink, want] = [0, 0];
+      for (let y = 4; y < 60; y++)
+        for (let x = 0; x < CELL; x++) {
+          const on = glyph[(y >> 1) * 32 + (x >> 1)] !== 0;
+          if (on) want++;
+          if (a[y * CELL + x] === rgba(TONED[11])) ink++;
+        }
+      expect(ink, row.name).toBe(want);
+      expect(ink, row.name).toBeGreaterThan(40);
+    }
   });
 
   it('draws each new row from the new sheet, lifted off its black alone and toned as a stand-in is', () => {

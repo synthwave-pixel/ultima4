@@ -4,8 +4,8 @@
  * The bake for Ultima IV's Remastered look (docs/u4-remastered-audit.md section 3): what of Ultima V's own art Ultima
  * IV draws in it, taken from the developer's Ultima V files at development time, so the app and its build read no
  * Ultima V file. Ultima IV's own art is never read here. A tile Ultima V has no art for is new art (the map's `new`
- * rows), drawn by code and written by its own tool beside this one, tools/art/u4art.ts (no game file needed); where
- * that sheet has none, the player's own, lifted from their SHAPES.EGA as the game runs (u4/ui/remastered.ts).
+ * rows), drawn by code and written by its own tool beside this one, `npm run u4art` (tools/art/u4art.ts: no game file
+ * needed); where that sheet has none, the player's own, lifted from their SHAPES.EGA as the game runs (u4/ui/remastered.ts).
  *
  *   npm run u4bake
  *
@@ -26,7 +26,7 @@
  *      pages all follow the table.
  *   2. Run `npm run u4bake` (needs ../gamedata/ultima5). Only a row moved to or from an Ultima V tile changes the
  *      outputs; an `own`, `new` or `plate` row needs no bake, but baking again is harmless. A `new` row is drawn in
- *      tools/art/u4newTiles.ts and written by tools/art/u4art.ts (its header says how).
+ *      tools/art/u4newTiles.ts and written by `npm run u4art` (tools/art/u4art.ts, its header says how).
  *   3. Look at it on the dev page (`npm run dev`, then /u4tiles.html; "rows to check" or "new art"), the new art on
  *      /u4newart.html.
  * Then the tests check it: tests/u4/artMap.test.ts that the table still holds the map's rules (a stand-in only where
