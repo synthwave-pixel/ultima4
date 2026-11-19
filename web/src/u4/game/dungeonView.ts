@@ -15,7 +15,7 @@
  */
 
 import { Colour } from '../../ui/colours.ts';
-import { cell, NORTH, SOUTH, stepFrom } from './dungeon.ts';
+import { cell, NORTH, SOUTH, seen, stepFrom } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 
 /** U4_3D.C's tables, by depth 0-3 (the walls' also 4 and 5). */
@@ -237,9 +237,7 @@ class Painter {
 
   /** C_AF36: the cell at depth `e`, `side` cells to the right (-1 left). */
   at(e: number, side: number): [number, number] {
-    const s = this.g.s;
-    const [x, y] = stepFrom(s.x, s.y, s.facing, e);
-    return stepFrom(x, y, (s.facing + 1) & 3, side);
+    return atDepth(this.g, e, side);
   }
 
   /** C_A7F2: a field's face at depth `e` filled with its tile (0x44 + its kind), a view cell at a time. */
@@ -332,9 +330,60 @@ class Painter {
   }
 }
 
+/** C_AF36: the cell at depth `e` ahead of the party, `side` cells to the right (-1 left). */
+function atDepth(g: U4Game, e: number, side: number): [number, number] {
+  const s = g.s;
+  const [x, y] = stepFrom(s.x, s.y, s.facing, e);
+  return stepFrom(x, y, (s.facing + 1) & 3, side);
+}
+
+/**
+ * The cells the view shows (C_B4DF's walk, as Painter.walls draws it): each depth's cell as far as the walk goes, the
+ * two beside it where it draws them (a passage's sides, an opening's), and the wall beyond at depth 4 where it is drawn.
+ * None in the dark. What the dungeon map keeps as seen (decision 7: levelMap.ts).
+ */
+export function shownCells(g: U4Game): [number, number][] {
+  const s = g.s;
+  if (s.flying === 0) return [];
+  const out: [number, number][] = [];
+  for (let e = 0; e <= 3; e++) {
+    const here = atDepth(g, e, 0);
+    out.push(here);
+    const kind = cell(g, s.z, ...here) & 0xf0;
+    if (kind === 0xc0) {
+      if (e) return out;
+      continue; // a doorway underfoot: the walk goes on through it
+    }
+    if (kind >= 0xd0 || kind === 0xa0) return out; // a room, a wall or secret door, a field: its face ends it
+    out.push(atDepth(g, e, -1), atDepth(g, e, 1));
+  }
+  const beyond = atDepth(g, 4, 0);
+  if (cell(g, s.z, ...beyond) >> 4 >= 0xe) out.push(beyond);
+  return out;
+}
+
+/**
+ * The creature the view shows (C_ADEF's first thing down the four cells, as Painter.things draws it): its cell and its
+ * tile, or null - behind a thing, a field, a wall, a door ahead or a room, or in the dark.
+ */
+export function sightedCreature(g: U4Game): { x: number; y: number; tile: number } | null {
+  const s = g.s;
+  if (s.flying === 0) return null;
+  for (let e = 0; e <= 3; e++) {
+    const [x, y] = atDepth(g, e, 0);
+    const c = cell(g, s.z, x, y);
+    const kind = c & 0xf0;
+    if (c & 0x0f && kind !== 0x80 && kind !== 0x90 && kind !== 0xa0 && kind < 0xd0)
+      return { x, y, tile: FIRST_CREATURE + (c & 0x0f) * 4 - 4 };
+    if (kind === 0x40 || kind === 0x70 || kind === 0x90 || kind === 0xb0 || kind === 0xa0) return null;
+    if (kind >= 0xc0 && (e !== 0 || c >= 0xd0)) return null;
+  }
+  return null;
+}
+
 /**
  * C_B61C, C_B4DF, C_ADEF: the view below drawn - cleared (Gra_10), and with light the walls and then the first thing or
- * creature ahead; `frame` a creature's (0-3), `roll` the glint's dice.
+ * creature ahead; `frame` a creature's (0-3), `roll` the glint's dice. The cells it shows are kept for the map (shownCells).
  */
 export function drawDungeon(g: U4Game, frame: number, roll: (mask: number) => number): void {
   const d = g.draw;
@@ -344,4 +393,9 @@ export function drawDungeon(g: U4Game, frame: number, roll: (mask: number) => nu
   const p = new Painter(g, lineLook(g), roll);
   p.walls();
   p.things(frame);
+  // What it shows, kept for the dungeon map (decision 7).
+  seen(
+    g,
+    shownCells(g).map(([x, y]) => [g.s.z, x, y] as const),
+  );
 }

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { unpackExe } from '../../src/u4/data/exepack.ts';
 import { DS } from '../../src/u4/data/itemText.ts';
-import { drawDungeon, PC_EGA, PC_LINES } from '../../src/u4/game/dungeonView.ts';
+import { drawDungeon, PC_EGA, PC_LINES, shownCells, sightedCreature } from '../../src/u4/game/dungeonView.ts';
+import { FOUND, levelRecord, SEEN } from '../../src/u4/game/levelMap.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { u4Files } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
@@ -135,5 +136,46 @@ describe('the view below (U4_3D.C) in PC EGA', () => {
     const v = view(1, [], 0);
     expect([v.lines, v.tiles, v.things]).toEqual([[], [], []]);
     expect(v.fills).toEqual([[8, 8, 0xb7, 0xb7, 0]]);
+  });
+});
+
+describe('what the view shows, kept for the map (decision 7)', () => {
+  const sorted = (cells: [number, number][]): string[] => cells.map(([x, y]) => `${x},${y}`).sort();
+  it('keeps the cells C_B4DF draws: each depth’s cell, its sides, the wall that ends it', () => {
+    // Facing north from (3,3): two bare cells, then the wall at (3,0).
+    const it = view(1, [[3, 2, 0], [3, 1, 0]]); // prettier-ignore
+    const shown = ['3,3', '2,3', '4,3', '3,2', '2,2', '4,2', '3,1', '2,1', '4,1', '3,0'];
+    expect(sorted(shownCells(it.g))).toEqual(shown.sort());
+    const rec = levelRecord(it.g);
+    const marked = [...rec.keys()].filter((i) => rec[i]).map((i) => `${i & 7},${i >> 3}`);
+    expect(marked.sort()).toEqual(shown);
+    expect(rec[3 * 8 + 3]).toBe(SEEN);
+    // Four bare cells and the wall beyond at depth 4 (wrapping to (3,7)); an open cell there is not drawn, not kept.
+    const far = view(1, [[3, 2, 0], [3, 1, 0], [3, 0, 0]]); // prettier-ignore
+    expect(shownCells(far.g)).toContainEqual([3, 7]);
+    const open = view(1, [[3, 2, 0], [3, 1, 0], [3, 0, 0], [3, 7, 0]]); // prettier-ignore
+    expect(shownCells(open.g)).not.toContainEqual([3, 6]);
+    expect(shownCells(open.g)).not.toContainEqual([3, 7]);
+  });
+  it('keeps nothing in the dark; a trap seen is not a trap found', () => {
+    const dark = view(1, [[3, 2, 0]], 0);
+    expect(shownCells(dark.g)).toEqual([]);
+    expect(levelRecord(dark.g).every((c) => c === 0)).toBe(true);
+    const trap = view(1, [[3, 2, 0x88]]);
+    expect(levelRecord(trap.g)[2 * 8 + 3]).toBe(SEEN);
+    expect(levelRecord(trap.g)[2 * 8 + 3] & FOUND).toBe(0);
+  });
+  it('sees the first creature down the line (C_ADEF), none behind a thing or in the dark', () => {
+    const it = view(1, [
+      [3, 2, 0],
+      [3, 1, 0x03],
+    ]); // a creature's mark (3: 0x98) two ahead
+    expect(sightedCreature(it.g)).toEqual({ x: 3, y: 1, tile: 0x98 });
+    const behind = view(1, [
+      [3, 2, 0x70],
+      [3, 1, 0x03],
+    ]); // an orb in front of it
+    expect(sightedCreature(behind.g)).toBeNull();
+    expect(sightedCreature(view(1, [[3, 2, 0x03]], 0).g)).toBeNull();
   });
 });
