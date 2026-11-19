@@ -4,7 +4,7 @@
  * Hawkwind, Seer of Souls, across his counter in Lord British's castle (SHP_hawkwind, U4_SHOPS.C): he speaks only with
  * the Avatar awake, and counsels each virtue asked after by how far the party has come in it (D_3F0C: five bands of
  * the eight) - a partial Avatar needs none, one at 99 is sent to the Shrine. His farewell is worth 3 spirituality,
- * once in the shrine's hundred moves.
+ * once in the shrine's hundred moves (Classic), or his own (Story and Modern).
  *
  * As the townsfolk's talk (talk.ts): the virtues are a menu (the eight a new Avatar knows), typed in Keyboard input
  * as 1985 did, matched on their first four letters.
@@ -14,7 +14,7 @@ import * as speech from '../../game/speech.ts';
 import type { U4Game } from './game.ts';
 import { ask, say, type Shop } from './shops.ts';
 import { log, matches, readLine } from './talk.ts';
-import { deed, hundred } from './virtue.ts';
+import { deed, easedKarma, hundred } from './virtue.ts';
 
 /** D_1E98[151...158]: the virtues' names. */
 const VIRTUES = 151;
@@ -74,9 +74,17 @@ export const hawkwind: Shop = async (g) => {
     }
   }
   await say(g, l.farewell);
-  // Once in the shrine's hundred moves (Party.f_1ea, the shrine's own: the Apple II read the moves' units, a bug).
-  if (hundred(s) !== s.lastMeditation) {
-    deed(g, 'hawkwind', (t) => log(g, t));
+  // Classic: once in the shrine's hundred moves (Party.f_1ea, the shrine's own: the Apple II read the moves' units, a
+  // bug), so a farewell kept a party he sent to the shrines "still weary". Story and Modern: a hundred of his own
+  // (decision 7).
+  const said = (t: string): void => log(g, t);
+  if (easedKarma(g.options.rules)) {
+    if (hundred(s) !== g.virtue.hawkwind) {
+      deed(g, 'hawkwind', said);
+      g.virtue.hawkwind = hundred(s);
+    }
+  } else if (hundred(s) !== s.lastMeditation) {
+    deed(g, 'hawkwind', said);
     s.lastMeditation = hundred(s);
   }
 };

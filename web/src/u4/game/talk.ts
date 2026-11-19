@@ -24,7 +24,7 @@ import type { U4Game } from './game.ts';
 import { lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
-import { deed } from './virtue.ts';
+import { deed, easedKarma, hundred } from './virtue.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
@@ -127,9 +127,19 @@ async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   }
 }
 
-/** Whether a humble answer pays now: once in the tier (the timer then set). */
-function humblePays(g: U4Game, _slot: number): boolean {
-  if (!tierTurned(g)) return false;
+/** Who a townsman is, for what is counted of them: the place and their conversation's record. */
+const whoIs = (g: U4Game, slot: number): string => `${g.s.location}.${g.monsters.talk[slot]}`;
+
+/**
+ * Whether a humble answer pays now: Classic once in the tier (the timer then set); Story and Modern each asker once a
+ * game (decision 2: 50 to 99 in five answers to the same townsman was a farm), the timer set as Classic's.
+ */
+function humblePays(g: U4Game, slot: number): boolean {
+  if (easedKarma(g.options.rules)) {
+    const who = whoIs(g, slot);
+    if (g.virtue.humble.includes(who)) return false;
+    g.virtue.humble.push(who);
+  } else if (!tierTurned(g)) return false;
   g.s.lastKarmaTalk = talkTier(g);
   return true;
 }
@@ -285,9 +295,16 @@ async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   if (almsPays(g, slot)) deed(g, 'alms', say);
 }
 
-/** Whether alms pay now: once in the tier (the timer then set). */
-function almsPays(g: U4Game, _slot: number): boolean {
-  if (!tierTurned(g)) return false;
+/**
+ * Whether alms pay now: Classic once in the tier (the timer then set); Story and Modern each beggar once in a hundred
+ * moves (decision 2: a gold piece to the same beggar every sixteen moves was a farm), the timer set as Classic's.
+ */
+function almsPays(g: U4Game, slot: number): boolean {
+  if (easedKarma(g.options.rules)) {
+    const who = whoIs(g, slot);
+    if (g.virtue.alms[who] === hundred(g.s)) return false;
+    g.virtue.alms[who] = hundred(g.s);
+  } else if (!tierTurned(g)) return false;
   g.s.lastKarmaTalk = talkTier(g);
   return true;
 }

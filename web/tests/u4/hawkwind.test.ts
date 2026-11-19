@@ -50,6 +50,7 @@ describe('Hawkwind the Seer (SHP_hawkwind)', () => {
 
   it('gives 3 spirituality once in the shrine’s hundred moves', async () => {
     const { g, p, dir } = seer();
+    g.options.rules = 'classic'; // (Story and Modern: his own hundred, virtue.test)
     g.s.karma[SPIRITUALITY] = 50;
     g.s.moves = 250;
     g.s.lastMeditation = 1;

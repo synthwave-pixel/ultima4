@@ -12,7 +12,7 @@ import { key } from '../../game/words.ts';
 import type { U4Game } from './game.ts';
 import { ask, dial, dialStart, letter, MOST, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log, readLine } from './talk.ts';
-import { deed } from './virtue.ts';
+import { deed, easedKarma } from './virtue.ts';
 
 /** Food is kept in hundredths of a ration, 9999 rations at most (Party._food). */
 const RATION = 100;
@@ -191,6 +191,8 @@ export const reagents: Shop = async (g, view) => {
   const keeper = t.keepers[shop];
   const names = g.data.exe.reagentNames;
   const prices = t.prices[shop];
+  /** Story and Modern: the visit's purchase already paid for in karma. */
+  let honoured = false;
   await say(g, `${l.blind}${t.names[shop]}`);
   await say(g, `${l.iAm}${keeper}${l.need}`);
   if ((await yesNo(g)) === true) {
@@ -219,7 +221,13 @@ export const reagents: Shop = async (g, view) => {
           if (paid !== null) {
             const said = (text: string): void => log(g, text);
             if (paid < total) deed(g, 'reagentsShort', said);
-            deed(g, 'reagents', said);
+            // Classic: every purchase, a short one too (1985's). Story and Modern: once a visit, never a short one
+            // (decision 2: one ash for 2gp, again and again, was honesty's farm).
+            if (!easedKarma(g.options.rules)) deed(g, 'reagents', said);
+            else if (paid >= total && !honoured) {
+              deed(g, 'reagents', said);
+              honoured = true;
+            }
             pay(g, view, paid);
             s.reagents[i] += n;
             await say(g, l.veryGood);

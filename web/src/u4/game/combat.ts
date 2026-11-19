@@ -20,7 +20,7 @@ import { beginBattle, type Battle, type FoeFrom } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { DIRS, slowGround, walkable, type Dir } from './move.ts';
-import { deed } from './virtue.ts';
+import { deed, easedKarma, hundred } from './virtue.ts';
 import { raised } from './death.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
@@ -133,6 +133,7 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   const b = g.battle!;
   const f = b.foes[foe]!;
   const name = creatureName(g.data.exe, f.tile);
+  if (killer >= 0) b.harmed = true;
   if (f.base !== LORD_BRITISH && foeKilled(f.hp, damage)) {
     view.say(`${name} Killed!`);
     if (killer >= 0) {
@@ -531,8 +532,15 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   const say = (t: string): void => view.say(t);
   if (how === 'lost') return;
   if (how === 'fled') {
-    if (notEvil(b.foe)) deed(g, 'fledInnocent', say);
-    else {
+    if (notEvil(b.foe)) {
+      // Story and Modern: only where none of them was harmed, once in a hundred moves (decision 2: rats and bats
+      // come to the party, and fleeing them paid every fight).
+      if (!easedKarma(g.options.rules)) deed(g, 'fledInnocent', say);
+      else if (!b.harmed && g.virtue.fled !== hundred(g.s)) {
+        deed(g, 'fledInnocent', say);
+        g.virtue.fled = hundred(g.s);
+      }
+    } else {
       say('Battle is lost!');
       deed(g, 'battleLost', say);
     }

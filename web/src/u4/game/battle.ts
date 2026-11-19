@@ -60,6 +60,8 @@ export interface Battle {
   snap: number | null;
   /** A night's ambush, at camp or the inn (CurMode MOD_COM_CAMP), not a wandering creature's fight (MOD_COMBAT). */
   ambush: boolean;
+  /** A foe struck by the party (a blow or a spell): fleeing the innocent then pays nothing (Story and Modern). */
+  harmed: boolean;
 }
 
 /** C_7C65's fields, by its index (D_2512). */
@@ -189,6 +191,7 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
     solo: null,
     snap: null,
     ambush: camp !== undefined,
+    harmed: false,
   };
   g.battle = battle;
   return battle;

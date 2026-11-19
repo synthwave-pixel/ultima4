@@ -128,6 +128,7 @@ describe('the pub (SHP_pub)', () => {
 describe('the reagents (SHP_reagent)', () => {
   it('costs 4 honesty, justice and honor for paying short, and gives 2 each for the purchase', async () => {
     const { g, p, dir } = atShop(data, MOONGLOW, 'reagents');
+    g.options.rules = 'classic'; // (Story and Modern pay nothing for a short payment: virtue.test)
     g.s.gold = 100;
     for (const v of [HONESTY, JUSTICE, HONOR]) g.s.karma[v] = 50;
     steps(g, p, ['Yes', 'Sulfur Ash 2gp', K.Up, K.Up, Pad.A, K.Down, Pad.A, 'No']);

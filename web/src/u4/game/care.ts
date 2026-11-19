@@ -14,7 +14,7 @@ import type { U4Game } from './game.ts';
 import { manaCap, ON_FOOT } from './move.ts';
 import { ask, letter, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log } from './talk.ts';
-import { deed } from './virtue.ts';
+import { deed, easedKarma, hundred } from './virtue.ts';
 
 /** C_DBF5: the hit points an Avatar must have to be asked for blood, and what is given. */
 const BLOOD_AT = 400;
@@ -101,6 +101,17 @@ async function blood(g: U4Game, view: ShopView | null): Promise<void> {
   view?.panel();
 }
 
+/**
+ * Whether blood is asked this goodbye: Classic at every one (1985's: +5 a visit, leave and come back; a refusal, asked
+ * unasked, -5 each time); Story and Modern once in a hundred moves (decision 2).
+ */
+function asksBlood(g: U4Game): boolean {
+  if (!easedKarma(g.options.rules)) return true;
+  if (g.virtue.blood === hundred(g.s)) return false;
+  g.virtue.blood = hundred(g.s);
+  return true;
+}
+
 /** SHP_healer (C_DC4D): "We can perform", round again while help is needed; then the blood, and the goodbye. */
 export const healer: Shop = async (g, view) => {
   const t = g.data.exe.shops.healer;
@@ -121,7 +132,7 @@ export const healer: Shop = async (g, view) => {
     await treat(g, view, keeper, i);
     await say(g, `${keeper}${l.more}`);
   }
-  if (g.s.members[0].status !== 'D' && g.s.members[0].hp >= BLOOD_AT) await blood(g, view); // never of the dead
+  if (g.s.members[0].status !== 'D' && g.s.members[0].hp >= BLOOD_AT && asksBlood(g)) await blood(g, view); // never of the dead
   view?.panel();
   await say(g, `${keeper}${l.bye}`);
 };

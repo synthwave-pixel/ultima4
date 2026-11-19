@@ -3,7 +3,7 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { beginBattle } from '../../src/u4/game/battle.ts';
-import { fight } from '../../src/u4/game/combat.ts';
+import { endFight, fight, strikeFoe } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
@@ -14,6 +14,7 @@ import { DEEDS, deed, newVirtueState, type DeedName } from '../../src/u4/game/vi
 import { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
+import { atShop, fakeView, said } from './shopHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -23,6 +24,8 @@ beforeAll(() => {
 });
 afterAll(() => useStore());
 
+/** A rat (0x90): not evil (C_0AFE). */
+const RAT = 0x90;
 const [HONESTY, COMPASSION, VALOR, JUSTICE, SACRIFICE, HONOR, SPIRITUALITY, HUMILITY] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /** A game in Britain beside its townsman of record `n` (16 Sprite the beggar, 14 Julio), him to the east. */
@@ -215,3 +218,186 @@ describe('the deed table (virtue.ts DEEDS)', () => {
     expect(back.virtue).toEqual(newVirtueState());
   });
 });
+
+describe('Story’s and Modern’s throttles (decision 2, decision 7)', () => {
+  const EASED = ['story', 'modern'] as const;
+  const no = ['nature', 'No'];
+
+  it('counts each humility asker’s No once a game in Story and Modern', async () => {
+    for (const rules of EASED) {
+      const { g, p } = beside(14); // Julio
+      g.options.rules = rules;
+      g.words.learn(g, 'nature');
+      g.s.moves = 32;
+      g.s.lastKarmaTalk = 0;
+      steps(g, p, [...no, K.Escape]);
+      await talkTo(g, 'E');
+      g.s.moves = 5000; // the tier long turned
+      steps(g, p, [...no, K.Escape]);
+      await talkTo(g, 'E');
+      expect(g.s.karma[HUMILITY]).toBe(60);
+      expect(g.virtue.humble).toEqual(['6.14']);
+      // A boast still costs, every time.
+      steps(g, p, ['nature', 'Yes', 'nature', 'Yes', K.Escape]);
+      await talkTo(g, 'E');
+      expect(g.s.karma[HUMILITY]).toBe(50);
+    }
+    // Classic: once in each tier, the same townsman again.
+    const { g, p } = beside(14);
+    g.options.rules = 'classic';
+    g.words.learn(g, 'nature');
+    g.s.moves = 32;
+    g.s.lastKarmaTalk = 0;
+    steps(g, p, [...no, K.Escape]);
+    await talkTo(g, 'E');
+    g.s.moves = 48;
+    steps(g, p, [...no, K.Escape]);
+    await talkTo(g, 'E');
+    expect(g.s.karma[HUMILITY]).toBe(70);
+  });
+
+  it('pays each beggar once in a hundred moves in Story and Modern', async () => {
+    for (const rules of EASED) {
+      const { g, p } = beside(16); // Sprite
+      g.options.rules = rules;
+      g.s.gold = 100;
+      g.s.moves = 32;
+      g.s.lastKarmaTalk = 0;
+      const give = ['Give', K.Up, Pad.A];
+      steps(g, p, [...give, ...give, K.Escape]);
+      await talkTo(g, 'E');
+      g.s.moves = 80; // a new tier, the same hundred: nothing
+      steps(g, p, [...give, K.Escape]);
+      await talkTo(g, 'E');
+      expect(g.s.karma[COMPASSION]).toBe(52);
+      g.s.moves = 100;
+      steps(g, p, [...give, K.Escape]);
+      await talkTo(g, 'E');
+      expect(g.s.karma[COMPASSION]).toBe(54);
+      expect(g.virtue.alms).toEqual({ '6.16': 1 });
+    }
+  });
+
+  it('pays the reagents once a visit, never a short payment, in Story and Modern', async () => {
+    const buy = ['Sulfur Ash 2gp', K.Up, K.Up, Pad.A];
+    for (const rules of EASED) {
+      const { g, p, dir } = atShop(data, 5, 'reagents'); // Moonglow
+      g.options.rules = rules;
+      g.s.gold = 100;
+      g.s.karma.fill(50);
+      // Two purchases paid in full, one visit: +2 once.
+      steps(g, p, ['Yes', ...buy, Pad.A, 'Yes', ...buy, Pad.A, 'No']);
+      await talkTo(g, dir, fakeView());
+      expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([52, 52, 52]);
+      // A short payment first in a visit: -4, and nothing for it - then one paid in full, +2.
+      steps(g, p, ['Yes', ...buy, K.Down, Pad.A, 'Yes', ...buy, Pad.A, 'No']);
+      await talkTo(g, dir, fakeView());
+      expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([50, 50, 50]);
+    }
+    // Classic: +2 each purchase, and after a short payment too.
+    const { g, p, dir } = atShop(data, 5, 'reagents');
+    g.options.rules = 'classic';
+    g.s.gold = 100;
+    g.s.karma.fill(50);
+    steps(g, p, ['Yes', ...buy, Pad.A, 'Yes', ...buy, K.Down, Pad.A, 'No']);
+    await talkTo(g, dir, fakeView());
+    expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([50, 50, 50]);
+  });
+
+  it('asks for blood once in a hundred moves in Story and Modern', async () => {
+    for (const rules of EASED) {
+      const { g, p, dir } = atShop(data, 6, 'healer'); // Britain's
+      g.options.rules = rules;
+      g.s.size = 1;
+      Object.assign(g.s.members[0], { hp: 800, maxHp: 800, status: 'G' });
+      g.s.karma.fill(50);
+      g.s.moves = 250;
+      steps(g, p, ['No', 'Yes', 'No']); // no help; blood given; the next visit not asked
+      await talkTo(g, dir, fakeView());
+      await talkTo(g, dir, fakeView());
+      expect([g.s.members[0].hp, g.s.karma[SACRIFICE], g.virtue.blood]).toEqual([700, 55, 2]);
+      expect(said(p).match(/give 100pts of thy blood/g)).toHaveLength(1);
+      g.s.moves = 300;
+      steps(g, p, ['No', 'No']); // asked again: refused, 5 lost
+      await talkTo(g, dir, fakeView());
+      expect(g.s.karma[SACRIFICE]).toBe(50);
+    }
+    // Classic: at every goodbye.
+    const { g, p, dir } = atShop(data, 6, 'healer');
+    g.options.rules = 'classic';
+    g.s.size = 1;
+    Object.assign(g.s.members[0], { hp: 800, maxHp: 800, status: 'G' });
+    g.s.karma.fill(50);
+    steps(g, p, ['No', 'Yes', 'No', 'Yes']);
+    await talkTo(g, dir, fakeView());
+    await talkTo(g, dir, fakeView());
+    expect([g.s.members[0].hp, g.s.karma[SACRIFICE]]).toEqual([600, 60]);
+  });
+
+  it('pays fleeing the innocent only where none was harmed, once in a hundred moves', async () => {
+    const rats = (rules: 'classic' | 'story' | 'modern'): ReturnType<typeof field> => {
+      const f = field(
+        [
+          [3, 5],
+          [8, 8],
+        ],
+        1,
+        6,
+        RAT,
+      );
+      f.b.foe = RAT;
+      f.g.options.rules = rules;
+      f.g.s.moves = 250;
+      f.b.party[0] = { x: 2, y: 5, prevX: 2, prevY: 5 };
+      return f;
+    };
+    for (const rules of EASED) {
+      // Struck one, then fled: nothing.
+      const hit = rats(rules);
+      hit.b.foes[0]!.hp = 50;
+      strikeFoe(hit.g, hit.view, 0, 0, 1); // wounded by the member, not killed
+      expect(hit.b.foes[0]).not.toBeNull();
+      endFightAfter(hit);
+      expect(hit.b.harmed).toBe(true);
+      expect([hit.g.s.karma[COMPASSION], hit.g.s.karma[JUSTICE]]).toEqual([50, 50]);
+      // None harmed: +2 each, once in the hundred.
+      const kind = rats(rules);
+      endFightAfter(kind);
+      expect([kind.g.s.karma[COMPASSION], kind.g.s.karma[JUSTICE]]).toEqual([52, 52]);
+      expect(kind.g.virtue.fled).toBe(2);
+      endFightAfter(kind);
+      expect(kind.g.s.karma[COMPASSION]).toBe(52);
+    }
+    // Classic: every time, harmed or not.
+    const c = rats('classic');
+    c.b.harmed = true;
+    endFightAfter(c);
+    endFightAfter(c);
+    expect(c.g.s.karma[COMPASSION]).toBe(54);
+  });
+
+  it('keeps Hawkwind’s farewell on a timer of his own in Story and Modern, the shrine’s in Classic', async () => {
+    for (const rules of ['classic', ...EASED] as const) {
+      const { g, p, dir } = atShop(data, 1, 'hawkwind');
+      g.options.rules = rules;
+      g.s.members[0].status = 'G';
+      g.s.karma.fill(50);
+      g.s.moves = 250;
+      g.s.lastMeditation = 2; // a meditation this hundred
+      steps(g, p, ['Take leave']);
+      await talkTo(g, dir, fakeView());
+      expect(g.s.karma[SPIRITUALITY]).toBe(rules === 'classic' ? 50 : 53);
+      expect(g.s.lastMeditation).toBe(2);
+      expect(g.virtue.hawkwind).toBe(rules === 'classic' ? -1 : 2);
+      steps(g, p, ['Take leave']);
+      await talkTo(g, dir, fakeView());
+      expect(g.s.karma[SPIRITUALITY]).toBe(rules === 'classic' ? 50 : 53);
+    }
+  });
+});
+
+/** The fight's end, fled: the party gone from the field (endFight's C_837A). */
+function endFightAfter(f: ReturnType<typeof field>): void {
+  f.g.battle = f.b;
+  endFight(f.g, f.view, 'fled');
+}
