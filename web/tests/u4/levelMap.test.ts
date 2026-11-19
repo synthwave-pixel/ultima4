@@ -6,7 +6,8 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { loadOptions } from '../../src/game/settings.ts';
 import type { Battle } from '../../src/u4/game/battle.ts';
 import { memberTile } from '../../src/u4/game/battle.ts';
-import { drawDungeonMap, dungeonMapSource } from '../../src/game/dungeonMap.ts';
+import { drawDungeonMap, dungeonMapSource, FIELD_COLOURS } from '../../src/game/dungeonMap.ts';
+import { Colour, DUNGEON_TINTS, OWN_ROCK_LIGHT } from '../../src/ui/colours.ts';
 import { Pad } from '../../src/game/io.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { steps } from './helpers.ts';
@@ -229,7 +230,7 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     expect(fills).toContainEqual([0xc0, 88, 0x13f, 159, 0]);
   });
 
-  it('draws its cells and the leader in Remastered’s art in Remastered, till its corridor (plan 8e)', () => {
+  it('draws its cells as Ultima V’s Remastered map does, in the art, the rock in the dungeon’s light (plan 8e)', () => {
     const { g } = onScreen('standard');
     Object.assign(g.options, { tileSet: 'standard', tiles: 'modern-pc' });
     g.remastered = testArt();
@@ -237,10 +238,26 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     const src = dungeonMapSource(g)!;
     expect(src.leader()).toBe(AVATAR_FRAMES[0]); // the Avatar as Ultima V draws it
     const lv = src.level()!;
-    expect(lv.look('chest', 0)).toEqual({ tiles: [{ tile: art(0x16) }, { tile: art(0x3c) }] });
-    expect(lv.look('field', 2)).toEqual({ tiles: [{ tile: art(0x16) }, { tile: art(0x46) }] });
-    expect(lv.look('pit', 0)).toEqual({ tiles: [{ tile: art(0x16) }], box: 0 });
+    const cobbles = { tile: art(0x3e) };
+    expect(lv.look('rock', 0)).toEqual({ tiles: [{ tile: art(0x7f), tint: DUNGEON_TINTS[1] }] }); // Deceit's
+    expect(lv.look('floor', 0)).toEqual({ tiles: [cobbles] });
+    expect(lv.look('chest', 0)).toEqual({ tiles: [cobbles, { tile: art(0x3c) }] });
+    expect(lv.look('fountain', 0)).toEqual({ tiles: [cobbles, { tile: art(0x02) }] });
+    expect(lv.look('orb', 0)).toEqual({ tiles: [cobbles, { tile: art(0x4e) }] });
+    expect(lv.look('altar', 0)).toEqual({ tiles: [cobbles, { tile: art(0x4a) }] });
+    expect(lv.look('up', 0)).toEqual({ tiles: [{ tile: art(0x1b) }] });
+    expect(lv.look('updown', 0)).toEqual({ tiles: [{ tile: art(0x1c) }, { tile: art(0x1b) }] });
+    expect(lv.look('door', 0)).toEqual({ tiles: [{ tile: art(0x3b) }] });
+    expect(lv.look('roomDoor', 0)).toEqual({ tiles: [{ tile: art(0x3b) }] });
+    expect(lv.look('field', 2)).toEqual({ tiles: [cobbles], box: FIELD_COLOURS[2] + 8 });
+    expect(lv.look('pit', 0)).toEqual({ tiles: [cobbles], box: 0 });
+    expect(lv.look('trap', 0)).toEqual({ tiles: [cobbles], box: Colour.red });
+    g.s.location = 0x17; // Hythloth: its own rock's light
+    expect(lv.look('rock', 0)).toEqual({ tiles: [{ tile: art(0x7f), tint: OWN_ROCK_LIGHT }] });
+    g.s.location = 0x18; // the Abyss: Doom's
+    expect(lv.look('rock', 0)).toEqual({ tiles: [{ tile: art(0x7f), tint: DUNGEON_TINTS[8] }] });
     // The creature the view sees, two cells ahead (its mark 3: 1985's 0x98), in the art's tile too.
+    g.s.location = 0x11;
     g.dungeon!.levels[0][3 * 8 + 5] = 0x03;
     expect(lv.creatures()[0]).toMatchObject({ x: 5, y: 3, tile: art(0x98) });
   });

@@ -8,6 +8,8 @@ import { presetLook } from '../../src/game/companionLooks.ts';
 import { K } from '../../src/game/io.ts';
 import { UNSEEN } from '../../src/u4/game/view.ts';
 import { field } from './fightHelpers.ts';
+import { loadDungeon } from '../../src/u4/game/dungeon.ts';
+import { DUNGEON_TINTS, OWN_ROCK_LIGHT } from '../../src/ui/colours.ts';
 import { testArt } from './remasteredHelpers.ts';
 import { drawOnce, seen, type Seen } from './viewHelpers.ts';
 
@@ -229,6 +231,31 @@ describe('the rest of the views in Remastered', () => {
     const member = s.at(2, 5);
     expect(member.ground).toBe(art(0x04));
     expect(s.at(0, 0).place!.around[0]).toBe(art(0x04));
+  });
+});
+
+describe('a fight below ground in Remastered (plan 8e)', () => {
+  it('draws the field’s walls in the dungeon’s light, its floors as they are', async () => {
+    const lit = async (loc: number, remastered = true): Promise<[number | undefined, number | undefined]> => {
+      const f = field([[5, 2]], 1);
+      const s = seen(remastered);
+      if (!remastered) Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
+      s.g.s = f.g.s;
+      // In the dungeon (its levels taken up), or above ground.
+      s.g.s.location = loc;
+      s.g.s.z = 0;
+      if (loc) loadDungeon(s.g);
+      s.g.battle = f.b;
+      f.b.field.fill(0x16);
+      f.b.field[0] = 0x7f;
+      await drawOnce(s);
+      return [s.at(0, 0).tint, s.at(1, 0).tint];
+    };
+    expect(await lit(0x16)).toEqual([DUNGEON_TINTS[6], 0]); // Shame
+    expect(await lit(0x17)).toEqual([OWN_ROCK_LIGHT, 0]); // Hythloth's own rock
+    expect(await lit(0x18)).toEqual([DUNGEON_TINTS[8], 0]); // the Abyss, Doom's
+    expect((await lit(0))[0] ?? 0).toBe(0); // above ground
+    expect((await lit(0x16, false))[0] ?? 0).toBe(0); // PC EGA
   });
 });
 

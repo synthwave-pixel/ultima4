@@ -13,6 +13,7 @@
 import type { Figure, Place, ViewCell } from '../../game/io.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
 import { memberDressing } from './dressing.ts';
+import { dungeonLight } from './corridorView.ts';
 import { enhanced, remastered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { ON_FOOT } from './move.ts';
@@ -61,6 +62,8 @@ const BARE: Readonly<Record<number, number>> = { 0x05: 0x04 };
 const MOUTH = 0x09;
 const MOUNTAINS = 0x08;
 const GRASS = 0x04;
+/** The brick wall of a dungeon's rooms and corridor fields (DNG0-6.CON, the rooms' maps). */
+const WALL = 0x7f;
 const BRICK = 0x3e;
 /** The moongate rising and risen (C_39BA's gate tile). */
 const GATE = 0x40;
@@ -104,6 +107,8 @@ function covered(g: U4Game, x: number, y: number): boolean {
 class Squares {
   /** The ground a thing stands on where none round it is one: the town's brick floor, else grass. */
   private readonly otherwise: number;
+  /** The light a fight's walls are drawn in below ground (corridorView.ts dungeonLight: the audit's call); 0 above. */
+  private readonly light: number;
 
   constructor(
     private readonly g: U4Game,
@@ -111,6 +116,7 @@ class Squares {
     private readonly v: ViewScene,
   ) {
     this.otherwise = v.map >= 0x100 ? BRICK : GRASS;
+    this.light = dungeonLight(g);
   }
 
   private art(t: number): number {
@@ -187,7 +193,9 @@ class Squares {
       const floor = U4_GROUNDS.has(base) ? undefined : this.art(this.near(base, x, y));
       return d.tile(this.art(shown), x, y, this.art(base), place, 0, floor);
     }
-    d.tile(this.art(shown), x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place);
+    // A wall below ground (a room's, a corridor fight's) in the dungeon's light.
+    const tint = shown === WALL || shown === UNSEEN ? this.light : 0;
+    d.tile(this.art(shown), x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place, tint);
   }
 }
 

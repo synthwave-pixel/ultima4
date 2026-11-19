@@ -10,10 +10,19 @@
  */
 
 import { artTile, fighterFigure } from './viewArt.ts';
-import { dungeonMapSource, passable, type CellLook, type DungeonMapSource, type Kind, type MapLevel } from '../../game/dungeonMap.ts';
+import {
+  dungeonMapSource,
+  FIELD_COLOURS,
+  passable,
+  type CellLook,
+  type DungeonMapSource,
+  type Kind,
+  type MapLevel,
+} from '../../game/dungeonMap.ts';
 import { Colour } from '../../ui/colours.ts';
 import { memberTile } from './battle.ts';
-import { ENHANCED_LOG_ROW, enhanced } from './enhanced.ts';
+import { ENHANCED_LOG_ROW, enhanced, remastered } from './enhanced.ts';
+import { dungeonLight } from './corridorView.ts';
 import { cell } from './dungeon.ts';
 import { shownCreatures } from './dungeonView.ts';
 import type { U4Game } from './game.ts';
@@ -103,6 +112,25 @@ const STANDS: Partial<Record<Kind, number[]>> = {
 /** A field's tile by its kind on the map (the colour's order, FIELD_COLOUR's inverse): sleep, poison, fire, energy. */
 const FIELD_TILE = [0x47, 0x44, 0x46, 0x45];
 
+/**
+ * Remastered's cells (Ultima V's cellLook, ultima5DungeonMap.ts), in Ultima IV's tiles through the art (`art`): the
+ * rock the brick wall in the dungeon's `light`, a passage the cobbles, a ladder or a door alone, the chest, the
+ * fountain's water, the orb and the altar over the cobbles; a pit the cobbles and a black box, a trap found a red one,
+ * a field the cobbles and its colour's box.
+ */
+const COBBLES = 0x3e;
+const DOOR = 0x3b;
+function remasteredLook(kind: Kind, detail: number, art: (t: number) => number, light: number): CellLook {
+  const tiles = (...ts: number[]) => ts.map((t) => ({ tile: art(t) }));
+  if (kind === 'rock' || kind === 'rubble') return { tiles: [{ tile: art(WALL), tint: light }] };
+  if (kind === 'field') return { tiles: tiles(COBBLES), box: FIELD_COLOURS[detail & 3] + 8 };
+  if (kind === 'pit') return { tiles: tiles(COBBLES), box: Colour.black };
+  if (kind === 'trap') return { tiles: tiles(COBBLES), box: Colour.red };
+  if (kind === 'up' || kind === 'down' || kind === 'updown') return { tiles: tiles(...STANDS[kind]!) };
+  if (kind === 'door' || kind === 'roomDoor') return { tiles: tiles(DOOR) };
+  return { tiles: tiles(COBBLES, ...(STANDS[kind] ?? [FLOOR]).slice(1)) };
+}
+
 function pcEgaLook(kind: Kind, detail: number): CellLook {
   if (kind === 'rock' || kind === 'rubble') return { tiles: [{ tile: WALL }] };
   if (kind === 'field') return { tiles: [{ tile: FLOOR }, { tile: FIELD_TILE[detail & 3] }] };
@@ -151,12 +179,12 @@ function u4Level(g: U4Game): MapLevel {
         const slot = n.tile.findIndex((t, i) => t !== 0 && n.movement[i] === g.s.z && n.x[i] === c.x && n.y[i] === c.y);
         return { ...c, tile: artTile(g, c.tile), mover: slot >= 0 ? `a${slot}` : `c${k}` };
       }),
-    // The Enhanced screen's map in PC EGA's tiles (pcEgaLook), Remastered's art for them in Remastered (till its own
-    // cells, plan 8e); Retro's draws the map's own shapes.
+    // The Enhanced screen's map in PC EGA's tiles (pcEgaLook), in Remastered as Ultima V's Remastered map draws its own
+    // (remasteredLook); Retro's draws the map's own shapes.
     look: (kind, detail) => {
       if (!enhanced(g)) return { tiles: [] };
-      const look = pcEgaLook(kind, detail);
-      return { ...look, tiles: look.tiles.map((t) => ({ ...t, tile: artTile(g, t.tile) })) };
+      if (remastered(g)) return remasteredLook(kind, detail, (t) => artTile(g, t), dungeonLight(g));
+      return pcEgaLook(kind, detail);
     },
   };
 }

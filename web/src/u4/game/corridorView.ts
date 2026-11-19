@@ -14,7 +14,7 @@
  * scaled into 1985's C_AC23 boxes (corridorArt.ts lackingPieces).
  */
 
-import { Colour } from '../../ui/colours.ts';
+import { Colour, DUNGEON_TINTS, OWN_COLOURS, OWN_ROCK_LIGHT } from '../../ui/colours.ts';
 import { pieceAt, type PieceFile } from '../../ui/skins.ts';
 import { lackingIndex, THING_BOXES, type CorridorArt } from '../ui/corridorArt.ts';
 import { atDepth, cell } from './dungeon.ts';
@@ -29,6 +29,16 @@ export function corridorOf(g: U4Game): CorridorArt | null {
 /** Ultima IV's dungeon as its Ultima V namesake (1 Deceit ... 7 Hythloth; 8 the Abyss, where Ultima V has Doom). */
 export function dungeonNumber(g: U4Game): number {
   return g.s.location - 0x10;
+}
+
+/**
+ * The dungeon's light (0xRRGGBB) as Remastered's walls show it, Ultima V's cellLook's: its namesake's (DUNGEON_TINTS),
+ * Hythloth's its own red rock's (OWN_COLOURS, OWN_ROCK_LIGHT), the Abyss Doom's; 0 above ground.
+ */
+export function dungeonLight(g: U4Game): number {
+  if (!g.inDungeon) return 0;
+  const n = dungeonNumber(g);
+  return OWN_COLOURS.includes(n) ? OWN_ROCK_LIGHT : DUNGEON_TINTS[n];
 }
 
 /** Ultima V's wall set by dungeon (dungeon.ts dungeonLoop's dungeonLook): Deceit, Wrong, Covetous DNG3; Shame, Hythloth DNG2; the rest DNG1. */
