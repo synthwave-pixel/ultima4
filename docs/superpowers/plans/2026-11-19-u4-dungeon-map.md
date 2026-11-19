@@ -236,3 +236,20 @@ of evil foes left with all of them dead'] }`), `combat.ts` (`roomLeft` pays it w
 - [ ] The fuzzer (2000 fights, "0 with faults"), and every check in Global Constraints. Commit.
 
 ## Progress
+
+## Progress (2026-11-19)
+
+Tasks 1-9 done. Upstream: ultima5 PR #34 (`dungeon-map-core`, `6f2ec97`; open, not merged), merged into ultima4 main
+(`6523062`, cleanly, with ultima5 main's three newer commits). On ultima4 main, committed locally: the record (task 3),
+the view's shown cells (4), the map below and A's Map line (5), compass walking (6), decisions 5 and 6 (7-8, one commit:
+the same hook). The record of the rows is `docs/fixing-1985.md` "Dungeons (plan 7b)"; the rulings are in the commits and
+the executor's report.
+
+- Checks: `npm test` 368 files, 2978 passed; `test:nodata` 547; lint, build, prettier clean; the fuzzer 2000 fights,
+  0 with faults.
+- Browser (headless Playwright against the dev server; the desktop app's pane was hidden): Ultima V's maps in both looks
+  on the branch (the upstream notes); Ultima IV from a save made in Deceit - the corner map over the line view, A's Map
+  line to the whole view, a compass step south ("Turn Right", "Advance"); no console errors.
+- Not done: the Standard look's map for Ultima IV (its tiles come with the art's plans: `look()` gives none, `standard()`
+  is false); the Abyss's rooms are cleared as any dungeon's (plan 9 may differ).
+

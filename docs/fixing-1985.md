@@ -614,8 +614,42 @@ dungeonMagic, dungeonView, dungeonPlay).
 - **Turning, the moons, a room's turns (both, the audit's calls).** Turning is free; the moons stand still below; a
   room's rounds eat no food and count no moves (the owner's fight rule); the whole party on one square kept (O4);
   creatures never hunt (O7); secret doors walked through without finding (O5).
-- **For plan 7b (hooks, 1985's until then).** `roomFoes` and `roomLeft` (decisions 5 and 6: rooms left cleared, Modern's
+- **For plan 7b (hooks, 1985's until then; done - below).** `roomFoes` and `roomLeft` (decisions 5 and 6: rooms left cleared, Modern's
   valor), `seen` (decision 7: the map and the fog - Peer's and View's flood call it; the view does not yet, 7b wires the
   cells the view shows to it). "Who opens?" is read from AVATAR.EXE now (D_2298), in Britannia too.
   **Plan 9:** the Abyss - its entrance ("Not open yet"), its altars (the stones on a corridor's altar say "Hmm...No
   effect!" for now), its rooms (their index is there).
+
+## Dungeons (plan 7b)
+
+The dungeon map and the eased rows of `docs/u4-dungeon-audit.md` decisions 5, 6 and 7 (section 7, the owner's
+answers), on Ultima V's map made every game's upstream (ultima5 PR #34, `docs/upstream-dungeon-map-core-notes.md`). The
+map is the port's (1985 had Peer and View alone); every line on it is the port's own shapes, nothing of the game's.
+Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms, virtue).
+
+- **The dungeon map (the port's, decision 7: every mode).** Ultima V's map over the line view: in the view's corner,
+  over the whole view, or off (Settings' Appearance "Dungeon map", Corner by default; and A's "Map:" line below, no
+  turn, as Ultima IV has no Pause menu yet). It shows the cells the view has shown (`dungeonView.ts shownCells`: each
+  depth's cell C_B4DF reaches, its sides where drawn, the wall beyond where drawn; nothing in the dark), the creature
+  the view shows (C_ADEF's first down the line), the party and the way it faces. A trap shows as the passage it lies in
+  till it springs (C_9209) or Peer or View shows it; a secret door as the wall it looks till it is walked into or Peer
+  or View shows it (`levelMap.ts`). Peer and View mark their whole flood, walls too (C_C23B), so a gem keeps its
+  worth. In the dark the eight cells round the party are felt and shown while it stands there, never kept (Ultima V's
+  port's rule, shared). The record is kept per dungeon and level beside the save (`mapped`, a level 64 digits), never in
+  PARTY.SAV, so a save carried to DOS still plays; an older save has none, a damaged level is dropped; a new character
+  forgets it. Orbs, altars and found traps have shapes of their own on the map (the shared map's new kinds).
+- **Walking by the compass (the port's, as Ultima V's).** With the map over the whole view the d-pad is north, east,
+  south and west: the party turns to the way pressed (free, as 1985's turning) and Advances (a turn); toward something
+  worth a look - rock, a ladder, a chest, an orb, a fountain, a field, a room, the creature it sees - it only turns, no
+  turn passing (nothing springs again: B3), and the next press steps. A wall is turned to, not bumped ("Blocked!" spends
+  a turn); a secret door turned to is walked through at the next press, as 1985 walks through them. With the map in the
+  corner or off, 1985's keys (up Advance, down Retreat, left and right turn).
+- **Rooms left cleared (design: Story and Modern, decision 5; Classic 1985's).** A room left with all the foes it began
+  with dead - none fled - stays empty till the party leaves the dungeon (the dungeon read afresh on entry, C_3E94, fills
+  them all again; a save below keeps them); still a room, its triggers and exits as ever. Classic fills it every time
+  (O3, F3). It also ends the small compassion-and-justice farm of a room of foes not evil fleeing (7a's karma row) under
+  Story and Modern.
+- **Valor for a room (design: Modern alone, decision 6).** A room of evil foes left with all of them dead pays the Modern
+  table's valor +1 (`virtue.ts DEEDS.roomCleared`; Story and Classic nothing, as 1985's room never says "Victory!"):
+  once, the room staying empty after. A foe not evil among them, a foe fled, or one alive: nothing.
+
