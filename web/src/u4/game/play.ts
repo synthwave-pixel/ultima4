@@ -51,6 +51,7 @@ import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { keepsEighth, lowers, showVirtues } from './virtue.ts';
+import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
@@ -155,6 +156,13 @@ export class U4Play implements MoveWorld {
     },
     draw: () => this.refresh(),
     idle: () => this.idle(),
+  };
+
+  /** The journal's (journalScreen.ts): the log, the view and the panel again after it. */
+  private readonly journalView: JournalView = {
+    say: (t) => this.say(t),
+    draw: () => this.refresh(),
+    panel: () => this.panel(),
   };
 
   /** Use's (use.ts): the log, the panel, the view. */
@@ -486,6 +494,8 @@ export class U4Play implements MoveWorld {
     if (!hint) out.push(searchLine);
     // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
     out.push({ label: 'Virtues', act: () => {}, run: async () => (await showVirtues(this.g, this.visionView), 'held') });
+    // The journal (journalScreen.ts, the port's): a look, no turn.
+    out.push({ label: 'Journal', act: () => {}, run: async () => (await journalScreen(this.g, this.journalView), 'held') });
     out.push({ label: 'Pass', act: () => this.say('Pass') });
     return out;
   }
@@ -539,6 +549,8 @@ export class U4Play implements MoveWorld {
     if (k === 0x53) return (await search(g, this.searchView)) || 'held';
     if (k === 0x55) return (await useCommand(g, this.useView)) || 'held';
     if (k === 0x48) return this.holeUp();
+    // `?`: the journal, a key 1985 never read (every letter is one of its commands).
+    if (k === JOURNAL_KEY) return (await journalScreen(g, this.journalView), 'held');
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));

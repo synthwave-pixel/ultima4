@@ -1,0 +1,97 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { visionSeen } from '../../src/u4/game/journal.ts';
+import { journalTop } from '../../src/u4/game/journalPages.ts';
+import { JOURNAL_KEY } from '../../src/u4/game/journalScreen.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { steps } from './helpers.ts';
+import { data, memoryStore, party } from './magicHelpers.ts';
+import { said } from './shopHelpers.ts';
+
+beforeAll(() => useLexicon(u4Lexicon(data)));
+beforeEach(memoryStore);
+afterEach(() => useStore());
+
+/** A party of one in Britannia, a gem held (the bar steps over a grey line: none on the way down A's menu). */
+function inBritannia(): ReturnType<typeof party> {
+  const b = party(1);
+  b.g.s.gems = 1;
+  b.g.s.moves = 300;
+  return b;
+}
+
+/** Everything printed, without its spaces (a page's lines run together where a word ends at its edge). */
+const packed = (p: ReturnType<typeof party>['p']): string => p.log.replace(/\s+/g, '');
+const pack = (text: string): string => text.replace(/\s+/g, '');
+
+/** The journal's top line that begins with `name`, as its list shows it. */
+const top = (g: ReturnType<typeof party>['g'], name: string): string => journalTop(g).find((l) => l.label.startsWith(name))!.label;
+
+describe("the journal's screen (journalScreen.ts)", () => {
+  it('opens from A’s menu by controller alone, no turn: a part opened, a hint asked, B out', async () => {
+    const { g, p } = inBritannia();
+    const runes = top(g, 'Runes');
+    const honesty = journalTop(g)[1].open!.lines[0].label;
+    const menus: string[] = [];
+    steps(g, p, [Pad.A, 'Journal', runes, Pad.Y, Pad.B, Pad.B]);
+    const next = p.next!;
+    p.next = () => {
+      menus.push(g.menuShown?.title ?? '');
+      return next();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(menus).toContain('Journal');
+    expect(menus).toContain('Runes');
+    expect(g.s.moves).toBe(300);
+    // The hint of Honesty's rune, the bar's first line, in the log: the town to search, who knows - never the square.
+    expect(honesty.startsWith(data.exe.names[151])).toBe(true);
+    expect(said(p)).toMatch(new RegExp(`Hint: Its rune lies hidden in ${data.exe.placeNames[4]}`));
+    // Each line's state at the list's foot: the runes' "A mystery...".
+    expect(said(p)).toContain('A mystery...');
+  });
+
+  it('reads a page: a virtue’s visions', async () => {
+    const { g, p } = inBritannia();
+    visionSeen(g, 0, 1);
+    const virtues = top(g, 'Virtues');
+    const honesty = journalTop(g)[0].open!.lines[0].label;
+    steps(g, p, [Pad.A, 'Journal', virtues, honesty, Pad.B, Pad.B, Pad.B]);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(packed(p)).toContain(pack(data.exe.shrine.visions[0][0]));
+    expect(g.s.moves).toBe(300);
+  });
+
+  it('pages a long hint on a page of its own, and the list again after', async () => {
+    const { g, p } = inBritannia();
+    const virtues = top(g, 'Virtues');
+    const menus: string[] = [];
+    steps(g, p, [Pad.A, 'Journal', virtues, Pad.Y, K.Down, Pad.B, Pad.B, Pad.B]);
+    const next = p.next!;
+    p.next = () => {
+      menus.push(g.menuShown?.title ?? '');
+      return next();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    // Honesty's hint (how it rises, its shrine, who knows its mantra, its rune) runs past the log: a page, the list again.
+    expect(packed(p)).toContain(pack('Hint: It rises as reagents are paid for in full'));
+    expect(menus.filter((m) => m === 'Virtues').length).toBeGreaterThan(1);
+  });
+
+  it('opens with ? on the keyboard', async () => {
+    const { g, p } = inBritannia();
+    g.options.input = 'letters';
+    const menus: string[] = [];
+    const keys = [JOURNAL_KEY, K.Escape];
+    p.next = () => {
+      menus.push(g.menuShown?.title ?? '');
+      return keys.shift();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(menus).toContain('Journal');
+    expect(g.s.moves).toBe(300);
+    expect(said(p)).not.toMatch(/Bad command/);
+  });
+});
