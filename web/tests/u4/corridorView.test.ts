@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { K } from '../../src/game/io.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
-import { slide } from '../../src/u4/game/corridorView.ts';
+import { slide, viewDice } from '../../src/u4/game/corridorView.ts';
 import { drawDungeon } from '../../src/u4/game/dungeonView.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
@@ -63,7 +63,14 @@ function view(
   it.p.fx.dungeonTint = (n) => void fx.push(`tint ${n}`);
   it.p.fx.emit = (on) => void fx.push(`emit ${on}`);
   it.p.fx.darkenUnlit = (...box) => void fx.push(`dark ${box.join(',')}`);
-  drawDungeon(it.g, o.frame ?? 0, () => o.roll ?? 1);
+  // The glint's dice are the view's own (corridorView.ts viewDice), the line view's the game's (`roll`).
+  const own = viewDice.roll;
+  viewDice.roll = () => o.roll ?? 1;
+  try {
+    drawDungeon(it.g, o.frame ?? 0, () => o.roll ?? 1);
+  } finally {
+    viewDice.roll = own;
+  }
   return { ...it, images, lines, dots, fx };
 }
 
@@ -117,6 +124,31 @@ describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s 
     const f = view([[3, 2, 0x90]]);
     expect(f.dots.length).toBeGreaterThan(0);
     expect(new Set(f.dots.map((p) => p[2]))).toEqual(new Set([1]));
+    // Its frame steps on with each view: two views' dots differ (Ultima V's D_2f26).
+    expect(view([[3, 2, 0x90]]).dots).not.toEqual(view([[3, 2, 0x90]]).dots);
+    // In the party's own cell, in light blue (Ultima V's depth 0).
+    const near = view([[3, 3, 0x90]]);
+    expect(near.dots.length).toBeGreaterThan(0);
+    expect(new Set(near.dots.map((p) => p[2]))).toEqual(new Set([9]));
+  });
+  it('rolls the glint on the view’s own dice: the game’s rolled no more than the line view rolls them', () => {
+    // A chest, then a trap: the line view stops at the chest; the corridor draws past it.
+    const counted = (look: Look): number => {
+      const it = inDungeon(DECEIT);
+      Object.assign(it.g.options, { tileSet: 'standard', tiles: look === 'pc-ega' ? 'pc-ega' : 'modern-pc' });
+      it.g.remastered = r;
+      const s = it.g.s;
+      [s.x, s.y, s.z, s.facing, s.flying] = [3, 3, 0, 1, 50];
+      const level = it.g.dungeon!.levels[0];
+      level.fill(0xf0);
+      [level[27], level[19], level[11], level[3]] = [0, 0x40, 0x88, 0];
+      let n = 0;
+      const random = it.g.random.bind(it.g);
+      it.g.random = (lo, hi) => (n++, random(lo, hi));
+      drawDungeon(it.g, 0, (m) => it.g.random(0, 255) & m);
+      return n;
+    };
+    expect(counted('remastered')).toBe(counted('pc-ega'));
   });
   it('draws a trap’s glint one draw in 64: a pit’s hole below, falling rocks’ above, the winds none', () => {
     const items = (v: number, roll: number): string[] => view([[3, 2, v]], { roll }).images.filter((s) => s.startsWith('ITEMS'));
@@ -194,9 +226,10 @@ describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s 
       expect(y1).toBeGreaterThanOrEqual(80);
       expect(y1).toBeLessThanOrEqual(111);
     }
-    // Nothing at or past the field's depth but its crackle: no wall ahead, no sides at 2.
-    expect(v.images.filter((s) => / (72|104),14 /.test(s))).toEqual([]);
-    expect(v.images.some((s) => s.startsWith('DNG3 11') || s.startsWith('DNG3 10'))).toBe(false);
+    // The field's own cell's sides, the stone the view ends at past it (the face at 3), nothing else past it.
+    expect(v.images.filter((s) => / (72|104),14 /.test(s))).toEqual(['DNG3 2 72,14 0 dungeon', 'DNG3 2 104,14 2 dungeon']);
+    expect(v.images.filter((s) => s.startsWith('DNG3 11'))).toEqual(['DNG3 11 88,14 0 dungeon', 'DNG3 11 96,14 2 dungeon']);
+    expect(v.images.filter((s) => / (88|96),14 /.test(s) && !s.startsWith('DNG3 11'))).toEqual([]);
     // Poison green, fire red, sleep magenta.
     const pen = (k: number): number => view([[3, 2, 0xa0 + k]]).lines[0][4];
     expect([pen(0), pen(2), pen(3)]).toEqual([10, 12, 13]);
@@ -270,6 +303,7 @@ describe('the slide (Ultima V’s fall), where the party falls into a pit', () =
     expect(ks.length).toBeGreaterThanOrEqual(31);
     const steps = ks.slice(0, -1) as number[];
     expect(steps.every((k, i) => i === 0 || k >= steps[i - 1])).toBe(true);
+    expect(steps[Math.floor(steps.length / 2)]).toBeLessThan(0.5); // faster as it goes: t * t
     // None in PC EGA.
     const ega = party('pc-ega');
     await slide(ega.g);
@@ -298,5 +332,13 @@ describe('the slide (Ultima V’s fall), where the party falls into a pit', () =
     expect(pit.slides.at(-1)![4]).toBeNull();
     expect((await played(0x81)).slides).toEqual([]);
     expect((await played(0x88, 'pc-ega')).slides).toEqual([]);
+  });
+  it('is shown on the step onto the pit alone, not at each turn stood on it - whose "Pit!" and harm are 1985’s', async () => {
+    const it = party();
+    it.g.dungeon!.levels[0][2 * 8 + 3] = 0x88;
+    it.p.keys.push(K.Up, K.Space, K.Space);
+    await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(it.p.log.split(it.g.data.exe.dungeon.lines.pit).length - 1).toBe(3);
+    expect(it.slides.filter((c) => c[4] === null).length).toBe(1);
   });
 });

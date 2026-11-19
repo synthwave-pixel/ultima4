@@ -19,7 +19,7 @@ import { remastered } from './enhanced.ts';
 import { artTile } from './viewArt.ts';
 import { UNSEEN } from './view.ts';
 import { Colour } from '../../ui/colours.ts';
-import { atDepth, cell, NORTH, SOUTH, seen } from './dungeon.ts';
+import { atDepth, cell, creatureMark, NORTH, SOUTH, seen } from './dungeon.ts';
 import { corridorOf, drawCorridor } from './corridorView.ts';
 import type { U4Game } from './game.ts';
 
@@ -365,6 +365,8 @@ export function shownCells(g: U4Game): [number, number][] {
       if (e) return out;
       continue; // a doorway underfoot: the walk goes on through it
     }
+    // A field's own sides drawn in the corridor (corridorView.ts), not in the line view (its face fills it).
+    if (kind === 0xa0 && corridorOf(g)) out.push(atDepth(g, e, -1), atDepth(g, e, 1));
     if (kind >= 0xd0 || kind === 0xa0) return out; // a room, a wall or secret door, a field: its face ends it
     out.push(atDepth(g, e, -1), atDepth(g, e, 1));
   }
@@ -373,11 +375,7 @@ export function shownCells(g: U4Game): [number, number][] {
   return out;
 }
 
-/** A creature's mark in cell `c` (1-15), or 0: not a trap's, a fountain's or a field's low nibble, nor a door's, room's or wall's. */
-function markIn(c: number): number {
-  const kind = c & 0xf0;
-  return kind !== 0x80 && kind !== 0x90 && kind !== 0xa0 && kind < 0xd0 ? c & 0x0f : 0;
-}
+const markIn = creatureMark;
 
 /**
  * The creatures the view shows, the nearest first, each its cell and tile: in the corridor every creature in the cells
@@ -421,7 +419,7 @@ export function drawDungeon(g: U4Game, frame: number, roll: (mask: number) => nu
   d.pen = 0;
   d.fill(...VIEW);
   const corridor = corridorOf(g);
-  if (corridor) drawCorridor(g, corridor, frame, roll);
+  if (corridor) drawCorridor(g, corridor, frame);
   else if (g.s.flying !== 0) {
     const p = new Painter(g, lineLook(g), roll);
     p.walls();

@@ -7,7 +7,9 @@ import { OPENING, OUTLINE } from '../../src/ui/standardPictures.ts';
 import { drawDungeon } from '../../src/u4/game/dungeonView.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
-import { corridorFramed, testCorridor } from './remasteredHelpers.ts';
+import { corridorFramed, testCorridor, wallOf } from './remasteredHelpers.ts';
+import { readFileSync } from 'node:fs';
+import { picture } from '../../src/data/images.ts';
 
 /**
  * The corridor drawn on a real colour page (the house's way: the page sampled, as remasteredPlaces.test.ts): its walls
@@ -81,12 +83,32 @@ describe('the corridor on a colour page', () => {
     expect(differing(empty, box(page([[3, 2, 0x70], [3, 1, 0]]), 64, 80, 127, 152))).toBeGreaterThan(50); // prettier-ignore
     expect(differing(empty, box(page([[3, 2, 0xb0], [3, 1, 0]]), 64, 80, 127, 152))).toBeGreaterThan(50); // prettier-ignore
   });
+  it('draws a field’s own cell - its sides, the floor and the ceiling to the stone past it - not its crackle on black', () => {
+    // The corridor as it would be with the field's cell bare and the wall past it, but for the crackle over it.
+    const field = box(page([[3, 2, 0], [3, 1, 0xa1]]), 8, 8, 0xb7, 0xb7); // prettier-ignore
+    const bare = box(page(OPEN2), 8, 8, 0xb7, 0xb7);
+    const crackle = EGA_RGBA[Colour.blue + 8];
+    expect(field.filter((v) => v === crackle).length).toBeGreaterThan(20);
+    expect(field.filter((v, i) => v !== crackle && v !== bare[i]).length).toBe(0);
+  });
   it('is black in the dark but for a field’s crackle, in its colour', () => {
     const lit = box(page([[3, 2, 0], [3, 1, 0xa1]], { light: 0 }), 8, 8, 0xb7, 0xb7); // prettier-ignore
     expect(lit.filter((v) => v === EGA_RGBA[Colour.blue + 8]).length).toBeGreaterThan(20);
     expect(lit.every((v) => v === BLACK || v === EGA_RGBA[Colour.blue + 8])).toBe(true);
     const none = box(page(OPEN2, { light: 0 }), 8, 8, 0xb7, 0xb7);
     expect(none.every((v) => v === BLACK)).toBe(true);
+  });
+  it('restyles as the screen does: the helper’s wallOf is screen.ts’s own', () => {
+    const body = (src: string): string =>
+      /function wallOf\(res: Uint8Array, i: number\): WallOf \| undefined \{([\s\S]*?)\n\}/.exec(src)![1].replace(/\s+/g, ' ');
+    const screen = readFileSync(new URL('../../src/ui/screen.ts', import.meta.url), 'utf8');
+    const helper = readFileSync(new URL('./remasteredHelpers.ts', import.meta.url), 'utf8');
+    expect(body(helper)).toBe(body(screen));
+    // And what it gives: a side door's wall plain beside it, a door ahead's, none for a plain wall.
+    const res = r.corridor!.files.DNG3;
+    expect(wallOf(res, 4)!.plain).toEqual(picture(res, 0));
+    expect([wallOf(res, 0xd)!.plain, wallOf(res, 0xd)!.ahead]).toEqual([picture(res, 9), true]);
+    expect(wallOf(res, 0)).toBeUndefined();
   });
   it('keeps PC EGA’s lines in PC EGA', () => {
     const v = box(page(OPEN2, { ega: true }), 8, 8, 0xb7, 0xb7);

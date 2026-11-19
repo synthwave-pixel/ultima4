@@ -91,12 +91,16 @@ export function testCorridor(): U4Remastered {
   return withCorridor;
 }
 
-/** Screen.ts wallOf's rule (not exported): a wall with a door in it beside the same wall plain, for restyle to find the door. */
-function wallOf(res: Uint8Array, i: number): WallOf | undefined {
+/**
+ * Screen.ts's wallOf, copied (screen.ts is shared with Ultima V and keeps it to itself): a wall with a door in it beside
+ * the same wall plain, for restyle to find the door. corridorDrawn.test.ts pins the copy to screen.ts's text.
+ */
+export function wallOf(res: Uint8Array, i: number): WallOf | undefined {
   const twin =
     (i >= 4 && i < 8) || (i >= 0xc && i < 0x10) ? i - 4 : i >= 0x14 && i < 0x18 ? i - 0x14 : i >= 0x18 && i < 0x1c ? i - 0x10 : -1;
+  if (twin < 0) return undefined;
   const stone = picture(res, 9);
-  if (twin < 0 || !stone) return undefined;
+  if (!stone) return undefined;
   return { plain: picture(res, twin), stone, ahead: (i & 0xf8) === 8 || (i & 0xfc) === 0x18 };
 }
 

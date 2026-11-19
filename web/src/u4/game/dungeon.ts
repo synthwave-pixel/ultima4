@@ -264,6 +264,11 @@ const FIRST_CREATURE = 0x90;
 const REAPER = 0xb0;
 const MIMIC = 0xac;
 export const markOf = (tile: number): number => ((tile - FIRST_CREATURE) >> 2) + 1;
+/** A creature's mark in cell `c` (1-15), or 0: not a trap's, a fountain's or a field's low nibble, nor a door's, room's or wall's. */
+export function creatureMark(c: number): number {
+  const kind = c & 0xf0;
+  return kind !== 0x80 && kind !== 0x90 && kind !== 0xa0 && kind < 0xd0 ? c & 0x0f : 0;
+}
 export const creatureOf = (mark: number): number => FIRST_CREATURE + (mark - 1) * 4;
 
 /**

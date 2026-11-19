@@ -308,3 +308,13 @@ map only).
   altar room of Truth's fight (its walls in Deceit's light), PC EGA's line view - `8e-shot-*.png` in the scratchpad; no
   console error but the dev page's favicon.
 - Found on the way: a flaky 8d test (a town's sleeper woke one run in four on the game's dice), fixed.
+
+Review fixes (2026-11-19): the lacking creatures in Ultima V's creature's box and place (the orb and the altar keep
+C_AC23's), a picture file each (`lackingPieces` now gives a `Map` by tile: `lackingFile`, `lackingIndex`,
+`creatureBox`); the corridor fetched beside the art and attached when it comes (`loadRemasteredWhole`'s loaders
+injectable, `attachCorridor`), tried again at the next dungeon entered, the line view meanwhile; a field's own cell
+drawn (its sides, the stone past it) behind its crackle; the slide on the step onto a pit alone; the compass step's
+stop by the cell's own mark, the same in every look (`worthALook`); the glint on the view's own dice; the tables read
+once; the dead doorway clip and a dead clause dropped; tests that kill the easing, the sparkle's step, the near
+fountain's ink and the map's rubble. A fix to PC EGA too: the dungeon map's creature now glides as its slot (`a<slot>`,
+else `c<k>`) where 8d's single creature was `c` - several are shown at once in the corridor.
