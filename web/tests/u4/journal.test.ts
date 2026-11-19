@@ -5,7 +5,9 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { syllables } from '../../src/u4/data/codexText.ts';
 import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { CLUE_STEMS, clueFields, flow, newJournalState, VISION } from '../../src/u4/game/journal.ts';
+import { CLUE_STEMS, clueFields, flow, heard, MAX_NOTES, newJournalState, VISION } from '../../src/u4/game/journal.ts';
+import { journalTop, placeCount } from '../../src/u4/game/journalPages.ts';
+import { forgetCharacter } from '../../src/u4/game/title.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
 import { says, talkTo } from '../../src/u4/game/talk.ts';
@@ -163,5 +165,94 @@ describe("the journal's state (journal.ts)", () => {
     // His name his own words' ("I am Hawkwind, Seer of Souls").
     const name = /I am (\w+)/.exec(data.exe.shops.hawkwind.lines.intro)![1];
     expect(g.journal.notes.find((n) => n.text === counsel)?.who).toBe(name);
+  });
+
+  it('notes Hawkwind’s counsel under Other, and never a merchant’s own words; a pub’s rumour by its keeper', async () => {
+    const { g } = talkingTo(BRITAIN, 1);
+    const merchant = g.monsters.baseTile.indexOf(0x52);
+    expect(merchant).toBeGreaterThanOrEqual(0);
+    g.talkingTo = merchant;
+    heard(g, 'Welcome unto The Mystic Heal! Magic Keys and strong stones for sale.');
+    heard(g, data.exe.shops.hawkwind.lines.intro);
+    expect(g.journal.notes).toEqual([]);
+    const pub = data.exe.shops.pub;
+    heard(g, `${pub.keepers[0]}${pub.lines.says}${pub.rumours[0]}`);
+    expect(g.journal.notes).toMatchObject([{ who: pub.keepers[0], text: flow(pub.rumours[0]) }]);
+    const seer = atShop(data, 1, 'hawkwind');
+    seer.g.s.members[0].status = 'G';
+    seer.g.s.karma.fill(10);
+    steps(seer.g, seer.p, [...data.exe.names.slice(151, 159), 'Take leave']);
+    await talkTo(seer.g, seer.dir, fakeView());
+    expect(seer.g.journal.notes.length).toBe(8);
+    expect(seer.g.journal.notes.every((n) => n.words.length === 0)).toBe(true);
+  });
+
+  it('completes every place when every line of every record is heard', () => {
+    const g = new U4Game(data, new FakePlatform());
+    for (let place = 1; place <= 16; place++) {
+      g.s.location = place;
+      g.town = { map: new Uint8Array(1024), talk: talk(place), floor: 1, door: null };
+      g.journal.entered.push(place);
+    }
+    expect(
+      journalTop(g)
+        .find((l) => l.label.startsWith('Places'))!
+        .label.trimEnd()
+        .endsWith('0/16'),
+    ).toBe(true);
+    for (let place = 1; place <= 16; place++) {
+      g.s.location = place;
+      const records = talk(place);
+      g.town = { map: new Uint8Array(1024), talk: records, floor: 1, door: null };
+      records.forEach((r, i) => {
+        if (!r) return;
+        [g.monsters.talk[0], g.monsters.baseTile[0], g.talkingTo] = [i + 1, 0x20, 0];
+        // What a conversation can say: the topics, and the question's answers only where a question is asked.
+        for (const f of ['job', 'health', 'answer1', 'answer2'] as const) heard(g, r[f]);
+        if (r.questionAfter) for (const f of ['question', 'yes', 'no'] as const) heard(g, r[f]);
+      });
+      const { heard: had, all } = placeCount(g, place);
+      expect([place, had]).toEqual([place, all]);
+    }
+    expect(
+      journalTop(g)
+        .find((l) => l.label.startsWith('Places'))!
+        .label.trimEnd()
+        .endsWith('16/16'),
+    ).toBe(true);
+    // Every note a thorough game takes is kept: every place's clues, the visions, Hawkwind's counsel, Lord British's
+    // answers and the pubs' rumours, all together, are fewer than the most kept.
+    let clues = 0;
+    for (let place = 1; place <= 16; place++) for (const r of talk(place)) if (r) clues += clueFields(g, r).size;
+    const most = clues + 24 + data.exe.shops.hawkwind.counsel.flat().length + data.exe.lbAnswers.length + data.exe.shops.pub.rumours.length;
+    expect(MAX_NOTES).toBeGreaterThanOrEqual(most);
+    expect(g.journal.notes.length).toBeGreaterThan(150);
+  });
+
+  it('keeps only the latest reason a companion would not join', async () => {
+    const { g, p, slot } = talkingTo(BRITAIN, 1);
+    g.talkingTo = -1;
+    g.s.members[0].cls = 0;
+    g.s.karma[1] = 30;
+    g.s.members[0].maxHp = 800;
+    g.random = () => 0xfe;
+    [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+    steps(g, p, ['Join', Pad.B]);
+    await talkTo(g, 'E', fakeView());
+    expect(g.journal.refused).toEqual([1]);
+    // The virtue raised, the party's experience now too little: no longer refused for the virtue.
+    g.s.karma[1] = 60;
+    g.s.members[0].maxHp = 100;
+    steps(g, p, ['Join', Pad.B]);
+    await talkTo(g, 'E', fakeView());
+    expect(g.journal.refused).toEqual([]);
+  });
+
+  it('forgets the journal with the character', () => {
+    const { g } = talkingTo(BRITAIN, 1);
+    g.journal.notes.push({ who: 'x', place: 6, text: 'y', move: 1, words: [] });
+    forgetCharacter(g);
+    expect(g.journal).toEqual(newJournalState());
+    expect(g.notes).toEqual([]);
   });
 });

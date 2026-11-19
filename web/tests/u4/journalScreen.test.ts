@@ -4,7 +4,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { visionSeen } from '../../src/u4/game/journal.ts';
 import { journalTop } from '../../src/u4/game/journalPages.ts';
-import { JOURNAL_KEY } from '../../src/u4/game/journalScreen.ts';
+import { JOURNAL_KEY, nameOf } from '../../src/u4/game/journalScreen.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { steps } from './helpers.ts';
@@ -78,6 +78,11 @@ describe("the journal's screen (journalScreen.ts)", () => {
     // Honesty's hint (how it rises, its shrine, who knows its mantra, its rune) runs past the log: a page, the list again.
     expect(packed(p)).toContain(pack('Hint: It rises as reagents are paid for in full'));
     expect(menus.filter((m) => m === 'Virtues').length).toBeGreaterThan(1);
+  });
+
+  it('titles a page by the line’s name, its state aside', () => {
+    expect(nameOf({ label: 'Spirituality Elevated', name: 'Spirituality', hint: '' })).toBe('Spirituality');
+    expect(nameOf({ label: 'Mystery...', hint: '' })).toBe('Mystery...');
   });
 
   it('opens with ? on the keyboard', async () => {

@@ -7,7 +7,10 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { helpFor } from '../../src/u4/game/lordBritish.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
-import { talkTo } from '../../src/u4/game/talk.ts';
+import { says, talkTo } from '../../src/u4/game/talk.ts';
+import { readTalk } from '../../src/u4/data/talk.ts';
+import { PLACE_FILES } from '../../src/u4/game/town.ts';
+import { TURNED_MANTRA } from '../../src/u4/game/u4Lexicon.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
 import { steps } from './helpers.ts';
@@ -145,6 +148,45 @@ describe('the shrines (C_E72C)', () => {
     await shrine(kb.g, kb.view, HONESTY);
     expect(kb.g.s.karma[SPIRITUALITY]).toBe(56);
     expect(kb.log()).toContain(as(t.visions[0][1]));
+  });
+
+  it('offers Humility’s mantra and pride’s once pride’s is heard, turned about (the owner’s); no other', async () => {
+    const lum = t.mantras[7];
+    const mul = [...lum].reverse().join('');
+    const HUMILITY = 0x20;
+    const run = async (script: (string | number)[]): Promise<{ lists: string[][]; g: U4Game; log: () => string }> => {
+      const { g, p, view, log } = atShrine();
+      [g.s.x, g.s.y] = data.exe.places[HUMILITY - 1];
+      g.talkingTo = -1;
+      await says(g, `The mantra for pride is '${mul.toUpperCase()}'.`);
+      for (const m of t.mantras.slice(1, 7)) await says(g, `'${[...m].reverse().join('')}'`);
+      const lists: string[][] = [];
+      steps(g, p, script);
+      const next = p.next!;
+      p.next = () => {
+        lists.push([...(g.menuShown?.labels ?? [])]);
+        return next();
+      };
+      await shrine(g, view, HUMILITY);
+      return { lists, g, log };
+    };
+    const cap = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
+    const right = await run(['Humility', '1', cap(lum), Pad.A, Pad.A]);
+    expect(right.lists.find((l) => l.includes(cap(lum)))).toEqual(['Ahm', 'Mu', 'Summ', cap(mul), cap(lum)]);
+    expect(right.g.s.karma[SPIRITUALITY]).toBe(53);
+    const wrong = await run(['Humility', '1', cap(mul)]);
+    expect(wrong.log()).toContain(as(t.lines.wrongMantra));
+    expect(wrong.g.s.karma[SPIRITUALITY]).toBe(47);
+    // The fact behind it: Magincia's ghost (record 5) says pride's mantra, Humility's turned about, and no record of any
+    // place says another mantra turned about.
+    const records = PLACE_FILES.flatMap((f) => readTalk(data.files.get(`${f}.TLK`)));
+    const said = (r: (typeof records)[number]): string => (r ? [r.answer1, r.answer2, r.yes, r.no, r.job].join(' ') : '');
+    expect(said(readTalk(data.files.get('MAGINCIA.TLK'))[4])).toMatch(new RegExp(`'${mul}'`, 'i'));
+    expect(TURNED_MANTRA).toBe(7);
+    for (const m of t.mantras.slice(0, 7)) {
+      const turned = new RegExp(`(^|[^a-z])${[...m].reverse().join('')}([^a-z]|$)`, 'i');
+      expect(records.filter((r) => turned.test(said(r)))).toEqual([]);
+    }
   });
 
   it('elevates at 99 after three cycles: the virtue 0, the rune’s picture; Hawkwind and Lord British see it', async () => {

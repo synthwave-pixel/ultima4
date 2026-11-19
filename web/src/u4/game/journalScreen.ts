@@ -25,8 +25,8 @@ export interface JournalView {
 /** The log's window (play.ts's MESSAGES). */
 const LOG = 2;
 
-/** A line's name, without its count or state ("Bell Book Candle  0/3", "Honesty      Elevated"). */
-const nameOf = (line: JournalLine): string => line.label.replace(/\s{2,}.*$/, '').trim();
+/** A line's name, without its count or state ("Bell Book Candle", "Spirituality"); a mystery's label as it is. */
+export const nameOf = (line: JournalLine): string => line.name ?? line.label.trim();
 
 export async function journalScreen(g: U4Game, view: JournalView): Promise<void> {
   /** Whether text fits the log, a line kept clear: longer, its beginning would scroll away before it is read. */

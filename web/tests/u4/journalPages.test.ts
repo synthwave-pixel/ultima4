@@ -290,4 +290,43 @@ describe("the journal's pages (journalPages.ts)", () => {
     // Nor the moons (Spirituality's gate, the black stone's night), nor a number.
     expect(all).not.toMatch(/\bmoons?\b|\d/i);
   });
+
+  it('lists the bell, book and candle in the order they were learnt of, the mysteries after', () => {
+    const { g } = party(1);
+    g.journal.named.push('candle');
+    expect(page(g, 'Bell Book Candle').map((l) => l.label.trimEnd())).toEqual(['Candle', 'Mystery...', 'Mystery...']);
+    g.journal.named.push('bell');
+    expect(page(g, 'Bell Book Candle').map((l) => l.label.trimEnd())).toEqual(['Candle', 'Bell', 'Mystery...']);
+  });
+
+  it('fits every name whole on its line, the state in its note where both will not fit', () => {
+    const { g } = party(1);
+    g.s.karma.fill(70); // Steadfast: "Spirituality" and it are one letter too many
+    const spirituality = page(g, 'Virtues')[6];
+    expect(spirituality.name).toBe(exe.names[157]);
+    expect(spirituality.label.trimEnd()).toBe(exe.names[157]);
+    expect(spirituality.note?.startsWith('Steadfast.')).toBe(true);
+    g.s.karma[6] = 0;
+    expect(page(g, 'Virtues')[6].label).toBe(`${exe.names[157]} Elevated`);
+    expect(page(g, 'Virtues')[6].name).toBe(exe.names[157]);
+    for (const l of journalTop(g)) expect(l.label.startsWith(l.name ?? '')).toBe(true);
+  });
+
+  it('shows Humility’s mantra as it was heard, turned about, never as it is', async () => {
+    const { g } = party(1);
+    const lum = exe.shrine.mantras[7];
+    const mul = [...lum].reverse().join('');
+    g.talkingTo = -1;
+    await says(g, `The mantra for pride is '${mul.toUpperCase()}'.`);
+    const humility = page(g, 'Virtues')[7];
+    expect(humility.note).toContain(`Mantra heard: ${mul.toUpperCase()}.`);
+    expect(everything(g)).not.toMatch(whole(lum));
+    // No other mantra is heard turned about.
+    for (const m of exe.shrine.mantras.slice(0, 7)) await says(g, `It is '${[...m].reverse().join('')}'.`);
+    expect(
+      page(g, 'Virtues')
+        .slice(0, 7)
+        .map((l) => l.note),
+    ).toEqual(Array<string>(7).fill('Nothing yet known of its shrine.'));
+  });
 });

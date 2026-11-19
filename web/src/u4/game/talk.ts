@@ -25,7 +25,8 @@ import { lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
-import { heard, refused } from './journal.ts';
+import { heard, refused, refusedNoMore } from './journal.ts';
+import { learnTurned } from './u4Lexicon.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
@@ -98,6 +99,7 @@ export async function says(g: U4Game, text: string): Promise<void> {
   else toLog(g);
   await wrapped(g, flow(text));
   g.words.learn(g, text);
+  learnTurned(g, text);
   heard(g, text);
 }
 
@@ -281,6 +283,8 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
     refused(g, cls);
     return false;
   }
+  // (Not refused for the virtue now, whatever the journal kept of before.)
+  refusedNoMore(g, cls);
   if (100 * s.size + 100 > s.members[0].maxHp) {
     await says(g, 'Thou art not experienced enough for me to join thee.');
     return false;

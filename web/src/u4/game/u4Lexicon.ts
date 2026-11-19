@@ -12,6 +12,7 @@ import type { Lexicon } from '../../game/lexicon.ts';
 import { key } from '../../game/words.ts';
 import { readTalk } from '../data/talk.ts';
 import type { U4Data } from './data.ts';
+import type { U4Game } from './game.ts';
 import { PLACE_FILES } from './town.ts';
 
 /** The standard topics every townsman answers (D_2A90). */
@@ -36,3 +37,20 @@ export function u4Lexicon(data: U4Data, more: readonly string[] = []): Lexicon {
   if (more.length === 0) cached.set(data, lexicon);
   return lexicon;
 }
+
+/**
+ * The one mantra 1985 has said only turned about: Humility's, which Magincia's ghost gives as pride's ("...is 'MUL'")
+ * and Vesper's Gem as its opposite (a fact of the TLKs, pinned in shrine.test). Heard so, the word heard is kept as it
+ * was said (the owner's: the shrine then offers it and Humility's own; the journal shows it as heard, never the
+ * mantra). No other word or mantra is ever learnt turned about here (Goeth's words are words.ts's own rule).
+ */
+export const TURNED_MANTRA = 7;
+
+/** Learn the turned mantra from what was said: the word heard whole, as it was said (game/words.ts Vocabulary.add). */
+export function learnTurned(g: U4Game, text: string): void {
+  const turned = turnedMantra(g.data);
+  if (new RegExp(`(^|[^a-z])${turned}([^a-z]|$)`, 'i').test(text)) g.words.add(turned);
+}
+
+/** Humility's mantra turned about, as it was said. */
+export const turnedMantra = (data: U4Data): string => [...data.exe.shrine.mantras[TURNED_MANTRA]].reverse().join('');

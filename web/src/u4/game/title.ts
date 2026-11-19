@@ -11,6 +11,7 @@
  */
 
 import { newVirtueState } from './virtue.ts';
+import { newJournalState } from './journal.ts';
 import { chooseCharacter, newCharacter } from '../../game/characters.ts';
 import type { Effects } from '../../game/io.ts';
 import { titleShown } from '../../game/menu.ts';
@@ -36,6 +37,14 @@ const COPYRIGHT = 'Copyright 1987 Lord British';
 const PROMPT = 'Options: ';
 /** The creatures go on to their next frames every this many of the menu's ticks. */
 const FRAME_TICKS = 3;
+
+/** A new character's game forgets the last one's own: its notes, tips given, the virtues' throttles and the journal. */
+export function forgetCharacter(g: U4Game): void {
+  g.notes = [];
+  g.tipsShown = new Set();
+  g.virtue = newVirtueState();
+  g.journal = newJournalState();
+}
 
 export class U4Title {
   readonly tables: TitleTables;
@@ -142,9 +151,7 @@ export class U4Title {
       g.titleIdle = null;
     }
     if (made) {
-      g.notes = [];
-      g.tipsShown = new Set();
-      g.virtue = newVirtueState();
+      forgetCharacter(g);
       chooseCharacter(newCharacter());
       saveOptions(g.options);
       localSave.write(g);

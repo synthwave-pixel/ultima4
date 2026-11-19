@@ -28,6 +28,7 @@ import type { U4Game } from './game.ts';
 import { log, matches, readWord, tell } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
 import { cameTo, visionSeen } from './journal.ts';
+import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 
 /** What a shrine needs of the play screen: the log, the panel, SHRINE.CON shown on the view (null: the map), the view. */
 export interface ShrineView {
@@ -88,11 +89,22 @@ async function cyclesAsked(g: U4Game, prompt: string): Promise<number | null> {
   return i;
 }
 
-/** The mantras the party has heard, whole (Mu is not "much"), each with its virtue. */
-const heardMantras = (g: U4Game): { word: string; v: number }[] =>
-  g.data.exe.shrine.mantras
-    .map((m, v) => ({ word: g.words.forStub(m, true), v }))
-    .filter((h): h is { word: string; v: number } => h.word !== null);
+/**
+ * The mantras the party has heard, whole (Mu is not "much"), each with its virtue; and Humility's turned about, heard as
+ * pride's (u4Lexicon.ts learnTurned): the owner's - that word as it was heard, a wrong mantra (OTHER), and Humility's
+ * own beside it, as one who heard "the opposite of pride" might chant either.
+ */
+function heardMantras(g: U4Game): { word: string; v: number }[] {
+  const mantras = g.data.exe.shrine.mantras;
+  const out: { word: string; v: number }[] = [];
+  mantras.forEach((m, v) => {
+    const turned = v === TURNED_MANTRA ? g.words.forStub(turnedMantra(g.data), true) : null;
+    if (turned) out.push({ word: turned, v: OTHER });
+    const word = g.words.forStub(m, true) ?? (turned ? m : null);
+    if (word) out.push({ word, v });
+  });
+  return out;
+}
 
 /**
  * "Mantra:": the mantra's virtue, OTHER for a word that is none of them, or null for none (B). The list is the mantras
@@ -113,7 +125,7 @@ async function mantraAsked(g: U4Game, prompt: string, last: number): Promise<num
     heard.map(({ word }) => ({ label: word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() })),
     Math.max(
       0,
-      heard.findIndex(({ v }) => v === last),
+      heard.findIndex(({ v }) => last >= 0 && v === last),
     ),
   );
   if (i < 0) return null;

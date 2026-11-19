@@ -15,7 +15,6 @@
  * journal's pages (journalPages.ts) read it.
  */
 
-import { creatureName } from '../data/avatarExe.ts';
 import { syllables } from '../data/codexText.ts';
 import type { TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
@@ -60,8 +59,11 @@ export const newJournalState = (): JournalState => ({
   notes: [],
 });
 
-/** The most notes kept (Ultima V's journal's): the oldest go. */
-const MAX_NOTES = 200;
+/**
+ * The most notes kept, the oldest going past it: more than a thorough game takes - every place's clues, the visions,
+ * Hawkwind's counsel, Lord British's answers and the pubs' rumours together (journal.test) - so none is lost to it.
+ */
+export const MAX_NOTES = 500;
 
 /** A save's journal as far as it is sound; an empty one for what is not (older saves have none). */
 export function validJournalState(d: unknown): JournalState {
@@ -132,14 +134,36 @@ const LORD_BRITISH = 0x5e;
 const LB_NAME = 92;
 
 /** A word whole, its case aside. */
-const whole = (w: string): RegExp => new RegExp(`(^|[^a-z])${w.replace(/[^a-z]/gi, '')}([^a-z]|$)`, 'i');
+export const whole = (w: string): RegExp => new RegExp(`(^|[^a-z])${w.replace(/[^a-z]/gi, '')}([^a-z]|$)`, 'i');
+
+/** The words the journal listens for, as the player's files have them, each made a pattern once. */
+interface Heard {
+  mantras: RegExp[];
+  syllables: RegExp[];
+  stones: RegExp[];
+}
+const patterns = new WeakMap<U4Game['data'], Heard>();
+function listens(g: U4Game): Heard {
+  let p = patterns.get(g.data);
+  if (!p) {
+    const exe = g.data.exe;
+    p = {
+      mantras: exe.shrine.mantras.map(whole),
+      syllables: syllables(exe.codex.passage).map(whole),
+      stones: exe.items.stoneColours.map((c) => new RegExp(`\\b${c} stone`, 'i')),
+    };
+    patterns.set(g.data, p);
+  }
+  return p;
+}
 
 /** The clue words in what was said: CLUES', and "mantra" for a mantra, "syllable" for a syllable of the Word. */
 export function cluesIn(g: U4Game, said: string): string[] {
   const out = new Set<string>();
+  const p = listens(g);
   for (const m of said.matchAll(CLUE_RE)) out.add(m[1].toLowerCase().replace('moon gate', 'moongate'));
-  if (g.data.exe.shrine.mantras.some((m) => whole(m).test(said))) out.add('mantra');
-  if (syllables(g.data.exe.codex.passage).some((s) => whole(s).test(said))) out.add('syllable');
+  if (p.mantras.some((m) => m.test(said))) out.add('mantra');
+  if (p.syllables.some((s) => s.test(said))) out.add('syllable');
   return [...out];
 }
 
@@ -158,22 +182,28 @@ const stemOf = (keyword: string): string | undefined => CLUE_STEMS[keyword.trim(
 
 /**
  * A record's clues, by id: an answer to a keyword that is a clue word's, or whose words name one; the reply to the
- * question asked after such a keyword ('reply', yes or no, either telling it); any other field whose words name one.
+ * question asked after such a keyword ('reply', yes or no, either telling it); any other field whose words name one -
+ * the question and its answers only where C_A4B4 asks it (a record with no topic to ask it after never does). Worked
+ * out once a record.
  */
 export function clueFields(g: U4Game, r: TalkRecord): Map<string, Clue> {
+  const had = clueCache.get(r);
+  if (had) return had;
   const out = new Map<string, Clue>();
+  clueCache.set(r, out);
   const words = (f: Field): string[] => cluesIn(g, flow(r[f]));
   const keyed: Partial<Record<Field, string | undefined>> = { answer1: stemOf(r.keyword1), answer2: stemOf(r.keyword2) };
   const after = r.questionAfter === 'keyword1' ? keyed.answer1 : r.questionAfter === 'keyword2' ? keyed.answer2 : undefined;
   for (const f of FIELDS) {
-    if (f === 'yes' || f === 'no') continue;
+    if (f === 'yes' || f === 'no' || (f === 'question' && !r.questionAfter)) continue;
     const w = new Set([...words(f), ...(keyed[f] ? [keyed[f]] : [])]);
     if (w.size) out.set(f, { fields: [f], words: [...w] });
   }
   if (after) out.set('reply', { fields: ['yes', 'no'], words: [...new Set([after, ...words('yes'), ...words('no')])] });
-  else for (const f of ['yes', 'no'] as const) if (words(f).length) out.set(f, { fields: [f], words: words(f) });
+  else if (r.questionAfter) for (const f of ['yes', 'no'] as const) if (words(f).length) out.set(f, { fields: [f], words: words(f) });
   return out;
 }
+const clueCache = new WeakMap<TalkRecord, Map<string, Clue>>();
 
 /** Where a note was taken, as the journal says it: the place's name, a shrine's, or Britannia. */
 export function placeName(g: U4Game, place: number): string {
@@ -217,12 +247,13 @@ export const THINGS: Record<string, RegExp> = {
  */
 function hearsOf(g: U4Game, said: string): void {
   const j = g.journal;
+  const p = listens(g);
   for (const [thing, re] of Object.entries(THINGS)) if (re.test(said)) add(j.named, thing);
-  g.data.exe.items.stoneColours.forEach((c, i) => {
-    if (new RegExp(`\\b${c} stone`, 'i').test(said)) add(j.named, `stone:${i}`);
+  p.stones.forEach((re, i) => {
+    if (re.test(said)) add(j.named, `stone:${i}`);
   });
-  syllables(g.data.exe.codex.passage).forEach((syl, i) => {
-    if (whole(syl).test(said)) add(j.syllables, i);
+  p.syllables.forEach((re, i) => {
+    if (re.test(said)) add(j.syllables, i);
   });
   const s = g.s;
   for (const m of s.members) if (m.name && m.cls !== s.members[0].cls && whole(m.name).test(said)) add(j.named, `companion:${m.cls}`);
@@ -235,8 +266,10 @@ function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): string 
 
 /**
  * What was said to the party (talk.ts's `says`): the things, stones, syllables and companions named heard of; and, said
- * by someone talked to, a clue of theirs taken down - a townsman's by their record (clueFields), Lord British's or a
- * merchant's where its words name one.
+ * by someone talked to, a clue of theirs taken down - a townsman's by their record (clueFields: every clue of theirs
+ * that says the same words heard at once, as Yew's Silent's "Beh..." to each topic), Lord British's where its words name
+ * one, a pub's rumour by its keeper (SHP_pub's C_DE35). A merchant's own words are no clue ("The Mystic Heal"), nor
+ * Hawkwind's but his counsel (noteSaid).
  */
 export function heard(g: U4Game, text: string): void {
   const said = flow(text);
@@ -255,27 +288,40 @@ export function heard(g: U4Game, text: string): void {
     // TLK_join's companion is a town's record 1 (talk.ts join): met.
     if (place >= 5 && place <= 12 && record === 1) add(j.named, `companion:${place - 5}`);
     if (said.endsWith(`I am ${flow(r.name)}`)) return add(j.heard, `${place}.${record}.name`);
+    let first: { text: string; words: string[] } | null = null;
     for (const [id, clue] of clueFields(g, r)) {
       const f = clue.fields.find((k) => flow(r[k]) === said);
       if (!f) continue;
       add(j.heard, `${place}.${record}.${id}`);
       const asked = f === 'yes' || f === 'no' ? `${flow(r.question)} ` : '';
-      return note(g, whoIs(g, place, record, r), place, `${asked}${said}`, clue.words);
+      first ??= { text: `${asked}${said}`, words: [] };
+      first.words = [...new Set([...first.words, ...clue.words])];
     }
+    if (first) return note(g, whoIs(g, place, record, r), place, first.text, first.words);
     // A townsman's answer that is no clue; else what is said across a counter (a merchant's own words, shops.ts).
     if (FIELDS.some((f) => flow(r[f]) === said)) return;
   }
-  const words = cluesIn(g, said);
-  if (!words.length) return;
-  const who = n.baseTile[slot] === LORD_BRITISH ? g.data.exe.names[LB_NAME] : creatureName(g.data.exe, n.baseTile[slot]);
-  note(g, who, place, said, words);
+  if (n.baseTile[slot] === LORD_BRITISH) {
+    const words = cluesIn(g, said);
+    if (words.length) note(g, g.data.exe.names[LB_NAME], place, said, words);
+    return;
+  }
+  // A pub's rumour, after its keeper's name and "says" (C_DE35): taken down by them.
+  const pub = g.data.exe.shops.pub;
+  pub.rumours.forEach((rumour, i) => {
+    const told = flow(rumour);
+    if (said.endsWith(told)) note(g, pub.keepers[i], place, told, cluesIn(g, told));
+  });
 }
 
-/** Something said taken down whole, clue or not (Hawkwind's counsel, SHP_hawkwind): `who` said it, where the party is. */
+/**
+ * Something said taken down whole, clue or not (Hawkwind's counsel, SHP_hawkwind): `who` said it, where the party is;
+ * under no topic of the quest's (his "strong stones" are none), so Other.
+ */
 export function noteSaid(g: U4Game, who: string, text: string): void {
   const said = flow(text);
   hearsOf(g, said);
-  note(g, who, g.s.location, said, cluesIn(g, said));
+  note(g, who, g.s.location, said, []);
 }
 
 /** C_E72C: the party at the shrine of virtue `v`, let in or kept out. */
@@ -302,4 +348,10 @@ export function entered(g: U4Game, loc: number): void {
 /** TLK_join: the companion of class `cls` would not join, their virtue too low. */
 export function refused(g: U4Game, cls: number): void {
   add(g.journal.refused, cls);
+}
+
+/** TLK_join: the companion of class `cls` joined, or would not for another reason (experience): no longer refused for virtue. */
+export function refusedNoMore(g: U4Game, cls: number): void {
+  const j = g.journal;
+  j.refused = j.refused.filter((c) => c !== cls);
 }

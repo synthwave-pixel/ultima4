@@ -31,10 +31,13 @@ import {
 import { ITEM } from './search.ts';
 import { PLACE_FILES } from './town.ts';
 import { bandWord } from './virtue.ts';
+import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 
 /** A line of the journal: what it says, its state (the note under the list), its hint, and what A opens or reads. */
 export interface JournalLine {
   label: string;
+  /** Its name, without its count or state (a page's title, journalScreen.ts); none for a mystery. */
+  name?: string;
   /** What it is, at the list's foot while the bar is on it (menu.ts Item.note). */
   note?: string;
   hint: string;
@@ -50,12 +53,14 @@ export interface JournalLine {
 export const MYSTERY = 'A mystery...';
 const UNKNOWN = 'Mystery...';
 
-/** The menu's width, in letters: a count or a state set against its right edge (a name too long cut, with a stop). */
+/**
+ * The menu's width, in letters: a count or a state set against its right edge. A name and its state too long for the
+ * line together (Spirituality, Steadfast) give the line to the name, whole: the state is the note's (virtueLine).
+ */
 const WIDTH = 21;
-export function row(name: string, right: string): string {
-  const room = right ? WIDTH - right.length - 1 : WIDTH;
-  const shown = name.length > room ? `${name.slice(0, room - 1)}.` : name;
-  return `${shown}${right.padStart(WIDTH - shown.length)}`;
+export function row(name: string, right: string): { label: string; name: string } {
+  if (right && name.length + 1 + right.length > WIDTH) return { label: name.slice(0, WIDTH), name };
+  return { label: `${name}${right.padStart(WIDTH - name.length)}`, name };
 }
 
 const cap = (w: string): string => `${w.charAt(0).toUpperCase()}${w.slice(1)}`;
@@ -93,22 +98,36 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   const found = j.shrines.includes(v);
   const rune = (s.runes & (1 << v)) !== 0;
   const mantra = mantraHeard(g, v);
+  // Humility's heard only turned about, as pride's (u4Lexicon.ts learnTurned): shown as heard, never as it is.
+  const turned = mantra ? null : v === TURNED_MANTRA ? g.words.forStub(turnedMantra(g.data), true) : null;
   const seen = [1, 2, 3].filter((c) => sawVision(g, v, c));
   const state: string[] = [];
   if (found) state.push('Shrine found.');
   if (rune) state.push('Rune held.');
   if (mantra) state.push(`Mantra: ${mantra.toUpperCase()}.`);
+  else if (turned) state.push(`Mantra heard: ${turned.toUpperCase()}.`);
   if (seen.length) state.push(`Visions seen: ${seen.length}.`);
   if (elevated) state.push(`Elevated: its rune ${runeLetter(g.data.exe.codex, v)}.`);
   const read: { text: string; dim: boolean }[] = [
     { text: found ? 'Its shrine: found.' : 'Its shrine: not yet found.', dim: !found },
     { text: rune ? 'Its rune: held.' : 'Its rune: not held.', dim: !rune },
-    { text: mantra ? `Its mantra: ${mantra.toUpperCase()}.` : 'Its mantra: not yet heard.', dim: !mantra },
+    {
+      text: mantra
+        ? `Its mantra: ${mantra.toUpperCase()}.`
+        : turned
+          ? `Its mantra, as heard: ${turned.toUpperCase()}.`
+          : 'Its mantra: not yet heard.',
+      dim: !mantra && !turned,
+    },
   ];
   for (const c of seen) read.push({ text: '', dim: false }, { text: g.data.exe.shrine.visions[v][c - 1], dim: false });
   if (elevated) read.push({ text: '', dim: false }, { text: `Elevated. Its rune: ${runeLetter(g.data.exe.codex, v)}.`, dim: false });
+  const band = elevated ? 'Elevated' : (bandWord(s.karma[v]) ?? '');
+  const line = row(virtueName(g, v), band);
+  // (Too long beside its name - Spirituality, Steadfast - the band leads the note.)
+  if (!line.label.endsWith(band)) state.unshift(`${band}.`);
   return {
-    label: row(virtueName(g, v), elevated ? 'Elevated' : (bandWord(s.karma[v]) ?? '')),
+    ...line,
     note: state.length ? state.join(' ') : 'Nothing yet known of its shrine.',
     hint: virtueHint(g, v),
     read,
@@ -120,7 +139,7 @@ function virtueLine(g: U4Game, v: number): JournalLine {
 function runeLines(g: U4Game): JournalLine[] {
   return EIGHT.map((v) => {
     const held = (g.s.runes & (1 << v)) !== 0;
-    return { label: row(virtueName(g, v), held ? 'held' : ''), note: held ? 'Held.' : MYSTERY, hint: runeHint(g, v) };
+    return { ...row(virtueName(g, v), held ? 'held' : ''), note: held ? 'Held.' : MYSTERY, hint: runeHint(g, v) };
   });
 }
 
@@ -134,15 +153,24 @@ function stoneLines(g: U4Game): JournalLine[] {
     const held = (g.s.stones & (1 << i)) !== 0;
     const known = stoneKnown(g, i);
     return {
-      label: known ? row(colour, held ? 'held' : '') : UNKNOWN,
+      ...(known ? row(colour, held ? 'held' : '') : { label: UNKNOWN }),
       note: held ? 'Held.' : known ? 'Heard of.' : MYSTERY,
       hint: stoneHint(g, i, known),
     };
   });
 }
 
+/**
+ * The bell, book and candle: those known in the order the party learnt of them (as heard of: `named`'s order; those
+ * held unheard of after), then the mysteries - never in the order the Abyss asks for them, which their places in a
+ * fixed list would give away.
+ */
 function itemLines(g: U4Game): JournalLine[] {
-  return ITEMS.map(({ what, held, used, vision }) => {
+  const learnt = (what: string): number => {
+    const i = g.journal.named.indexOf(what);
+    return i < 0 ? Infinity : i;
+  };
+  const lines = ITEMS.map(({ what, held, used, vision }): JournalLine => {
     const hold = has(g, held);
     const known = hold || g.journal.named.includes(what) || sawVision(g, vision, 3);
     const hint = thingHint(g, ITEM_TELLERS[what]);
@@ -150,18 +178,21 @@ function itemLines(g: U4Game): JournalLine[] {
     const use = has(g, used);
     const seen = sawVision(g, vision, 3);
     return {
-      label: row(useName(g, what), hold ? (use ? 'used' : 'held') : ''),
+      ...row(useName(g, what), hold ? (use ? 'used' : 'held') : ''),
       note: `${hold ? (use ? 'Held, and used.' : 'Held.') : 'Heard of.'}${seen ? ' A vision told of it.' : ''}`,
       hint,
       ...(seen ? { read: [{ text: g.data.exe.shrine.visions[vision][2], dim: false }] } : {}),
     };
   });
+  const order = ITEMS.map((it, i) => ({ i, known: lines[i].label !== UNKNOWN, at: learnt(it.what) }));
+  order.sort((a, b) => Number(b.known) - Number(a.known) || a.at - b.at || a.i - b.i);
+  return order.map(({ i }) => lines[i]);
 }
 
 function keyLines(g: U4Game): JournalLine[] {
   return principles(g).map((p, i) => {
     const held = has(g, KEY_BITS[i]);
-    return { label: row(p, held ? 'held' : ''), note: held ? 'Held.' : 'Not held.', hint: keyHint(p) };
+    return { ...row(p, held ? 'held' : ''), note: held ? 'Held.' : 'Not held.', hint: keyHint(p) };
   });
 }
 
@@ -170,7 +201,7 @@ function wordLines(g: U4Game): JournalLine[] {
   return principles(g).map((p, i) => {
     const heard = g.journal.syllables.includes(i);
     const syl = parts[i].toUpperCase();
-    return { label: row(p, heard ? syl : ''), note: heard ? `Its syllable: ${syl}.` : 'Not yet heard.', hint: syllableHint(g, i) };
+    return { ...row(p, heard ? syl : ''), note: heard ? `Its syllable: ${syl}.` : 'Not yet heard.', hint: syllableHint(g, i) };
   });
 }
 
@@ -205,7 +236,7 @@ function thingLines(g: U4Game): JournalLine[] {
     const cast = t.note !== undefined;
     if (!t.held && !cast && !g.journal.named.includes(t.what)) return { label: UNKNOWN, note: MYSTERY, hint };
     const right = t.held > 1 ? `${t.held}` : t.held ? 'held' : cast ? 'cast' : '';
-    return { label: row(t.name, right), note: t.note ?? (t.held ? 'Held.' : 'Heard of.'), hint };
+    return { ...row(t.name, right), note: t.note ?? (t.held ? 'Held.' : 'Heard of.'), hint };
   });
 }
 
@@ -241,25 +272,24 @@ const heading = (g: U4Game, n: JournalNote): string => {
   return `${[n.who, where !== n.who ? where : ''].filter(Boolean).join(', ')}, move ${n.move}:`;
 };
 
-/** Whether a place is done with: entered, and all its clues heard. */
-function placeDone(g: U4Game, place: number): boolean {
-  const { heard, all } = placeCount(g, place);
-  return g.journal.entered.includes(place) && heard === all;
+/** Whether a place is done with: entered, and all its clues heard (`count`, its placeCount). */
+function placeDone(g: U4Game, place: number, count: { heard: number; all: number }): boolean {
+  return g.journal.entered.includes(place) && count.heard === count.all;
 }
 
 /** A place's line: entered or not, its clues heard of all; A, the notes taken there. */
-function placeLine(g: U4Game, place: number): JournalLine {
+function placeLine(g: U4Game, place: number, count: { heard: number; all: number }): JournalLine {
   const name = g.data.exe.placeNames[place - 1];
   const hint = placeHint(g, place);
-  if (!g.journal.entered.includes(place)) return { label: row(name, ''), note: 'Not yet entered.', hint };
-  const { heard, all } = placeCount(g, place);
+  if (!g.journal.entered.includes(place)) return { ...row(name, ''), note: 'Not yet entered.', hint };
+  const { heard, all } = count;
   const read: { text: string; dim: boolean }[] = [];
   for (const n of [...g.journal.notes].reverse().filter((n) => n.place === place))
     read.push({ text: heading(g, n), dim: false }, { text: n.text, dim: false }, { text: '', dim: false });
   if (all > heard) read.push({ text: `${all - heard} more to hear.`, dim: true });
   if (!read.length) read.push({ text: 'Nothing here bears on the quest.', dim: true });
   return {
-    label: row(name, all ? `${heard}/${all}` : 'entered'),
+    ...row(name, all ? `${heard}/${all}` : 'entered'),
     note: all ? `Entered. ${heard} of its ${all} clues heard.` : 'Entered.',
     hint,
     read,
@@ -275,7 +305,7 @@ function dungeonLine(g: U4Game, place: number): JournalLine {
   const d = place - 17;
   const stone = d < 6 && (g.s.stones & (1 << d)) !== 0;
   return {
-    label: row(name, been ? 'entered' : ''),
+    ...row(name, been ? 'entered' : ''),
     note: `${been ? 'Entered.' : 'Not yet entered.'}${stone ? ' Its stone held.' : ''}`,
     hint: placeHint(g, place),
   };
@@ -299,7 +329,7 @@ function companionLines(g: U4Game): JournalLine[] {
       : refused
         ? `Would not join: ${exe.names[151 + m.cls]} too low.`
         : `In ${exe.placeNames[4 + m.cls]}.`;
-    out.push({ label: row(m.name, joined ? 'in party' : ''), note, hint });
+    out.push({ ...row(m.name, joined ? 'in party' : ''), note, hint });
   });
   return out;
 }
@@ -366,7 +396,7 @@ function clueLines(g: U4Game): JournalLine[] {
     for (const { n, done } of [...mine.filter((m) => !m.done), ...mine.filter((m) => m.done)])
       read.push({ text: heading(g, n), dim: done }, { text: n.text, dim: done }, { text: '', dim: done });
     const live = mine.filter((m) => !m.done).length;
-    out.push({ label: row(t.name, live === mine.length ? `${mine.length}` : `${live}/${mine.length}`), hint: '', read });
+    out.push({ ...row(t.name, live === mine.length ? `${mine.length}` : `${live}/${mine.length}`), hint: '', read });
   }
   return out;
 }
@@ -379,12 +409,13 @@ export function journalTop(g: U4Game): JournalLine[] {
   const j = g.journal;
   const h = hints(g);
   const places = Array.from({ length: 16 }, (_, i) => i + 1);
+  const counts = places.map((p) => placeCount(g, p));
   const dungeons = Array.from({ length: 8 }, (_, i) => 17 + i);
   const held = things(g).filter((t) => t.held > 0).length;
   const page = (title: string, lines: JournalLine[]): NonNullable<JournalLine['open']> => ({ title, lines });
   return [
     {
-      label: row('Virtues', `${EIGHT.filter((v) => s.karma[v] === 0).length}/8`),
+      ...row('Virtues', `${EIGHT.filter((v) => s.karma[v] === 0).length}/8`),
       note: 'The eight, each by how far the Avatar has come in it.',
       hint: h.virtues,
       open: page(
@@ -392,38 +423,38 @@ export function journalTop(g: U4Game): JournalLine[] {
         EIGHT.map((v) => virtueLine(g, v)),
       ),
     },
-    { label: row('Runes', `${bits(s.runes)}/8`), hint: h.runes, open: page('Runes', runeLines(g)) },
-    { label: row('Stones', `${bits(s.stones)}/8`), hint: h.stones, open: page('Stones', stoneLines(g)) },
+    { ...row('Runes', `${bits(s.runes)}/8`), hint: h.runes, open: page('Runes', runeLines(g)) },
+    { ...row('Stones', `${bits(s.stones)}/8`), hint: h.stones, open: page('Stones', stoneLines(g)) },
     {
-      label: row('Bell Book Candle', `${ITEMS.filter((i) => has(g, i.held)).length}/3`),
+      ...row('Bell Book Candle', `${ITEMS.filter((i) => has(g, i.held)).length}/3`),
       hint: h.items,
       open: page('Bell Book Candle', itemLines(g)),
     },
     {
-      label: row('Three-part key', `${KEY_BITS.filter((b) => has(g, b)).length}/3`),
+      ...row('Three-part key', `${KEY_BITS.filter((b) => has(g, b)).length}/3`),
       hint: h.key,
       open: page('Three-part key', keyLines(g)),
     },
-    { label: row('Word of Passage', `${j.syllables.length}/3`), hint: h.word, open: page('Word of Passage', wordLines(g)) },
-    { label: row('Other things', `${held}/6`), hint: h.things, open: page('Other things', thingLines(g)) },
+    { ...row('Word of Passage', `${j.syllables.length}/3`), hint: h.word, open: page('Word of Passage', wordLines(g)) },
+    { ...row('Other things', `${held}/6`), hint: h.things, open: page('Other things', thingLines(g)) },
     {
-      label: row('Places', `${places.filter((p) => placeDone(g, p)).length}/16`),
+      ...row('Places', `${places.filter((p, i) => placeDone(g, p, counts[i])).length}/16`),
       note: 'Each entered, and all its clues heard.',
       hint: h.places,
       open: page(
         'Places',
-        places.map((p) => placeLine(g, p)),
+        places.map((p, i) => placeLine(g, p, counts[i])),
       ),
     },
     {
-      label: row('Dungeons', `${dungeons.filter((d) => j.entered.includes(d)).length}/8`),
+      ...row('Dungeons', `${dungeons.filter((d) => j.entered.includes(d)).length}/8`),
       hint: h.dungeons,
       open: page(
         'Dungeons',
         dungeons.map((d) => dungeonLine(g, d)),
       ),
     },
-    { label: row('Companions', `${s.size - 1}/7`), hint: h.companions, open: page('Companions', companionLines(g)) },
-    { label: row('Clues heard', `${j.notes.length}`), hint: '', open: page('Clues heard', clueLines(g)) },
+    { ...row('Companions', `${s.size - 1}/7`), hint: h.companions, open: page('Companions', companionLines(g)) },
+    { ...row('Clues heard', `${j.notes.length}`), hint: '', open: page('Clues heard', clueLines(g)) },
   ];
 }
