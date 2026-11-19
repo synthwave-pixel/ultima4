@@ -14,6 +14,9 @@
  * Plan 7c draws the Remastered corridor and plan 10 the other machines (lineLook).
  */
 
+import { remastered } from './enhanced.ts';
+import { artTile } from './viewArt.ts';
+import { UNSEEN } from './view.ts';
 import { Colour } from '../../ui/colours.ts';
 import { cell, NORTH, SOUTH, seen, stepFrom } from './dungeon.ts';
 import type { U4Game } from './game.ts';
@@ -102,7 +105,10 @@ export interface LineLook {
 /** PC EGA: EGA.DRV's inks at 0x1F3 (green, blue, light grey), as Peer's dots (peer.ts VISION_COLOURS). */
 export const PC_EGA: LineLook = { geometry: PC_LINES, inks: [Colour.black, Colour.green, Colour.blue, Colour.lightGray] };
 
-/** The look's line view: PC EGA for every tile set now (plan 7c: Remastered's corridor; plan 10: the other machines). */
+/**
+ * The look's line view: PC EGA's for every tile set now (plan 8e: Remastered's corridor; plan 10: the other machines) -
+ * in Remastered its things in Remastered's art meanwhile (Painter.thing).
+ */
 export function lineLook(_g: U4Game): LineLook {
   return PC_EGA;
 }
@@ -245,16 +251,23 @@ class Painter {
     const g = this.geo;
     const n = (g.wallX1[e] - g.wallX0[e] + 1) >> 4;
     const [cx, cy] = [(g.wallX0[e] - 8) >> 4, (g.wallY0[e] - 8) >> 4];
-    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) this.g.draw.tile(FIELD | (c & 3), cx + k, cy + r);
+    const tile = artTile(this.g, FIELD | (c & 3));
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) this.g.draw.tile(tile, cx + k, cy + r);
   }
 
-  /** C_AC23: `tile` drawn at depth `e`'s box, scaled as Gra_01 widens and narrows it. */
+  /**
+   * C_AC23: `tile` drawn at depth `e`'s box, scaled as Gra_01 widens and narrows it. In Remastered (till its corridor,
+   * plan 8e) the tile in Remastered's art, over black: the art at Ultima IV's numbers would draw Ultima V's tiles.
+   */
   thing(e: number, tile: number): void {
     const fx = this.g.p.fx;
     const { x, y, w, h } = this.geo.things[e];
-    if (w === 16 && h === 16) return fx.tilePx(tile, x, y);
+    const art = remastered(this.g);
+    const [t, ground] = art ? [art.tileOf[tile], art.tileOf[UNSEEN]] : [tile, undefined];
+    const draw = (px: number, py: number): void => (ground === undefined ? fx.tilePx(t, px, py) : fx.tilePx(t, px, py, ground));
+    if (w === 16 && h === 16) return draw(x, y);
     fx.page(SCRATCH_PAGE);
-    fx.tilePx(tile, 0, 0);
+    draw(0, 0);
     fx.page(0);
     fx.transferScaled?.(SCRATCH_PAGE, 0, 0, 0, 15, 15, x, y, w, h);
   }

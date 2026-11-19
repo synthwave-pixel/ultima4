@@ -9,6 +9,7 @@
  * a secret door the wall it looks.
  */
 
+import { artTile } from './viewArt.ts';
 import { dungeonMapSource, passable, type CellLook, type DungeonMapSource, type Kind, type MapLevel } from '../../game/dungeonMap.ts';
 import { Colour } from '../../ui/colours.ts';
 import { memberTile } from './battle.ts';
@@ -147,8 +148,13 @@ function u4Level(g: U4Game): MapLevel {
       const c = sightedCreature(g);
       return c ? [{ ...c, mover: 'c' }] : [];
     },
-    // The Enhanced screen's map in PC EGA's tiles (pcEgaLook); Retro's draws the map's own shapes.
-    look: (kind, detail) => (enhanced(g) ? pcEgaLook(kind, detail) : { tiles: [] }),
+    // The Enhanced screen's map in PC EGA's tiles (pcEgaLook), Remastered's art for them in Remastered (till its own
+    // cells, plan 8e); Retro's draws the map's own shapes.
+    look: (kind, detail) => {
+      if (!enhanced(g)) return { tiles: [] };
+      const look = pcEgaLook(kind, detail);
+      return { ...look, tiles: look.tiles.map((t) => ({ ...t, tile: artTile(g, t.tile) })) };
+    },
   };
 }
 
@@ -166,7 +172,7 @@ export function u4DungeonMap(g: U4Game): DungeonMapSource {
     standard: () => enhanced(g),
     compact: () => enhanced(g),
     slotRow: ENHANCED_LOG_ROW,
-    leader: () => memberTile(g, 0),
+    leader: () => artTile(g, memberTile(g, 0)),
     level: () => (g.inDungeon && g.dungeon && g.s.z >= 0 && !g.battle ? level : null),
   };
 }

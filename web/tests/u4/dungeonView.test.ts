@@ -6,6 +6,7 @@ import { drawDungeon, PC_EGA, PC_LINES, shownCells, sightedCreature } from '../.
 import { FOUND, levelRecord, SEEN } from '../../src/u4/game/levelMap.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { u4Files } from './helpers.ts';
+import { testArt } from './remasteredHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 
 beforeEach(memoryStore);
@@ -21,8 +22,12 @@ type Line = [number, number, number, number, number];
  * A party at (3,3) of a level all wall but what `open` says (cells by [x, y, value]), facing `facing`, with light; the
  * view drawn, and what was drawn kept: each line with its pen, each tile, each scaled thing.
  */
-function view(facing: number, open: [number, number, number][], light = 50) {
+function view(facing: number, open: [number, number, number][], light = 50, remastered = false) {
   const it = inDungeon(DECEIT);
+  if (remastered) {
+    Object.assign(it.g.options, { tileSet: 'standard', tiles: 'modern-pc' });
+    it.g.remastered = testArt();
+  }
   const s = it.g.s;
   [s.x, s.y, s.z, s.facing, s.flying] = [3, 3, 0, facing, light];
   const level = it.g.dungeon!.levels[0];
@@ -38,7 +43,7 @@ function view(facing: number, open: [number, number, number][], light = 50) {
   d.line = (x1, y1, x2, y2) => void lines.push([x1, y1, x2, y2, d.pen]);
   d.fill = (x1, y1, x2, y2) => void fills.push([x1, y1, x2, y2, d.pen]);
   d.tile = (t, x, y) => void tiles.push([t, x, y]);
-  it.p.fx.tilePx = (t, x, y) => void things.push([t, x, y]);
+  it.p.fx.tilePx = (t, x, y, ground) => void things.push(ground === undefined ? [t, x, y] : [t, x, y, ground]);
   it.p.fx.transferScaled = (...a: number[]) => void scaled.push(a);
   drawDungeon(it.g, 0, () => 1);
   /** The vertical line drawn at column x (the last), as [top, bottom, pen]. */
@@ -180,5 +185,21 @@ describe('what the view shows, kept for the map (decision 7)', () => {
     ]); // an orb in front of it
     expect(sightedCreature(behind.g)).toBeNull();
     expect(sightedCreature(view(1, [[3, 2, 0x03]], 0).g)).toBeNull();
+  });
+});
+
+describe('the view below in Remastered, till its corridor (plan 8e)', () => {
+  const art = (t: number): number => testArt().tileOf[t];
+  it('keeps the PC line view, its things drawn in Remastered’s art over black', () => {
+    const chest = view(1, [[3, 2, 0x40], [3, 1, 0]], 50, true); // prettier-ignore
+    expect(chest.things.at(-1)).toEqual([art(0x3c), 0, 0, art(0x7e)]);
+    expect(chest.scaled.at(-1)!.slice(6)).toEqual([0x50, 0x68, 32, 32]);
+    const rat = view(1, [[3, 2, 0x01]], 50, true);
+    expect(rat.things.at(-1)![0]).toBe(art(0x90));
+    expect(chest.lines.length).toBeGreaterThan(0); // the walls in lines, as PC EGA
+  });
+  it('fills a field’s face with its Remastered tile', () => {
+    const v = view(1, [[3, 2, 0xa2], [3, 1, 0]], 50, true); // prettier-ignore
+    expect(v.tiles.filter(([t]) => t === art(0x46)).length).toBe(49);
   });
 });

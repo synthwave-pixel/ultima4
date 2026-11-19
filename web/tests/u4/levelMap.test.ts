@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { testArt } from './remasteredHelpers.ts';
 import { K } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { loadOptions } from '../../src/game/settings.ts';
@@ -225,6 +226,19 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     (play as unknown as { refresh(): void }).refresh();
     expect(g.mapOverLog).toBe(true);
     expect(fills).toContainEqual([0xc0, 88, 0x13f, 159, 0]);
+  });
+
+  it('draws its cells and the leader in Remastered’s art in Remastered, till its corridor (plan 8e)', () => {
+    const { g } = onScreen('standard');
+    Object.assign(g.options, { tileSet: 'standard', tiles: 'modern-pc' });
+    g.remastered = testArt();
+    const art = (t: number): number => testArt().tileOf[t];
+    const src = dungeonMapSource(g)!;
+    expect(src.leader()).toBe(art(memberTile(g, 0)));
+    const lv = src.level()!;
+    expect(lv.look('chest', 0)).toEqual({ tiles: [{ tile: art(0x16) }, { tile: art(0x3c) }] });
+    expect(lv.look('field', 2)).toEqual({ tiles: [{ tile: art(0x16) }, { tile: art(0x46) }] });
+    expect(lv.look('pit', 0)).toEqual({ tiles: [{ tile: art(0x16) }], box: 0 });
   });
 
   it('puts the whole level in the view’s place, the view small beside it, copied off the screen first', () => {
