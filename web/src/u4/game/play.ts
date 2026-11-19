@@ -179,11 +179,12 @@ export class U4Play implements MoveWorld {
     combat: this.combatView,
   };
 
-  /** A shrine's (shrine.ts): the log, the panel, SHRINE.CON on the view, the view again. */
+  /** A shrine's (shrine.ts): the log, the panel, SHRINE.CON on the view, the view again; the frame in its gold meanwhile. */
   private readonly shrineView: ShrineView = {
     say: (t) => this.say(t),
     panel: () => this.panel(),
     show: (tiles) => {
+      this.g.atShrine = tiles !== null;
       this.still = tiles;
       this.refresh();
     },

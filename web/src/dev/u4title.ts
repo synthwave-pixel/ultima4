@@ -20,6 +20,7 @@ import { readTitleExe } from '../u4/data/titleExe.ts';
 import { loadU4Data } from '../u4/game/data.ts';
 import { U4_LOOKS } from '../u4/game/enhanced.ts';
 import { U4Game } from '../u4/game/game.ts';
+import { u4ChromeTone } from '../u4/game/tone.ts';
 import { newParty, readingFor } from '../u4/game/newGame.ts';
 import { U4Play } from '../u4/game/play.ts';
 import { ultima4Saves } from '../u4/game/saves.ts';
@@ -87,6 +88,7 @@ async function start(): Promise<void> {
   } else g.options.tileSet = 'original';
   const game = g;
   screen.smoothMotion = () => game.options.smoothMotion;
+  screen.toneOf = () => u4ChromeTone(game);
   screen.onTilesReady = () => game.play.settingChanged?.();
   screen.setTileArt(g.options.tileSet, g.options.tiles);
   (window as unknown as { u4: unknown }).u4 = { g, screen };

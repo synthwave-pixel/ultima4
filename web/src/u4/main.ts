@@ -28,6 +28,7 @@ import { PcSound } from '../ui/sound.ts';
 import { loadU4Data } from './game/data.ts';
 import { U4_LOOKS } from './game/enhanced.ts';
 import { U4Game } from './game/game.ts';
+import { u4ChromeTone } from './game/tone.ts';
 import { U4Play } from './game/play.ts';
 import { ultima4Saves } from './game/saves.ts';
 import { U4Title } from './game/title.ts';
@@ -71,6 +72,9 @@ async function start(): Promise<void> {
   // Ultima IV's words (u4Lexicon.ts), before the game's Vocabulary is made with its starting words.
   useLexicon(u4Lexicon(data));
   g = new U4Game(data, screen);
+  const game = g;
+  // The frame's tone by Ultima IV's places (tone.ts), in the Enhanced interface.
+  screen.toneOf = () => u4ChromeTone(game);
   currentCharacter();
   g.options = loadOptions();
   // The engine's own sounds; Ultima IV's speaker effects and music have their plan (no words to read them from yet).
