@@ -22,8 +22,9 @@ import { readPicture } from '../data/pictures.ts';
 import { readTitleExe, type TitleTables } from '../data/titleExe.ts';
 import type { U4Game } from './game.ts';
 import { newGame } from './newGame.ts';
-import { asResource, composeTitle, creatureFrame, DAEMON_X, DRAGON_X, VIEW_RECT, viewPicture } from '../ui/titlePicture.ts';
-import { readShapes, type Indexed } from '../data/shapes.ts';
+import { asResource, blank, composeTitle, creatureFrame, DAEMON_X, DRAGON_X, VIEW_RECT, viewPicture } from '../ui/titlePicture.ts';
+import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
+import { openingSteps } from '../ui/opening.ts';
 import { TICK_MS } from '../../game/effects.ts';
 import { TitleView } from './titleView.ts';
 
@@ -119,6 +120,38 @@ export class U4Title {
     this.creatures();
   }
 
+  /**
+   * The opening (C_068C, opening.ts): its steps drawn on a screen of 1985's pixels, shown a tick at a time as the
+   * time owed comes to one, a key polled after each tick; a key has the rest drawn whole at once, and is spent. Then
+   * the title whole; the creatures go on from the frames the opening played. Whether it ran its course (the view then
+   * follows, the title menu's attract).
+   */
+  private async playOpening(): Promise<boolean> {
+    const g = this.g;
+    const files = g.data.files;
+    g.draw.chrome?.(false);
+    const screen = blank(320, 200, EGA_PALETTE);
+    const art = { title: readPicture(files, 'TITLE', 'ega'), animate: readPicture(files, 'ANIMATE', 'ega'), tiles: this.tiles };
+    const steps = openingSteps(screen, art, this.tables, this.view, this.rand);
+    const show = (): void => this.fx.image(asResource([screen]), 0, 0, 0);
+    let owed = 0;
+    let cut = false;
+    let r = steps.next(false);
+    while (!r.done) {
+      owed += r.value.ms;
+      while (!cut && owed >= TICK_MS) {
+        show();
+        await g.p.sleep(TICK_MS);
+        owed -= TICK_MS;
+        cut = g.p.pollKey() !== 0;
+      }
+      r = steps.next(cut);
+    }
+    this.daemonAt = this.dragonAt = r.value;
+    this.draw();
+    return !cut;
+  }
+
   /** A byte of chance (u_rand_b). */
   private readonly rand = (): number => this.g.random(0, 0xff);
 
@@ -136,6 +169,8 @@ export class U4Title {
     const g = this.g;
     g.draw.chrome?.(true, BOX_Y);
     g.draw.chromeHole?.(VIEW_RECT);
+    // The box's words gone (the tagline, the menu's lines), that a repaint of the text does not bring them back over it.
+    g.text.clearArea(1, TOP_BORDER + 1, 0x26, LAST_ROW);
     g.p.flushKeys();
     try {
       for (;;) {
@@ -223,10 +258,7 @@ export class U4Title {
         const text = key === 'J' ? 'Journey Onward' : key === 'C' ? 'Initiate New Game' : key === 'R' ? RETURN : null;
         return text ? [(0x28 - text.length - 2) >> 1, text] : undefined;
       },
-      opening: () => {
-        this.draw();
-        return Promise.resolve(false);
-      },
+      opening: () => this.playOpening(),
       attract: () => this.playView(),
       drawTitle: () => {
         this.draw();

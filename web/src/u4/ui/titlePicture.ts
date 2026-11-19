@@ -19,8 +19,8 @@ const W = 320;
 const H = 200;
 
 /** The signature's colour (xu4's, cyan, as the EGA showed it) and the line's under Origin's name (dark red). */
-const SIGNATURE = 3;
-const BAR = 4;
+export const SIGNATURE = 3;
+export const BAR = 4;
 
 /** A creature's frame: 6 bytes of 8 pixels across, 32 rows. */
 export const FRAME_W = 48;
@@ -29,7 +29,7 @@ export const FRAME_H = 32;
 export const DAEMON_X = 0;
 export const DRAGON_X = 34 * 8;
 
-function blank(w: number, h: number, palette: readonly number[]): Indexed {
+export function blank(w: number, h: number, palette: readonly number[]): Indexed {
   return { width: w, height: h, pixels: new Uint8Array(w * h), palette };
 }
 
@@ -38,7 +38,17 @@ function blank(w: number, h: number, palette: readonly number[]): Indexed {
  * byte `dx` of row `dy` of the screen. `clear`, black left showing what is under it (the port's, for "present" over
  * the logo's top: see composeTitle).
  */
-function copy(to: Indexed, from: Indexed, w: number, h: number, sx: number, sy: number, dy: number, dx: number, clear = false): void {
+export function copy(
+  to: Indexed,
+  from: Indexed,
+  w: number,
+  h: number,
+  sx: number,
+  sy: number,
+  dy: number,
+  dx: number,
+  clear = false,
+): void {
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w * 8; x++) {
       const c = from.pixels[(sy + y) * from.width + sx * 8 + x];
@@ -47,7 +57,7 @@ function copy(to: Indexed, from: Indexed, w: number, h: number, sx: number, sy: 
     }
 }
 
-function dot(to: Indexed, x: number, y: number, c: number): void {
+export function dot(to: Indexed, x: number, y: number, c: number): void {
   if (x >= 0 && x < to.width && y >= 0 && y < to.height) to.pixels[y * to.width + x] = c;
 }
 

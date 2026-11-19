@@ -41,6 +41,12 @@ export interface TitleTables {
   viewScript: number[];
   /** The base tile of each of the view's fifteen actors (D_00C8): the moongate, the ships, the walkers... */
   viewBase: number[];
+  /**
+   * Gra_B's dissolve, as the EGA's driver reads it (GR_B_EGA): its masks, the low bytes of D_32D0's 64 words, from
+   * none to all of a byte's eight pixels; and its generator's two seed bytes (D_03CC, D_03CD).
+   */
+  dissolve: number[];
+  dissolveSeed: [number, number];
 }
 
 /** D_36E2: C_041A's script, its entries walked to the byte that starts it again. */
@@ -78,5 +84,7 @@ export function readTitleExe(exe: Uint8Array): TitleTables {
     view: bytes(0x3683, 19 * 5),
     viewScript: script(exe),
     viewBase: bytes(0xc8, 15),
+    dissolve: Array.from({ length: 64 }, (_, i) => exe[DS + 0x32d0 + i * 2]),
+    dissolveSeed: [exe[DS + 0x3cc], exe[DS + 0x3cd]],
   };
 }

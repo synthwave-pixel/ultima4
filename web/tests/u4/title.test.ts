@@ -134,6 +134,7 @@ describe("Ultima IV's title, by controller alone", () => {
   it('makes a new game and journeys onward into it', async () => {
     const { g, p } = make();
     const keys = [
+      Pad.B, // the opening cut short (the key spent, as 1985's C_05A4 read it)
       Pad.A, // Initiate New Game (the bar starts there: no game is saved yet)
       K.Down, // the name: Continue
       Pad.A,
@@ -225,6 +226,30 @@ describe("Ultima IV's view of Britannia at the title (C_05A4), by controller alo
     expect(views.length).toBe(2);
     expect(views[0][0]).toEqual(title.tables.view);
     expect(views[1][0]).not.toEqual(title.tables.view); // the script some forty ticks on: the fighter out of the gate
+  });
+
+  it('plays the opening, then the view; a key cutting the opening is spent, and no view follows', async () => {
+    const run = async (keys: number[]): Promise<{ views: number[][][]; opening: number }> => {
+      const { g, p, title } = start();
+      const views = polled(p, title, keys);
+      let opening = 0;
+      const image = p.fx.image.bind(p.fx);
+      p.fx.image = (res, i, x, y) => {
+        image(res, i, x, y);
+        const v = picture(res, i);
+        if (v?.width === 320 && v.height === 200 && views.length === 0) opening++;
+      };
+      await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+      return { views, opening };
+    };
+    // Left alone: the opening's frames, then the view until a press, then the menu.
+    const alone = await run([...idle(400), Pad.A, ...idle(3)]);
+    expect(alone.opening).toBeGreaterThan(50);
+    expect(alone.views.length).toBe(1);
+    // Cut at its first poll: the title drawn whole, the menu with no view.
+    const cut = await run([Pad.A, ...idle(3)]);
+    expect(cut.views.length).toBe(0);
+    expect(cut.opening).toBeLessThan(5);
   });
 
   it('in Enhanced, in the box’s copper with the view’s hole, let go after', async () => {

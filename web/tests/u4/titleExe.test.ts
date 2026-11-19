@@ -59,6 +59,14 @@ describe('TITLE.EXE', () => {
     expect(t.viewBase).toEqual([0x40, 0x80, 0x10, 0x38, 0x38, 0xc8, 0xc8, 0x24, 0x20, 0x88, 0xf0, 0xf8, 0x4d, 0x4f, 0x4e]);
   });
 
+  it('reads Gra_B’s masks and seed (D_32D0, D_03CC)', () => {
+    expect(t.dissolve).toHaveLength(64);
+    expect(t.dissolve.slice(0, 8)).toEqual(Array(8).fill(0));
+    expect(t.dissolve.slice(56)).toEqual(Array(8).fill(0xff));
+    expect(t.dissolve[9]).toBe(0x01);
+    expect(t.dissolveSeed).toEqual([0x35, 0x9b]);
+  });
+
   it('reads Steam’s copy the same', () => {
     expect(readTitleExe(steamFiles().get('TITLE.EXE'))).toEqual(t);
   });
