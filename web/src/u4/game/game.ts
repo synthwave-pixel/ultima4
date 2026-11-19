@@ -58,8 +58,6 @@ export class U4Game extends GameCore {
   private ownWorld: Uint8Array | null = null;
   /** Remastered's art, once made (u4/ui/looks.ts): what the drawing points map Ultima IV's tiles by (enhanced.ts remastered). */
   remastered: U4Remastered | null = null;
-  /** A shrine's view is up (shrine.ts, the play screen's): the frame in the shrine's gold (tone.ts). */
-  atShrine = false;
 
   constructor(
     readonly data: U4Data,

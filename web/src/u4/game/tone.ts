@@ -13,7 +13,8 @@ import type { U4Game } from './game.ts';
 
 /** The frame's tone where the party is now; null for the copper as it is. */
 export function u4ChromeTone(g: U4Game): ChromeTone | null {
-  if (g.atShrine) return SHRINE;
+  // A shrine's view up (the play screen's shrine view says so: GameCore.chromePlace, as Ultima V's scenes apart).
+  if (g.chromePlace === 'shrine') return SHRINE;
   if (g.inDungeon) return dungeonTone(g.s.z);
   if (g.inTown) return null;
   return OVERWORLD;

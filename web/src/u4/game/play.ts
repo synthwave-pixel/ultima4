@@ -65,8 +65,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
-import { drawSquares, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
-import { memberDressing } from './dressing.ts';
+import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
 import { remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
@@ -184,7 +183,7 @@ export class U4Play implements MoveWorld {
     say: (t) => this.say(t),
     panel: () => this.panel(),
     show: (tiles) => {
-      this.g.atShrine = tiles !== null;
+      this.g.chromePlace = tiles !== null ? 'shrine' : null;
       this.still = tiles;
       this.refresh();
     },
@@ -430,7 +429,7 @@ export class U4Play implements MoveWorld {
     if (!remastered(this.g)) return undefined;
     const out = new Map<number, Figure>();
     b.party.forEach((at, i) => {
-      if (at) out.set(at.y * 11 + at.x, { tile: memberTile(this.g, i), tint: 0, dress: memberDressing(this.g, i) });
+      if (at) out.set(at.y * 11 + at.x, fighterFigure(this.g, i, memberTile(this.g, i)));
     });
     return out;
   }

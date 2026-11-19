@@ -36,17 +36,22 @@ describe('the Remastered art the game draws in', () => {
 });
 
 describe("Ultima IV's looks for the screen", () => {
-  it('makes no Remastered where its art is not to be had, and tells no one', async () => {
+  it('fails to make Remastered where its art is not to be had, telling no one - and makes it when asked again', async () => {
     let told = 0;
+    const r = makeArt();
+    const loads = [null, r];
     const looks = new U4Looks(
       u4Tiles(u4Files(), 1024),
       shapes,
       Promise.resolve(null),
       () => told++,
-      () => Promise.resolve(null),
+      () => Promise.resolve(loads.shift() ?? null),
     );
-    expect(await looks.make('modern-pc')).toBeNull();
+    // A rejection, as the screen takes it (Screen.setTileArt): the set not left marked as being made, tried again when chosen again.
+    await expect(looks.make('modern-pc')).rejects.toThrow(/Remastered/);
     expect(told).toBe(0);
+    expect(await looks.make('modern-pc')).toBe(r.art);
+    expect(told).toBe(1);
     expect(await looks.make('apple2')).toBeNull();
   });
 

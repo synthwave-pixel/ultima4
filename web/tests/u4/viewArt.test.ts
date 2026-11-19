@@ -3,7 +3,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
-import { drawSquares, followTrail, groundNear, partyFigures, PartyWalk, type ViewScene } from '../../src/u4/game/viewArt.ts';
+import { AVATAR_FRAMES, drawSquares, followTrail, groundNear, partyFigures, PartyWalk, type ViewScene } from '../../src/u4/game/viewArt.ts';
 import { presetLook } from '../../src/game/companionLooks.ts';
 import { K } from '../../src/game/io.ts';
 import { UNSEEN } from '../../src/u4/game/view.ts';
@@ -153,6 +153,14 @@ describe('a town in Remastered', () => {
     expect(chest.place!.around[12]).toBe(art(0x3e));
   });
 
+  it('stands a chest among pillars on the town’s brick floor, no ground round it', async () => {
+    const s = town(16);
+    const map = s.g.town!.map;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) map[(14 + dy) * 32 + 16 + dx] = 0x30;
+    await drawOnce(s);
+    expect(s.at(5, 3)).toMatchObject({ tile: art(0x3c), ground: art(0x3e) });
+  });
+
   it('draws grass beyond the town’s edge, and gives the place round the edge grass too', async () => {
     const s = town(1);
     await drawOnce(s);
@@ -247,13 +255,13 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     empty(s);
   };
 
-  it('walks the leader in Remastered in Britannia: their class’s figure over the ground, undressed', async () => {
+  it('walks the Avatar in front in Remastered in Britannia: Ultima V’s walking Avatar in the player’s look, not the class’s figure', async () => {
     const s = seen();
     party(s);
     out(s);
     await drawOnce(s);
     const leader = s.at(5, 5);
-    expect([art(0x24), art(0x25)]).toContain(leader.tile); // the fighter
+    expect(AVATAR_FRAMES).toContain(leader.tile); // Ultima V's walking Avatar (setAppearance's), not the fighter's
     expect(leader.ground).toBe(art(0x04));
     expect(leader.dress).toBeNull();
   });
@@ -264,7 +272,7 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     a.g.s.members[0].status = 'S';
     out(a);
     await drawOnce(a).catch(() => {});
-    expect([art(0x24), art(0x25)]).toContain(a.at(5, 5).tile);
+    expect(AVATAR_FRAMES).toContain(a.at(5, 5).tile);
     expect(a.at(5, 5).tint).toBe(0xb8a0ff);
     const s = seen();
     party(s);
@@ -314,7 +322,7 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
       s.p.keys.push(K.Right, K.Right, K.Right);
       await drawOnce(s);
       const tile = (t: number): number => (look === 'pc-ega' ? t : art(t));
-      expect([tile(0x24), tile(0x25)]).toContain(s.at(5, 5).tile);
+      expect(look === 'pc-ega' ? [0x24, 0x25] : AVATAR_FRAMES).toContain(s.at(5, 5).tile);
       expect([tile(0x22), tile(0x23)]).toContain(s.at(4, 5).tile); // the bard a square behind
       expect([tile(0x26), tile(0x27)]).toContain(s.at(3, 5).tile); // the druid two
       expect([tile(0x20), tile(0x21)]).toContain(s.at(2, 5).tile); // the mage three
@@ -374,6 +382,30 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     for (const f of seenFrames) expect([...f].sort()).toEqual([0, 1]);
   });
 
+  it('walks each member on their own, not in step with the next', () => {
+    const walk = new PartyWalk();
+    let apart = 0;
+    for (let i = 0; i < 32; i++) {
+      walk.step();
+      if (walk.frame(0) !== walk.frame(1)) apart++;
+    }
+    expect(apart).toBeGreaterThan(0);
+  });
+
+  it('tints a follower asleep in PC EGA’s town too, as Ultima V’s line', async () => {
+    const s = seen(false);
+    Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
+    party(s);
+    s.g.s.members[1].status = 'S';
+    s.g.town = { map: new Uint8Array(32 * 32).fill(0x3e), talk: [], floor: 1, door: null };
+    Object.assign(s.g.s, { x: 10, y: 16, location: 5, transport: 0x1f });
+    empty(s);
+    s.p.keys.push(K.Right, K.Right);
+    await drawOnce(s);
+    expect(s.at(4, 5)).toMatchObject({ tint: 0xb8a0ff });
+    expect([0x22, 0x23]).toContain(s.at(4, 5).tile);
+  });
+
   it('dresses each member in a fight by their class', async () => {
     const f = field([[5, 2]], 3);
     f.g.s.members.slice(0, 3).forEach((m, i) => Object.assign(m, { cls: [2, 1, 3][i], sex: '\x0b' }));
@@ -381,7 +413,7 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     s.g.s = f.g.s;
     s.g.battle = f.b;
     await drawOnce(s);
-    expect(s.at(2, 5).dress).toBeNull();
+    expect(s.at(2, 5)).toMatchObject({ tile: AVATAR_FRAMES[0], dress: null }); // the Avatar as Ultima V draws it
     expect(s.at(2, 6)).toMatchObject({ tile: art(0x22), dress: { look: presetLook('Iolo', false) } });
     expect(s.at(2, 7).dress?.look).toEqual(presetLook('Jaana', false));
   });

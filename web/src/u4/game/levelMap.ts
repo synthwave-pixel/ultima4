@@ -9,7 +9,7 @@
  * a secret door the wall it looks.
  */
 
-import { artTile } from './viewArt.ts';
+import { artTile, fighterFigure } from './viewArt.ts';
 import { dungeonMapSource, passable, type CellLook, type DungeonMapSource, type Kind, type MapLevel } from '../../game/dungeonMap.ts';
 import { Colour } from '../../ui/colours.ts';
 import { memberTile } from './battle.ts';
@@ -146,7 +146,7 @@ function u4Level(g: U4Game): MapLevel {
     },
     creatures: () => {
       const c = sightedCreature(g);
-      return c ? [{ ...c, mover: 'c' }] : [];
+      return c ? [{ ...c, tile: artTile(g, c.tile), mover: 'c' }] : [];
     },
     // The Enhanced screen's map in PC EGA's tiles (pcEgaLook), Remastered's art for them in Remastered (till its own
     // cells, plan 8e); Retro's draws the map's own shapes.
@@ -172,7 +172,7 @@ export function u4DungeonMap(g: U4Game): DungeonMapSource {
     standard: () => enhanced(g),
     compact: () => enhanced(g),
     slotRow: ENHANCED_LOG_ROW,
-    leader: () => artTile(g, memberTile(g, 0)),
+    leader: () => fighterFigure(g, 0, memberTile(g, 0)).tile,
     level: () => (g.inDungeon && g.dungeon && g.s.z >= 0 && !g.battle ? level : null),
   };
 }

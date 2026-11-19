@@ -6,7 +6,7 @@ import { CELL } from '../../src/ui/standardArt.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { readTown } from '../../src/u4/data/maps.ts';
-import { drawSquares } from '../../src/u4/game/viewArt.ts';
+import { AVATAR_FRAMES, drawSquares } from '../../src/u4/game/viewArt.ts';
 import type { Framebuffer } from '../../src/ui/framebuffer.ts';
 import { field } from './fightHelpers.ts';
 import { framed, squareOf, testArt } from './remasteredHelpers.ts';
@@ -163,6 +163,28 @@ describe('Remastered’s places, drawn', () => {
     const plainBard = r.art.square(art(0x22), art(0x04))!.slice();
     const avatar = r.art.square(art(0x1f), art(0x04))!.slice();
     expect(same(members[1], plainBard)).toBe(false); // the bard in Iolo's colours
-    for (const m of members) expect(same(m, avatar)).toBe(false);
+    for (const m of members.slice(1)) expect(same(m, avatar)).toBe(false);
+  });
+
+  it('a mage Avatar in a fight: the Avatar’s own figure, not the mage’s; beside a druid, the two told apart', async () => {
+    const f = field([[8, 2]], 2);
+    f.g.s.members.slice(0, 2).forEach((m, i) => Object.assign(m, { cls: [0, 3][i], sex: '\x0b' }));
+    const { s, fb } = onPage();
+    s.g.s = f.g.s;
+    s.g.battle = f.b;
+    await drawOnce(s);
+    r.art.dressing = null;
+    const [avatar, druid] = [squareOf(fb, 2, 5), squareOf(fb, 2, 6)];
+    expect(same(avatar, r.art.square(AVATAR_FRAMES[0], art(0x04))!.slice())).toBe(true);
+    expect(same(avatar, r.art.square(art(0x20), art(0x04))!.slice())).toBe(false);
+    expect(same(avatar, druid)).toBe(false);
+    // A paladin Avatar and a druid walk as the same figure of Ultima V's: the druid in Jaana's colours, the Avatar not.
+    const g2 = field([[8, 2]], 2);
+    g2.g.s.members.slice(0, 2).forEach((m, i) => Object.assign(m, { cls: [5, 3][i], sex: '\x0b' }));
+    const two = onPage();
+    two.s.g.s = g2.g.s;
+    two.s.g.battle = g2.b;
+    await drawOnce(two.s);
+    expect(same(squareOf(two.fb, 2, 5), squareOf(two.fb, 2, 6))).toBe(false);
   });
 });

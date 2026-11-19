@@ -49,7 +49,7 @@ export interface ViewScene {
   movers: Map<number, string>;
   /** The party on foot, where it is drawn as its members; null where 1985's tile is drawn. */
   party: PartyShown | null;
-  /** Figures drawn in place of 1985's tile on their squares (y * 11 + x), over the map's: a fight's members, dressed. */
+  /** Figures drawn in place of 1985's tile on their squares (y * 11 + x), over the map's: a fight's members, dressed (their tiles the art's). */
   figures?: Map<number, Figure> | undefined;
 }
 
@@ -172,7 +172,7 @@ class Squares {
       const under = base ?? shown;
       const floor = U4_GROUNDS.has(under) ? undefined : this.art(this.near(under, x, y));
       if (figure.dress) d.dressAs?.(figure.dress);
-      d.tile(this.art(figure.tile), x, y, this.art(under), place, figure.tint, floor);
+      d.tile(figure.tile, x, y, this.art(under), place, figure.tint, floor);
       if (figure.dress) d.dressAs?.(null);
       return;
     }
@@ -235,7 +235,9 @@ export function drawSquares(g: U4Game, v: ViewScene): void {
       const i = y * SIDE + x;
       const figure = figures.get(i);
       if (squares) squares.draw(x, y, figure);
-      else d.tile(figure?.tile ?? v.shown[i], x, y);
+      // (A member in a state's tint, as Ultima V's line is drawn in every look: world.ts drawView.)
+      else if (figure) d.tile(figure.tile, x, y, undefined, undefined, figure.tint);
+      else d.tile(v.shown[i], x, y);
       if (!smooth) continue;
       const bare = (): NonNullable<ViewCell['bare']> =>
         squares?.bare(x, y) ?? { tile: v.ground?.[i] ?? v.shown[i], ground: undefined, place: undefined };
@@ -286,19 +288,37 @@ export class PartyWalk {
   }
 }
 
-/** The living members in marching order, each their class's figure (1985's tiles) in the frame of their walk, tinted by state, dressed. */
+/**
+ * Ultima V's walking Avatar (DATA.OVL 0x1ADE's 0x4C: the Avatar's own figure, which Remastered draws in the player's
+ * look, StandardArt.setAppearance), the two of its four frames the art map gives its two-frame figures (artMap.ts).
+ */
+export const AVATAR_FRAMES: readonly number[] = [0x14c, 0x14f];
+
+/**
+ * The living members in marching order, as Ultima V's partyFigures: in the frame of their walk, tinted by state, in the
+ * art's tiles - in Remastered the Avatar as Ultima V draws the Avatar (AVATAR_FRAMES), each companion their class's
+ * figure dressed by class (dressing.ts); in PC EGA each their class's tile.
+ */
 export function partyFigures(g: U4Game, walk: PartyWalk): Figure[] {
   const out: Figure[] = [];
+  const r = remastered(g);
   for (let m = 0; m < g.s.size; m++) {
     const p = g.s.members[m];
     if (p.status === 'D') continue;
+    const frame = walk.frame(m);
     out.push({
-      tile: 0x20 + p.cls * 2 + walk.frame(m),
+      tile: r && m === 0 ? AVATAR_FRAMES[frame] : artTile(g, 0x20 + p.cls * 2 + frame),
       tint: FIGURE_TINT[p.status] ?? 0,
-      dress: remastered(g) ? memberDressing(g, m) : null,
+      dress: r ? memberDressing(g, m) : null,
     });
   }
   return out;
+}
+
+/** Member `i`'s figure in a fight, in the art's tiles: 1985's (memberTile: the class's, the sleeper) - in Remastered the Avatar awake as Ultima V draws the Avatar, a companion dressed by class. */
+export function fighterFigure(g: U4Game, i: number, tile: number): Figure {
+  const awakeAvatar = i === 0 && g.s.members[0].status !== 'S';
+  return { tile: remastered(g) && awakeAvatar ? AVATAR_FRAMES[0] : artTile(g, tile), tint: 0, dress: memberDressing(g, i) };
 }
 
 /** Where the party stands (`key` its map and floor): a step from `was`, the square left at the trail's head (seven kept). */

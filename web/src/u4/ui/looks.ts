@@ -39,7 +39,7 @@ export class U4Looks {
   /** What animates the screen's tiles (the Screen's constructor asks): Ultima IV's own, and Remastered's once made. */
   readonly effects = (tiles: Uint8Array): TileEffects => (this.animator = new U4Animator(new U4TileEffects(tiles)));
 
-  /** The set for Look `kind`, made: PC EGA, Remastered (null where its sheets cannot be had), or none. */
+  /** The set for Look `kind`, made: PC EGA, Remastered (a failure where its sheets cannot be had), or none. */
   async make(kind: Tiles): Promise<StandardArt | null> {
     if (kind === 'pc-ega') {
       const art = egaTileArt(this.screenTiles, null);
@@ -49,7 +49,9 @@ export class U4Looks {
     }
     if (kind !== 'modern-pc') return null;
     const r = await this.load(this.shapes, await this.lettering);
-    if (!r) return null;
+    // Not to be had (offline, a sheet not fetched): a failure, not "no set" - the screen then leaves it unmarked as
+    // being made (Screen.setTileArt), and chosen again it is tried again, the set before drawn meanwhile.
+    if (!r) throw new Error('Remastered could not be made: its sheets were not to be had');
     // Remastered's own cells (the stand-ins, the plates) in the screen's tiles too, at their numbers: the EGA page
     // under one is the player's own tile, and the screen reads no tile past its buffer.
     // (Past Ultima V's 512 Remastered's buffer holds nothing but them.)

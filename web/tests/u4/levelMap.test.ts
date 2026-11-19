@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { testArt } from './remasteredHelpers.ts';
+import { AVATAR_FRAMES } from '../../src/u4/game/viewArt.ts';
 import { K } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { loadOptions } from '../../src/game/settings.ts';
@@ -234,11 +235,14 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     g.remastered = testArt();
     const art = (t: number): number => testArt().tileOf[t];
     const src = dungeonMapSource(g)!;
-    expect(src.leader()).toBe(art(memberTile(g, 0)));
+    expect(src.leader()).toBe(AVATAR_FRAMES[0]); // the Avatar as Ultima V draws it
     const lv = src.level()!;
     expect(lv.look('chest', 0)).toEqual({ tiles: [{ tile: art(0x16) }, { tile: art(0x3c) }] });
     expect(lv.look('field', 2)).toEqual({ tiles: [{ tile: art(0x16) }, { tile: art(0x46) }] });
     expect(lv.look('pit', 0)).toEqual({ tiles: [{ tile: art(0x16) }], box: 0 });
+    // The creature the view sees, two cells ahead (its mark 3: 1985's 0x98), in the art's tile too.
+    g.dungeon!.levels[0][3 * 8 + 5] = 0x03;
+    expect(lv.creatures()[0]).toMatchObject({ x: 5, y: 3, tile: art(0x98) });
   });
 
   it('puts the whole level in the view’s place, the view small beside it, copied off the screen first', () => {

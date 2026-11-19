@@ -40,15 +40,17 @@ describe("the frame's tone where the party is", () => {
 
   it('is gold while a shrine is shown, and Britannia’s again after', () => {
     const g = at(0);
-    g.atShrine = true;
+    g.chromePlace = 'shrine';
     expect(u4ChromeTone(g)).toEqual(SHRINE);
-    g.atShrine = false;
+    g.chromePlace = null;
     expect(u4ChromeTone(g)).toEqual(OVERWORLD);
     // The play screen's shrine view says so as it shows SHRINE.CON and gives the view back.
     const view = (new U4Play(g) as unknown as { shrineView: ShrineView }).shrineView;
     view.show(new Uint8Array(121).fill(0x16));
     expect(u4ChromeTone(g)).toEqual(SHRINE);
+    expect(g.chromePlace).toBe('shrine');
     view.show(null);
+    expect(g.chromePlace).toBeNull();
     expect(u4ChromeTone(g)).toEqual(OVERWORLD);
   });
 });
