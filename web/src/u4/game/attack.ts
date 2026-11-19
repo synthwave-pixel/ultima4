@@ -12,7 +12,7 @@ import { notEvil } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { worldTile } from '../data/maps.ts';
 import type { Dir } from './move.ts';
-import { karmaDown } from './talk.ts';
+import { deed } from './virtue.ts';
 
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
 const GUARD = 0x50;
@@ -20,9 +20,6 @@ const LORD_BRITISH = 0x5e;
 /** What no attack reaches: the whirlpool, the shallows' figure, the twister - and a chest (the remaster's fix: the PC fought one). */
 const UNTOUCHABLE = new Set([0x8c, 0x02, 0x8e, 0x3c]);
 const BRIDGE = 0x17;
-const COMPASSION = 1;
-const JUSTICE = 3;
-const HONOR = 5;
 
 /** C_0A8B: the slot at (x, y) - Britannia's creatures (0-7), or any of a place's 32 - or -1. */
 export function slotAt(g: U4Game, x: number, y: number): number {
@@ -59,11 +56,7 @@ export function attackAt(g: U4Game, d: Dir, say: (text: string) => void): number
   const n = g.monsters;
   if (g.town)
     for (let j = 31; j >= 0; j--) if (n.baseTile[j] === GUARD || n.baseTile[j] === LORD_BRITISH) [n.movement[j], n.talk[j]] = [0xff, 0];
-  if (costsKarma(g, i)) {
-    karmaDown(s, COMPASSION, 5, say);
-    karmaDown(s, JUSTICE, 3, say);
-    karmaDown(s, HONOR, 3, say);
-  }
+  if (costsKarma(g, i)) deed(g, 'attackInnocent', say);
   return i;
 }
 

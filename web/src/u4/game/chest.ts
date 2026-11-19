@@ -10,16 +10,13 @@
 
 import { burn } from './blows.ts';
 import type { U4Game } from './game.ts';
-import { karmaDown } from './talk.ts';
+import { deed } from './virtue.ts';
 import { harmFor, partyHit } from './wanderers.ts';
 
 export type Trap = 'acid' | 'sleep' | 'poison' | 'bomb';
 
 const CHEST = 0x3c;
 const FLOOR = 0x3e;
-const HONESTY = 0;
-const JUSTICE = 3;
-const HONOR = 5;
 
 /** The Apple II's trap: the first roll's low two bits and the second's, together. */
 export function trapOf(r1: number, r2: number): Trap {
@@ -45,9 +42,7 @@ export function openChest(g: U4Game, opener: number, say: (text: string) => void
   }
   if (which === 'map') {
     g.town!.map[s.y * 32 + s.x] = FLOOR;
-    karmaDown(s, HONESTY, 1, say);
-    karmaDown(s, JUSTICE, 1, say);
-    karmaDown(s, HONOR, 1, say);
+    deed(g, 'townChest', say);
   } else {
     const n = g.monsters;
     [n.tile[which], n.baseTile[which]] = [0, 0];

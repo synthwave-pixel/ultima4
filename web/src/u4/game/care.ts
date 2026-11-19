@@ -13,9 +13,9 @@ import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, ON_FOOT } from './move.ts';
 import { ask, letter, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
-import { karmaDown, karmaUp, log } from './talk.ts';
+import { log } from './talk.ts';
+import { deed } from './virtue.ts';
 
-const SACRIFICE = 4;
 /** C_DBF5: the hit points an Avatar must have to be asked for blood, and what is given. */
 const BLOOD_AT = 400;
 const BLOOD = 100;
@@ -94,10 +94,10 @@ async function blood(g: U4Game, view: ShopView | null): Promise<void> {
   do yes = await yesNo(g);
   while (yes === null);
   if (yes) {
-    karmaUp(s, SACRIFICE, 5);
+    deed(g, 'blood', (t) => log(g, t));
     await say(g, l.greatHelp);
     s.members[0].hp -= BLOOD;
-  } else karmaDown(s, SACRIFICE, 5, (t) => log(g, t));
+  } else deed(g, 'bloodRefused', (t) => log(g, t));
   view?.panel();
 }
 

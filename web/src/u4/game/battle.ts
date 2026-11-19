@@ -58,6 +58,8 @@ export interface Battle {
   solo: number | null;
   /** The snap target kept (snap.ts): the foe struck last, or picked with LB and RB. */
   snap: number | null;
+  /** A night's ambush, at camp or the inn (CurMode MOD_COM_CAMP), not a wandering creature's fight (MOD_COMBAT). */
+  ambush: boolean;
 }
 
 /** C_7C65's fields, by its index (D_2512). */
@@ -186,6 +188,7 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
     turn: 0,
     solo: null,
     snap: null,
+    ambush: camp !== undefined,
   };
   g.battle = battle;
   return battle;

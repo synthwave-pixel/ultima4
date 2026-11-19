@@ -18,7 +18,7 @@ import { choose } from '../../game/menu.ts';
 import { readTown } from '../data/maps.ts';
 import type { U4Game } from './game.ts';
 import { showVision, type VisionView } from './peer.ts';
-import { karmaUp } from './talk.ts';
+import { deed } from './virtue.ts';
 import { PLACE_FILES } from './town.ts';
 
 /** What Search needs of the play screen: the log, the party panel, the view (and Peer's, for the telescope). */
@@ -27,7 +27,6 @@ export interface SearchView extends VisionView {
   panel(): void;
 }
 
-const HONOR = 5;
 /** U4.H's ST_ bits of Party.mItems. */
 export const ITEM = { skull: 0, castSkull: 1, candle: 2, book: 3, bell: 4, keyC: 5, keyL: 6, keyT: 7, horn: 8, wheel: 9 } as const;
 const BLACK_STONE = 7;
@@ -69,7 +68,7 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   /** C_8D4B: "You find...", honor up 5. */
   const found = (line: string): void => {
     say(l.youFind);
-    karmaUp(s, HONOR, 5);
+    deed(g, 'find', say);
     say(line);
   };
   /** One of the bell, horn, wheel, book or candle: its bit, once. */

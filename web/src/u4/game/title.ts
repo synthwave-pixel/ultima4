@@ -10,6 +10,7 @@
  * and the music; the title is drawn whole at once and waits (the introduction's plan).
  */
 
+import { newVirtueState } from './virtue.ts';
 import { chooseCharacter, newCharacter } from '../../game/characters.ts';
 import type { Effects } from '../../game/io.ts';
 import { titleShown } from '../../game/menu.ts';
@@ -143,6 +144,7 @@ export class U4Title {
     if (made) {
       g.notes = [];
       g.tipsShown = new Set();
+      g.virtue = newVirtueState();
       chooseCharacter(newCharacter());
       saveOptions(g.options);
       localSave.write(g);

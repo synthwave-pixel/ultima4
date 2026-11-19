@@ -18,6 +18,7 @@ import { Vocabulary, type WordData } from '../../game/words.ts';
 import { readNpcs, writeNpcs } from '../data/maps.ts';
 import { PARTY_SIZE, readParty, writeParty } from '../state/party.ts';
 import type { U4Game } from './game.ts';
+import { validVirtueState, type VirtueState } from './virtue.ts';
 
 export const U4_SAVE_VERSION = 1;
 
@@ -30,6 +31,8 @@ export interface U4SaveData extends StoredSave {
   words?: WordData;
   tipsShown?: string[];
   appearance?: unknown;
+  /** The throttles of Story's and Modern's deeds (virtue.ts); older saves have none. */
+  virtue?: VirtueState;
 }
 
 const NPCS_SIZE = 256;
@@ -46,6 +49,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     words: g.words.encode(),
     tipsShown: [...g.tipsShown],
     appearance: g.appearance,
+    virtue: g.virtue,
   };
 }
 
@@ -82,6 +86,7 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.words = Vocabulary.decode(d.words);
   g.tipsShown = new Set(Array.isArray(d.tipsShown) ? d.tipsShown.filter((t): t is string => typeof t === 'string') : []);
   g.appearance = validAppearance(d.appearance);
+  g.virtue = validVirtueState(d.virtue);
 }
 
 const party = (d: StoredSave) => readParty(fromBase64(d.save));

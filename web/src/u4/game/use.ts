@@ -22,7 +22,7 @@ import type { Usable } from '../data/itemText.ts';
 import { setAura } from './aura.ts';
 import type { U4Game } from './game.ts';
 import { ITEM } from './search.ts';
-import { karmaDown, karmaUp } from './talk.ts';
+import { deed } from './virtue.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
 export interface UseView {
@@ -135,7 +135,7 @@ function skull(g: U4Game, say: (text: string) => void): void {
   if (atAbyss(g)) {
     say(l.skullCast);
     s.items = (s.items | (1 << ITEM.castSkull)) & ~(1 << ITEM.skull);
-    for (let v = 0; v < 8; v++) karmaUp(s, v, 10);
+    deed(g, 'skullCast', say);
     return;
   }
   say(l.skullAloft);
@@ -144,5 +144,5 @@ function skull(g: U4Game, say: (text: string) => void): void {
   const n = g.monsters;
   for (let i = (g.town ? 32 : CREATURES) - 1; i >= 0; i--)
     if (n.baseTile[i] !== LORD_BRITISH) [n.tile[i], n.baseTile[i], n.movement[i], n.talk[i]] = [0, 0, 0, 0];
-  for (let v = 0; v < 8; v++) karmaDown(s, v, 5, say);
+  deed(g, 'skullAloft', say);
 }

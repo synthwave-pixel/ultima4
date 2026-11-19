@@ -14,7 +14,7 @@ import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
 import { foeAt, hurtMember, memberAt, nextStep, strikeFoe, struck, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
-import { karmaUp } from './talk.ts';
+import { deed } from './virtue.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
 import { auraIs, auraTurn, setAura } from './aura.ts';
 
@@ -32,9 +32,6 @@ const FLYERS = new Set([0xb4, 0x8e, 0x94, 0xf0, 0xf8, 0xfc]);
 const PHASERS = new Set([0x9c, 0xec]);
 /** C_636D: the undead, whom sleep does not take. */
 const UNDEAD = new Set([0x9c, 0xbc, 0xc4, 0xe4]);
-const COMPASSION = 1;
-const JUSTICE = 3;
-const SACRIFICE = 4;
 
 const sign = (n: number): number => Math.sign(n);
 
@@ -103,7 +100,7 @@ function blow(g: U4Game, view: CombatView, m: number, i: number): void {
   const damage = foeBlow(g.data.exe.monsterHp[creatureIndex(f.base)], () => g.random(0, 255));
   if (hurtMember(g, m, damage)) {
     view.say(`${g.s.members[m].name} is Killed!`);
-    karmaUp(g.s, SACRIFICE, 1);
+    deed(g, 'memberKilled', (t) => view.say(t));
   }
   view.panel();
 }
@@ -156,10 +153,7 @@ function flees(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
   const f = b.foes[i]!;
   view.say(`${creatureName(g.data.exe, f.base)} Flees!`);
-  if (notEvil(f.base)) {
-    karmaUp(g.s, COMPASSION, 1);
-    karmaUp(g.s, JUSTICE, 1);
-  }
+  if (notEvil(f.base)) deed(g, 'foeFlees', (t) => view.say(t));
   b.foes[i] = null;
 }
 

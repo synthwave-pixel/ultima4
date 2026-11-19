@@ -13,9 +13,9 @@
 import * as speech from '../../game/speech.ts';
 import type { U4Game } from './game.ts';
 import { ask, say, type Shop } from './shops.ts';
-import { karmaUp, matches, readLine } from './talk.ts';
+import { log, matches, readLine } from './talk.ts';
+import { deed, hundred } from './virtue.ts';
 
-const SPIRITUALITY = 6;
 /** D_1E98[151...158]: the virtues' names. */
 const VIRTUES = 151;
 /** What a bare "none" or "bye" (or nothing) ends, typed. */
@@ -75,9 +75,8 @@ export const hawkwind: Shop = async (g) => {
   }
   await say(g, l.farewell);
   // Once in the shrine's hundred moves (Party.f_1ea, the shrine's own: the Apple II read the moves' units, a bug).
-  const hundred = Math.floor(s.moves / 100) & 0xffff;
-  if (hundred !== s.lastMeditation) {
-    karmaUp(s, SPIRITUALITY, 3);
-    s.lastMeditation = hundred;
+  if (hundred(s) !== s.lastMeditation) {
+    deed(g, 'hawkwind', (t) => log(g, t));
+    s.lastMeditation = hundred(s);
   }
 };

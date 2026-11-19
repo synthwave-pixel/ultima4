@@ -20,18 +20,16 @@ import { K, Pad } from '../../game/io.ts';
 import type { Rules } from '../../game/settings.ts';
 import { key } from '../../game/words.ts';
 import type { TalkRecord, Topic } from '../data/talk.ts';
-import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
 import { lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
+import { deed } from './virtue.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
 /** The virtues in order, their adjectives for a refused companion (TLK_join's D_2BB2). */
 export const VIRTUES = ['honest', 'compassionate', 'valiant', 'just', 'sacrificial', 'honorable', 'spiritual', 'humble'];
-const HUMILITY = 7;
-const COMPASSION = 1;
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
 
 /** The margins a refusal must clear to be a fight: the PC's (C_A4B4) and the Apple II's (TALK.s talk_prompt). */
@@ -52,19 +50,8 @@ export function angerMargin(rules: Rules, location: number, record: number): num
   return APPLE_MARGIN;
 }
 
-/** karma_inc (U4_UTIL.C): up by `n`, 99 at most; a virtue at 0 (an Eighth attained) stays 0. */
-export function karmaUp(p: Party, v: number, n: number): void {
-  if (p.karma[v]) p.karma[v] = Math.min(99, p.karma[v] + n);
-}
-
-/** karma_dec: down by `n`, 1 at least; from 0, an Eighth is lost ("Thou hast lost an Eighth!") and it is 99. */
-export function karmaDown(p: Party, v: number, n: number, say: (text: string) => void): void {
-  if (p.karma[v] === 0) {
-    p.karma[v] = 99;
-    say('Thou hast lost an Eighth!');
-  }
-  p.karma[v] = Math.max(1, p.karma[v] - n);
-}
+/** karma_inc and karma_dec, virtue.ts's (where every deed's karma is). */
+export { karmaDown, karmaUp } from './virtue.ts';
 
 /** What the party may say, in C_A4B4's order (D_2A90): its own two words in their place. */
 type Said = 'none' | 'bye' | 'name' | 'look' | 'job' | 'health' | 'keyword1' | 'keyword2' | 'join' | 'give';
@@ -110,21 +97,41 @@ export async function says(g: U4Game, text: string): Promise<void> {
 /** Who the townsman is called, as C_A4B4's anger names them: "a guard" and "the child" by their pronoun. */
 const calledBy = (r: TalkRecord): string => (/^(a |the )/i.test(r.name) ? r.pronoun : flow(r.name));
 
-/** C_A163: the record's question, and the party's Yes or No - humility weighed where the record says. */
-async function question(g: U4Game, r: TalkRecord): Promise<void> {
+/** The talk timer's tier (Party.f_1ec): the moves by sixteen, as the PC holds it (the Apple II's tens digit). */
+const talkTier = (g: U4Game): number => (g.s.moves >>> 4) & 0xffff;
+/** Whether the tier has turned since the timer was last set (the PC compares the moves unmasked). */
+const tierTurned = (g: U4Game): boolean => g.s.moves >> 4 !== g.s.lastKarmaTalk;
+
+/**
+ * C_A163: the record's question, and the party's Yes or No - humility weighed where the record says: a boast -5, a
+ * humble answer +10 once in the tier. The timer is the Apple II's (TALK.s:633-659, decision 9 of the virtue audit,
+ * every mode): a boast sets it, and a humble answer that pays; any other answer leaves it (the PC reset it after
+ * every answer, so a plain question answered kept the next alms back).
+ */
+async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   await says(g, r.question);
   const yes = await yesNo(g);
   if (yes === null) return;
   log(g, `You say: ${yes ? 'Yes' : 'No'}`);
   const s = g.s;
+  const say = (t: string): void => log(g, t);
   if (yes) {
-    if (r.humility) karmaDown(s, HUMILITY, 5, (t) => log(g, t));
+    if (r.humility) {
+      deed(g, 'boast', say);
+      s.lastKarmaTalk = talkTier(g);
+    }
     await says(g, r.yes);
   } else {
-    if (r.humility && s.moves >> 4 !== s.lastKarmaTalk) karmaUp(s, HUMILITY, 10);
+    if (r.humility && humblePays(g, slot)) deed(g, 'humble', say);
     await says(g, r.no);
   }
-  s.lastKarmaTalk = (s.moves >>> 4) & 0xffff;
+}
+
+/** Whether a humble answer pays now: once in the tier (the timer then set). */
+function humblePays(g: U4Game, _slot: number): boolean {
+  if (!tierTurned(g)) return false;
+  g.s.lastKarmaTalk = talkTier(g);
+  return true;
 }
 
 /** Yes or No: a menu, or typed (Y, N) in Keyboard input; null for none (B, or nothing typed). */
@@ -253,7 +260,11 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   return true;
 }
 
-/** TLK_give: gold to a beggar (0x58), 99 at most; compassion up 2, once in 16 moves. */
+/**
+ * TLK_give: gold to a beggar (0x58), 99 at most - compassion up 2 once in the tier (the timer then set: the Apple
+ * II's, TALK.s:561-565); and the last of the party's gold, sacrifice up 3 (the vision's "To give thy last gold piece
+ * unto the needy", and HINTS.TXT's: the PC gave nothing, the Apple honor - both versions' bug, fixed in every mode).
+ */
 async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   if (g.monsters.baseTile[slot] !== 0x58) {
     await says(g, `${r.pronoun} says: I do not need thy gold.  Keep it!`);
@@ -269,8 +280,16 @@ async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   }
   s.gold -= n;
   await says(g, `${r.pronoun} says: Oh, Thank thee! I shall never forget thy kindness!`);
-  if (s.moves >> 4 !== s.lastKarmaTalk) karmaUp(s, COMPASSION, 2);
-  s.lastKarmaTalk = (s.moves >>> 4) & 0xffff;
+  const say = (t: string): void => log(g, t);
+  if (s.gold === 0) deed(g, 'lastGold', say);
+  if (almsPays(g, slot)) deed(g, 'alms', say);
+}
+
+/** Whether alms pay now: once in the tier (the timer then set). */
+function almsPays(g: U4Game, _slot: number): boolean {
+  if (!tierTurned(g)) return false;
+  g.s.lastKarmaTalk = talkTier(g);
+  return true;
 }
 
 /** The answer to a topic, as its TLK_ handler prints it. */
@@ -313,7 +332,7 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
       if (await join(g, r, slot)) return;
     } else if (said === 'give') await give(g, r, slot);
     else await answer(g, r, said);
-    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r);
+    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r, slot);
   }
   await says(g, 'Bye.');
 }

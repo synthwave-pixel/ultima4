@@ -11,7 +11,8 @@ import type { Item } from '../../game/menu.ts';
 import { key } from '../../game/words.ts';
 import type { U4Game } from './game.ts';
 import { ask, dial, dialStart, letter, MOST, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
-import { karmaDown, karmaUp, log, readLine } from './talk.ts';
+import { log, readLine } from './talk.ts';
+import { deed } from './virtue.ts';
 
 /** Food is kept in hundredths of a ration, 9999 rations at most (Party._food). */
 const RATION = 100;
@@ -23,14 +24,8 @@ const MOST_ALES = 3;
 /** What an ale costs, and what buys a rumour's asking. */
 const ALE = 2;
 const ASKING = 3;
-/** The virtues a short payment costs (karma_dec). */
-const HONESTY = 0;
-const JUSTICE = 3;
-const HONOR = 5;
-/** What the Apple II takes from each for paying short, whatever the shortfall (SHP4.s:167-176). */
-const SHORT = 4;
-/** And what any purchase gives each. */
-const PAID = 2;
+/* The karma of a purchase (+2 honesty, justice and honor) and of a short payment (-4 each, the Apple II's whatever the
+   shortfall, SHP4.s:167-176): virtue.ts's DEEDS, reagents and reagentsShort. */
 /** The guild's sextant: item D, which its list does not name (the pub's word for it, D_5F34[1]). */
 const SEXTANT = 3;
 
@@ -223,8 +218,8 @@ export const reagents: Shop = async (g, view) => {
           while (paid === 0);
           if (paid !== null) {
             const said = (text: string): void => log(g, text);
-            if (paid < total) for (const v of [HONESTY, JUSTICE, HONOR]) karmaDown(s, v, SHORT, said);
-            for (const v of [HONESTY, JUSTICE, HONOR]) karmaUp(s, v, PAID);
+            if (paid < total) deed(g, 'reagentsShort', said);
+            deed(g, 'reagents', said);
             pay(g, view, paid);
             s.reagents[i] += n;
             await say(g, l.veryGood);

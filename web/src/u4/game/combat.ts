@@ -20,7 +20,7 @@ import { beginBattle, type Battle, type FoeFrom } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { DIRS, slowGround, walkable, type Dir } from './move.ts';
-import { karmaDown, karmaUp } from './talk.ts';
+import { deed } from './virtue.ts';
 import { raised } from './death.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
@@ -53,10 +53,6 @@ const MAGIC_AXE = 11;
 const LORD_BRITISH = 0x5e;
 const FIRE = 0x46;
 const ABYSS = 0x18;
-const COMPASSION = 1;
-const VALOR = 2;
-const JUSTICE = 3;
-const SACRIFICE = 4;
 const PIRATE_SHIP = 0x80;
 const SHIP = 0x10;
 const CHEST = 0x3c;
@@ -217,17 +213,24 @@ export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir):
   missed(g, view, i, n ? n[0] : x, n ? n[1] : y);
 }
 
-/** C_7962: member `i` off the field - fled; valor and sacrifice down for fleeing an evil foe unhurt. */
-function flee(g: U4Game, view: CombatView, i: number): void {
+/**
+ * Whether member `i` fleeing now costs valor and sacrifice (C_7962): unhurt, from an evil foe, in a wandering
+ * creature's fight - never a night's ambush (U4_COMBB.C:101's CurMode == MOD_COMBAT, the Apple II's
+ * mode_combat_wandering; the port took it in every fight, a bug fixed).
+ */
+export function fleeCosts(g: U4Game, i: number): boolean {
   const b = g.battle!;
   const m = g.s.members[i];
+  return !b.ambush && !notEvil(b.enemy) && m.hp === m.maxHp;
+}
+
+/** C_7962: member `i` off the field - fled; valor and sacrifice down for fleeing an evil foe unhurt (fleeCosts). */
+function flee(g: U4Game, view: CombatView, i: number): void {
+  const b = g.battle!;
+  const costs = fleeCosts(g, i);
   b.party[i] = null;
   if (b.solo === i) b.solo = null; // the one alone gone: the others fight on
-  const say = (t: string): void => view.say(t);
-  if (!notEvil(b.enemy) && m.hp === m.maxHp) {
-    karmaDown(g.s, VALOR, 2, say);
-    karmaDown(g.s, SACRIFICE, 2, say);
-  }
+  if (costs) deed(g, 'fleeUnhurt', (t) => view.say(t));
 }
 
 /**
@@ -528,17 +531,15 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   const say = (t: string): void => view.say(t);
   if (how === 'lost') return;
   if (how === 'fled') {
-    if (notEvil(b.foe)) {
-      karmaUp(g.s, COMPASSION, 2);
-      karmaUp(g.s, JUSTICE, 2);
-    } else {
+    if (notEvil(b.foe)) deed(g, 'fledInnocent', say);
+    else {
       say('Battle is lost!');
-      karmaDown(g.s, VALOR, 2, say);
+      deed(g, 'battleLost', say);
     }
     return;
   }
   say('Victory!');
-  if (!notEvil(b.foe)) karmaUp(g.s, VALOR, g.random(0, 255) & 1);
+  if (!notEvil(b.foe)) deed(g, 'victory', say);
   leftBehind(g, b);
 }
 
