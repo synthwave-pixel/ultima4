@@ -380,3 +380,17 @@ Each ends playable or testable. 9a and 9b can run beside 9c; 9d needs 9c.
   10's VGA look; CGA's `.PIC`s with plan 10.
 - Only B3 of the text fixes; 1985's grammar kept (O14); Lady and Sir only (O16).
 - The music cues left for plan 11 (the towne tune from the story's page 0x2B, Rule Britannia at the end, as the Apple).
+
+## 8. The owner's answers (2026-11-19)
+
+All six recommendations taken, and the "My calls" stand:
+
+1. (b): the gypsy's seven questions in Classic; Story and Modern offer, before the reading, "Consult the gypsy" or
+   "Choose thy virtue" (the chosen virtue winning each of its questions).
+2. (a): the Word of Passage built from the syllables heard, three lists in turn, the order the player's.
+3. (a): "infinity" spelt from the letters the runes have shown, eight picks and Done; Add word offers it whole.
+4. (a): at the Codex, Classic the Apple's one try, Story and Modern the PC's three.
+5. (a): 1985's own pictures in both looks, Enhanced setting the words anew; no new art.
+6. (a): after the ending, back to the title; the save as it last was.
+
+B1-B3 are fixed in every mode.
