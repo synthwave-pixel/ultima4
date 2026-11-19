@@ -12,6 +12,7 @@ import { EGA_PALETTE } from '../../data/tiles.ts';
 import { HI } from '../../ui/framebuffer.ts';
 import { TONED, original } from '../../ui/originals.ts';
 import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
+import { FIGURES } from '../../game/appearance.ts';
 import { ART_MAP, type ArtRow } from './artMap.ts';
 import { NEW_TILES_FILE, newTilesFrom, type NewTiles } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
@@ -24,15 +25,30 @@ import type { CorridorArt } from './corridorArt.ts';
  */
 export const READS: readonly number[] = [0x01, 0x02, 0x03, 0x05, 0x07, 0x0c, 0x40, 0x44, 0x45];
 
+/**
+ * The walking figures the mirror walks (plan 8g, game/appearanceMenu.ts), every frame of each, by Ultima V's numbers:
+ * the five the Avatar may take (appearance.ts FIGURES), and each class's (the art map's 0x20-0x2F, Ultima V's fighter
+ * 0x148 among them) for a companion at the mirror - the screen steps the figure through all four, StandardArt's
+ * setAppearance dresses all four.
+ */
+export const MIRROR_FIGURES: readonly number[] = [
+  ...new Set(
+    [
+      ...FIGURES.map((f) => f.base),
+      ...ART_MAP.flatMap((r) => (r.u4 >= 0x20 && r.u4 <= 0x2f && r.source.kind === 'u5' ? [r.source.tile & ~3] : [])),
+    ].flatMap((b) => [b, b + 1, b + 2, b + 3]),
+  ),
+].sort((a, b) => a - b);
+
 /** What StandardArt.useOriginals lays under a tile, besides the sheet's manifest: the pier's water, the bridges' rivers. */
 const ORIGINALS_UNDER: Readonly<Record<number, number>> = { 0x47: 0x02, 0x6a: 0x60, 0x6b: 0x61 };
 
 /**
  * The TILES.16 tiles the bake ships (decision 3(a)): those the map points at (`u5` rows), what deriving them reads
- * (READS), and every tile drawn under one of them (the manifest's `under`, useOriginals' own), followed down - sorted.
+ * (READS), the figures the mirror walks (MIRROR_FIGURES), and every tile drawn under one of them (the manifest's `under`, useOriginals' own), followed down - sorted.
  */
 export function shippedTiles(manifest: Manifest, map: readonly ArtRow[] = ART_MAP): number[] {
-  const ship = new Set<number>(READS);
+  const ship = new Set<number>([...READS, ...MIRROR_FIGURES]);
   for (const r of map) if (r.source.kind === 'u5') ship.add(r.source.tile);
   const under = (t: number): number | undefined => ORIGINALS_UNDER[t] ?? manifest.under?.[String(t)];
   for (const t of [...ship]) for (let u = under(t); u !== undefined && !ship.has(u); u = under(u)) ship.add(u);

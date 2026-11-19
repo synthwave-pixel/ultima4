@@ -13,9 +13,9 @@
  * corridor - and public/graphics/standard-tiles.json (what the Standard sheet draws under a tile).
  *
  * Steps and outputs, in public/graphics/:
- *   1. u4-u5-tiles.png - the TILES.16 tiles the map points at and what drawing them reads (u4/ui/remastered.ts
- *      shippedTiles), each at its Ultima V place (32 tiles to a row of 16 pixels, 512 by 256), as EGA colours in an
- *      indexed PNG; every other tile clear. Decision 3(a): no other tile of Ultima V's is shipped.
+ *   1. u4-u5-tiles.png - the TILES.16 tiles the map points at, what drawing them reads and the walking figures the
+ *      mirror walks, every frame (u4/ui/remastered.ts shippedTiles, MIRROR_FIGURES), each at its Ultima V place (32
+ *      tiles to a row of 16 pixels, 512 by 256), as EGA colours in an indexed PNG; every other tile clear. Decision 3(a): no other tile of Ultima V's is shipped.
  *   2. u4-u5-dungeon.png - the corridor's pieces Ultima IV's cells can draw (u4/ui/corridorArt.ts corridorPiece), each
  *      at its place in a skin's sheet (ui/skins.ts PIECES), as EGA colours, clear where its mask is; the rest clear.
  *   3. u4-u5-dungeon.json - the corridor's tables, DATA.OVL's bytes from 0x2E26 to 0x2F2F, as numbers.

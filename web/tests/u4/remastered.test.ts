@@ -5,6 +5,7 @@ import { CELL, OUTLINE_COLOUR, type Manifest } from '../../src/ui/standardArt.ts
 import { ART_MAP, standIns } from '../../src/u4/ui/artMap.ts';
 import {
   LETTER_INK,
+  MIRROR_FIGURES,
   READS,
   bakedTiles,
   furnitureCells,
@@ -18,6 +19,7 @@ import { NEW_TILES_FILE, newTilesFrom } from '../../src/u4/ui/newArt.ts';
 import { picture } from '../../src/data/images.ts';
 import { PIECES } from '../../src/ui/skins.ts';
 import { corridorFiles, corridorPiece, corridorTables, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
+import { FIGURES } from '../../src/game/appearance.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
 import { makeArt, testArt } from './remasteredHelpers.ts';
@@ -48,6 +50,22 @@ describe('the TILES.16 tiles the bake ships (decision 3(a))', () => {
     const named = new Set(ART_MAP.flatMap((r) => (r.source.kind === 'u5' ? [r.source.tile] : [])));
     const unnamed = Array.from({ length: 0x100 }, (_, i) => 0x100 + i).find((t) => !named.has(t))!;
     expect(ship).not.toContain(unnamed);
+  });
+
+  it('ships every frame of the figures the mirror walks: the five the Avatar may take and each class’s (plan 8g)', () => {
+    const bases = [...FIGURES.map((f) => f.base), 0x148];
+    const frames = bases.flatMap((b) => [b, b + 1, b + 2, b + 3]);
+    expect([...MIRROR_FIGURES].sort((a, b) => a - b)).toEqual([...new Set(frames)].sort((a, b) => a - b));
+    // Each class row's figure among them, all four of its frames.
+    for (const r of ART_MAP.filter((r) => r.u4 >= 0x20 && r.u4 <= 0x2f))
+      if (r.source.kind === 'u5') expect(MIRROR_FIGURES).toContain(r.source.tile & ~3);
+    const ship = shippedTiles(manifest);
+    const sheet = decodePng(graphic('u4-u5-tiles.png'));
+    const baked = shippedIn(sheet.data, sheet.width);
+    for (const t of MIRROR_FIGURES) {
+      expect(ship, hex([t])).toContain(t);
+      expect(baked, `${hex([t])} baked: npm run u4bake`).toContain(t);
+    }
   });
 
   it('follows a row moved onto a bridge over a river down to the river and its water', () => {
