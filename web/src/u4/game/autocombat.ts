@@ -11,7 +11,7 @@
  * meanwhile is let go. A fight going nowhere - thirty turns, or twelve rounds, with no foe hurt or down - is handed back.
  */
 
-import { K, Pad } from '../../game/io.ts';
+import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { saveOptions, type AutoCombat } from '../../game/settings.ts';
 import type { Battle } from './battle.ts';
 import { foeAt, memberAt } from './combat.ts';
@@ -122,21 +122,29 @@ function firstStep(g: U4Game, i: number, harm: boolean): Dir | null {
   return null;
 }
 
-/** The keys pressed while auto combat played: B twice in quick succession turns it off. True if it was. */
-function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): boolean {
+/**
+ * The keys pressed while auto combat played: B twice in quick succession turns it off ('off'); Start, Select, Escape or
+ * a lost focus asks for the Pause menu there ('pause': Ultima V's autoTurnKey, in either input), where Auto combat can
+ * be changed. Null for neither.
+ */
+function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): 'off' | 'pause' | null {
   for (let key = g.p.pollKey(); key !== 0; key = g.p.pollKey()) {
-    if (key !== Pad.B && key !== K.Escape) continue;
+    if (key === Pad.Start || key === Pad.Select || key === K.Escape || key === LOST_FOCUS) {
+      while (g.p.pollKey() !== 0); // the rest of the presses let go, not taken for the player's commands
+      return 'pause';
+    }
+    if (key !== Pad.B) continue;
     const now = g.p.now?.() ?? 0;
     if (now - w.backAt < BACK_TWICE_MS) {
       w.backAt = -Infinity;
       setAutoCombat(g, 'off');
       while (g.p.pollKey() !== 0); // the rest of the presses let go, not taken for the player's commands
       say('Auto combat off');
-      return true;
+      return 'off';
     }
     w.backAt = now;
   }
-  return false;
+  return null;
 }
 
 /** The fight handed back: All off (saved so), Allies held for the rest of this fight. */
@@ -153,7 +161,10 @@ function handBack(g: U4Game, w: Watch, say: (text: string) => void): void {
 export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () => {}): number[] {
   const b = g.battle!;
   const w = watch(b);
-  if (turnedOff(g, w, say)) return [];
+  const pressed = turnedOff(g, w, say);
+  if (pressed === 'off') return [];
+  // The Pause menu asked for: Start, which the member's turn opens it on (combat.ts), the turn then asked again.
+  if (pressed === 'pause') return [Pad.Start];
   const left = b.foes.reduce((n, f) => n + (f ? 1000 + f.hp : 0), 0);
   if (left < w.progress) [w.progress, w.idle] = [left, 0];
   else if (++w.idle > Math.max(MAX_IDLE, MAX_IDLE_ROUNDS * b.party.filter(Boolean).length)) {

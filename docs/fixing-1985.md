@@ -700,6 +700,8 @@ holds a test in `web/tests/u4/pause.test.ts`.
   member's turn in a fight - there Escape by controller only: with letters it is 1985's pass, as Ultima V's port keeps
   it. The window losing focus opens it too with Auto Pause on. No turn, no clock: Resume puts the prompt back as it
   stood. Not inside a command's own menus: there Start (or Select) backs out of the menu, as B does.
+  In the middle of an auto-combat turn Start, Select, Escape (either input) or a lost focus opens it too, as Ultima
+  V's port does - Auto combat turned off there hands the next turn to the player.
 - **Its lines.** Resume; Auto combat (the fight's line too); Audio, Gameplay (the Interface: the screen laid out again
   for Enhanced or Retro where the party stands), Appearance (the Look: Remastered or PC EGA, drawn again), Settings;
   Save game and Save and quit. 1985's Q saved in Britannia and below ground only, and so do these: in a town or a fight
