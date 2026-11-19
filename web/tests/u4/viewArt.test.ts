@@ -386,3 +386,82 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     expect(s.at(2, 7).dress?.look).toEqual(presetLook('Jaana', false));
   });
 });
+
+describe('smooth motion: who moves (Ultima V’s moversInView)', () => {
+  const last = (s: Seen) => s.views.at(-1)!;
+
+  it('names a creature in sight by its slot, its square bare the map’s, and the party in the middle, in Britannia', async () => {
+    const s = seen();
+    Object.assign(s.g.s, { x: X, y: Y, location: 0, transport: 0x18 });
+    fill(s, X, Y, 0x04);
+    empty(s);
+    put(s, 3, X, Y - 2, 0xc0);
+    await drawOnce(s);
+    const v = last(s);
+    expect(v).toMatchObject({ scene: 'world', origin: { x: X - 5, y: Y - 5 }, wrap: 256, covered: false });
+    expect(v.cells[3 * 11 + 5]).toMatchObject({ mover: 'a3', bare: { tile: art(0x04) } });
+    expect(v.cells[60]).toMatchObject({ party: true, bare: { tile: art(0x04) } });
+    expect(v.cells.filter(Boolean)).toHaveLength(2);
+  });
+
+  it('names no creature the party cannot see', async () => {
+    const s = seen();
+    Object.assign(s.g.s, { x: X, y: Y, location: 0, transport: 0x1f });
+    fill(s, X, Y, 0x08);
+    setWorld(s, X, Y, 0x04);
+    empty(s);
+    put(s, 3, X, Y - 3, 0xc0);
+    await drawOnce(s);
+    expect(last(s).cells.some((c) => c?.mover)).toBe(false);
+  });
+
+  it('follows the line in a town: wrap none, each follower named', async () => {
+    const s = seen();
+    s.g.s.size = 2;
+    s.g.s.members.slice(0, 2).forEach((m, i) => Object.assign(m, { status: 'G', hp: 100, maxHp: 100, cls: i }));
+    s.g.town = { map: new Uint8Array(32 * 32).fill(0x3e), talk: [], floor: 1, door: null };
+    Object.assign(s.g.s, { x: 10, y: 16, location: 5, transport: 0x1f });
+    empty(s);
+    s.p.keys.push(K.Right);
+    await drawOnce(s);
+    const v = last(s);
+    expect(v).toMatchObject({ scene: 'town:5:1', origin: { x: 6, y: 11 }, wrap: 0 });
+    expect(v.cells[5 * 11 + 4]).toMatchObject({ follower: 'f0', bare: { tile: art(0x3e) } });
+  });
+
+  it('moves a fight’s foes and members on a field that does not, each fight its own scene', async () => {
+    const scenes: string[] = [];
+    for (let n = 0; n < 2; n++) {
+      const f = field([[5, 2]], 2);
+      const s = seen();
+      s.g.s = f.g.s;
+      s.g.battle = f.b;
+      await drawOnce(s);
+      const v = last(s);
+      expect(v.origin).toBeNull();
+      expect(v.cells[2 * 11 + 5]).toMatchObject({ mover: 'foe0', bare: { tile: art(0x04) } });
+      expect(v.cells[5 * 11 + 2]).toMatchObject({ mover: 'm0' });
+      expect(v.cells[6 * 11 + 2]).toMatchObject({ mover: 'm1' });
+      scenes.push(v.scene);
+    }
+    expect(scenes[0]).not.toBe(scenes[1]);
+  });
+
+  it('says a box lies over the view', async () => {
+    const s = seen();
+    Object.assign(s.g.s, { x: X, y: Y, location: 0, transport: 0x18 });
+    empty(s);
+    s.g.covers.set('menu', [8, 8, 40, 40]);
+    await drawOnce(s);
+    expect(last(s).covered).toBe(true);
+  });
+
+  it('is not told of in Retro', async () => {
+    const s = seen(false);
+    s.g.options.tileSet = 'original';
+    Object.assign(s.g.s, { x: X, y: Y, location: 0, transport: 0x18 });
+    empty(s);
+    await drawOnce(s);
+    expect(s.views).toEqual([]);
+  });
+});

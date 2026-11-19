@@ -115,6 +115,9 @@ const still = (tiles: Uint8Array): ViewScene => ({
   party: null,
 });
 const clamp = (n: number, hi: number): number => Math.max(0, Math.min(hi, n));
+/** The fights fought on this page, by their number: each its own scene for the screen's glide. */
+const fights = new WeakMap<Battle, number>();
+let fightCount = 0;
 
 export class U4Play implements MoveWorld {
   readonly moons: Moons;
@@ -330,6 +333,8 @@ export class U4Play implements MoveWorld {
         ground: battle.field,
         terrain: (x, y) => battle.field[clamp(y, 10) * 11 + clamp(x, 10)],
         figures: this.fighters(battle),
+        movers: this.fightMovers(battle),
+        scene: `fight:${this.fightScene(battle)}`,
       };
       this.drawView();
       return;
@@ -375,6 +380,7 @@ export class U4Play implements MoveWorld {
       origin: { x: town ? ox : ox & 0xff, y: town ? oy : oy & 0xff },
       wrap: town ? 0 : 0x100,
       scene: at.key,
+      movers: this.movers(ox, oy, !town),
       party: style && figures.length ? { style, figures, trail: this.trail } : null,
     };
     this.drawView();
@@ -388,6 +394,34 @@ export class U4Play implements MoveWorld {
       if (at) view[at.y * 11 + at.x] = memberTile(this.g, i);
     });
     return view;
+  }
+
+  /** Who walks in the view (Ultima V's moversInView): each creature's slot where its own tile is what is shown. */
+  private movers(ox: number, oy: number, wraps: boolean): Map<number, string> {
+    const out = new Map<number, string>();
+    const n = this.npcs;
+    for (let i = 0; i < 32; i++) {
+      if (!n.tile[i]) continue;
+      const [x, y] = wraps ? [(n.x[i] - ox) & 0xff, (n.y[i] - oy) & 0xff] : [n.x[i] - ox, n.y[i] - oy];
+      if (x < 0 || y < 0 || x > 10 || y > 10 || this.view[y * 11 + x] !== n.tile[i] || out.has(y * 11 + x)) continue;
+      out.set(y * 11 + x, `a${i}`);
+    }
+    return out;
+  }
+
+  /** A fight's foes and members, by their squares, as they walk the field. */
+  private fightMovers(b: Battle): Map<number, string> {
+    const out = new Map<number, string>();
+    b.foes.forEach((f, i) => f && out.set(f.y * 11 + f.x, `foe${i}`));
+    b.party.forEach((at, i) => at && out.set(at.y * 11 + at.x, `m${i}`));
+    return out;
+  }
+
+  /** Fight `b`'s number, its own scene for the glide (a new fight starts still). */
+  private fightScene(b: Battle): number {
+    let n = fights.get(b);
+    if (n === undefined) fights.set(b, (n = ++fightCount));
+    return n;
   }
 
   /** A fight's members in Remastered, each their figure (memberTile) dressed by class (dressing.ts), by their square. */

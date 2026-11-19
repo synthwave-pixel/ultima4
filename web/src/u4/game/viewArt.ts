@@ -10,7 +10,7 @@
  * painted between squares by Ultima V's own painters.
  */
 
-import type { Figure, Place } from '../../game/io.ts';
+import type { Figure, Place, ViewCell } from '../../game/io.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
 import { memberDressing } from './dressing.ts';
 import { enhanced, remastered } from './enhanced.ts';
@@ -149,6 +149,15 @@ class Squares {
     return { map, x: origin ? at(origin.x, x) : x, y: origin ? at(origin.y, y) : y, around };
   }
 
+  /** Square (x, y) without whoever stands there, as Draw.tile takes it (for smooth motion's glide): the map's own square. */
+  bare(x: number, y: number): NonNullable<ViewCell['bare']> {
+    const v = this.v;
+    const i = y * SIDE + x;
+    const under = v.ground?.[i] ?? v.shown[i];
+    const ground = U4_GROUNDS.has(under) ? undefined : this.art(this.near(under, x, y));
+    return { tile: this.art(under), ground, place: this.place(x, y) };
+  }
+
   /** Square (x, y) drawn: 1985's `shown` over the map's own square, or as it stands; `figure` in place of it. */
   draw(x: number, y: number, figure?: Figure): void {
     const d = this.g.draw;
@@ -187,7 +196,7 @@ class Squares {
  * leader on its square, and in a line the next members on the squares the leader came through, each where it is in
  * sight and nobody else stands (the party's own square is the leader's).
  */
-function figuresOf(v: ViewScene): Map<number, Figure> {
+function figuresOf(v: ViewScene, followers: Map<number, string>): Map<number, Figure> {
   const out = new Map(v.figures ?? []);
   const party = v.party;
   if (!party?.figures.length) return out;
@@ -201,22 +210,44 @@ function figuresOf(v: ViewScene): Map<number, Figure> {
     const shown = v.shown[i];
     if (out.has(i) || shown === UNSEEN || (v.ground && shown !== v.ground[i])) return;
     out.set(i, f);
+    followers.set(i, `f${k}`);
   });
   return out;
 }
 
-/** The view's squares drawn (but those under g.covers), as the look draws them. */
+/**
+ * The view's squares drawn (but those under g.covers), as the look draws them; in Enhanced, what moves told to the
+ * screen for Smooth motion (Ultima V's drawView: Draw.viewBegin, viewMarks, viewDrawn) - each creature's, foe's and
+ * member's square by who stands there, the party's own, the line's, each with the square bare of them.
+ */
 export function drawSquares(g: U4Game, v: ViewScene): void {
+  const d = g.draw;
   const r = remastered(g);
+  const smooth = enhanced(g);
   const squares = r ? new Squares(g, r, v) : null;
-  const figures = figuresOf(v);
+  const followers = new Map<number, string>();
+  const figures = figuresOf(v, followers);
+  const cells: ViewCell[] = [];
+  if (smooth) d.viewBegin?.();
   for (let y = 0; y < SIDE; y++)
     for (let x = 0; x < SIDE; x++) {
       if (covered(g, x, y)) continue;
-      const figure = figures.get(y * SIDE + x);
+      const i = y * SIDE + x;
+      const figure = figures.get(i);
       if (squares) squares.draw(x, y, figure);
-      else g.draw.tile(figure?.tile ?? v.shown[y * SIDE + x], x, y);
+      else d.tile(figure?.tile ?? v.shown[i], x, y);
+      if (!smooth) continue;
+      const bare = (): NonNullable<ViewCell['bare']> =>
+        squares?.bare(x, y) ?? { tile: v.ground?.[i] ?? v.shown[i], ground: undefined, place: undefined };
+      const mover = v.movers.get(i);
+      const follower = followers.get(i);
+      if (i === 5 * SIDE + 5 && v.origin) cells[i] = { party: true, bare: bare() };
+      else if (follower) cells[i] = { follower, bare: bare() };
+      else if (mover) cells[i] = { mover, bare: bare() };
     }
+  if (!smooth) return;
+  d.viewMarks?.();
+  d.viewDrawn?.({ scene: v.scene, origin: v.origin, wrap: v.wrap, cells, covered: g.covers.size > 0 });
 }
 
 /**
