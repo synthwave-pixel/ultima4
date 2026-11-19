@@ -335,7 +335,9 @@ const titleOf = (p: FakePlatform): string =>
   p.rows[0]
     .slice(24, 39)
     .join('')
-    .replace(/[\x01\x02\x10\x11]/g, '')
+    .split('')
+    .filter((c) => c.charCodeAt(0) >= 0x20)
+    .join('')
     .trim();
 
 /** Each key asked for, what `look` sees first. */
