@@ -381,3 +381,24 @@ eight in a row.
 Not decisions (bugs, every mode): the camp and inn flee penalty (P1); the PC's vision per cycle over the Apple's (A2);
 the Apple's talk `dec_virtue` (A3, already covered by the port's clamp); the mystic arms' refind (A7) for the items
 record; the room's stale tile (A8) for plan 7.
+
+## 8. The owner's answers (2026-11-18)
+
+Every recommendation in section 7 was taken:
+
+1. The Modern karma: **(b)** one karma (the eight virtues), a Modern deed table on it; PARTY.SAV stays the DOS game's.
+2. The farms under Story and Modern: **(a)** the targeted throttles - reagents once a shop visit and nothing for a
+   short payment; blood once in a hundred moves; each beggar once in a hundred moves; each humility asker once a game;
+   fleeing the innocent paid only if none was harmed.
+3. The last gold to a beggar: **(a)** +3 Sacrifice in every mode (a bug).
+4. Showing the virtues: **(a)** a band word for each (Hawkwind's five, "Ready" at 99) and an ankh for an Eighth, in
+   every mode; numbers in the dev cheats only.
+5. Warning before an Eighth is lost: **(a)** Story and Modern mark the acts that cost; Story asks before an act that
+   would lose an Eighth.
+6. Harm to the innocent in Modern: **(a)** a creature not evil killed costs compassion 2, a townsman killed compassion
+   5 and justice 5 (the amounts checked with the simulator).
+7. The shrines under Story and Modern: **(a)** Hawkwind on a timer of his own; a wrong mantra costs its 3 but not the
+   hundred moves.
+8. Valor and sacrifice under Modern: **(a)** valor +1 a victory over evil; a companion's death pays no sacrifice.
+9. The talk timer: **(a)** the Apple's, in every mode.
+10. The journal: **(a)** as proposed, the syllables shown once heard and each rune's letter on its virtue's card.
