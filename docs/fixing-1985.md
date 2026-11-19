@@ -699,12 +699,15 @@ holds a test in `web/tests/u4/pause.test.ts`.
 - **Opened at a prompt (the port's).** Start, Select or Escape at Britannia's, a place's or the dungeon's prompt, or a
   member's turn in a fight - there Escape by controller only: with letters it is 1985's pass, as Ultima V's port keeps
   it. The window losing focus opens it too with Auto Pause on. No turn, no clock: Resume puts the prompt back as it
-  stood. Not inside a command's own menus (Start does nothing there).
+  stood. Not inside a command's own menus: there Start (or Select) backs out of the menu, as B does.
+  In the middle of an auto-combat turn Start, Select, Escape (either input) or a lost focus opens it too, as Ultima
+  V's port does - Auto combat turned off there hands the next turn to the player.
 - **Its lines.** Resume; Auto combat (the fight's line too); Audio, Gameplay (the Interface: the screen laid out again
   for Enhanced or Retro where the party stands), Appearance (the Look: Remastered or PC EGA, drawn again), Settings;
   Save game and Save and quit. 1985's Q saved in Britannia and below ground only, and so do these: in a town or a fight
-  they are grey, saying why. Ultima V's Party order (Ultima IV's port has no New Order), Help, Cheats, Tips, Update and
-  Load a save are not offered.
+  they are grey, saying why. Party order is 1985's New Order (below), as Ultima V's port has it on its Pause menu:
+  grey in a fight or with fewer than two companions, saying why; chosen, the menu closes and New Order asks its two,
+  spending the turn. Ultima V's Help, Cheats, Tips, Update and Load a save are not offered.
 
 
 ## Ready, Wear and New Order (plan "loose ends")
@@ -714,8 +717,8 @@ holds a test in `web/tests/u4/pause.test.ts`.
 AVATAR.EXE (`armsText.ts`). Each holds a test in `web/tests/u4/ready.test.ts`.
 
 - **By menus (the port's).** Who from a menu of the party (a party of one straight to the Avatar, as AskChara's "1"),
-  then what from the party's stock by the file's names, each line keyed by its 1985 letter; New Order's two from menus
-  of the companions alone. 1985's answers are the same: the ware readied, the one put away back in the pack (to 99),
+  then what from the party's stock by the file's names, each line keyed by its 1985 letter; New Order - the Pause
+  menu's Party order, as Ultima V's port has it, and N with letters - its two from menus of the companions alone. 1985's answers are the same: the ware readied, the one put away back in the pack (to 99),
   the ware's name said; the records exchanged whole.
 - **What cannot be refused is never offered (the port's).** A ware the member's class may not ready (D_2334) is grey,
   1985's "A <class> may NOT use a <ware>" its note, and cannot be chosen; nothing not in stock is listed ("None left!"

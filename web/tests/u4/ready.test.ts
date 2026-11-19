@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { readAvatarExe } from '../../src/u4/data/avatarExe.ts';
-import { wareLines } from '../../src/u4/game/arms.ts';
+import { newOrder, readyArm, readyCommand, wareLines, type ArmsView } from '../../src/u4/game/arms.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { steamFiles, u4Files } from './helpers.ts';
@@ -46,6 +46,7 @@ describe('the commands’ words (U4_LOCAT.C, U4_Q_N_V.C), read from AVATAR.EXE',
       exchange: 'Exchange #',
       with: '    with #',
       mustLead: ', You must lead!',
+      readyWeaponFight: 'Ready Weapon!',
     };
     expect(readAvatarExe(u4Files().get('AVATAR.EXE')).arms).toEqual(words);
     expect(readAvatarExe(steamFiles().get('AVATAR.EXE')).arms).toEqual(words);
@@ -117,7 +118,7 @@ describe('New Order out of a fight, by pad', () => {
     g.s.members[2].cls = 4;
     g.s.members[3].cls = 6;
     const moves = g.s.moves;
-    const seen = script(g, p, [Pad.A, 'New order', 'M2', 'M3']);
+    const seen = script(g, p, [Pad.Start, 'Party order', 'M2', 'M3']);
     await ranOut(new U4Play(g).run());
     expect(seen.find((m) => m.title === 'Exchange')?.labels).toEqual(['M1', 'M2', 'M3']);
     expect(seen.find((m) => m.title === 'With')?.labels).toEqual(['M1', 'M3']);
@@ -131,8 +132,8 @@ describe('New Order out of a fight, by pad', () => {
     expect(says(p, ['New Order!', 'Exchange #3', 'with #4'])).toBe(true);
   });
 
-  it('is not on A’s menu with fewer than two companions, and N says the Avatar must lead', async () => {
-    const { g, p } = party(2);
+  it('is never on A’s menu (the Pause menu’s Party order), and N says the Avatar must lead with fewer than two companions', async () => {
+    const { g, p } = party(4);
     const seen = script(g, p, [Pad.A, Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(seen[0].labels).not.toContain('New order');
@@ -163,5 +164,69 @@ describe('1985’s keys, with letters', () => {
     p.keys.push(0x52, K.Escape);
     await ranOut(new U4Play(g).run());
     expect(g.s.moves).toBe(moves);
+  });
+});
+
+describe('readying and the order, beneath the menus', () => {
+  it('puts the one put away back in the pack no further than 99', () => {
+    const { g } = party(2);
+    g.s.members[1].weapon = STAFF;
+    g.s.weapons[STAFF] = 99;
+    g.s.weapons[SWORD] = 1;
+    readyArm(g, 'weapon', 1, SWORD);
+    expect([g.s.weapons[STAFF], g.s.weapons[SWORD], g.s.members[1].weapon]).toEqual([99, 0, SWORD]);
+  });
+
+  /** A screen recording each call, and what the party then is. */
+  function recording(g: ReturnType<typeof party>['g']): ArmsView & { calls: string[] } {
+    const calls: string[] = [];
+    return {
+      calls,
+      say: (t) => void calls.push(`say:${t}`),
+      draw: () => void calls.push(`draw:${g.s.members[1].name}`),
+      panel: () => void calls.push(`panel:${g.s.members[1].name}:${g.s.members[1].weapon}`),
+    };
+  }
+
+  it('draws the view and the panel again once New Order has exchanged its two', async () => {
+    const { g, p } = party(3);
+    const view = recording(g);
+    script(g, p, ['M1', 'M2']);
+    expect(await newOrder(g, view)).toBe(true);
+    expect(view.calls.slice(-2)).toEqual(['draw:M2', `panel:M2:${g.s.members[1].weapon}`]);
+  });
+
+  it('draws the panel again once a ware is readied, the menus’ titles the file’s', async () => {
+    const { g, p } = party(2);
+    g.s.weapons[SWORD] = 1;
+    const view = recording(g);
+    const seen = script(g, p, ['M1', `${g.data.exe.weaponNames[SWORD]} (1)`]);
+    expect(await readyCommand(g, view, 'weapon')).toBe(true);
+    expect(view.calls).toContain(`panel:M1:${SWORD}`);
+    expect(seen.map((m) => m.title)).toContain(g.data.exe.arms.readyWeaponFight.replace(/!$/, ''));
+    const wear = party(2);
+    const worn = script(wear.g, wear.p, ['M1', Pad.B]);
+    await readyCommand(wear.g, recording(wear.g), 'armour');
+    expect(worn.map((m) => m.title)).toContain(wear.g.data.exe.arms.wearArmour);
+  });
+});
+
+describe('below ground: the keys and the pad', () => {
+  it('R, W and N with letters, as in Britannia', async () => {
+    const { g, p } = inDungeon(DECEIT, 3);
+    g.options.input = 'letters';
+    g.s.weapons[SWORD] = 1;
+    g.s.armours[LEATHER] = 1;
+    p.keys.push(0x52, 0x32, 0x47, 0x57, 0x33, 0x43, 0x4e, 0x32, 0x33);
+    await ranOut(new U4Play(g).run());
+    expect([g.s.members[1].name, g.s.members[1].armour, g.s.members[2].name, g.s.members[2].weapon]).toEqual(['M2', LEATHER, 'M1', SWORD]);
+  });
+
+  it('Wear armour from A’s menu', async () => {
+    const { g, p } = inDungeon(DECEIT, 2);
+    g.s.armours[LEATHER] = 1;
+    script(g, p, [Pad.A, 'Wear armour', 'M1', `${g.data.exe.armourNames[LEATHER]} (1)`]);
+    await ranOut(new U4Play(g).run());
+    expect(g.s.members[1].armour).toBe(LEATHER);
   });
 });

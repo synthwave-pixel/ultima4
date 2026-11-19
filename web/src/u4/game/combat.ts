@@ -44,8 +44,8 @@ export interface CombatView {
   idle(): void;
   /** The party panel again; with `weigh`, each member's mark in place of the hit points (XP on Ztats: ztats.ts). */
   panel(weigh?: (member: number) => Mark | null): void;
-  /** The Pause menu (pause.ts), where the screen has one. */
-  pause?(): Promise<void>;
+  /** The Pause menu (pause.ts), where the screen has one (its Party order grey in a fight). */
+  pause?(): Promise<unknown>;
 }
 
 export type Ending = 'won' | 'fled' | 'lost';
@@ -411,14 +411,17 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   // Auto combat's keys first (autocombat.ts), the player's after.
   const auto: number[] = [];
   if (autoPlays(g, i)) {
-    await g.p.sleep(PACE_MS);
+    // An auto turn is played as a command waited on: a lost focus meanwhile opens the Pause menu (Auto Pause).
+    g.awaitingCommand = true;
+    await g.p.sleep(PACE_MS).finally(() => (g.awaitingCommand = false));
     auto.push(...autoKeys(g, i, (t) => view.say(t)));
   }
   const key = (): Promise<number> => (auto.length ? Promise.resolve(auto.shift()!) : g.p.waitKey(() => view.idle()));
   // The member's command waited for (a lost focus opens the Pause menu: Auto Pause, ui/pageHooks.ts).
   g.awaitingCommand = auto.length === 0;
   const raw = await key().finally(() => (g.awaitingCommand = false));
-  // Start, Select, a lost focus - and Escape by controller (with letters 1985's pass): the Pause menu, the turn kept.
+  // Start, Select, a lost focus - and Escape by controller (with letters 1985's pass): the Pause menu, the turn kept -
+  // auto combat's own Start too (autocombat.ts), the turn then its again or the player's as the menu left it.
   if (view.pause && opensPause(g, raw, true)) {
     await view.pause();
     return false;
