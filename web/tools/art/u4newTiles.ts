@@ -1,0 +1,860 @@
+/**
+ * u4newTiles.ts
+ *
+ * The new tiles for Ultima IV's Remastered look (plan 8f; the owner, 2026-11-19: "new art for anything missing"):
+ * every tile Ultima V has no art for, drawn as Ultima V's own TILES.16 tiles are - sixteen by sixteen in the EGA's
+ * sixteen colours, thin lines on black, a figure in a colour and its lighter or darker partner - so that Remastered
+ * derives each exactly as it derives Ultima V's (lifted off its black, toned, outlined: ui/originals.ts original())
+ * and it sits beside them in their grain. Drawn from code alone: the grids below and a few shapes; never from
+ * Ultima IV's SHAPES.EGA (tests/u4/newArt.test.ts checks no tile is 1985's).
+ *
+ * A grid is sixteen rows of sixteen characters, one an EGA colour (EGA below): `.` black, the ground the tile is lifted
+ * off where it reaches the edge, kept where it is enclosed (an eye, a hood's dark). A figure's further frames are made
+ * by code from its two drawn poses (`blink`, `flare`, `bob`), as the map's rows say.
+ *
+ * To change one: edit its grid or shape here, run `node --import ./tools/node-ts.mjs tools/art/u4art.ts` (from web/),
+ * and look at it on the preview page (`npm run dev`, then /u4newart.html).
+ */
+
+/** The EGA's sixteen colours by character: black, blue, green, cyan, red, magenta, brown, light grey, dark grey (p),
+ * light blue, light green, light cyan, light red, light magenta, yellow, white. */
+export const EGA = '.bgcrmnlpBGCRMyw';
+
+/** A tile: 256 EGA indices, row by row. */
+export type Tile = Uint8Array;
+
+/** A tile from its grid. */
+export function grid(rows: readonly string[]): Tile {
+  if (rows.length !== 16 || rows.some((r) => r.length !== 16)) throw new Error(`a tile is sixteen by sixteen:\n${rows.join('\n')}`);
+  const out = new Uint8Array(256);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < 16; x++) {
+      const v = EGA.indexOf(row[x]);
+      if (v < 0) throw new Error(`no EGA colour '${row[x]}' in:\n${rows.join('\n')}`);
+      out[y * 16 + x] = v;
+    }
+  });
+  return out;
+}
+
+/** `t` mirrored left to right. */
+export function mirror(t: Tile): Tile {
+  const out = new Uint8Array(256);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) out[y * 16 + x] = t[y * 16 + 15 - x];
+  return out;
+}
+
+/** `t` with colours changed (`from` characters to `to`'s, place by place). */
+export function recolour(t: Tile, from: string, to: string): Tile {
+  const map = new Map([...from].map((c, i) => [EGA.indexOf(c), EGA.indexOf(to[i])]));
+  return t.map((v) => map.get(v) ?? v);
+}
+
+/** `t` moved `dy` rows down (up where negative), black coming in. */
+export function bob(t: Tile, dy: number): Tile {
+  const out = new Uint8Array(256);
+  for (let y = 0; y < 16; y++) {
+    const from = y - dy;
+    if (from >= 0 && from < 16) out.set(t.subarray(from * 16, from * 16 + 16), y * 16);
+  }
+  return out;
+}
+
+/** `t` with the rows of `over` laid on it from row `y`, its spaces leaving `t` as it is. */
+export function patch(t: Tile, y: number, over: readonly string[]): Tile {
+  const out = t.slice();
+  over.forEach((row, k) => {
+    for (let x = 0; x < row.length; x++) if (row[x] !== ' ') out[(y + k) * 16 + x] = EGA.indexOf(row[x]);
+  });
+  return out;
+}
+
+/** A blank tile, all black. */
+const blank = (): Tile => new Uint8Array(256);
+
+// --- The sea's and the land's creatures ---------------------------------------------------------------
+
+const NIXIE = [
+  grid([
+    '....yy..........',
+    '...yyyy.....w...',
+    '...ynny....www..',
+    '..yynnyy....w...',
+    '..yy.nyy....l...',
+    '...yGGG.n...l...',
+    '....GgGnnn..l...',
+    '...nnGGG..nnl...',
+    '..n..GgG....l...',
+    '.....GGGg...l...',
+    '......GgGG..l...',
+    '.......GGgG.....',
+    '..BB....gGGg.BB.',
+    '.BCCB.BB.gGBBCCB',
+    'BB..BBCCBB.BB..B',
+    '........BB......',
+  ]),
+  grid([
+    '....yy......w...',
+    '...yyyy....www..',
+    '...ynny.....w...',
+    '..yynnyy....l...',
+    '..yy.nyy...nl...',
+    '...yGGG...n.l...',
+    '....GgGnnn..l...',
+    '...nnGGG........',
+    '..n..GgG........',
+    '.....GGGg.......',
+    '......GgGG......',
+    '......GGgG......',
+    'BB....GgGg...BB.',
+    '.BCB.BBGgBB.BCCB',
+    'B..BBCCBB.BBB..B',
+    '........BB......',
+  ]),
+];
+
+const TWISTER = [
+  grid([
+    '..ppllllllllpp..',
+    '.pl..........lp.',
+    '..ppllllllllpp..',
+    '...pl......lp...',
+    '....ppllllpp....',
+    '.....pl..lp.....',
+    '......plllp.....',
+    '......pl.lp.....',
+    '.......pllp.....',
+    '.......pl.p.....',
+    '........plp.....',
+    '........pl......',
+    '.......plp......',
+    '......nnppnn....',
+    '....nn.n..n.nn..',
+    '..n...n....n..n.',
+  ]),
+  grid([
+    '..ppllllllllpp..',
+    '.pl..........lp.',
+    '..ppllllllllpp..',
+    '...pl......lp...',
+    '....ppllllpp....',
+    '.....pl..lp.....',
+    '.....plllp......',
+    '.....pl.lp......',
+    '.....pllp.......',
+    '.....p.lp.......',
+    '.....plp........',
+    '......lp........',
+    '......plp.......',
+    '....nnppnn......',
+    '..nn.n..n.nn....',
+    '.n..n....n..n...',
+  ]),
+];
+
+const BULL = [
+  grid([
+    '................',
+    '................',
+    '.ww.............',
+    '..ww..nn........',
+    '...wnnnnn.......',
+    '..wnnynnnnnnnnn.',
+    '...nnnnnnnnnnnnn',
+    '...n.nnnnnnnnnnn',
+    '..RR..nnnnnnnn.n',
+    '......nnnnnnnn.n',
+    '.......nn..nn..n',
+    '.......nn..nn...',
+    '.......n....n...',
+    '.......n....n...',
+    '......pp...pp...',
+    '................',
+  ]),
+  grid([
+    '................',
+    '................',
+    '................',
+    '.ww...nn........',
+    '..wwnnnnn.......',
+    '.wwnnynnnnnnnnn.',
+    '...nnnnnnnnnnnnn',
+    '...n.nnnnnnnnnnn',
+    '..RR..nnnnnnnn.n',
+    '......nnnnnnnn.n',
+    '......nn...nn..n',
+    '.....nn....nn...',
+    '.....n.....n....',
+    '....n......n....',
+    '...pp.....pp....',
+    '................',
+  ]),
+];
+
+// --- The creatures, two poses each --------------------------------------------------------------------
+
+const PHANTOM = [
+  grid([
+    '................',
+    '......pppp......',
+    '.....pllllp.....',
+    '....pl....lp....',
+    '....p.R..R.p....',
+    '....pl....lp....',
+    '.....pllllp.....',
+    '...lppplppppl...',
+    '..ll.pplpppp.ll.',
+    '.ll..ppplppp..ll',
+    '.....pplpppp....',
+    '....ppplppppp...',
+    '....pplpppppp...',
+    '...ppplppppppp..',
+    '...p.p.pp.p.p...',
+    '..p...p..p....p.',
+  ]),
+  grid([
+    '..l..........l..',
+    '..ll..pppp..ll..',
+    '...lppllllppl...',
+    '....pl....lp....',
+    '....p.R..R.p....',
+    '....pl....lp....',
+    '.....pllllp.....',
+    '.....pplpppp....',
+    '.....ppplppp....',
+    '.....pplpppp....',
+    '....ppplpppp....',
+    '....pplppppp....',
+    '...ppplppppppp..',
+    '...ppplppppppp..',
+    '..p.p.pp.p.p.p..',
+    '.p...p..p...p...',
+  ]),
+];
+
+const ROGUE = [
+  grid([
+    '......gggg......',
+    '.....gGGGGg.....',
+    '.....g.nn.g.....',
+    '.....g.n.ng.....',
+    '......gnng......',
+    '....gggGGggg....',
+    '...ggGgGGgGgg.w.',
+    '..nn.gGggGg.gwl.',
+    '..n..gGggGg..n..',
+    '.....gGggGg.....',
+    '.....nnyynn.....',
+    '.....gGg.gGg....',
+    '.....gG...gG....',
+    '.....gG...gG....',
+    '.....nn...nn....',
+    '....nnn...nnn...',
+  ]),
+  grid([
+    '......gggg......',
+    '.....gGGGGg.....',
+    '.....g.nn.g.....',
+    '.....g.n.ng..w..',
+    '......gnng..wl..',
+    '....gggGGggg.n..',
+    '...ggGgGGgGgnn..',
+    '..nn.gGggGg.....',
+    '..n..gGggGg.....',
+    '.....gGggGg.....',
+    '.....nnyynn.....',
+    '....gGg..gGg....',
+    '....gG....gG....',
+    '...gG......gG...',
+    '...nn......nn...',
+    '..nnn......nnn..',
+  ]),
+];
+
+const CYCLOPS = [
+  grid([
+    '.....nnnnnn.....',
+    '....nnnnnnnn....',
+    '....nwwwwwwn....',
+    '....nw.bb.wn....',
+    '....nwwwwwwn....',
+    '....nnn..nnn....',
+    '....nnRRRRnn....',
+    '..nnnnnnnnnnnn..',
+    '.nn.nnnnnnnn.nn.',
+    '.n..nnnnnnnn..ny',
+    '.n..nnnnnnnn..yy',
+    '.nn.ppppppppn.yy',
+    '....nnn..nnn.yy.',
+    '....nn....nn.y..',
+    '....nn....nn....',
+    '...nnn....nnn...',
+  ]),
+  grid([
+    '.....nnnnnn..yy.',
+    '....nnnnnnnnyyy.',
+    '....nwwwwwwnyy..',
+    '....nw.bb.wnny..',
+    '....nwwwwwwn.n..',
+    '....nnn..nnn.n..',
+    '....nnRRRRnnnn..',
+    '..nnnnnnnnnnnn..',
+    '.nn.nnnnnnnn....',
+    '.n..nnnnnnnn....',
+    '.n..nnnnnnnn....',
+    '.nn.ppppppppn...',
+    '....nnn..nnn....',
+    '...nn......nn...',
+    '...nn......nn...',
+    '..nnn......nnn..',
+  ]),
+];
+
+const WISP = [
+  grid([
+    '................',
+    '.......C........',
+    '...C...C...C....',
+    '....C..C..C.....',
+    '.....CCwCC......',
+    '...CCwwwwwCC....',
+    '.CCCwwwwwwwCCC..',
+    '...CCwwwwwCC....',
+    '.....CCwCC......',
+    '....C..C..C.....',
+    '...C...C...C....',
+    '.......C........',
+    '................',
+    '.......B........',
+    '................',
+    '.....B....B.....',
+  ]),
+  grid([
+    '................',
+    '................',
+    '.....C...C......',
+    '......C.C.......',
+    '.....CCwCC......',
+    '....CwwwwwC.....',
+    '..CCwwwwwwwCC...',
+    '....CwwwwwC.....',
+    '.....CCwCC......',
+    '......C.C.......',
+    '.....C...C......',
+    '................',
+    '.......B........',
+    '................',
+    '....B.....B.....',
+    '................',
+  ]),
+];
+
+const LICHE = [
+  grid([
+    '.....y.y.y......',
+    '.....yyyyy...y..',
+    '....wwwwwww.yyy.',
+    '....w.R.R.w..y..',
+    '....ww.w.ww..l..',
+    '.....wwwww...l..',
+    '...mmmMMMmmm.l..',
+    '..mmMMmmmMMmmw..',
+    '..m.mMmmmMm..l..',
+    '..w.mMmmmMm..l..',
+    '....mMmmmMm..l..',
+    '....mMmmmMm..l..',
+    '...mmMmmmMmm.l..',
+    '...mMmmmmmMm.l..',
+    '..mmMmmmmmMmm...',
+    '..m.m.m.m.m.m...',
+  ]),
+  grid([
+    '.....y.y.y...y..',
+    '.....yyyyy..yyy.',
+    '....wwwwwww..y..',
+    '....w.R.R.w..l..',
+    '....ww.w.ww..l..',
+    '.....wwwww...l..',
+    '...mmmMMMmmmmw..',
+    '..mmMMmmmMMm.l..',
+    '.w..mMmmmMm..l..',
+    'ww..mMmmmMm..l..',
+    '....mMmmmMm..l..',
+    '....mMmmmMm.....',
+    '...mmMmmmMmm....',
+    '...mMmmmmmMm....',
+    '..mmMmmmmmMmm...',
+    '..m.m.m.m.m.m...',
+  ]),
+];
+
+const LAVA_LIZARD = [
+  grid([
+    '................',
+    '................',
+    '..rrR...........',
+    '.rRRRr..........',
+    '.ryRRRr.........',
+    '..rrRRRr........',
+    '.....rRRRrrrr...',
+    '.....rRRRRRRRr..',
+    '......rRyRRyRRr.',
+    '......rRRRRRRRrr',
+    '.......rr.rr...r',
+    '.......r..r.....',
+    '......rr.rr.....',
+    '................',
+    '................',
+    '................',
+  ]),
+  grid([
+    '................',
+    '................',
+    '................',
+    '..rrR...........',
+    '.rRRRr..........',
+    '.ryRRRr.........',
+    '..rrRRRrrrrr....',
+    '.....rRRRRRRrr..',
+    '......rRyRRyRRr.',
+    '......rRRRRRRRrr',
+    '......r..rr...rr',
+    '.....rr...r....r',
+    '..........rr....',
+    '................',
+    '................',
+    '................',
+  ]),
+];
+
+const ZORN = [
+  grid([
+    '................',
+    '................',
+    '.....pppppp.....',
+    '...ppllllllpp...',
+    '..plly..y..llp..',
+    '..pl.yy..yy.lp..',
+    '.pll........llp.',
+    '.pl..lppppl..lp.',
+    '.pl.lR.RR.Rl.lp.',
+    '.pl..lppppl..lp.',
+    '.pll........llp.',
+    '..pll.y..y.llp..',
+    '..pplllllllllp..',
+    '...pp.pp.pp.pp..',
+    '................',
+    '................',
+  ]),
+  grid([
+    '................',
+    '......pppp......',
+    '....ppllllpp....',
+    '...plly..yllp...',
+    '..pl.yy..yy.lp..',
+    '.pll........llp.',
+    '.pl..lppppl..lp.',
+    '.pl.lR.RR.Rl.lp.',
+    '.pl.lR.RR.Rl.lp.',
+    '.pl..lppppl..lp.',
+    '.pll........llp.',
+    '..pll.y..y.llp..',
+    '..pplllllllllp..',
+    '..pp.pp..pp.pp..',
+    '................',
+    '................',
+  ]),
+];
+
+const HYDRA = [
+  grid([
+    '.gg.....gg...gg.',
+    'gyGg...gyGg.gyGg',
+    '.gGg....gGg.gGg.',
+    '..gG....gG..gG..',
+    '..gG...gG...gG..',
+    '...gG..gG..gG...',
+    '...gG..gG..gG...',
+    '....gG.gG.gG....',
+    '....gGGgGGgG....',
+    '...gGGGGGGGGg...',
+    '..gGGgGGGgGGGg..',
+    '..gGgGGGGGgGGg..',
+    '..gGGGGGGGGGGg..',
+    '...gg.gg.gg.gg..',
+    '...g..g...g..g..',
+    '................',
+  ]),
+  grid([
+    'gg.......gg.....',
+    'gyGg....gyGg..gg',
+    '.gGg.....gGg.gyG',
+    '..gG.....gG..gGg',
+    '...gG...gG..gG..',
+    '...gG...gG..gG..',
+    '....gG..gG.gG...',
+    '....gG..gG.gG...',
+    '.....gGgGGgG....',
+    '...gGGGGGGGGg...',
+    '..gGGgGGGgGGGg..',
+    '..gGgGGGGGgGGg..',
+    '..gGGGGGGGGGGg..',
+    '...gg.gg.gg.gg..',
+    '....g..g..g..g..',
+    '................',
+  ]),
+];
+
+const BALRON = [
+  grid([
+    'p..............p',
+    'pp...r....r...pp',
+    'ppp..rr..rr..ppp',
+    'pppp.rRRRRr.pppp',
+    '.ppppry..yrpppp.',
+    '..pppRRRRRRppp..',
+    '...ppprRRrppp...',
+    '....rRRRRRRr....',
+    '...rR.rRRr.Rr.y.',
+    '...r..rRRr..ryy.',
+    '..yy..rRRr...y..',
+    '..y..rRRRRr..y..',
+    '..y..rR..Rr...y.',
+    '.y...rR..Rr.....',
+    '....rR....Rr....',
+    '...yy......yy...',
+  ]),
+  grid([
+    '.pp..........pp.',
+    '.pppp.r..r.pppp.',
+    '..pppprrrrpppp..',
+    '...pppRRRRppp...',
+    '....pry..yrp....',
+    '....pRRRRRRp....',
+    '.....rRRRRr.....',
+    '....rRRRRRRr....',
+    '...rR.rRRr.Rr...',
+    '..yr..rRRr..ry..',
+    '.yy...rRRr...yy.',
+    'y....rRRRRr....y',
+    '.....rR..Rr.....',
+    '....rR....Rr....',
+    '...rR......Rr...',
+    '..yy........yy..',
+  ]),
+];
+
+// --- Things ---------------------------------------------------------------------------------------------
+
+const BALLOON = grid([
+  '.....rryyrr.....',
+  '...rryyrryyrr...',
+  '..rryyrrrryyrr..',
+  '.rRyyRrrrRyyRrr.',
+  '.rRyyRrrrRyyRrr.',
+  '.rRyyRrrrRyyRrr.',
+  '..rRyRrrrRyRrr..',
+  '..rRyyRrrRyyrr..',
+  '...rRyRrRyRr....',
+  '....rRyRyRr.....',
+  '.....rRyRr......',
+  '.....l.yy.l.....',
+  '......lRRl......',
+  '.....nnnnnn.....',
+  '.....nynnyn.....',
+  '.....nnnnnn.....',
+]);
+
+const WHEEL = grid([
+  '......nnnn......',
+  '....nn.y..nn....',
+  '...n...y...n....',
+  '..n.y..y..y.n...',
+  '..n..y.y.y..n...',
+  '.n....yyy....n..',
+  '.nyyyyynyyyyyn..',
+  '.n....yyy....n..',
+  '..n..y.y.y..n...',
+  '..n.y..y..y.n...',
+  '...n...y...n....',
+  '....nn.y..nn....',
+  '......nnnn......',
+  '.......nn.......',
+  '......nnnn......',
+  '.....nnnnnn.....',
+]);
+
+const ANKH = grid([
+  '......llll......',
+  '.....lw..wl.....',
+  '.....l....l.....',
+  '.....l....l.....',
+  '......l..l......',
+  '..lllllwwlllll..',
+  '..lwwwwwwwwwwl..',
+  '..llllllwlllll..',
+  '.......lwl......',
+  '.......lwl......',
+  '.......lwl......',
+  '.......lwl......',
+  '.......lwl......',
+  '....pppppppp....',
+  '...pllllllllp...',
+  '...pppppppppp...',
+]);
+
+const ALTAR = grid([
+  '................',
+  '................',
+  '......y..y......',
+  '......R..R......',
+  '..wwwwwwwwwwww..',
+  '.wllllllllllllw.',
+  '.wlllbbbbbblllw.',
+  '.pppbbyybbybppp.',
+  '..pllbbbbbbllp..',
+  '..plllbbbbllp...',
+  '..pllllbbllllp..',
+  '..plllllllllpp..',
+  '..pllllllllllp..',
+  '..plpllllllplp..',
+  '.pppppppppppppp.',
+  '................',
+]);
+
+// --- The ship's hull, the bridge's rails, the board, the castle (shapes) -------------------------------
+
+/** The hull's planks: brown, laid slantwise (a seam dark, its edge lit), the nails grey - every pixel coloured. */
+function hullAt(x: number, y: number): number {
+  if ((x + y) % 6 === 0) return 8;
+  if ((x + y) % 6 === 1) return 14;
+  return x % 4 === 1 && y % 4 === 1 ? 7 : 6;
+}
+
+/** The sea drawn in beside the hull: blue, its light blue crests in dashes as Ultima V's water has them. */
+function seaAt(x: number, y: number): number {
+  const run = (x + y * 5 + (y & 1) * 7) % 12;
+  return run < 3 && y % 2 === 0 ? 9 : 1;
+}
+
+/**
+ * A hull piece: the hull's planks where `inside(x, y)`, a white rail along its edge, the sea beyond drawn in (the
+ * piece is opaque: lifted, the ground under it would be the deck's, not the sea).
+ */
+function hull(inside: (x: number, y: number) => boolean): Tile {
+  const out = blank();
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      if (!inside(x, y)) {
+        out[y * 16 + x] = seaAt(x, y);
+        continue;
+      }
+      const edge = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dx, dy]) => {
+        const [nx, ny] = [x + dx, y + dy];
+        return nx >= 0 && ny >= 0 && nx < 16 && ny < 16 && !inside(nx, ny);
+      });
+      out[y * 16 + x] = edge ? 15 : hullAt(x, y);
+    }
+  return out;
+}
+
+/** The hull's side: the planks whole (it runs either way round the deck). */
+const HULL_SIDE = hull(() => true);
+/** The hull's ends by 1985's corners: the sea at the top right, top left, bottom right, bottom left. */
+const HULL_ENDS = [hull((x, y) => x <= y), hull((x, y) => x + y >= 15), hull((x, y) => x + y <= 15), hull((x, y) => x >= y)];
+
+/** The bridge's rail: posts and a rail along the deck's edge (`north` at the top, else the bottom), its deck in planks. */
+function rail(north: boolean): Tile {
+  const rows = [
+    '................',
+    '.nn....nn....nn.',
+    'yyyyyyyyyyyyyyyy',
+    'nnnnnnnnnnnnnnnn',
+    '.nn....nn....nn.',
+    '.pp....pp....pp.',
+    'nnnnnnnnnnnnnnnn',
+    'nnlnnnnnnnnnlnnn',
+    'nnnnnnnnnnnnnnnn',
+    'pppppppppppppppp',
+    'nnnnnnnnnnnnnnnn',
+    'nnnnnnlnnnnnnnnn',
+    'nnnnnnnnnnnnnnnn',
+    'pppppppppppppppp',
+    'nnnnnnnnnnnnnnnn',
+    'nnnnnnnnnnnlnnnn',
+  ];
+  const t = grid(rows);
+  if (north) return t;
+  const out = blank();
+  for (let y = 0; y < 16; y++) out.set(t.subarray((15 - y) * 16, (15 - y) * 16 + 16), y * 16);
+  return out;
+}
+
+/**
+ * The board: a dark wooden board seen from above, a light edge along its top and a dark one along its foot, the
+ * grain running across so a row of boards is one; `left` and `right` its ends closed, rounded.
+ */
+function board(left: boolean, right: boolean): Tile {
+  const out = blank();
+  for (let y = 1; y < 15; y++)
+    for (let x = 0; x < 16; x++) {
+      const cornered = (left && x === 0 && (y === 1 || y === 14)) || (right && x === 15 && (y === 1 || y === 14));
+      if (cornered) continue;
+      let c = 6;
+      if (y === 1) c = 14;
+      else if (y === 14 || y === 13) c = 8;
+      else if (y === 5 || y === 9) c = 8;
+      if ((left && x === 0) || (right && x === 15)) c = y === 1 ? 14 : 8;
+      else if ((left && x === 1) || (right && x === 14)) c = y === 1 ? 14 : y >= 13 ? 8 : 14;
+      out[y * 16 + x] = c;
+    }
+  return out;
+}
+
+/**
+ * Lord British's castle in one row, 48 by 16 (three tiles): two towers whole at its ends, the curtain wall between, the
+ * gatehouse in the middle with its gate and a banner over it - grey stone in courses, lit from the left.
+ */
+function castle(): Tile[] {
+  const W = 48;
+  const px = new Uint8Array(W * 16);
+  const set = (x: number, y: number, c: number): void => {
+    if (x >= 0 && x < W && y >= 0 && y < 16) px[y * W + x] = c;
+  };
+  const stone = (x: number, y: number, x0: number, x1: number, top: number): number => {
+    if (x === x0) return 15;
+    if (x === x1) return 8;
+    if (y === top) return 15;
+    if ((y - top) % 3 === 0) return 8;
+    const course = Math.floor((y - top) / 3);
+    return (x + (course & 1 ? 2 : 0)) % 4 === 0 ? 8 : 7;
+  };
+  // A block from x0 to x1 standing from `top` to the foot, its merlons on the two rows above.
+  const block = (x0: number, x1: number, top: number): void => {
+    for (let y = top; y < 16; y++) for (let x = x0; x <= x1; x++) set(x, y, stone(x, y, x0, x1, top));
+    for (let x = x0; x <= x1; x++) if ((x - x0) % 3 !== 2) for (let y = top - 2; y < top; y++) set(x, y, x === x0 ? 15 : x === x1 ? 8 : 7);
+  };
+  block(13, 34, 7); // the curtain wall
+  block(1, 12, 3); // the west tower
+  block(35, 46, 3); // the east tower
+  block(18, 29, 4); // the gatehouse
+  // The towers' slits, dark.
+  for (const x of [6, 40]) for (let y = 7; y <= 9; y++) set(x, y, 0);
+  for (const x of [5, 7, 39, 41]) set(x, 8, 0);
+  // The gate: an arch of oak, its studs, under a lintel.
+  for (let y = 9; y < 16; y++)
+    for (let x = 20; x <= 27; x++) {
+      const arch = y === 9 ? x >= 22 && x <= 25 : y === 10 ? x >= 21 && x <= 26 : true;
+      if (arch) set(x, y, x === 23 || x === 24 ? 8 : (x + y) % 3 === 0 ? 14 : 6);
+    }
+  // The banner over the gate: a pole, and the flag blue with a gold cross.
+  for (let y = 0; y < 4; y++) set(23, y, 7);
+  for (let y = 0; y < 3; y++) for (let x = 24; x <= 27; x++) set(x, y, x === 25 || y === 1 ? 14 : 1);
+  return [0, 1, 2].map((k) => {
+    const t = blank();
+    for (let y = 0; y < 16; y++) t.set(px.subarray(y * W + k * 16, y * W + k * 16 + 16), y * 16);
+    return t;
+  });
+}
+
+// --- Frames -------------------------------------------------------------------------------------------
+
+/** A colour put out in a tile (its eyes shut): `from` made black. */
+const blink = (t: Tile, from: string): Tile => recolour(t, from, '.'.repeat(from.length));
+/** Two colours swapped (a flame flaring, a light turning). */
+const flare = (t: Tile, a: string, b: string): Tile => recolour(t, a + b, b + a);
+
+/** A four-frame creature from its two poses: the poses, then each again a little changed. */
+function four(a: Tile, b: Tile, third: (t: Tile) => Tile, fourth: (t: Tile) => Tile = third): Tile[] {
+  return [a, b, third(a), fourth(b)];
+}
+
+/** Every new tile, by Ultima IV's number: 256 EGA indices, row by row, black what it is lifted off. */
+export function drawNewTiles(): Map<number, Tile> {
+  const out = new Map<number, Tile>();
+  const put = (from: number, tiles: readonly Tile[]): void => tiles.forEach((t, i) => out.set(from + i, t));
+  put(0x0d, castle());
+  put(0x18, [BALLOON]);
+  put(0x19, [rail(true), rail(false)]);
+  put(0x31, HULL_ENDS);
+  put(0x36, [WHEEL]);
+  put(0x3d, [ANKH]);
+  put(0x48, [HULL_SIDE]);
+  put(0x4a, [ALTAR]);
+  put(0x5c, BULL);
+  put(0x7a, [board(false, false), board(false, true), board(true, false), board(true, true)]);
+  put(0x84, NIXIE);
+  put(0x8e, TWISTER);
+  put(
+    0xbc,
+    four(PHANTOM[0], PHANTOM[1], (t) => flare(t, 'R', 'y')),
+  );
+  put(
+    0xc8,
+    four(ROGUE[0], ROGUE[1], (t) => mirror(t)),
+  );
+  put(
+    0xd8,
+    four(CYCLOPS[0], CYCLOPS[1], (t) => blink(t, 'b')),
+  );
+  put(
+    0xdc,
+    four(
+      WISP[0],
+      WISP[1],
+      (t) => flare(t, 'C', 'B'),
+      (t) => flare(t, 'w', 'C'),
+    ),
+  );
+  put(
+    0xe4,
+    four(
+      LICHE[0],
+      LICHE[1],
+      (t) => flare(t, 'R', 'y'),
+      (t) => flare(t, 'R', 'w'),
+    ),
+  );
+  put(
+    0xe8,
+    four(
+      LAVA_LIZARD[0],
+      LAVA_LIZARD[1],
+      (t) => flare(t, 'r', 'y'),
+      (t) => flare(t, 'R', 'y'),
+    ),
+  );
+  put(
+    0xec,
+    four(
+      ZORN[0],
+      ZORN[1],
+      (t) => blink(t, 'y'),
+      (t) => flare(t, 'R', 'y'),
+    ),
+  );
+  put(
+    0xf4,
+    four(
+      HYDRA[0],
+      HYDRA[1],
+      (t) => mirror(t),
+      (t) => mirror(t),
+    ),
+  );
+  put(
+    0xfc,
+    four(
+      BALRON[0],
+      BALRON[1],
+      (t) => flare(t, 'r', 'R'),
+      (t) => flare(t, 'y', 'R'),
+    ),
+  );
+  return out;
+}
