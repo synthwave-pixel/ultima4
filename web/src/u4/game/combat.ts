@@ -16,7 +16,7 @@ import { K, Pad } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
 import { amount, choose, type Item } from '../../game/menu.ts';
 import { creatureName } from '../data/avatarExe.ts';
-import { beginBattle, type Battle, type FoeFrom } from './battle.ts';
+import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { DIRS, slowGround, walkable, type Dir } from './move.ts';
@@ -28,7 +28,8 @@ import { AUTO_COMBAT } from '../../game/settings.ts';
 import { auraIs } from './aura.ts';
 import { castInFight } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
-import { here, setCell } from './dungeon.ts';
+import { EAST, here, loadDungeon, NORTH, setCell, SOUTH, stepFrom, WEST } from './dungeon.ts';
+import { entered } from './journal.ts';
 import { chestInFight } from './chest.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
@@ -234,7 +235,7 @@ export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir):
 export function fleeCosts(g: U4Game, i: number): boolean {
   const b = g.battle!;
   const m = g.s.members[i];
-  return !b.ambush && !notEvil(b.enemy) && m.hp === m.maxHp;
+  return !b.ambush && !b.room && !notEvil(b.enemy) && m.hp === m.maxHp;
 }
 
 /**
@@ -245,7 +246,7 @@ function fleeRisk(g: U4Game, i: number): number[] {
   const b = g.battle!;
   const risk = fleeCosts(g, i) ? lowers(g, 'fleeUnhurt') : [];
   const last = b.party.every((p, j) => j === i || p === null);
-  if (last && !notEvil(b.foe)) risk.push(...lowers(g, 'battleLost'));
+  if (last && !b.room && !notEvil(b.foe)) risk.push(...lowers(g, 'battleLost'));
   return risk;
 }
 
@@ -287,6 +288,7 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
   const at = b.party[i]!;
   const [x, y] = [at.x + STEP[d][0], at.y + STEP[d][1]];
   if (x < 0 || y < 0 || x > 10 || y > 10) {
+    if (b.room && !sameExit(g, view, x, y)) return 'blocked';
     flee(g, view, i);
     return 'fled';
   }
@@ -301,7 +303,33 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
     return 'blocked';
   }
   [at.prevX, at.prevY, at.x, at.y] = [at.x, at.y, x, y];
+  if (b.room) trigger(b, x, y);
   return 'moved';
+}
+
+/**
+ * C_79C9: in a room, once one member has left by a side the rest must use it ("All must use same exit!", the turn
+ * spent); the first sets it (D_96EE west or east, else D_96F4). True where the step off at (x, y) may be taken.
+ */
+function sameExit(g: U4Game, view: CombatView, x: number, y: number): boolean {
+  const room = g.battle!.room!;
+  const dx = x < 0 ? -1 : x > 10 ? 1 : 0;
+  const dy = y < 0 ? -1 : y > 10 ? 1 : 0;
+  if (room.exitX || room.exitY) {
+    if (dx === room.exitX && dy === room.exitY) return true;
+    view.say(g.data.exe.dungeon.lines.sameExit);
+    return false;
+  }
+  [room.exitX, room.exitY] = [dx, dy];
+  return true;
+}
+
+/** C_7A15: a member stepped onto (x, y) of a room - each trigger there puts its tile at its one or two places (none at 0,0), each time. */
+function trigger(b: Battle, x: number, y: number): void {
+  for (const t of b.room!.triggers) {
+    if (!t.tile || t.at[0] !== x || t.at[1] !== y) continue;
+    for (const [px, py] of [t.to1, t.to2]) if (px | py) b.field[py * 11 + px] = t.tile;
+  }
 }
 
 /** CMD_Ready in a fight: another weapon for member `i` - those the party has, a class's own allowed (D_2334). */
@@ -523,9 +551,9 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
   return false;
 }
 
-/** IsCombatEnded: no member left on the field, or no foe. */
+/** IsCombatEnded: no member left on the field, or no foe - but a room ends only when every member has left it. */
 export function ended(b: Battle): boolean {
-  return b.party.every((p) => p === null) || b.foes.every((f) => f === null);
+  return b.party.every((p) => p === null) || (!b.room && b.foes.every((f) => f === null));
 }
 
 /** How it ended: every member dead, the foes all gone, or the party fled. */
@@ -611,6 +639,7 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   const b = g.battle!;
   const say = (t: string): void => view.say(t);
   if (how === 'lost') return;
+  if (b.room) return leaveRoom(g, view);
   if (how === 'fled') {
     if (notEvil(b.foe)) {
       // Story and Modern: only where none of them was harmed, once in a hundred moves (decision 2: rats and bats
@@ -629,6 +658,52 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   say('Victory!');
   if (!notEvil(b.foe)) deed(g, 'victory', say);
   leftBehind(g, b);
+}
+
+/** A room left (the 7b hook: decision 6's valor for Modern, decision 5's rooms left cleared). */
+export function roomLeft(_g: U4Game, _b: Battle): void {}
+
+/**
+ * C_837A's room: "Leave Room!" - never "Victory!", no valor, no chest, nothing for fleeing - the party facing the way it
+ * left; out of an altar room's side into the dungeon it leads to (D_261A: "into Dungeon", its name, its map afresh as
+ * C_3E94 reads it, its square the way out); and one cell on (C_87E2's loop takes it into the next room, if one).
+ */
+function leaveRoom(g: U4Game, view: CombatView): void {
+  const s = g.s;
+  const b = g.battle!;
+  const room = b.room!;
+  const w = g.data.exe.dungeon.lines;
+  roomLeft(g, b);
+  view.say(w.leaveRoom);
+  if (room.exitX) s.facing = room.exitX < 0 ? WEST : EAST;
+  else if (room.exitY) s.facing = room.exitY < 0 ? NORTH : SOUTH;
+  if (room.altar >= 0) {
+    s.location = ALTAR_LINKS[room.altar][(s.facing - 1) & 3];
+    [s.outX, s.outY] = g.data.exe.places[s.location - 1];
+    view.say(w.intoDungeon);
+    view.say(g.data.exe.placeNames[s.location - 1]);
+    loadDungeon(g);
+    entered(g, s.location);
+  }
+  [s.x, s.y] = stepFrom(s.x, s.y, s.facing);
+}
+
+/**
+ * C_7FFD, COM_main and C_837A: the room of the party's cell fought - begun, fought till every member has left or the
+ * party is lost (Lord British's raising), and left. No "**** Combat ****": a room is entered, not met.
+ */
+export async function fightRoom(g: U4Game, view: CombatView, theirTurn: TheirTurn): Promise<Ending> {
+  beginRoom(g, (t) => view.say(t));
+  view.draw();
+  try {
+    const how = await fight(g, view, theirTurn);
+    endFight(g, view, how);
+    g.battle = null;
+    if (how === 'lost') raised(g, (t) => view.say(t));
+    return how;
+  } finally {
+    g.battle = null;
+  }
 }
 
 /**

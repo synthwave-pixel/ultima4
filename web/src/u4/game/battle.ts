@@ -11,7 +11,8 @@ import { readCombatMap } from '../data/combatMaps.ts';
 import { worldTile } from '../data/maps.ts';
 import { creatureIndex, foeHp } from './blows.ts';
 import type { U4Game } from './game.ts';
-import { fieldOf, here } from './dungeon.ts';
+import { ABYSS, fieldOf, here } from './dungeon.ts';
+import type { Room, Trigger } from '../data/dungeons.ts';
 
 /** A foe on the field (Fighters, U4.H t_68): what it is, its frame, where it is and was, its hit points. */
 export interface Foe {
@@ -65,6 +66,21 @@ export interface Battle {
   harmed: boolean;
   /** A fight the party began: its own Attack, or a town its attack turned on it (Modern's harm to the innocent). */
   provoked: boolean;
+  /** A dungeon's room (C_7FFD, CurMode MOD_COM_ROOM), or null for any other fight. */
+  room: RoomState | null;
+}
+
+/**
+ * A room fought in: its number, its triggers (C_7A15's D_95B2), the side the first member left by (D_96EE, D_96F4: -1
+ * west or north, 1 east or south, 0 none yet), and the altar room's principle (D_943E: Truth 0, Love 1, Courage 2;
+ * -1 none).
+ */
+export interface RoomState {
+  number: number;
+  triggers: Trigger[];
+  exitX: number;
+  exitY: number;
+  altar: -1 | 0 | 1 | 2;
 }
 
 /** C_7C65's fields, by its index (D_2512). */
@@ -198,6 +214,86 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
     ambush: camp !== undefined,
     harmed: false,
     provoked: false,
+    room: null,
+  };
+  g.battle = battle;
+  return battle;
+}
+
+// --- A dungeon's rooms (U4_COMBC.C C_7FFD) ------------------------------------------------------------------------
+
+/** TIL_AC, shown as a chest (TIL_3C) till it moves. */
+const MIMIC = 0xac;
+const CHEST = 0x3c;
+/** The altar rooms' room. */
+const ALTAR_ROOM = 15;
+
+/**
+ * D_261A: where an altar room's sides lead, by its principle (Truth, Love, Courage) and the side (N, E, S, W): north
+ * the principle's own dungeon, south Hythloth, east and west the dungeons of two principles.
+ */
+export const ALTAR_LINKS: readonly (readonly number[])[] = [
+  [0x11, 0x16, 0x17, 0x14],
+  [0x12, 0x14, 0x17, 0x15],
+  [0x13, 0x15, 0x17, 0x16],
+];
+
+/** C_7FFD's switch: which of the room's four sets of places, by the way the party faced coming in - from the north 0, east 1, south 2, west 3. */
+export const entryBlock = (facing: number): number => ((facing - 1) ^ 2) & 3;
+
+/** The room of the party's cell: its low nibble; the Abyss's 16 rooms a pair of levels (plan 9's). */
+export function roomIndex(g: U4Game): number {
+  const n = here(g) & 0x0f;
+  return g.s.location === ABYSS ? (g.s.z >> 1) * 16 + n : n;
+}
+
+/** D_943E: room 15 outside the Abyss is an altar room - x 3 Love, less Truth, more Courage (the maps are authored so). */
+export function altarOf(g: U4Game): -1 | 0 | 1 | 2 {
+  if ((here(g) & 0x0f) !== ALTAR_ROOM || g.s.location >= ABYSS) return -1;
+  return g.s.x === 3 ? 1 : g.s.x < 3 ? 0 : 2;
+}
+
+/** The room's foes as its file has them, by slot (decision 5's rooms left cleared: plan 7b). */
+export function roomFoes(_g: U4Game, room: Room): { tile: number; x: number; y: number }[] {
+  return Array.from(room.foeTile, (tile, i) => ({ tile, x: room.foeX[i], y: room.foeY[i] }));
+}
+
+/**
+ * C_7FFD: the room of the party's cell begun - "The Altar Room of ..." for one; the members alive at the eight places
+ * of the side they came in by; each foe of a slot with a tile (B5: 1985's test was of the table, always true, an
+ * empty slot given hit points), its hit points as C_7E7E's, a mimic shown as a chest; the room's own field.
+ */
+export function beginRoom(g: U4Game, say: (text: string) => void): Battle {
+  const s = g.s;
+  const room = g.dungeon!.file.rooms[roomIndex(g)];
+  const altar = altarOf(g);
+  const w = g.data.exe.dungeon.lines;
+  if (altar >= 0) say(`${w.altarRoomOf} ${[w.truth, w.love, w.courage][altar]}`);
+  const block = entryBlock(s.facing);
+  const party = s.members.map((m, i): Place | null => {
+    if (i >= s.size || m.status === 'D') return null;
+    const [x, y] = [room.partyX[block][i], room.partyY[block][i]];
+    return { x, y, prevX: x, prevY: y };
+  });
+  const foes = roomFoes(g, room).map(({ tile, x, y }): Foe | null => {
+    if (!tile) return null;
+    const hp = foeHp(g.data.exe.monsterHp[creatureIndex(tile)], () => g.random(0, 255));
+    return { tile: tile === MIMIC ? CHEST : tile, base: tile, x, y, prevX: x, prevY: y, hp, asleep: false };
+  });
+  const battle: Battle = {
+    field: room.map.slice(),
+    foes,
+    party,
+    enemy: 0,
+    foe: 0,
+    from: null,
+    turn: 0,
+    solo: null,
+    snap: null,
+    ambush: false,
+    harmed: false,
+    provoked: false,
+    room: { number: roomIndex(g), triggers: room.triggers.map((t) => ({ ...t })), exitX: 0, exitY: 0, altar },
   };
   g.battle = battle;
   return battle;

@@ -35,6 +35,77 @@ export const V101: readonly Patch[] = [
   },
 ];
 
+/**
+ * The places a party stands at in a room, by the side it comes in by (block 0 north, 1 east, 2 south, 3 west): `xs` and
+ * `ys`, eight each, at the room's 0x40 + block * 16 in a .DNG (its levels first, 0x200 bytes, then its rooms, 0x100
+ * each), where the file had all eight at (0,0).
+ */
+function places(file: string, room: number, block: number, xs: number[], ys: number[], why: string): Patch[] {
+  const at = 0x200 + room * 0x100 + 0x40 + block * 0x10;
+  return [
+    ...xs.map((to, i) => ({ file, offset: at + i, from: 0, to, why })),
+    ...ys.map((to, i) => ({ file, offset: at + 8 + i, from: 0, to, why })),
+  ];
+}
+
+/**
+ * The broken rooms of both 1985 versions, fixed in every copy (the owner's decision 1, docs/u4-dungeon-audit.md B1, B2),
+ * byte for byte the Apple II remaster's (u4remasteredA2's `fixed` branch, patches/underworld/DNG.bin.patch: MagerValp's
+ * C64 fixes "some dungeon rooms lack proper entry placements" and "Hythloth level 6 impassable if entered from below"),
+ * at the PC's offsets. Covetous's room 11 (the Apple's third) is open in the PC's file already.
+ */
+export const ROOM_FIXES: readonly Patch[] = [
+  ...[12, 14].flatMap((room) => [
+    ...places(
+      'DESTARD.DNG',
+      room,
+      1,
+      [8, 8, 8, 9, 9, 9, 10, 10],
+      [5, 6, 4, 5, 6, 4, 6, 4],
+      `Destard's room ${room} has places for a party come in from the east`,
+    ),
+    ...places(
+      'DESTARD.DNG',
+      room,
+      3,
+      [2, 2, 2, 1, 1, 1, 0, 0],
+      [5, 6, 4, 5, 6, 4, 6, 4],
+      `Destard's room ${room} has places for a party come in from the west`,
+    ),
+  ]),
+  ...places(
+    'HYTHLOTH.DNG',
+    7,
+    1,
+    [8, 8, 8, 9, 9, 9, 10, 10],
+    [3, 2, 1, 3, 2, 1, 3, 1],
+    "Hythloth's room 7 has places for a party come in from the east",
+  ),
+  ...places(
+    'HYTHLOTH.DNG',
+    7,
+    2,
+    [3, 2, 1, 3, 2, 1, 3, 1],
+    [8, 8, 8, 9, 9, 9, 10, 10],
+    "Hythloth's room 7 has places for a party come in from the south",
+  ),
+  ...[0x16, 0x98, 0x05, 0x04].map((to, i) => ({
+    file: 'HYTHLOTH.DNG',
+    offset: 0x200 + 9 * 0x100 + i,
+    from: 0,
+    to,
+    why: "Hythloth's room 9 has the trigger that opens its west wall",
+  })),
+  ...places(
+    'HYTHLOTH.DNG',
+    9,
+    3,
+    [1, 1, 2, 3, 3, 3, 4, 1],
+    [5, 4, 5, 5, 4, 6, 5, 3],
+    "Hythloth's room 9 has places for a party come in from the west",
+  ),
+];
+
 /** Applies the patches to copies of the files they recognise; the names of the files changed. */
 export function applyPatches(files: GameFiles, patches: readonly Patch[] = V101): string[] {
   const byFile = new Map<string, Patch[]>();
