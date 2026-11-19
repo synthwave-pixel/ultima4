@@ -8,7 +8,9 @@ import { readFileSync } from 'node:fs';
 import { finerFont } from '../../src/ui/loadArt.ts';
 import { Framebuffer, HI, HI_WIDTH } from '../../src/ui/framebuffer.ts';
 import { CELL, type Manifest } from '../../src/ui/standardArt.ts';
-import type { Draw } from '../../src/game/io.ts';
+import type { Draw, Effects } from '../../src/game/io.ts';
+import { picture } from '../../src/data/images.ts';
+import { doubled, restyle, type WallOf } from '../../src/ui/standardPictures.ts';
 import { bakedTiles, remasteredArt, type U4Remastered } from '../../src/u4/ui/remastered.ts';
 import { makeCorridor, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
 import { decodePng } from '../../tools/png.ts';
@@ -87,4 +89,40 @@ export function testCorridor(): U4Remastered {
     withCorridor = { ...r, corridor: makeCorridor(r, sheet.data, sheet.width, tables) };
   }
   return withCorridor;
+}
+
+/** Screen.ts wallOf's rule (not exported): a wall with a door in it beside the same wall plain, for restyle to find the door. */
+function wallOf(res: Uint8Array, i: number): WallOf | undefined {
+  const twin =
+    (i >= 4 && i < 8) || (i >= 0xc && i < 0x10) ? i - 4 : i >= 0x14 && i < 0x18 ? i - 0x14 : i >= 0x18 && i < 0x1c ? i - 0x10 : -1;
+  const stone = picture(res, 9);
+  if (twin < 0 || !stone) return undefined;
+  return { plain: picture(res, twin), stone, ahead: (i & 0xf8) === 8 || (i & 0xfc) === 0x18 };
+}
+
+/**
+ * The view's Draw and Effects routed to a real Framebuffer as the screen routes them below ground in Remastered: the
+ * pen's lines, dots and fills; a picture restyled as Screen.styled restyles it (portDungeon: a wall in its dungeon's
+ * light, a thing, a creature); the dungeon's light, what gives its own light, the dark.
+ */
+export function corridorFramed(p: { draw: Draw; fx: Effects }): Framebuffer {
+  const fb = new Framebuffer(new Uint8Array(1024 * 128), [{ rows: new Uint8Array(128 * 8) }, { rows: new Uint8Array(128 * 8) }]);
+  let tint = 0;
+  const d = p.draw;
+  Object.defineProperty(d, 'pen', { get: () => fb.pen, set: (c: number) => void (fb.pen = c), configurable: true });
+  d.fill = (x1, y1, x2, y2) => fb.fill(x1, y1, x2, y2);
+  d.line = (x1, y1, x2, y2) => fb.line(x1, y1, x2, y2);
+  d.plot = (x, y) => fb.plot(x, y);
+  p.fx.dungeonTint = (n) => void (tint = n);
+  p.fx.emit = (on) => fb.emit(on);
+  p.fx.darkenUnlit = (x1, y1, x2, y2) => fb.darkenUnlit(x1, y1, x2, y2);
+  p.fx.image = (res, i, x, y, flags = 0, style) => {
+    const v = picture(res, i);
+    if (!v) return;
+    if (style === undefined) return fb.image(v, x, y, flags);
+    const light = style === 'dungeon' ? tint : 0;
+    const px = doubled(restyle(v, style, light, style === 'dungeon' ? wallOf(res, i) : undefined), v.width * 2, v.height * 2);
+    fb.image(v, x, y, flags, { kind: 'rgba', px, width: v.width * HI, scale: HI });
+  };
+  return fb;
 }

@@ -11,6 +11,7 @@ import { atDungeon, DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { steps } from './helpers.ts';
 import { pilot } from './dungeonWalk.ts';
 import { data, memoryStore } from './magicHelpers.ts';
+import { testCorridor } from './remasteredHelpers.ts';
 
 beforeEach(memoryStore);
 afterEach(() => useStore());
@@ -262,43 +263,49 @@ describe('a dungeon walked through, by the controller alone', () => {
     for (let i = 0; i < 64; i++) if (file[7 * 64 + i] === 0xdf) rooms.push([i & 7, i >> 3]);
     return { altar, rooms };
   };
-  for (const loc of [0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17])
-    it(`walks down ${DUNGEON_FILES[loc - DECEIT]} to its stone and into its altar rooms`, async () => {
-      const it = atDungeon(loc);
-      const g = it.g;
-      g.options.input = 'controller';
-      const m = g.s.members[0];
-      Object.assign(m, { hp: 800, maxHp: 800, str: 50, dex: 50, int: 50, mp: 99, weapon: 15, armour: 7 });
-      [g.s.food, g.s.torches] = [9999 * 100, 50];
-      g.s.mixtures.fill(0);
-      g.s.mixtures[3] = 40; // Dispel
-      // A long walk: the rolls of a 32-bit sequence (the helpers' 8-bit one goes round in step with a fight's rounds).
-      let seed = 12345 + loc;
-      g.random = (lo, hi) => lo + (((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % (hi - lo + 1));
-      const { altar, rooms } = sights(loc);
-      const goals = [
-        ...(altar ? [{ loc, z: altar[0], x: altar[1], y: altar[2], search: true }] : []),
-        ...rooms.map(([x, y]) => ({ loc, z: 7, x, y })),
-      ];
-      const bit = 1 << (loc - DECEIT);
-      const entered = new Set<string>();
-      let keys = 0;
-      const steer = pilot(g, goals, (goal) => {
-        const r = g.battle?.room;
-        if (r && r.altar >= 0) entered.add(`${g.s.location},${g.s.x},${g.s.y}`);
-        return goal.search ? (g.s.stones & bit) !== 0 : entered.has(`${goal.loc},${goal.x},${goal.y}`);
+  for (const remastered of [false, true])
+    for (const loc of [0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17])
+      it(`walks down ${DUNGEON_FILES[loc - DECEIT]} to its stone and into its altar rooms${remastered ? ' in Remastered’s corridor' : ''}`, async () => {
+        const it = atDungeon(loc);
+        const g = it.g;
+        g.options.input = 'controller';
+        // In Remastered the view below is Ultima V's corridor (plan 8e), the map its cells.
+        if (remastered) {
+          Object.assign(g.options, { tileSet: 'standard', tiles: 'modern-pc' });
+          g.remastered = testCorridor();
+        }
+        const m = g.s.members[0];
+        Object.assign(m, { hp: 800, maxHp: 800, str: 50, dex: 50, int: 50, mp: 99, weapon: 15, armour: 7 });
+        [g.s.food, g.s.torches] = [9999 * 100, 50];
+        g.s.mixtures.fill(0);
+        g.s.mixtures[3] = 40; // Dispel
+        // A long walk: the rolls of a 32-bit sequence (the helpers' 8-bit one goes round in step with a fight's rounds).
+        let seed = 12345 + loc;
+        g.random = (lo, hi) => lo + (((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % (hi - lo + 1));
+        const { altar, rooms } = sights(loc);
+        const goals = [
+          ...(altar ? [{ loc, z: altar[0], x: altar[1], y: altar[2], search: true }] : []),
+          ...rooms.map(([x, y]) => ({ loc, z: 7, x, y })),
+        ];
+        const bit = 1 << (loc - DECEIT);
+        const entered = new Set<string>();
+        let keys = 0;
+        const steer = pilot(g, goals, (goal) => {
+          const r = g.battle?.room;
+          if (r && r.altar >= 0) entered.add(`${g.s.location},${g.s.x},${g.s.y}`);
+          return goal.search ? (g.s.stones & bit) !== 0 : entered.has(`${goal.loc},${goal.x},${goal.y}`);
+        });
+        steps(g, it.p, [Pad.A, 'Enter']);
+        const enter = it.p.next!;
+        it.p.next = () => {
+          if (g.s.location === 0) return enter();
+          if (++keys > 20000) throw new Error('the walk is too long');
+          return steer();
+        };
+        await play(it);
+        if (altar) expect(g.s.stones & bit).toBe(bit);
+        for (const [x, y] of rooms) expect(entered.has(`${loc},${x},${y}`), `the altar room at (${x},${y})`).toBe(true);
       });
-      steps(g, it.p, [Pad.A, 'Enter']);
-      const enter = it.p.next!;
-      it.p.next = () => {
-        if (g.s.location === 0) return enter();
-        if (++keys > 20000) throw new Error('the walk is too long');
-        return steer();
-      };
-      await play(it);
-      if (altar) expect(g.s.stones & bit).toBe(bit);
-      for (const [x, y] of rooms) expect(entered.has(`${loc},${x},${y}`), `the altar room at (${x},${y})`).toBe(true);
-    });
 });
 
 describe('saves below (DNGMAP.SAV)', () => {
