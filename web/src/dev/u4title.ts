@@ -2,8 +2,8 @@
  * u4title.ts
  *
  * Development only (u4title.html): Ultima IV's title (u4/game/title.ts) on the engine's own title menu, its new game
- * (u4/game/newGame.ts) and its saves (u4/game/saves.ts), in the PC EGA look, while the app still starts Ultima V.
- * Journeying onward plays in Britannia (u4/game/play.ts).
+ * (u4/game/newGame.ts) and its saves (u4/game/saves.ts), in Retro's PC EGA - or with ?ux=standard in the Enhanced
+ * interface, in Remastered (?tiles=pc-ega for PC EGA). Journeying onward plays in Britannia (u4/game/play.ts).
  *
  * The page keeps its characters, saves and settings in memory, gone with the page: this origin's own are Ultima V's
  * (the brand is still ultima5's until the switch), and nothing here may read or write them.
@@ -24,8 +24,9 @@ import { newParty, readingFor } from '../u4/game/newGame.ts';
 import { U4Play } from '../u4/game/play.ts';
 import { ultima4Saves } from '../u4/game/saves.ts';
 import { U4Title } from '../u4/game/title.ts';
-import { U4TileEffects } from '../u4/ui/animate.ts';
 import { u4Fonts, type BakedFonts } from '../u4/ui/fonts.ts';
+import { loadLettering, U4Looks } from '../u4/ui/looks.ts';
+import { loadStandardFont } from '../ui/loadArt.ts';
 import { u4Tiles } from '../u4/ui/tiles.ts';
 import { Screen } from '../ui/screen.ts';
 
@@ -68,20 +69,30 @@ async function start(): Promise<void> {
   const files = await u4Files();
   const data = loadU4Data(files);
   const baked = (await (await fetch('/graphics/u4-fonts.json')).json()) as BakedFonts;
-  const tiles = u4Tiles(data.files);
+  const tiles = u4Tiles(data.files, 1024);
   const canvas = document.getElementById('screen') as HTMLCanvasElement;
-  const screen = new Screen(canvas, tiles, u4Fonts(data.files, baked), (t) => new U4TileEffects(t));
-  screen.setTileArt('original', 'pc-ega');
+  let g: U4Game | null = null;
+  const looks = new U4Looks(tiles, data.files.get('SHAPES.EGA'), loadLettering(loadStandardFont()), (r) => {
+    if (g) g.remastered = r;
+  });
+  const screen = new Screen(canvas, tiles, u4Fonts(data.files, baked), looks.effects);
+  screen.makeTiles = (kind) => looks.make(kind);
   // Ultima IV's words (u4Lexicon.ts), before the game's Vocabulary is made with its starting words.
   useLexicon(u4Lexicon(data));
-  const g = new U4Game(data, screen);
+  g = new U4Game(data, screen);
   g.options = loadOptions();
-  g.options.tileSet = 'original';
+  const params = new URLSearchParams(location.search);
+  if (params.get('ux') === 'standard') {
+    if (params.get('tiles') === 'pc-ega') g.options.tiles = 'pc-ega';
+  } else g.options.tileSet = 'original';
+  const game = g;
+  screen.smoothMotion = () => game.options.smoothMotion;
+  screen.onTilesReady = () => game.play.settingChanged?.();
+  screen.setTileArt(g.options.tileSet, g.options.tiles);
   (window as unknown as { u4: unknown }).u4 = { g, screen };
   canvas.focus();
 
   // ?play skips the title: a new Avatar of ?virtue= (0-7, Honesty first; Honor by default), ?at=x,y if given.
-  const params = new URLSearchParams(location.search);
   if (params.has('play')) {
     const t = readTitleExe(data.files.get('TITLE.EXE'));
     const virtue = Number(params.get('virtue') ?? 5) & 7;

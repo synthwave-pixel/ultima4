@@ -7,8 +7,8 @@
  * chrome draws as the look has it (PC EGA's flat blue, Remastered's copper); the party panel nine rows tall for eight
  * members; the band; the moons and the wind in the borders, or the dungeon's level and facing.
  *
- * The looks Ultima IV offers: PC EGA alone for now (settings.ts useLooks) - Remastered with plan 8d, the other
- * machines' with plan 10.
+ * The looks Ultima IV offers (settings.ts useLooks): Remastered (plan 8d: Ultima V's art by the map of plan 8c) and
+ * PC EGA - the other machines' with plan 10.
  */
 
 import type { GameCore } from '../../game/gameCore.ts';
@@ -20,12 +20,21 @@ import type { AuraKind } from './aura.ts';
 import type { U4Game } from './game.ts';
 import { HORSE_W } from './move.ts';
 import type { Mark } from './shops.ts';
+import type { U4Remastered } from '../ui/remastered.ts';
 
-/** The looks Ultima IV offers in Appearance (settings.ts useLooks), the first a fresh player's. */
-export const U4_LOOKS: readonly Tiles[] = ['pc-ega'];
+/** The looks Ultima IV offers in Appearance (settings.ts useLooks), the first a fresh player's: Remastered, as Ultima V's. */
+export const U4_LOOKS: readonly Tiles[] = ['modern-pc', 'pc-ega'];
 
 /** Whether the Enhanced interface is chosen (Gameplay's Interface; settings.ts tileSet 'standard'). */
 export const enhanced = (g: GameCore): boolean => g.options.tileSet === 'standard';
+
+/**
+ * The Remastered art, where the screen draws in it: Enhanced, the Look Remastered, and the art made (u4/ui/looks.ts).
+ * Null otherwise - and every drawing point then gives Ultima IV's own tiles, whatever art the screen holds meanwhile.
+ */
+export function remastered(g: U4Game): U4Remastered | null {
+  return enhanced(g) && g.options.tiles === 'modern-pc' ? g.remastered : null;
+}
 
 /** The text windows: the party panel's and the log's. */
 const STATS = 1;

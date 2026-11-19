@@ -1,24 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { finerFont } from '../../src/ui/loadArt.ts';
 import { TONED, original } from '../../src/ui/originals.ts';
-import { CELL, type Manifest } from '../../src/ui/standardArt.ts';
+import { CELL, OUTLINE_COLOUR, type Manifest } from '../../src/ui/standardArt.ts';
 import { ART_MAP } from '../../src/u4/ui/artMap.ts';
-import {
-  READS,
-  bakedTiles,
-  loadRemastered,
-  ownCells,
-  remasteredArt,
-  shippedIn,
-  shippedTiles,
-  type U4Remastered,
-} from '../../src/u4/ui/remastered.ts';
+import { READS, bakedTiles, furnitureCells, loadRemastered, ownCells, shippedIn, shippedTiles } from '../../src/u4/ui/remastered.ts';
 import { picture } from '../../src/data/images.ts';
 import { PIECES } from '../../src/ui/skins.ts';
 import { corridorFiles, corridorPiece, corridorTables, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
 import { decodePng } from '../../tools/png.ts';
 import { u4Files } from './helpers.ts';
+import { makeArt, testArt } from './remasteredHelpers.ts';
 
 /**
  * Ultima IV's Remastered art as the app makes it, from what the repository ships alone: the baked sheets in
@@ -83,26 +74,7 @@ describe('the baked sheet unpacked', () => {
   });
 });
 
-/** The Standard sheet, the baked tiles and the lettering as the app loads them (loadArt.ts), read here from the files. */
-function make(withLettering = true): U4Remastered {
-  const png = decodePng(graphic('standard-tiles.png'));
-  const baked = decodePng(graphic('u4-u5-tiles.png'));
-  const glyphs = decodePng(graphic('standard-font.png'));
-  const count = Math.floor(glyphs.width / 16);
-  const raw = new Uint8Array(count * 256);
-  for (let g = 0; g < count; g++)
-    for (let y = 0; y < 16; y++)
-      for (let x = 0; x < 16; x++) raw[g * 256 + y * 16 + x] = glyphs.data[(y * glyphs.width + g * 16 + x) * 4 + 3] > 127 ? 1 : 0;
-  const lettering = withLettering ? { font: finerFont(raw, count), runes: null, caps: null } : null;
-  return remasteredArt(
-    new Uint32Array(png.data.buffer.slice(0)),
-    png.width,
-    manifest,
-    bakedTiles(baked.data, baked.width),
-    u4Files().get('SHAPES.EGA'),
-    lettering,
-  );
-}
+const make = makeArt;
 
 /** 0xRRGGBB as RGBA in memory order, opaque. */
 const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
@@ -282,5 +254,23 @@ describe("the corridor's pieces and tables, as baked", () => {
     const tables = corridorTables(JSON.parse(new TextDecoder().decode(graphic('u4-u5-dungeon.json'))) as CorridorTables);
     expect([...tables.bytes(0x2e8a, 6)]).toEqual([0xc, 8, 0x18, 8, 0xc, 0xc]); // the face ahead by kind
     expect(tables.words(0x2e62, 8)).toHaveLength(8);
+  });
+});
+
+describe("Remastered's furniture, unoutlined (8c's notes for 8d)", () => {
+  const r = testArt();
+  const outlined = (u4: number): boolean => r.art.figure(r.tileOf[u4]).includes(OUTLINE_COLOUR);
+  it('outlines none of its own things - the hull’s side, the wheel, the ankh, a plate - and every figure', () => {
+    r.art.outlined = true;
+    for (const t of [0x48, 0x36, 0x3d, 0x4a, 0x31, 0x19, 0x60]) expect(outlined(t), t.toString(16)).toBe(false);
+    for (const t of [0xbc, 0x5c, 0x84, 0xfc, 0x18]) expect(outlined(t), t.toString(16)).toBe(true);
+  });
+  it('names as furniture the own rows that are no figure of 1985’s', () => {
+    const cells = furnitureCells(640);
+    const own = ownCells(640);
+    expect(cells).toContain(own.get(0x48));
+    expect(cells).toContain(own.get(0x7d));
+    expect(cells).not.toContain(own.get(0xbc));
+    expect(cells).not.toContain(own.get(0x18));
   });
 });

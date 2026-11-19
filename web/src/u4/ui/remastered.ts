@@ -114,6 +114,23 @@ export function ownCells(first: number, map: readonly ArtRow[] = ART_MAP): Map<n
   return out;
 }
 
+/**
+ * Whether Ultima IV's tile `t` is a figure - the ships, the horses, the balloon, the Avatar, the classes, the sleeper,
+ * the townsfolk, the sea's creatures and the land's (C_3960 lays them over the map) - not a thing that stands.
+ */
+const isFigure = (t: number): boolean =>
+  (t >= 0x10 && t <= 0x18) || t === 0x1f || (t >= 0x20 && t <= 0x2f) || t === 0x38 || (t >= 0x50 && t <= 0x5f) || t >= 0x80;
+
+/**
+ * The cells (ownCells from `first`) of the own and plate rows that are things, not figures: the hull's pieces, the
+ * wheel, the ankh, the altar, the bridge's rails, the plates - drawn past the actors' cells, but never outlined as a
+ * figure is (StandardArt.furniture).
+ */
+export function furnitureCells(first: number, map: readonly ArtRow[] = ART_MAP): number[] {
+  const own = ownCells(first, map);
+  return map.filter((r) => own.has(r.u4) && !isFigure(r.u4)).map((r) => own.get(r.u4)!);
+}
+
 /** 0xRRGGBB as RGBA in memory order, opaque. */
 const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
 
@@ -182,6 +199,7 @@ export function remasteredArt(
     return original(alone, t, tick);
   });
   for (const r of map) if (r.source.kind === 'plate') art.put(own.get(r.u4)!, plate(r.source, art.font));
+  for (const c of furnitureCells(first, map)) art.furniture.add(c);
   const tileOf = Uint16Array.from(map, (r) => (r.source.kind === 'u5' || r.source.kind === 'sheet' ? r.source.tile : own.get(r.u4)!));
   return { art, tiles, tileOf, rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined) };
 }

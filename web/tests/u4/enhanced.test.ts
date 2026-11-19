@@ -3,7 +3,7 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { appearanceLines, settingsMenu } from '../../src/game/menu.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
-import { loadOptions, saveOptions, SETTINGS_KEY, useLooks } from '../../src/game/settings.ts';
+import { loadOptions, SETTINGS_KEY, useLooks } from '../../src/game/settings.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { readFileSync } from 'node:fs';
 import { glyphPixel, type Font } from '../../src/data/font.ts';
@@ -60,12 +60,16 @@ function make(): { g: U4Game; p: FakePlatform } {
 }
 
 describe('the Interface and the Look, for Ultima IV', () => {
-  it('starts a fresh player in Enhanced PC EGA, and puts a look it does not offer to PC EGA', () => {
-    expect(U4_LOOKS).toEqual(['pc-ega']);
+  it('starts a fresh player in Enhanced Remastered, keeps a saved PC EGA, and puts Retro’s Remastered to PC EGA', () => {
+    expect(U4_LOOKS).toEqual(['modern-pc', 'pc-ega']);
     const fresh = loadOptions();
-    expect([fresh.tileSet, fresh.tiles]).toEqual(['standard', 'pc-ega']);
-    store.set(SETTINGS_KEY, JSON.stringify({ tiles: 'modern-pc' }));
+    expect([fresh.tileSet, fresh.tiles]).toEqual(['standard', 'modern-pc']);
+    store.set(SETTINGS_KEY, JSON.stringify({ tiles: 'pc-ega' }));
     expect(loadOptions().tiles).toBe('pc-ega');
+    store.set(SETTINGS_KEY, JSON.stringify({ tiles: 'apple2' }));
+    expect(loadOptions().tiles).toBe('modern-pc');
+    store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original', tiles: 'modern-pc' }));
+    expect([loadOptions().tileSet, loadOptions().tiles]).toEqual(['original', 'pc-ega']);
     store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original', tiles: 'c64' }));
     expect([loadOptions().tileSet, loadOptions().tiles]).toEqual(['original', 'pc-ega']);
   });
@@ -74,23 +78,39 @@ describe('the Interface and the Look, for Ultima IV', () => {
     const { g, p } = make();
     g.options = loadOptions();
     expect(enhanced(g)).toBe(true);
-    steps(g, p, ['Gameplay', 'Interface: Enhanced', Pad.B, Pad.B]);
+    // Retro has no Remastered: asked first (the bar on No, down to Yes), then PC EGA.
+    steps(g, p, ['Gameplay', 'Interface: Enhanced', K.Down, Pad.A, Pad.B, Pad.B]);
     await settingsMenu(g, true);
     expect(enhanced(g)).toBe(false);
     expect(loadOptions().tileSet).toBe('original');
+    expect(loadOptions().tiles).toBe('pc-ega');
     steps(g, p, ['Gameplay', 'Interface: Retro', Pad.B, Pad.B]);
     await settingsMenu(g, true);
     expect(loadOptions().tileSet).toBe('standard');
   });
 
-  it('offers PC EGA alone in Appearance’s Look', () => {
+  it('offers Remastered and PC EGA in Appearance’s Look by controller alone, and keeps the one chosen', async () => {
+    const { g, p } = make();
+    g.options = loadOptions();
+    const look = () => appearanceLines(g).find((l) => l.label.startsWith('Look'))!;
+    expect(look().label).toBe('Look: Remastered');
+    steps(g, p, ['Appearance', 'Look: Remastered', Pad.B, Pad.B]);
+    await settingsMenu(g, true);
+    expect(look().label).toBe('Look: PC EGA');
+    expect(loadOptions().tiles).toBe('pc-ega');
+    steps(g, p, ['Appearance', 'Look: PC EGA', Pad.B, Pad.B]);
+    await settingsMenu(g, true);
+    expect(loadOptions().tiles).toBe('modern-pc');
+  });
+
+  it('offers PC EGA alone in Retro’s Look', () => {
     const { g } = make();
+    store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original' }));
     g.options = loadOptions();
     const look = () => appearanceLines(g).find((l) => l.label.startsWith('Look'))!;
     expect(look().label).toBe('Look: PC EGA');
     void look().act?.();
     expect(look().label).toBe('Look: PC EGA');
-    saveOptions(g.options);
   });
 
   it('draws 1985’s screen in Retro (START.EGA) and its own frame in lines in Enhanced', async () => {

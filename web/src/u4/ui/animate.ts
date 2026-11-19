@@ -7,7 +7,7 @@
  * with the art they need checking against (the drivers' animSpit and animFlag).
  */
 
-import type { TileEffects } from '../../ui/animate.ts';
+import { TileAnimator, type TileEffects } from '../../ui/animate.ts';
 import { TILE_BYTES } from './tiles.ts';
 
 /** Deep, shallow and shoal water, the four fields (poison, energy, fire, sleep), and lava. */
@@ -32,4 +32,30 @@ export class U4TileEffects implements TileEffects {
 
   /** Ultima IV's tiles hold no clock. */
   setClock(): void {}
+}
+
+/**
+ * The screen's animator for Ultima IV (Screen's `animator`): Ultima IV's own effects on the screen's tiles, and once
+ * Remastered is made Ultima V's own (ui/animate.ts TileAnimator) beside them, on the buffer Remastered's originals are
+ * derived from (U4Remastered.tiles) - its waters, lava and fields moving as Ultima V's Remastered moves them.
+ */
+export class U4Animator implements TileEffects {
+  private remastered: TileAnimator | null = null;
+
+  constructor(private readonly own: TileEffects) {}
+
+  /** Remastered's tiles moving too, from now on: `baked`, the buffer its originals are drawn from. */
+  animate(baked: Uint8Array): void {
+    this.remastered = new TileAnimator(baked);
+  }
+
+  tick(): void {
+    this.own.tick();
+    this.remastered?.tick();
+  }
+
+  setClock(hour: number, minute: number): void {
+    this.own.setClock(hour, minute);
+    this.remastered?.setClock(hour, minute);
+  }
 }

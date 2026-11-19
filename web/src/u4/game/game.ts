@@ -20,6 +20,7 @@ import { Vocabulary } from '../../game/words.ts';
 import { newVirtueState, type VirtueState } from './virtue.ts';
 import { newJournalState, type JournalState } from './journal.ts';
 import type { MappedState } from './levelMap.ts';
+import type { U4Remastered } from '../ui/remastered.ts';
 
 /** An empty table of 32 creatures or things. */
 const noOne = (): Npcs => readNpcs(new Uint8Array(256));
@@ -55,6 +56,8 @@ export class U4Game extends GameCore {
   /** The squares of Britannia a spell changed (Dispel's), by their index in `world`, till the window is read again. */
   readonly worldEdits = new Set<number>();
   private ownWorld: Uint8Array | null = null;
+  /** Remastered's art, once made (u4/ui/looks.ts): what the drawing points map Ultima IV's tiles by (enhanced.ts remastered). */
+  remastered: U4Remastered | null = null;
 
   constructor(
     readonly data: U4Data,
