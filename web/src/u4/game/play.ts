@@ -584,7 +584,7 @@ export class U4Play implements MoveWorld {
     if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
       out.push({ label: here === HORSE_W || here === HORSE_E ? 'Mount horse' : 'Board', act: () => board(this) });
     if (onShip || onHorse || (s.transport === BALLOON && !s.flying))
-      out.push({ label: onHorse ? 'Dismount' : 'X-it', act: () => void xit(this) });
+      out.push({ label: onHorse ? 'Dismount' : plainName(this.g, 'X-it'), act: () => void xit(this) });
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
     if (!this.inTown && placeAt(this.g.data.exe, s.x, s.y))
       out.unshift({ label: 'Enter', act: () => {}, run: async () => (await this.enter(), true) });
@@ -599,7 +599,11 @@ export class U4Play implements MoveWorld {
       const t = town && x >= 0 && x <= 0x1f ? town.map[s.y * 32 + x] : -1;
       if (t === 0x3b) out.unshift({ label: `Open (${d === 'W' ? 'west' : 'east'})`, act: () => open(this.g, d, say) });
       if (t === 0x3a)
-        out.unshift({ label: `Jimmy (${d === 'W' ? 'west' : 'east'})`, enabled: s.keys > 0, act: () => jimmy(this.g, d, say) });
+        out.unshift({
+          label: `${plainName(this.g, 'Jimmy')} (${d === 'W' ? 'west' : 'east'})`,
+          enabled: s.keys > 0,
+          act: () => jimmy(this.g, d, say),
+        });
     }
     // A ladder underfoot in Lord British's castle; the balloon's height in Britannia.
     const ground = town ? town.map[s.y * 32 + s.x] : -1;
