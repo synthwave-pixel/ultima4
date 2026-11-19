@@ -7,14 +7,16 @@
  * (remastered.ts) draws each as it draws a stand-in - lifted off its black, toned - in place of the player's own.
  *
  * And the corridor's new pieces (tools/art/u4newCorridor.ts, in public/graphics/u4-new-dungeon.png): the orb, the altar
- * and the seven creatures Ultima V's corridor has none of, in Ultima V's own forms - a creature as a MON file (its six
- * halves), a thing as the ITEMS piece it stands as (THING_AS) - so the corridor (u4/game/corridorView.ts) draws them by
- * Ultima V's own routines with another resource: CorridorArt.fresh (corridorArt.ts loadNewCorridor), its creature()
- * by NEW_CREATURE_OF_MARK, its thing() by THING_AS; 8e's lacking pieces (Remastered's tiles scaled) where the sheet is
- * not to be had.
+ * and the seven creatures Ultima V's corridor has none of. A creature is shipped as Ultima V's are, a MON file's six
+ * halves (two variants at depths 1-3, mirrored for the right), and made whole at load (creatureFrames) in 8e's lacking
+ * file's form: each of Ultima IV's four frames a left half and a right, at Ultima V's creature's box (corridorArt.ts
+ * creatureBox). The orb and the altar are drawn whole at 1985's C_AC23 boxes (NEW_THING_BOXES), as 8e's are. They are
+ * the source of the corridor's lacking files (corridorArt.ts lackingPieces) wherever this sheet is to be had; 8e's
+ * Remastered tiles scaled where not.
  */
 
 import { EGA_PALETTE } from '../../data/tiles.ts';
+import { picture } from '../../data/images.ts';
 import { pieceAt } from '../../ui/skins.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource } from './titlePicture.ts';
@@ -85,12 +87,13 @@ export const NEW_CREATURE_OF_MARK: Readonly<Record<number, NewCreature>> = {
   15: 'rogue',
 };
 
-/**
- * The ITEMS piece (at depth 0; depth d is this + d) a new thing stands as: its size at each depth and where Ultima V's
- * piece() puts it - the orb as the fountain (4: a tall thing on the floor, hanging from the horizon), the altar as the
- * chest (12: on the floor's line).
- */
-export const THING_AS: Readonly<Record<NewThing, number>> = { orb: 4, altar: 12 };
+/** A new thing's sizes by depth 0-3: 1985's C_AC23 boxes, as the corridor places them (corridorArt.ts THING_BOXES). */
+export const NEW_THING_BOXES: readonly { w: number; h: number }[] = [
+  { w: 32, h: 48 },
+  { w: 32, h: 32 },
+  { w: 16, h: 16 },
+  { w: 16, h: 8 },
+];
 
 /** A piece's place in the sheet. */
 export interface NewPiece {
@@ -111,7 +114,7 @@ export const NEW_PIECES: readonly NewPiece[] = (() => {
   const out: NewPiece[] = [];
   const kinds: [NewCreature | NewThing, { w: number; h: number }[]][] = [
     ...NEW_CREATURES.map((k): [NewCreature, { w: number; h: number }[]] => [k, [0, 1, 2, 3, 4, 5].map((i) => pieceAt('MON0', i)!)]),
-    ...NEW_THINGS.map((k): [NewThing, { w: number; h: number }[]] => [k, [0, 1, 2, 3].map((d) => pieceAt('ITEMS', THING_AS[k] + d)!)]),
+    ...NEW_THINGS.map((k): [NewThing, { w: number; h: number }[]] => [k, [...NEW_THING_BOXES]]),
   ];
   let top = 0;
   for (const [kind, sizes] of kinds) {
@@ -131,13 +134,48 @@ export const NEW_PIECES: readonly NewPiece[] = (() => {
 export const NEW_DUNGEON_H = Math.max(...NEW_PIECES.map((p) => p.y + p.h));
 
 /**
- * The corridor's new pieces as the engine draws pictures (Effects.image): each creature a resource numbered as a MON
- * file is (six halves: the left drawn, the right the same mirrored), each thing a resource of its four depths (halves
- * too, as Ultima V's ITEMS) - in EGA colours, a mask where clear, for restyle (ui/standardPictures.ts) to tone.
+ * The corridor's new pieces as picture resources (Effects.image's): each creature numbered as a MON file is (six
+ * halves: the left drawn, the right the same mirrored), each thing its four depths whole - in EGA colours, a mask where
+ * clear, for restyle (ui/standardPictures.ts) to tone.
  */
 export interface NewCorridor {
   creatures: Record<NewCreature, Uint8Array>;
   things: Record<NewThing, Uint8Array>;
+}
+
+/**
+ * A creature's halves (`halves`, its MON-form resource) made whole as the corridor's lacking file has it
+ * (corridorArt.ts lackingIndex): Ultima IV's frame f at depth d (1-3) picture f * 3 + d - 1 - the left half variant
+ * f >> 1's, the right variant f & 1's mirrored, as Ultima V's drawMonster pairs them by its frame.
+ */
+export function creatureFrames(halves: Uint8Array): Uint8Array {
+  const pics: Indexed[] = [];
+  const masks: (Uint8Array | null)[] = [];
+  const px = (v: NonNullable<ReturnType<typeof picture>>, x: number, y: number): number | null =>
+    v.mask && v.mask.bits[y * v.mask.stride + (x >> 3)] & (0x80 >> (x & 7))
+      ? null
+      : (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+  for (let f = 0; f < 4; f++)
+    for (let d = 1; d <= 3; d++) {
+      const left = picture(halves, ((f >> 1) & 1) * 3 + d - 1)!;
+      const right = picture(halves, (f & 1) * 3 + d - 1)!;
+      const [hw, h] = [left.width, left.height];
+      const pixels = new Uint8Array(hw * 2 * h);
+      const mask = new Uint8Array(hw * 2 * h);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < hw; x++) {
+          for (const [v, to] of [
+            [px(left, x, y), y * hw * 2 + x],
+            [px(right, x, y), y * hw * 2 + hw * 2 - 1 - x],
+          ] as const) {
+            if (v === null) mask[to] = 1;
+            else pixels[to] = v;
+          }
+        }
+      pics.push({ width: hw * 2, height: h, pixels, palette: EGA_PALETTE });
+      masks.push(mask.includes(1) ? mask : null);
+    }
+  return asResource(pics, masks);
 }
 
 /** The sheet (RGBA, `width` wide) read back as the pieces' resources. */

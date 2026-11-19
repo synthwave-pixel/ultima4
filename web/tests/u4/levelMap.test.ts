@@ -240,6 +240,7 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     const lv = src.level()!;
     const cobbles = { tile: art(0x3e) };
     expect(lv.look('rock', 0)).toEqual({ tiles: [{ tile: art(0x7f), tint: DUNGEON_TINTS[1] }] }); // Deceit's
+    expect(lv.look('rubble', 0)).toEqual({ tiles: [{ tile: art(0x7f), tint: DUNGEON_TINTS[1] }] }); // none in Ultima IV: the rock
     expect(lv.look('floor', 0)).toEqual({ tiles: [cobbles] });
     expect(lv.look('chest', 0)).toEqual({ tiles: [cobbles, { tile: art(0x3c) }] });
     expect(lv.look('fountain', 0)).toEqual({ tiles: [cobbles, { tile: art(0x02) }] });

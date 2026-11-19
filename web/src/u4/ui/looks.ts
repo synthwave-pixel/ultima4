@@ -14,7 +14,7 @@ import { egaTileArt } from '../../ui/egaTiles.ts';
 import { loadCaps, loadStandardFont } from '../../ui/loadArt.ts';
 import type { StandardArt } from '../../ui/standardArt.ts';
 import { U4Animator, U4TileEffects } from './animate.ts';
-import { loadCorridor } from './corridorArt.ts';
+import { attachCorridor, fetchCorridor } from './corridorArt.ts';
 import { loadRemastered, type Lettering, type U4Remastered } from './remastered.ts';
 
 /** The port's lettering, as loadStandardArt has it but without the tile sheet: `font` the loading notice's, already asked for. */
@@ -24,12 +24,19 @@ export async function loadLettering(font: Promise<Uint8Array | null>): Promise<L
 }
 
 /**
- * Remastered's art, and its corridor for the dungeons (corridorArt.ts) - the art made whether or not the corridor's
- * sheet can be had: without it, the line view below (dungeonView.ts).
+ * Remastered's art, and its corridor for the dungeons (corridorArt.ts), fetched beside it: the art given as soon as it
+ * is made, the corridor joining it when its sheet comes (attachCorridor) - a slow or failed fetch never holds up
+ * Remastered above ground, and below the line view is drawn till it comes (dungeonView.ts).
  */
-export async function loadRemasteredWhole(shapes: Uint8Array, lettering: Lettering | null): Promise<U4Remastered | null> {
-  const r = await loadRemastered(shapes, lettering);
-  if (r) r.corridor = await loadCorridor(r);
+export async function loadRemasteredWhole(
+  shapes: Uint8Array,
+  lettering: Lettering | null,
+  loadArt: (shapes: Uint8Array, lettering: Lettering | null) => Promise<U4Remastered | null> = loadRemastered,
+  fetchSource = fetchCorridor,
+): Promise<U4Remastered | null> {
+  const source = fetchSource();
+  const r = await loadArt(shapes, lettering);
+  if (r) void attachCorridor(r, source, fetchSource);
   return r;
 }
 

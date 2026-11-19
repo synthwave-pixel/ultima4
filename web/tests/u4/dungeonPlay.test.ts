@@ -244,6 +244,22 @@ describe('walking by the compass with the whole map up (the port’s, as Ultima 
     await play(it);
     expect([it.g.s.x, it.g.s.facing]).toEqual([4, 2]);
   });
+  it('stops short of a creature beside a thing the party stands on, the same whatever the look (the rules are not the view’s)', async () => {
+    const stepped = async (here: number, tiles: 'pc-ega' | 'modern-pc'): Promise<number[]> => {
+      const it = below();
+      Object.assign(it.g.options, { tileSet: 'standard', tiles, dungeonView: 'full' });
+      it.g.remastered = tiles === 'modern-pc' ? testCorridor() : null;
+      it.g.dungeon!.levels[0][3 * 8 + 3] = here; // a chest, an orb, a fountain, an altar
+      it.g.dungeon!.levels[0][3 * 8 + 4] = 0x01; // a rat east
+      it.p.keys.push(K.Right);
+      await play(it);
+      return [it.g.s.x, it.g.s.y, it.g.s.facing, it.g.battle ? 1 : 0];
+    };
+    for (const here of [0x40, 0x70, 0x90, 0xb0]) {
+      expect(await stepped(here, 'pc-ega'), `on ${here.toString(16)}`).toEqual([3, 3, 2, 0]);
+      expect(await stepped(here, 'modern-pc'), `on ${here.toString(16)}`).toEqual([3, 3, 2, 0]);
+    }
+  });
   it('keeps 1985’s keys with the map in the corner: Right turns', async () => {
     const it = compass('small');
     const s = it.g.s;

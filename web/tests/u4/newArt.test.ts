@@ -7,11 +7,12 @@ import {
   NEW_DUNGEON_FILE,
   NEW_THINGS,
   NEW_TILES_FILE,
-  THING_AS,
+  NEW_THING_BOXES,
+  creatureFrames,
   newCorridorFrom,
   newTilesFrom,
 } from '../../src/u4/ui/newArt.ts';
-import { LACKING_CREATURES } from '../../src/u4/ui/corridorArt.ts';
+import { LACKING_CREATURES, THING_BOXES, creatureBox } from '../../src/u4/ui/corridorArt.ts';
 import { picture } from '../../src/data/images.ts';
 import { pieceAt } from '../../src/ui/skins.ts';
 import { restyle } from '../../src/ui/standardPictures.ts';
@@ -122,17 +123,17 @@ describe("the corridor's new pieces, in Ultima V's own forms", () => {
     const marks = Object.keys(NEW_CREATURE_OF_MARK).map(Number);
     expect(marks.map((m) => 0x90 + (m - 1) * 4)).toEqual([...LACKING_CREATURES]);
     expect(marks.map((m) => NEW_CREATURE_OF_MARK[m])).toEqual([...NEW_CREATURES]);
-    expect(THING_AS).toEqual({ orb: 4, altar: 12 }); // the fountain's sizes and place, the chest's
+    expect(NEW_THING_BOXES).toEqual(THING_BOXES); // the orb and the altar at 1985's C_AC23 boxes, as 8e places them
   });
 
-  it("draws a creature as a MON file's six halves and a thing as its ITEMS piece's four, at Ultima V's sizes", () => {
+  it("draws a creature as a MON file's six halves, at Ultima V's sizes, and a thing at each depth's box", () => {
     for (const k of NEW_CREATURES) {
       expect(drawn.creatures[k]).toHaveLength(6);
       drawn.creatures[k].forEach((p, i) => expect(size(p), `${k} ${i}`).toEqual(size(pieceAt('MON0', i)!)));
     }
     for (const k of NEW_THINGS) {
       expect(drawn.things[k]).toHaveLength(4);
-      drawn.things[k].forEach((p, d) => expect(size(p), `${k} ${d}`).toEqual(size(pieceAt('ITEMS', THING_AS[k] + d)!)));
+      drawn.things[k].forEach((p, d) => expect(size(p), `${k} ${d}`).toEqual(size(THING_BOXES[d])));
     }
   });
 
@@ -159,6 +160,27 @@ describe("the corridor's new pieces, in Ultima V's own forms", () => {
     };
     for (const k of NEW_CREATURES) drawn.creatures[k].forEach((p, i) => check(back.creatures[k], i, p, `${k} ${i}`));
     for (const k of NEW_THINGS) drawn.things[k].forEach((p, d) => check(back.things[k], d, p, `${k} ${d}`));
+  });
+
+  it("makes a creature's frames whole as the corridor's lacking file has them: a left half and another mirrored, by the frame", () => {
+    const px = (v: NonNullable<ReturnType<typeof picture>>, x: number, y: number): number =>
+      v.mask && v.mask.bits[y * v.mask.stride + (x >> 3)] & (0x80 >> (x & 7))
+        ? PIECE_CLEAR
+        : (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+    for (const k of NEW_CREATURES) {
+      const file = creatureFrames(back.creatures[k]);
+      for (let f = 0; f < 4; f++)
+        for (let d = 1; d <= 3; d++) {
+          const v = picture(file, f * 3 + d - 1)!;
+          expect([v.width, v.height], `${k} ${f} ${d}`).toEqual([creatureBox(d).w, creatureBox(d).h]);
+          const [left, right] = [drawn.creatures[k][((f >> 1) & 1) * 3 + d - 1], drawn.creatures[k][(f & 1) * 3 + d - 1]];
+          for (let y = 0; y < v.height; y++)
+            for (let x = 0; x < left.w; x++) {
+              expect(px(v, x, y), `${k} frame ${f} depth ${d} (${x}, ${y})`).toBe(left.px[y * left.w + x]);
+              expect(px(v, v.width - 1 - x, y), `${k} frame ${f} depth ${d} mirrored (${x}, ${y})`).toBe(right.px[y * right.w + x]);
+            }
+        }
+    }
   });
 
   it("restyles as Ultima V's creatures are, at twice the size", () => {

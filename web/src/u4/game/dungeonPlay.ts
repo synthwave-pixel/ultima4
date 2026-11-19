@@ -25,7 +25,9 @@ import { fightRoom, startFight, type CombatView } from './combat.ts';
 import { partyDead, raised } from './death.ts';
 import {
   advance,
+  cell,
   cellEffect,
+  creatureMark,
   descend,
   dungeonTurn,
   here,
@@ -55,7 +57,7 @@ import type { MagicView } from './spellCard.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { byCompass, MAP_NAMES } from './levelMap.ts';
 import { dungeonMapSource } from '../../game/dungeonMap.ts';
-import { shownCreatures } from './dungeonView.ts';
+
 import { corridorOf, slide } from './corridorView.ts';
 import { showVirtues } from './virtue.ts';
 import { enhanced } from './enhanced.ts';
@@ -185,7 +187,9 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
  * and a door; and rock, which only "Blocked!" would answer.
  */
 function worthALook(g: U4Game, x: number, y: number): boolean {
-  if (shownCreatures(g).some((c) => c.x === x && c.y === y)) return true;
+  // A creature there the party can see (by its light): the cell's own mark, whatever the look draws (the corridor
+  // shows more of the passage than the line view, and the rules are not the view's).
+  if (g.s.flying !== 0 && creatureMark(cell(g, g.s.z, x, y))) return true;
   const kind = dungeonMapSource(g)?.level()?.kind(x, y) ?? 'floor';
   return kind !== 'floor' && kind !== 'door';
 }
@@ -292,10 +296,13 @@ async function afterTurn(g: U4Game, screen: DungeonScreen): Promise<void> {
 export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<void> {
   const say = (t: string): void => screen.say(t);
   let passed = false;
+  /** Where the party stood before the turn: a step onto a pit is a fall, a turn stood on it not. */
+  let from = '';
   while (below(g)) {
-    // C_9209, once a turn has passed (B3) - a pit sprung, the party seen to fall into it in the corridor (the slide).
+    // C_9209, once a turn has passed (B3) - a pit stepped onto, the party seen to fall into it in the corridor (the
+    // slide); its "Pit!" and harm 1985's, every turn stood on it.
     if (passed) {
-      const pit = (here(g) & 0xf0) === 0x80 && here(g) >= 0x88;
+      const pit = (here(g) & 0xf0) === 0x80 && here(g) >= 0x88 && from !== `${g.s.z},${g.s.x},${g.s.y}`;
       cellEffect(g, say);
       screen.panel();
       if (died(g, screen)) return;
@@ -307,6 +314,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
     screen.draw();
     screen.panel();
     let done: Done;
+    from = `${g.s.z},${g.s.x},${g.s.y}`;
     if (awake(g.s)) {
       const t = g.text;
       t.select(MESSAGES);

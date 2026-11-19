@@ -6,9 +6,9 @@
  * rows, u4/ui/artMap.ts) as three: Ultima IV's own in PC EGA - the player's pixels, on black, as 1985 drew them - the
  * stand-in it replaces (the player's own lifted and toned, the art as it was before: standIns()), and the new art
  * (tools/art/u4newTiles.ts), the last two on the chosen ground as Remastered draws them; badged NEW. Below, the
- * corridor's new pieces (tools/art/u4newCorridor.ts) at each depth, whole as the corridor draws them (a left half and
- * its mirror) and restyled as Remastered restyles Ultima V's, beside 8e's interim - Remastered's tile scaled into 1985's
- * box (corridorArt.ts lackingPieces).
+ * corridor's new pieces (tools/art/u4newCorridor.ts) at each depth and frame, as the corridor draws them (its lacking
+ * files, corridorArt.ts lackingPieces, made from them) and restyled as Remastered restyles Ultima V's creatures, beside
+ * 8e's interim - Remastered's tile scaled into the same box.
  *
  * "New art only" off shows every tile of the map, the new ones badged. The files come from the dev server's
  * /gamedata-u4/ (tools/dev/u4data.ts); the sheets from public/graphics. No Ultima V file is read.
@@ -22,7 +22,7 @@ import { loadStandardFont } from '../ui/loadArt.ts';
 import { CELL } from '../ui/standardArt.ts';
 import { restyle } from '../ui/standardPictures.ts';
 import { ART_MAP, standIns, type ArtRow } from '../u4/ui/artMap.ts';
-import { lackingIndex, lackingPieces, loadNewCorridor } from '../u4/ui/corridorArt.ts';
+import { lackingFile, lackingIndex, lackingPieces, loadNewCorridor } from '../u4/ui/corridorArt.ts';
 import { NEW_CREATURES, NEW_CREATURE_OF_MARK, NEW_THINGS, type NewCreature, type NewThing } from '../u4/ui/newArt.ts';
 import { loadRemastered, type U4Remastered } from '../u4/ui/remastered.ts';
 
@@ -108,19 +108,6 @@ function square(r: U4Remastered, t: number, ground: number | undefined): Uint32A
   return out;
 }
 
-/** A piece whole as the corridor draws it: `left`'s half restyled, then `right`'s mirrored beside it. */
-function whole(left: Picture, right: Picture, kind: 'creature' | 'thing'): { w: number; h: number; px: Uint32Array } {
-  const [a, b] = [restyle(left, kind), restyle(right, kind)];
-  const [hw, h] = [left.width * 2, left.height * 2];
-  const px = new Uint32Array(hw * 2 * h);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < hw; x++) {
-      px[y * hw * 2 + x] = a[y * hw + x];
-      px[y * hw * 2 + hw * 2 - 1 - x] = b[y * hw + x];
-    }
-  return { w: hw * 2, h, px };
-}
-
 /** A figure with its caption, the new art's marked. */
 function figure(c: HTMLCanvasElement, caption: string, fresh = false): HTMLElement {
   const f = document.createElement('figure');
@@ -155,7 +142,9 @@ async function start(): Promise<void> {
   ]);
   if (!art || !before) throw new Error('the Remastered art could not be made: are the sheets in public/graphics?');
   if (!fresh) throw new Error("the corridor's new pieces could not be had: run tools/art/u4art.ts");
-  // 8e's interim, as it was before the new art: Remastered's tiles (the stand-ins') scaled into 1985's boxes.
+  // The corridor's lacking files as the new art makes them, and 8e's interim as it was before the new art: Remastered's
+  // tiles (the stand-ins') scaled into the boxes.
+  const made = lackingPieces(art, fresh);
   const interim = lackingPieces(before);
 
   const isNew = (row: ArtRow): boolean => row.source.kind === 'new';
@@ -269,25 +258,22 @@ async function start(): Promise<void> {
       title.textContent = creature ? `${kind} (mark ${mark(kind as NewCreature)})` : `the ${kind}`;
       card.append(badge, title);
       const depths = creature ? [1, 2, 3] : [0, 1, 2, 3];
+      const tile = INTERIM[kind];
       for (const depth of depths) {
         const strip = document.createElement('div');
         strip.className = 'row';
-        const res = creature ? fresh.creatures[kind as NewCreature] : fresh.things[kind as NewThing];
-        const pic = (i: number): Picture => picture(res, i)!;
-        const first = pic(creature ? depth - 1 : depth);
-        const c = canvas(first.width * 4, first.height * 2, scale / 2);
-        const lack = picture(interim, lackingIndex(INTERIM[kind], depth));
-        const l = lack ? canvas(lack.width * 2, lack.height * 2, scale / 2) : null;
-        strip.append(figure(c, `new, depth ${depth}`, true), ...(l ? [figure(l, 'interim')] : []));
+        // Each as the corridor draws it: a picture of its tile's lacking file, restyled as Ultima V's creatures are.
+        const at = (from: Map<number, Uint8Array>, t: number): Picture => picture(from.get(lackingFile(t))!, lackingIndex(t, depth))!;
+        const first = at(made, tile);
+        const lack = at(interim, tile);
+        const c = canvas(first.width * 2, first.height * 2, scale / 2);
+        const l = canvas(lack.width * 2, lack.height * 2, scale / 2);
+        strip.append(figure(c, `new, depth ${depth}`, true), figure(l, 'interim'));
         card.append(strip);
         drawers.push((tick) => {
-          const f = animate.checked ? tick & 3 : 0;
-          const [left, right] = creature ? [pic(((f >> 1) & 1) * 3 + depth - 1), pic((f & 1) * 3 + depth - 1)] : [first, first];
-          put(c, whole(left, right, creature ? 'creature' : 'thing').px);
-          if (l && lack) {
-            const t = creature ? INTERIM[kind] + (animate.checked ? tick & 3 : 0) : INTERIM[kind];
-            put(l, restyle(picture(interim, lackingIndex(t, depth))!, 'creature'));
-          }
+          const t = creature && animate.checked ? tile + (tick & 3) : tile;
+          put(c, restyle(at(made, t), 'creature'));
+          put(l, restyle(at(interim, t), 'creature'));
         });
       }
       grid.append(card);

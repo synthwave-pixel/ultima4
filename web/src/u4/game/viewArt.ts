@@ -194,7 +194,7 @@ class Squares {
       return d.tile(this.art(shown), x, y, this.art(base), place, 0, floor);
     }
     // A wall below ground (a room's, a corridor fight's) in the dungeon's light.
-    const tint = shown === WALL || shown === UNSEEN ? this.light : 0;
+    const tint = shown === WALL ? this.light : 0;
     d.tile(this.art(shown), x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place, tint);
   }
 }

@@ -5,8 +5,8 @@
  * the orb, the altar, and seven of Ultima IV's creatures (troll, mimic, insects, phantom, orc, skeleton, rogue) - drawn
  * as Ultima V's own are: in the EGA's colours, outlined in black, at Ultima V's sizes, a creature front on and the
  * same both sides so that its left half and that half mirrored make it (MON0-7.16's six halves: two variants, each at
- * depths 1-3, the engine mixing a left of one with a right of the other as it walks), a thing as ITEMS.16's (halves
- * at depths 0-3, the size and place of the piece it stands as: newArt.ts THING_AS).
+ * depths 1-3, the engine mixing a left of one with a right of the other as it walks), a thing
+ * whole at depths 0-3, at 1985's C_AC23 boxes as the corridor places them: newArt.ts NEW_THING_BOXES.
  *
  * Each is a list of shapes in a frame of its own - 0 to 1 across the whole figure and down it - painted in order and
  * drawn at each depth's size, so one drawing serves every depth. `.` paints black (a mouth, an eye's socket); two
@@ -17,7 +17,7 @@
  */
 
 import { pieceAt } from '../../src/ui/skins.ts';
-import { NEW_CREATURES, NEW_THINGS, THING_AS, type NewCreature, type NewThing } from '../../src/u4/ui/newArt.ts';
+import { NEW_CREATURES, NEW_THINGS, NEW_THING_BOXES, type NewCreature, type NewThing } from '../../src/u4/ui/newArt.ts';
 import { EGA } from './u4newTiles.ts';
 
 /** What a piece holds where nothing is drawn: past the EGA's sixteen (u4bake.ts CLEAR). */
@@ -271,7 +271,7 @@ const THINGS: Record<NewThing, Part[]> = { orb: ORB, altar: ALTAR };
 
 /**
  * Every new piece: each creature's six halves in MON's order (variant v at depth d, v * 3 + d - 1, at MON's sizes),
- * each thing's four by depth at the sizes of the ITEMS piece it stands as.
+ * each thing's four by depth, whole, at 1985's C_AC23 boxes (NEW_THING_BOXES).
  */
 export function drawNewCorridor(): { creatures: Record<NewCreature, Drawn[]>; things: Record<NewThing, Drawn[]> } {
   const creatures = {} as Record<NewCreature, Drawn[]>;
@@ -283,8 +283,8 @@ export function drawNewCorridor(): { creatures: Record<NewCreature, Drawn[]>; th
   const things = {} as Record<NewThing, Drawn[]>;
   for (const k of NEW_THINGS)
     things[k] = [0, 1, 2, 3].map((d) => {
-      const { w, h } = pieceAt('ITEMS', THING_AS[k] + d)!;
-      return half(THINGS[k], w * 2, h);
+      const { w, h } = NEW_THING_BOXES[d];
+      return { w, h, px: paint(THINGS[k], w, h) };
     });
   return { creatures, things };
 }
