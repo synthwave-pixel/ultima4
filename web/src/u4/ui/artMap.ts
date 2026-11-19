@@ -15,7 +15,9 @@
  *   sheet <tile>      the port's own drawing of that Ultima V tile in standard-tiles.png
  *   own               the player's own Ultima IV tile, lifted and toned as an Ultima V original is (decision 1(a)):
  *                     nothing shipped, read from their SHAPES.EGA as the game runs
- *   new               new art, drawn in code (plan 8f's tools/art/u4art.ts); until it is drawn, as own
+ *   new               new art (the owner, 2026-11-19: "new art for anything missing"), a sixteen by sixteen EGA tile
+ *                     drawn in code (tools/art/u4newTiles.ts, written by tools/art/u4art.ts to u4-new-tiles.png) and
+ *                     drawn by Remastered as a stand-in is; where the sheet has none, as own (standIns below)
  *   plate <glyph>     a sign's letter on its plate, drawn from the port's own lettering (standard-font.png); `-` the
  *                     plain plate, `[` `]` `[]` its left, right or both ends closed
  *
@@ -40,9 +42,9 @@ const MAP = `
 0A  towne  u5 14  Ultima V's towne
 0B  castle  u5 15  Ultima V's castle
 0C  village  u5 13  Ultima V's village
-0D  Lord British's castle west  u5 3d  check: the lower row of Ultima V's three-by-two castle: Ultima IV's is one row, its towers' tops cut
-0E  Lord British's castle gate  u5 3e  check: the lower row's gate, as 0D
-0F  Lord British's castle east  u5 3f  check: the lower row's east tower, as 0D
+0D  Lord British's castle west  new  Ultima V's castle is three by two (its lower row's towers cut): a one-row castle drawn whole, its west tower
+0E  Lord British's castle gate  new  its gatehouse, the banner over the gate
+0F  Lord British's castle east  new  its east tower, as 0D's mirrored
 
 # Transport and the world's furniture
 10  ship west  u5 123  Ultima V's frigate facing west (its order is n e s w)
@@ -53,9 +55,9 @@ const MAP = `
 15  horse east  u5 113  Ultima V's rider facing east
 16  tiled floor  sheet 45  the port's own hexagonal floor
 17  bridge  u5 1d  Ultima V's world bridge: Britannia's are crossed east and west, water north and south (WORLD.MAP)
-18  balloon  own  Ultima V has no balloon
-19  bridge north rail  own  a two-square deck's north rail (BRIDGE.CON, BRITAIN.ULT): Ultima V's bridges are one square
-1A  bridge south rail  own  the deck's south rail, as 19
+18  balloon  new  Ultima V has no balloon: an envelope striped, its ropes, the basket
+19  bridge north rail  new  a two-square deck's north rail (BRIDGE.CON, BRITAIN.ULT): Ultima V's bridges are one square
+1A  bridge south rail  new  the deck's south rail, as 19 turned
 1B  ladder up  u5 c8  Ultima V's ladder up
 1C  ladder down  u5 c9  Ultima V's ladder down
 1D  ruins  u5 1a  Ultima V's ruins
@@ -82,19 +84,19 @@ const MAP = `
 
 # Towns, ships and things
 30  pillar  u5 46  Ultima V's pillar
-31  hull end 1  own  Ultima V has no hull's end: the ship's prow and stern round its deck (SHIP*.CON)
-32  hull end 2  own  as 31
-33  hull end 3  own  as 31
-34  hull end 4  own  as 31
+31  hull end 1  new  Ultima V has no hull's end: the planks curving round the deck's corner, the sea drawn in (SHIP*.CON)
+32  hull end 2  new  as 31, the next corner
+33  hull end 3  new  as 31
+34  hull end 4  new  as 31
 35  mast  u5 42  Ultima V's mast
-36  ship's wheel  own  Ultima V has no ship's wheel
+36  ship's wheel  new  Ultima V has no ship's wheel: spokes round a hub on its post
 37  boulders  u5 4c  Ultima V's pile of rocks
 38  sleeper  u5 11a  Ultima V's sleeper
 39  stone wall  u5 4d  Ultima V's stone wall
 3A  locked door  u5 b9  Ultima V's locked door
 3B  door  u5 b8  Ultima V's door
 3C  chest  u5 101  Ultima V's chest
-3D  ankh  own  Ultima V has no ankh to stand
+3D  ankh  new  Ultima V has no ankh to stand: a stone ankh on a plinth
 3E  brick floor  sheet 44  the port's own cobbles
 3F  wooden floor  u5 40  Ultima V's wood floor
 
@@ -107,9 +109,9 @@ const MAP = `
 45  energy field  u5 1eb  Ultima V's energy field
 46  fire field  u5 1ea  Ultima V's fire field
 47  sleep field  u5 1e9  Ultima V's sleep field
-48  hull side  own  Ultima V's rail runs north and south only; this hull runs both ways round the deck (SHIP*.CON)
+48  hull side  new  Ultima V's rail runs north and south only: the hull's planks, the sea drawn in (SHIP*.CON)
 49  secret door  u5 4e  Ultima V's hidden door
-4A  altar  own  Ultima V has no altar
+4A  altar  new  Ultima V has no altar: a stone table under a cloth
 4B  campfire  u5 b3  Ultima V's meat on a spit
 4C  lava  u5 8f  Ultima V's lava
 4D  missile  u5 1d7  Ultima V's small ball
@@ -129,12 +131,12 @@ const MAP = `
 59  beggar 2  u5 16f  frame 4
 5A  child 1  u5 168  Ultima V's child, frame 1
 5B  child 2  u5 169  frame 2
-5C  bull 1  own  Ultima V has no bull
-5D  bull 2  own  as 5C
+5C  bull 1  new  Ultima V has no bull: horned, head down
+5D  bull 2  new  as 5C, a hoof raised
 5E  Lord British 1  u5 17c  Ultima V's Lord British, frame 1
 5F  Lord British 2  u5 17d  frame 2
 
-# The signs' letters and the counters' plates (nothing of Ultima IV's lettering shipped)
+# The signs' letters on the board, and the board (nothing of Ultima IV's lettering shipped)
 60  sign A  plate A  the port's lettering on a plate
 61  sign B  plate B  as 60
 62  sign C  plate C  as 60
@@ -161,10 +163,10 @@ const MAP = `
 77  sign X  plate X  as 60
 78  sign Y  plate Y  as 60
 79  sign Z  plate Z  as 60
-7A  plate  plate -  the plate between letters
-7B  plate's right end  plate ]  the plate closed on the right
-7C  plate's left end  plate [  the plate closed on the left
-7D  plate alone  plate []  the plate closed both sides
+7A  board  new  a wooden board, one art for 1985's every use of the tile: a sign's blank square, a table, Lord British's throne (8d review's ruling); the letters (60-79) are lettered on it
+7B  board's right end  new  the board closed on the right
+7C  board's left end  new  the board closed on the left
+7D  board alone  new  the board closed both sides: a table of one square, the throne's arms
 7E  black  u5 ff  Ultima V's dark: what the party cannot see
 7F  brick wall  u5 4f  Ultima V's wall
 
@@ -173,8 +175,8 @@ const MAP = `
 81  pirate ship north  u5 12c  facing north
 82  pirate ship east  u5 12d  facing east
 83  pirate ship south  u5 12e  facing south
-84  nixie 1  own  Ultima V has no nixie
-85  nixie 2  own  as 84
+84  nixie 1  new  Ultima V has no nixie: a sea-maid with a trident in the waves
+85  nixie 2  new  as 84, the trident raised
 86  squid 1  u5 184  Ultima V's squid, frame 1
 87  squid 2  u5 186  frame 3
 88  sea serpent 1  u5 18a  Ultima V's sea serpent, frame 3
@@ -183,8 +185,8 @@ const MAP = `
 8B  seahorse 2  u5 183  frame 4
 8C  whirlpool 1  u5 1ed  Ultima V's whirlpool, frame 2
 8D  whirlpool 2  u5 1ef  frame 4
-8E  twister 1  own  Ultima V has no twister
-8F  twister 2  own  as 8E
+8E  twister 1  new  Ultima V has no twister: a funnel of wind and dust
+8F  twister 2  new  as 8E, turned
 
 # The creatures, four frames each
 90  rat 1  u5 190  Ultima V's giant rat
@@ -231,10 +233,10 @@ B8  gazer 1  u5 1b0  Ultima V's gazer
 B9  gazer 2  u5 1b1  frame 2
 BA  gazer 3  u5 1b2  frame 3
 BB  gazer 4  u5 1b3  frame 4
-BC  phantom 1  own  Ultima V has no phantom (its other ghost, 174, is the trapped souls', in raw colours)
-BD  phantom 2  own  as BC
-BE  phantom 3  own  as BC
-BF  phantom 4  own  as BC
+BC  phantom 1  new  Ultima V has no phantom (its other ghost, 174, is the trapped souls'): a hooded shade, its hands out
+BD  phantom 2  new  the hands raised
+BE  phantom 3  new  as frame 1, its eyes lit
+BF  phantom 4  new  as frame 2
 C0  orc 1  u5 1c0  Ultima V's orc
 C1  orc 2  u5 1c1  frame 2
 C2  orc 3  u5 1c2  frame 3
@@ -243,10 +245,10 @@ C4  skeleton 1  u5 1c4  Ultima V's skeleton
 C5  skeleton 2  u5 1c5  frame 2
 C6  skeleton 3  u5 1c6  frame 3
 C7  skeleton 4  u5 1c7  frame 4
-C8  rogue 1  own  Ultima V has no rogue
-C9  rogue 2  own  as C8
-CA  rogue 3  own  as C8
-CB  rogue 4  own  as C8
+C8  rogue 1  new  Ultima V has no rogue: hooded, a dagger drawn
+C9  rogue 2  new  a step
+CA  rogue 3  new  as frame 1, the dagger turned
+CB  rogue 4  new  as frame 2
 CC  python 1  u5 1c8  Ultima V's python
 CD  python 2  u5 1c9  frame 2
 CE  python 3  u5 1ca  frame 3
@@ -259,46 +261,46 @@ D4  headless 1  u5 1d0  Ultima V's headless
 D5  headless 2  u5 1d1  frame 2
 D6  headless 3  u5 1d2  frame 3
 D7  headless 4  u5 1d3  frame 4
-D8  cyclops 1  own  Ultima V has no cyclops
-D9  cyclops 2  own  as D8
-DA  cyclops 3  own  as D8
-DB  cyclops 4  own  as D8
-DC  wisp 1  own  Ultima V has no wisp
-DD  wisp 2  own  as DC
-DE  wisp 3  own  as DC
-DF  wisp 4  own  as DC
+D8  cyclops 1  new  Ultima V has no cyclops: one eye, a club
+D9  cyclops 2  new  the club raised
+DA  cyclops 3  new  as frame 1, blinking
+DB  cyclops 4  new  as frame 2
+DC  wisp 1  new  Ultima V has no wisp: a ball of light, its trails
+DD  wisp 2  new  its light swelling
+DE  wisp 3  new  its trails turned
+DF  wisp 4  new  as frame 2
 E0  mage 1  u5 140  Ultima V's mage, as the class's
 E1  mage 2  u5 141  frame 2
 E2  mage 3  u5 142  frame 3
 E3  mage 4  u5 143  frame 4
-E4  liche 1  own  Ultima V has no liche
-E5  liche 2  own  as E4
-E6  liche 3  own  as E4
-E7  liche 4  own  as E4
-E8  lava lizard 1  own  Ultima V has no lava lizard
-E9  lava lizard 2  own  as E8
-EA  lava lizard 3  own  as E8
-EB  lava lizard 4  own  as E8
-EC  zorn 1  own  Ultima V has no zorn
-ED  zorn 2  own  as EC
-EE  zorn 3  own  as EC
-EF  zorn 4  own  as EC
+E4  liche 1  new  Ultima V has no liche: a crowned skull, robed, a staff
+E5  liche 2  new  the staff raised
+E6  liche 3  new  as frame 1, its eyes lit
+E7  liche 4  new  as frame 2
+E8  lava lizard 1  new  Ultima V has no lava lizard: red-hot scales, its tail
+E9  lava lizard 2  new  a step
+EA  lava lizard 3  new  as frame 1, its tongue out
+EB  lava lizard 4  new  as frame 2
+EC  zorn 1  new  Ultima V has no zorn: a stone blob of eyes and maws
+ED  zorn 2  new  swelling
+EE  zorn 3  new  as frame 1, its eyes shut
+EF  zorn 4  new  as frame 2
 F0  daemon 1  u5 1d8  Ultima V's daemon
 F1  daemon 2  u5 1d9  frame 2
 F2  daemon 3  u5 1da  frame 3
 F3  daemon 4  u5 1db  frame 4
-F4  hydra 1  own  Ultima V has no hydra
-F5  hydra 2  own  as F4
-F6  hydra 3  own  as F4
-F7  hydra 4  own  as F4
+F4  hydra 1  new  Ultima V has no hydra: three heads on necks
+F5  hydra 2  new  the heads up
+F6  hydra 3  new  as frame 1, a head turned
+F7  hydra 4  new  as frame 2
 F8  dragon 1  u5 1dc  Ultima V's dragon
 F9  dragon 2  u5 1dd  frame 2
 FA  dragon 3  u5 1de  frame 3
 FB  dragon 4  u5 1df  frame 4
-FC  balron 1  own  Ultima V has no balron
-FD  balron 2  own  as FC
-FE  balron 3  own  as FC
-FF  balron 4  own  as FC
+FC  balron 1  new  Ultima V has no balron: winged, horned, a whip
+FD  balron 2  new  the wings up
+FE  balron 3  new  as frame 1, its flames flaring
+FF  balron 4  new  as frame 2
 `;
 
 /** Where a tile's Remastered art comes from (the table's sources, above). */
@@ -350,3 +352,8 @@ export function parseArtMap(text: string): ArtRow[] {
 }
 
 export const ART_MAP: readonly ArtRow[] = parseArtMap(MAP);
+
+/** The map with every `new` row as `own`: the stand-ins the new art replaced (the dev pages' comparison, the fallback). */
+export function standIns(map: readonly ArtRow[] = ART_MAP): ArtRow[] {
+  return map.map((r) => (r.source.kind === 'new' ? { ...r, source: { kind: 'own' } } : r));
+}

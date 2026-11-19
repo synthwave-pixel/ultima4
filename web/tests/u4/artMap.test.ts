@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ORIGINALS, OUTDOORS, STRUCTURE } from '../../src/ui/originals.ts';
-import { ART_MAP, parseArtMap, type ArtRow } from '../../src/u4/ui/artMap.ts';
+import { ART_MAP, parseArtMap, standIns, type ArtRow } from '../../src/u4/ui/artMap.ts';
 
 /**
  * The Ultima IV-to-art map (u4/ui/artMap.ts, docs/u4-remastered-audit.md section 2): a row for each of Ultima IV's 256
@@ -34,21 +34,21 @@ describe('the Ultima IV-to-art map', () => {
     }
   });
 
-  it("gives each four-frame creature Ultima V's four frames of one figure in order, or the player's own four", () => {
+  it("gives each four-frame creature Ultima V's four frames of one figure in order, or four new", () => {
     for (let t = 0x90; t < 0x100; t += 4) {
       const kinds = [0, 1, 2, 3].map((f) => row(t + f).source.kind);
-      if (kinds.every((k) => k === 'own')) continue;
+      if (kinds.every((k) => k === 'new')) continue;
       const first = u5(t);
       expect(first & 3, `0x${t.toString(16)}`).toBe(0);
       expect([0, 1, 2, 3].map((f) => u5(t + f))).toEqual([0, 1, 2, 3].map((f) => first + f));
     }
   });
 
-  it("gives each two-frame figure two different frames of one Ultima V figure, or the player's own two", () => {
+  it("gives each two-frame figure two different frames of one Ultima V figure, or two new", () => {
     const pairs = [0x20, 0x50, 0x84].flatMap((from) => Array.from({ length: (from === 0x84 ? 12 : 16) / 2 }, (_, k) => from + k * 2));
     for (const t of pairs) {
-      if (row(t).source.kind === 'own') {
-        expect(row(t + 1).source.kind).toBe('own');
+      if (row(t).source.kind === 'new') {
+        expect(row(t + 1).source.kind).toBe('new');
         continue;
       }
       const [a, b] = [u5(t), u5(t + 1)];
@@ -61,13 +61,10 @@ describe('the Ultima IV-to-art map', () => {
     expect([0x40, 0x41, 0x42, 0x43].map((t) => row(t).source)).toEqual([4, 8, 12, 16].map((rows) => ({ kind: 'u5', tile: 0xdc, rows })));
   });
 
-  it('letters the signs A to Z on their plates, then the plain plate and its ends', () => {
+  it('letters the signs A to Z on their plates, the plain board and its ends new art (plan 8f)', () => {
     for (let k = 0; k < 26; k++)
       expect(row(0x60 + k).source).toEqual({ kind: 'plate', glyph: String.fromCharCode(65 + k), left: false, right: false });
-    expect(row(0x7a).source).toEqual({ kind: 'plate', glyph: '', left: false, right: false });
-    expect(row(0x7b).source).toEqual({ kind: 'plate', glyph: '', left: false, right: true });
-    expect(row(0x7c).source).toEqual({ kind: 'plate', glyph: '', left: true, right: false });
-    expect(row(0x7d).source).toEqual({ kind: 'plate', glyph: '', left: true, right: true });
+    for (const t of [0x7a, 0x7b, 0x7c, 0x7d]) expect(row(t).source).toEqual({ kind: 'new' });
   });
 
   it("draws the classes as their trade's Ultima V figure (decision 2(a))", () => {
@@ -101,11 +98,51 @@ describe('the Ultima IV-to-art map', () => {
       ...range(0xfc, 0xff),
     ];
     // Plan 8c's rulings: the bridge's two rails and the hull side (no Ultima V piece draws them), the phantom (Ultima V's
-    // other ghost is the trapped souls', in raw colours).
-    const ruled = [0x19, 0x1a, 0x48, ...range(0xbc, 0xbf)];
+    // other ghost is the trapped souls', in raw colours). Plan 8f's: Lord British's castle (Ultima V's is three by two,
+    // its lower row the towers cut), the board (the signs' blank squares, the tables, the throne: 8d review's ruling).
+    const ruled = [0x19, 0x1a, 0x48, ...range(0xbc, 0xbf), 0x0d, 0x0e, 0x0f, ...range(0x7a, 0x7d)];
     for (const r of ART_MAP)
       if (r.source.kind === 'own' || r.source.kind === 'new')
         expect([...noArt, ...ruled], `0x${r.u4.toString(16)} ${r.name}`).toContain(r.u4);
+  });
+
+  it('has new art wherever it had a stand-in, and for the castle and the boards (the owner, 2026-11-19)', () => {
+    const range = (a: number, b: number): number[] => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+    const stood = [
+      0x18,
+      0x19,
+      0x1a,
+      ...range(0x31, 0x34),
+      0x36,
+      0x3d,
+      0x48,
+      0x4a,
+      0x5c,
+      0x5d,
+      0x84,
+      0x85,
+      0x8e,
+      0x8f,
+      ...range(0xbc, 0xbf),
+      ...range(0xc8, 0xcb),
+      ...range(0xd8, 0xdf),
+      ...range(0xe4, 0xef),
+      ...range(0xf4, 0xf7),
+      ...range(0xfc, 0xff),
+    ];
+    expect(stood).toHaveLength(53);
+    const fresh = ART_MAP.filter((r) => r.source.kind === 'new').map((r) => r.u4);
+    expect(fresh).toEqual([0x0d, 0x0e, 0x0f, ...stood, ...range(0x7a, 0x7d)].sort((a, b) => a - b));
+    expect(ART_MAP.filter((r) => r.source.kind === 'own')).toEqual([]);
+  });
+
+  it("gives back the stand-ins the new art replaced: each `new` row the player's own, the rest as they are", () => {
+    const old = standIns();
+    expect(old).toHaveLength(256);
+    old.forEach((r, i) => {
+      if (ART_MAP[i].source.kind === 'new') expect(r).toEqual({ ...ART_MAP[i], source: { kind: 'own' } });
+      else expect(r).toBe(ART_MAP[i]);
+    });
   });
 
   it("points a `u5` row only at a tile Remastered draws from the original (originals.ts's sets), never one it leaves blank", () => {

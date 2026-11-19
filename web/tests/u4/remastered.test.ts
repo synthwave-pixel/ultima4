@@ -92,7 +92,9 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
 
   it("draws an Ultima V row as Ultima V's tile, and Ultima IV's own in cells past the Standard sheet's", () => {
     for (const row of ART_MAP) if (row.source.kind === 'u5' || row.source.kind === 'sheet') expect(r.tileOf[row.u4]).toBe(row.source.tile);
-    const own = ART_MAP.filter((row) => row.source.kind === 'own' || row.source.kind === 'plate').map((row) => row.u4);
+    const own = ART_MAP.filter((row) => row.source.kind === 'own' || row.source.kind === 'new' || row.source.kind === 'plate').map(
+      (row) => row.u4,
+    );
     const cells = own.map((t) => r.tileOf[t]);
     expect(new Set(cells).size).toBe(cells.length);
     expect(Math.min(...cells)).toBe(640 + (own[0] & 3)); // past the sheet's 20 rows of 32
@@ -143,14 +145,6 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
       }
     expect(ink).toBeGreaterThan(100);
     for (const x of [0, 31, 63]) expect([a[x], a[3 * CELL + x], a[60 * CELL + x]]).toEqual(Array(3).fill(rgba(TONED[13])));
-    const left = r.art.figure(r.tileOf[plates.find((p) => p.left && !p.right)!.u4]);
-    const right = r.art.figure(r.tileOf[plates.find((p) => p.right && !p.left)!.u4]);
-    expect([left[30 * CELL], left[30 * CELL + 63], right[30 * CELL], right[30 * CELL + 63]]).toEqual([
-      rgba(TONED[13]),
-      rgba(0x16141a),
-      rgba(0x16141a),
-      rgba(TONED[13]),
-    ]);
   });
 
   it('draws the plates plain where there is no lettering', () => {

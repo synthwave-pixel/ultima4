@@ -576,3 +576,11 @@ each row naming the Ultima IV tile, its source (Ultima V tile and frames, the pl
 new art) and a note on why; the bake is a re-runnable tool with its inputs, steps and outputs written down beside it
 (how to change a row, re-bake, and check the result on the dev page); new art is drawn by code in `web/tools/art/`,
 never hand-painted pixels with no source. A change of mind about any tile is one edit and one re-bake.
+
+**The owner's later answer to decision 1 (2026-11-19, verbatim):** "Let's generate new art for anything missing. Be
+sure to include that on a preview test page so I can compare later - highlight that new/missing art. Just go ahead and
+include those pieces in a preview test page." This supersedes 1(a) for the final look: every tile and corridor piece
+Ultima V has no art for gets new art drawn by code (plan 8f, `docs/superpowers/plans/2026-11-19-u4-new-art.md`) - the
+53 stand-ins, Lord British's castle (0x0D-0x0F, Ultima V's cut lower row), the board the signs, tables and throne are
+made of (0x7A-0x7D), and the corridor's orb, altar and seven creatures. The stand-in (the player's own tile, lifted and
+toned) stays as the fallback where the new sheet cannot be had and on the preview page (`u4newart.html`) for comparison.
