@@ -624,17 +624,22 @@ const ALTAR = grid([
 
 // --- The ship's hull, the bridge's rails, the board, the castle (shapes) -------------------------------
 
-/** The hull's planks: brown, laid slantwise (a seam dark, its edge lit), the nails grey - every pixel coloured. */
+/** The hull's planks: brown, laid slantwise between dark seams, a nail grey here and there - every pixel coloured. */
 function hullAt(x: number, y: number): number {
-  if ((x + y) % 6 === 0) return 8;
-  if ((x + y) % 6 === 1) return 14;
-  return x % 4 === 1 && y % 4 === 1 ? 7 : 6;
+  if ((x + y) % 5 === 0) return 8;
+  return (x * 3 + y) % 11 === 4 && (x + y) % 5 === 2 ? 7 : 6;
 }
 
-/** The sea drawn in beside the hull: blue, its light blue crests in dashes as Ultima V's water has them. */
+/**
+ * The sea drawn in beside the hull: blue and black in a checker - as dark as Remastered's deep water, once toned - its
+ * light blue crests in dashes as Ultima V's water has them; blue, never black, at the tile's edge (black there would be
+ * lifted off, the deck showing through).
+ */
 function seaAt(x: number, y: number): number {
   const run = (x + y * 5 + (y & 1) * 7) % 12;
-  return run < 3 && y % 2 === 0 ? 9 : 1;
+  if (run < 3 && y % 2 === 0) return 9;
+  const edge = x === 0 || y === 0 || x === 15 || y === 15;
+  return (x + y) & 1 || edge ? 1 : 0;
 }
 
 /**

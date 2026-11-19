@@ -4,7 +4,8 @@
  * Development only (u4tiles.html): the Ultima IV-to-art map (u4/ui/artMap.ts) to be judged by eye. Each of Ultima
  * IV's 256 tiles in PC EGA - the player's own pixels, on black, as 1985 drew them - beside its Remastered square on
  * its ground, as u4/ui/remastered.ts makes the art from the bake and the player's own tiles, with Ultima V's tile as
- * baked where the row names one, and the row's source and note; the stand-ins and the rows still to check marked.
+ * baked where the row names one, and the row's source and note; the new art and stand-ins and the rows still to check
+ * marked. Plan 8f's new art beside what it replaces is on its own page, linked first in the header (u4newart.html).
  * Below, the corridor's pieces as baked (u4/ui/corridorArt.ts) in EGA and restyled as Remastered draws them
  * (standardPictures.ts restyle), in the chosen dungeon's wall set and light, and the pieces Ultima V has not.
  *
@@ -116,13 +117,13 @@ function sourceText(row: ArtRow): string {
   if (s.kind === 'u5') return `Ultima V ${hex(s.tile, 3)} (${TILE_NAMES[s.tile]})${s.rows ? `, ${s.rows} rows risen` : ''}`;
   if (s.kind === 'sheet') return `the port's sheet, Ultima V ${hex(s.tile)} (${TILE_NAMES[s.tile]})`;
   if (s.kind === 'own') return "the player's own (stand-in)";
-  if (s.kind === 'new') return 'new art (its stand-in until drawn)';
+  if (s.kind === 'new') return 'NEW: new art drawn by code (tools/art/u4newTiles.ts; compare on u4newart.html)';
   return `plate ${s.glyph || '-'}${s.left ? ', left end' : ''}${s.right ? ', right end' : ''}`;
 }
 
 const SHOW: [string, string, (r: ArtRow) => boolean][] = [
   ['all', 'every tile', () => true],
-  ['own', 'stand-ins', (r) => r.source.kind === 'own' || r.source.kind === 'new'],
+  ['own', 'new art and stand-ins', (r) => r.source.kind === 'own' || r.source.kind === 'new'],
   ['check', 'rows to check', (r) => r.check],
   ['u5', "Ultima V's tiles", (r) => r.source.kind === 'u5'],
   ['sheet', "the port's sheet", (r) => r.source.kind === 'sheet'],
@@ -220,9 +221,10 @@ async function start(): Promise<void> {
     DUNGEONS.map(([name], i) => [String(i), name]),
     params.get('dungeon'),
   );
-  const own = ART_MAP.filter((row) => row.source.kind === 'own').length;
+  const own = ART_MAP.filter((row) => row.source.kind === 'own' || row.source.kind === 'new').length;
   $('legend').textContent =
-    `${own} stand-ins (blue) - the player's own tile, lifted and toned; ${ART_MAP.filter((row) => row.check).length} rows to ` +
+    `${own} new art or stand-ins (blue) - new art drawn by code (u4newart.html sets each beside 1985's and its stand-in), ` +
+    `else the player's own tile, lifted and toned; ${ART_MAP.filter((row) => row.check).length} rows to ` +
     `check (gold). Each card: Ultima IV's tile in PC EGA, its Remastered square on the ground, Ultima V's tile as baked.`;
 
   const main = $('main');

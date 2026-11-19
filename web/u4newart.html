@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Ultima IV: the new art</title>
+    <link rel="icon" href="pwa-192.png" type="image/png" />
+    <!--
+      Development only (the dev server's /gamedata-u4/): the new art of plan 8f - every tile and corridor piece Ultima V
+      has no art for, drawn by code (tools/art/u4newTiles.ts, u4newCorridor.ts; written by tools/art/u4art.ts) - each
+      beside Ultima IV's own tile in PC EGA and the stand-in it replaces, so the owner can compare. The choices are kept
+      in the URL. The whole map is on u4tiles.html.
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: #111;
+        color: #ddd;
+        font:
+          13px/1.35 -apple-system,
+          'Segoe UI',
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        align-items: center;
+        padding: 10px 16px;
+        background: #1c1c1c;
+        border-bottom: 1px solid #333;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 8px 0 0;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 22px 16px 8px;
+      }
+      header label {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      select,
+      input {
+        font: inherit;
+      }
+      a {
+        color: #8cf;
+      }
+      .count {
+        color: #7fdc7f;
+        font-weight: 600;
+      }
+      .legend {
+        margin: 0;
+        color: #999;
+        font-size: 12px;
+        flex-basis: 100%;
+      }
+      .grid {
+        display: grid;
+        gap: 10px;
+        padding: 0 16px 16px;
+      }
+      .card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px;
+        background: #1a1a1a;
+        border: 2px solid #2a2a2a;
+        border-radius: 4px;
+      }
+      .card.new {
+        border-color: #3fbf5f;
+        box-shadow: 0 0 0 1px #3fbf5f55;
+      }
+      .badge {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        padding: 1px 7px;
+        border-radius: 3px;
+        background: #3fbf5f;
+        color: #04140a;
+        font-weight: 700;
+        font-size: 11px;
+        letter-spacing: 0.05em;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: flex-end;
+        flex-wrap: wrap;
+      }
+      figure {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        align-items: center;
+      }
+      figcaption {
+        font-size: 11px;
+        color: #999;
+      }
+      figure.fresh figcaption {
+        color: #7fdc7f;
+        font-weight: 600;
+      }
+      canvas {
+        image-rendering: pixelated;
+        background: #000;
+      }
+      .card b {
+        color: #fff;
+      }
+      .source {
+        color: #9cc;
+      }
+      .note {
+        color: #aaa;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Ultima IV: the new art</h1>
+      <span class="count" id="count"></span>
+      <label><input type="checkbox" id="only" /> New art only</label>
+      <label
+        >Ground
+        <select id="ground"></select
+      ></label>
+      <label
+        >Size
+        <select id="size"></select
+      ></label>
+      <label><input type="checkbox" id="animate" /> Frames in turn</label>
+      <a href="u4tiles.html">The whole art map</a>
+      <p class="legend" id="legend"></p>
+    </header>
+    <main id="main"></main>
+    <script type="module" src="/src/dev/u4newart.ts"></script>
+  </body>
+</html>
