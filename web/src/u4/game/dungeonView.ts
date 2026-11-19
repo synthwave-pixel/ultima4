@@ -11,14 +11,16 @@
  * the bottom edge's error (both together: the PC's driver's own way, kept as the look), each column black where its
  * second colour is set, else OR'd with the first - which here never meets another colour but black.
  *
- * Plan 7c draws the Remastered corridor and plan 10 the other machines (lineLook).
+ * In Remastered the view is Ultima V's corridor instead (corridorView.ts, plan 8e); plan 10 draws the other machines'
+ * lines (lineLook).
  */
 
 import { remastered } from './enhanced.ts';
 import { artTile } from './viewArt.ts';
 import { UNSEEN } from './view.ts';
 import { Colour } from '../../ui/colours.ts';
-import { cell, NORTH, SOUTH, seen, stepFrom } from './dungeon.ts';
+import { atDepth, cell, NORTH, SOUTH, seen } from './dungeon.ts';
+import { corridorOf, drawCorridor } from './corridorView.ts';
 import type { U4Game } from './game.ts';
 
 /** U4_3D.C's tables, by depth 0-3 (the walls' also 4 and 5). */
@@ -106,8 +108,9 @@ export interface LineLook {
 export const PC_EGA: LineLook = { geometry: PC_LINES, inks: [Colour.black, Colour.green, Colour.blue, Colour.lightGray] };
 
 /**
- * The look's line view: PC EGA's for every tile set now (plan 8e: Remastered's corridor; plan 10: the other machines) -
- * in Remastered its things in Remastered's art meanwhile (Painter.thing).
+ * The look's line view: PC EGA's for every tile set that draws one (plan 10: the other machines') - Remastered draws
+ * Ultima V's corridor (corridorView.ts), and its line view only where the corridor's sheet was not to be had, its
+ * things then in Remastered's art (Painter.thing).
  */
 export function lineLook(_g: U4Game): LineLook {
   return PC_EGA;
@@ -256,8 +259,9 @@ class Painter {
   }
 
   /**
-   * C_AC23: `tile` drawn at depth `e`'s box, scaled as Gra_01 widens and narrows it. In Remastered (till its corridor,
-   * plan 8e) the tile in Remastered's art, over black: the art at Ultima IV's numbers would draw Ultima V's tiles.
+   * C_AC23: `tile` drawn at depth `e`'s box, scaled as Gra_01 widens and narrows it. In Remastered without its corridor
+   * (its sheet not to be had) the tile in Remastered's art, over black: the art at Ultima IV's numbers would draw Ultima
+   * V's tiles.
    */
   thing(e: number, tile: number): void {
     const fx = this.g.p.fx;
@@ -343,13 +347,6 @@ class Painter {
   }
 }
 
-/** C_AF36: the cell at depth `e` ahead of the party, `side` cells to the right (-1 left). */
-function atDepth(g: U4Game, e: number, side: number): [number, number] {
-  const s = g.s;
-  const [x, y] = stepFrom(s.x, s.y, s.facing, e);
-  return stepFrom(x, y, (s.facing + 1) & 3, side);
-}
-
 /**
  * The cells the view shows (C_B4DF's walk, as Painter.walls draws it): each depth's cell as far as the walk goes, the
  * two beside it where it draws them (a passage's sides, an opening's), and the wall beyond at depth 4 where it is drawn.
@@ -396,16 +393,20 @@ export function sightedCreature(g: U4Game): { x: number; y: number; tile: number
 
 /**
  * C_B61C, C_B4DF, C_ADEF: the view below drawn - cleared (Gra_10), and with light the walls and then the first thing or
- * creature ahead; `frame` a creature's (0-3), `roll` the glint's dice. The cells it shows are kept for the map (shownCells).
+ * creature ahead; `frame` a creature's (0-3), `roll` the glint's dice. In Remastered Ultima V's corridor instead
+ * (corridorView.ts). The cells it shows are kept for the map (shownCells).
  */
 export function drawDungeon(g: U4Game, frame: number, roll: (mask: number) => number): void {
   const d = g.draw;
   d.pen = 0;
   d.fill(...VIEW);
-  if (g.s.flying === 0) return;
-  const p = new Painter(g, lineLook(g), roll);
-  p.walls();
-  p.things(frame);
+  const corridor = corridorOf(g);
+  if (corridor) drawCorridor(g, corridor, frame, roll);
+  else if (g.s.flying !== 0) {
+    const p = new Painter(g, lineLook(g), roll);
+    p.walls();
+    p.things(frame);
+  }
   // What it shows, kept for the dungeon map (decision 7).
   seen(
     g,

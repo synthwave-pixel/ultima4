@@ -1,0 +1,273 @@
+/**
+ * corridorView.ts
+ *
+ * The view below ground in Remastered (docs/u4-remastered-audit.md section 5): Ultima V's first-person corridor in
+ * the port's stone, in place of 1985's lines - its pictures (the bake's DNG1-3, ITEMS and MON0-7, rebuilt by
+ * corridorArt.ts) drawn through Effects.image as Ultima V's drawDungeon draws its own (game/dungeon.ts: wallAhead,
+ * sideWall, contents, drawMonster, field, fountain), so the screen restyles them as it does Ultima V's (Screen.styled,
+ * restyle, wallOf) - in Ultima IV's cells. Each dungeon in its Ultima V namesake's walls and light, the Abyss in Doom's.
+ *
+ * Ultima V's composition at four depths, no far wall; Ultima IV's rule that a field ends the view, the rest of
+ * Ultima IV's stops too (a door ahead, a room, a secret door, a wall: dungeonView.ts shownCells); every cell's contents
+ * drawn, far to near; Ultima V's dark, the view drawn as if lit and all but what gives its own light put out. What
+ * Ultima V's corridor has no picture for - the orb, the altar, seven of Ultima IV's creatures - Remastered's own tiles
+ * scaled into 1985's C_AC23 boxes (corridorArt.ts lackingPieces).
+ */
+
+import { Colour } from '../../ui/colours.ts';
+import { pieceAt, type PieceFile } from '../../ui/skins.ts';
+import { lackingIndex, THING_BOXES, type CorridorArt } from '../ui/corridorArt.ts';
+import { atDepth, cell } from './dungeon.ts';
+import { remastered } from './enhanced.ts';
+import type { U4Game } from './game.ts';
+
+/** The corridor's art where the view is Ultima V's corridor: Remastered's, its corridor made. Null: the line view. */
+export function corridorOf(g: U4Game): CorridorArt | null {
+  return remastered(g)?.corridor ?? null;
+}
+
+/** Ultima IV's dungeon as its Ultima V namesake (1 Deceit ... 7 Hythloth; 8 the Abyss, where Ultima V has Doom). */
+export function dungeonNumber(g: U4Game): number {
+  return g.s.location - 0x10;
+}
+
+/** Ultima V's wall set by dungeon (dungeon.ts dungeonLoop's dungeonLook): Deceit, Wrong, Covetous DNG3; Shame, Hythloth DNG2; the rest DNG1. */
+export function wallSet(n: number): 'DNG1' | 'DNG2' | 'DNG3' {
+  return n === 1 || n === 4 || n === 5 ? 'DNG3' : n === 6 || n === 7 ? 'DNG2' : 'DNG1';
+}
+
+/** Ultima IV's creature marks (1-15) Ultima V has a corridor creature for (ultima5DungeonMap.ts DUNGEON_CREATURES): its MON file. */
+const MON_OF_MARK: Readonly<Record<number, number>> = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 7: 5, 11: 6, 9: 7 };
+/** A creature's first tile by its mark (dungeon.ts creatureOf). */
+const creatureTile = (mark: number): number => 0x90 + (mark - 1) * 4;
+/** The orb (1985's magic flash) and the altar, as C_AC23 draws them. */
+const ORB = 0x4e;
+const ALTAR = 0x4a;
+/**
+ * Ultima IV's cell kinds that are walls as Ultima V's of the same part (the face ahead's table, DATA.OVL 0x2E8A, by
+ * Ultima V's kind A-F): a door as its door (0xE), a room as its room's door (0xF), a secret door as its hidden door
+ * (0xD), a wall as its wall (0xB).
+ */
+const AS_ULTIMA_V: Readonly<Record<number, number>> = { 0xc: 0xe, 0xd: 0xf, 0xe: 0xd, 0xf: 0xb };
+/** What stands in a cell by Ultima V's kind (the ceiling's and floor's tables, 0x2F16, 0x2F1E): Ultima IV's ladders, chest, hole below and fountain. */
+const STANDS_AS: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3, 4: 4, 6: 6, 9: 5 };
+/** A field's colour by its kind (poison, energy, fire, sleep), as Ultima V's field draws its own: green, blue, red, magenta. */
+const CRACKLE = [Colour.green, Colour.blue, Colour.red, Colour.magenta];
+/** The part of the view Ultima V's corridor is drawn in (DUNGEON_1a90's box), which the dark puts out. */
+const BOX = [0x10, 0xe, 0xaf, 0xb2] as const;
+/** D_52c4's doorway: the dots of a view seen from a door underfoot are clipped to it. */
+const DOORWAY = { x1: 0x28, y1: 0x2a, x2: 0x98, y2: 0xb7 };
+
+/** D_2f26: the fountain's sparkle frame (0-2), on at each view; -1 before the first. */
+let sparkle = -1;
+/** The view's own dice (a field's crackle): not the game's - the corridor drawn more often must not change its rolls. */
+let seed = 0x1985;
+const dice = (lo: number, hi: number): number => {
+  seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+  return lo + ((seed >>> 16) % (hi - lo + 1));
+};
+
+/** What one view is drawn with. */
+class Corridor {
+  /** Lines and dots clipped to the doorway (a door underfoot). */
+  private clip = false;
+  private readonly set: PieceFile;
+
+  constructor(
+    private readonly g: U4Game,
+    private readonly art: CorridorArt,
+    private readonly frame: number,
+    private readonly roll: (mask: number) => number,
+  ) {
+    this.set = wallSet(dungeonNumber(g));
+  }
+
+  private get t() {
+    return this.art.tables;
+  }
+
+  /** DUNGEON_134a: wall piece `n` (DNGn), or item `n` (ITEMS, by depth), `mirror` the right half. */
+  piece(n: number, ceiling: number, mirror: number): void {
+    const fx = this.g.p.fx;
+    if (n < 0x1f) {
+      let x = this.t.words(0x2e62, 8)[mirror * 4 + (n & 3)];
+      if (mirror !== 0 && ((n & 0xf8) === 8 || (n & 0xfc) === 0x18)) x = 0x60;
+      fx.image(this.art.files[this.set], n, x, 0xe, mirror ? 2 : 0, 'dungeon', `${this.set}.16`);
+      return;
+    }
+    const i = ((n + 1) >> 1) - 0x10;
+    const depth = ((n + 1) & 6) >> 1;
+    const x = mirror !== 0 ? 0x60 : this.t.words(0x2e72, 4)[depth];
+    const ys = this.t.words(0x2e7a, 8);
+    const y = i < 8 ? (ceiling ? ys[4 + depth] : 0x60) : ys[ceiling * 4 + depth];
+    fx.image(this.art.files.ITEMS, i, x, y, ceiling | (mirror ? 2 : 0), 'thing', 'ITEMS.16');
+  }
+
+  /** A piece's two halves, the right mirrored. */
+  both(n: number, ceiling: number): void {
+    this.piece(n, ceiling, 0);
+    this.piece(n, ceiling, 1);
+  }
+
+  /** The cell at depth `depth`, `side` to the right (-1 left), as it stands. */
+  at(depth: number, side: number): number {
+    return cell(this.g, this.g.s.z, ...atDepth(this.g, depth, side));
+  }
+
+  /**
+   * DUNGEON_150a: the wall ahead at `depth`; true if the view goes on past it. An open cell goes on; a field's crackle
+   * ends it (Ultima IV's rule); a door ahead, a room, a secret door or a wall ends it - underfoot the doorway the party
+   * stands in, a door's view going on through it (Ultima V's 0xE0).
+   */
+  wallAhead(depth: number): boolean {
+    const c = this.at(depth, 0);
+    const kind = c >> 4;
+    if (kind < 0xa || kind === 0xb) return true;
+    if (kind === 0xa) {
+      this.g.p.fx.emit?.(true); // a field's crackle is a light of its own
+      this.field(depth, c & 3);
+      this.g.p.fx.emit?.(false);
+      return false;
+    }
+    if (depth === 0) {
+      this.both(0xc, 0);
+      if (kind !== 0xc) return false;
+      this.clip = true;
+      return true;
+    }
+    this.both(this.t.bytes(0x2e8a, 6)[AS_ULTIMA_V[kind] - 0xa] + depth, 0);
+    return false;
+  }
+
+  /** DUNGEON_1682: the side at `depth`, `side` 0 left, 1 right: a passage's far face, a door, or the wall. */
+  sideWall(side: number, depth: number): void {
+    const kind = this.at(depth, side ? 1 : -1) >> 4;
+    this.piece(kind <= 0xb ? depth + 0x10 : kind <= 0xd ? depth + 4 : depth, 0, side);
+  }
+
+  /**
+   * DUNGEON_1952: what is in the cell at `depth` - a ladder, the chest, a hole above or below, the fountain and its
+   * sparkle, a trap's glint (1985's: one draw in 64, the hole above for falling rocks, below for a pit), the orb, the
+   * altar - and a creature there.
+   */
+  contents(depth: number): void {
+    const c = this.at(depth, 0);
+    const kind = c >> 4;
+    const as = STANDS_AS[kind];
+    if (as !== undefined) {
+      const ceiling = this.t.bytes(0x2f16, 8)[as];
+      const floor = this.t.bytes(0x2f1e, 8)[as];
+      if (ceiling !== 0) this.both(ceiling + depth * 2, 1);
+      if (floor !== 0) this.both(floor + depth * 2, 0);
+      if (kind === 9) this.fountain(depth);
+    }
+    const hole = this.t.bytes(0x2f1e, 8)[6] + depth * 2;
+    if (kind === 5) this.both(hole, 1);
+    if (kind === 8 && c & 0x0f && this.roll(0x3f) === 0) this.both(hole, (c & 0x0f) < 8 ? 1 : 0);
+    if (kind === 7) this.lacking(ORB, depth);
+    if (kind === 0xb) this.lacking(ALTAR, depth);
+    const mark = c & 0x0f;
+    if (depth > 0 && mark && kind !== 8 && kind !== 9 && kind !== 0xa && kind < 0xd) this.creature(mark, depth);
+    if (depth === 0 && ++sparkle > 2) sparkle = 0;
+  }
+
+  /**
+   * DUNGEON_111e: the creature of `mark` at `depth`: Ultima V's own by its halves - the left `frame >> 1`'s, the right
+   * `frame & 1`'s, mirrored (Ultima IV's frame for DATA.OVL 0x1744's bits, which the bake has not) - or Remastered's
+   * tile of its frame from the lacking pieces.
+   */
+  creature(mark: number, depth: number): void {
+    const mon = MON_OF_MARK[mark];
+    if (mon === undefined) return this.lacking(creatureTile(mark) + (this.frame & 3), depth);
+    const fx = this.g.p.fx;
+    const res = this.art.files[`MON${mon}` as PieceFile];
+    const y = this.t.words(0x2e32, 8)[depth];
+    const [left, right] = [(this.frame >> 1) & 1, this.frame & 1];
+    fx.image(res, left * 3 + depth - 1, this.t.words(0x2e2a, 4)[depth], y, 0, 'creature', `MON${mon}.16`);
+    fx.image(res, right * 3 + depth - 1, 0x60, y, 2, 'creature', `MON${mon}.16`);
+  }
+
+  /**
+   * Ultima IV's `tile` at `depth` from the lacking pieces: in C_AC23's box, across the view's middle, its foot where
+   * Ultima V's chest stands at that depth (0x2E7A's floor and ITEMS 12-15's height).
+   */
+  lacking(tile: number, depth: number): void {
+    const i = lackingIndex(tile, depth);
+    if (i < 0) return;
+    const { w, h } = THING_BOXES[depth];
+    const foot = this.t.words(0x2e7a, 4)[depth] + pieceAt('ITEMS', 12 + depth)!.h;
+    this.g.p.fx.image(this.art.lacking, i, 0x60 - w / 2, foot - h, 0, 'creature', 'U4LACKING');
+  }
+
+  /** DUNGEON_127e: a field's crackle at `depth` in its kind's colour (by the view's own dice). */
+  field(depth: number, kind: number): void {
+    const d = this.g.draw;
+    d.pen = CRACKLE[kind] + 8;
+    const count = this.t.words(0x2e52, 4)[depth];
+    const lo = this.t.words(0x2e42, 4)[depth];
+    const hi = this.t.words(0x2e4a, 4)[depth];
+    const len = this.t.words(0x2e5a, 4)[depth];
+    for (let i = 0; i < count; i++) {
+      const x = dice(lo, hi - len);
+      const y = dice(lo, hi);
+      d.line(x, y, len + x, y);
+    }
+  }
+
+  /** A dot, clipped to the doorway where the party stands in one. */
+  private dot(x: number, y: number): void {
+    const c = DOORWAY;
+    if (this.clip && (x < c.x1 || x > c.x2 || y < c.y1 || y > c.y2)) return;
+    this.g.draw.plot(x, y);
+  }
+
+  /** DUNGEON_1786: the fountain's sparkles at `depth`, in its frame. */
+  fountain(depth: number): void {
+    const f = sparkle;
+    const pairs = (addr: number, n: number): [number, number][] => {
+      const b = this.t.bytes(addr, n * 2);
+      return Array.from({ length: n }, (_, i) => [b[i * 2], b[i * 2 + 1]]);
+    };
+    const d = this.g.draw;
+    d.pen = Colour.blue;
+    const mirrored = (pts: [number, number][], ox: number, oy: number, across: number): void => {
+      for (const [x, y] of pts) {
+        this.dot(x + ox, y + oy);
+        this.dot(across - x, y + oy);
+      }
+    };
+    if (depth === 0) {
+      d.pen = Colour.blue + 8;
+      mirrored(pairs(0x2ea4 + f * 16, 8), 0, 0, 0xbe);
+      mirrored(pairs(0x2f10 + f * 2, 1), 0, 0, 0xbe);
+    } else if (depth === 1) mirrored(pairs(0x2ed4 + f * 10, 5), 0x48, 0x60, 0x76);
+    else if (depth === 2) mirrored(pairs(0x2ef2 + f * 8, 4), 0x50, 0x60, 0x6e);
+    else mirrored(pairs(0x2f0a + f * 2, 1), 0x58, 0x60, 0x66);
+  }
+}
+
+/**
+ * Ultima V's drawDungeon (DUNGEON_1a90) in Ultima IV's cells: the dungeon's light told the screen (Effects.dungeonTint),
+ * the walls out to three cells ahead - the face ahead, then each side - then what is in them, far to near. With no
+ * light, drawn as if lit and all but what gives a light of its own (a field's crackle) put out (Effects.darkenUnlit).
+ * `frame` the creatures' (0-3), `roll` the glint's dice.
+ */
+export function drawCorridor(g: U4Game, art: CorridorArt, frame: number, roll: (mask: number) => number): void {
+  const fx = g.p.fx;
+  fx.dungeonTint?.(dungeonNumber(g));
+  const dark = g.s.flying === 0;
+  if (dark && !fx.darkenUnlit) return;
+  if (sparkle < 0) sparkle = art.tables.bytes(0x2f26, 1)[0];
+  const v = new Corridor(g, art, frame, roll);
+  const doorway = cell(g, g.s.z, g.s.x, g.s.y) >> 4 === 0xc;
+  let depth = 0;
+  for (; depth < 4; depth++) {
+    if (!v.wallAhead(depth)) break;
+    // Standing in a doorway, its own sides are not seen (Ultima V's 0xE0).
+    if (depth === 0 && doorway) continue;
+    v.sideWall(0, depth);
+    v.sideWall(1, depth);
+  }
+  for (--depth; depth >= 0; depth--) v.contents(depth);
+  if (dark) fx.darkenUnlit?.(...BOX);
+}

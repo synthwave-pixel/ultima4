@@ -78,6 +78,13 @@ export function stepFrom(x: number, y: number, facing: number, n = 1): [number, 
   return [(x + DX[facing & 3] * n) & 7, (y + DY[facing & 3] * n) & 7];
 }
 
+/** C_AF36: the cell at depth `e` ahead of the party, `side` cells to the right (-1 left) - what both views walk. */
+export function atDepth(g: U4Game, e: number, side: number): [number, number] {
+  const s = g.s;
+  const [x, y] = stepFrom(s.x, s.y, s.facing, e);
+  return stepFrom(x, y, (s.facing + 1) & 3, side);
+}
+
 /** The cell at (x, y) of level z as it now stands. */
 export function cell(g: U4Game, z: number, x: number, y: number): number {
   return g.dungeon!.levels[z][(y & 7) * 8 + (x & 7)];

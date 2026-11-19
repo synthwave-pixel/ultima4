@@ -158,8 +158,7 @@ export function lackingPieces(r: U4Remastered): Uint8Array {
     masks.push(mask.includes(1) ? mask : null);
   };
   for (const t of LACKING_THINGS) for (let d = 0; d < 4; d++) add(t, d);
-  for (const t of LACKING_CREATURES)
-    for (let f = 0; f < 4; f++) for (let d = 1; d <= CREATURE_DEPTHS; d++) add(t + f, d);
+  for (const t of LACKING_CREATURES) for (let f = 0; f < 4; f++) for (let d = 1; d <= CREATURE_DEPTHS; d++) add(t + f, d);
   return asResource(pics, masks);
 }
 
