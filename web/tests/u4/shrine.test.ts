@@ -1,0 +1,211 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { readShrineMap } from '../../src/u4/data/combatMaps.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { helpFor } from '../../src/u4/game/lordBritish.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
+import { talkTo } from '../../src/u4/game/talk.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { FakePlatform } from '../helpers.ts';
+import { steps } from './helpers.ts';
+import { data, memoryStore, party } from './magicHelpers.ts';
+import { atShop, fakeView, said } from './shopHelpers.ts';
+
+beforeAll(() => useLexicon(u4Lexicon(data)));
+beforeEach(memoryStore);
+afterEach(() => useStore());
+
+const HONESTY = 0x19;
+const SPIRITUALITY = 6;
+const SHRINE = readShrineMap(data.files.get('SHRINE.CON'));
+const t = data.exe.shrine;
+
+/** A party of one in Britannia on the Shrine of Honesty's square, every rune held, all eight virtues at 50. */
+function atShrine(): { g: U4Game; p: FakePlatform; shown: (Uint8Array | null)[]; view: ShrineView; log: () => string } {
+  const { g, p } = party(1);
+  const s = g.s;
+  [s.x, s.y] = data.exe.places[HONESTY - 1];
+  s.runes = 0xff;
+  s.karma.fill(50);
+  s.moves = 250;
+  s.lastMeditation = 0;
+  for (const m of ['ahm', 'mu', 'summ']) g.words.add(m);
+  const shown: (Uint8Array | null)[] = [];
+  const view: ShrineView = {
+    say: (text) => void g.print(`${text}\n`),
+    panel: () => {},
+    show: (tiles) => void shown.push(tiles),
+    draw: () => {},
+  };
+  return { g, p, shown, view, log: () => said(p) };
+}
+
+/** A line of the player's, as the log shows it (its breaks one space). */
+const as = (line: string): string => line.replace(/\s+/g, ' ').trim();
+
+describe('the shrines (C_E72C)', () => {
+  it('keeps out a party without the rune', async () => {
+    const { g, shown, view, log } = atShrine();
+    g.s.runes = 0xfe; // all but Honesty's (bit 0: TST_MSK's 1 << 0)
+    await shrine(g, view, HONESTY);
+    expect(log()).toContain(as(t.lines.noRune));
+    expect(shown).toEqual([]);
+  });
+
+  it('meditates by controller alone: the virtue, the cycles, a mantra each cycle, the vision of that many cycles', async () => {
+    for (const cycles of [1, 2, 3]) {
+      const { g, p, shown, view, log } = atShrine();
+      steps(g, p, ['Honesty', String(cycles), ...Array<string>(cycles).fill('Ahm'), Pad.A, Pad.A]);
+      await shrine(g, view, HONESTY);
+      expect(log()).toContain(as(t.lines.enter));
+      expect(log()).toContain(as(t.lines.begin));
+      expect(log()).toContain(as(t.lines.pure));
+      // The vision of that many cycles (the PC's: the Apple II always showed the first, a bug).
+      expect(log()).toContain(as(t.visions[0][cycles - 1]));
+      for (const other of [0, 1, 2].filter((c) => c !== cycles - 1)) expect(log()).not.toContain(as(t.visions[0][other]));
+      expect(g.s.karma[SPIRITUALITY]).toBe(50 + 3 * cycles);
+      expect(g.s.lastMeditation).toBe(2);
+      expect(shown[0]).toEqual(SHRINE);
+      expect(shown.at(-1)).toBeNull();
+      expect(p.log.match(/\.{16}/g)).toHaveLength(cycles);
+    }
+  });
+
+  it('is unable to focus on another virtue or 0 cycles, nothing spent', async () => {
+    for (const script of [
+      ['Compassion', '1'],
+      ['Honesty', '0'],
+    ]) {
+      const { g, p, view, log } = atShrine();
+      steps(g, p, script);
+      await shrine(g, view, HONESTY);
+      expect(log()).toContain(as(t.lines.unable));
+      expect([g.s.karma[SPIRITUALITY], g.s.lastMeditation]).toEqual([50, 0]);
+    }
+    // B at the virtue or the cycles: out, nothing said.
+    for (const script of [[K.Escape], ['Honesty', K.Escape]]) {
+      const { g, p, shown, view, log } = atShrine();
+      steps(g, p, script);
+      await shrine(g, view, HONESTY);
+      expect(log()).not.toContain(as(t.lines.unable));
+      expect(shown.at(-1)).toBeNull();
+    }
+  });
+
+  it('is weary within the hundred moves', async () => {
+    const { g, p, view, log } = atShrine();
+    g.s.lastMeditation = 2;
+    steps(g, p, ['Honesty', '1']);
+    await shrine(g, view, HONESTY);
+    expect(log()).toContain(as(t.lines.weary));
+    expect(g.s.karma[SPIRITUALITY]).toBe(50);
+  });
+
+  it('takes 3 for a wrong mantra; Classic spends the hundred moves, Story and Modern give them back', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const { g, p, view, log } = atShrine();
+      g.options.rules = rules;
+      steps(g, p, ['Honesty', '2', 'Ahm', 'Mu']);
+      await shrine(g, view, HONESTY);
+      expect(log()).toContain(as(t.lines.wrongMantra));
+      expect(g.s.karma[SPIRITUALITY]).toBe(47);
+      expect(g.s.lastMeditation).toBe(rules === 'classic' ? 2 : 0);
+    }
+    // B at a mantra: out, no spirituality lost.
+    const { g, p, view } = atShrine();
+    steps(g, p, ['Honesty', '1', K.Escape]);
+    await shrine(g, view, HONESTY);
+    expect(g.s.karma[SPIRITUALITY]).toBe(50);
+  });
+
+  it('offers only the mantras heard; types them in Keyboard input', async () => {
+    const { g, p, view } = atShrine();
+    const lists: string[][] = [];
+    steps(g, p, ['Honesty', '1', K.Escape]);
+    const next = p.next!;
+    p.next = () => {
+      lists.push([...(g.menuShown?.labels ?? [])]);
+      return next();
+    };
+    await shrine(g, view, HONESTY);
+    expect(lists.at(-1)).toEqual(['Ahm', 'Mu', 'Summ']);
+    expect(lists[0]).toEqual(data.exe.names.slice(151, 159));
+    // Typed: the virtue, its digit, the mantra (on its first four letters, as the Apple II).
+    const kb = atShrine();
+    kb.g.options.input = 'letters';
+    const type = (word: string): void => void kb.p.keys.push(...[...word].map((c) => c.charCodeAt(0)), K.Enter);
+    type('honesty');
+    kb.p.keys.push(0x32); // 2
+    type('ahm');
+    type('AHM');
+    kb.p.keys.push(K.Space, K.Space);
+    await shrine(kb.g, kb.view, HONESTY);
+    expect(kb.g.s.karma[SPIRITUALITY]).toBe(56);
+    expect(kb.log()).toContain(as(t.visions[0][1]));
+  });
+
+  it('elevates at 99 after three cycles: the virtue 0, the rune’s picture; Hawkwind and Lord British see it', async () => {
+    const { g, p, view, log } = atShrine();
+    g.s.karma[0] = 99;
+    g.s.size = 2;
+    g.s.moves = 2000;
+    g.s.lastMeditation = 0;
+    expect(helpFor(g.s)).toBe(3); // none elevated: to the Seer
+    const plots: number[] = [];
+    const plot = g.draw.plot.bind(g.draw);
+    g.draw.plot = (x, y) => {
+      plots.push(g.draw.pen);
+      plot(x, y);
+    };
+    steps(g, p, ['Honesty', '3', 'Ahm', 'Ahm', 'Ahm', Pad.A, Pad.A]);
+    await shrine(g, view, HONESTY);
+    expect(log()).toContain(`${as(t.lines.partial)} Honesty`);
+    expect(log()).toContain(as(t.lines.vision));
+    expect(log()).not.toContain(as(t.lines.pure));
+    expect(g.s.karma[0]).toBe(0);
+    expect(g.s.karma[SPIRITUALITY]).toBe(50); // no spirituality for it
+    // RUNE_1's picture (I, Honesty's letter of INFINITY): its dots in its light grey.
+    expect(plots.length).toBeGreaterThan(50);
+    expect(new Set(plots)).toEqual(new Set([7]));
+    // Lord British's help goes on to the stones (rule 4: an Eighth, but no stone); Hawkwind sees a partial Avatar.
+    expect(helpFor(g.s)).toBe(4);
+    const seer = atShop(data, 1, 'hawkwind');
+    seer.g.s.members[0].status = 'G';
+    seer.g.s.karma[0] = 0;
+    steps(seer.g, seer.p, ['Honesty', 'Take leave']);
+    await talkTo(seer.g, seer.dir, fakeView());
+    expect(said(seer.p)).toMatch(/Thou hast become a partial Avatar in that attribute\./);
+    // Meditating there again: the vision and spirituality, the Eighth kept.
+    const again = atShrine();
+    again.g.s.karma[0] = 0;
+    steps(again.g, again.p, ['Honesty', '3', 'Ahm', 'Ahm', 'Ahm', Pad.A, Pad.A]);
+    await shrine(again.g, again.view, HONESTY);
+    expect([again.g.s.karma[0], again.g.s.karma[SPIRITUALITY]]).toEqual([0, 59]);
+    expect(again.log()).toContain(as(t.visions[0][2]));
+  });
+
+  it('enters a shrine from A’s Enter, and Spirituality’s by the full moons’ gate', async () => {
+    const { g, p } = atShrine();
+    g.inPlay = true;
+    steps(g, p, [Pad.A, 'Enter', 'Honesty', '1', 'Ahm', Pad.A, Pad.A]);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(said(p)).toContain(`Enter ${t.lines.shrineOf} Honesty`);
+    expect(said(p)).toContain(as(t.visions[0][0]));
+    expect([g.s.location, g.s.x, g.s.y]).toEqual([0, ...data.exe.places[HONESTY - 1]]);
+    // Both moons full (phase 4): the open gate (0x43, at Trammel's) is the Shrine of Spirituality's door (C_2A91).
+    const gate = atShrine();
+    const s = gate.g.s;
+    [s.trammel, s.felucca] = [4, 4];
+    const [gx, gy] = data.exe.moongates[4];
+    [s.x, s.y] = [gx - 1, gy];
+    gate.g.inPlay = true;
+    gate.g.random = (_lo, hi) => (hi === 255 ? 0x11 : 1); // no creature, the wind still
+    steps(gate.g, gate.p, [K.Space, K.Space, K.Right, 'Spirituality', '1', K.Escape]);
+    await expect(new U4Play(gate.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(said(gate.p)).toContain(as(t.lines.enter));
+    expect([s.location, s.x, s.y]).toEqual([0, gx, gy]);
+  });
+});

@@ -74,7 +74,8 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
   const kind =
     tile === 0x0a ? 'towne' : tile === 0x0c ? 'village' : tile === 0x1d ? 'ruin' : tile === 0x0b || tile === 0x0e ? 'castle' : null;
   if (kind === null || loc > 16) {
-    // The dungeons, the shrines and the Abyss have their plans: said as CMD_Enter says them, and not gone into.
+    // The dungeons and the Abyss have their plans: said as CMD_Enter says them, and not gone into. (A shrine is U4Play's
+    // to enter, shrine.ts, before this is called: here it is only said.)
     if (tile === 0x09) say(`Enter dungeon!\n\n${name}\n\nNot open yet.`);
     else if (tile === 0x1e) say(`Enter the Shrine of\n${name}\n\nNot open yet.`);
     else if (tile === 0x46 || tile === 0x4c) say('Enter\n\nNot open yet.');

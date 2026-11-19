@@ -51,6 +51,7 @@ import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { useSpeaker } from '../../game/speech.ts';
 import { keepsEighth, lowers, showVirtues } from './virtue.ts';
+import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
 import { castCommand } from './magic.ts';
@@ -82,6 +83,11 @@ const MESSAGES = 2;
 const ANIMATE_IDLES = 2;
 /** C_9209's troll. */
 const TROLL = 0xa4;
+/** TIL_1E: a shrine's square (CMD_Enter); Spirituality's shrine, behind the full moons' gate (C_2A91). */
+const SHRINE_SQUARE = 0x1e;
+const SPIRITUALITY_SHRINE = 0x1f;
+/** How long the gate's flash (Gra_09) stays. */
+const FLASH_MS = 250;
 /** TIL_04: where a balloon may land (CMD_Descend). */
 const GRASS = 0x04;
 
@@ -137,6 +143,18 @@ export class U4Play implements MoveWorld {
       this.refresh();
     },
     combat: this.combatView,
+  };
+
+  /** A shrine's (shrine.ts): the log, the panel, SHRINE.CON on the view, the view again. */
+  private readonly shrineView: ShrineView = {
+    say: (t) => this.say(t),
+    panel: () => this.panel(),
+    show: (tiles) => {
+      this.still = tiles;
+      this.refresh();
+    },
+    draw: () => this.refresh(),
+    idle: () => this.idle(),
   };
 
   /** Use's (use.ts): the log, the panel, the view. */
@@ -335,11 +353,22 @@ export class U4Play implements MoveWorld {
     this.refresh();
   }
 
-  /** CMD_Enter: into the place whose square this is - saved outside it first, as Ultima V saves before going in. */
-  private enter(): void {
-    this.g.restoreWorld(); // the place's map in the window's place
-    autosave(this.g);
-    enter(this.g, (t) => this.say(t));
+  /**
+   * CMD_Enter: into the place whose square this is - saved outside it first, as Ultima V saves before going in; a
+   * shrine's square (TIL_1E), its shrine (shrine.ts C_E72C), the party staying on the square.
+   */
+  private async enter(): Promise<void> {
+    const g = this.g;
+    const s = this.p;
+    const loc = s.location === 0 && s.transport !== BALLOON ? placeAt(g.data.exe, s.x, s.y) : 0;
+    if (loc >= FIRST_SHRINE && worldTile(g.world, s.x, s.y) === SHRINE_SQUARE) {
+      this.say(`Enter ${g.data.exe.shrine.lines.shrineOf}\n${g.data.exe.names[151 + loc - FIRST_SHRINE]}\n`);
+      await shrine(g, this.shrineView, loc);
+      return;
+    }
+    g.restoreWorld(); // the place's map in the window's place
+    autosave(g);
+    enter(g, (t) => this.say(t));
   }
 
   /** Which way (the arrows, the d-pad): the way said in the log after `prompt`; B or Escape is none (null). */
@@ -376,7 +405,8 @@ export class U4Play implements MoveWorld {
     if (onShip || onHorse || (s.transport === BALLOON && !s.flying))
       out.push({ label: onHorse ? 'Dismount' : 'X-it', act: () => void xit(this) });
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
-    if (!this.inTown && placeAt(this.g.data.exe, s.x, s.y)) out.unshift({ label: 'Enter', act: () => this.enter() });
+    if (!this.inTown && placeAt(this.g.data.exe, s.x, s.y))
+      out.unshift({ label: 'Enter', act: () => {}, run: async () => (await this.enter(), true) });
     const say = (t: string): void => this.say(t);
     // A door beside the party, east or west (CMD_Open, CMD_Jimmy): opened, or a locked one jimmied with a key.
     const town = this.g.town;
@@ -469,7 +499,13 @@ export class U4Play implements MoveWorld {
     if (d) {
       const moved = move(this, d);
       if (moved === 'moved') afterStep(g, d);
-      if (moved === 'shrine') this.say('The gate is closed to thee yet.');
+      // C_2A91: both moons full, the gate is the Shrine of Spirituality's door (the screen flashed, Gra_09).
+      if (moved === 'shrine') {
+        this.g.draw.invert(8, 8, 0xb7, 0xb7);
+        await this.g.p.sleep(FLASH_MS);
+        this.g.draw.invert(8, 8, 0xb7, 0xb7);
+        await shrine(g, this.shrineView, SPIRITUALITY_SHRINE);
+      }
       if (moved === 'left') {
         leave(g, (t) => this.say(t));
         autosave(g); // as Ultima V saves each time the party comes out of a place (run.ts)
@@ -513,7 +549,7 @@ export class U4Play implements MoveWorld {
       return d ? this.attack(d) : false;
     }
     if (k === 0x45) {
-      this.enter();
+      await this.enter();
       return true;
     }
     // O and J ask which way (the d-pad's arrows); K and D need none.

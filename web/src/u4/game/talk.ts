@@ -72,15 +72,10 @@ export function log(g: U4Game, text: string): void {
   g.print(`${text}\n`);
 }
 
-/**
- * The townsman's words: in the speech box with Dialog on Play (paged as it fills), else the log - each word wrapped to
- * the window, and learnt from.
- */
-export async function says(g: U4Game, text: string): Promise<void> {
-  if (speech.speechOn(g)) speech.speak(g);
-  else toLog(g);
+/** `text` printed a word at a time where the text is being written, each word wrapped to the window. */
+async function wrapped(g: U4Game, text: string): Promise<void> {
   const t = g.text;
-  for (const word of flow(text).split(' ')) {
+  for (const word of text.split(' ')) {
     if (!word) continue;
     const w = t.win;
     const width = w.right - w.left + 1;
@@ -91,6 +86,23 @@ export async function says(g: U4Game, text: string): Promise<void> {
     if (t.win.x !== 0 && t.win.x < width) g.printChar(' ');
   }
   g.printChar('\n');
+}
+
+/**
+ * The townsman's words: in the speech box with Dialog on Play (paged as it fills), else the log - each word wrapped to
+ * the window, and learnt from.
+ */
+export async function says(g: U4Game, text: string): Promise<void> {
+  if (speech.speechOn(g)) speech.speak(g);
+  else toLog(g);
+  await wrapped(g, flow(text));
+  g.words.learn(g, text);
+}
+
+/** Words to the log that are no townsman's (a shrine's): each of their lines wrapped to the window, and learnt from. */
+export async function tell(g: U4Game, text: string): Promise<void> {
+  toLog(g);
+  for (const line of text.split('\n')) await wrapped(g, line.trim());
   g.words.learn(g, text);
 }
 

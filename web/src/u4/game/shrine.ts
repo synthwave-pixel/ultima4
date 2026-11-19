@@ -1,0 +1,209 @@
+/**
+ * shrine.ts
+ *
+ * The eight shrines (U4_SHRIN.C): C_E72C lets in a party that bears the shrine's rune, seats it before the altar
+ * (SHRINE.CON), and asks upon what virtue it meditates and for how many cycles; the shrine's own virtue and one to
+ * three cycles, once in a hundred moves, are a meditation - a mantra each cycle, the shrine's own, or the party is
+ * sent out with 3 spirituality lost. Meditated, spirituality rises 3 a cycle and the vision of that many cycles is
+ * granted (D_8332: the PC's - the Apple II showed every meditation the first, a bug fixed in every mode); three cycles
+ * with the virtue at 99 are partial Avatarhood in it, the virtue 0 and C_E6DF's vision of the virtue's rune
+ * (RUNE_n, its letter of INFINITY). The words, the mantras, the visions and the runes' pictures are the player's
+ * (shrineText.ts, the RUNE_n.EGA files).
+ *
+ * As Ultima V's shrines and the port's talk (the spec's word menus): the virtue is a list of the eight the party knows,
+ * the cycles a list of 0-3 by their digits, each mantra a list of the mantras the party has heard; a keyboard player in
+ * Keyboard input types the virtue and the mantra, matched on their first four letters (the Apple II's, as the port's
+ * talk and Hawkwind), as 1985 did. B at any of them sends the party out with nothing more done (1985's Escape at the
+ * cycles; a mantra backed out of costs no spirituality).
+ *
+ * The owner's rules (docs/u4-virtue-audit.md, decision 7): in Story and Modern a wrong mantra costs its 3 but gives
+ * the hundred moves back (Classic spends them before the mantras, as both 1985 versions); Hawkwind's farewell no longer
+ * shares them (hawkwind.ts).
+ */
+
+import { choose, type Item } from '../../game/menu.ts';
+import { readShrineMap } from '../data/combatMaps.ts';
+import { readPicture } from '../data/pictures.ts';
+import type { U4Game } from './game.ts';
+import { log, matches, readLine, tell } from './talk.ts';
+import { deed, easedKarma, hundred } from './virtue.ts';
+
+/** What a shrine needs of the play screen: the log, the panel, SHRINE.CON shown on the view (null: the map), the view. */
+export interface ShrineView {
+  say(text: string): void;
+  panel(): void;
+  show(tiles: Uint8Array | null): void;
+  draw(): void;
+  idle?(): void;
+}
+
+/** U4_LOC.H: the shrines' places, Honesty's first (0x19 + the virtue; Spirituality's, 0x1F, by the full moons' gate). */
+export const FIRST_SHRINE = 0x19;
+/** C_E72C's dots a cycle (u_delay(1, 0) apart). */
+const DOTS = 16;
+const DOT_MS = 55;
+/** How long the elevation's flash (Gra_09) stays. */
+const FLASH_MS = 250;
+/** D_1E98[151 + v]: the virtues' names. */
+const NAMES = 151;
+/** A typed word that is none of the list. */
+const OTHER = -1;
+
+/** A key pressed (u_kbread), the view going on meanwhile. */
+const aKey = async (g: U4Game, view: ShrineView): Promise<void> => {
+  g.p.flushKeys();
+  await g.p.waitKey(() => view.idle?.());
+};
+
+/**
+ * Upon what virtue: its number, OTHER for a word typed that names none, or null for none (B). The list is the virtues
+ * the party knows (a new Avatar knows all eight: the gypsy's reading named them).
+ */
+async function virtueAsked(g: U4Game): Promise<number | null> {
+  const names = g.data.exe.names.slice(NAMES, NAMES + 8);
+  if (g.options.input !== 'controller') {
+    const typed = await readLine(g, '', 15);
+    if (!typed) return OTHER;
+    const v = names.findIndex((n) => matches(n, typed));
+    return v;
+  }
+  const known = names.map((name, v) => ({ name, v })).filter(({ name }) => g.words.forStub(name, true) !== null);
+  const i = await choose(
+    g,
+    'Virtue',
+    known.map(({ name }) => ({ label: name })),
+  );
+  if (i < 0) return null;
+  log(g, known[i].name);
+  return known[i].v;
+}
+
+/** "Cycles (0-3)?": a list of the four, by their digits (AskLetter's '0'-'3'); null for none (Escape, B). */
+async function cyclesAsked(g: U4Game, prompt: string): Promise<number | null> {
+  const items: Item[] = [0, 1, 2, 3].map((n) => ({ label: String(n), key: 0x30 + n }));
+  const i = await choose(g, prompt.replace(/\?$/, ''), items);
+  if (i < 0) return null;
+  log(g, `${prompt} ${i}`);
+  return i;
+}
+
+/**
+ * "Mantra:": the mantra's virtue, OTHER for a word that is none of them, or null for none (B). The list is the mantras
+ * the party has heard, whole (Mu is not "much"), the bar on the last one chanted.
+ */
+async function mantraAsked(g: U4Game, prompt: string, last: number): Promise<number | null> {
+  const mantras = g.data.exe.shrine.mantras;
+  if (g.options.input !== 'controller') {
+    const typed = await readLine(g, `${prompt} `, 15);
+    if (!typed) return OTHER;
+    return mantras.findIndex((m) => matches(m, typed));
+  }
+  const heard = mantras.map((m, v) => ({ word: g.words.forStub(m, true), v })).filter(({ word }) => word !== null);
+  const i = await choose(
+    g,
+    prompt.replace(/:$/, ''),
+    heard.map(({ word }) => ({ label: word!.charAt(0).toUpperCase() + word!.slice(1).toLowerCase() })),
+    Math.max(
+      0,
+      heard.findIndex(({ v }) => v === last),
+    ),
+  );
+  if (i < 0) return null;
+  log(g, `${prompt} ${heard[i].word!.toLowerCase()}`);
+  return heard[i].v;
+}
+
+/** C_E6DF: the vision of virtue `v`'s rune - its picture (D_8362's RUNE_n) in the view, cleared first (Gra_10). */
+export function drawRune(g: U4Game, v: number): void {
+  const picture = readPicture(g.data.files, g.data.exe.shrine.runes[v], 'ega');
+  const d = g.draw;
+  d.pen = 0;
+  d.fill(8, 8, 0xb7, 0xb7);
+  for (let y = 8; y <= 0xb7; y++)
+    for (let x = 8; x <= 0xb7; x++) {
+      const c = picture.pixels[y * picture.width + x];
+      if (!c) continue;
+      d.pen = c;
+      d.plot(x, y);
+    }
+}
+
+/** C_E72C's meditation, the party seated before the altar of virtue `v`. */
+async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
+  const t = g.data.exe.shrine;
+  const l = t.lines;
+  const s = g.s;
+  const say = (text: string): void => view.say(text);
+  await tell(g, l.enter);
+  const named = await virtueAsked(g);
+  if (named === null) return;
+  await tell(g, l.howMany);
+  const cycles = await cyclesAsked(g, l.cycles);
+  if (cycles === null) return;
+  if (cycles === 0 || named !== v) return tell(g, l.unable);
+  if (hundred(s) === s.lastMeditation) return tell(g, l.weary);
+  // The hundred moves spent now, before the mantras (both 1985 versions); Story and Modern give them back to a wrong
+  // mantra, or one backed out of (decision 7).
+  const was = s.lastMeditation;
+  s.lastMeditation = hundred(s);
+  const giveBack = (): void => {
+    if (easedKarma(g.options.rules)) s.lastMeditation = was;
+  };
+  await tell(g, l.begin);
+  let last = -1;
+  for (let c = 0; c < cycles; c++) {
+    for (let d = 0; d < DOTS; d++) {
+      await g.p.sleep(DOT_MS);
+      g.print('.');
+    }
+    g.print('\n');
+    const said = await mantraAsked(g, l.mantra, last);
+    if (said === null) return giveBack();
+    if (said !== v) {
+      await tell(g, l.wrongMantra);
+      deed(g, 'wrongMantra', say);
+      view.panel();
+      return giveBack();
+    }
+    last = said;
+  }
+  if (cycles !== 3 || s.karma[v] !== 99) {
+    await tell(g, l.pure);
+    deed(g, 'meditation', say, cycles);
+    view.panel();
+    await aKey(g, view);
+    await tell(g, t.visions[v][cycles - 1]);
+  } else {
+    // Partial Avatarhood: the screen flashed (Gra_09, twice), the virtue 0 (an Eighth: no spirituality for it).
+    await tell(g, `${l.partial}\n${g.data.exe.names[NAMES + v]}`);
+    g.draw.invert(8, 8, 0xb7, 0xb7);
+    await g.p.sleep(FLASH_MS);
+    g.draw.invert(8, 8, 0xb7, 0xb7);
+    s.karma[v] = 0;
+    view.panel();
+    await aKey(g, view);
+    await tell(g, l.vision);
+    drawRune(g, v);
+  }
+  await aKey(g, view);
+}
+
+/**
+ * C_E72C: the shrine at place `loc` (0x19-0x20) - kept out without its rune (Party.mRunes' bit, TST_MSK), else seated
+ * before the altar and the meditation; then back outside where the party stood (MOD_OUTDOORS), the map in the view.
+ */
+export async function shrine(g: U4Game, view: ShrineView, loc: number): Promise<void> {
+  const v = loc - FIRST_SHRINE;
+  if (!(g.s.runes & (1 << v))) {
+    await tell(g, g.data.exe.shrine.lines.noRune);
+    return;
+  }
+  view.show(readShrineMap(g.data.files.get('SHRINE.CON')));
+  try {
+    await meditate(g, view, v);
+  } finally {
+    view.show(null);
+    view.draw();
+    view.panel();
+  }
+}
