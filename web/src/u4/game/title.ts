@@ -38,12 +38,16 @@ const PROMPT = 'Options: ';
 /** The creatures go on to their next frames every this many of the menu's ticks. */
 const FRAME_TICKS = 3;
 
-/** A new character's game forgets the last one's own: its notes, tips given, the virtues' throttles and the journal. */
+/**
+ * A new character's game forgets the last one's own: its notes, tips given, the virtues' throttles, the journal and the
+ * dungeons' maps.
+ */
 export function forgetCharacter(g: U4Game): void {
   g.notes = [];
   g.tipsShown = new Set();
   g.virtue = newVirtueState();
   g.journal = newJournalState();
+  g.mapped = {};
 }
 
 export class U4Title {

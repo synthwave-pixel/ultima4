@@ -99,7 +99,8 @@ const PARTY_GLYPH = 0x01;
  * C_C23B: the dungeon's level from above - the view cleared, the party's glyph at text cell (11, 11), and a flood out
  * from it through every cell but walls, each of the eight round a cell drawn as its kind's glyph (D_2FF2, Ultima IV's
  * own font) at its text cell, walls drawn but not passed, the level repeated as it wraps (22 cells across, 8 a level);
- * a key ends it. (1985's stack of 600 never fills: every start cell of every level checked, the audit.)
+ * a key ends it. (1985's stack of 600 never fills: every start cell of every level checked, the audit.) Every cell
+ * drawn is marked seen and found on the dungeon map (decision 7: levelMap.ts), its traps and secret doors shown there.
  */
 export async function dungeonVision(g: U4Game, view: VisionView): Promise<void> {
   const s = g.s;
@@ -129,15 +130,15 @@ export async function dungeonVision(g: U4Game, view: VisionView): Promise<void> 
         const [cx, cy] = [(x + dx) & 7, (y + dy) & 7];
         const at = cell(g, s.z, cx, cy);
         put(c, r, glyphs[at >> 4]);
+        flooded.push([s.z, cx, cy]); // drawn: on the map, a wall too
         if ((at & 0xf0) === 0xf0) continue;
         done.add(r * 32 + c);
         stack.push([c, r, cx, cy]);
-        flooded.push([s.z, cx, cy]);
       }
   }
   t.font = 0;
   t.select(was);
-  seen(g, flooded);
+  seen(g, flooded, true); // the whole flood, its traps and secret doors found (decision 7)
   g.p.breakHolds?.();
   g.p.flushKeys();
   await g.p.waitKey(() => {});

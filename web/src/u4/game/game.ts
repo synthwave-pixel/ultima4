@@ -19,6 +19,7 @@ import type { DungeonState } from './dungeon.ts';
 import { Vocabulary } from '../../game/words.ts';
 import { newVirtueState, type VirtueState } from './virtue.ts';
 import { newJournalState, type JournalState } from './journal.ts';
+import type { MappedState } from './levelMap.ts';
 
 /** An empty table of 32 creatures or things. */
 const noOne = (): Npcs => readNpcs(new Uint8Array(256));
@@ -49,6 +50,8 @@ export class U4Game extends GameCore {
   virtue: VirtueState = newVirtueState();
   /** What the journal remembers (journal.ts), saved beside PARTY.SAV. */
   journal: JournalState = newJournalState();
+  /** What the party has seen below, by dungeon and level (levelMap.ts), saved beside PARTY.SAV. */
+  mapped: MappedState = {};
   /** The squares of Britannia a spell changed (Dispel's), by their index in `world`, till the window is read again. */
   readonly worldEdits = new Set<number>();
   private ownWorld: Uint8Array | null = null;

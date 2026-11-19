@@ -20,6 +20,7 @@ import { endTurn, ON_FOOT } from './move.ts';
 import { copyNpcs, leave } from './town.ts';
 import { auraTurn } from './aura.ts';
 import { partyHit } from './wanderers.ts';
+import { FOUND, markCells, SEEN } from './levelMap.ts';
 
 /** D_0894: the dungeons' files, by location 0x11-0x18. */
 export const DUNGEON_FILES = ['DECEIT', 'DESPISE', 'DESTARD', 'WRONG', 'COVETOUS', 'SHAME', 'HYTHLOTH', 'ABYSS'] as const;
@@ -55,10 +56,17 @@ export function dungeonHarm(g: U4Game): { hull: boolean; sink: boolean; kill: bo
 }
 
 /**
- * The cells the party has seen, as [z, x, y]: Peer's and View's flood call it now; the view's own cells are 7b's to
- * wire (dungeonView.ts does not call it yet). Nothing kept yet (decision 7's map: 7b).
+ * The cells the party has seen, as [z, x, y] (decision 7's map: levelMap.ts) - the view's (dungeonView.ts), and Peer's
+ * and View's flood, which `found` too: a trap or secret door there shown on the map.
  */
-export function seen(_g: U4Game, _cells: [number, number, number][]): void {}
+export function seen(g: U4Game, cells: readonly (readonly [number, number, number])[], found = false): void {
+  markCells(g, cells, found ? SEEN | FOUND : SEEN);
+}
+
+/** A trap sprung, or a secret door walked into, where the party stands: found (the map shows it). */
+function foundHere(g: U4Game): void {
+  markCells(g, [[g.s.z, g.s.x, g.s.y]], SEEN | FOUND);
+}
 
 /** DNG_X_p, DNG_Y_p: `n` cells from (x, y) the way `facing` (negative `n`, DNG_X_m: back), wrapping. */
 export function stepFrom(x: number, y: number, facing: number, n = 1): [number, number] {
@@ -112,6 +120,7 @@ export function advance(g: U4Game, say: (text: string) => void): boolean {
     return false;
   }
   [g.s.x, g.s.y] = stepFrom(g.s.x, g.s.y, g.s.facing);
+  if ((here(g) & 0xf0) === 0xe0) foundHere(g); // a secret door walked into: found
   return true;
 }
 
@@ -280,6 +289,7 @@ export function cellEffect(g: U4Game, say: (text: string) => void): void {
       for (let i = s.size - 1; i >= 0; i--) if (conscious(s.members[i].status) && roll(g, 3) === 0) s.members[i].status = 'S';
     }
   } else if ((c & 0xf0) === 0x80) {
+    foundHere(g); // sprung: the map shows it
     if (c === 0x80) {
       say(w.winds);
       s.flying = 0;

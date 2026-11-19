@@ -22,6 +22,7 @@ import { ABYSS, FIRST_DUNGEON, loadDungeon } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
 import { validJournalState, type JournalState } from './journal.ts';
+import { encodeMapped, validMapped } from './levelMap.ts';
 
 export const U4_SAVE_VERSION = 1;
 
@@ -38,6 +39,8 @@ export interface U4SaveData extends StoredSave {
   virtue?: VirtueState;
   /** What the journal remembers (journal.ts); older saves have none, and an empty journal. */
   journal?: JournalState;
+  /** What the party has seen below (levelMap.ts): a level 64 digits by "<location>.<z>"; older saves have none. */
+  mapped?: Record<string, string>;
   /** DNGMAP.SAV, base64: the dungeon the party is in as it now stands; none outside one (and in older saves). */
   dngmap?: string;
 }
@@ -59,6 +62,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     appearance: g.appearance,
     virtue: g.virtue,
     journal: g.journal,
+    mapped: encodeMapped(g.mapped),
     ...(g.dungeon ? { dngmap: toBase64(writeDungeonState(g.dungeon.levels)) } : {}),
   };
 }
@@ -111,6 +115,7 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.appearance = validAppearance(d.appearance);
   g.virtue = validVirtueState(d.virtue);
   g.journal = validJournalState(d.journal);
+  g.mapped = validMapped(d.mapped);
 }
 
 const party = (d: StoredSave) => readParty(fromBase64(d.save));
