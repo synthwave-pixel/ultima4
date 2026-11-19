@@ -15,6 +15,7 @@ import { unpackExe } from './exepack.ts';
 import { readItems, type ItemTables } from './itemText.ts';
 import { readMagic, type MagicTables } from './magicText.ts';
 import { readShops, type ShopTables } from './shopText.ts';
+import { readShrine, type ShrineText } from './shrineText.ts';
 
 /** The known AVATAR.EXE (size and CRC-32): GOG's v1.01 and Steam's. */
 export const KNOWN_AVATAR_EXE: readonly string[] = ['98208:c8ff0061'];
@@ -50,6 +51,8 @@ export interface AvatarTables {
   magic: MagicTables;
   /** The items' words and tables: Search, Use, Peer, Hole up (itemText.ts, from the unpacked image). */
   items: ItemTables;
+  /** The shrines' words, mantras, visions and runes' pictures (shrineText.ts, from the unpacked image). */
+  shrine: ShrineText;
   /** C_0EB1: what is said as the party dies, from "All is Dark..." to "I feel motion..." (the Avatar's name after the sixth). */
   deathSays: string[];
   /** C_0EB1: Lord British's words to the party raised. */
@@ -155,6 +158,7 @@ const pairs = (exe: Uint8Array, xs: number, ys: number, count: number): [number,
 
 export function readAvatarExe(exe: Uint8Array): AvatarTables {
   if (!KNOWN_AVATAR_EXE.includes(fingerprint(exe))) throw new Error('AVATAR.EXE: not a known copy');
+  const image = unpackExe(exe);
   return {
     placeNames: strings(exe, 0x1101e, 32),
     places: pairs(exe, 0xfb01, 0xfb21, 32),
@@ -178,7 +182,8 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     armourClasses: bytes(exe, 0x115f7, 8),
     shops: readShops(exe),
     magic: readMagic(exe),
-    items: readItems(unpackExe(exe)),
+    items: readItems(image),
+    shrine: readShrine(image),
     deathSays: strings(exe, 0xf7b6, 7),
     raisedSays: strings(exe, 0xf841, 1)[0],
     pirateFleet: Array.from({ length: 8 }, (_, i) => ({ x: exe[0xfba9 + i], y: exe[0xfbb1 + i], facing: exe[0xfbb9 + i] })),
