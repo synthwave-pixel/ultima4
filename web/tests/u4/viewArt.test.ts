@@ -11,6 +11,9 @@ import { field } from './fightHelpers.ts';
 import { loadDungeon } from '../../src/u4/game/dungeon.ts';
 import { DUNGEON_TINTS, OWN_ROCK_LIGHT } from '../../src/ui/colours.ts';
 import { testArt } from './remasteredHelpers.ts';
+import { DEFAULT_APPEARANCE } from '../../src/game/appearance.ts';
+import { enter } from '../../src/u4/game/town.ts';
+import { ART_MAP } from '../../src/u4/ui/artMap.ts';
 import { drawOnce, seen, type Seen } from './viewHelpers.ts';
 
 /**
@@ -537,5 +540,64 @@ describe('smooth motion: who moves (Ultima V’s moversInView)', () => {
     empty(s);
     await drawOnce(s);
     expect(s.views).toEqual([]);
+  });
+});
+
+/**
+ * Townsfolk and foes Remastered draws in the Avatar's own figure (the druid's, tinker's, paladin's and ranger's art,
+ * 0x14C-0x14F) wear the default look, never the one the player made at the mirror - which StandardArt.setAppearance
+ * puts in those cells for the Avatar alone (plan 8g's review, Q3).
+ */
+describe('the Avatar’s figure on others, in the default look', () => {
+  const r = testArt();
+  const RED_MAGE = { ...DEFAULT_APPEARANCE, figure: 1, main: 1, trim: 9 };
+  /** Square `d` as the art draws it with the player's look `look`. */
+  const pixels = (d: ReturnType<Seen['at']>, look: typeof DEFAULT_APPEARANCE): Uint32Array => {
+    r.art.setAppearance(look, false);
+    r.art.dressing = d.dress;
+    const px = r.art.square(d.tile, d.ground, d.place)!.slice();
+    r.art.dressing = null;
+    return px;
+  };
+  afterEach(() => r.art.setAppearance(null));
+
+  it('a druid of Cove, whatever the player made the Avatar', async () => {
+    const s = seen();
+    const cove = s.g.data.exe.placeNames.indexOf('Cove') + 1;
+    Object.assign(s.g.s, { location: 0, transport: 0x1f });
+    [s.g.s.x, s.g.s.y] = s.g.data.exe.places[cove - 1];
+    expect(enter(s.g, () => {})).toBe(true);
+    // The party south of the druid at (15, 9): he is on the view's square north of its middle.
+    [s.g.s.x, s.g.s.y] = [15, 10];
+    await drawOnce(s);
+    const druid = s.at(5, 4);
+    expect(druid.tile).toBeGreaterThanOrEqual(0x14c);
+    expect(druid.tile).toBeLessThanOrEqual(0x14f);
+    expect(pixels(druid, RED_MAGE)).toEqual(pixels(druid, DEFAULT_APPEARANCE));
+  });
+
+  it('a foe of those trades in a fight', () => {
+    const s = seen();
+    const shown = new Uint8Array(121).fill(0x04);
+    shown[3 * 11 + 3] = 0x2a; // a paladin
+    drawSquares(s.g, {
+      shown,
+      ground: shown.map(() => 0x04),
+      terrain: null,
+      map: 2,
+      origin: null,
+      wrap: 0,
+      scene: 'fight',
+      movers: new Map(),
+      party: null,
+    });
+    const paladin = s.at(3, 3);
+    expect(paladin.tile).toBe(0x14c);
+    expect(pixels(paladin, RED_MAGE)).toEqual(pixels(paladin, DEFAULT_APPEARANCE));
+  });
+
+  it('none but the eight classes take the Avatar’s figure (below ground none does)', () => {
+    const rows = ART_MAP.filter((row) => row.source.kind === 'u5' && row.source.tile >= 0x14c && row.source.tile <= 0x14f);
+    expect(rows.map((row) => row.u4)).toEqual([0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d]);
   });
 });

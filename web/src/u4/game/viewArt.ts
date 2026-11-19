@@ -10,7 +10,8 @@
  * painted between squares by Ultima V's own painters.
  */
 
-import type { Figure, Place, ViewCell } from '../../game/io.ts';
+import { DEFAULT_APPEARANCE } from '../../game/appearance.ts';
+import type { Dressing, Figure, Place, ViewCell } from '../../game/io.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
 import { memberDressing } from './dressing.ts';
 import { dungeonLight } from './corridorView.ts';
@@ -53,6 +54,11 @@ export interface ViewScene {
   /** Figures drawn in place of 1985's tile on their squares (y * 11 + x), over the map's: a fight's members, dressed (their tiles the art's). */
   figures?: Map<number, Figure> | undefined;
 }
+
+/** The Avatar's own walking figure's cells, in the art's numbers: the player's look in them is the Avatar's alone. */
+const AVATAR_FIGURE: ReadonlySet<number> = new Set([0x14c, 0x14d, 0x14e, 0x14f]);
+/** How anyone else in that figure is dressed: the default look (as before the mirror, plan 8g). */
+const PLAIN: Dressing = { look: DEFAULT_APPEARANCE, lady: false };
 
 /** The grounds things stand on (Ultima V's GROUNDS, world.ts): swamp, grass, brush, the tiled, brick and wooden floors. */
 export const U4_GROUNDS: ReadonlySet<number> = new Set([0x03, 0x04, 0x05, 0x16, 0x3e, 0x3f]);
@@ -218,15 +224,21 @@ class Squares {
       if (rows < 16) return d.moongate(rows, 'grass', x, y);
       return d.tile(this.art(shown), x, y, this.art(base ?? GRASS), place);
     }
+    // Another drawn in the Avatar's own figure (a druid, tinker, paladin or ranger: the art map's 0x14C-0x14F) wears
+    // the default look, not the one the player made at the mirror, which StandardArt.setAppearance puts in those cells.
+    const plain = AVATAR_FIGURE.has(this.art(shown));
+    if (plain) d.dressAs?.(PLAIN);
     if (base !== undefined && shown !== base) {
       // A figure on the map's square: the square its ground, and under a ground that is itself a thing (a forest) the
       // ground round it.
       const floor = U4_GROUNDS.has(base) ? undefined : this.art(this.near(base, x, y));
-      return d.tile(this.art(shown), x, y, this.art(base), place, 0, floor);
+      d.tile(this.art(shown), x, y, this.art(base), place, 0, floor);
+    } else {
+      // A wall below ground (a room's, a corridor fight's) in the dungeon's light.
+      const tint = shown === WALL ? this.light : 0;
+      d.tile(this.art(shown), x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place, tint);
     }
-    // A wall below ground (a room's, a corridor fight's) in the dungeon's light.
-    const tint = shown === WALL ? this.light : 0;
-    d.tile(this.art(shown), x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place, tint);
+    if (plain) d.dressAs?.(null);
   }
 }
 
