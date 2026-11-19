@@ -1,7 +1,8 @@
 /**
  * dungeonText.ts
  *
- * The dungeons' words (U4_DNG.C, U4_EVT.C, U4_SRCH2.C, U4_COMBB.C, U4_COMBC.C, U4_GET.C, U4_USE.C's altar room,
+ * The dungeons' words (U4_DNG.C, U4_EVT.C, U4_SRCH2.C, U4_COMBB.C, U4_COMBC.C, U4_GET.C - its "Who opens?" Britannia's
+ * too - U4_USE.C's altar room,
  * U4_EXPLO.C's way in, U4_ANIM.C's border) and Peer's glyphs for a level (D_2FF2, U4_PEER.C), read from the player's
  * own AVATAR.EXE as DOS has it unpacked (exepack.ts), at the data segment's DS + the decompile's D_ address, as
  * itemText.ts reads the items'. The newlines and the PC's cursor bytes round a question (\x12, \b) are left out; the
@@ -59,7 +60,8 @@ export type DungeonLine =
   | 'intoDepths'
   | 'blocked'
   | 'pass'
-  | 'zzzzz';
+  | 'zzzzz'
+  | 'whoOpens';
 
 /** Each line's D_ address. */
 const LINES: Record<DungeonLine, number> = {
@@ -112,6 +114,7 @@ const LINES: Record<DungeonLine, number> = {
   blocked: 0x0929,
   pass: 0x04ca,
   zzzzz: 0x2633,
+  whoOpens: 0x2298,
 };
 /** C_353D's names, by Party._dir (W 0, N 1, E 2, S 3), and t_callback's "DIR:". */
 const DIR_NAMES = [0x1647, 0x1632, 0x1640, 0x1639];

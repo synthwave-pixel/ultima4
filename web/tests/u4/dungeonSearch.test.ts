@@ -155,7 +155,7 @@ describe('the Three Part Key (C_01E1) and the stones below (C_0311)', () => {
     expect([b.said.at(-1), b.g.s.items & (1 << 7)]).toEqual(['There are holes for 4 stones. What colors:', 0]);
   });
   it('ends at None owned! when the stones held run out before four, never an empty menu (C_01E1), by pad and keyboard', async () => {
-    for (const input of ['controller', 'keyboard'] as const)
+    for (const input of ['controller', 'letters'] as const)
       for (const n of [1, 2, 3]) {
         const { g, p, said, view } = atAltar();
         g.options.input = input;

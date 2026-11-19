@@ -687,7 +687,7 @@ export class U4Play implements MoveWorld {
     let who = 0;
     if (s.size > 1) {
       const lines = s.members.slice(0, s.size).map((m, i) => ({ label: m.name, enabled: able(i) }));
-      who = await choose(g, 'Who opens?', lines, 0);
+      who = await choose(g, g.data.exe.dungeon.lines.whoOpens, lines, 0);
       this.refresh();
       if (who < 0) return false;
     }

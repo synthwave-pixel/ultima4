@@ -77,6 +77,27 @@ describe('playing below (DNG_main)', () => {
     await play(torch);
     expect([torch.g.s.torches, torch.g.s.flying]).toEqual([0, 99]); // lit 100, a turn down 1
   });
+  it('asks Who opens? in the player’s own words (D_2298), below and in Britannia', async () => {
+    const it = below(2);
+    it.g.dungeon!.levels[0][3 * 8 + 3] = 0x40;
+    const lines = it.g.data.exe.dungeon.lines;
+    const was = lines.whoOpens;
+    lines.whoOpens = 'Opens it who?'; // the file's words, whatever they are
+    try {
+      it.p.keys.push(0x47);
+      await play(it);
+      expect(it.g.menuShown?.title).toBe('Opens it who?');
+      const out = below(2);
+      leaveDungeon(out.g, () => {});
+      out.g.monsters.tile[20] = out.g.monsters.baseTile[20] = 0x3c;
+      [out.g.monsters.x[20], out.g.monsters.y[20]] = [out.g.s.x, out.g.s.y];
+      out.p.keys.push(0x47);
+      await play(out);
+      expect(out.g.menuShown?.title).toBe('Opens it who?');
+    } finally {
+      lines.whoOpens = was;
+    }
+  });
   it('says Not Here! for 1985’s other letters (a turn) and Bad command for the rest (none)', async () => {
     const it = below();
     const moves = it.g.s.moves;

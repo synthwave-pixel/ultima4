@@ -90,7 +90,7 @@ async function getChest(g: U4Game, screen: DungeonScreen): Promise<Done> {
   if (s.size > 1) {
     who = await choose(
       g,
-      'Who opens?',
+      g.data.exe.dungeon.lines.whoOpens,
       s.members.slice(0, s.size).map((m, i) => ({ label: m.name, enabled: able(i) })),
       0,
     );
