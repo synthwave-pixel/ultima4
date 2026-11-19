@@ -348,6 +348,10 @@ rune's, stone's or reagent's square; the moons' rule for Spirituality's gate and
 The elevation's rune letter may sit on its virtue's card - the party has earned it - but the journal never sets the
 eight in a row.
 
+*As built (plan 6b, `docs/superpowers/plans/2026-11-18-u4-journal.md`):* the lines above, with the owner's answer 10;
+Other things counted of 6 (the telescope never held), Dungeons of 8 (the Abyss among them); the clue words above with
+the sextant, telescope, mystic arms and moon gate; the builder's rulings in that plan's Progress.
+
 ## 7. Decisions for the owner
 
 1. **The Modern karma's model.** (a) Guard rails on the one karma; (b) a Modern deed table on the one karma; (c) two
