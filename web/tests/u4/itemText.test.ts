@@ -135,7 +135,13 @@ describe("the items' text and tables (AVATAR.EXE, unpacked)", () => {
     expect(t.camp.fields).toEqual({ dungeon: 'CAMP.DNG', outdoors: 'CAMP.CON' });
     // D_26B8, as the Apple's ambush_monsters (HOLE.s): orcs, skeletons, rogues, pythons, insects, slimes, trolls, wisps.
     expect(t.camp.ambushers).toEqual([0xc0, 0xc4, 0xc8, 0xcc, 0xb4, 0xa0, 0xa4, 0xdc]);
-    expect(t.common).toEqual({ notHere: 'Not Here!', onlyOnFoot: 'Only on foot!', driftOnly: 'Drift Only!', what: 'What?' });
+    expect(t.common).toEqual({
+      notHere: 'Not Here!',
+      onlyOnFoot: 'Only on foot!',
+      driftOnly: 'Drift Only!',
+      what: 'What?',
+      cant: "Can't!",
+    });
     expect(t.stoneColours).toEqual(['Blue', 'Yellow', 'Red', 'Green', 'Orange', 'Purple', 'White', 'Black']);
   });
 });
