@@ -13,6 +13,7 @@
 
 import { choose, type Item } from '../../game/menu.ts';
 import { Colour } from '../../ui/colours.ts';
+import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { manaCap } from './move.ts';
 import type { Mark } from './shops.ts';
@@ -37,9 +38,12 @@ export interface MagicView {
   vision?(): Promise<void>;
 }
 
-/** The panel's first column and its width in letters. */
+/**
+ * The panel's first column, and its width in letters: 1985's sixteen, or the Enhanced screen's fifteen - its sixteenth
+ * column is the frame (enhanced.ts), which nothing draws again.
+ */
 const LEFT = 0x18;
-const W = 16;
+const width = (g: U4Game): number => (enhanced(g) ? 15 : 16);
 /** The most a mixture holds. */
 const MOST = 99;
 
@@ -77,6 +81,7 @@ export function drawSpellCard(g: U4Game, spell: number, caster: number): void {
     t.win.fg = colour;
     g.print(text);
   };
+  const W = width(g);
   t.clearArea(LEFT, 1, LEFT + W - 1, 8);
   const name = exe.spellNames[spell];
   put((W - name.length) >> 1, 1, name, Colour.brightWhite);

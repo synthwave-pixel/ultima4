@@ -21,6 +21,7 @@ describe('the spell’s card', () => {
     g.s.reagents[ASH] = 12;
     g.s.reagents[MANDRAKE] = 0;
     g.s.mixtures[SP.Resurrect] = 2;
+    g.options.tileSet = 'original'; // 1985's panel, sixteen columns (the Enhanced one's fifteen: enhanced.test.ts)
     drawSpellCard(g, SP.Resurrect, 0);
     expect(cardRows(p)).toEqual([
       '   Resurrect    ',

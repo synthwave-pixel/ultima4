@@ -27,3 +27,16 @@ Remastered art exists:
 - The worktree needed `npm ci` in `web/` and `desktop/`, and the `gamedata/` symlinks.
 - Suites: #34 295 files, 2378 passed, 5 skipped; branch 296 files, 2383 passed, 5 skipped (+4 looks, +1 slot). nodata
   547. tsc, lint, build, prettier clean.
+
+## Follow-ups for a later upstream change (from ultima4's review of plan 8a)
+
+The shared Settings menus (`game/menu.ts`) still say what Ultima V's Enhanced and Retro are; under Ultima IV some read
+wrong. Each wants a per-game seam (a note or line a game can set or leave out), not changed in #35:
+
+- Appearance's Status letters note names "P, S, D or C": C (charmed) is Ultima V's alone; Ultima IV's are P, S, D.
+- Gameplay's Interface notes say "Retro: 1988's" and "Enhanced: smooth motion, combat aids": Ultima IV's Retro is
+  1985's, and its Enhanced has no smooth motion until plan 8d.
+- Appearance's Smooth motion line is offered in Enhanced, where Ultima IV does nothing with it yet (plan 8d).
+
+(The " 99G" state letter in the Enhanced member line while a caster is chosen was Ultima IV's own - `u4/game/magic.ts
+magicMarks` - and is fixed there: the Enhanced line shows the state by colour alone.)

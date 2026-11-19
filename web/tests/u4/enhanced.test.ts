@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Pad } from '../../src/game/io.ts';
+import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { appearanceLines, settingsMenu } from '../../src/game/menu.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { loadOptions, saveOptions, SETTINGS_KEY, useLooks } from '../../src/game/settings.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
-import { drawEnhancedFrame, enhanced, enhancedPanel, U4_LOOKS } from '../../src/u4/game/enhanced.ts';
+import { readFileSync } from 'node:fs';
+import { glyphPixel, type Font } from '../../src/data/font.ts';
+import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, PHASE_GLYPH, U4_LOOKS } from '../../src/u4/game/enhanced.ts';
+import { u4Fonts, type BakedFonts } from '../../src/u4/ui/fonts.ts';
+import { drawSpellCard } from '../../src/u4/game/spellCard.ts';
+import { castCommand } from '../../src/u4/game/magic.ts';
+import { fight } from '../../src/u4/game/combat.ts';
+import { field } from './fightHelpers.ts';
 import { setAura } from '../../src/u4/game/aura.ts';
 import type { Battle } from '../../src/u4/game/battle.ts';
 import { Colour } from '../../src/ui/colours.ts';
@@ -154,12 +161,15 @@ describe('the Enhanced panel for eight (enhanced.ts)', () => {
     }
   });
 
-  it('leaves the rows of the members a party has not empty', async () => {
-    const { g, p } = make();
-    g.s.members[0].name = 'Mariah';
+  it('leaves the rows of the members a party has not empty', () => {
+    const { g, p } = eight();
     const w = watched(g, p);
-    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect(w.row(1).startsWith('Mariah')).toBe(true);
+    drawEnhancedFrame(g);
+    enhancedPanel(g);
+    expect(w.row(8)).toBe('ABCDEFGH800/800');
+    g.s.size = 1; // the seven gone (as a dead party's raising leaves the Avatar alone)
+    enhancedPanel(g);
+    expect(w.row(1)).toBe('ABCDEFGH800/800');
     for (let r = 2; r <= 8; r++) expect(w.row(r).trim(), `row ${r}`).toBe('');
   });
 
@@ -257,10 +267,50 @@ describe('the Enhanced borders', () => {
       [1, 0x35],
     ]);
     expect([w.at(0, 10)?.code, w.at(0, 13)?.code]).toEqual([2, 1]); // the caps
-    const bottom = p.rows[23].join('');
-    expect(bottom).toContain('Wind:');
-    const arrow = bottom.indexOf('Wind:') + 5;
-    expect(w.at(23, arrow)?.code).toBe([0x1a, 0x19, 0x1b, 0x18][play.wind]);
+    expect(p.rows[23].join('')).toContain('Wind:');
+  });
+
+  it('points the wind’s arrow the way it blows toward, as Ultima V’s (a north wind southward)', () => {
+    const { g, p } = make();
+    const w = watched(g, p);
+    drawEnhancedFrame(g);
+    const arrows = [0, 1, 2, 3].map((wind) => {
+      enhancedBorders(g, { trammel: 0, felucca: 0, wind });
+      return w.at(23, p.rows[23].join('').indexOf('Wind:') + 5)?.code;
+    });
+    // West, north, east, south: toward the east (→), the south (↓), the west (←), the north (↑).
+    expect(arrows).toEqual([0x1a, 0x19, 0x1b, 0x18]);
+  });
+
+  it('draws each moon’s phase in Ultima V’s glyph of the same shape as 1985’s (RUNES.CH is CHARSET turned by one)', () => {
+    const [, runes, own] = u4Fonts(u4Files(), JSON.parse(readFileSync(BAKED, 'utf8')) as BakedFonts);
+    /** A phase's shape against its font's full moon: new, full, or a crescent, half or gibbous lit on the left or right. */
+    const shape = (font: Font, code: number, full: number): string => {
+      const xs: number[] = [];
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (glyphPixel(font, full, x, y)) xs.push(x);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const [disc, lit] = [
+        [0, 0],
+        [0, 0],
+      ];
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 8; x++)
+          if (glyphPixel(font, full, x, y) && x !== cx) {
+            const side = x < cx ? 0 : 1;
+            disc[side]++;
+            if (glyphPixel(font, code, x, y)) lit[side]++;
+          }
+      const [l, r] = [lit[0] / disc[0], lit[1] / disc[1]];
+      const [bright, dim] = [Math.max(l, r), Math.min(l, r)];
+      if (l === r) return bright >= 0.95 ? 'full' : 'new';
+      const side = l > r ? 'left' : 'right';
+      return `${bright < 0.95 ? 'crescent' : dim > 0.05 ? 'gibbous' : 'half'} ${side}`;
+    };
+    const enhancedShapes = [0, 1, 2, 3, 4, 5, 6, 7].map((p) => shape(runes, PHASE_GLYPH(p), 0x34));
+    const retroShapes = [0, 1, 2, 3, 4, 5, 6, 7].map((p) => shape(own, ((p - 1) & 7) + 0x14, 0x17));
+    expect(enhancedShapes).toEqual(retroShapes);
+    expect(enhancedShapes[0]).toBe('new');
+    expect(enhancedShapes[4]).toBe('full');
   });
 
   it('shows the level and the way faced below ground', async () => {
@@ -285,5 +335,63 @@ describe('the Enhanced borders', () => {
       [2, 0x18],
     ]);
     expect(p.rows[23].slice(7, 11).join('')).toBe('Wind');
+  });
+});
+
+/** Ultima V's runes and symbols as baked for Ultima IV (tools/art/u4fonts.ts). */
+const BAKED = new URL('../../public/graphics/u4-fonts.json', import.meta.url);
+
+describe('the Enhanced panel under what lies on it', () => {
+  it('keeps a spell’s card off the frame’s right edge (column 39), the panel drawn again after it', () => {
+    const { g, p } = eight();
+    const w = watched(g, p);
+    g.s.reagents.fill(99);
+    drawEnhancedFrame(g);
+    enhancedPanel(g);
+    w.cells.clear();
+    drawSpellCard(g, 17, -1); // Resurrect: six reagents, the most a card holds
+    enhancedPanel(g);
+    for (let r = 1; r <= 8; r++) {
+      expect(p.rows[r][39], `row ${r}`).toBe(' ');
+      expect(w.at(r, 39), `row ${r}`).toBeUndefined();
+    }
+  });
+
+  it('shows the casters’ magic as a number alone, their state by its colour only', async () => {
+    const { g, p } = eight();
+    const w = watched(g, p);
+    g.s.members[1].status = 'P';
+    drawEnhancedFrame(g);
+    const shown: string[] = [];
+    const view = {
+      say: () => {},
+      draw: () => {},
+      panel: (weigh?: Parameters<typeof enhancedPanel>[1]) => {
+        enhancedPanel(g, weigh);
+        if (weigh) shown.push(w.row(2));
+      },
+    };
+    p.keys.push(Pad.B);
+    await castCommand(g, view);
+    expect(shown[0]).toMatch(/^ABCDEFGH +\d+$/);
+    expect(w.marks).not.toContainEqual([2, 'right', 0x50]); // Status letters off
+  });
+
+  it('bars only the member whose turn it is: none while the foes take theirs', async () => {
+    const f = field([[8, 5]], 2);
+    const { g, p, b } = f;
+    const w = watched(g, p);
+    drawEnhancedFrame(g);
+    const barred = (): number[] => [1, 2, 3, 4, 5, 6, 7, 8].filter((r) => (w.at(r, 24)?.bg ?? 0) !== 0);
+    const seen: string[] = [];
+    f.view.panel = () => enhancedPanel(g);
+    p.keys.push(K.Space, K.Space);
+    await fight(g, f.view, async () => {
+      f.view.panel();
+      seen.push(`theirs ${barred().join()}`);
+      b.foes.fill(null);
+    });
+    expect(seen).toEqual(['theirs ']);
+    expect(barred()).toEqual([]);
   });
 });

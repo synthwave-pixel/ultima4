@@ -14,10 +14,11 @@ import { GameFiles } from '../data/files.ts';
 import { useStore } from '../game/keyStore.ts';
 import { useLexicon } from '../game/lexicon.ts';
 import { useSaves } from '../game/saveCodec.ts';
-import { loadOptions } from '../game/settings.ts';
+import { loadOptions, useLooks } from '../game/settings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
 import { readTitleExe } from '../u4/data/titleExe.ts';
 import { loadU4Data } from '../u4/game/data.ts';
+import { U4_LOOKS } from '../u4/game/enhanced.ts';
 import { U4Game } from '../u4/game/game.ts';
 import { newParty, readingFor } from '../u4/game/newGame.ts';
 import { U4Play } from '../u4/game/play.ts';
@@ -62,6 +63,8 @@ async function u4Files(): Promise<GameFiles> {
 async function start(): Promise<void> {
   useStore(new MemoryStore());
   useSaves(ultima4Saves);
+  // Ultima IV's looks (enhanced.ts U4_LOOKS), before its settings are read: PC EGA in place of any it does not offer.
+  useLooks(U4_LOOKS);
   const files = await u4Files();
   const data = loadU4Data(files);
   const baked = (await (await fetch('/graphics/u4-fonts.json')).json()) as BakedFonts;

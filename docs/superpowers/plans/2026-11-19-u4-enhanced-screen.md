@@ -166,7 +166,8 @@ it is in a fight (`g.battle.turn`) one inverse bar in that colour; on the frame 
 (0x1A) left and, with Status letters, the state's letter (not G) right. Row 9: `F:` food, `G:` gold, or `SHP:` hull
 aboard ship (as 1985's row 10). Row 10, the band: the spell at work (`exe.spellNames` by its letter; the horn "Horn") and
 its turns, capped as Ultima V's band. The map's top border, cells 5-18 (painted over first): the moons capped at
-column 10, RUNES.CH's 0x30 + Trammel's then Felucca's phase in light grey; below ground `L` and the level. The bottom
+column 10, RUNES.CH's 0x30 + Trammel's then Felucca's phase in light grey (0x30 new, 0x34 full; CHARSET's are
+the same shapes turned by one, 0x1B new and 0x17 full, which Retro draws as ((phase - 1) & 7) + 0x14); below ground `L` and the level. The bottom
 border (8,185)-(183,191) painted, then centred and capped: `Wind:` and the arrow it blows toward (W 0x1A, N 0x19, E
 0x1B, S 0x18); below ground the facing's name (`exe.dungeon.dirNames`). In a fight, as where it was fought.
 
@@ -229,3 +230,11 @@ the executor's ledger and report.
   console errors.
 - Not done (their plans): Ztats (8b); Remastered and the bake (8c-8e); a mid-game change of interface (no in-play
   Settings yet); the party box's title (Mana, XP) with Ztats.
+
+Review fixes (2026-11-19): the spell's card fifteen columns wide in Enhanced (its sixteenth was the frame's edge, never
+drawn again); the fight's turn bar on no one between the members' turns (the foes' half, the round's end; `Battle.turn`
+-1 there); the casters' magic a number alone in the Enhanced line, the state by colour; the dev title page registers
+Ultima IV's looks; tests for the rows a smaller party leaves, the small view's slot (y 91), each wind's arrow and each
+moon's shape against 1985's. The shared Settings notes that read Ultima V's: `docs/upstream-u4-enhanced-seams-notes.md`.
+Checks: `npm test` 370 files, 3006 passed; `test:nodata` 547; lint, build, prettier clean; the fuzzer 2000 fights, 0
+with faults.

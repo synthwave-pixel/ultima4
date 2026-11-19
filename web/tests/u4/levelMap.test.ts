@@ -231,12 +231,13 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     const { g, p, fills, play } = onScreen('standard');
     const moves: string[] = [];
     p.fx.transfer = (from, to, x1, y1, x2, y2) => void moves.push(`transfer ${[from, to, x1, y1, x2, y2].join()}`);
-    p.fx.transferScaled = (from, to) => void moves.push(`scaled ${from},${to}`);
+    p.fx.transferScaled = (from, to, ...at) => void moves.push(`scaled ${from},${to} at ${at[4]},${at[5]}`);
     markCells(g, [[0, 3, 3]], SEEN);
     g.options.dungeonView = 'full';
     (play as unknown as { refresh(): void }).refresh();
     expect(fills).toContainEqual([8, 8, 8 + 0xb0 - 1, 8 + 0xb0 - 1, 0]);
-    expect(moves).toEqual(['transfer 0,1,8,8,183,183', 'scaled 1,0']);
+    // The view small in the slot under the panel for eight (slotRow 11): from (224, 91), 64 a side.
+    expect(moves).toEqual(['transfer 0,1,8,8,183,183', 'scaled 1,0 at 224,91']);
   });
 
   it('is taken off the log when the party climbs out, and while a fight has the view', async () => {

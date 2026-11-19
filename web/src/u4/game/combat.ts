@@ -568,11 +568,13 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
   while (!ended(b)) {
     let acted = false;
     for (let i = 0; i < g.s.size && !ended(b); i++) {
-      b.turn = i;
+      // The member whose turn it is (Use's altar room reads it; the Enhanced panel bars them): none between turns.
+      b.turn = -1;
       // Solo over when the one alone can no longer act (fled, dead or asleep): else none would ever act again.
       if (b.solo !== null && (!b.party[b.solo] || !conscious(g, b.solo))) b.solo = null;
       // Solo (task 8): the others pass.
       if (b.party[i] && conscious(g, i) && (b.solo === null || b.solo === i)) {
+        b.turn = i;
         view.panel();
         acted = true;
         if (!(await memberTurn(g, view, i))) {
@@ -583,6 +585,7 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
       }
       if (afterTurn(g, view, i)) i--;
     }
+    b.turn = -1; // the foes' half: no member's turn
     if (!ended(b)) await theirTurn(g, view);
     view.draw();
     view.panel();

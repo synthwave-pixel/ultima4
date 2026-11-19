@@ -25,6 +25,7 @@ import type { Foe } from './battle.ts';
 import { FLEEING } from './blows.ts';
 import { chestInFight, openChest } from './chest.ts';
 import { foeAt, nextSquare, strikeFoe, type CombatView } from './combat.ts';
+import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
 import { inWindow, windowAt } from './wanderers.ts';
@@ -484,12 +485,17 @@ export async function castSpell(g: U4Game, view: MagicView, caster: number, spel
   return 'cast';
 }
 
-/** What each member's row shows while the caster is chosen: their magic, grey for one whose class holds none. */
+/**
+ * What each member's row shows while the caster is chosen: their magic, grey for one whose class holds none - and in
+ * 1985's panel their state's letter after it, as the hit points have it; the Enhanced panel shows the state by the
+ * name's colour alone (enhanced.ts).
+ */
 function magicMarks(g: U4Game): (i: number) => { text: string; colour: number } | null {
   return (i) => {
     const m = g.s.members[i];
     if (i >= g.s.size) return null;
-    return { text: `${String(m.mp).padStart(3)}${m.status}`, colour: manaCap(m.cls, m.int) ? Colour.mana : Colour.darkGray };
+    const mp = String(m.mp).padStart(3);
+    return { text: enhanced(g) ? mp.trim() : `${mp}${m.status}`, colour: manaCap(m.cls, m.int) ? Colour.mana : Colour.darkGray };
   };
 }
 

@@ -54,7 +54,7 @@ export interface Battle {
   /** D_96F8: what came at the party - the pirate ship itself - by which the end is judged (C_837A, C_8283). */
   foe: number;
   from: FoeFrom | null;
-  /** The member whose turn it is. */
+  /** The member whose turn it is, or -1 between the members' turns (the foes', the round's end, before the first). */
   turn: number;
   /** Solo: the one member who acts (the others pass), or null. */
   solo: number | null;
@@ -211,7 +211,7 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
     enemy,
     foe: foeTile,
     from,
-    turn: 0,
+    turn: -1,
     solo: null,
     snap: null,
     ambush: camp !== undefined,
@@ -294,7 +294,7 @@ export function beginRoom(g: U4Game, say: (text: string) => void): Battle {
     enemy: 0,
     foe: 0,
     from: null,
-    turn: 0,
+    turn: -1,
     solo: null,
     snap: null,
     ambush: false,

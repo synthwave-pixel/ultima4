@@ -207,8 +207,12 @@ export function enhancedPanel(g: U4Game, weigh?: (member: number) => Mark | null
 
 /** The wind's way as an arrow, by Ultima IV's wind (W, N, E, S): the way it blows toward (a north wind southward). */
 const WIND_ARROWS = [0x1a, 0x19, 0x1b, 0x18];
-/** The moons' phases in RUNES.CH (Ultima V's, frame.ts drawMoons): new 0x30 through full 0x34 to the last 0x37. */
-const PHASES = 0x30;
+/**
+ * A moon's phase (0 new, 4 full) as its glyph in RUNES.CH (Ultima V's, frame.ts drawMoons): new 0x30, full 0x34, the
+ * phase itself from 0x30. CHARSET's own run from 0x14 a phase behind - 0x1B new, 0x17 full: 1985's C_3A80 draws
+ * ((phase - 1) & 7) + 0x14 - so the two sets are the same eight shapes, turned by one.
+ */
+export const PHASE_GLYPH = (phase: number): number => 0x30 + (phase & 7);
 
 /**
  * The map's borders (Ultima V's frame.ts drawMoons, drawBottomLine; 1985's C_3A80 and C_353D): on the top, both moons'
@@ -231,8 +235,8 @@ export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: numb
   if (sky) {
     t.font = 1;
     t.win.fg = Colour.lightGray;
-    g.printChar(PHASES + (sky.trammel & 7));
-    g.printChar(PHASES + (sky.felucca & 7));
+    g.printChar(PHASE_GLYPH(sky.trammel));
+    g.printChar(PHASE_GLYPH(sky.felucca));
     t.font = 0;
     t.win.fg = fg;
   } else g.print(`L${g.s.z + 1}`);
