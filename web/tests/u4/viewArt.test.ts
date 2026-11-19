@@ -397,6 +397,8 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
     party(s);
     s.g.s.members[1].status = 'S';
+    // The sleeper kept asleep through the two steps (a sleeper wakes one turn in eight: endTurn's roll never 0 here).
+    s.g.random = (lo, hi) => Math.min(hi, lo + 1);
     s.g.town = { map: new Uint8Array(32 * 32).fill(0x3e), talk: [], floor: 1, door: null };
     Object.assign(s.g.s, { x: 10, y: 16, location: 5, transport: 0x1f });
     empty(s);

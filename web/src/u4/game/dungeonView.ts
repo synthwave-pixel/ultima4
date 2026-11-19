@@ -349,8 +349,9 @@ class Painter {
 
 /**
  * The cells the view shows (C_B4DF's walk, as Painter.walls draws it): each depth's cell as far as the walk goes, the
- * two beside it where it draws them (a passage's sides, an opening's), and the wall beyond at depth 4 where it is drawn.
- * None in the dark. What the dungeon map keeps as seen (decision 7: levelMap.ts).
+ * two beside it where it draws them (a passage's sides, an opening's), and the wall beyond at depth 4 where it is drawn
+ * - not in the corridor, which draws no wall there (corridorView.ts). None in the dark. What the dungeon map keeps as
+ * seen (decision 7: levelMap.ts).
  */
 export function shownCells(g: U4Game): [number, number][] {
   const s = g.s;
@@ -368,27 +369,46 @@ export function shownCells(g: U4Game): [number, number][] {
     out.push(atDepth(g, e, -1), atDepth(g, e, 1));
   }
   const beyond = atDepth(g, 4, 0);
-  if (cell(g, s.z, ...beyond) >> 4 >= 0xe) out.push(beyond);
+  if (!corridorOf(g) && cell(g, s.z, ...beyond) >> 4 >= 0xe) out.push(beyond);
   return out;
 }
 
+/** A creature's mark in cell `c` (1-15), or 0: not a trap's, a fountain's or a field's low nibble, nor a door's, room's or wall's. */
+function markIn(c: number): number {
+  const kind = c & 0xf0;
+  return kind !== 0x80 && kind !== 0x90 && kind !== 0xa0 && kind < 0xd0 ? c & 0x0f : 0;
+}
+
 /**
- * The creature the view shows (C_ADEF's first thing down the four cells, as Painter.things draws it): its cell and its
- * tile, or null - behind a thing, a field, a wall, a door ahead or a room, or in the dark.
+ * The creatures the view shows, the nearest first, each its cell and tile: in the corridor every creature in the cells
+ * straight ahead at depths 1-3 as far as the walk goes (Ultima V's contents draws each cell's, behind a thing too);
+ * in the line view C_ADEF's first thing down the four cells, if it is a creature (as Painter.things draws it) - none
+ * behind a thing, a field, a wall, a door ahead or a room. None in the dark.
  */
-export function sightedCreature(g: U4Game): { x: number; y: number; tile: number } | null {
+export function shownCreatures(g: U4Game): { x: number; y: number; tile: number }[] {
   const s = g.s;
-  if (s.flying === 0) return null;
+  if (s.flying === 0) return [];
+  const corridor = corridorOf(g) !== null;
+  const out: { x: number; y: number; tile: number }[] = [];
   for (let e = 0; e <= 3; e++) {
     const [x, y] = atDepth(g, e, 0);
     const c = cell(g, s.z, x, y);
     const kind = c & 0xf0;
-    if (c & 0x0f && kind !== 0x80 && kind !== 0x90 && kind !== 0xa0 && kind < 0xd0)
-      return { x, y, tile: FIRST_CREATURE + (c & 0x0f) * 4 - 4 };
-    if (kind === 0x40 || kind === 0x70 || kind === 0x90 || kind === 0xb0 || kind === 0xa0) return null;
-    if (kind >= 0xc0 && (e !== 0 || c >= 0xd0)) return null;
+    if (corridor) {
+      if (kind === 0xa0 || kind >= 0xd0 || (kind === 0xc0 && e > 0)) break;
+      if (e > 0 && markIn(c)) out.push({ x, y, tile: FIRST_CREATURE + markIn(c) * 4 - 4 });
+      continue;
+    }
+    if (markIn(c)) return [{ x, y, tile: FIRST_CREATURE + markIn(c) * 4 - 4 }];
+    if (kind === 0x40 || kind === 0x70 || kind === 0x90 || kind === 0xb0 || kind === 0xa0) return [];
+    if (kind >= 0xc0 && (e !== 0 || c >= 0xd0)) return [];
   }
-  return null;
+  return out;
+}
+
+/** The creature the view shows nearest (shownCreatures' first): its cell and its tile, or null. */
+export function sightedCreature(g: U4Game): { x: number; y: number; tile: number } | null {
+  return shownCreatures(g)[0] ?? null;
 }
 
 /**

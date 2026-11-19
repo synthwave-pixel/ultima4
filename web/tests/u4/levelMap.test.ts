@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { testArt } from './remasteredHelpers.ts';
+import { testArt, testCorridor } from './remasteredHelpers.ts';
 import { AVATAR_FRAMES } from '../../src/u4/game/viewArt.ts';
 import { K } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
@@ -10,7 +10,7 @@ import { drawDungeonMap, dungeonMapSource } from '../../src/game/dungeonMap.ts';
 import { Pad } from '../../src/game/io.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { steps } from './helpers.ts';
-import { advance, cellEffect } from '../../src/u4/game/dungeon.ts';
+import { advance, cellEffect, stepFrom } from '../../src/u4/game/dungeon.ts';
 import { encodeMapped, FOUND, levelRecord, markCells, SEEN, validMapped } from '../../src/u4/game/levelMap.ts';
 import { dungeonVision } from '../../src/u4/game/peer.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
@@ -243,6 +243,27 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     // The creature the view sees, two cells ahead (its mark 3: 1985's 0x98), in the art's tile too.
     g.dungeon!.levels[0][3 * 8 + 5] = 0x03;
     expect(lv.creatures()[0]).toMatchObject({ x: 5, y: 3, tile: art(0x98) });
+  });
+
+  it('shows every creature the corridor draws, each walking as its slot (plan 8e)', () => {
+    const { g } = onScreen('standard');
+    Object.assign(g.options, { tileSet: 'standard', tiles: 'modern-pc' });
+    g.remastered = testCorridor();
+    const art = (t: number): number => testArt().tileOf[t];
+    const s = g.s;
+    const level = g.dungeon!.levels[s.z];
+    // Two ahead of the party, and one behind a chest beyond it: both in the corridor; the second walks as slot 4.
+    const [a, b, c] = [1, 2, 3].map((n) => stepFrom(s.x, s.y, s.facing, n));
+    for (const [x, y] of [a, b, c]) level[y * 8 + x] = 0;
+    level[b[1] * 8 + b[0]] = 0x41;
+    level[c[1] * 8 + c[0]] = 0x02;
+    const n = g.monsters;
+    [n.tile[4], n.x[4], n.y[4], n.movement[4]] = [0x94, c[0], c[1], s.z];
+    const lv = dungeonMapSource(g)!.level()!;
+    expect(lv.creatures()).toEqual([
+      { x: b[0], y: b[1], tile: art(0x90), mover: 'c0' },
+      { x: c[0], y: c[1], tile: art(0x94), mover: 'a4' },
+    ]);
   });
 
   it('puts the whole level in the view’s place, the view small beside it, copied off the screen first', () => {

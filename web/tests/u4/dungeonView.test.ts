@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { unpackExe } from '../../src/u4/data/exepack.ts';
 import { DS } from '../../src/u4/data/itemText.ts';
-import { drawDungeon, PC_EGA, PC_LINES, shownCells, sightedCreature } from '../../src/u4/game/dungeonView.ts';
+import { drawDungeon, PC_EGA, PC_LINES, shownCells, shownCreatures, sightedCreature } from '../../src/u4/game/dungeonView.ts';
 import { FOUND, levelRecord, SEEN } from '../../src/u4/game/levelMap.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { u4Files } from './helpers.ts';
-import { testArt } from './remasteredHelpers.ts';
+import { testArt, testCorridor } from './remasteredHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 
 beforeEach(memoryStore);
@@ -22,11 +22,11 @@ type Line = [number, number, number, number, number];
  * A party at (3,3) of a level all wall but what `open` says (cells by [x, y, value]), facing `facing`, with light; the
  * view drawn, and what was drawn kept: each line with its pen, each tile, each scaled thing.
  */
-function view(facing: number, open: [number, number, number][], light = 50, remastered = false) {
+function view(facing: number, open: [number, number, number][], light = 50, remastered: boolean | 'corridor' = false) {
   const it = inDungeon(DECEIT);
   if (remastered) {
     Object.assign(it.g.options, { tileSet: 'standard', tiles: 'modern-pc' });
-    it.g.remastered = testArt();
+    it.g.remastered = remastered === 'corridor' ? testCorridor() : testArt();
   }
   const s = it.g.s;
   [s.x, s.y, s.z, s.facing, s.flying] = [3, 3, 0, facing, light];
@@ -201,5 +201,37 @@ describe('the view below in Remastered, till its corridor (plan 8e)', () => {
   it('fills a field’s face with its Remastered tile', () => {
     const v = view(1, [[3, 2, 0xa2], [3, 1, 0]], 50, true); // prettier-ignore
     expect(v.tiles.filter(([t]) => t === art(0x46)).length).toBe(49);
+  });
+});
+
+describe('what the corridor shows, kept for the map (plan 8e)', () => {
+  const corridor = (open: [number, number, number][], light = 50) => view(1, open, light, 'corridor');
+  it('sees every creature down the corridor, nearest first, behind a thing too, none in the party’s cell', () => {
+    // A chest at depth 1, a rat at 2: the corridor draws the rat; the line view stops at the chest.
+    const open: [number, number, number][] = [[3, 2, 0x40], [3, 1, 0x01]]; // prettier-ignore
+    expect(shownCreatures(corridor(open).g)).toEqual([{ x: 3, y: 1, tile: 0x90 }]);
+    expect(shownCreatures(view(1, open).g)).toEqual([]);
+    // A bat at 1 and an orc at 3: both, the bat first.
+    const two = corridor([[3, 2, 0x02], [3, 1, 0], [3, 0, 0x0d]]); // prettier-ignore
+    expect(shownCreatures(two.g)).toEqual([
+      { x: 3, y: 2, tile: 0x94 },
+      { x: 3, y: 0, tile: 0xc0 },
+    ]);
+    expect(sightedCreature(two.g)).toEqual({ x: 3, y: 2, tile: 0x94 });
+    // In the party's own cell: none (the corridor draws none there).
+    expect(shownCreatures(corridor([[3, 3, 0x01]]).g)).toEqual([]);
+  });
+  it('sees none behind a field, a door ahead or in the dark', () => {
+    expect(shownCreatures(corridor([[3, 2, 0xa0], [3, 1, 0x01]]).g)).toEqual([]); // prettier-ignore
+    expect(shownCreatures(corridor([[3, 2, 0xc0], [3, 1, 0x01]]).g)).toEqual([]); // prettier-ignore
+    expect(shownCreatures(corridor([[3, 2, 0x01]], 0).g)).toEqual([]);
+    // A door underfoot: the creature beyond it seen.
+    expect(shownCreatures(corridor([[3, 3, 0xc0], [3, 2, 0x01]]).g)).toEqual([{ x: 3, y: 2, tile: 0x90 }]); // prettier-ignore
+  });
+  it('keeps no wall beyond at depth 4 - the corridor draws none', () => {
+    const open: [number, number, number][] = [[3, 2, 0], [3, 1, 0], [3, 0, 0]]; // prettier-ignore
+    expect(shownCells(corridor(open).g)).not.toContainEqual([3, 7]);
+    expect(shownCells(corridor(open).g)).toContainEqual([3, 0]);
+    expect(shownCells(view(1, open).g)).toContainEqual([3, 7]);
   });
 });

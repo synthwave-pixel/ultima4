@@ -74,13 +74,17 @@ export function squareOf(fb: Framebuffer, x: number, y: number): Uint32Array {
   return out;
 }
 
-/** The art's corridor (u4/ui/corridorArt.ts) made from the committed sheet and tables, set on testArt() once: its art too. */
+let withCorridor: U4Remastered | undefined;
+/**
+ * The art with its corridor (u4/ui/corridorArt.ts) made from the committed sheet and tables, once: testArt()'s own art
+ * and maps, testArt() itself left without one (the line view's tests).
+ */
 export function testCorridor(): U4Remastered {
-  const r = testArt();
-  if (!r.corridor) {
+  if (!withCorridor) {
+    const r = testArt();
     const sheet = decodePng(graphic('u4-u5-dungeon.png'));
     const tables = JSON.parse(new TextDecoder().decode(graphic('u4-u5-dungeon.json'))) as CorridorTables;
-    r.corridor = makeCorridor(r, sheet.data, sheet.width, tables);
+    withCorridor = { ...r, corridor: makeCorridor(r, sheet.data, sheet.width, tables) };
   }
-  return r;
+  return withCorridor;
 }

@@ -55,7 +55,7 @@ import type { MagicView } from './spellCard.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { byCompass, MAP_NAMES } from './levelMap.ts';
 import { dungeonMapSource } from '../../game/dungeonMap.ts';
-import { sightedCreature } from './dungeonView.ts';
+import { shownCreatures } from './dungeonView.ts';
 import { showVirtues } from './virtue.ts';
 import { enhanced } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
@@ -180,12 +180,11 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
 
 /**
  * Whether the cell at (x, y) holds something the party would act on, or be acted on by, stepping into it - as the map
- * shows it (a trap not found being the passage it looks): the creature sighted there, anything but bare passage and a
- * door; and rock, which only "Blocked!" would answer.
+ * shows it (a trap not found being the passage it looks): a creature the view shows there, anything but bare passage
+ * and a door; and rock, which only "Blocked!" would answer.
  */
 function worthALook(g: U4Game, x: number, y: number): boolean {
-  const c = sightedCreature(g);
-  if (c && c.x === x && c.y === y) return true;
+  if (shownCreatures(g).some((c) => c.x === x && c.y === y)) return true;
   const kind = dungeonMapSource(g)?.level()?.kind(x, y) ?? 'floor';
   return kind !== 'floor' && kind !== 'door';
 }

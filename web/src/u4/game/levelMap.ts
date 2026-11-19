@@ -15,7 +15,7 @@ import { Colour } from '../../ui/colours.ts';
 import { memberTile } from './battle.ts';
 import { ENHANCED_LOG_ROW, enhanced } from './enhanced.ts';
 import { cell } from './dungeon.ts';
-import { sightedCreature } from './dungeonView.ts';
+import { shownCreatures } from './dungeonView.ts';
 import type { U4Game } from './game.ts';
 
 /** A cell the view (or a gem) has shown. */
@@ -144,10 +144,13 @@ function u4Level(g: U4Game): MapLevel {
     get dark() {
       return g.s.flying === 0;
     },
-    creatures: () => {
-      const c = sightedCreature(g);
-      return c ? [{ ...c, tile: artTile(g, c.tile), mover: 'c' }] : [];
-    },
+    // Each the view shows (dungeonView.ts shownCreatures), walking as its slot in the level's table where one stands there.
+    creatures: () =>
+      shownCreatures(g).map((c, k) => {
+        const n = g.monsters;
+        const slot = n.tile.findIndex((t, i) => t !== 0 && n.movement[i] === g.s.z && n.x[i] === c.x && n.y[i] === c.y);
+        return { ...c, tile: artTile(g, c.tile), mover: slot >= 0 ? `a${slot}` : `c${k}` };
+      }),
     // The Enhanced screen's map in PC EGA's tiles (pcEgaLook), Remastered's art for them in Remastered (till its own
     // cells, plan 8e); Retro's draws the map's own shapes.
     look: (kind, detail) => {
