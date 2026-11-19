@@ -582,7 +582,8 @@ All five recommendations taken, and the calls above stand:
 1. (a): the player's own Ultima IV tile, lifted and toned, where Ultima V has no art; new art only where the owner
    marks one on the dev page (likely the balloon and the hull pieces).
 2. (a): the party dressed as Ultima V dresses a companion, by person (so by class).
-3. (a): the bake ships only the TILES.16 tiles the map points at, pinned by a test.
+3. (a): the bake ships only the TILES.16 tiles the map points at, pinned by a test - since plan 8g the map's tiles and
+   the mirror's figures (every frame of the walking figures the Appearance screen walks: 10 more, 170 of 512).
 4. (a): Ztats in plan 8 (8b), both interfaces.
 5. (a): nothing more for the virtues on the Enhanced screen.
 

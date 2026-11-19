@@ -33,12 +33,12 @@ const graphic = (file: string): Uint8Array => new Uint8Array(readFileSync(new UR
 const manifest = JSON.parse(new TextDecoder().decode(graphic('standard-tiles.json'))) as Manifest;
 const hex = (ts: number[]): string => ts.map((t) => t.toString(16)).join(' ');
 
-describe('the TILES.16 tiles the bake ships (decision 3(a))', () => {
-  it('ships exactly the tiles the map points at and what drawing them reads', () => {
+describe('the TILES.16 tiles the bake ships (decision 3(a): the map’s tiles and the mirror’s figures)', () => {
+  it('ships exactly the map’s tiles, what drawing them reads, and the mirror’s figures', () => {
     const sheet = decodePng(graphic('u4-u5-tiles.png'));
     const [want, got] = [shippedTiles(manifest), shippedIn(sheet.data, sheet.width)];
     const differ = [...want.filter((t) => !got.includes(t)), ...got.filter((t) => !want.includes(t))];
-    expect(differ, `the baked tiles differ from the map's at ${hex(differ)}: npm run u4bake`).toEqual([]);
+    expect(differ, `the baked tiles differ from the map's and the mirror's at ${hex(differ)}: npm run u4bake`).toEqual([]);
   });
 
   it('follows a tile to the tiles drawn under it, and ships what deriving any reads', () => {
@@ -46,10 +46,11 @@ describe('the TILES.16 tiles the bake ships (decision 3(a))', () => {
     expect(ship).toContain(0x1d); // the bridge
     expect(ship).toContain(0x02); // the water under it (standard-tiles.json under)
     for (const t of READS) expect(ship).toContain(t);
-    // A figure no row names is not shipped (nothing is drawn under a figure).
-    const named = new Set(ART_MAP.flatMap((r) => (r.source.kind === 'u5' ? [r.source.tile] : [])));
-    const unnamed = Array.from({ length: 0x100 }, (_, i) => 0x100 + i).find((t) => !named.has(t))!;
-    expect(ship).not.toContain(unnamed);
+    // A figure neither a row nor the mirror names (MIRROR_FIGURES) is not shipped (nothing is drawn under a figure).
+    const named = new Set([...ART_MAP.flatMap((r) => (r.source.kind === 'u5' ? [r.source.tile] : [])), ...MIRROR_FIGURES]);
+    const unnamed = Array.from({ length: 0x100 }, (_, i) => 0x100 + i).filter((t) => !named.has(t));
+    expect(unnamed.length).toBeGreaterThan(0);
+    expect(ship.filter((t) => unnamed.includes(t)).map((t) => t.toString(16))).toEqual([]);
   });
 
   it('ships every frame of the figures the mirror walks: the five the Avatar may take and each class’s (plan 8g)', () => {
