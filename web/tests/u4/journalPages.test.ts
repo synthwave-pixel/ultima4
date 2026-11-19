@@ -1,0 +1,293 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { runeLetter, syllables } from '../../src/u4/data/codexText.ts';
+import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
+import type { U4Game } from '../../src/u4/game/game.ts';
+import { flow, visionSeen } from '../../src/u4/game/journal.ts';
+import {
+  ITEM_TELLERS,
+  MANTRA_TELLERS,
+  RUNE_TELLERS,
+  STONE_TELLERS,
+  SYLLABLE_KEEPERS,
+  THING_TELLERS,
+  type Teller,
+} from '../../src/u4/game/journalHints.ts';
+import { journalTop, MYSTERY, type JournalLine } from '../../src/u4/game/journalPages.ts';
+import { says } from '../../src/u4/game/talk.ts';
+import { enter, PLACE_FILES } from '../../src/u4/game/town.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { data, memoryStore, party } from './magicHelpers.ts';
+
+beforeAll(() => useLexicon(u4Lexicon(data)));
+beforeEach(memoryStore);
+afterEach(() => useStore());
+
+const exe = data.exe;
+const record = ([place, n]: Teller): TalkRecord => readTalk(data.files.get(`${PLACE_FILES[place - 1]}.TLK`))[n - 1]!;
+/** All a record can say, one paragraph, and its two keywords. */
+const told = (t: Teller): string => {
+  const r = record(t);
+  return flow([r.job, r.health, r.answer1, r.answer2, r.question, r.yes, r.no, r.keyword1, r.keyword2].join(' '));
+};
+
+/** The top line named `name`'s own lines. */
+const page = (g: U4Game, name: string): JournalLine[] => journalTop(g).find((l) => l.label.startsWith(name))!.open!.lines;
+/** Everything a page shows without a hint asked: its labels, notes and what A reads. */
+const shown = (lines: JournalLine[]): string =>
+  lines.map((l) => [l.label, l.note ?? '', ...(l.read ?? []).map((r) => r.text)].join(' ')).join(' | ');
+/** Everything the journal shows at all, its hints aside. */
+const everything = (g: U4Game): string => {
+  const out: string[] = [];
+  const walk = (lines: JournalLine[]): void => {
+    out.push(shown(lines));
+    for (const l of lines) if (l.open) walk(l.open.lines);
+  };
+  walk(journalTop(g));
+  return out.join(' || ');
+};
+const whole = (w: string): RegExp => new RegExp(`(^|[^a-z])${w}([^a-z]|$)`, 'i');
+
+describe("the journal's facts (journalHints.ts)", () => {
+  it('names who tells of each thing as the player’s files have it', () => {
+    // The mantras: each said whole - Humility's as pride's, turned about (Magincia's ghost).
+    exe.shrine.mantras.forEach((m, v) => {
+      const text = told(MANTRA_TELLERS[v]);
+      expect(whole(m).test(text) || whole([...m].reverse().join('')).test(text)).toBe(true);
+    });
+    // The runes: a RUNE keyword, or the rune named; each in the town the rune lies in but Spirituality's (Skara Brae's
+    // ankh tells of the one in Lord British's castle).
+    RUNE_TELLERS.forEach((t, v) => {
+      expect(told(t)).toMatch(/\brunes?\b/i);
+      const lies = exe.items.search.runes.find((r) => r.bit === 1 << v)!.place;
+      expect(t[0] === lies).toBe(v !== 6);
+    });
+    expect(told(STONE_TELLERS[6])).toMatch(/\bwhite stone\b/i);
+    expect(told(STONE_TELLERS[7])).toMatch(/\bblack stone\b/i);
+    for (const [what, t] of Object.entries(ITEM_TELLERS)) expect(told(t)).toMatch(new RegExp(`\\b${what}\\b`, 'i'));
+    const things: Record<string, RegExp> = {
+      horn: /\bhorn\b/i,
+      wheel: /\bwheel\b/i,
+      skull: /\bskull\b/i,
+      sextant: /\bsextants?\b/i,
+      telescope: /\btelescope\b/i,
+      mysticArmour: /\bmystic armou?r\b/i,
+      mysticWeapons: /\bmystic weapons\b/i,
+    };
+    for (const [what, t] of Object.entries(THING_TELLERS)) expect(told(t)).toMatch(things[what]);
+    syllables(exe.codex.passage).forEach((syl, i) => expect(told(SYLLABLE_KEEPERS[i])).toMatch(new RegExp(`'${syl}'`, 'i')));
+  });
+
+  it('pins what lies where: the stones by dungeon, the visions’ things, Spirituality’s shrine', () => {
+    // D_0884's stones by dungeon (Deceit's first): as Britain's Joe and Yew's druid say of the yellow and the green.
+    const c = exe.items.stoneColours;
+    expect(told([6, 7])).toMatch(new RegExp(`${c[1]} stone is in the dungeon ${exe.placeNames[17]}`, 'i'));
+    expect(told([8, 16])).toMatch(new RegExp(`${c[3]} stone in '${exe.placeNames[19]}'`, 'i'));
+    // The third vision of Valor, Honesty, Compassion: the bell, book, candle; of Spirituality, Humility: the stones.
+    const third = (v: number): string => exe.shrine.visions[v][2];
+    expect([third(2), third(0), third(1)].map((t) => /\b(bell|book|candle)\b/i.exec(t)?.[1].toLowerCase())).toEqual([
+      'bell',
+      'book',
+      'candle',
+    ]);
+    expect(third(6)).toMatch(new RegExp(`${c[6]} Stone`, 'i'));
+    expect(third(7)).toMatch(new RegExp(`${c[7]} Stone`, 'i'));
+    // Spirituality's shrine has no square: its place is Humility's.
+    expect(exe.places[30]).toEqual(exe.places[31]);
+  });
+});
+
+describe("the journal's pages (journalPages.ts)", () => {
+  it('lists the quest’s parts with their counts', () => {
+    const { g } = party(1);
+    expect(journalTop(g).map((l) => l.label)).toEqual([
+      'Virtues           0/8',
+      'Runes             0/8',
+      'Stones            0/8',
+      'Bell Book Candle  0/3',
+      'Three-part key    0/3',
+      'Word of Passage   0/3',
+      'Other things      0/6',
+      'Places           0/16',
+      'Dungeons          0/8',
+      'Companions        0/7',
+      'Clues heard         0',
+    ]);
+    expect(journalTop(g).every((l) => l.label.length === 21)).toBe(true);
+  });
+
+  it('keeps a virtue’s shrine, rune, mantra, visions and rune letter till they are earned', () => {
+    const { g } = party(1);
+    g.s.karma.fill(50);
+    const honesty = (): JournalLine => page(g, 'Virtues')[0];
+    expect(honesty().label).toBe(`${exe.names[151]}${'Seeking'.padStart(21 - exe.names[151].length)}`);
+    expect(honesty().note).toBe('Nothing yet known of its shrine.');
+    const ahm = exe.shrine.mantras[0];
+    expect(everything(g)).not.toMatch(whole(ahm));
+    // A word that only begins as a mantra is none (Justice's "beh": "behind").
+    g.words.add('behind');
+    expect(shown(page(g, 'Virtues'))).not.toMatch(whole(exe.shrine.mantras[3]));
+    g.words.add(ahm);
+    g.journal.shrines.push(0);
+    g.s.runes = 1;
+    expect(honesty().note).toBe(`Shrine found. Rune held. Mantra: ${ahm.toUpperCase()}.`);
+    // The visions: none read till seen; seen, read in full.
+    expect(shown([honesty()])).not.toContain(exe.shrine.visions[0][0]);
+    visionSeen(g, 0, 1);
+    expect(honesty().read!.map((r) => r.text)).toContain(exe.shrine.visions[0][0]);
+    expect(shown([honesty()])).not.toContain(exe.shrine.visions[0][1]);
+    // The rune's letter only on its own line, elevated.
+    expect(shown(page(g, 'Virtues'))).not.toMatch(/Elevated|its rune [A-Z]/);
+    g.s.karma[0] = 0;
+    expect(honesty().label.trimEnd().endsWith('Elevated')).toBe(true);
+    expect(honesty().note).toContain(`Elevated: its rune ${runeLetter(exe.codex, 0)}.`);
+    expect(shown(page(g, 'Virtues').slice(1))).not.toMatch(/its rune [A-Z]/);
+    expect(journalTop(g)[0].label.endsWith('1/8')).toBe(true);
+  });
+
+  it('keeps each rune a mystery till held', () => {
+    const { g } = party(1);
+    expect(page(g, 'Runes').map((l) => l.note)).toEqual(Array<string>(8).fill(MYSTERY));
+    g.s.runes = 1 << 2;
+    expect(page(g, 'Runes')[2]).toMatchObject({ label: `${exe.names[153]}${'held'.padStart(21 - exe.names[153].length)}`, note: 'Held.' });
+    expect(page(g, 'Runes').filter((l) => l.note === MYSTERY)).toHaveLength(7);
+  });
+
+  it('names a stone only once heard of or held; the white and black’s hint only once known', () => {
+    const { g } = party(1);
+    const c = exe.items.stoneColours;
+    expect(page(g, 'Stones').map((l) => l.label)).toEqual(Array<string>(8).fill('Mystery...'));
+    for (const colour of c) expect(everything(g)).not.toMatch(whole(colour));
+    expect(page(g, 'Stones')[6].hint).toBe('Nothing is known of it yet.');
+    g.journal.named.push('stone:1');
+    g.s.stones = 1;
+    expect(page(g, 'Stones')[0].label.startsWith(c[0])).toBe(true);
+    expect(page(g, 'Stones')[0].note).toBe('Held.');
+    expect(page(g, 'Stones')[1]).toMatchObject({ label: c[1].padEnd(21), note: 'Heard of.' });
+    // The white stone: the vision that tells of it seen, its teller named in the hint (none of its square).
+    visionSeen(g, 6, 3);
+    expect(page(g, 'Stones')[6].label.startsWith(c[6])).toBe(true);
+    expect(page(g, 'Stones')[6].hint).toContain(flow(record(STONE_TELLERS[6]).name));
+  });
+
+  it('keeps the bell, book and candle unnamed till heard of, and their order till their visions are seen', () => {
+    const { g } = party(1);
+    expect(page(g, 'Bell Book Candle').map((l) => l.label)).toEqual(Array<string>(3).fill('Mystery...'));
+    g.journal.named.push('bell');
+    expect(page(g, 'Bell Book Candle')[0].note).toBe('Heard of.');
+    expect(page(g, 'Bell Book Candle')[0].read).toBeUndefined();
+    visionSeen(g, 2, 3); // Valor's third: the bell's order
+    expect(page(g, 'Bell Book Candle')[0].read!.map((r) => r.text)).toEqual([exe.shrine.visions[2][2]]);
+    g.s.items |= 1 << 4;
+    expect(page(g, 'Bell Book Candle')[0].label.trimEnd().endsWith('held')).toBe(true);
+    g.s.items |= 1 << 12;
+    expect(page(g, 'Bell Book Candle')[0].label.trimEnd().endsWith('used')).toBe(true);
+    expect(page(g, 'Bell Book Candle')[1].label).toBe('Mystery...');
+  });
+
+  it('shows the key’s parts held by principle, and each syllable only once heard', () => {
+    const { g } = party(1);
+    const parts = syllables(exe.codex.passage);
+    expect(page(g, 'Three-part key').map((l) => l.note)).toEqual(['Not held.', 'Not held.', 'Not held.']);
+    g.s.items |= 1 << 6; // ST_KEY_L
+    expect(page(g, 'Three-part key')[1].note).toBe('Held.');
+    for (const p of parts) expect(everything(g)).not.toMatch(whole(p));
+    g.journal.syllables.push(1);
+    const word = page(g, 'Word of Passage');
+    expect(word[1].label.trimEnd().endsWith(parts[1].toUpperCase())).toBe(true);
+    expect(shown([word[0], word[2]])).not.toMatch(whole(`(${parts[0]}|${parts[2]})`));
+    expect(everything(g)).not.toMatch(new RegExp(exe.codex.passage, 'i'));
+  });
+
+  it('keeps the other things unnamed till heard of or held', () => {
+    const { g } = party(1);
+    expect(page(g, 'Other things').every((l) => l.label === 'Mystery...')).toBe(true);
+    g.journal.named.push('horn');
+    g.s.sextants = 2;
+    g.s.items |= 1 << 1; // the skull cast
+    const lines = page(g, 'Other things');
+    expect(lines[0].label.startsWith('Horn')).toBe(true);
+    expect(lines[0].note).toBe('Heard of.');
+    expect(lines[3].label.trimEnd().endsWith(' 2')).toBe(true);
+    expect(lines[2]).toMatchObject({ note: 'Cast into the Abyss.' });
+    expect(lines[1].label).toBe('Mystery...');
+  });
+
+  it('shows a place’s clues only as they are heard', async () => {
+    const { g } = party(1);
+    expect(page(g, 'Places')[4]).toMatchObject({ note: 'Not yet entered.' });
+    expect(page(g, 'Places')[4].read).toBeUndefined();
+    [g.s.x, g.s.y] = exe.places[4];
+    enter(g, () => {});
+    const moonglow = (): JournalLine => page(g, 'Places')[4];
+    const all = Number(/(\d+)$/.exec(moonglow().label)![1]);
+    expect(all).toBeGreaterThan(3);
+    expect(moonglow().label.trimEnd().endsWith(`0/${all}`)).toBe(true);
+    const cromwell = record([5, 3]);
+    expect(shown([moonglow()])).not.toContain(flow(cromwell.answer2));
+    g.talkingTo = g.monsters.talk.indexOf(3);
+    await says(g, cromwell.answer2);
+    expect(moonglow().label.trimEnd().endsWith(`1/${all}`)).toBe(true);
+    expect(moonglow().read!.map((r) => r.text)).toContain(flow(cromwell.answer2));
+    expect(moonglow().read!.at(-1)).toEqual({ text: `${all - 1} more to hear.`, dim: true });
+  });
+
+  it('tells of a dungeon’s stone only once held', () => {
+    const { g } = party(1);
+    expect(page(g, 'Dungeons').map((l) => l.note)).toEqual(Array<string>(8).fill('Not yet entered.'));
+    g.s.stones = 1;
+    expect(page(g, 'Dungeons')[0].note).toBe('Not yet entered. Its stone held.');
+    // The Abyss by its last word, its name too long for the line.
+    expect(page(g, 'Dungeons')[7].label.trimEnd()).toBe(`The ${/(\w+)!*$/.exec(exe.placeNames[23])![1]}`);
+  });
+
+  it('keeps a companion by calling till met, and says one refused', () => {
+    const { g } = party(1);
+    const s = g.s;
+    const names = s.members.slice(1).map((m) => m.name);
+    expect(page(g, 'Companions')).toHaveLength(7);
+    for (const n of names) expect(shown(page(g, 'Companions'))).not.toContain(n);
+    const iolo = s.members.find((m, i) => i > 0 && m.cls === 1)!;
+    g.journal.named.push('companion:1');
+    g.journal.refused.push(1);
+    const line = page(g, 'Companions').find((l) => l.label.startsWith(iolo.name))!;
+    expect(line.note).toBe(`Would not join: ${exe.names[152]} too low.`);
+  });
+
+  it('keeps the clues heard by topic, greyed once done with', () => {
+    const { g } = party(1);
+    expect(page(g, 'Clues heard')).toEqual([{ label: 'Nothing yet.', note: 'Talk to everyone.', hint: '', enabled: false }]);
+    const text = flow(record([5, 3]).answer2); // Honesty's mantra
+    g.journal.notes.push({ who: 'Cromwell', place: 5, text, move: 99, words: ['mantra', 'shrine'] });
+    const mantras = page(g, 'Clues heard').find((l) => l.label.startsWith('Mantras'))!;
+    expect(mantras.read![0]).toEqual({ text: `Cromwell, ${exe.placeNames[4]}, move 99:`, dim: false });
+    expect(mantras.read![1]).toEqual({ text, dim: false });
+    g.s.karma[0] = 0; // Honesty elevated: done with
+    const done = page(g, 'Clues heard').find((l) => l.label.startsWith('Mantras'))!;
+    expect(done.read![1]).toEqual({ text, dim: true });
+    expect(done.label.trimEnd().endsWith('0/1')).toBe(true);
+  });
+
+  it('never gives away a mantra, a syllable or the stones a part of the key takes in a hint', () => {
+    const { g } = party(1);
+    g.journal.visions.push(...Array.from({ length: 24 }, (_, i) => i));
+    g.journal.named.push('stone:6', 'stone:7');
+    const hints: string[] = [];
+    const walk = (lines: JournalLine[]): void => {
+      for (const l of lines) {
+        hints.push(l.hint);
+        if (l.open) walk(l.open.lines);
+      }
+    };
+    walk(journalTop(g));
+    const all = hints.join(' ');
+    for (const m of exe.shrine.mantras) expect(all).not.toMatch(whole(m));
+    for (const p of syllables(exe.codex.passage)) expect(all).not.toMatch(whole(p));
+    expect(all).not.toMatch(new RegExp(exe.codex.infinity, 'i'));
+    // The key's hints name no colour.
+    for (const l of page(g, 'Three-part key')) for (const c of exe.items.stoneColours) expect(l.hint).not.toMatch(whole(c));
+    // Nor the moons (Spirituality's gate, the black stone's night), nor a number.
+    expect(all).not.toMatch(/\bmoons?\b|\d/i);
+  });
+});

@@ -1,0 +1,199 @@
+/**
+ * journalHints.ts
+ *
+ * The journal's hints (Y on a line, the port's; Ultima V's journalHints is Ultima V's): where to go and whom to ask,
+ * never the thing itself - no mantra, syllable, square, the stones a key's part takes, the moons' rule or Hawkwind's
+ * numbers (the virtue audit's section 6). Who tells of each thing is a fact of the player's files, written here as the
+ * place and the conversation's record (U4_LOC.H's locations 1-16; a TLK's record 1-16, maps.ts Npcs.talk), and pinned
+ * by a test that each record says it; their names and the places' are read from the files at run time. The hints'
+ * words are the port's.
+ */
+
+import { readTalk } from '../data/talk.ts';
+import type { U4Game } from './game.ts';
+import { flow } from './journal.ts';
+import { PLACE_FILES } from './town.ts';
+
+/** Who tells of a thing: a place (1-16) and its conversation's record (1-16). */
+export type Teller = readonly [place: number, record: number];
+
+/** Who tells each virtue's mantra (Honesty's first): Moonglow's Cromwell ... Magincia's ghost, of pride's turned about. */
+export const MANTRA_TELLERS: readonly Teller[] = [
+  [5, 3],
+  [6, 8],
+  [7, 8],
+  [8, 7],
+  [9, 11],
+  [10, 11],
+  [11, 15],
+  [12, 5],
+];
+
+/** Who tells where each virtue's rune lies (the town it lies in: itemText.ts's D_2904 rows). */
+export const RUNE_TELLERS: readonly Teller[] = [
+  [5, 15],
+  [6, 5],
+  [7, 11],
+  [8, 5],
+  [9, 13],
+  [10, 7],
+  [11, 13],
+  [13, 10],
+];
+
+/** Who knows of the white and black stones (D_0884's 6 and 7), the two not on a dungeon's altar. */
+export const STONE_TELLERS: Readonly<Record<number, Teller>> = { 6: [11, 16], 7: [16, 8] };
+
+/** Who tells of the bell, the book and the candle. */
+export const ITEM_TELLERS: Readonly<Record<'bell' | 'book' | 'candle', Teller>> = { bell: [4, 9], book: [2, 5], candle: [3, 7] };
+
+/** Who tells of the other things the journal keeps (journal.ts THINGS). */
+export const THING_TELLERS: Readonly<Record<string, Teller>> = {
+  horn: [3, 15],
+  wheel: [4, 15],
+  skull: [15, 3],
+  sextant: [10, 5],
+  telescope: [2, 4],
+  mysticArmour: [13, 12],
+  mysticWeapons: [13, 13],
+};
+
+/** The keepers of the Word of Passage's syllables, by principle: the lords of the Lycaeum, Empath Abbey, Serpent's Hold. */
+export const SYLLABLE_KEEPERS: readonly Teller[] = [
+  [2, 1],
+  [3, 1],
+  [4, 1],
+];
+
+/** How each virtue rises and falls (the audit's section 1, its last table), in the port's words. */
+const RISES = [
+  'It rises as reagents are paid for in full; a town’s chest taken, a short payment and the skull lower it.',
+  'It rises with gold given to beggars and the innocent spared; harm to the innocent lowers it.',
+  'It rises with victories over evil; fleeing it unhurt lowers it.',
+  'It rises as reagents are paid for in full and the innocent spared; a town’s chest and harm to the innocent lower it.',
+  'It rises with blood given at a healer’s and the last gold given to a beggar; blood refused and fleeing unhurt lower it.',
+  'It rises with each hidden thing found and reagents paid for; a town’s chest and harm to the innocent lower it.',
+  'It rises with meditation at the shrines and a visit to the Seer; a wrong mantra lowers it.',
+  'It rises with a humble answer to one who asks of pride; a boast lowers it.',
+];
+
+/** A place's name for a sentence ("the Lycaeum", Lord British's castle by his name; the Abyss without its "!"). */
+export function placeCalled(g: U4Game, place: number): string {
+  const exe = g.data.exe;
+  if (place === 1) return `${exe.names[92]}’s castle`;
+  return exe.placeNames[place - 1].replace(/!+$/, '').replace(/^The /, 'the ');
+}
+
+const talks = new WeakMap<U4Game['data'], Map<number, ReturnType<typeof readTalk>>>();
+
+/** Teller `t`'s name, as their record has it, and the place's. */
+export function teller(g: U4Game, [place, record]: Teller): { name: string; place: string } {
+  let byPlace = talks.get(g.data);
+  if (!byPlace) talks.set(g.data, (byPlace = new Map<number, ReturnType<typeof readTalk>>()));
+  let records = byPlace.get(place);
+  if (!records) byPlace.set(place, (records = readTalk(g.data.files.get(`${PLACE_FILES[place - 1]}.TLK`))));
+  return { name: flow(records[record - 1]?.name ?? ''), place: placeCalled(g, place) };
+}
+
+/** "<Name> of <place>": who to ask. */
+const ask = (g: U4Game, t: Teller): string => {
+  const { name, place } = teller(g, t);
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} of ${place}`;
+};
+
+/** The places a hint says another lies by: the castles, townes and villages (1-16). */
+const LANDMARKS = Array.from({ length: 16 }, (_, i) => i + 1);
+
+/**
+ * Where a square of Britannia lies, by the nearest place as the crow flies on the cloth map (the port's: "north-east of
+ * Britain", "beside Yew"): not round the world's edge, which 1985's map wraps, as no traveller reckons it.
+ */
+export function whereIs(g: U4Game, x: number, y: number, self = 0): string {
+  const places = g.data.exe.places;
+  let best = 0;
+  let far = Infinity;
+  for (const l of LANDMARKS) {
+    if (l === self) continue;
+    const [lx, ly] = places[l - 1];
+    const d = Math.hypot(x - lx, y - ly);
+    if (d < far) [best, far] = [l, d];
+  }
+  const [bx, by] = places[best - 1];
+  const [dx, dy] = [x - bx, y - by];
+  const ns = dy < -Math.abs(dx) / 2 ? 'north' : dy > Math.abs(dx) / 2 ? 'south' : '';
+  const ew = dx < -Math.abs(dy) / 2 ? 'west' : dx > Math.abs(dy) / 2 ? 'east' : '';
+  return far < 4 ? `beside ${placeCalled(g, best)}` : `${[ns, ew].filter(Boolean).join('-')} of ${placeCalled(g, best)}`;
+}
+
+/** A place's (1-24) hint: where it lies. */
+export function placeHint(g: U4Game, place: number): string {
+  const [x, y] = g.data.exe.places[place - 1];
+  const w = whereIs(g, x, y, place);
+  return `It lies ${w}.`;
+}
+
+/** Spirituality's shrine has no square of its own (its place in AVATAR.EXE is Humility's: the full moons' gate leads there). */
+const SPIRITUALITY = 6;
+const shrinePlace = (v: number): number => 25 + v;
+
+/**
+ * A virtue's hint: how it rises and falls; where its shrine lies (Spirituality's, on no square: not how it is reached);
+ * who knows its mantra; the town its rune lies in, and who tells of it.
+ */
+export function virtueHint(g: U4Game, v: number): string {
+  const exe = g.data.exe;
+  const [x, y] = exe.places[shrinePlace(v) - 1];
+  const shrine = v === SPIRITUALITY ? 'Its shrine stands on no square of the land.' : `Its shrine lies ${whereIs(g, x, y)}.`;
+  return `${RISES[v]} ${shrine} ${ask(g, MANTRA_TELLERS[v])} knows its mantra. ${runeHint(g, v)}`;
+}
+
+/** Where a virtue's rune lies: the town to search in (D_2904's), never the square; and who tells of it. */
+export function runeHint(g: U4Game, v: number): string {
+  const row = g.data.exe.items.search.runes.find((r) => r.bit === 1 << v);
+  const town = row ? placeCalled(g, row.place) : '';
+  return `Its rune lies hidden in ${town}: ${ask(g, RUNE_TELLERS[v])} knows where.`;
+}
+
+/** A stone's hint: a dungeon's, its dungeon (D_0884's order); the white and black, who knows - once `known`. */
+export function stoneHint(g: U4Game, i: number, known: boolean): string {
+  if (i < 6) return `It lies on an altar in the dungeon ${placeCalled(g, 17 + i)}.`;
+  return known ? `${ask(g, STONE_TELLERS[i])} knows of it.` : 'Nothing is known of it yet.';
+}
+
+/** Who tells of a thing (ITEM_TELLERS, THING_TELLERS). */
+export const thingHint = (g: U4Game, t: Teller): string => `${ask(g, t)} tells of it.`;
+
+/** A syllable's keeper. */
+export const syllableHint = (g: U4Game, i: number): string => `${ask(g, SYLLABLE_KEEPERS[i])} knows it.`;
+
+/** A part of the key: where it is had - never the stones it takes. */
+export const keyHint = (principle: string): string => `Had at a dungeon’s altar room of ${principle}, with the stones it asks for.`;
+
+/** The principles, as names (D_161A's, "truth" as "Truth"). */
+export const principles = (g: U4Game): string[] => g.data.exe.codex.principles.map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}`);
+
+/** The top lines' hints. */
+export function hints(
+  g: U4Game,
+): Record<'virtues' | 'runes' | 'stones' | 'items' | 'key' | 'word' | 'things' | 'places' | 'dungeons' | 'companions', string> {
+  const [truth, love, courage] = principles(g);
+  return {
+    virtues:
+      'Each virtue rises by its own deeds, and the Seer tells how far. At its height, meditate at its shrine: thou art an Avatar in it.',
+    runes: 'A rune lets its bearer into its virtue’s shrine. Each lies hidden in a town: search there.',
+    stones: 'Six lie on the altars of the dungeons; two are hidden in the land.',
+    items: `Three things to be found, which the mouth of ${placeCalled(g, 24)} asks for.`,
+    key: `Its three parts are had at the dungeons’ altar rooms of ${truth}, ${love} and ${courage}.`,
+    word: 'Three syllables, each kept by the lord of one of the three principles’ castles.',
+    things: 'Things to be found or bought that help on the way.',
+    places: 'Every castle, towne and village, entered and all its clues heard. Talk to everyone.',
+    dungeons: `The eight dungeons, and ${placeCalled(g, 24)}.`,
+    companions: 'Each waits in their own town, and joins one of enough virtue and experience.',
+  };
+}
+
+/** A companion's hint: their calling, town and virtue. */
+export function companionHint(g: U4Game, cls: number): string {
+  const exe = g.data.exe;
+  return `A ${exe.classNames[cls].toLowerCase()} of ${placeCalled(g, 5 + cls)}, who joins one of enough ${exe.names[151 + cls]}.`;
+}
