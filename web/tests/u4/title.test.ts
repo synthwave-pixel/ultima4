@@ -210,6 +210,20 @@ describe("Ultima IV's view of Britannia at the title (C_05A4), by controller alo
     expect(p.log.split('Return to the view').length).toBeGreaterThanOrEqual(3);
   });
 
+  it('shows the box’s borders as the picture has them: no prompt, no copyright over the view', async () => {
+    const { g, p, title } = start();
+    const views = polled(p, title, [K.Escape, ...idle(), ...idle(3), Pad.B, ...idle(3)]);
+    const image = p.fx.image.bind(p.fx);
+    const borders: string[] = [];
+    p.fx.image = (res, i, x, y) => {
+      image(res, i, x, y);
+      if (x === 8 && y === 104 && borders.length === 0) borders.push(p.rows[12].join(''), p.rows[23].join(''));
+    };
+    await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+    expect(views).toBeDefined();
+    expect(borders).toEqual([' '.repeat(40), ' '.repeat(40)]);
+  });
+
   it('plays it when Return to the view is chosen by pad', async () => {
     const { g, p, title } = start();
     const views = polled(p, title, [K.Escape, K.Down, Pad.A, ...idle(15), Pad.A, ...idle(5)]);

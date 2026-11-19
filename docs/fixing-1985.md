@@ -725,3 +725,25 @@ AVATAR.EXE (`armsText.ts`). Each holds a test in `web/tests/u4/ready.test.ts`.
   spends none (the port's menus' rule, as Ztats' and "Who opens?").
 - **One rule for who may ready what.** The shop's offer, the fight's Ready and these read the same table (`arms.ts`
   classMay), as 1985's C_7631 and C_7732 and the shop's weighing did.
+
+## The title (plan 9a)
+
+TITLE.EXE's opening and view, read from the player's TITLE.EXE, TITLE.EGA, ANIMATE.EGA and SHAPES.EGA (`opening.ts`,
+`titleView.ts`, `title.ts`). Each holds a test in `web/tests/u4/opening.test.ts`, `titleView.test.ts` or `title.test.ts`.
+
+- **The opening as 1985's (C_068C).** The signature dot by dot, "and", the line, "Origin Systems Inc." rising from it,
+  "present" coming down, "Ultima IV" dissolving in by TITLE.EXE's own masks and generator (D_32D0, GR_B_EGA), "Quest of
+  the Avatar" opening from its middle, the box unrolled from its middle with the view in it, the daemon and the dragon
+  coming down into the corners as the view starts to play. A key cuts the piece under way short and draws every later
+  one whole, and is spent: the menu comes straight up, no view (1985's kbhit cut each piece and C_05A4 read the key).
+  1985 timed it by busy loops scaled to the machine; the port's waits are its own (a second for each of 1985's
+  `u_delay(1, 1)`, some seventeen seconds in all).
+- **The view as 1985's (C_05A4, C_041A, C_034D).** TITLE.EXE's 19 by 5 squares with its script played over them (a
+  moongate opens before the castle, a fighter steps out and walks in, ships sail, creatures come and go), a tick of
+  the script each of the engine's ticks (18.2 a second; the script comes round every 701, some 39 seconds), the waters
+  flowing. It goes on where it was each time it comes, as TITLE.EXE's script pointer did. Not drawn: the castle's flag
+  fluttering (Gra_animFlag, as the map in play leaves it) and the dissolve's speaker clicks (plan 11's sounds).
+- **Return to the view, and idle (the port's).** 1985's R line is on the title's menu by its own words; 1985 then waited
+  for ever, the engine's title goes to the view when left idle, as Ultima V's. Any press ends the view.
+- **Both interfaces, 1985's pixels.** The view is SHAPES.EGA's tiles in Enhanced too (Remastered's art is the map's, not
+  the title's); Enhanced puts the box in its copper with the view's hole cut, as Ultima V's view.

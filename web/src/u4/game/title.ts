@@ -6,8 +6,8 @@
  * (t_callback), "In another world, in a time to come." over the menu, the copyright in the box's bottom border, and the
  * game's two lines - Journey Onward and Initiate New Game, TITLE.EXE's words - above the port's.
  *
- * Not yet: the opening (C_068C: the signature written, the words revealed, the creatures rising), the view (C_05A4)
- * and the music; the title is drawn whole at once and waits (the introduction's plan).
+ * The opening plays first (C_068C, ui/opening.ts), then the view of Britannia (C_05A4, titleView.ts) in the box until
+ * a press; left idle, or by its own line Return to the view, the view again. Not yet: the music (plan 11).
  */
 
 import { newVirtueState } from './virtue.ts';
@@ -169,8 +169,11 @@ export class U4Title {
     const g = this.g;
     g.draw.chrome?.(true, BOX_Y);
     g.draw.chromeHole?.(VIEW_RECT);
-    // The box's words gone (the tagline, the menu's lines), that a repaint of the text does not bring them back over it.
-    g.text.clearArea(1, TOP_BORDER + 1, 0x26, LAST_ROW);
+    // The box's words gone (the tagline, the menu's lines, the prompt and the copyright in its borders), that a repaint
+    // of the text does not bring them back over it; its borders as the picture has them, as 1985's view had them.
+    g.text.clearArea(0, TOP_BORDER, 0x27, BOTTOM_BORDER);
+    this.fx.image(this.title, 0, 0, 0);
+    this.creatures();
     g.p.flushKeys();
     try {
       for (;;) {
