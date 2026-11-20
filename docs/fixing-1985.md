@@ -729,6 +729,60 @@ AVATAR.EXE (`armsText.ts`). Each holds a test in `web/tests/u4/ready.test.ts`.
 - **One rule for who may ready what.** The shop's offer, the fight's Ready and these read the same table (`arms.ts`
   classMay), as 1985's C_7631 and C_7732 and the shop's weighing did.
 
+## The title (plan 9a)
+
+TITLE.EXE's opening and view, read from the player's TITLE.EXE, TITLE.EGA, ANIMATE.EGA and SHAPES.EGA (`opening.ts`,
+`titleView.ts`, `title.ts`). Each holds a test in `web/tests/u4/opening.test.ts`, `titleView.test.ts` or `title.test.ts`.
+
+- **The opening as 1985's (C_068C).** The signature dot by dot, "and", the line, "Origin Systems Inc." rising from it,
+  "present" coming down, "Ultima IV" dissolving in by TITLE.EXE's own masks and generator (D_32D0, GR_B_EGA), "Quest of
+  the Avatar" opening from its middle, the box unrolled from its middle with the view in it, the daemon and the dragon
+  coming down into the corners as the view starts to play. A key cuts the piece under way short and draws every later
+  one whole, and is spent: the menu comes straight up, no view (1985's kbhit cut each piece and C_05A4 read the key).
+  1985 timed it by busy loops scaled to the machine; the port's waits are its own (a second for each of 1985's
+  `u_delay(1, 1)`, some seventeen seconds in all).
+- **The view as 1985's (C_05A4, C_041A, C_034D).** TITLE.EXE's 19 by 5 squares with its script played over them (a
+  moongate opens before the castle, a fighter steps out and walks in, ships sail, creatures come and go), a tick of
+  the script each of the engine's ticks (18.2 a second; the script comes round every 701, some 39 seconds), the waters
+  flowing. It goes on where it was each time it comes, as TITLE.EXE's script pointer did. Not drawn: the castle's flag
+  fluttering (Gra_animFlag, as the map in play leaves it) and the dissolve's speaker clicks (plan 11's sounds).
+- **Return to the view, and idle (the port's).** 1985's R line is on the title's menu by its own words; 1985 then waited
+  for ever, the engine's title goes to the view when left idle, as Ultima V's. Any press ends the view.
+- **Both interfaces, 1985's pixels.** The view is SHAPES.EGA's tiles in Enhanced too (Remastered's art is the map's, not
+  the title's); Enhanced puts the box in its copper with the view's hole cut, as Ultima V's view.
+
+## Creation (plan 9b)
+
+A new game as TITLE.EXE plays it, after the port's name, Lady or Sir, mirror (Remastered) and Thine Adventure: the
+story, the gypsy's reading, the farewell - every word read from the player's TITLE.EXE (D_2EE6's 67 strings), every
+picture from its LZW pictures (`storyPages.ts`, `gypsyCards.ts`, `storyPicture.ts`). Each holds a test in
+`web/tests/u4/story.test.ts`, `gypsyCards.test.ts`, `storyPicture.test.ts`, `newGame.test.ts` or `titleExe.test.ts`.
+
+- **"Honestly claim" (PC text slip, fixed: B3, the spec's small text fixes).** The dilemma of Honesty and Valor
+  (STR(0x02)) reads "thou may Honesty claim obedience" on the PC; the Apple II prints "Honestly" (NEWGAME.s). The
+  port fixes the string as it reads it (`data/patches.ts TEXT_FIXES`, applied only where the words are 1985's). Every
+  mode. 1985's grammar otherwise kept ("Thou has been prohibited", the dilemmas' "thee did"): the Apple's remaster's
+  grammar pass is not taken (audit O14).
+- **The story as 1985's (C_2883).** Its 24 pages each under its picture as TITLE.EXE changes them once a page is
+  printed, the moongate rising out of the ground on the fourth and sinking on the sixth (C_273E, C_27E0; the keys
+  pressed meanwhile let go, as 1985's flush). A key a page; the port's own: Left back a page (its picture as it then
+  stood, the gate unmoved), B straight to the gypsy's table. The Apple's towne tune from the fair's page is plan 11's.
+- **The reading by the rules (the owner's decision 1(b)).** Classic: her seven questions on the cards, always, as 1985
+  (it never let the player choose). Story and Modern: at her table, "Consult the gypsy" (the cards) or "Choose thy
+  virtue" (the virtue's menu; it wins each of its three questions, the others fall as the cards would, and the abacus
+  is threaded with those beads); B at the choice does nothing, B at Thy Virtue goes back to it.
+- **The cards as 1985's (C_2C12).** The lower virtue's card on the left; the page naming them, a key; the dilemma, A
+  the left card's virtue and B the right's; a white bead for the chosen, a black for the other, in the question's row.
+  No way back within the reading (both versions). Retro answers as 1985: A or B typed, a controller's A and B. Enhanced
+  sets the question across the band under the cards and each answer under its card (the shared choice's layout, ultima5
+  PR #39), the d-pad lighting a card - its answer white, its fire on it - and A taking it; A or B typed with letters
+  input; B at a card nothing.
+- **The pages in each interface.** Retro prints them from row 19 as C_271D did, and waits as 1985 (no blinking arrow:
+  its six rows fill the band). Enhanced sets them anew in the band under the picture, a paragraph at a time, the port's
+  arrow blinking; where the look sets nothing (no fonts), Retro's.
+- **The farewell (STR(0x42), STR(0x43))** over the abacus as the reading left it, a key each; then the title, Journey
+  Onward lit (Ultima V's creation returns to its title the same way; 1985 left for DOS and AVATAR.EXE).
+
 ## The Abyss (plan 9c)
 
 The Great Stygian Abyss from its mouth to its eighth altar: CMD_Enter's C_3FB9 (U4_EXPLO.C) and C_0311 at location

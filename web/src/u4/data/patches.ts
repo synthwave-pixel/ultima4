@@ -106,6 +106,35 @@ export const ROOM_FIXES: readonly Patch[] = [
   ),
 ];
 
+/**
+ * A fix to one of a file's strings as the port reads it (the spec's small text fixes, each in docs/fixing-1985.md):
+ * the string by its number in the file's own table (TITLE.EXE's STR(i), from 1), the words `from` replaced by `to`.
+ * A string without `from` (a mod's own words) is left as it is.
+ */
+export interface TextFix {
+  file: string;
+  string: number;
+  from: string;
+  to: string;
+  why: string;
+}
+
+export const TEXT_FIXES: readonly TextFix[] = [
+  {
+    file: 'TITLE.EXE',
+    string: 0x02,
+    from: 'Honesty claim',
+    to: 'Honestly claim',
+    why: 'The gypsy’s dilemma of Honesty and Valor says "Honestly claim", as the Apple II does (a PC slip, B3)',
+  },
+];
+
+/** String `n` of `file` (`s`, as read) with the text fixes that are its applied. */
+export function fixText(file: string, n: number, s: string): string {
+  for (const f of TEXT_FIXES) if (f.file === file && f.string === n && s.includes(f.from)) s = s.replace(f.from, f.to);
+  return s;
+}
+
 /** Applies the patches to copies of the files they recognise; the names of the files changed. */
 export function applyPatches(files: GameFiles, patches: readonly Patch[] = V101): string[] {
   const byFile = new Map<string, Patch[]>();

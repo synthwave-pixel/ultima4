@@ -11,6 +11,8 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { parseU4, restoreU4, serializeU4, ultima4Saves } from '../../src/u4/game/saves.ts';
 import { DEFAULT_APPEARANCE } from '../../src/game/appearance.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
+import { picture } from '../../src/data/images.ts';
+import { MockRandom } from '../mockRandom.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 
@@ -132,14 +134,20 @@ describe("Ultima IV's title, by controller alone", () => {
   it('makes a new game and journeys onward into it', async () => {
     const { g, p } = make();
     const keys = [
+      Pad.B, // the opening cut short (the key spent, as 1985's C_05A4 read it)
       Pad.A, // Initiate New Game (the bar starts there: no game is saved yet)
       K.Down, // the name: Continue
       Pad.A,
       K.Left, // Lady
       Pad.A,
       Pad.A, // Modern
+      Pad.B, // the story left for the gypsy's table
+      K.Down, // The Reading: Choose thy virtue
+      Pad.A,
       K.Down, // Thy Virtue: Valor, setting out from Jhelom
       K.Down,
+      Pad.A,
+      Pad.A, // the farewell's two pages
       Pad.A,
       Pad.A, // Journey Onward, lit now and the bar on it
     ];
@@ -154,5 +162,120 @@ describe("Ultima IV's title, by controller alone", () => {
     expect(g.s.members[0].sex.charCodeAt(0)).toBe(0x0c);
     expect([g.s.x, g.s.y]).toEqual([t.startX[2], t.startY[2]]);
     expect(g.s.size).toBe(1);
+  });
+});
+
+/** Nothing pressed, `n` polls of it (the title menu goes to the view after 200). */
+const idle = (n = 200): number[] => Array<number>(n).fill(0);
+
+/**
+ * The title run by the keys it polls (its menu and its view poll; nothing waits), each a key or 0 for none; spent, the
+ * run ends (rejected with 'spent'). Each view's frames - a 304 by 80 picture at (8, 104) - kept as the squares then
+ * shown, a view begun again after the title is drawn whole.
+ */
+function polled(p: FakePlatform, title: U4Title, keys: number[]): number[][][] {
+  let n = 0;
+  p.pollKey = () => {
+    if (n >= keys.length) throw new Error('spent');
+    return keys[n++];
+  };
+  p.next = () => {
+    throw new Error('waited');
+  };
+  const views: number[][][] = [];
+  let fresh = true;
+  p.fx.image = (res, i, x, y) => {
+    const v = picture(res, i);
+    if (v?.width === 304 && v.height === 80 && x === 8 && y === 104) {
+      if (fresh) views.push([]);
+      fresh = false;
+      views.at(-1)!.push([...title.view.squares]);
+    } else if (v?.width === 320 && v.height === 200) fresh = true;
+  };
+  return views;
+}
+
+describe("Ultima IV's view of Britannia at the title (C_05A4), by controller alone", () => {
+  const start = (enhanced = false): { g: U4Game; p: FakePlatform; title: U4Title; holes: (number[] | null)[] } => {
+    const { g, p } = make();
+    g.rng = new MockRandom(5);
+    g.options.tileSet = enhanced ? 'standard' : 'original';
+    const holes: (number[] | null)[] = [];
+    p.draw.chromeHole = (r) => void holes.push(r ? [...r] : null);
+    return { g, p, title: new U4Title(g), holes };
+  };
+
+  it('plays the view when left idle; a press brings the menu back, Return to the view on it', async () => {
+    const { g, p, title } = start();
+    const views = polled(p, title, [K.Escape, ...idle(), ...idle(20), Pad.B, ...idle(5)]);
+    await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+    expect(views.length).toBe(1);
+    expect(views[0].length).toBeGreaterThanOrEqual(10);
+    // The menu drawn before the view and again after it.
+    expect(p.log.split('Return to the view').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows the box’s borders as the picture has them: no prompt, no copyright over the view', async () => {
+    const { g, p, title } = start();
+    const views = polled(p, title, [K.Escape, ...idle(), ...idle(3), Pad.B, ...idle(3)]);
+    const image = p.fx.image.bind(p.fx);
+    const borders: string[] = [];
+    p.fx.image = (res, i, x, y) => {
+      image(res, i, x, y);
+      if (x === 8 && y === 104 && borders.length === 0) borders.push(p.rows[12].join(''), p.rows[23].join(''));
+    };
+    await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+    expect(views).toHaveLength(1); // the view played once, its first frame over the borders as checked
+    expect(views[0].length).toBeGreaterThanOrEqual(3);
+    expect(borders).toEqual([' '.repeat(40), ' '.repeat(40)]);
+  });
+
+  it('plays it when Return to the view is chosen by pad', async () => {
+    const { g, p, title } = start();
+    const views = polled(p, title, [K.Escape, K.Down, Pad.A, ...idle(15), Pad.A, ...idle(5)]);
+    await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+    expect(views.length).toBe(1);
+    expect(views[0].length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('goes on where it was when it comes again', async () => {
+    const { g, p, title } = start();
+    const again = [K.Down, Pad.A]; // from Initiate New Game (no game is saved: Journey Onward grey)
+    const views = polled(p, title, [K.Escape, ...again, ...idle(40), Pad.A, ...again, ...idle(3), Pad.A, ...idle(3)]);
+    await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+    expect(views.length).toBe(2);
+    expect(views[0][0]).toEqual(title.tables.view);
+    expect(views[1][0]).not.toEqual(title.tables.view); // the script some forty ticks on: the fighter out of the gate
+  });
+
+  it('plays the opening, then the view; a key cutting the opening is spent, and no view follows', async () => {
+    const run = async (keys: number[]): Promise<{ views: number[][][]; opening: number }> => {
+      const { g, p, title } = start();
+      const views = polled(p, title, keys);
+      let opening = 0;
+      const image = p.fx.image.bind(p.fx);
+      p.fx.image = (res, i, x, y) => {
+        image(res, i, x, y);
+        const v = picture(res, i);
+        if (v?.width === 320 && v.height === 200 && views.length === 0) opening++;
+      };
+      await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+      return { views, opening };
+    };
+    // Left alone: the opening's frames, then the view until a press, then the menu.
+    const alone = await run([...idle(400), Pad.A, ...idle(3)]);
+    expect(alone.opening).toBeGreaterThan(50);
+    expect(alone.views.length).toBe(1);
+    // Cut at its first poll: the title drawn whole, the menu with no view.
+    const cut = await run([Pad.A, ...idle(3)]);
+    expect(cut.views.length).toBe(0);
+    expect(cut.opening).toBeLessThan(5);
+  });
+
+  it('in Enhanced, in the box’s copper with the view’s hole, let go after', async () => {
+    const { g, p, title, holes } = start(true);
+    polled(p, title, [K.Escape, ...idle(), ...idle(12), Pad.B, ...idle(3)]);
+    await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+    expect(holes).toEqual([[8, 104, 311, 183], null]);
   });
 });

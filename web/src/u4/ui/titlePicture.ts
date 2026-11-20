@@ -13,13 +13,14 @@
 
 import type { TitleTables } from '../data/titleExe.ts';
 import type { Indexed } from '../data/shapes.ts';
+import { FLOWING } from './animate.ts';
 
 const W = 320;
 const H = 200;
 
 /** The signature's colour (xu4's, cyan, as the EGA showed it) and the line's under Origin's name (dark red). */
-const SIGNATURE = 3;
-const BAR = 4;
+export const SIGNATURE = 3;
+export const BAR = 4;
 
 /** A creature's frame: 6 bytes of 8 pixels across, 32 rows. */
 export const FRAME_W = 48;
@@ -28,7 +29,7 @@ export const FRAME_H = 32;
 export const DAEMON_X = 0;
 export const DRAGON_X = 34 * 8;
 
-function blank(w: number, h: number, palette: readonly number[]): Indexed {
+export function blank(w: number, h: number, palette: readonly number[]): Indexed {
   return { width: w, height: h, pixels: new Uint8Array(w * h), palette };
 }
 
@@ -37,7 +38,17 @@ function blank(w: number, h: number, palette: readonly number[]): Indexed {
  * byte `dx` of row `dy` of the screen. `clear`, black left showing what is under it (the port's, for "present" over
  * the logo's top: see composeTitle).
  */
-function copy(to: Indexed, from: Indexed, w: number, h: number, sx: number, sy: number, dy: number, dx: number, clear = false): void {
+export function copy(
+  to: Indexed,
+  from: Indexed,
+  w: number,
+  h: number,
+  sx: number,
+  sy: number,
+  dy: number,
+  dx: number,
+  clear = false,
+): void {
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w * 8; x++) {
       const c = from.pixels[(sy + y) * from.width + sx * 8 + x];
@@ -46,7 +57,7 @@ function copy(to: Indexed, from: Indexed, w: number, h: number, sx: number, sy: 
     }
 }
 
-function dot(to: Indexed, x: number, y: number, c: number): void {
+export function dot(to: Indexed, x: number, y: number, c: number): void {
   if (x >= 0 && x < to.width && y >= 0 && y < to.height) to.pixels[y * to.width + x] = c;
 }
 
@@ -68,6 +79,29 @@ export function composeTitle(title: Indexed, t: TitleTables): Indexed {
   copy(out, title, 33, 6, 3, 81, 80, 3); // "Quest of the Avatar", in two halves, each a row up
   copy(out, title, 33, 6, 3, 87, 86, 3);
   copy(out, title, 40, 96, 0, 96, 96, 0); // the box
+  return out;
+}
+
+/** Where Gra_0 draws the view (EGA pixels, inclusive): the box's inside, 19 squares by 5. */
+export const VIEW_RECT: [number, number, number, number] = [8, 104, 311, 183];
+
+/**
+ * The view's squares (19 by 5, row by row) in SHAPES.EGA's tiles, as Gra_0 draws them: 304 by 80. The flowing tiles
+ * (the waters, the fields, lava: animate.ts FLOWING) run down `flow` rows, the bottom row coming round to the top, as
+ * Gra_animFlow turns them in SHAPES.EGA's own copy.
+ */
+export function viewPicture(squares: ArrayLike<number>, tiles: readonly Indexed[], flow: number): Indexed {
+  const columns = 19;
+  const out = blank(columns * 16, 80, tiles[0].palette);
+  for (let i = 0; i < columns * 5; i++) {
+    const tile = tiles[squares[i]];
+    const run = FLOWING.includes(squares[i]) ? flow & 15 : 0;
+    const [ox, oy] = [(i % columns) * 16, Math.floor(i / columns) * 16];
+    for (let y = 0; y < 16; y++) {
+      const from = ((y - run + 16) & 15) * 16;
+      out.pixels.set(tile.pixels.subarray(from, from + 16), (oy + y) * out.width + ox);
+    }
+  }
   return out;
 }
 
