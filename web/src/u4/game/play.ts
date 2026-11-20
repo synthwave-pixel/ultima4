@@ -20,6 +20,9 @@ import { U4_OWN } from '../ui/fonts.ts';
 import { asResource } from '../ui/titlePicture.ts';
 import { recolouredIn, retroFrame } from '../ui/retroFrame.ts';
 import { avatarLady, type U4Game } from './game.ts';
+import { playEffect } from '../audio/effects.ts';
+import type { EffectName } from '../audio/soundMap.ts';
+import { moveSounds } from './sounding.ts';
 import { Moons } from './moons.ts';
 import {
   awake,
@@ -308,6 +311,15 @@ export class U4Play implements MoveWorld {
   }
   around(): Around {
     return this.near;
+  }
+  /** The effects a move asked for (move.ts MoveWorld.effect), played once it is made (sounded). */
+  private readonly asked: EffectName[] = [];
+  effect(name: EffectName): void {
+    this.asked.push(name);
+  }
+  /** The effects a move or a command asked for, in order (sounding.ts moveSounds): a gate's about the view drawn anew. */
+  private sounded(): Promise<void> {
+    return moveSounds(this.g, this.asked.splice(0), () => this.refresh());
   }
   say(text: string): void {
     const t = this.g.text;
@@ -749,10 +761,12 @@ export class U4Play implements MoveWorld {
     const d = dirs[raw];
     if (d) {
       const moved = move(this, d);
+      await this.sounded();
       if (moved === 'moved') afterStep(g, d);
       // C_2A91: both moons full, the gate is the Shrine of Spirituality's door (the screen flashed, Gra_09).
       if (moved === 'shrine') {
         this.g.draw.invert(8, 8, 0xb7, 0xb7);
+        await playEffect(g, 'moongate');
         await this.g.p.sleep(FLASH_MS);
         this.g.draw.invert(8, 8, 0xb7, 0xb7);
         await shrine(g, this.shrineView, SPIRITUALITY_SHRINE);
@@ -1044,7 +1058,9 @@ export class U4Play implements MoveWorld {
         g.awaitingCommand = true;
         const k = await g.p.waitKey(() => this.idle()).finally(() => (g.awaitingCommand = false));
         const done = await this.command(k);
+        await this.sounded();
         if (done === false) this.say('Bad command!');
+        if (done === false) void playEffect(g, 'badCommand');
         // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
         this.prompted = done === 'held' && logCursor(g) === prompt;
         // Into a dungeon (Enter, Lord British's ladder): no turn of Britannia's or the town's (C_3EE4 goes to DNG_main).
@@ -1055,8 +1071,10 @@ export class U4Play implements MoveWorld {
         turn = true;
       }
       if (turn) {
-        const { starving } = endTurn(this.p, (m) => this.rand(m), g.options.rules);
+        const { starving, hurt } = endTurn(this.p, (m) => this.rand(m), g.options.rules);
         if (starving) this.say('Starving!!!');
+        if (hurt.length && !starving) void playEffect(g, 'poisoned');
+        if (starving) void playEffect(g, 'starving');
         auraTurn(g); // the Apple II's end_turn (aura.ts)
         // C_10FD: no one left alive - Lord British raises the party (C_0EB1).
         if (partyDead(this.p)) {
@@ -1076,6 +1094,7 @@ export class U4Play implements MoveWorld {
         if (town) {
           // C_1C53: the place's people move after the party (C_5293), the doors shut (C_431D).
           const { attacker } = moveTownsfolk(town.map, this.npcs, this.p, (m) => this.rand(m));
+          if (town.door?.turns === 1) void playEffect(g, 'doorClose');
           closeDoor(town);
           if (attacker !== null) {
             // C_5293's aggressive townsman beside the party: "Attacked by", and the fight (C_7DFE).
@@ -1099,11 +1118,13 @@ export class U4Play implements MoveWorld {
             return g.s.location !== 0;
           };
           hazards(g, say);
+          await g.sounding; // the whirlpool's or twister's sounds waited out (sounding.ts soundAfter)
           if (gone()) continue;
           await creaturesTurn(g, this.win, say, this.wind, (slot) => this.fightWith(slot));
           if (gone()) continue;
           spawn(g, this.win);
           hazards(g, say);
+          await g.sounding;
           gone();
         }
       }

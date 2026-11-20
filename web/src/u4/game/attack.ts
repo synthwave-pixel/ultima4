@@ -13,6 +13,7 @@ import type { U4Game } from './game.ts';
 import { worldTile } from '../data/maps.ts';
 import type { Dir } from './move.ts';
 import { deed } from './virtue.ts';
+import { playEffect } from '../audio/effects.ts';
 
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
 const GUARD = 0x50;
@@ -55,6 +56,7 @@ export function attackAt(g: U4Game, d: Dir, say: (text: string) => void): number
   }
   const n = g.monsters;
   if (g.town) {
+    if (!g.town.turnedOn) void playEffect(g, 'alarm');
     for (let j = 31; j >= 0; j--) if (n.baseTile[j] === GUARD || n.baseTile[j] === LORD_BRITISH) [n.movement[j], n.talk[j]] = [0xff, 0];
     g.town.turnedOn = true;
   }

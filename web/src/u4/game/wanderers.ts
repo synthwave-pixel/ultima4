@@ -22,6 +22,8 @@ import { partyDead, raised } from './death.ts';
 import type { U4Game } from './game.ts';
 import { slowGround, windLets, type Dir } from './move.ts';
 import { groundFor } from './townsfolk.ts';
+import { playEffect } from '../audio/effects.ts';
+import { soundAfter } from './sounding.ts';
 
 /** The 32x32 squares the game holds about the party: their corner, in sixteens (D_95A5). */
 export interface Window {
@@ -168,6 +170,8 @@ export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = AL
       }
     }
   }
+  soundAfter(g, 'partyHit'); // C_1584: sound(6), then shakefx
+  soundAfter(g, 'shakeClicks');
   for (let i = s.size - 1; i >= 0; i--) {
     const m = s.members[i];
     if (rnd(g) & 0x80 || m.status === 'D') continue;
@@ -183,10 +187,12 @@ export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = AL
 function shootAt(g: U4Game, i: number, dx: number, dy: number): boolean {
   const n = g.monsters;
   let [x, y] = [byte(n.x[i] + dx), byte(n.y[i] + dy)];
+  void playEffect(g, 'foeFire');
   for (let r = 1; r <= 3; r++, x = byte(x + dx), y = byte(y + dy)) {
     if (g.s.x === x && g.s.y === y) return true;
     const hit = slotAt(g, x, y);
     if (hit >= 0) {
+      void playEffect(g, 'shotHit');
       if (hit >= 8 || (rnd(g) & 3) === 0) clear(g, hit);
       return false;
     }
@@ -320,7 +326,11 @@ export function spawn(g: U4Game, w: Window): void {
 /** C_7821: whatever else stands on the square of `i` swallowed up. */
 function swallow(g: U4Game, i: number): void {
   const n = g.monsters;
-  for (let j = 31; j >= 0; j--) if (j !== i && n.baseTile[j] && n.x[j] === n.x[i] && n.y[j] === n.y[i]) clear(g, j);
+  for (let j = 31; j >= 0; j--)
+    if (j !== i && n.baseTile[j] && n.x[j] === n.x[i] && n.y[j] === n.y[i]) {
+      clear(g, j);
+      void playEffect(g, n.baseTile[i] === WHIRLPOOL ? 'swallowedWhirl' : 'swallowedTwister');
+    }
 }
 
 /** C_7918: a whirlpool on the party carries it to Lock Lake (0x7F, 0x4E), its blow taken; a twister strikes four times. */
@@ -333,9 +343,13 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
     const on = g.s.x === n.x[i] && g.s.y === n.y[i];
     if (on && t === WHIRLPOOL) {
       [g.s.x, g.s.y] = [0x7f, 0x4e];
+      soundAfter(g, 'whirlpool');
       if (partyHit(g, say, harmFor(g, 'whirlpool'))) return;
       g.s.transport = SHIP_W;
-    } else if (on) for (let k = 0; k < 4; k++) partyHit(g, say, harmFor(g, 'twister'));
+    } else if (on) {
+      soundAfter(g, 'twister');
+      for (let k = 0; k < 4; k++) partyHit(g, say, harmFor(g, 'twister'));
+    }
     swallow(g, i);
   }
 }
@@ -354,8 +368,10 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
   say('Fire Cannon!');
   if (!facesAcross) {
     say('Broadsides Only!');
+    void playEffect(g, 'broadsidesOnly');
     return;
   }
+  void playEffect(g, 'cannon');
   const n = g.monsters;
   const [dx, dy] = STEP[d];
   let [x, y] = [s.x, s.y];
@@ -363,6 +379,7 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
     [x, y] = [byte(x + dx), byte(y + dy)];
     const hit = slotAt(g, x, y);
     if (hit < 0 || n.baseTile[hit] === WHIRLPOOL || n.baseTile[hit] === BALLOON) continue;
+    void playEffect(g, 'shotHit');
     if ((hit < 8 && rnd(g) & 3) || n.baseTile[hit] === LORD_BRITISH) return;
     clear(g, hit);
     return;

@@ -21,6 +21,7 @@ import { showVision, type VisionView } from './peer.ts';
 import { deed } from './virtue.ts';
 import { PLACE_FILES } from './town.ts';
 import { dungeonHarm, here, setCell } from './dungeon.ts';
+import { playEffect } from '../audio/effects.ts';
 
 /** What Search needs of the play screen: the log, the party panel, the view (and Peer's, for the telescope). */
 export interface SearchView extends VisionView {
@@ -105,6 +106,7 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
     if (s.reagents[which] > MOST) {
       s.reagents[which] = MOST;
       say(l.droppedSome);
+      void playEffect(g, 'droppedSome');
     }
     return true;
   };

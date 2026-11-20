@@ -16,6 +16,7 @@ import type { Dir } from './move.ts';
 import { entered } from './journal.ts';
 import { ABYSS, enterDungeon, intoHythloth } from './dungeon.ts';
 import { abyssOpen } from './abyss.ts';
+import { playEffect } from '../audio/effects.ts';
 
 /** The places' files, by location 1-16 (C_3E30's D_0824, EXPLO's D_1738): NAME.ULT and NAME.TLK. */
 export const PLACE_FILES: readonly string[] = [
@@ -187,6 +188,7 @@ export function open(g: U4Game, dir: Dir, say: (text: string) => void): void {
     t.map[at] = OPEN;
     t.door = { x, y: g.s.y, turns: 5 };
     say('Opened!');
+    void playEffect(g, 'doorOpen');
   } else say('Not Here!');
 }
 
@@ -235,6 +237,7 @@ export function klimb(g: U4Game, say: (text: string) => void): void {
   }
   floor(g, 2);
   say('Klimb to second floor!');
+  void playEffect(g, 'ladderUp');
 }
 
 /**
@@ -244,8 +247,10 @@ export function klimb(g: U4Game, say: (text: string) => void): void {
 export function descend(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
   if (s.transport === 0x18) {
-    if (under(g) !== 0x04) say('Land Balloon\nNot Here!');
-    else if (s.flying === 0) say('Land Balloon\nAlready Landed!');
+    if (under(g) !== 0x04) {
+      say('Land Balloon\nNot Here!');
+      void playEffect(g, 'landHere'); // U4_EXPLO.C:398
+    } else if (s.flying === 0) say('Land Balloon\nAlready Landed!');
     else {
       s.flying = 0;
       say('Land Balloon');
@@ -265,9 +270,11 @@ export function descend(g: U4Game, say: (text: string) => void): void {
     return;
   }
   if (s.y === 2) {
+    void playEffect(g, 'ladderDown');
     intoHythloth(g, say);
     return;
   }
   floor(g, 1);
   say('Descend to first floor!');
+  void playEffect(g, 'ladderDown');
 }

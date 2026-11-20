@@ -13,6 +13,7 @@
 
 import { poisonKills, starvation, type Rules } from '../../game/settings.ts';
 import type { Npcs } from '../data/maps.ts';
+import type { EffectName } from '../audio/soundMap.ts';
 import type { Party } from '../state/party.ts';
 import { GATE_OPEN } from './moons.ts';
 import type { Around } from './view.ts';
@@ -65,6 +66,8 @@ export interface MoveWorld {
   inTown?: boolean;
   /** The silver horn sounding (use.ts: spell_sta 1): the Isle of Deeds' daemons kept away (C_27D9). */
   hornSounding?: boolean;
+  /** An effect the move sounds (audio/soundMap.ts), played once it is made (play.ts, sounding.ts moveSounds). */
+  effect?(name: EffectName): void;
 }
 
 /**
@@ -101,6 +104,15 @@ export function windLets(wind: number, moves: number, d: number): boolean {
   return true;
 }
 
+/** sound(0): a step's click, a horse's on horseback. */
+const click = (w: MoveWorld): EffectName => (w.p.transport === HORSE_W || w.p.transport === HORSE_E ? 'hoofstep' : 'footstep');
+
+/** w_Blocked (C_29C3): said, and sound(1). */
+function blocked(w: MoveWorld): void {
+  w.say('Blocked!');
+  w.effect?.('blocked');
+}
+
 function go(w: MoveWorld, d: Dir): void {
   const [dx, dy] = STEP[d];
   w.p.x = (w.p.x + dx) & 0xff;
@@ -112,6 +124,7 @@ function moongate(w: MoveWorld, t: number): Moved | null {
   if (t !== GATE_OPEN) return null;
   if (w.p.trammel === 4 && w.p.felucca === 4) return 'shrine';
   [w.p.x, w.p.y] = w.gates[w.p.felucca];
+  w.effect?.('moongate');
   return 'moved';
 }
 
@@ -120,17 +133,18 @@ function step(w: MoveWorld, d: Dir): Moved {
   const a = w.around();
   const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
   if (d === 'N' && (a.here === CASTLE_MIDDLE || (t !== CASTLE_MIDDLE && !WALKABLE.has(t)))) {
-    w.say('Blocked!');
+    blocked(w);
     return 'stayed';
   }
   if (d !== 'N' && !WALKABLE.has(t)) {
-    w.say('Blocked!');
+    blocked(w);
     return 'stayed';
   }
   if (slowed(w, t)) {
     w.say('Slow progress!');
     return 'moved';
   }
+  w.effect?.(click(w));
   go(w, d);
   if (w.inTown) return w.p.x > 0x1f || w.p.y > 0x1f ? 'left' : 'moved';
   // C_2941: the pirates' ships, sailing east past the Isle of the Abyss's way.
@@ -155,7 +169,7 @@ export function move(w: MoveWorld, d: Dir): Moved {
     w.say(`Sail ${DIR_NAME[d]}!`);
     const a = w.around();
     const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
-    if (!sailable(t)) w.say('Blocked!');
+    if (!sailable(t)) blocked(w);
     else if (!windAllows(w, n)) w.say('Slow progress!');
     else {
       go(w, d);
@@ -167,10 +181,12 @@ export function move(w: MoveWorld, d: Dir): Moved {
   // A horse faces the way it last went east or west.
   if (d === 'W' && p.transport === HORSE_E) p.transport = HORSE_W;
   if (d === 'E' && p.transport === HORSE_W) p.transport = HORSE_E;
+  w.effect?.(click(w)); // the command's click (U4_MAP.C:372), the step's to come
   w.say(DIR_NAME[d]);
   let moved = step(w, d);
   if (moved === 'moved' && w.gallop) {
     w.tick();
+    w.effect?.(click(w));
     moved = step(w, d);
   }
   // C_2C8A: the daemons on the Isle of Deeds' way south, but where the horn is sounding (C_27D9).
@@ -249,6 +265,7 @@ export function board(w: MoveWorld): void {
   if (here === HORSE_W || here === HORSE_E) {
     take(w, HORSE_W, here);
     w.say('Mount Horse!');
+    w.effect?.('mountHorse');
   } else if (here === BALLOON) {
     take(w, BALLOON, here);
     w.say('Board Balloon!');

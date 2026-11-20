@@ -59,6 +59,8 @@ export class U4Game extends GameCore {
   private ownWorld: Uint8Array | null = null;
   /** Remastered's art, once made (u4/ui/looks.ts): what the drawing points map Ultima IV's tiles by (enhanced.ts remastered). */
   remastered: U4Remastered | null = null;
+  /** The effects a rule that cannot wait has started, each after the last (sounding.ts soundAfter): done when all are. */
+  sounding: Promise<void> = Promise.resolve();
 
   constructor(
     readonly data: U4Data,
