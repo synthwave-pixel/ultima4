@@ -18,94 +18,12 @@
 import { remastered } from './enhanced.ts';
 import { artTile } from './viewArt.ts';
 import { UNSEEN } from './view.ts';
-import { Colour } from '../../ui/colours.ts';
+import { PC_EGA, type LineGeometry, type LineLook } from './lineLooks.ts';
 import { atDepth, cell, creatureMark, NORTH, SOUTH, seen } from './dungeon.ts';
 import { corridorOf, drawCorridor } from './corridorView.ts';
 import type { U4Game } from './game.ts';
 
-/** U4_3D.C's tables, by depth 0-3 (the walls' also 4 and 5). */
-export interface LineGeometry {
-  wallX0: number[];
-  wallX1: number[];
-  wallY0: number[];
-  wallY1: number[];
-  lDoorX0: number[];
-  lDoorX1: number[];
-  rDoorX0: number[];
-  rDoorX1: number[];
-  doorY0: number[];
-  doorY0p: number[];
-  doorY1: number[];
-  doorY1p: number[];
-  /** The holes above (and a ladder up's top) and below: D_2DAC, D_2DB0, D_2DB4, D_2DB8; x D_2DBC-D_2DC8. */
-  holeTopY0: number[];
-  holeTopY1: number[];
-  holeBotY0: number[];
-  holeBotY1: number[];
-  holeX0: number[];
-  holeX0p: number[];
-  holeX1: number[];
-  holeX1p: number[];
-  ladderX0: number[];
-  ladderX1: number[];
-  /** A ladder's three rungs, up (D_2DD4-D_2DDC) and down (D_2DE0-D_2DE8), each by depth. */
-  upRungs: number[][];
-  downRungs: number[][];
-  /** C_AC23's things by depth: where a tile is drawn, and how big. */
-  things: { x: number; y: number; w: number; h: number }[];
-}
-
-/** U4_3D.C:9-38 (D_2D74-D_2DEB, pinned against the player's AVATAR.EXE), C_AC23's boxes (Gra_01's widths: CGA_DRV.ASM). */
-export const PC_LINES: LineGeometry = {
-  wallX0: [0x08, 0x28, 0x48, 0x58, 0x5f, 0x00],
-  wallX1: [0xb7, 0x97, 0x77, 0x67, 0x60, 0x00],
-  wallY0: [0x08, 0x28, 0x48, 0x58, 0x5f, 0x00],
-  wallY1: [0xb7, 0x97, 0x77, 0x67, 0x60, 0x00],
-  lDoorX0: [0x08, 0x30, 0x4c, 0x5a],
-  lDoorX1: [0x18, 0x40, 0x54, 0x5c],
-  rDoorX0: [0xb7, 0x8f, 0x72, 0x64],
-  rDoorX1: [0xa7, 0x7f, 0x6a, 0x62],
-  doorY0: [0x34, 0x48, 0x56, 0x5a],
-  doorY0p: [0x3d, 0x51, 0x5b, 0x5f],
-  doorY1: [0xb7, 0x8f, 0x73, 0x65],
-  doorY1p: [0xa7, 0x7f, 0x6b, 0x62],
-  holeTopY0: [0x08, 0x30, 0x4c, 0x5a],
-  holeTopY1: [0x18, 0x40, 0x54, 0x5d],
-  holeBotY0: [0xb7, 0x8f, 0x73, 0x65],
-  holeBotY1: [0xa7, 0x7f, 0x6b, 0x62],
-  holeX0: [0x35, 0x48, 0x55, 0x5c],
-  holeX0p: [0x3c, 0x50, 0x5a, 0x5d],
-  holeX1: [0x8b, 0x78, 0x6a, 0x62],
-  holeX1p: [0x83, 0x70, 0x65, 0x61],
-  ladderX0: [0x48, 0x54, 0x5c, 0x5f],
-  ladderX1: [0x77, 0x6b, 0x63, 0x60],
-  upRungs: [
-    [0x10, 0x38, 0x50, 0x5d],
-    [0x30, 0x48, 0x56, 0x5e],
-    [0x50, 0x58, 0x5c, 0x5f],
-  ],
-  downRungs: [
-    [0xaf, 0x87, 0x6f, 0x62],
-    [0x8f, 0x77, 0x69, 0x61],
-    [0x6f, 0x67, 0x63, 0x60],
-  ],
-  // Gra_01(tile, row, y, x / 4, widening): 48 rows thrice each, 32 twice, the tile itself (Gra_02), 8 of every other row.
-  things: [
-    { x: 0x50, y: 0x70, w: 32, h: 48 },
-    { x: 0x50, y: 0x68, w: 32, h: 32 },
-    { x: 0x58, y: 0x60, w: 16, h: 16 },
-    { x: 0x58, y: 0x60, w: 16, h: 8 },
-  ],
-};
-
-/** A look's line view: its machine's geometry and its four inks (0 black). */
-export interface LineLook {
-  geometry: LineGeometry;
-  inks: [number, number, number, number];
-}
-
-/** PC EGA: EGA.DRV's inks at 0x1F3 (green, blue, light grey), as Peer's dots (peer.ts VISION_COLOURS). */
-export const PC_EGA: LineLook = { geometry: PC_LINES, inks: [Colour.black, Colour.green, Colour.blue, Colour.lightGray] };
+export { PC_CGA, PC_EGA, PC_LINES, PC_VGA, type LineGeometry, type LineLook } from './lineLooks.ts';
 
 /**
  * The look's line view: PC EGA's for every tile set that draws one (plan 10: the other machines') - Remastered draws
@@ -119,6 +37,20 @@ export function lineLook(_g: U4Game): LineLook {
 /** The view's box. */
 const VIEW = [8, 8, 0xb7, 0xb7] as const;
 const sign = (n: number): number => (n > 0 ? 1 : n < 0 ? -1 : 0);
+/** 'columns' walls' default: a face's columns lit by its ink's parity, the two faces' apart (the Apple's patterns a, b). */
+const byParity = (x: number, ink: number): boolean => ((x + ink) & 1) === 0;
+
+/**
+ * The view's own dice, for what a look draws at random (a field's dots): never the game's, so no look changes a roll.
+ * A small generator of its own (xorshift), going on from draw to draw.
+ */
+let viewSeed = 0x2545f491;
+function viewDie(): number {
+  viewSeed ^= viewSeed << 13;
+  viewSeed ^= viewSeed >>> 17;
+  viewSeed ^= viewSeed << 5;
+  return viewSeed >>> 0;
+}
 /** The tiles: a chest, an orb, shallow water (a fountain), an altar; a field 0x44 + its kind; the creatures from 0x90. */
 const CHEST = 0x3c;
 const ORB = 0x4e;
@@ -142,7 +74,8 @@ class Painter {
 
   /**
    * Gra_18 (EGA.DRV 0x0C14): the face from column x0 to x1 (not x1 itself), top y0 to y0p, bottom y1 to y1p, a column
-   * at a time - black where `clear`, else ink `col`.
+   * at a time - black where `clear`, else ink `col`. A look whose walls are 'columns' (the Apple's, the C64's) lights
+   * only the columns its `lit` says of a face's (inks 1 and 2); its doors (ink 3) and a doorway cleared are whole.
    */
   quad(x0: number, x1: number, y0: number, y1: number, y0p: number, y1p: number, col: number, clear = false): void {
     const d = this.g.draw;
@@ -155,8 +88,9 @@ class Painter {
     let [x, top, bottom] = [x0, y0, y1];
     if (!clear && col === 0) return; // OR'd with black: nothing
     d.pen = clear ? 0 : this.look.inks[col];
+    const lit = !clear && (col === 1 || col === 2) && this.look.walls === 'columns' ? (this.look.lit ?? byParity) : null;
     do {
-      d.line(x, top, x, bottom);
+      if (!lit || lit(x, col)) d.line(x, top, x, bottom);
       x += sx;
       err -= db;
       if (err < 0) {
@@ -192,12 +126,13 @@ class Painter {
     this.hole(e, up);
     const end = up ? g.holeTopY0[e] : g.holeBotY0[e];
     const facing = this.g.s.facing;
+    const { x: cx, y: cy } = g.centre;
     if (facing === NORTH || facing === SOUTH) {
-      this.line(0x5f, end, 0x5f, 0x5f);
-      this.line(0x60, end, 0x60, 0x5f);
+      this.line(cx, end, cx, cy);
+      this.line(cx + 1, end, cx + 1, cy);
       return;
     }
-    const [a, b] = up ? [end, 0x5e] : [0x5f, end];
+    const [a, b] = up ? [end, cy - 1] : [cy, end];
     this.line(g.ladderX0[e], a, g.ladderX0[e], b);
     this.line(g.ladderX0[e] + 1, a, g.ladderX0[e] + 1, b);
     this.line(g.ladderX1[e], a, g.ladderX1[e], b);
@@ -249,13 +184,27 @@ class Painter {
     return atDepth(this.g, e, side);
   }
 
-  /** C_A7F2: a field's face at depth `e` filled with its tile (0x44 + its kind), a view cell at a time. */
+  /**
+   * A field's face at depth `e`, kind `c & 3` (poison, energy, fire, sleep), as the look draws it: C_A7F2's, its tile
+   * (0x44 + its kind) over the face a view cell at a time (the PC's); random dots of its kind's ink on its kind's
+   * columns, new each draw (the Apple's render_field); its kind's colour filling the box (the C64's).
+   */
   field(e: number, c: number): void {
     const g = this.geo;
-    const n = (g.wallX1[e] - g.wallX0[e] + 1) >> 4;
-    const [cx, cy] = [(g.wallX0[e] - 8) >> 4, (g.wallY0[e] - 8) >> 4];
-    const tile = artTile(this.g, FIELD | (c & 3));
-    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) this.g.draw.tile(tile, cx + k, cy + r);
+    const kind = c & 3;
+    const look = this.look;
+    if (look.field === 'tile') {
+      const n = (g.wallX1[e] - g.wallX0[e] + 1) >> 4;
+      const [cx, cy] = [(g.wallX0[e] - 8) >> 4, (g.wallY0[e] - 8) >> 4];
+      const tile = artTile(this.g, FIELD | kind);
+      for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) this.g.draw.tile(tile, cx + k, cy + r);
+      return;
+    }
+    const [x0, y0, x1, y1] = look.fieldBox?.(e) ?? [g.wallX0[e], g.wallY0[e], g.wallX1[e], g.wallY1[e]];
+    const d = this.g.draw;
+    d.pen = look.fieldInks?.[kind] ?? look.inks[3];
+    if (look.field === 'colour') return d.fill(x0, y0, x1, y1);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if ((x & 1) === (kind & 1) && viewDie() & 1) d.plot(x, y);
   }
 
   /**
@@ -412,18 +361,25 @@ export function sightedCreature(g: U4Game): { x: number; y: number; tile: number
 /**
  * C_B61C, C_B4DF, C_ADEF: the view below drawn - cleared (Gra_10), and with light the walls and then the first thing or
  * creature ahead; `frame` a creature's (0-3), `roll` the glint's dice. In Remastered Ultima V's corridor instead
- * (corridorView.ts). The cells it shows are kept for the map (shownCells).
+ * (corridorView.ts). `look` the line view's, the look chosen's (lineLook) unless given (a dev page's, a test's), its inks shown
+ * through the look's skin meanwhile (fx.viewInk). The cells it shows are kept for the map (shownCells).
  */
-export function drawDungeon(g: U4Game, frame: number, roll: (mask: number) => number): void {
+export function drawDungeon(g: U4Game, frame: number, roll: (mask: number) => number, look: LineLook = lineLook(g)): void {
   const d = g.draw;
-  d.pen = 0;
-  d.fill(...VIEW);
   const corridor = corridorOf(g);
-  if (corridor) drawCorridor(g, corridor, frame);
-  else if (g.s.flying !== 0) {
-    const p = new Painter(g, lineLook(g), roll);
-    p.walls();
-    p.things(frame);
+  // The line view's inks as the look's skin shows them (Skin.ink), while it is drawn: none for PC EGA's, its own.
+  if (!corridor) g.p.fx.viewInk?.(true);
+  try {
+    d.pen = 0;
+    d.fill(...VIEW);
+    if (corridor) drawCorridor(g, corridor, frame);
+    else if (g.s.flying !== 0) {
+      const p = new Painter(g, look, roll);
+      p.walls();
+      p.things(frame);
+    }
+  } finally {
+    if (!corridor) g.p.fx.viewInk?.(false);
   }
   // What it shows, kept for the dungeon map (decision 7).
   seen(
