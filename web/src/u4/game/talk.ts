@@ -27,6 +27,7 @@ import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
 import { heard, refused, refusedNoMore } from './journal.ts';
 import { learnTurned, matches } from './u4Lexicon.ts';
+import { playEffect } from '../audio/effects.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
@@ -218,7 +219,7 @@ export async function readWord(g: U4Game, prompt: string, max: number): Promise<
     } else if (k >= 0x20 && k < 0x7f && s.length < max) {
       s += String.fromCharCode(k);
       g.printChar(k);
-    }
+    } else if (k) void playEffect(g, 'refused'); // u4_gets: sound(1) for a key it cannot take
   }
   g.printChar('\n');
   return s.trim();

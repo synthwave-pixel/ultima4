@@ -66,6 +66,7 @@ import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import { opensPause } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
+import { playEffect } from '../audio/effects.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -268,6 +269,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   if (k === JOURNAL_KEY) return (await journalScreen(g, screen.journal), 'held');
   if (NOT_HERE.has(k)) {
     say(g.data.exe.items.common.notHere);
+    void playEffect(g, 'badCommand'); // U4_DNG.C:69: w_NotHere, sound(2)
     return true;
   }
   return false;
@@ -343,6 +345,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       if (screen.pause && opensPause(g, k, false)) done = (await screen.pause()) === 'partyOrder' ? await newOrder(g, screen.use) : 'held';
       else done = await command(g, screen, k);
       if (done === false) say(g.data.exe.dungeon.lines.badCommand);
+      if (done === false) void playEffect(g, 'badCommand');
       // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
       prompted = done === 'held' && logCursor(g) === prompt;
     } else {

@@ -27,6 +27,7 @@ import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
 import { openingSteps } from '../ui/opening.ts';
 import { TICK_MS } from '../../game/effects.ts';
 import { TitleView } from './titleView.ts';
+import { playEffect } from '../audio/effects.ts';
 
 /** The box's top border, its last row inside, and its bottom border (text rows; the box is pixels 96-191). */
 const TOP_BORDER = 12;
@@ -137,7 +138,10 @@ export class U4Title {
     let owed = 0;
     let cut = false;
     let r = steps.next(false);
+    let dissolving = false;
     while (!r.done) {
+      if (r.value.piece === 'ultima' && !dissolving) void playEffect(g, 'dissolve'); // GR_B_EGA's clicks
+      dissolving ||= r.value.piece === 'ultima';
       owed += r.value.ms;
       while (!cut && owed >= TICK_MS) {
         show();

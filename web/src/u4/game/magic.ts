@@ -32,6 +32,8 @@ import { inWindow, windowAt } from './wanderers.ts';
 import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
 import { ABYSS, ahead, cell, light, setCell, stepFrom } from './dungeon.ts';
+import { playEffect } from '../audio/effects.ts';
+import { warble } from './sounding.ts';
 
 /** A spell's question answered: a member, a way, a phase, a field and a way - or null, backed out of (B). */
 type Answer = number | Dir | { field: number; d: Dir } | null;
@@ -112,7 +114,10 @@ export async function askWay(g: U4Game, view: MagicView, title: string, start: D
 }
 
 /** w_Failed. */
-const failed = (g: U4Game, view: MagicView): void => view.say(g.data.exe.magic.lines.failed);
+const failed = (g: U4Game, view: MagicView): void => {
+  view.say(g.data.exe.magic.lines.failed);
+  void playEffect(g, 'failed'); // sound(8)
+};
 
 /** SPL_Jinx, SPL_Negate, SPL_Protection, SPL_Quickness: the aura, ten turns. */
 const aura = (kind: AuraKind): Handler => ({
@@ -368,7 +373,11 @@ const HANDLERS: Handler[] = [
   /* C Cure */ mend('P'),
   /* D Dispel */ {
     ask: (g, view) => (inDungeon(g) ? Promise.resolve<Dir>('N') : askWay(g, view, 'Dispel')),
-    run: (g, view, caster, d) => dispel(g, view, caster, d as Dir),
+    run: (g, view, caster, d) => {
+      const done = dispel(g, view, caster, d as Dir);
+      if (done) void playEffect(g, 'dispel');
+      return done;
+    },
   },
   /* E Energy */ {
     refuse: (g) => (inFight(g) || inDungeon(g) ? null : 'failed'),
@@ -379,7 +388,11 @@ const HANDLERS: Handler[] = [
       const d = await askWay(g, view, 'Dir');
       return d && { field, d };
     },
-    run: (g, view, caster, a) => energy(g, view, caster, a as { field: number; d: Dir }),
+    run: (g, view, caster, a) => {
+      const done = energy(g, view, caster, a as { field: number; d: Dir });
+      if (done) void playEffect(g, 'energyField');
+      return done;
+    },
   },
   /* F Fireball */ missile((r) => (r % 128) | 24),
   /* G Gate */ {
@@ -480,6 +493,8 @@ export async function castSpell(g: U4Game, view: MagicView, caster: number, spel
   const answer = h.ask ? await h.ask(g, view, caster) : null;
   if (h.ask && answer === null) return 'backed';
   pay();
+  await playEffect(g, 'castNotes', cost); // C_63B4: sound(10, the cost), then the warble flashed
+  await warble(g, 'warble', 0x60 + spell);
   if (auraIs(g, 'N') || !(await h.run(g, view, caster, answer))) failed(g, view);
   view.panel();
   return 'cast';

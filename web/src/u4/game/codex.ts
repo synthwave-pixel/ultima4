@@ -32,6 +32,7 @@ import { voiceView } from './abyss.ts';
 import { ITEM } from './search.ts';
 import { matches, readWord, rubOut } from './talk.ts';
 import type { UseView } from './use.ts';
+import { playEffect } from '../audio/effects.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
 interface Chamber {
@@ -273,6 +274,7 @@ async function answered(g: U4Game, view: UseView, q: number): Promise<boolean> {
 
 /** shakefx: the view shaken up and down four times (Gra_04, Gra_03), as Ultima V's shakeScreen. */
 async function shake(g: U4Game): Promise<void> {
+  void playEffect(g, 'quake'); // the clicks as the lines scroll (Gra_03, Gra_04)
   const d = g.draw;
   d.savePage();
   for (let n = 0; n < 4; n++)
@@ -381,6 +383,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     say(c.useKey);
     await wait(g, 3);
     say(c.voice);
+    void playEffect(g, 'codexVoice');
     const passage = g.data.exe.codex.passage.toLowerCase();
     const word = await tries(g, view, async () => {
       say(c.word);

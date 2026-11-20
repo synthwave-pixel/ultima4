@@ -25,6 +25,7 @@ import { ITEM, KEY_COLOURS } from './search.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
 import { ABYSS_MOUTH, abyssAltar, atMouth, onAbyssAltar, USED } from './abyss.ts';
+import { soundAfter } from './sounding.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
 export interface UseView {
@@ -132,6 +133,8 @@ export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<v
     if (!atAbyss(g) || (before >= 0 && !has(g, before))) return noEffect();
     s.items |= 1 << USED[what];
     say(l[what]);
+    if (what === 'candle') soundAfter(g, 'tremor'); // the Earth trembles: sound(6), shakefx
+    if (what === 'candle') soundAfter(g, 'shakeClicks');
   } else if (what === 'horn') {
     // C_0553: in Britannia, the horn's ten turns (spell_sta 1).
     if (s.location !== 0) return noEffect();
@@ -153,6 +156,11 @@ export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<v
 function skull(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
   const l = g.data.exe.items.use.lines;
+  // sound(6) and shakefx three times, the view flashed between (C_05CE).
+  for (let k = 0; k < 3; k++) {
+    soundAfter(g, 'tremor');
+    soundAfter(g, 'shakeClicks');
+  }
   if (atAbyss(g)) {
     say(l.skullCast);
     s.items = (s.items | (1 << ITEM.castSkull)) & ~(1 << ITEM.skull);

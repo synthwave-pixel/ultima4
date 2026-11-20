@@ -307,6 +307,7 @@ async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
     if (kind === 0x70) {
       // C_B795: the orb gone, its touch, and its stats though the touch kills (5 each, 50 at most).
       setCell(g, s.z, s.x, s.y, 0);
+      void playEffect(g, 'orb'); // C_B730: sound(7) three times
       struck(g, who, orbHundreds(g) * 100);
       const d = s.location - FIRST_DUNGEON;
       const stats = [
@@ -328,6 +329,7 @@ async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
       m.hp = m.maxHp;
     } else if (kindOf === 2) {
       say(w.nasty);
+      void playEffect(g, 'foulWater');
       struck(g, who, 100);
     } else if (kindOf === 3 && m.status === 'P') {
       m.status = 'G';
@@ -335,6 +337,7 @@ async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
     } else if (kindOf === 4 && m.status !== 'P') {
       m.status = 'P';
       say(w.choke);
+      void playEffect(g, 'foulWater');
       struck(g, who, 100);
     } else say(w.noEffect);
     return true;

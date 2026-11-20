@@ -16,6 +16,8 @@ import * as speech from '../../game/speech.ts';
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
 import { log, matches, readLine, says, yesNo } from './talk.ts';
+import { playEffect } from '../audio/effects.ts';
+import { warble } from './sounding.ts';
 
 /** mItems' bits (U4.H): the bell, book and candle; the key's three parts. */
 const BELL = 4;
@@ -113,6 +115,8 @@ async function health(g: U4Game): Promise<void> {
   if (well) await says(g, t.good);
   else {
     await says(g, t.heal);
+    await playEffect(g, 'lbHeal'); // sound(10, 10), then the blessing flashed
+    await warble(g, 'blessing');
     heal(g.s);
   }
 }
@@ -156,12 +160,17 @@ export async function lordBritish(g: U4Game): Promise<void> {
     if (avatar.status === 'D') {
       avatar.status = 'G';
       await says(g, `${avatar.name}${t.liveAgain}`);
+      await playEffect(g, 'lbRaise'); // sound(10, 20), then the blessing flashed
+      await warble(g, 'blessing');
       heal(s);
     }
     const others = s.size >= 3 ? t.worthy : s.size === 2 ? `${t.theeAlso}${s.members[1].name}!` : '';
     await says(g, `${t.welcome}${avatar.name}${others}`);
     // The name a line, its level the next (says reflows a line's breaks).
-    for (const said of levelUp(s, () => g.random(0, 255))) for (const line of said.split('\n')) await says(g, line);
+    for (const said of levelUp(s, () => g.random(0, 255))) {
+      for (const line of said.split('\n')) await says(g, line);
+      await warble(g, 'levelUp'); // C_E4C3: each level flashed, sound(9, 0xC0)
+    }
     await says(g, t.ask);
   }
   for (;;) {

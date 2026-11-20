@@ -21,6 +21,7 @@ import { copyNpcs, leave } from './town.ts';
 import { auraTurn } from './aura.ts';
 import { partyHit } from './wanderers.ts';
 import { FOUND, markCells, SEEN } from './levelMap.ts';
+import { playEffect } from '../audio/effects.ts';
 
 /** D_0894: the dungeons' files, by location 0x11-0x18. */
 export const DUNGEON_FILES = ['DECEIT', 'DESPISE', 'DESTARD', 'WRONG', 'COVETOUS', 'SHAME', 'HYTHLOTH', 'ABYSS'] as const;
@@ -129,8 +130,10 @@ export function advance(g: U4Game, say: (text: string) => void): boolean {
   say(words(g).advance);
   if (!canAdvance(ahead(g))) {
     say(words(g).blocked);
+    void playEffect(g, 'blocked');
     return false;
   }
+  void playEffect(g, 'dungeonStep');
   [g.s.x, g.s.y] = stepFrom(g.s.x, g.s.y, g.s.facing);
   if ((here(g) & 0xf0) === 0xe0) foundHere(g); // a secret door walked into: found
   return true;
@@ -141,8 +144,10 @@ export function retreat(g: U4Game, say: (text: string) => void): boolean {
   say(words(g).retreat);
   if (!canRetreat(behind(g))) {
     say(words(g).blocked);
+    void playEffect(g, 'blocked');
     return false;
   }
+  void playEffect(g, 'dungeonStep');
   [g.s.x, g.s.y] = stepFrom(g.s.x, g.s.y, g.s.facing, -1);
   return true;
 }
@@ -165,6 +170,7 @@ export function klimb(g: U4Game, say: (text: string) => void): boolean {
     return false;
   }
   say(`${w.klimb} ${w.up}`);
+  void playEffect(g, 'ladderUp');
   if (--g.s.z >= 0) say(`${w.toLevel} ${g.s.z + 1}`);
   return true;
 }
@@ -178,6 +184,7 @@ export function descend(g: U4Game, say: (text: string) => void): boolean {
   }
   g.s.z++;
   say(`${w.descend} ${w.downToLevel} ${g.s.z + 1}`);
+  void playEffect(g, 'ladderDown');
   return true;
 }
 
@@ -197,6 +204,7 @@ export function ignite(g: U4Game, say: (text: string) => void): void {
   if (g.s.torches === 0) return say(g.data.exe.magic.lines.noneLeft);
   g.s.torches--;
   light(g);
+  void playEffect(g, 'torch');
 }
 
 /** C_3E94: the dungeon's levels read afresh from its file, the creatures' table emptied (and every room filled again). */
@@ -279,8 +287,10 @@ export const creatureOf = (mark: number): number => FIRST_CREATURE + (mark - 1) 
 export function dungeonTurn(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
   const w = words(g);
-  const { starving } = endTurn(s, (m) => roll(g, m), g.options.rules, false);
+  const { starving, hurt } = endTurn(s, (m) => roll(g, m), g.options.rules, false);
   if (starving) say(w.starving);
+  if (hurt.length && !starving) void playEffect(g, 'poisoned');
+  if (starving) void playEffect(g, 'starving');
   creaturesMove(g);
   spawnCreatures(g);
   if (s.flying) s.flying--;
@@ -302,10 +312,20 @@ export function cellEffect(g: U4Game, say: (text: string) => void): void {
   if ((c & 0xf0) === 0xa0) {
     const kind = c & 3;
     if (kind === 0) {
-      for (let i = s.size - 1; i >= 0; i--) if (s.members[i].status === 'G' && roll(g, 7) === 0) s.members[i].status = 'P';
-    } else if (kind === 2) partyHit(g, say, dungeonHarm(g));
-    else if (kind === 3) {
-      for (let i = s.size - 1; i >= 0; i--) if (conscious(s.members[i].status) && roll(g, 3) === 0) s.members[i].status = 'S';
+      for (let i = s.size - 1; i >= 0; i--)
+        if (s.members[i].status === 'G' && roll(g, 7) === 0) {
+          s.members[i].status = 'P';
+          void playEffect(g, 'poisonField'); // C_91D1's sound(7)
+        }
+    } else if (kind === 2) {
+      void playEffect(g, 'fireTrap');
+      partyHit(g, say, dungeonHarm(g));
+    } else if (kind === 3) {
+      for (let i = s.size - 1; i >= 0; i--)
+        if (conscious(s.members[i].status) && roll(g, 3) === 0) {
+          s.members[i].status = 'S';
+          void playEffect(g, 'poisonField'); // C_919A's sound(7)
+        }
     }
   } else if ((c & 0xf0) === 0x80) {
     foundHere(g); // sprung: the map shows it
@@ -314,6 +334,7 @@ export function cellEffect(g: U4Game, say: (text: string) => void): void {
       s.flying = 0;
     } else {
       say(c < 0x88 ? w.rocks : w.pit);
+      void playEffect(g, 'rockTrap');
       partyHit(g, say, dungeonHarm(g));
     }
   }

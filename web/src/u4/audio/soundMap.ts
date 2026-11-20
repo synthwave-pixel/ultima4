@@ -119,7 +119,7 @@ export const EFFECT_MAP = {
     args: [0x60, 0x79],
   },
   failed: { what: 'Failed! (or Negate)', speaker: { routine: 8 }, suite: 'failure' },
-  tremor: { what: 'Tremor, a foe struck; the candle lit; the Skull', speaker: { routine: 6 }, suite: 'shake' },
+  tremor: { what: 'The Earth trembling: the candle lit, the Skull raised or cast in', speaker: { routine: 6 }, suite: 'shake' },
   energyField: { what: 'An energy field cast (1985: none)', speaker: null, suite: 'cue:ForceField' },
   dispel: { what: 'A field dispelled (1985: none)', speaker: null, suite: 'cue:Dissolve' },
 
@@ -153,7 +153,7 @@ export const EFFECT_MAP = {
 
   // Below ground and the Codex (U4_SRCH2.C, U4_USE.C, U4_END.C).
   orb: { what: 'An orb touched', speaker: { routine: 7, arg: 3 }, suite: 'shock' },
-  foulWater: { what: 'A fountain’s foul water', speaker: { routine: 7 }, suite: 'status' },
+  foulWater: { what: 'A fountain’s foul water', speaker: { routine: 7, arg: 3 }, suite: 'status' },
   codexVoice: { what: 'The Codex’s voice (1985: none)', speaker: null, suite: 'cue:Invocation' },
 
   // The title (TITLE.EXE).

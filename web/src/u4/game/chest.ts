@@ -13,6 +13,7 @@ import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { harmFor, partyHit } from './wanderers.ts';
 import { here, setCell } from './dungeon.ts';
+import { playEffect } from '../audio/effects.ts';
 
 export type Trap = 'acid' | 'sleep' | 'poison' | 'bomb';
 
@@ -64,7 +65,10 @@ export function springChest(g: U4Game, opener: number, say: (text: string) => vo
   if (!(r & 0x80)) {
     const trap = trapOf(r, rand());
     say(`${trap.charAt(0).toUpperCase()}${trap.slice(1)} Trap!`);
-    if (opener < 0 || rand() % 100 < s.members[opener].dex + 25) say('Evaded!');
+    const evaded = opener < 0 || rand() % 100 < s.members[opener].dex + 25;
+    // trap_evaded's sound(8); C_09D9's sound(7) on the member struck (the bomb's is C_1584's: partyHit).
+    if (evaded || trap !== 'bomb') void playEffect(g, evaded ? 'evaded' : 'chestTrap');
+    if (evaded) say('Evaded!');
     else if (trap === 'acid') {
       const m = s.members[opener];
       const n = burn(rand);

@@ -15,6 +15,7 @@ import { manaCap, ON_FOOT } from './move.ts';
 import { ask, letter, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log } from './talk.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
+import { warble } from './sounding.ts';
 
 /** C_DBF5: the hit points an Avatar must have to be asked for blood, and what is given. */
 const BLOOD_AT = 400;
@@ -79,6 +80,7 @@ async function treat(g: U4Game, view: ShopView | null, keeper: string, what: num
     if (!(await willPay(g, view, RAISE))) return;
     m.status = 'G';
   }
+  await warble(g, 'healed'); // C_DA79: flashed, sound(9, 0xC0)
   view?.panel();
 }
 
