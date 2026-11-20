@@ -35,6 +35,27 @@ export class U4TileEffects implements TileEffects {
 }
 
 /**
+ * A look's own tiles, a byte a pixel (256 to a tile: pcLooks.ts tilePixels), flowing as U4TileEffects flows the EGA's -
+ * the same tiles, a row down at each tick, ticked with it (U4Animator) so the two stay in step: the look's art draws a
+ * tile again when the EGA's changes (StandardArt.useDerived), from these.
+ */
+export class PixelFlow implements TileEffects {
+  constructor(private readonly pixels: Uint8Array) {}
+
+  tick(): void {
+    const t = this.pixels;
+    for (const n of FLOWING) {
+      const at = n * 256;
+      const last = t.slice(at + 15 * 16, at + 256);
+      t.copyWithin(at + 16, at, at + 15 * 16);
+      t.set(last, at);
+    }
+  }
+
+  setClock(): void {}
+}
+
+/**
  * The screen's animator for Ultima IV (Screen's `animator`): Ultima IV's own effects on the screen's tiles, and once
  * Remastered is made Ultima V's own (ui/animate.ts TileAnimator) beside them, on the buffer Remastered's originals are
  * derived from (U4Remastered.tiles) - its waters, lava and fields moving as Ultima V's Remastered moves them.
