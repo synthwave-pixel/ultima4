@@ -156,3 +156,30 @@ owner's answers, the revised split); plan 12a `docs/superpowers/plans/2026-11-20
 - [ ] **Step 1:** `web/tools/pilot/u4/README.md`: the new calls, the serve script, the run log's new fields.
 - [ ] **Step 2:** All the checks of Global Constraints, long output to files.
 - [ ] **Step 3:** Whole-branch review by a fresh opus reviewer; its fixes; checks again; commit.
+
+---
+
+## Run record (2026-11-20)
+
+**Rulings made in the run** (beside 1-6 above): the gates link fixed sets - Felucca's counter is three times
+Trammel's plus a constant, so each gate opens onto the same three gates every time round, and travel plans the rides
+breadth first; the healer is paid only for the poisoned or dead or from a full purse (a hurt Avatar rests outside or
+sees Lord British); the full run's Avatar is chosen by Modern's own reading (Honor: a paladin; a mage alone died too
+often in the spot run); the full run stops at a clean checkpoint once every word the end needs is heard.
+
+**The full run (Modern, no cheats)**, from the title, about 42 minutes of wall-clock: 14 of the 16 places played
+(Buccaneer's Den unvisited, Cove not reachable before 12d), 105 fights, 67 chests, 6 deaths (Lord British's raising
+each time: the gold back to 200), level 4 (935 xp), 23890 moves. Every word the end needs heard: the eight mantras
+(Humility's turned about) and the Word's three syllables - the courage syllable after a pirate's ship was taken in 46 s
+at the shore `bot.huntShip` chose. Valor and Humility at 99, Compassion 71, Honor 67, Honesty 57, Justice 53,
+Spirituality 53, Sacrifice 50. A place took 26-67 s to play; a gate ride waited 81-523 turns.
+
+**Spot checks** (from the cheat run's character): Classic - three reagents bought in one visit paid honesty, justice
+and honor three times, and a second gold piece to the same beggar 17 moves later paid compassion again (the 16-move
+tier); Britain talked through with no townsman angered. Story - the same purchase paid once, the second alms nothing
+(the hundred moves). Hunger and poison left to the headless tests.
+
+**Found:** Britain's child's second keyword ("HO E", a space within it) was never offered by controller: fixed in
+every mode (`tests/u4/keywords.test.ts`). For the owner: the castle's nameless prisoner's "Yes" (a humility question)
+is counted among its clues, so a humble player never completes the castle's Places line; clues behind locked doors
+need keys the hints do not mention; keepers whose topic is a word heard elsewhere first.
