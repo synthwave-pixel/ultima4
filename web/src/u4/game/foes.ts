@@ -17,6 +17,7 @@ import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
 import { auraIs, auraTurn, setAura } from './aura.ts';
+import { soundAfter } from './sounding.ts';
 
 const MIMIC = 0xac;
 const REAPER = 0xb0;
@@ -98,8 +99,10 @@ export function foeStep(g: U4Game, i: number, x: number, y: number): boolean {
 function blow(g: U4Game, view: CombatView, m: number, i: number): void {
   const f = g.battle!.foes[i]!;
   const damage = foeBlow(g.data.exe.monsterHp[creatureIndex(f.base)], () => g.random(0, 255));
+  soundAfter(g, 'memberHurt'); // player_injured's sound(7)
   if (hurtMember(g, m, damage)) {
     view.say(`${g.s.members[m].name} is Killed!`);
+    soundAfter(g, 'death', g.s.members[m].sex.charCodeAt(0));
     deed(g, 'memberKilled', (t) => view.say(t));
   }
   view.panel();
@@ -109,6 +112,7 @@ function blow(g: U4Game, view: CombatView, m: number, i: number): void {
 function melee(g: U4Game, view: CombatView, i: number, m: number): void {
   if (auraIs(g, 'P') && g.random(0, 255) & 1) return;
   if (armourTurns(g.data.exe.armourValues[g.s.members[m].armour], g.random(0, 255))) return;
+  soundAfter(g, 'foeBlow'); // do_foe_melee_attack's sound(5)
   blow(g, view, m, i);
 }
 
@@ -117,6 +121,7 @@ function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: numbe
   const b = g.battle!;
   const f = b.foes[i]!;
   let [x, y] = [f.x, f.y];
+  soundAfter(g, 'foeFire'); // do_foe_range_attack's sound(3)
   let hit = -1;
   for (;;) {
     const n = nextStep(b, x, y, dx, dy);
@@ -132,6 +137,7 @@ function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: numbe
   const m = g.s.members[hit];
   const fails = (): boolean => (g.random(0, 255) & 1) !== 0 || m.status !== 'G';
   struck(g);
+  if (kind === 0x44 || kind === 0x47) soundAfter(g, 'memberStruck');
   if (kind === 0x44) {
     view.say(`${m.name} Poisoned!`);
     if (fails()) view.say('Failed.');
@@ -153,6 +159,7 @@ function flees(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
   const f = b.foes[i]!;
   view.say(`${creatureName(g.data.exe, f.base)} Flees!`);
+  soundAfter(g, 'flees');
   if (notEvil(f.base)) deed(g, 'foeFlees', (t) => view.say(t));
   if (b.room) b.room.fled = true; // a room a foe fled pays no valor (decision 6)
   b.foes[i] = null;
@@ -186,6 +193,7 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
     if (kind && (kind !== 0x4e || !auraIs(g, 'N'))) return missile(g, view, i, kind, dx, dy);
   }
   if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && !auraIs(g, 'N')) {
+    soundAfter(g, 'foeSleep'); // no_range_attack's flash and sound(9, 0x80)
     for (let j = g.s.size - 1; j >= 0; j--)
       if (b.party[j] && g.s.members[j].status === 'G' && rand() & 1) {
         g.s.members[j].status = 'S';
@@ -196,8 +204,12 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
   }
   if (f.hp < FLEEING) [dx, dy] = [-dx, -dy];
   else if (dist < 2) {
+    if (f.base === GREMLIN) soundAfter(g, 'stolen');
     if (f.base === GREMLIN) g.s.food = Math.max(g.s.food - 2500, 0);
-    if (f.base === ROGUE && (rand() & 3) === 0) g.s.gold = Math.max(g.s.gold - (rand() & 0x3f), 0);
+    if (f.base === ROGUE && (rand() & 3) === 0) {
+      soundAfter(g, 'stolen');
+      g.s.gold = Math.max(g.s.gold - (rand() & 0x3f), 0);
+    }
     return melee(g, view, i, m);
   }
   if (f.base === MIMIC || f.base === REAPER) return;
@@ -270,6 +282,7 @@ export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
     }
     fieldOnFoe(g, view, i);
     view.draw();
+    await g.sounding; // the foe's sounds, each after the last (sounding.ts)
     if (b.party.every((p) => p === null)) break;
   }
   recoverMagic(g);

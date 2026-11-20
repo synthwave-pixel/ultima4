@@ -36,6 +36,8 @@ import { chestInFight } from './chest.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import type { Mark } from './shops.ts';
+import { soundAfter } from './sounding.ts';
+import { playEffect } from '../audio/effects.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -151,6 +153,7 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   const b = g.battle!;
   const f = b.foes[foe]!;
   const name = creatureName(g.data.exe, f.tile);
+  soundAfter(g, 'foeHit'); // target_hit's sound(6), and a spell's, a field's, Jinx's
   if (killer >= 0) b.harmed = true;
   if (f.base !== LORD_BRITISH && foeKilled(f.hp, damage)) {
     view.say(`${name} Killed!`);
@@ -217,6 +220,7 @@ async function shoot(g: U4Game, view: CombatView, i: number, x: number, y: numbe
 
 /** C_61D1: member `i` attacks `d` (the last dagger or oil kept, keepsLast: at arm's length alone). */
 export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir): Promise<void> {
+  soundAfter(g, 'partyAttack'); // sound(4): a blow, a shot, or a swing at nothing
   const b = g.battle!;
   const at = b.party[i]!;
   const w = g.s.members[i].weapon;
@@ -282,6 +286,7 @@ async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir): Promis
 function flee(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
   const costs = fleeCosts(g, i);
+  soundAfter(g, 'flees');
   b.party[i] = null;
   if (b.solo === i) b.solo = null; // the one alone gone: the others fight on
   if (costs) deed(g, 'fleeUnhurt', (t) => view.say(t));
@@ -304,6 +309,7 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
   const t = b.field[y * 11 + x];
   if (memberAt(b, x, y) >= 0 || !walkable(t)) {
     view.say('Blocked!');
+    soundAfter(g, 'blocked');
     return 'blocked';
   }
   if (slowGround(t, (mask) => g.random(0, 255) & mask)) {
@@ -311,6 +317,7 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
     return 'blocked';
   }
   [at.prevX, at.prevY, at.x, at.y] = [at.x, at.y, x, y];
+  soundAfter(g, 'fightStep');
   if (b.room) trigger(b, x, y);
   return 'moved';
 }
@@ -326,6 +333,7 @@ function sameExit(g: U4Game, view: CombatView, x: number, y: number): boolean {
   if (room.exitX || room.exitY) {
     if (dx === room.exitX && dy === room.exitY) return true;
     view.say(g.data.exe.dungeon.lines.sameExit);
+    soundAfter(g, 'blocked');
     return false;
   }
   [room.exitX, room.exitY] = [dx, dy];
@@ -509,6 +517,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     return true;
   }
   view.say('Bad command');
+  soundAfter(g, 'badCommand');
   return false;
 }
 
@@ -561,6 +570,8 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
   const m = g.s.members[i];
   if (conscious(g, i)) {
     const t = b.field[at.y * 11 + at.x];
+    if ((t === 0x03 || t === 0x44 || t === 0x47) && m.status === 'G') soundAfter(g, 'poisonField');
+    if (t === FIRE || t === 0x4c) soundAfter(g, 'burning');
     if ((t === 0x03 || t === 0x44) && m.status === 'G') m.status = 'P';
     else if (t === 0x47) m.status = 'S';
     else if (
@@ -570,8 +581,10 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
         i,
         burn(() => g.random(0, 255)),
       )
-    )
+    ) {
       view.say(`${m.name} is Killed!`);
+      soundAfter(g, 'death', m.sex.charCodeAt(0));
+    }
     view.panel();
   }
   if (m.status === 'D') return false;
@@ -613,6 +626,7 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
         view.draw();
       }
       if (afterTurn(g, view, i)) i--;
+      await g.sounding; // the turn's sounds, each after the last (sounding.ts)
     }
     b.turn = -1; // the foes' half: no member's turn
     if (!ended(b)) await theirTurn(g, view);
@@ -765,6 +779,7 @@ export async function startFight(
   provoked = false,
 ): Promise<Ending> {
   view.say('\n**** Combat ****\n');
+  void playEffect(g, 'combatStart');
   beginBattle(g, foeTile, from, camp).provoked = provoked;
   view.draw();
   try {
