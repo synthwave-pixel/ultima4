@@ -186,8 +186,8 @@ export function pilot(g: U4Game, goals: Goal[], met: (goal: Goal) => boolean): (
     /** A step (its facing) found through fields: taken, or the field beside dispelled (Cast, Dispel, the way). */
     const take = (f: number): number => {
       const [nx, ny] = [at.x + DIRS[f][1], at.y + DIRS[f][2]];
-      // A foe standing in the way (one that stays put beside the party, as the Abyss's do): struck from A's menu - or,
-      // in a secret door (0x49, which COM_CheckHitable will not strike into), shaken by Tremor (the party's to give).
+      // A foe standing in the way (one that stays put beside the party, as the Abyss's do): struck from A's menu, in a
+      // secret door too (0x49, fixed: 1985 struck no one there) - or, should the weapon not reach, shaken by Tremor.
       if (b.foes.some((foe) => foe && foe.x === nx && foe.y === ny)) {
         const d = (['W', 'N', 'E', 'S'] as const)[f];
         if (reachFoe(g, b.turn, d) >= 0) queued.push(`Attack (${['west', 'north', 'east', 'south'][f]})`);

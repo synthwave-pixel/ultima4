@@ -812,9 +812,12 @@ dungeonPlay).
 - **Kept: 1985's data.** Level 2's plain ladder down at (1,1) (O4): the reach test shows it leads only into a pocket of
   level 3 - its row 1 and column 1, the ladder back up the one way on - so it skips nothing (the audit had it skipping
   Love's question). Two altars on levels 2 and 5, either a way down (O5). The Abyss comes back whole on each entry (O6:
-  an altar answered is a ladder only in the level held, as both versions; the dungeon audit's decision 4). A foe in a
-  room's secret door (0x49) cannot be struck there (COM_CheckHitable), as 1985: a party with no spell that reaches every
-  foe (Tremor, Undead, Sleep, Jinx) can be held in a room's pocket by one (the reach pilot met it in a room of level 7).
+  an altar answered is a ladder only in the level held, as both versions; the dungeon audit's decision 4).
+- **Fixed: one standing in a room's secret door is struck (every mode, the owner's call).** COM_CheckHitable stopped
+  every blow and missile at a secret door (0x49) as at a wall, yet a foe may stand in one and strike out of it: a party
+  with no spell that reaches every foe (Tremor, Undead, Sleep, Jinx) could be held in a room's pocket by one (the reach
+  pilot met it in a room of level 7). A blow or missile now goes into a secret door with a foe or member in it; an
+  empty one still stops it, as the wall it looks (`game/combat.ts` nextStep; any dungeon's rooms, the Abyss's too).
 - **Fixed for the Codex (B2, both versions' slip; read in 9c, used in 9d).** The square a party failing Humility's
   question is sent to is the new game's start beside Magincia (0xBA, 0xAB), grass, not 1985's (0xBA, 0xAC), the sea
   (`data/endText.ts` returns).

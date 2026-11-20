@@ -5,7 +5,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { readDungeon } from '../../src/u4/data/dungeons.ts';
 import { applyPatches, ROOM_FIXES } from '../../src/u4/data/patches.ts';
 import { ALTAR_LINKS, beginRoom, entryBlock } from '../../src/u4/game/battle.ts';
-import { endFight, ended, fightRoom, stepMember, type CombatView } from '../../src/u4/game/combat.ts';
+import { endFight, ended, fightRoom, nextSquare, reachFoe, stepMember, type CombatView } from '../../src/u4/game/combat.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { cell, stepFrom } from '../../src/u4/game/dungeon.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
@@ -106,6 +106,26 @@ describe('a dungeon’s room (C_7FFD)', () => {
     endFight(g, view(said), 'fled');
     expect(said.at(-1)).toBe('Leave Room!');
     expect([g.s.facing, g.s.x, g.s.y, g.s.z, g.s.location]).toEqual([3, 2, 2, 1, DECEIT]);
+  });
+  it('strikes a foe standing in a secret door (0x49), in every rules - 1985 could not, though the foe struck out', () => {
+    for (const rules of ['classic', 'story', 'modern'] as Rules[]) {
+      const { g } = onRoom(1, 0, 1, 0);
+      g.options.rules = rules;
+      const b = beginRoom(g, () => {});
+      const keep = b.foes.findIndex((f) => f !== null);
+      b.foes = b.foes.map((f, i) => (i === keep ? f : null));
+      b.party[0] = { x: 5, y: 5, prevX: 5, prevY: 5 };
+      b.field[5 * 11 + 6] = 0x49;
+      Object.assign(b.foes[keep]!, { x: 6, y: 5 });
+      g.s.members[0].weapon = 0; // hands: a blow beside
+      expect(reachFoe(g, 0, 'E')).toBe(keep);
+      // An empty secret door still stops a blow and a missile, as the wall it looks.
+      b.foes[keep] = null;
+      expect(nextSquare(b, 5, 5, 'E')).toBeNull();
+      // A member standing in one is the foes' to hit, as the foe is the party's.
+      b.party[0] = { x: 6, y: 5, prevX: 6, prevY: 5 };
+      expect(nextSquare(b, 5, 5, 'E')).toEqual([6, 5]);
+    }
   });
   it('fights a room through, and is lost with the party, raised at the castle', async () => {
     const { g, said } = onRoom(1, 0, 1, 0);

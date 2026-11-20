@@ -91,6 +91,8 @@ export function memberAt(b: Battle, x: number, y: number): number {
 /**
  * COM_CheckHitable: a blow or a missile's next square from (x, y), or null where it cannot go - off the field, a
  * wall (0x49), or ground none may stand on (water, the fields, the 0x31-0x34 pieces, and creatures' tiles let it by).
+ * 0x49 is a room's secret door, which foes and members may stand in: one standing there is struck, in every rules -
+ * 1985 struck no one in it, though the one in it struck out (fixing-1985's Abyss section).
  */
 export function nextSquare(b: Battle, x: number, y: number, d: Dir): [number, number] | null {
   return nextStep(b, x, y, STEP[d][0], STEP[d][1]);
@@ -101,7 +103,7 @@ export function nextStep(b: Battle, x: number, y: number, dx: number, dy: number
   const [nx, ny] = [x + dx, y + dy];
   if (nx < 0 || ny < 0 || nx > 10 || ny > 10) return null;
   const t = b.field[ny * 11 + nx];
-  if (t === 0x49) return null;
+  if (t === 0x49) return foeAt(b, nx, ny) >= 0 || memberAt(b, nx, ny) >= 0 ? [nx, ny] : null;
   if (t <= 0x80 && t > 0x02 && t !== 0x48 && (t < 0x31 || t > 0x34) && !walkable(t)) return null;
   return [nx, ny];
 }
