@@ -26,9 +26,13 @@ export const FAIR_PAGE = 0x2b;
 /** What follows an 'end' set piece once it has played through: the end's voice after the infinity's Fanfare. */
 const THEN: Partial<Record<MusicName, MusicName>> = { infinity: 'voice' };
 
-/** The render's rest after a tune heard once (tools/music/render.ts REST), and how far into it the next tune comes. */
+/**
+ * The render's rest after a tune heard once (tools/music/render.ts REST), and how far into it the next tune comes: the
+ * wait starts as the tune is asked for, before its file is fetched and decoded (never ahead: /u4music/ is cached as
+ * it is first played), so three seconds of the five, for a slow first fetch.
+ */
 const REST_S = 5;
-const INTO_REST_S = 1;
+const INTO_REST_S = 3;
 /** The Fanfare's length as the Upgrade plays it (the audit's 2.2), where no render says. */
 const FANFARE_S = 43;
 
@@ -96,7 +100,7 @@ export function musicForStoryPage(g: U4Game, page: number): void {
 
 /**
  * How long tune `tune` (heard once) takes to play through, in ms: its render's loop less the rest the render put after
- * it (the longest of its arrangements, in `manifest`), and a second into that rest; the Upgrade's Fanfare's 43 s where
+ * it (the longest of its arrangements, in `manifest`), and three seconds into that rest; the Upgrade's Fanfare's 43 s where
  * nothing is rendered.
  */
 export function playedThrough(tune: number, manifest: MusicManifest = U4_TUNES.manifest): number {

@@ -227,10 +227,10 @@ describe('Ultima IV’s music, by where the party is', () => {
     ]);
   });
 
-  it('times the Fanfare by its render (less the five seconds’ rest, then a second into it), else by the Upgrade’s 43 s', () => {
+  it('times the Fanfare by its render (less the five seconds’ rest, then three seconds into it, for a cold fetch and decode), else by the Upgrade’s 43 s', () => {
     const file = (loopStart: number, loopEnd: number) => ({ file: 'x', loopStart, loopEnd });
-    expect(playedThrough(T.Fanfare, { FANFARE: { original: file(4.5, 52.5), orchestra: file(4.5, 51) } })).toBe(44000);
-    expect(playedThrough(T.Fanfare, {})).toBe(44000);
+    expect(playedThrough(T.Fanfare, { FANFARE: { original: file(4.5, 52.5), orchestra: file(4.5, 51) } })).toBe(46000);
+    expect(playedThrough(T.Fanfare, {})).toBe(46000);
     const real = playedThrough(T.Fanfare);
     expect(real).toBeGreaterThan(40000);
     expect(real).toBeLessThan(48000);
