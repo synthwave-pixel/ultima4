@@ -79,6 +79,8 @@ class Painter {
    * only the columns its `lit` says of a face's (inks 1 and 2); its doors (ink 3) and a doorway cleared are whole.
    */
   quad(x0: number, x1: number, y0: number, y1: number, y0p: number, y1p: number, col: number, clear = false): void {
+    if (this.look.lastColumn && x1 !== x0) x1 += sign(x1 - x0); // the C64's draw_wall draws x1 too, its edges' ends there
+
     const d = this.g.draw;
     const sx = sign(x1 - x0);
     const st = sign(y0p - y0);
@@ -160,7 +162,9 @@ class Painter {
   /** C_B21D: the face ahead at depth `e`. */
   front(e: number): void {
     const g = this.geo;
-    this.quad(g.wallX0[e], g.wallX1[e] + 1, g.wallY0[e], g.wallY1[e], g.wallY0[e], g.wallY1[e], this.aheadInk);
+    // Its right edge drawn: by the walk past it (Gra_18's), or as the walk's last column (draw_wall's).
+    const x1 = this.look.lastColumn ? g.wallX1[e] : g.wallX1[e] + 1;
+    this.quad(g.wallX0[e], x1, g.wallY0[e], g.wallY1[e], g.wallY0[e], g.wallY1[e], this.aheadInk);
   }
 
   /** C_B35C: a door ahead in the face at depth `e`: at depth 0 a doorway cut black, else the door in ink 3. */
@@ -230,7 +234,7 @@ class Painter {
     const fx = this.g.p.fx;
     const { x, y, w, h } = this.geo.things[e];
     const art = remastered(this.g);
-    const [t, ground] = art ? [art.tileOf[tile], art.tileOf[UNSEEN]] : [tile, undefined];
+    const [t, ground] = art ? [art.tileOf[tile], art.tileOf[UNSEEN]] : [this.look.thingTile?.(tile) ?? tile, undefined];
     const draw = (px: number, py: number): void => (ground === undefined ? fx.tilePx(t, px, py) : fx.tilePx(t, px, py, ground));
     if (w === 16 && h === 16) return draw(x, y);
     fx.page(SCRATCH_PAGE);

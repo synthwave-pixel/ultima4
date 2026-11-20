@@ -120,6 +120,10 @@ export interface LineLook {
   fieldInks?: [number, number, number, number];
   /** A field's box at depth `e` (x0, y0, x1, y1, inclusive), for 'dots' and 'colour'; none, the face's own. */
   fieldBox?: (e: number) => [number, number, number, number];
+  /** A face's last column drawn too (the C64's draw_wall, 10c); none, the walk stops short of it (Gra_18). */
+  lastColumn?: boolean;
+  /** The art's cell a thing or creature is drawn from below ground (the C64's in one colour, 10c); none, its tile. */
+  thingTile?: (tile: number) => number;
   /**
    * For 'dots': whether column `x` may hold a dot of field kind `kind` (0-3). None: by the kind's parity,
    * (x & 1) === (kind & 1) - the Apple's masks 0x55 and 0xAA by kind, in the port's columns.

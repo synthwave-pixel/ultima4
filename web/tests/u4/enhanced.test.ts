@@ -78,7 +78,7 @@ describe('the Interface and the Look, for Ultima IV', () => {
     expect(loadOptions().tiles).toBe('modern-pc');
     store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original', tiles: 'modern-pc' }));
     expect([loadOptions().tileSet, loadOptions().tiles]).toEqual(['original', 'pc-ega']);
-    store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original', tiles: 'c64' }));
+    store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original', tiles: 'x68k' }));
     expect([loadOptions().tileSet, loadOptions().tiles]).toEqual(['original', 'pc-ega']);
   });
 

@@ -19,9 +19,11 @@ import { APPLE_GREEN, APPLE_WHITE, SKIN_SPECS, type Skin } from '../../ui/skins.
 import type { StandardArt } from '../../ui/standardArt.ts';
 import { vgaPalette } from '../data/shapes.ts';
 import { PC_CGA, PC_EGA, PC_VGA, type LineLook } from '../game/lineLooks.ts';
+import { C64 } from '../game/c64Lines.ts';
 import { cgaMade, hasUpgrade, vgaMade } from './pcLooks.ts';
 import { APPLE_COLOUR, APPLE_MONO } from '../game/apple2Lines.ts';
 import { appleMade } from './apple2Look.ts';
+import { c64Skin, loadC64 } from './c64Look.ts';
 import type { Lettering } from './remastered.ts';
 
 /** What a look's maker is handed. */
@@ -127,6 +129,14 @@ export const PERIOD_LOOKS: Partial<Record<Tiles, PeriodLook>> = {
     make: appleMade(APPLE_WHITE),
     skin: () => colourSkin('apple2c', SKIN_SPECS.apple2c!.colours),
     line: APPLE_MONO,
+  },
+  // Plan 10c: the C64's tiles from the sheet shipped (c64Look.ts, tools/art/u4c64.ts), so every copy has it; its
+  // line view the C64 remaster's (c64Lines.ts).
+  c64: {
+    note: "C64: the 1985 Commodore 64 game's own tiles, one colour to a tile.",
+    make: loadC64,
+    skin: c64Skin,
+    line: C64,
   },
 };
 

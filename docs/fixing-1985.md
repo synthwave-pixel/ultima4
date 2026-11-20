@@ -879,3 +879,14 @@ The looks drawn from the player's PC files (PC CGA, the Upgrade's VGA; `docs/u4-
   CGA's palette 1 at high intensity (light cyan, light magenta, white). Both of 1985's drivers set mode 4 with the
   intensity bit clear (AVATAR.EXE's CGA.DRV, `CGA_DRV.ASM:1234-1245`; TITLE.EXE's, `SRC-TITLE/GRAPH.ASM:1383-1395`):
   black, cyan, magenta and light grey, as Ultima V's CGA look has them. `u4/data/shapes.ts CGA_PALETTE`.
+
+## The C64 look (plan 10c)
+
+- **The C64's dungeon is the remaster's, unchecked against 1985's.** The C64 look's line view (`u4/game/c64Lines.ts`)
+  is drawn from MagerValp's C64 Ultima IV Remastered (`reference/u4remastered/src/patchedgame/dungeon.s`: its tables,
+  its column drawing, its things' places), less the two changes its `Changelog.txt` names as its own (things and
+  creatures in colour; the view darkening as the torch burns out). 1985's own C64 dungeon code is on the Underworld
+  side, which is not in hand (only the Program and Britannia sides are, `gamedata/other`), so the tables and drawing
+  have not been checked against it; should that side be found, check `dungeon.s` against its `dung` file (filemap
+  offset 0x0CB00). The tiles' animation was checked against 1985's own SUBS (Program side): it is the remaster's.
+  `web/tests/u4/c64Lines.test.ts`.
