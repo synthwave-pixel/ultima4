@@ -53,7 +53,10 @@ a GOG release, since the player supplies the game.
   goes through Cheats' Add word, as in Ultima V.
 - Shipping Ultima IV's text or data. The game is read from the player's
   files. (Ultima V-derived art baked into sheets, and the Upgrade's music,
-  are fine: see Constraints.)
+  are fine: see Constraints. So are the Apple II's and C64's tiles, fonts and
+  frames as sheets the tools make from the developer's disks, the owner's
+  exception of 2026-11-19, `docs/u4-looks-audit.md` §8: only the PC DOS
+  files are needed to play.)
 - A fork that drifts so far that pulling Ultima V's improvements becomes a
   rewrite each time.
 
@@ -182,6 +185,10 @@ AVATAR.EXE in tests.
 | Upgrade VGA (new) | player's `upgrade/shapes.vga` + `u4vga.pal` | PC line dungeon, VGA |
 | Apple Color, //e, //c | read off the Apple Program/Britannia disks by a tool, shipped as sheets (as U5's are) | Apple line dungeon |
 | C64 | read off the C64 disk by a tool (tiles at 0x16700), shipped as sheets | C64 line dungeon |
+
+(Settled in `docs/u4-looks-audit.md` §8: the sheets ship; the pictures are
+the EGA's in every look, and Retro's frame and lettering 1985's PC ones
+recoloured per machine, for now.)
 
 Each period look's frame, ink and colours follow U5's machine skins
 (`skins.ts`). The line dungeon is one renderer with per-machine ink and

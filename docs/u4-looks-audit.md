@@ -398,3 +398,27 @@ under `web/tests/u4/`.
   CGA, Apple and C64); Ultima IV's own colour-only skins, not Ultima V's dungeon sheets.
 - The rune_6-8 pictures unused (nothing names them); the cloth map not a look's.
 - The order: 10a's seams first, then CGA and VGA, 10b and 10c in parallel.
+
+### The owner's answers (2026-11-19)
+
+1. **(a) Ship the Apple II's and C64's art as ready-made sheets**, made by the tools from the developer's disks, as
+   Ultima V's are. Only the PC DOS files are needed to play; the Apple and C64 looks need no disks from the player.
+   This is the owner's exception to "never ship Ultima IV's art" for these two machines' tiles, fonts and frames; the
+   spec's Anti-goals and Looks table are corrected to say so.
+2. **(c) The EGA pictures in every look** for now (title, story, cards, visions, Codex, ending): the CGA's `.PIC`s
+   and the Upgrade's 256-colour pictures are not used. 10d is dropped.
+3. **(b) 1985's PC frame (START.EGA) and CHARSET.EGA in every look's Retro**, the frame recoloured in the machine's
+   two colours (Ultima IV's own recolouring of START, as `flatFrame` does Ultima V's). No `frameFor` seam upstream.
+4. **(b) The C64's dungeon from the remaster's tables and column drawing**, less the remaster's own changes (things in
+   colour, the darkening as the torch burns); checked against 1985's code if the Towne and Underworld sides turn up.
+   The C64's ending pictures are moot under 2.
+5. **Not the Upgrade's lettering**: CHARSET.EGA in the VGA look, as every look under 3. No coloured-glyph path.
+
+### Kept for a later review (the owner's "revisit later")
+
+- Each look its machine's own pictures (decision 2(a)/(b): the CGA's `.PIC`s, the Upgrade's 256-colour pictures, the
+  Apple's and C64's own; the old 10d).
+- Each look its machine's own Retro frame and lettering (decision 3(a): START.PIC and CHARSET.CGA, the Apple's and
+  C64's glyph borders and fonts; a `frameFor` seam upstream).
+- The Upgrade's shaded letters and coloured moons (decision 5(a) one bit, or (b) a coloured-glyph path upstream).
+- The C64's dungeon checked against 1985's own code, should the Towne and Underworld sides be found (decision 4(a)).
