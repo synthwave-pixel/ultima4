@@ -57,6 +57,8 @@ export interface EndText {
   questions: string[];
   /** The pictures' names, no extension: D_1620's eight and D_161A's three, then the key's and the stone circle's. */
   pictures: string[];
+  /** Gra_17's picture, the infinity symbol C_3025 shows first (D_08C3), no extension. */
+  symbol: string;
   /** C_3025's pages: the voice's six, the vertigo, the stone circle's three. */
   ending: string[];
   /** D_102D and D_1087: the last page, before and after the moves. */
@@ -123,6 +125,7 @@ export function readEndText(image: Uint8Array): EndText {
     pictures: [...pointed(image, 0x1620, 8), ...pointed(image, 0x161a, 3), line(image, 0x11c5), line(image, 0xebb)].map((n) =>
       n.replace(/\.(ega|pic)$/, ''),
     ),
+    symbol: line(image, 0x8c3).replace(/\.ega$/, ''),
     ending: ENDING.map((d) => line(image, d)),
     congratulations: [line(image, 0x102d), line(image, 0x1087)],
     returns,

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { localSave } from '../../src/game/storage.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
@@ -207,6 +208,54 @@ describe('the chamber (C_31F4)', () => {
     expect(four.said.at(-1)).toBe(c.word);
     expect(four.said).toContain(c.notPure);
   });
+});
+
+describe('the ending (C_3025)', () => {
+  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, 'Done'];
+
+  it('plays the ending’s pages a key each, the pictures in the view, and goes back to the title - nothing saved', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    try {
+      const { g, p, said, use } = atCodex();
+      const px = recorder(p);
+      const writes = localSave.writes;
+      script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+      const next = p.next!;
+      const atKey: string[] = [];
+      let reloadsAtKey = -1;
+      p.next = () => {
+        if (said.includes(end.ending[0])) atKey.push(said.at(-1)!);
+        if (atKey.length === 11) reloadsAtKey = reload.mock.calls.length;
+        return next();
+      };
+      await ranOut(useItem(g, use, 'stones'));
+      const last = `${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`;
+      expect(atKey.slice(0, 11)).toEqual([...end.ending, last]);
+      expect(reloadsAtKey).toBe(0); // not before the press after the congratulations
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(localSave.writes).toBe(writes);
+      expect(sorted(litView(px))).toEqual(sorted(union(['stoncrcl'])));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  for (const look of ['original', 'standard'] as const)
+    it(`walks from the eighth altar to the title by pad alone (${look === 'original' ? 'Retro' : 'Enhanced'})`, async () => {
+      const reload = vi.fn();
+      vi.stubGlobal('location', { reload });
+      try {
+        const { g, p } = atCodex();
+        g.options.tileSet = look;
+        script(g, p, [Pad.A, 'Use stones', ...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+        await ranOut(new U4Play(g).run());
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(p.log.replace(/\s+/g, '')).toContain(end.congratulations[1].replace(/\s+/g, ''));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
 });
 
 /** The eleven's answers: the virtues, then Truth, Love and Courage. */

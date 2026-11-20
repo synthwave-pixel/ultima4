@@ -61,6 +61,11 @@ const LAST_QUESTION = 11;
 const MOST_LETTERS = 8;
 /** The virtues, Honesty's first. */
 const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
+/** The ending's: the voice's pages before the vertigo; the stone circle's picture among exe.end.pictures. */
+const VOICE_PAGES = 6;
+const STONE_CIRCLE = 12;
+/** How long the congratulations stand before a press goes back to the title (Ultima V's 0x40 ticks). */
+const MOMENT_MS = 1500;
 /** A shake's step (the screen scrolled two pixels, then put back). */
 const SHAKE_MS = 60;
 
@@ -301,8 +306,38 @@ async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
   }
 }
 
-/** C_3025: the ending (task 3). */
-async function ending(_g: U4Game, _view: UseView): Promise<void> {}
+/**
+ * C_3025: the ending - four shakes; the infinity symbol (Gra_17's RUNE_5) in the view and the voice's six pages; the
+ * view dark and the vertigo; the circle of stones (STONCRCL) and its three pages; the congratulations with the moves.
+ * Each page waits for a key (the Apple's; the PC's a time or a key, O9). 1985 then looped for ever, nothing saved; the
+ * port's next press, once the last page has had a moment, goes back to the title (decision 6(a), as Ultima V's
+ * story.ts proclamation) - the save as it last was, on the Abyss's last level.
+ */
+async function ending(g: U4Game, view: UseView): Promise<void> {
+  const end = g.data.exe.end;
+  const page = async (text: string): Promise<void> => {
+    view.say(text);
+    await aKey(g);
+  };
+  await wait(g, 2);
+  for (let n = 0; n < 4; n++) await shake(g);
+  await wait(g, 3);
+  clearView(g);
+  show(g, end.symbol);
+  await wait(g, 3);
+  for (const text of end.ending.slice(0, VOICE_PAGES)) await page(text);
+  clearView(g);
+  await page(end.ending[VOICE_PAGES]);
+  show(g, end.pictures[STONE_CIRCLE]);
+  for (const text of end.ending.slice(VOICE_PAGES + 1)) await page(text);
+  view.say(`${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`);
+  g.p.flushKeys();
+  await g.p.sleep(MOMENT_MS);
+  g.p.flushKeys();
+  await g.p.waitKey(() => {});
+  if (typeof location !== 'undefined') location.reload();
+  for (;;) await g.p.waitKey(() => {});
+}
 
 /** C_31F4: into the Codex's chamber, from the eighth altar answered. */
 export async function codexChamber(g: U4Game, use: UseView): Promise<void> {

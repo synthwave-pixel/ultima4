@@ -44,6 +44,9 @@ describe("the endgame's words (U4_USE.C's altars, U4_END.C; AVATAR.EXE unpacked)
     for (const p of end.pictures) expect(u4Files().has(`${p.toUpperCase()}.EGA`), p).toBe(true);
     expect(end.pictures.slice(8, 11)).toEqual(exe.codex.principles);
     expect(end.pictures.slice(11)).toEqual(['key7', 'stoncrcl']);
+    // Gra_17's picture, the infinity symbol (D_08C3: the EGA's name).
+    expect(end.symbol).toBe('rune_5');
+    expect(u4Files().has('RUNE_5.EGA')).toBe(true);
     expect(end.codex.word).toBe('"What is the Word of Passage?"');
     expect(end.codex.notPure).toBe('Thy thoughts are not pure.\nI ask again.');
     for (const line of Object.values(end.codex)) expect(line).not.toMatch(/^\n|\n$/);
