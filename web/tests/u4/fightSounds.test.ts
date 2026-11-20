@@ -63,6 +63,16 @@ describe('the foes’ side (foes.ts)', () => {
     expect(names(calls)).toEqual(['foeBlow', 'memberHurt']);
   });
 
+  it('swings even where the armour turns the blow (C_9BE5: sound(5) before the armour’s roll)', async () => {
+    const f = field([[3, 5]]);
+    f.b.foes[0]!.hp = 80;
+    rolls(f.g, [100, 100, 50, 7]); // no missile, no spell; the armour's roll 50: turned
+    const calls = heard(f.g, f.p);
+    await foesTurn(f.g, f.view);
+    expect(f.g.s.members[0].hp).toBe(100);
+    expect(names(calls)).toEqual(['foeBlow']);
+  });
+
   it('shoots a poison missile: its flight, then the member struck', async () => {
     const f = field([[6, 5]], 1, 6, 0x98);
     f.b.foes[0]!.hp = 80;

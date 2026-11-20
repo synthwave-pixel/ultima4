@@ -110,9 +110,9 @@ function blow(g: U4Game, view: CombatView, m: number, i: number): void {
 
 /** C_9BE5: foe `i` strikes member `m` - turned by Protection one time in two, or by the member's armour. */
 function melee(g: U4Game, view: CombatView, i: number, m: number): void {
+  soundAfter(g, 'foeBlow'); // do_foe_melee_attack's sound(5), whether or not the blow is turned
   if (auraIs(g, 'P') && g.random(0, 255) & 1) return;
   if (armourTurns(g.data.exe.armourValues[g.s.members[m].armour], g.random(0, 255))) return;
-  soundAfter(g, 'foeBlow'); // do_foe_melee_attack's sound(5)
   blow(g, view, m, i);
 }
 
