@@ -59,6 +59,13 @@ export class U4Game extends GameCore {
   private ownWorld: Uint8Array | null = null;
   /** Remastered's art, once made (u4/ui/looks.ts): what the drawing points map Ultima IV's tiles by (enhanced.ts remastered). */
   remastered: U4Remastered | null = null;
+  /**
+   * A horse at a gallop (D_95C6): kept here, not on the play screen, so what sets the party on foot without X-it -
+   * Lord British's raising (C_0EB1), the Codex sending the party out (U4_END.C), a cheat that moves it - ends it too.
+   */
+  gallop = false;
+  /** The development cheat Auto kill (cheats.ts): every foe falls at each member's turn while it is on (combat.ts). */
+  autoKill = false;
   /** The effects a rule that cannot wait has started, each after the last (sounding.ts soundAfter): done when all are. */
   sounding: Promise<void> = Promise.resolve();
 

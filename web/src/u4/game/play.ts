@@ -134,7 +134,13 @@ export class U4Play implements MoveWorld {
   /** The 32x32 squares of Britannia the game holds about the party (C_26B6), where its creatures live. */
   private win: Window;
   wind = 1;
-  gallop = false;
+  /** A horse at a gallop (move.ts MoveWorld): the game's (U4Game.gallop). */
+  get gallop(): boolean {
+    return this.g.gallop;
+  }
+  set gallop(on: boolean) {
+    this.g.gallop = on;
+  }
   shipX = 0;
   shipY = 0;
   /** 1985's frame (START.EGA) as Retro draws it, as it is and recoloured for a look's own two colours (retroFrame.ts). */

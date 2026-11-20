@@ -1,18 +1,49 @@
 /**
  * cheats.ts
  *
- * Ultima IV's Cheats page (the port's; 1985 had none), on its Pause menu after Settings (pause.ts), as Ultima V's port
- * has its Cheats: for now Add word alone (docs/u4-endgame-audit.md section 3, "When a needed word is not learnt") -
- * Ultima V's line, its letter picker and its answers (game/cheats.ts, game/menu.ts cheatsMenu), Ultima V's own being
- * typed to its Game. A word from a guide, or remembered from another game, made known as if heard, so the lists offer
- * it where it may be said; only a word Ultima IV answers to is kept (u4Lexicon.ts). The Word of Passage, kept whole,
- * marks its three syllables heard - the journal shows them and the Codex's lists offer them (codex.ts) - and
- * "infinity" is offered whole at the top of the Codex's last list.
+ * Ultima IV's Cheats page (the port's; 1985 had none), on its Pause menu after Settings (pause.ts), with Ultima V's
+ * two tiers and their UX whole (game/cheats.ts, game/menu.ts cheatsMenu; `docs/u4-walkthrough-audit.md` section 11):
+ * the players' tier, always offered, small help with the grind and an escape to Lord British; the development tier,
+ * in red, offered only while the development cheats are on (devMode.ts: the dev server, ?dev, the desktop's --dev, or
+ * the Konami code entered at this list, konami.ts) - shortcuts that skip the climb or the story and may break a game.
+ *
+ * Ultima IV's play loop takes up where the party is from its state each round (play.ts run, dungeonPlay.ts
+ * playDungeon), so a cheat that moves the party sets the place - the town loaded, the dungeon taken up, Britannia's
+ * creatures kept or given back - and returns; nothing is thrown, as Ultima V's Relocate is.
+ *
+ * Add word (plan 9d, `docs/u4-endgame-audit.md` section 3): a word from a guide, or remembered from another game, made
+ * known as if heard, so the lists offer it where it may be said; only a word Ultima IV answers to is kept
+ * (u4Lexicon.ts). The Word of Passage, kept whole, marks its three syllables heard - the journal shows them and the
+ * Codex's lists offer them (codex.ts) - and "infinity" is offered whole at the top of the Codex's last list.
+ *
+ * None of the players' tier costs karma (plan 12a's ruling): Ultima V charges its Modern karma's own Deeds pool, and
+ * Ultima IV's Modern has no such pool, only the eight virtues the quest is made of.
  */
 
+import { devMode, enableDevMode } from '../../devMode.ts';
+import { Konami } from '../../game/konami.ts';
 import { choose, letterPicker, showText, wrap } from '../../game/menu.ts';
 import { key } from '../../game/words.ts';
+import { Colour } from '../../ui/colours.ts';
+import { worldTile } from '../data/maps.ts';
+import { readParty } from '../state/party.ts';
+import { ABYSS_MOUTH } from './abyss.ts';
+import { slayFoes } from './combat.ts';
+import { inChamber } from './codex.ts';
+import { ABYSS, enterDungeon, FIRST_DUNGEON } from './dungeon.ts';
 import type { U4Game } from './game.ts';
+import { levelUp, TOP_LEVEL } from './lordBritish.ts';
+import { manaCap, ON_FOOT, SHIP_W } from './move.ts';
+import { ITEM } from './search.ts';
+import { copyNpcs, leave, load } from './town.ts';
+
+export interface Cheat {
+  label: string;
+  /** Whether it makes sense here and now (Exit dungeon only below ground, Slay every foe only in a fight). */
+  available(g: U4Game): boolean;
+  /** Do it; a line saying what happened. */
+  apply(g: U4Game): Promise<string> | string;
+}
 
 /** Add word's answer for the word `typed`: learnt where Ultima IV answers to it (Ultima V's words). */
 export function addWord(g: U4Game, typed: string): string {
@@ -31,13 +62,361 @@ export function addWord(g: U4Game, typed: string): string {
   return g.words.knows(word) ? `${word} is known already.${syllables}` : `Nobody in Britannia answers to ${word}.`;
 }
 
-/** The Cheats page: a cheat picked, what it did shown; B leaves it. */
+const cap = (v: number, n: number, max: number): number => Math.min(max, v + n);
+const members = (g: U4Game): number[] => Array.from({ length: g.s.size }, (_, i) => i);
+/**
+ * Neither in a fight nor in the Codex's chamber (codex.ts), whose questions go on whatever a cheat did and whose door
+ * puts the party out at the Abyss's mouth, its own size again: no cheat that moves the party, or changes its size.
+ */
+const notInFight = (g: U4Game): boolean => !g.battle && !inChamber(g);
+
+/** Food is kept in hundredths of a ration, 9999 rations at most (provisions.ts). */
+const RATION = 100;
+const MOST_FOOD = 999900;
+/** The reagents a shop sells (the first six); nightshade and mandrake, found by the new moons, are the last two. */
+const BOUGHT_REAGENTS = 6;
+
+/**
+ * The horse, ship or balloon the party rides left behind, as X-it leaves it (move.ts C_4164: the first free place of
+ * the things' 24 in Britannia's table, else one of 16-31 at random) - at the party's square in Britannia, or at the
+ * place's door from inside one - and the party on foot.
+ */
+export function leaveCraft(g: U4Game): void {
+  const s = g.s;
+  if (s.transport === ON_FOOT) return;
+  const outside = g.outdoors;
+  const n = outside ? g.monsters : g.outMonsters;
+  let i = 31;
+  while (i >= 8 && n.baseTile[i] !== 0) i--;
+  if (i === 7) i = (g.random(0, 255) & 15) | 0x10;
+  n.tile[i] = n.baseTile[i] = s.transport;
+  [n.x[i], n.y[i]] = outside ? [s.x, s.y] : [s.outX, s.outY];
+  [n.prevX[i], n.prevY[i]] = [n.x[i], n.y[i]];
+  n.movement[i] = n.talk[i] = 0;
+  s.transport = ON_FOOT;
+  s.flying = 0;
+  g.gallop = false; // as X-it ends it (CMD_X_it: D_95C6 = 0)
+}
+
+/**
+ * Lord British's castle's second floor, by him, where his raising of a fallen party wakes it (death.ts C_0EB1) - the
+ * party alive and as it was: Britannia's creatures kept (from Britannia; a town's or a dungeon's already are), out of
+ * any dungeon, its way out the castle's door.
+ */
+export function toCastle(g: U4Game): void {
+  const s = g.s;
+  leaveCraft(g);
+  if (g.outdoors) {
+    g.restoreWorld(); // the place's map in the window's place (play.ts enter)
+    g.outMonsters = copyNpcs(g.monsters);
+  }
+  g.dungeon = null;
+  s.location = 1;
+  [s.x, s.y, s.z, s.outX, s.outY, s.flying] = [0x13, 0x08, 0, 0x56, 0x6c, 0];
+  load(g, 'LCB_2', 2);
+}
+
+/** The players' tier: always offered. */
+export const CHEATS: Cheat[] = [
+  {
+    label: 'Full restore',
+    available: () => true,
+    apply(g) {
+      // Every member Good, whole and their magic full, the dead raised: a member asleep in a fight is awake (its
+      // status is the fight's too); one fallen in a fight, off the field, stands again when it is over.
+      for (const m of members(g)) {
+        const p = g.s.members[m];
+        p.status = 'G';
+        p.hp = p.maxHp;
+        p.mp = manaCap(p.cls, p.int);
+      }
+      return 'Everyone is whole again.';
+    },
+  },
+  {
+    // An escape home (the port's): where Lord British raises a fallen party, alive.
+    label: 'Return to castle',
+    available: notInFight,
+    apply(g) {
+      toCastle(g);
+      return 'Lord British’s castle, by his throne.';
+    },
+  },
+  {
+    label: 'Gold +500',
+    available: () => true,
+    apply(g) {
+      g.s.gold = cap(g.s.gold, 500, 9999);
+      return `Gold: ${g.s.gold}.`;
+    },
+  },
+  {
+    label: 'Food +100',
+    available: () => true,
+    apply(g) {
+      g.s.food = cap(g.s.food, 100 * RATION, MOST_FOOD);
+      return `Food: ${Math.floor(g.s.food / RATION)}.`;
+    },
+  },
+  {
+    label: 'Gems, keys, torches',
+    available: () => true,
+    apply(g) {
+      const s = g.s;
+      s.gems = cap(s.gems, 10, 99);
+      s.keys = cap(s.keys, 10, 99);
+      s.torches = cap(s.torches, 10, 99);
+      return 'Ten of each more.';
+    },
+  },
+  {
+    label: 'Reagents',
+    available: () => true,
+    apply(g) {
+      for (let i = 0; i < BOUGHT_REAGENTS; i++) g.s.reagents[i] = cap(g.s.reagents[i], 30, 99);
+      return `Thirty more of each: ${g.data.exe.reagentNames.slice(0, BOUGHT_REAGENTS).join(', ')}.`;
+    },
+  },
+  {
+    label: 'Add word',
+    available: () => true,
+    async apply(g) {
+      const typed = String.fromCharCode(...(await letterPicker(g, false, true, true)).filter((c) => c >= 0x20 && c < 0x7f));
+      return addWord(g, typed);
+    },
+  },
+];
+
+/** The Shrine of Spirituality's place (31): its square in AVATAR.EXE's table is Humility's - the moongates reach it. */
+const SPIRITUALITY_SHRINE = 31;
+const FIRST_SHRINE = 25;
+/** C_2A38: water a ship may sail onto. */
+const sailable = (t: number): boolean => t < 0x02 || (t >= 0x8c && t < 0x90);
+/** Where a ship may be had: the water beside a party on foot in Britannia, no creature on it - its way, or null. */
+function shipSide(g: U4Game): { x: number; y: number; d: number } | null {
+  const s = g.s;
+  if (!g.outdoors || g.battle || s.transport !== ON_FOOT) return null;
+  const n = g.monsters;
+  const steps = [
+    [-1, 0],
+    [0, -1],
+    [1, 0],
+    [0, 1],
+  ];
+  for (let d = 0; d < 4; d++) {
+    const [x, y] = [(s.x + steps[d][0]) & 0xff, (s.y + steps[d][1]) & 0xff];
+    const taken = n.baseTile.some((t, i) => t !== 0 && n.x[i] === x && n.y[i] === y);
+    if (sailable(worldTile(g.world, x, y)) && !taken) return { x, y, d };
+  }
+  return null;
+}
+
+/** One step up for virtue `v`: to 99, ready for its shrine; from 99, elevated (0, an Eighth of Avatarhood). */
+function raiseVirtue(g: U4Game, v: number): void {
+  const k = g.s.karma;
+  if (k[v] === 99) k[v] = 0;
+  else if (k[v] !== 0) k[v] = 99;
+}
+
+/**
+ * Go to (the development cheat): out of the place or dungeon the party is in, Britannia's creatures given back, the
+ * craft left where it stood; then place `loc` (1-32): a dungeon (but the Abyss) gone into at its first level, as
+ * CMD_Enter goes in; anywhere else, the party on foot on its square in Britannia, to Enter as a player would.
+ */
+function goTo(g: U4Game, loc: number): void {
+  const s = g.s;
+  leaveCraft(g);
+  if (!g.outdoors) leave(g, () => {});
+  const [x, y] = loc === ABYSS ? ABYSS_MOUTH : g.data.exe.places[loc - 1];
+  [s.x, s.y, s.z, s.flying] = [x, y, 0, 0];
+  if (loc < FIRST_DUNGEON || loc === ABYSS) return;
+  g.restoreWorld(); // the dungeon's in the window's place (play.ts enter)
+  s.location = loc;
+  [s.outX, s.outY] = [x, y];
+  enterDungeon(g, () => {});
+}
+
+/** The development tier: offered only while the development cheats are on (devMode.ts); shown in red. */
+export const DEV_CHEATS: Cheat[] = [
+  {
+    label: 'Raise every level',
+    available: notInFight,
+    apply(g) {
+      // A level each, as Lord British gives it (lordBritish.ts C_E4C3), at the experience for the next.
+      for (const m of members(g)) {
+        const p = g.s.members[m];
+        const next = Math.min(TOP_LEVEL, Math.floor(p.maxHp / 100) + 1);
+        if (p.maxHp < next * 100) p.xp = Math.max(p.xp, 100 << (next - 2));
+      }
+      levelUp(g.s, () => g.random(0, 255));
+      return 'The party is stronger.';
+    },
+  },
+  {
+    label: 'Exit dungeon',
+    available: (g) => g.inDungeon && notInFight(g),
+    apply(g) {
+      const name = g.placeName();
+      leave(g, () => {});
+      return `Out of ${name}.`;
+    },
+  },
+  {
+    label: 'Auto kill: Off',
+    available: (g) => !g.autoKill,
+    apply(g) {
+      g.autoKill = true;
+      return 'Every foe will fall at the start of each turn of the party, until this is turned off.';
+    },
+  },
+  {
+    label: 'Auto kill: On',
+    available: (g) => g.autoKill,
+    apply(g) {
+      g.autoKill = false;
+      return 'The party fights its own fights again.';
+    },
+  },
+  {
+    label: 'Slay every foe',
+    available: (g) => g.battle !== null,
+    apply(g) {
+      const n = slayFoes(g);
+      return n === 0 ? 'No foe stands.' : `${n} ${n === 1 ? 'foe' : 'foes'} slain.`;
+    },
+  },
+  {
+    label: 'Mix 10 of every spell',
+    available: () => true,
+    apply(g) {
+      for (let i = 0; i < g.data.exe.spellNames.length; i++) g.s.mixtures[i] = cap(g.s.mixtures[i], 10, 99);
+      return 'Every spell mixed.';
+    },
+  },
+  {
+    // Found, not bought: by the new moons at their squares (search.ts) - a stretch of the quest.
+    label: 'Nightshade, mandrake',
+    available: () => true,
+    apply(g) {
+      for (let i = BOUGHT_REAGENTS; i < 8; i++) g.s.reagents[i] = cap(g.s.reagents[i], 30, 99);
+      return `Thirty more of each: ${g.data.exe.reagentNames.slice(BOUGHT_REAGENTS).join(', ')}.`;
+    },
+  },
+  {
+    label: "The quest's items",
+    available: () => true,
+    apply(g) {
+      const s = g.s;
+      s.runes = s.stones = 0xff;
+      for (const it of ['skull', 'candle', 'book', 'bell', 'keyC', 'keyL', 'keyT', 'horn', 'wheel'] as const) s.items |= 1 << ITEM[it];
+      return 'The runes, the stones, the bell, book and candle, the horn, wheel and skull, the key in three parts.';
+    },
+  },
+  {
+    label: 'Mystic arms',
+    available: () => true,
+    apply(g) {
+      // Eight of each, as Search gives them (search.ts MYSTIC).
+      g.s.weapons[15] = g.s.armours[7] = 8;
+      return `${g.data.exe.weaponNames[15]}, ${g.data.exe.armourNames[7]}: eight of each.`;
+    },
+  },
+  {
+    label: 'The companions',
+    available: (g) => g.s.size < 8 && notInFight(g),
+    apply(g) {
+      // The seven as a new game holds them (PARTY.NEW, the Avatar's own place swapped in by newGame.ts), all joined.
+      const fresh = readParty(g.data.files.get('PARTY.NEW'));
+      for (let i = g.s.size; i < 8; i++) if (!g.s.members[i].name) g.s.members[i] = fresh.members[i];
+      g.s.size = 8;
+      return 'All seven companions are with thee.';
+    },
+  },
+  {
+    label: 'Raise a virtue...',
+    available: () => true,
+    async apply(g) {
+      const names = g.data.exe.names.slice(151, 159);
+      const i = await choose(g, 'Raise a virtue', [...names.map((n) => ({ label: n })), { label: 'All eight' }]);
+      if (i < 0) return 'No virtue raised.';
+      const which = i === 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : [i];
+      for (const v of which) raiseVirtue(g, v);
+      return which.map((v) => `${names[v]}: ${g.s.karma[v] === 0 ? 'elevated' : g.s.karma[v]}.`).join(' ');
+    },
+  },
+  {
+    label: 'Go to...',
+    available: notInFight,
+    async apply(g) {
+      const exe = g.data.exe;
+      const of = exe.shrine.lines.shrineOf.replace(/^the /i, '');
+      const shrineOf = of[0].toUpperCase() + of.slice(1);
+      const places = exe.placeNames
+        .map((name, i) => ({ loc: i + 1, label: i + 1 >= FIRST_SHRINE ? `${shrineOf} ${name}` : name }))
+        .filter((p) => p.loc !== SPIRITUALITY_SHRINE);
+      const i = await choose(g, 'Go to', places);
+      if (i < 0) return 'Stayed.';
+      goTo(g, places[i].loc);
+      return places[i].label;
+    },
+  },
+  {
+    label: 'A ship',
+    available: (g) => shipSide(g) !== null,
+    apply(g) {
+      const at = shipSide(g)!;
+      const s = g.s;
+      [s.x, s.y, s.transport, s.hull] = [at.x, at.y, SHIP_W + at.d, 50];
+      return `Aboard a frigate, facing ${['west', 'north', 'east', 'south'][at.d]}.`;
+    },
+  },
+];
+
+/** The cheats offered here and now. */
+export function cheatsFor(g: U4Game, dev: boolean): Cheat[] {
+  return (dev ? [...CHEATS, ...DEV_CHEATS] : CHEATS).filter((c) => c.available(g));
+}
+
+/**
+ * The Cheats page (Ultima V's cheatsMenu): a cheat picked, what it did shown; B leaves it. The Konami code, while the
+ * development cheats are off, turns them on (devMode.ts): said in the log, the list drawn again with them in it.
+ */
 export async function cheatsMenu(g: U4Game): Promise<void> {
+  const konami = new Konami();
+  const seen = g.choiceSeen;
+  g.choiceSeen = (k, raw, title) => {
+    // The Cheats list alone: not a menu a cheat opens (Add word's, Go to's), nor the Pause menu over it.
+    if (devMode() || title !== 'Cheats') return undefined;
+    const got = konami.feed(k, raw);
+    if (got !== 'done') return got;
+    enableDevMode();
+    const t = g.text;
+    const was = t.current;
+    t.select(2); // the log (play.ts MESSAGES)
+    g.print('\nDev cheats enabled - CAN BREAK YOUR GAME!\n');
+    t.select(was);
+    return 'again';
+  };
   let at = 0;
-  for (;;) {
-    at = await choose(g, 'Cheats', [{ label: 'Add word' }], at);
-    if (at < 0) return;
-    const typed = String.fromCharCode(...(await letterPicker(g, false, true, true)).filter((c) => c >= 0x20 && c < 0x7f));
-    await showText(g, 'Cheats', wrap(addWord(g, typed)));
+  try {
+    for (;;) {
+      const list = cheatsFor(g, devMode());
+      // The development tier's in red, to tell them from the players'.
+      at = await choose(
+        g,
+        'Cheats',
+        list.map((c) => ({ label: c.label, colour: DEV_CHEATS.includes(c) ? Colour.brightRed : undefined })),
+        Math.min(at, list.length - 1),
+      );
+      if (at === -2) {
+        at = 0;
+        continue;
+      }
+      if (at < 0) return;
+      const said = await list[at].apply(g);
+      await showText(g, 'Cheats', wrap(said));
+    }
+  } finally {
+    g.choiceSeen = seen;
   }
 }

@@ -9,7 +9,7 @@
  *
  * Party order is 1985's New Order (arms.ts newOrder), set seldom, so here as Ultima V has it rather than on A's menu (N
  * still asks it with letters): chosen, the menu closes and the command asks which two, spending the turn. Cheats is
- * Ultima IV's own page (cheats.ts: Add word, plan 9d). Not Ultima V's Help or Tips (its own pages), Update (the
+ * Ultima IV's own page (cheats.ts: Ultima V's two tiers, plan 12a). Not Ultima V's Help or Tips (its own pages), Update (the
  * title's), nor Load a save (play cannot take a save up where it stands: the title's Journey Onward does).
  * Saving is where 1985's Q saves - Britannia or below ground (saves.ts canAutosave) - never in a fight or a town, nor
  * in the Codex's chamber (its menus open this one: codex.ts), where the party is put aside.
@@ -102,8 +102,8 @@ export async function pauseMenu(g: U4Game, view: PauseView): Promise<'partyOrder
           act: settings(() => appearanceMenu(g)),
         },
         { label: 'Settings', act: settings(() => settingsMenu(g)) },
-        // Ultima IV's own Cheats page (cheats.ts): Add word, for a word the party has not heard.
-        { label: 'Cheats', note: 'Add a word the party has not heard.', act: () => cheatsMenu(g) },
+        // Ultima IV's Cheats page (cheats.ts): Ultima V's two tiers - the players', and the development cheats in red.
+        { label: 'Cheats', note: 'Help with the grind; with the development cheats on, shortcuts in red.', act: () => cheatsMenu(g) },
         {
           label: 'Save game',
           ...saving,
