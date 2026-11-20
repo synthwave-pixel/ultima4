@@ -20,6 +20,7 @@
     "pictures": "node --import ./tools/node-ts.mjs tools/art/picture-sheet.ts",
     "runes": "node --import ./tools/node-ts.mjs tools/art/runes.ts",
     "apple2": "node tools/art/apple2.ts",
+    "u4apple2": "node --import ./tools/node-ts.mjs tools/art/u4apple2.ts",
     "c64": "node tools/art/c64.ts",
     "cga": "node tools/art/cga.ts",
     "cga-dungeon": "node tools/art/cgaDungeon.ts",
