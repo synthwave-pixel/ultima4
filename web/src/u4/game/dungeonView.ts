@@ -74,11 +74,13 @@ class Painter {
   }
 
   /**
-   * Gra_18 (EGA.DRV 0x0C14): the face from column x0 to x1 (x1 itself only for a lastColumn look), top y0 to y0p, bottom y1 to y1p, a column
+   * Gra_18 (EGA.DRV 0x0C14): the face from column x0 to x1 (not x1 itself), top y0 to y0p, bottom y1 to y1p, a column
    * at a time - black where `clear`, else ink `col`. A look whose walls are 'columns' (the Apple's, the C64's) lights
    * only the columns its `lit` says of a face's (inks 1 and 2); its doors (ink 3) and a doorway cleared are whole.
    */
   quad(x0: number, x1: number, y0: number, y1: number, y0p: number, y1p: number, col: number, clear = false): void {
+    if (this.look.lastColumn && x1 !== x0) x1 += sign(x1 - x0); // the C64's draw_wall draws x1 too, its edges' ends there
+
     const d = this.g.draw;
     const sx = sign(x1 - x0);
     const st = sign(y0p - y0);
@@ -90,12 +92,14 @@ class Painter {
     if (!clear && col === 0) return; // OR'd with black: nothing
     d.pen = clear ? 0 : this.look.inks[col];
     const lit = !clear && (col === 1 || col === 2) && this.look.walls === 'columns' ? (this.look.lit ?? byParity) : null;
-    const apart = this.look.edges === 'apart' && dx > 0; // the Apple's draw_wall: each edge on its own
+    // The Apple's draw_wall: each edge on its own, reaching its end at the last column drawn (x1 is not).
+    const apart = this.look.edges === 'apart' && dx > 0;
+    const span = Math.max(dx - 1, 1);
     do {
       if (apart)
         [top, bottom] = [
-          y0 + st * Math.round((Math.abs(y0p - y0) * Math.abs(x - x0)) / dx),
-          y1 + sb * Math.round((db * Math.abs(x - x0)) / dx),
+          y0 + st * Math.round((Math.abs(y0p - y0) * Math.abs(x - x0)) / span),
+          y1 + sb * Math.round((db * Math.abs(x - x0)) / span),
         ];
       if (!lit || lit(x, col)) d.line(x, top, x, bottom);
       x += sx;
@@ -106,8 +110,6 @@ class Painter {
         err += dx;
       }
     } while (x !== x1);
-    // The C64's draw_wall draws x1 too (lastColumn), its edges there at their ends.
-    if (this.look.lastColumn && (!lit || lit(x, col))) d.line(x, apart ? y0p : top, x, apart ? y1p : bottom);
   }
 
   /** Gra_line in ink 3. */
