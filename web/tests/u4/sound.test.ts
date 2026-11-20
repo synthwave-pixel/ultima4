@@ -121,20 +121,24 @@ describe('Ultima IV’s map, as the sound plays it', () => {
   });
 });
 
+/** Invented names, whatever the map holds. */
+const ZAP = 'testZap' as string as EffectName;
+const BUMP = 'testBump' as string as EffectName;
+
 describe('an effect played (playEffect)', () => {
   it('asks the sound for it by name and argument, and nothing with the effects off', async () => {
     const p = new FakePlatform();
     const g = new GameCore(p);
     const calls: [string, number | undefined][] = [];
     p.sound.named = (name, arg) => (calls.push([name, arg]), Promise.resolve());
-    await playEffect(g, 'cast' as EffectName, 15);
+    await playEffect(g, ZAP, 15);
     g.soundOff = true;
-    await playEffect(g, 'bump' as EffectName);
-    expect(calls).toEqual([['cast', 15]]);
+    await playEffect(g, BUMP);
+    expect(calls).toEqual([['testZap', 15]]);
   });
 
   it('is nothing where the sound names none', async () => {
     const g = new GameCore(new FakePlatform());
-    await expect(playEffect(g, 'cast' as EffectName)).resolves.toBeUndefined();
+    await expect(playEffect(g, ZAP)).resolves.toBeUndefined();
   });
 });

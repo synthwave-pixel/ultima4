@@ -17,6 +17,7 @@ import { useSaves } from '../game/saveCodec.ts';
 import { loadOptions, looksOffered, useLooks, type Tiles } from '../game/settings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
 import { readTitleExe } from '../u4/data/titleExe.ts';
+import { useU4Sound } from '../u4/audio/effects.ts';
 import { loadU4Data } from '../u4/game/data.ts';
 import { U4Game } from '../u4/game/game.ts';
 import { u4ChromeTone } from '../u4/game/tone.ts';
@@ -106,6 +107,8 @@ async function start(): Promise<void> {
   const files = await u4Files();
   // Ultima IV's looks this copy has (periodLooks.ts), before its settings are read: its first in place of any other.
   useLooks(u4LooksOffered(files), u4LookNotes());
+  // Ultima IV's music and its Audio lines' words (u4/audio/effects.ts), as the game's entry sets them.
+  useU4Sound();
   const data = loadU4Data(files);
   const baked = (await (await fetch('/graphics/u4-fonts.json')).json()) as BakedFonts;
   const tiles = u4Tiles(data.files, 1024);

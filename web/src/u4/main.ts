@@ -6,8 +6,8 @@
  * play. The start-up is every game's (appStart.ts, boot.ts, ui/pageHooks.ts); what is Ultima IV's is under u4/.
  *
  * The looks (ui/looks.ts, ui/periodLooks.ts): Remastered, Ultima V's art by plan 8c's map, in the Enhanced interface;
- * PC EGA, PC CGA and (where the Upgrade is installed) Upgrade VGA in either, Retro in 1985's frame and lettering. Until their plans: no boot screen (boot.jpg is Ultima V's box), no sound but the engine's own (Ultima
- * IV's music and effects have their plan), and no map (the cloth map's plan).
+ * PC EGA, PC CGA and (where the Upgrade is installed) Upgrade VGA in either, Retro in 1985's frame and lettering. Until their plans: no boot screen (boot.jpg is Ultima V's box), the sound's frame only (its tunes and
+ * map set, audio/; the effects and the music fill in by plans 11b and 11c), and no map (the cloth map's plan).
  */
 
 import { u4Lexicon } from './game/u4Lexicon.ts';
@@ -25,6 +25,7 @@ import { installPageHooks } from '../ui/pageHooks.ts';
 import { appQuit, appVersion } from '../ui/platform.ts';
 import { Screen } from '../ui/screen.ts';
 import { PcSound } from '../ui/sound.ts';
+import { u4Effects, useU4Sound } from './audio/effects.ts';
 import { loadU4Data } from './game/data.ts';
 import { U4Game } from './game/game.ts';
 import { u4ChromeTone } from './game/tone.ts';
@@ -54,6 +55,8 @@ async function start(): Promise<void> {
   useGameSpec(ULTIMA4);
   useSaves(ultima4Saves);
   useLooks(U4_LOOKS, u4LookNotes());
+  // Its music (the Upgrade's nine) and its Audio lines' words (audio/effects.ts).
+  useU4Sound();
   chooseStore();
   const data = loadU4Data(await gameFiles());
   // The looks this copy has (the Upgrade's VGA where it is installed), before the settings are read.
@@ -81,8 +84,9 @@ async function start(): Promise<void> {
   screen.toneOf = () => u4ChromeTone(game);
   currentCharacter();
   g.options = loadOptions();
-  // The engine's own sounds; Ultima IV's speaker effects and music have their plan (no words to read them from yet).
-  const sound = new PcSound({ words: (_address, count) => new Array<number>(count).fill(0) });
+  // The sound: Ultima IV's effects by name, from its map (audio/soundMap.ts), its tunes set above; the words to read
+  // Ultima V's effects' notes from are none (only the engine's menu sounds call by routine).
+  const sound = new PcSound({ words: (_address, count) => new Array<number>(count).fill(0) }, u4Effects());
   screen.sound = sound;
   screen.onKey = () => sound.unlock();
   window.addEventListener('pointerdown', () => sound.unlock());

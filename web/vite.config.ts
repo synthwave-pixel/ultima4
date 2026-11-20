@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { devU4Data } from './tools/dev/u4data.ts';
+import { withoutUltima5Music } from './tools/dev/u4build.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import basicSsl from '@vitejs/plugin-basic-ssl';
@@ -128,6 +129,8 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     devGameData(),
     devU4Data(),
+    // Ultima V's music (public/music) left out of Ultima IV's build (tools/dev/u4build.ts).
+    withoutUltima5Music(),
     debugIndex(),
     // `npm run dev:https`: the dev server over HTTPS, on a certificate of its own making (the browser warns once), so
     // another device on the network has what only a secure page may use - the clipboard (Copy to clipboard).

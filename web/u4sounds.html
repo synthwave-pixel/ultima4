@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Ultima IV: the sounds</title>
+    <link rel="icon" href="pwa-192.png" type="image/png" />
+    <!--
+      Development only: Ultima IV's sound as its map has it (src/u4/audio/soundMap.ts) - its nine tunes in each
+      soundtrack, each place and set piece of the map's music section, each event of its effects section - every one
+      played through the game's own sound (PcSound) in the Sound choice picked above. Needs no game files.
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: #111;
+        color: #ddd;
+        font:
+          13px/1.35 -apple-system,
+          'Segoe UI',
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 10px 16px;
+        background: #1c1c1c;
+        border-bottom: 1px solid #333;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 14px;
+        margin: 16px 16px 4px;
+      }
+      .legend,
+      .empty {
+        margin: 4px 0 0;
+        color: #999;
+        font-size: 12px;
+      }
+      .empty {
+        margin: 4px 16px;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 4px 16px 16px;
+      }
+      th {
+        text-align: left;
+        color: #aaa;
+        font-weight: normal;
+        padding: 4px 12px 4px 0;
+      }
+      td {
+        vertical-align: top;
+        padding: 4px 12px 4px 0;
+      }
+      td b {
+        color: #fff;
+      }
+      button {
+        margin: 0 4px 2px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Ultima IV: the sounds</h1>
+      <p class="legend">
+        <label
+          >Sound:
+          <select id="choice"></select
+        ></label>
+        <label>Music level: <input id="music" type="range" min="0" max="10" value="6" /></label>
+        <label>Sound FX level: <input id="effects" type="range" min="0" max="10" value="8" /></label>
+        <button id="stop">Stop the music</button>
+      </p>
+    </header>
+    <main id="main"></main>
+    <script type="module" src="/src/dev/u4sounds.ts"></script>
+  </body>
+</html>
