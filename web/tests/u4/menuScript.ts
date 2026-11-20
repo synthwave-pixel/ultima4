@@ -51,5 +51,30 @@ export function script(g: U4Game, p: FakePlatform, keys: (string | number)[]): S
   return seen;
 }
 
+/** The letter picker's keys by pad (menu.ts letterPicker: four rows of letters, then Space, Del, Done, Cancel), Done last. */
+export function pickerKeys(word: string): number[] {
+  const rows = ['ABCDEFGHIJK', 'LMNOPQRSTUV', 'WXYZ0123456', '789.,!?-\'"*', '0123'];
+  const out: number[] = [];
+  let [r, c] = [0, 0];
+  const go = (row: number, col: number): void => {
+    while (r !== row) {
+      out.push(K.Down);
+      r = (r + 1) % rows.length;
+      c = Math.min(c, rows[r].length - 1);
+    }
+    while (c !== col) {
+      out.push(K.Right);
+      c = (c + 1) % rows[r].length;
+    }
+    out.push(Pad.A);
+  };
+  for (const ch of word) {
+    const row = rows.findIndex((x, i) => i < 4 && x.includes(ch));
+    go(row, rows[row].indexOf(ch));
+  }
+  go(4, 2); // Done
+  return out;
+}
+
 /** The key that takes the bar toward line `to`: down a line - or, in two columns, across to its column, then down a row. */
 const step = (m: { at: number; columns?: number }, to: number): number => (m.columns === 2 && (m.at ^ to) & 1 ? K.Right : K.Down);

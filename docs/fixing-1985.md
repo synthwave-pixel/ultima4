@@ -846,7 +846,8 @@ endText, pause).
   lists it rubs out the last pick. Start or Select at the chamber's lists opens the Pause menu (its Cheats there), its
   saving grey: the party is put aside in the chamber, and a save would keep it so.
 - **Thrown out, Britannia as it was (B1, the PC's bug, every mode).** 1985's PC left the Abyss's creatures standing for
-  Britannia's - the ship the party came in gone. The port brings Britannia's creatures and things back, as leaving any
+  Britannia's - the ship the party came in gone; the Apple's `return_to_world` reloads ULT4 and jumps to
+  `j_game_init` (END.s:426-453), Britannia as it was. The port brings Britannia's creatures and things back, as leaving any
   dungeon does; on foot, the light out, no spell at work, the size put back, no turn spent, the game saved there as any
   way out of a dungeon saves it. Humility's square on land (B2, above).
 - **Typed (Keyboard input).** The Word compared whole (both versions); the eleven and "infinity" on four letters (the

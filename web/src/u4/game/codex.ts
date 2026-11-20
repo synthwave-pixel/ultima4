@@ -30,7 +30,7 @@ import type { U4Game } from './game.ts';
 import { noAura } from './aura.ts';
 import { voiceView } from './abyss.ts';
 import { ITEM } from './search.ts';
-import { matches, readWord } from './talk.ts';
+import { matches, readWord, rubOut } from './talk.ts';
 import type { UseView } from './use.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
@@ -136,14 +136,22 @@ export function sendOut(g: U4Game, row: number): void {
   g.town = null;
 }
 
-/** C_310F's tries: Classic one (the Apple's), Story and Modern three (the PC's), "I ask again" between. */
-async function tries(g: U4Game, view: UseView, ask: (again: boolean) => Promise<boolean>): Promise<boolean> {
+/**
+ * C_310F's tries: Classic one (the Apple's), Story and Modern three (the PC's), "I ask again" between - its waits
+ * before and after (C_310F's 1 and 2; the last question's none and 3, U4_END.C:234-235).
+ */
+async function tries(
+  g: U4Game,
+  view: UseView,
+  ask: (again: boolean) => Promise<boolean>,
+  [before, after]: [number, number] = [1, 2],
+): Promise<boolean> {
   const n = g.options.rules === 'classic' ? 1 : 3;
   for (let i = 0; i < n; i++) {
     if (i > 0) {
-      await wait(g, 1);
+      if (before) await wait(g, before);
       view.say(g.data.exe.end.codex.notPure);
-      await wait(g, 2);
+      await wait(g, after);
     }
     if (await ask(i > 0)) return true;
   }
@@ -158,58 +166,58 @@ async function typed(g: U4Game): Promise<string> {
   }
 }
 
-/** The log's text window, and a letter rubbed out in it. */
+/** The log's text window. */
 const LOG = 2;
-const BACKSPACE = 8;
 
-/** Picks shown in the scroll as they are made, as 1985 echoed the letters typed. */
+/** Picks shown in the scroll as they are made, as 1985 echoed the letters typed; a number, that many rubbed out. */
 function typeIn(g: U4Game, text: string | number): void {
   const t = g.text;
   const was = t.current;
   t.select(LOG);
-  if (typeof text === 'number') g.printChar(text);
+  if (typeof text === 'number') rubOut(g, text);
   else g.print(text);
   t.select(was);
 }
 
+/** A list of picks as it stands: its lines, the line that ends the word (Done), the line that is it whole, and whether it is full (the bar on Done). */
+interface Picks {
+  items: Item[];
+  done?: number;
+  whole?: number;
+  full?: boolean;
+}
+
 /**
  * A word picked from a short list in a box low in the view, the view's pictures in sight above it (Ultima V's two
- * columns, as its shrines): each pick typed into the scroll as made, B rubbing out the last. The word ends at the line
- * `done` (Done), or chosen whole at the line `whole`, or once it is `length` letters. The word, or null where B came
- * with nothing picked.
+ * columns, as its shrines): each pick typed into the scroll as made, B rubbing out the last. The list is made afresh
+ * for each pick (`menu`: a word added from the Pause menu's Cheats is offered once B has come back to it). The word
+ * ends at the line `done`, or chosen whole at the line `whole`, or once it is `length` letters. The word, or null
+ * where B came with nothing picked.
  */
-async function spell(
-  g: U4Game,
-  view: UseView,
-  title: string,
-  lines: (picked: string) => Item[],
-  ends: { done?: number; whole?: number; length?: number },
-): Promise<string | null> {
+async function spell(g: U4Game, view: UseView, title: string, menu: (picked: string) => Picks, length?: number): Promise<string | null> {
   const picks: string[] = [];
   for (;;) {
     const word = picks.join('');
-    const items = lines(word);
-    // Only the last line to be had (Done, the word full): the bar on it.
-    const onlyLast = items.length > 1 && items.findIndex((it) => it.enabled !== false) === items.length - 1;
-    const i = await chooseTwoColumns(g, `${title}${word ? ` ${word}` : ''}`, items, onlyLast ? items.length - 1 : 0);
+    const { items, done, whole, full } = menu(word);
+    const i = await chooseTwoColumns(g, `${title}${word ? ` ${word}` : ''}`, items, full && done !== undefined ? done : 0);
     view.draw();
     if (i < 0) {
       const last = picks.pop();
       if (last === undefined) return null;
-      for (let n = 0; n < last.length; n++) typeIn(g, BACKSPACE);
+      typeIn(g, last.length);
       continue;
     }
-    if (i === ends.done) {
+    if (i === done) {
       typeIn(g, '\n');
       return word;
     }
-    if (i === ends.whole) {
+    if (i === whole) {
       typeIn(g, `${items[i].label}\n`);
       return items[i].label;
     }
     picks.push(items[i].label);
     typeIn(g, items[i].label);
-    if (ends.length !== undefined && picks.join('').length >= ends.length) {
+    if (length !== undefined && picks.join('').length >= length) {
       typeIn(g, '\n');
       return picks.join('');
     }
@@ -217,18 +225,22 @@ async function spell(
 }
 
 /**
- * The Word of Passage answered: by controller three lists in turn of the syllables heard (each titled with the word
- * so far; B rubs out the last - with none heard at all, the empty answer); typed in Keyboard input.
+ * The Word of Passage answered: by controller three lists in turn of the syllables heard, read from the journal for
+ * each list (each titled with the word so far; B rubs out the last, and with nothing picked reads them again - with
+ * none heard at all, it is the empty answer); typed in Keyboard input.
  */
 async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
   if (g.options.input !== 'controller') return typed(g);
   const parts = syllables(g.data.exe.codex.passage);
-  const heard = [...new Set(g.journal.syllables)].filter((i) => i >= 0 && i < parts.length).sort((a, b) => a - b);
-  const lines: Item[] = heard.length ? heard.map((i) => ({ label: parts[i] })) : [{ label: 'None heard', enabled: false }];
+  const heard = (): number[] => [...new Set(g.journal.syllables)].filter((i) => i >= 0 && i < parts.length).sort((a, b) => a - b);
+  const lines = (): Item[] => {
+    const h = heard();
+    return h.length ? h.map((i) => ({ label: parts[i] })) : [{ label: 'None heard', enabled: false }];
+  };
   for (;;) {
-    const word = await spell(g, view, 'Word:', () => lines, { length: parts.join('').length });
+    const word = await spell(g, view, 'Word:', () => ({ items: lines() }), parts.join('').length);
     if (word !== null) return word;
-    if (!heard.length) return '';
+    if (!heard().length) return '';
   }
 }
 
@@ -288,20 +300,15 @@ async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
   if (g.options.input !== 'controller') return typed(g);
   const codex = g.data.exe.codex;
   const letters = [...new Set(EIGHT.filter((v) => g.s.karma[v] === 0).map((v) => runeLetter(codex, v)))];
-  const whole = g.words.forStub(codex.infinity, true);
-  const first = whole ? 1 : 0;
+  const menu = (picked: string): Picks => {
+    // Known whole now (Cheats' Add word, from the Pause menu over this list): offered first.
+    const whole = g.words.forStub(codex.infinity, true);
+    const full = picked.length >= MOST_LETTERS;
+    const items = [...(whole ? [{ label: whole }] : []), ...letters.map((label) => ({ label, enabled: !full })), { label: 'Done' }];
+    return { items, done: items.length - 1, full, ...(whole ? { whole: 0 } : {}) };
+  };
   for (;;) {
-    const word = await spell(
-      g,
-      view,
-      'Answer:',
-      (picked) => [
-        ...(whole ? [{ label: whole }] : []),
-        ...letters.map((label) => ({ label, enabled: picked.length < MOST_LETTERS })),
-        { label: 'Done' },
-      ],
-      { done: first + letters.length, ...(whole ? { whole: 0 } : {}) },
-    );
+    const word = await spell(g, view, 'Answer:', menu);
     if (word !== null) return word;
   }
 }
@@ -331,7 +338,6 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   show(g, end.pictures[STONE_CIRCLE]);
   for (const text of end.ending.slice(VOICE_PAGES + 1)) await page(text);
   view.say(`${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`);
-  g.p.flushKeys();
   await g.p.sleep(MOMENT_MS);
   g.p.flushKeys();
   await g.p.waitKey(() => {});
@@ -420,11 +426,16 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     say(c.din);
     await aKey(g);
     const infinity = g.data.exe.codex.infinity.toLowerCase();
-    const known = await tries(g, view, async (again) => {
-      say(again ? c.wholeAgain : c.whole);
-      const t = await infinityAnswered(g, view);
-      return g.options.input === 'controller' ? t.toLowerCase() === infinity : t !== '' && matches(infinity, t);
-    });
+    const known = await tries(
+      g,
+      view,
+      async (again) => {
+        say(again ? c.wholeAgain : c.whole);
+        const t = await infinityAnswered(g, view);
+        return g.options.input === 'controller' ? t.toLowerCase() === infinity : t !== '' && matches(infinity, t);
+      },
+      [0, 3],
+    );
     if (!known) {
       await wait(g, 1);
       say(c.notUniverse);

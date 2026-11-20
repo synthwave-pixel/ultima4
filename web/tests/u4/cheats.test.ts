@@ -7,7 +7,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
-import { script } from './menuScript.ts';
+import { pickerKeys, script } from './menuScript.ts';
 
 /** Ultima IV's Cheats page (plan 9d): Add word alone, Ultima V's line and words. */
 
@@ -23,30 +23,7 @@ afterEach(() => {
 const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
 const flat = (s: string): string => s.replace(/\s+/g, '');
 
-/** The letter picker's keys by pad (menu.ts letterPicker: four rows of letters, then Space, Del, Done, Cancel), Done last. */
-function picked(word: string): number[] {
-  const rows = ['ABCDEFGHIJK', 'LMNOPQRSTUV', 'WXYZ0123456', '789.,!?-\'"*', '0123'];
-  const out: number[] = [];
-  let [r, c] = [0, 0];
-  const go = (row: number, col: number): void => {
-    while (r !== row) {
-      out.push(K.Down);
-      r = (r + 1) % rows.length;
-      c = Math.min(c, rows[r].length - 1);
-    }
-    while (c !== col) {
-      out.push(K.Right);
-      c = (c + 1) % rows[r].length;
-    }
-    out.push(Pad.A);
-  };
-  for (const ch of word) {
-    const row = rows.findIndex((x, i) => i < 4 && x.includes(ch));
-    go(row, rows[row].indexOf(ch));
-  }
-  go(4, 2); // Done
-  return out;
-}
+const picked = pickerKeys;
 
 describe('the Cheats page', () => {
   it('is on the Pause menu after Settings, and adds the Word by pad: its three syllables heard', async () => {

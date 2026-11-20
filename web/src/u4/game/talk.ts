@@ -185,6 +185,21 @@ export async function readLine(g: U4Game, prompt: string, max: number): Promise<
   return (await readWord(g, prompt, max)) ?? '';
 }
 
+/**
+ * `n` letters rubbed out before the cursor in the window being written: back a column and a space put there, the
+ * cursor staying (Ultima V's input.ts backspace, ULTIMA_1fa0, which is typed to its Game).
+ */
+export function rubOut(g: U4Game, n: number): void {
+  const t = g.text;
+  for (let i = 0; i < n; i++) {
+    if (t.win.x > 0) t.win.x--;
+    const was = t.advance;
+    t.advance = false;
+    g.printChar(' ');
+    t.advance = was;
+  }
+}
+
 /** A line typed, as readLine, but null where B or Escape backed out of it (an empty line is ''). */
 export async function readWord(g: U4Game, prompt: string, max: number): Promise<string | null> {
   toLog(g);
@@ -199,7 +214,7 @@ export async function readWord(g: U4Game, prompt: string, max: number): Promise<
     }
     if (k === K.Backspace && s.length) {
       s = s.slice(0, -1);
-      g.printChar(8);
+      rubOut(g, 1);
     } else if (k >= 0x20 && k < 0x7f && s.length < max) {
       s += String.fromCharCode(k);
       g.printChar(k);

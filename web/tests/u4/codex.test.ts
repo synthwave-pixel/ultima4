@@ -9,7 +9,10 @@ import { inChamber } from '../../src/u4/game/codex.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
-import { script } from './menuScript.ts';
+import { pickerKeys, script } from './menuScript.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { readWord } from '../../src/u4/game/talk.ts';
 
 /**
  * The Chamber of the Codex (plan 9d): C_31F4's door - the key, the Word of Passage (C_310F), the party of eight,
@@ -17,7 +20,10 @@ import { script } from './menuScript.ts';
  */
 
 beforeEach(memoryStore);
-afterEach(() => useStore());
+afterEach(() => {
+  useStore();
+  useLexicon(null);
+});
 
 const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
 const VIRTUES = data.exe.names.slice(151, 159);
@@ -412,5 +418,225 @@ describe('the eleven and infinity', () => {
     await played(useItem(g, use, 'stones'));
     expect(inOrder(said, [c.granted, c.versed, c.din, c.whole])).toBe(true);
     for (const wrong of [c.notPure, c.notComplete, c.notUniverse]) expect(said).not.toContain(wrong);
+  });
+});
+
+/** The view's pixels as drawn, and as pictures `names` laid over each other would have them (their black leaving what is there). */
+const viewOf = (px: Uint8Array): number[] => VIEW_INDEXES.map((i) => px[i]);
+const VIEW_INDEXES = Array.from({ length: 176 * 176 }, (_, i) => (8 + Math.trunc(i / 176)) * 320 + 8 + (i % 176));
+function pictured(names: string[]): number[] {
+  const out = new Array<number>(VIEW_INDEXES.length).fill(0);
+  for (const n of names) {
+    const pic = readPicture(data.files, n, 'ega').pixels;
+    VIEW_INDEXES.forEach((at, i) => {
+      if (pic[at]) out[i] = pic[at];
+    });
+  }
+  return out;
+}
+/** How many pixels of the view differ from `want`. */
+const differ = (px: Uint8Array, want: number[]): number => viewOf(px).filter((v, i) => v !== want[i]).length;
+
+describe('the review (plan 9d)', () => {
+  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, 'Done'];
+
+  it('takes a Word added in the chamber: B with nothing picked reads the syllables heard again (I1)', async () => {
+    useLexicon(u4Lexicon(data));
+    try {
+      const { g, p } = atCodex();
+      g.options.rules = 'classic';
+      g.journal.syllables = [0, 2];
+      const seen = script(g, p, [
+        Pad.A,
+        'Use stones',
+        ...ALTAR,
+        Pad.Start,
+        'Cheats',
+        'Add word',
+        ...pickerKeys('VERAMOCOR'),
+        Pad.A,
+        Pad.B,
+        Pad.B, // the Pause menu left: Resume
+        Pad.B,
+        ...WORD,
+      ]);
+      await ranOut(new U4Play(g).run());
+      const words = seen.filter((m) => m.title === 'Word:');
+      expect(words[0].labels).toEqual(['ver', 'cor']);
+      expect(words.at(-1)!.labels).toEqual(WORD);
+      expect(p.log.replace(/\s+/g, '')).toContain(c.granted.replace(/\s+/g, ''));
+      expect(p.log.replace(/\s+/g, '')).not.toContain(c.notGranted.replace(/\s+/g, ''));
+    } finally {
+      useLexicon(null);
+    }
+  });
+
+  it('rubs a pick out with a real backspace, as a typed word (I2)', async () => {
+    const { g, p, use } = atCodex();
+    script(g, p, [...ALTAR, 'ver', Pad.B, 'amo']);
+    await ranOut(useItem(g, use, 'stones'));
+    const lines = p.rows.map((r) => r.join(''));
+    expect(lines.some((l) => l.trimEnd() === 'amo')).toBe(true);
+    expect(lines.every((l) => [...l].every((ch) => ch.charCodeAt(0) >= 0x20))).toBe(true);
+    const typed = party(1);
+    typed.p.keys.push(...keys('ab'), K.Backspace, ...keys('c'), K.Enter);
+    expect(await readWord(typed.g, '', 15)).toBe('ac');
+    const shown = typed.p.rows.map((r) => r.join(''));
+    expect(shown.some((l) => l.trimEnd() === 'ac')).toBe(true);
+    expect(shown.every((l) => [...l].every((ch) => ch.charCodeAt(0) >= 0x20))).toBe(true);
+  });
+
+  it('never throws the party out for B at the eleven', async () => {
+    const { g, p, said, use } = atCodex();
+    script(g, p, [...ALTAR, ...WORD, Pad.B, Pad.B, ALL[0]]);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(said).not.toContain(c.notPure);
+    expect(said.at(-1)).toBe(end.questions[1]);
+    expect(inChamber(g)).toBe(true);
+  });
+
+  it('shows the key, the symbol, the stone circle as their own pixels; shakes twice at the rumble and four times at the end', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    try {
+      const { g, p, said, use } = atCodex();
+      const px = recorder(p);
+      let shakes = 0;
+      p.draw.savePage = () => void shakes++;
+      const at: Record<string, [number, number]> = {};
+      script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+      const next = p.next!;
+      p.next = () => {
+        const now = said.at(-1)!;
+        if (g.menuShown?.title === 'Word:' && !at.key) at.key = [differ(px, pictured(['key7'])), shakes];
+        if (now === c.din) at.din = [0, shakes];
+        if (now === end.ending[0]) at.symbol = [differ(px, pictured([end.symbol])), shakes];
+        if (now === end.ending[7]) at.stones = [differ(px, pictured(['stoncrcl'])), shakes];
+        return next();
+      };
+      await ranOut(useItem(g, use, 'stones'));
+      expect(at).toEqual({ key: [0, 0], din: [0, 2], symbol: [0, 6], stones: [0, 6] });
+      expect(pictured(['stoncrcl']).some((v) => v === 0)).toBe(true); // its black too: no picture is all lit
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('lets the congratulations stand a moment, a key held through the last page dropped (no reload at once)', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    try {
+      const { g, p, said, use } = atCodex();
+      p.flushKeys = () => void (p.keys.length = 0);
+      const sleeps: number[] = [];
+      p.sleep = async (ms?: number) => {
+        if (!said.some((l) => l.startsWith('CONGRATULATIONS'))) return;
+        sleeps.push(ms ?? 0);
+        p.keys.push(Pad.A); // pressed while the congratulations stand
+      };
+      script(g, p, [...RIGHT(), ...Array<number>(10).fill(Pad.A)]);
+      const next = p.next!;
+      let held = false;
+      p.next = () => {
+        if (said.at(-1) === end.ending[9] && !held) {
+          held = true;
+          p.keys.push(Pad.A); // still down as the page goes
+        }
+        return next();
+      };
+      await ranOut(useItem(g, use, 'stones'));
+      expect(held).toBe(true);
+      expect(reload).not.toHaveBeenCalled();
+      expect(Math.max(...sleeps)).toBeGreaterThanOrEqual(1000);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('gives the Pause menu back to play once the party is out: Start in Britannia’s menus backs out', async () => {
+    const { g, p } = atCodex();
+    g.s.items &= ~(1 << KEY[0]);
+    const seen = script(g, p, [Pad.A, 'Use stones', ...ALTAR, Pad.A, Pad.Start]);
+    await ranOut(new U4Play(g).run());
+    expect(g.s.location).toBe(0);
+    expect(seen.map((m) => m.title)).not.toContain('Paused');
+  });
+
+  it('puts out any spell at work, lets go a place, and draws the panel again as it sends the party out', async () => {
+    const { g, p, said, use } = atCodex();
+    g.aura = { kind: 'P', turns: 5 };
+    const panels: number[] = [];
+    use.panel = () => void panels.push(said.length);
+    script(g, p, [...ALTAR, 'cor', 'amo', 'ver', 'cor', 'amo', 'ver', 'cor', 'amo', 'ver']);
+    const next = p.next!;
+    p.next = () => {
+      g.town = {} as never; // (no place below: let go all the same)
+      return next();
+    };
+    await useItem(g, use, 'stones');
+    expect([g.aura.kind, g.town, g.s.location]).toEqual([null, null, 0]);
+    expect(panels.at(-1)).toBe(said.length);
+  });
+
+  it('takes no four letters for infinity by pad: INFI and Done is wrong', async () => {
+    const { g, p, said, use } = atCodex();
+    g.options.rules = 'classic';
+    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'I', 'N', 'F', 'I', 'Done']);
+    await useItem(g, use, 'stones');
+    expect(said.at(-1)).toBe(c.notUniverse);
+  });
+
+  it('rests the bar on Done after eight letters, infinity known whole or not (M3)', async () => {
+    for (const known of [false, true]) {
+      const { g, p, use } = atCodex();
+      if (known) g.words.add('infinity');
+      const seen = script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT]);
+      await ranOut(useItem(g, use, 'stones'));
+      const full = seen.find((m) => m.title === 'Answer: INFINITY')!;
+      expect(full.at, `known ${known}`).toBe(full.labels.length - 1);
+    }
+  });
+
+  it('counts the dead among the eight', async () => {
+    const { g, p, said, use } = atCodex();
+    for (const m of g.s.members.slice(5, 8)) m.status = 'D';
+    script(g, p, [...ALTAR, ...WORD]);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(said).toContain(c.granted);
+  });
+
+  it('learns the principles the eighth altar names', async () => {
+    useLexicon(u4Lexicon(data));
+    const { g, p, use } = atCodex();
+    g.s.items &= ~(1 << KEY[0]);
+    expect(g.words.knows('truth')).toBe(false);
+    script(g, p, [...ALTAR]);
+    await useItem(g, use, 'stones');
+    for (const w of data.exe.codex.principles) expect(g.words.knows(w), w).toBe(true);
+    useLexicon(null);
+  });
+
+  it('gives Story three tries at the Word', async () => {
+    const { g, p, said, use } = atCodex();
+    g.options.rules = 'story';
+    script(g, p, [...ALTAR, 'cor', 'amo', 'ver', 'amo', 'ver', 'cor', ...WORD]);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(said.filter((l) => l === c.notPure)).toHaveLength(2);
+    expect(said).toContain(c.granted);
+  });
+
+  it('paces infinity’s second asking as 1985: no wait before "I ask again", three after (M2)', async () => {
+    const { g, p, said, use } = atCodex();
+    const events: string[] = [];
+    p.sleep = async (ms?: number) => void events.push(`sleep:${ms}`);
+    use.say = (t) => {
+      events.push(t);
+      said.push(t);
+    };
+    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Done', ...SPELT, 'Done']);
+    await played(useItem(g, use, 'stones'));
+    const i = events.indexOf(c.notPure, events.indexOf(c.whole));
+    expect(events.slice(i - 1, i + 3)).toEqual([c.whole, c.notPure, 'sleep:750', c.wholeAgain]);
+    expect(said).not.toContain(c.notUniverse);
   });
 });
