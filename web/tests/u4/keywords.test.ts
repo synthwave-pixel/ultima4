@@ -58,7 +58,7 @@ function beside(loc: number, record: number, input: 'controller' | 'letters'): {
 
 describe('a keyword as the TLK writes it', () => {
   it("offers Britain's child's song by controller once it is heard, and answers it", async () => {
-    const child = readTalk(data.files.get('BRITAIN.TLK'))[2];
+    const child = readTalk(data.files.get('BRITAIN.TLK'))[2]!;
     expect(child.keyword2).toBe('HO E');
     const { g, p } = beside(BRITAIN, 3, 'controller');
     const seen = script(g, p, [Pad.A, 'Talk (east)', 'Job', 'singing', 'ho eyo', 'Yes', 'Take leave']);
