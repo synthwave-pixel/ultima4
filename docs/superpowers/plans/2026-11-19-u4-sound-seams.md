@@ -89,6 +89,14 @@ stub, same exports), and the calls in `u4/game`; **11c owns** the music section 
 music state in `u4/game`. Neither edits `u4/audio/effects.ts`, `src/dev/u4sounds.ts` or the other's section: the sound
 page lists both sections as they fill.
 
+**The shared game files** (combat, Lord British, shops, shrines, camp, death, the Codex and the end sound and change
+the music at the same moments): 11c keeps its music state in a new module of its own, `web/src/u4/game/music.ts`
+(the place's tune, a set piece's until the next prompt or its end), and adds to the game files only one-line calls
+into it (`musicFor…(g)` / `playSetPiece(g, name)`), each on a line of its own, never inside an 11b call's statement;
+11b adds only one-line `playEffect(g, …)` calls and touches no music. Where both add a line at the same spot, the plan
+merged second takes both lines (sound first, then music, unless the moment says otherwise) and reruns the full suite;
+neither rewrites the other's lines.
+
 ```ts
 // web/src/u4/audio/tunes.ts
 export const U4Tune = { None: 0, Towns: 1, Britannia: 2, Dungeons: 3, Castles: 4, RuleBritannia: 5, Shops: 6, Shrines: 7, Combat: 8, Fanfare: 9 } as const;
