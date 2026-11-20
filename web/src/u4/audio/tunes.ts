@@ -8,7 +8,7 @@
  * their manifest in u4MusicManifest.json; where each plays is the map's music section (soundMap.ts).
  */
 
-import type { Picks } from '../../audio/soundtracks.ts';
+import type { Arrangement, Picks } from '../../audio/soundtracks.ts';
 import type { TuneSet } from '../../audio/tuneSet.ts';
 import manifest from './u4MusicManifest.json';
 
@@ -51,12 +51,49 @@ export const U4_TUNE_NAMES = [
 /** The tunes heard once (rendered with a rest before they come round): the Fanfare, played through as the end begins. */
 export const U4_HEARD_ONCE: readonly string[] = ['FANFARE'];
 
+const ALL_CLASSICAL: Arrangement[] = ['celtic', 'consort', 'orchestra', 'piano', 'strings'];
+const BUT_PIANO: Arrangement[] = ['celtic', 'consort', 'orchestra', 'strings'];
+const ALL_ELECTRONIC: Arrangement[] = ['grid', 'newwave', 'upsidedown'];
+
 /**
- * Electronic's and Classical's arrangements of each tune (audio/soundtracks.ts Choices): plan 11c's, first borrowed
- * from Ultima V's tune of the same role, then chosen by ear on the sound page (u4sounds.html). None yet: each plays
- * the Remastered's (arrangementsFor).
+ * Electronic's and Classical's arrangements of each tune (audio/soundtracks.ts Choices), on the occasions that have
+ * their own (title, shrine, introduction, closing; Ultima IV has no night): first borrowed from Ultima V's tune of the
+ * same role (soundtracks.ts PICKS: the audit's §7 item 3), to be chosen by ear on the sound page (u4sounds.html).
+ * Change a list here, then render what it names (`npm run u4music`, tools/music/README.md).
  */
-export const U4_PICKS: Picks = {};
+export const U4_PICKS: Picks = {
+  // Towns, villages and Magincia, as Ultima V's towns (TRNTLLA); the title as its title theme's, the story from the
+  // fair as its introduction's last pages (GREYSON).
+  TOWNS: {
+    classical: { usual: ALL_CLASSICAL, title: ['consort'], introduction: ['consort'] },
+    electronic: { usual: ['remastered', ...ALL_ELECTRONIC], title: ['upsidedown'], introduction: ['remastered'] },
+  },
+  // Britannia, as Ultima V's (BRITLAND) by day.
+  BRITANNIA: { classical: { usual: ['original', 'celtic', 'consort'] }, electronic: { usual: ['remastered', 'newwave'] } },
+  // The dungeons and the Abyss, as Ultima V's (HALLS).
+  DUNGEONS: { classical: { usual: ['original', ...BUT_PIANO] }, electronic: { usual: ['remastered', ...ALL_ELECTRONIC] } },
+  // The four castles, as Lord British's in Ultima V (MONARCH).
+  CASTLES: {
+    classical: { usual: ['orchestra', 'piano', 'strings'] },
+    electronic: { usual: ['remastered', 'newwave', 'upsidedown'] },
+  },
+  // With Lord British, and the end's voice (closing: as Ultima V's closing pages, STONES).
+  RULEBRITANNIA: {
+    classical: { usual: ['piano'], closing: ['piano'] },
+    electronic: { usual: ['upsidedown'], closing: ['remastered'] },
+  },
+  // The shops (no Ultima V match): its pan flute and harpsichord a consort's.
+  SHOPS: { classical: { usual: ['consort', 'celtic'] }, electronic: { usual: ['remastered', 'newwave'] } },
+  // The shrines and Peer, as Ultima V's (STONES).
+  SHRINES: {
+    classical: { usual: ['celtic', 'orchestra', 'strings'], shrine: ['piano'] },
+    electronic: { usual: ['original', 'remastered', 'newwave'], shrine: ['upsidedown'] },
+  },
+  // Every fight, as Ultima V's (ENGGMNT).
+  COMBAT: { classical: { usual: BUT_PIANO }, electronic: { usual: ['original', 'remastered', ...ALL_ELECTRONIC] } },
+  // The end (no Ultima V match; heard once): brass, an orchestra's.
+  FANFARE: { classical: { usual: ['orchestra'] }, electronic: { usual: ['remastered'] } },
+};
 
 /** Ultima IV's music, as its entry sets it (u4/audio/effects.ts useU4Sound). */
 export const U4_TUNES: TuneSet = {
