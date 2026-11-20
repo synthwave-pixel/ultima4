@@ -97,10 +97,14 @@ async function start(): Promise<void> {
   g.hooks.version = () => version;
   g.hooks.note = steamNote;
   g.hooks.quit = appQuit(location.protocol, () => window.close(), capacitor);
-  (window as unknown as { u4: unknown }).u4 = { g, screen };
+  // The development hook (the pilot's, web/tools/pilot/u4): the game, the screen, and the play screen once the title is
+  // left - where the moons' gate and the wind are kept - to be read, never written.
+  let play: U4Play | null = null;
+  (window as unknown as { u4: unknown }).u4 = { g, screen, get play() { return play; } }; // prettier-ignore
   canvas.focus();
   await new TitleMenu(g, new U4Title(g).content()).run();
-  await new U4Play(g).run();
+  play = new U4Play(g);
+  await play.run();
 }
 
 // A game that cannot start, or that breaks in its running, gets the crash box.
