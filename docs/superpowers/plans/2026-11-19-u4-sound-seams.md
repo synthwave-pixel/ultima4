@@ -63,7 +63,7 @@ export function heardOnce(name: string): boolean;      // of the set in use
 // web/src/ui/sound.ts
 export interface GameEffects {
   speaker(name: string, arg?: number): Float32Array | null;   // 1985's sound, 44.1 kHz, full scale; null: silent then
-  suite(name: string, arg?: number): string | null | 'silent'; // a suite key ('blocked', 'cue:Attack'); null: speaker softened
+  suite(name: string, arg?: number): string | null;  // a suite key ('blocked', 'cue:Attack', or 'silent'); null: speaker softened
   timed: ReadonlySet<string>;        // mixer names the game waits out (replace Ultima V's TIMED for this game)
   unducked: ReadonlySet<string>;     // mixer names that never lower the music (replace Ultima V's UNDUCKED)
 }
@@ -103,7 +103,7 @@ export function speakerSound(sound: SpeakerSound, arg?: number): Float32Array | 
 export interface EffectEntry {
   what: string;                       // the event, for the reader and the sound page
   speaker: SpeakerSound | null;       // 1985's; a routine's arg absent: the call's own arg; null: silent in 1985
-  suite: string | null | 'silent' | ((arg: number) => string | null | 'silent');
+  suite: SuiteSound | ((arg: number) => SuiteSound);   // SuiteSound = string | null ('silent' one of the strings)
   timed?: boolean;                    // the picture follows the sound: waited out
   unducked?: boolean;                 // heard often: never lowers the music
   args?: readonly number[];           // the args the sound page plays it with (one button each)
@@ -119,11 +119,25 @@ export interface MusicEntry {
 export const MUSIC_MAP = { /* 11c */ } as const satisfies Record<string, MusicEntry>;
 export type MusicName = keyof typeof MUSIC_MAP;
 // web/src/u4/audio/effects.ts (11a; neither 11b nor 11c edits it)
-export function u4Effects(): GameEffects;                                   // EFFECT_MAP + speakerSound
+export function u4Effects(map = EFFECT_MAP, render = speakerSound): GameEffects; // the tests pass their own
 export function playEffect(g: GameCore, name: EffectName, arg?: number): Promise<void>; // g.soundOff: nothing
 export const U4_AUDIO_WORDS: AudioWords;
 export function useU4Sound(): void;                                          // useTunes(U4_TUNES) + useAudioWords(U4_AUDIO_WORDS)
 ```
+
+How each plan uses it (as built, PR #42):
+- **11b**: fill `EFFECT_MAP` (keep `as const satisfies Record<string, EffectEntry>`; read it elsewhere through a
+  `Readonly<Record<string, EffectEntry>>` const, not a cast: lint rejects a cast once the map is filled), replace
+  `speaker.ts` (same exports), call `playEffect(g, name, arg)` from `u4/game`. The mixer's names are the map's names;
+  a direct `cue(g, ...)` call is `cue:<Name>` to the mixer and is unducked only if the map lists it. `GameCore`'s hush
+  has no `named`, so a hushed effect is silent with no wait.
+- **11c**: `public/u4music/LARGE.XMI` + README of credits; `tools/music/u4render.ts` is
+  `await renderTunes(U4_TUNES, process.argv.slice(2))` (`renderTunes` from `./render.ts`; it writes
+  `public/u4music/<arrangement>/` and `u4MusicManifest.json`), with `"u4music"` in `package.json` like `"music"`
+  and a line in `tools/music/README.md`; fill `MUSIC_MAP`, `U4_PICKS`; the music state calls `g.sound.music(tune,
+  occasion)`; add `/u4music/` to `vite.config.ts` runtime caching (`withoutUltima5Music` already drops `/music/`).
+  Per-tune render treatments (Remastered moods, ominous/mellow/serene) are keyed by Ultima V's names: Ultima IV's
+  nine take the defaults (calm) unless a later upstream seam adds them to the set.
 
 ## Review Focus
 
