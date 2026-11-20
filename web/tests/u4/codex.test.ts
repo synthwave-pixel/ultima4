@@ -201,6 +201,15 @@ describe('the chamber (C_31F4)', () => {
     expect(inChamber(g)).toBe(true);
   });
 
+  it('offers no cheat that moves the party, or brings the companions, in the chamber (plan 12a)', async () => {
+    const { g, p } = atCodex();
+    const seen = script(g, p, [Pad.A, 'Use stones', ...ALTAR, Pad.Start, 'Cheats', Pad.B, Pad.B, ...WORD]);
+    await ranOut(new U4Play(g).run());
+    const cheats = seen.find((m) => m.title === 'Cheats')!.labels;
+    expect(cheats).toContain('Full restore');
+    for (const moving of ['Return to castle', 'Exit dungeon', 'Go to...', 'The companions']) expect(cheats).not.toContain(moving);
+  });
+
   it('takes the Word typed whole in Keyboard input, not on four letters', async () => {
     const right = atCodex();
     right.g.options.input = 'letters';

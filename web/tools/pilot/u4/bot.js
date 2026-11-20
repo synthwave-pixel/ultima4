@@ -364,15 +364,19 @@
     ['left', -1, 0],
     ['right', 1, 0],
   ];
+  /** Whether (x, y) is outside a place's 32 squares: in a place, a goal that is Britannia's, reached by leaving it. */
+  const beyond = (x, y) => x < 0 || y < 0 || x > 31 || y > 31;
   /**
    * The way to (tx, ty) where the party is - Britannia (wrapping, 256 squares each way) or a castle, town or village
-   * (32, a step past the edge leaving it) - by the game's rule for its craft: a ship's water, else what may be walked
-   * on; creatures and townsfolk are walls (but at the goal). A list of d-pad names, or null; below ground none.
+   * (32; a goal outside its 0-31 left by the nearest step past its edge) - by the game's rule for its craft: a ship's
+   * water, else what may be walked on; creatures and townsfolk are walls (but at the goal). A list of d-pad names, or
+   * null; below ground none.
    */
   B.path = (tx, ty) => {
     const s = g.s;
     if (g.inDungeon || !B.walkable) return null;
     const town = g.town;
+    const leaving = !!town && beyond(tx, ty);
     const size = town ? 32 : 256;
     const ship = s.transport >= 0x10 && s.transport <= 0x13;
     const tile = (x, y) => (town ? town.map[y * 32 + x] : B.worldTile(g.world, x, y));
@@ -381,18 +385,22 @@
     const bodies = new Set();
     for (let i = 0; i < 32; i++) if (n.baseTile[i]) bodies.add(n.y[i] * size + n.x[i]);
     const start = s.y * size + s.x;
-    const goal = (ty & (size - 1)) * size + (tx & (size - 1));
+    /** The square past the edge, when leaving: the step off it. */
+    const OFF = -1;
+    const goal = leaving ? OFF : (ty & (size - 1)) * size + (tx & (size - 1));
     const prev = new Map([[start, null]]);
     const q = [start];
-    for (let h = 0; h < q.length; h++) {
+    for (let h = 0; h < q.length && !prev.has(goal); h++) {
       const c = q[h];
       if (c === goal) break;
       const [cx, cy] = [c % size, Math.floor(c / size)];
       for (const [name, dx, dy] of DIRS) {
         let [x, y] = [cx + dx, cy + dy];
-        if (town) {
-          if (x < 0 || y < 0 || x > 31 || y > 31) continue;
-        } else [x, y] = [x & 0xff, y & 0xff];
+        if (town && beyond(x, y)) {
+          if (leaving && !prev.has(OFF)) prev.set(OFF, [c, name]);
+          continue;
+        }
+        if (!town) [x, y] = [x & 0xff, y & 0xff];
         const at = y * size + x;
         if (prev.has(at)) continue;
         if (at !== goal && (bodies.has(at) || !ok(tile(x, y)))) continue;
@@ -406,8 +414,9 @@
     return out;
   };
   /**
-   * Walk (or sail) to (x, y), a step at a time, the way planned again each step; a fight met is fought (bot.fight).
-   * Whether it got there within `budget` presses.
+   * Walk (or sail) to (x, y), a step at a time, the way planned again each step; a fight met is fought (bot.fight). In
+   * a place, (x, y) is its own square, or - outside its 0-31 - Britannia's, the place left on the way. Whether it got
+   * there within `budget` presses.
    */
   B.walk = async (x, y, { budget = 600 } = {}) => {
     await mods;
@@ -419,7 +428,8 @@
         continue;
       }
       if (B.menu()) await B.closeMenus();
-      if (g.s.x === (x & 0xff) && g.s.y === (y & 0xff)) return true;
+      const there = g.town ? !beyond(x, y) && g.s.x === x && g.s.y === y : g.s.x === (x & 0xff) && g.s.y === (y & 0xff);
+      if (there) return true;
       const way = B.path(x, y);
       if (!way || !way.length) return false;
       B.key(way[0]);

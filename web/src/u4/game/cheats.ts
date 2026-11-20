@@ -29,6 +29,7 @@ import { worldTile } from '../data/maps.ts';
 import { readParty } from '../state/party.ts';
 import { ABYSS_MOUTH } from './abyss.ts';
 import { slayFoes } from './combat.ts';
+import { inChamber } from './codex.ts';
 import { ABYSS, enterDungeon, FIRST_DUNGEON } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { levelUp, TOP_LEVEL } from './lordBritish.ts';
@@ -63,7 +64,11 @@ export function addWord(g: U4Game, typed: string): string {
 
 const cap = (v: number, n: number, max: number): number => Math.min(max, v + n);
 const members = (g: U4Game): number[] => Array.from({ length: g.s.size }, (_, i) => i);
-const notInFight = (g: U4Game): boolean => !g.battle;
+/**
+ * Neither in a fight nor in the Codex's chamber (codex.ts), whose questions go on whatever a cheat did and whose door
+ * puts the party out at the Abyss's mouth, its own size again: no cheat that moves the party, or changes its size.
+ */
+const notInFight = (g: U4Game): boolean => !g.battle && !inChamber(g);
 
 /** Food is kept in hundredths of a ration, 9999 rations at most (provisions.ts). */
 const RATION = 100;
@@ -90,6 +95,7 @@ export function leaveCraft(g: U4Game): void {
   n.movement[i] = n.talk[i] = 0;
   s.transport = ON_FOOT;
   s.flying = 0;
+  g.gallop = false; // as X-it ends it (CMD_X_it: D_95C6 = 0)
 }
 
 /**

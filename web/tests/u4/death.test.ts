@@ -6,8 +6,10 @@ import { useSaves } from '../../src/game/saveCodec.ts';
 import { readAvatarExe } from '../../src/u4/data/avatarExe.ts';
 import { endFight, fight, startFight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
-import { partyDead } from '../../src/u4/game/death.ts';
+import { partyDead, raised } from '../../src/u4/game/death.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { FakePlatform } from '../helpers.ts';
 import { endTurn } from '../../src/u4/game/move.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
@@ -195,5 +197,16 @@ describe('death and Lord British (C_10FD, C_0EB1)', () => {
     g.random = lcg();
     const end = await fight(g, view, foesTurn);
     expect(['lost', 'won', 'fled']).toContain(end);
+  });
+});
+
+describe('the gallop at Lord British’s raising (C_0EB1: D_95C6 = 0)', () => {
+  it('is over: the party wakes on foot, at a walk', () => {
+    const g = new U4Game(data, new FakePlatform());
+    g.s.size = 1;
+    g.s.transport = 0x14;
+    g.gallop = true;
+    raised(g, () => {});
+    expect([g.s.transport, g.gallop]).toEqual([0x1f, false]);
   });
 });

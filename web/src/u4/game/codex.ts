@@ -132,6 +132,7 @@ export function sendOut(g: U4Game, row: number): void {
   chambers.delete(g);
   s.location = 0;
   s.flying = 0;
+  g.gallop = false; // U4_END.C: D_95C6 = 0
   g.aura = noAura();
   g.monsters = g.outMonsters;
   g.dungeon = null;

@@ -36,6 +36,7 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   line(t.deathSays[6]);
   if (s.location === 0) g.outMonsters = copyNpcs(g.monsters);
   s.transport = ON_FOOT;
+  g.gallop = false; // D_95C6 = 0
   [s.x, s.y, s.outX, s.outY] = [0x13, 0x08, 0x56, 0x6c];
   s.location = 1;
   s.flying = 0;

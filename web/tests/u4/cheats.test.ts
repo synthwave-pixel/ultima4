@@ -166,6 +166,24 @@ describe('the players’ cheats (Ultima V’s tier)', () => {
     expect(at).toBeGreaterThanOrEqual(8);
   });
 
+  it('Go to... from a galloping horse: the gallop left with the horse, a step on foot one square', async () => {
+    // Britain's square (82, 106), open grass two squares north of it (WORLD.MAP's).
+    const { g, p } = party(1);
+    g.s.transport = 0x14; // a horse
+    script(g, p, [Pad.A, 'Yell: Giddyup', Pad.Start, 'Cheats', 'Go to...', 'Britain', Pad.A, Pad.B, Pad.B, K.Up]);
+    await ranOut(new U4Play(g).run());
+    expect(g.s.transport).toBe(0x1f);
+    expect([g.s.x, g.s.y]).toEqual([82, 105]);
+  });
+
+  it('the same gallop ridden on: two squares a step (the test above would see it)', async () => {
+    const { g, p } = party(1);
+    [g.s.transport, g.s.x, g.s.y] = [0x14, 82, 106];
+    script(g, p, [Pad.A, 'Yell: Giddyup', K.Up]);
+    await ranOut(new U4Play(g).run());
+    expect([g.s.x, g.s.y]).toEqual([82, 104]);
+  });
+
   it('Return to castle from below ground: out of the dungeon, into the castle; not offered in a fight', async () => {
     const { g } = inDungeon(DECEIT, 1);
     await cheat('Return to castle').apply(g);
