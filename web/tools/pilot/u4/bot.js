@@ -1,4 +1,4 @@
-/* global window, document, KeyboardEvent, localStorage, fetch, performance, setTimeout, console */
+/* global window, document, KeyboardEvent, localStorage, fetch, performance, setTimeout, setInterval, clearInterval, console */
 // Ultima IV's controller-only player for the browser (plan 12a): every action a keydown and keyup of the keys a
 // keyboard read as a controller has (Controller input, which it needs: there the keyboard is a controller everywhere) -
 // the arrows for the d-pad, Z for A, X for B, Escape for Start. Reads the game through window.u4 to plan, and Ultima
@@ -19,7 +19,20 @@
   const alive = () => window.bot.gen === gen;
 
   // --- The run's log: kept in the page's storage, so it outlives a reload (Save and quit, an edit under the dev server).
-  const freshLog = () => ({ began: Date.now(), keys: 0, moves: 0, fights: 0, deaths: 0, karma: {}, words: [], events: [] });
+  const freshLog = () => ({
+    began: Date.now(),
+    keys: 0,
+    moves: 0,
+    fights: 0,
+    deaths: 0,
+    karma: {},
+    words: [],
+    events: [],
+    asked: {},
+    revisit: {},
+    places: {},
+    seer: [],
+  });
   try {
     B.log = JSON.parse(localStorage.getItem(LOG_KEY) || 'null') || freshLog();
   } catch {
@@ -69,6 +82,15 @@
       s.weapons.every((n) => n === 0)
     );
   };
+  /** A fight met (g.battle new): counted. Watched on a timer too - auto combat may begin and end one between presses. */
+  const watchFights = () => {
+    if (g.battle && g.battle !== seen.battle) {
+      B.log.fights++;
+      B.note('fight', { foe: B.creatureName?.(g.battle.foe) ?? g.battle.foe });
+    }
+    seen.battle = g.battle;
+  };
+  const watcher = setInterval(() => (alive() ? watchFights() : clearInterval(watcher)), 25);
   B.observe = () => {
     const s = g.s;
     B.log.moves = s.moves;
@@ -79,11 +101,7 @@
         if (!B.log.words.includes(w)) B.log.words.push(w);
         B.note('word', { word: w });
       }
-    if (g.battle && g.battle !== seen.battle) {
-      B.log.fights++;
-      B.note('fight', { foe: B.creatureName?.(g.battle.foe) ?? g.battle.foe });
-    }
-    seen.battle = g.battle;
+    watchFights();
     const raised = raisedHere();
     if (raised && !seen.raised) {
       B.log.deaths++;
@@ -230,6 +248,7 @@
       /* too large: returned only */
     }
     B.note('kept', { name });
+    await B.post?.(`save-${name}`, text);
     return text;
   };
   /**
@@ -352,7 +371,7 @@
     return g.inPlay;
   };
 
-  // --- Walking.
+  // --- Walking (plan 12b): a way by cost over Britannia or a place, doors opened on the way, the gate kept clear of.
   /** C_2A38: water a ship may sail onto. */
   const sailable = (t) => t < 0x02 || (t >= 0x8c && t < 0x90);
   const DIRS = [
@@ -361,86 +380,242 @@
     ['left', -1, 0],
     ['right', 1, 0],
   ];
+  const DIR_WORD = { up: 'north', down: 'south', left: 'west', right: 'east' };
   /** Whether (x, y) is outside a place's 32 squares: in a place, a goal that is Britannia's, reached by leaving it. */
   const beyond = (x, y) => x < 0 || y < 0 || x > 31 || y > 31;
+  const DOOR = 0x3b;
+  const LOCKED = 0x3a;
+  const CASTLE_MIDDLE = 0x0e;
+  /** The fields a party may walk into and is hurt or slept by (poison, fire, sleep, lava): gone round where they can be. */
+  const FIELDS = new Set([0x44, 0x46, 0x47, 0x4c]);
+  /** What a step onto ground costs on average (C_29EF's slowing: swamp 1 in 8, scrub and forest 1 in 4, hills 1 in 2). */
+  const groundCost = (t) => (t === 0x03 ? 4 : t === 0x05 || t === 0x06 ? 1.4 : t === 0x07 ? 2 : FIELDS.has(t) ? 60 : 1);
+  B.ship = () => g.s.transport >= 0x10 && g.s.transport <= 0x13;
+  B.onHorse = () => g.s.transport === 0x14 || g.s.transport === 0x15;
+  /** The square of the moongate standing now (the play screen's), or null in a place or below. */
+  B.gateAt = () => {
+    const m = U.play?.moons;
+    return !m || g.s.location !== 0 || !m.gateTile ? null : [m.gateX, m.gateY, m.gateTile];
+  };
   /**
-   * The way to (tx, ty) where the party is - Britannia (wrapping, 256 squares each way) or a castle, town or village
-   * (32; a goal outside its 0-31 left by the nearest step past its edge) - by the game's rule for its craft: a ship's
-   * water, else what may be walked on; creatures and townsfolk are walls (but at the goal). A list of d-pad names, or
-   * null; below ground none.
+   * The way to (tx, ty) where the party is - Britannia (wrapping) or a castle, town or village (a goal outside its 0-31
+   * left by the nearest step past its edge) - by the game's rule for its craft (a ship's water, else what may be walked
+   * on), cheapest by the ground's slowing; creatures and townsfolk are walls (but at the goal); a door east or west of
+   * the square before it is a step (opened first), north or south a wall; a locked one only with a key; the moongate's
+   * square a wall but as the goal. A list of d-pad names, or null.
    */
-  B.path = (tx, ty) => {
+  B.path = (tx, ty, { near = false, avoid = null } = {}) => {
     const s = g.s;
     if (g.inDungeon || !B.walkable) return null;
     const town = g.town;
     const leaving = !!town && beyond(tx, ty);
     const size = town ? 32 : 256;
-    const ship = s.transport >= 0x10 && s.transport <= 0x13;
+    const ship = B.ship();
     const tile = (x, y) => (town ? town.map[y * 32 + x] : B.worldTile(g.world, x, y));
-    const ok = (t) => (ship ? sailable(t) : B.walkable(t));
     const n = g.monsters;
     const bodies = new Set();
-    for (let i = 0; i < 32; i++) if (n.baseTile[i]) bodies.add(n.y[i] * size + n.x[i]);
-    const start = s.y * size + s.x;
-    /** The square past the edge, when leaving: the step off it. */
-    const OFF = -1;
-    const goal = leaving ? OFF : (ty & (size - 1)) * size + (tx & (size - 1));
-    const prev = new Map([[start, null]]);
-    const q = [start];
-    for (let h = 0; h < q.length && !prev.has(goal); h++) {
-      const c = q[h];
-      if (c === goal) break;
-      const [cx, cy] = [c % size, Math.floor(c / size)];
-      for (const [name, dx, dy] of DIRS) {
-        let [x, y] = [cx + dx, cy + dy];
-        if (town && beyond(x, y)) {
-          if (leaving && !prev.has(OFF)) prev.set(OFF, [c, name]);
-          continue;
-        }
-        if (!town) [x, y] = [x & 0xff, y & 0xff];
-        const at = y * size + x;
-        if (prev.has(at)) continue;
-        if (at !== goal && (bodies.has(at) || !ok(tile(x, y)))) continue;
-        prev.set(at, [c, name]);
-        q.push(at);
-      }
-    }
-    if (!prev.has(goal)) return null;
-    const out = [];
-    for (let c = goal; prev.get(c); c = prev.get(c)[0]) out.unshift(prev.get(c)[1]);
-    return out;
-  };
-  /**
-   * Walk (or sail) to (x, y), a step at a time, the way planned again each step; a fight met is fought (bot.fight). In
-   * a place, (x, y) is its own square, or - outside its 0-31 - Britannia's, the place left on the way. Whether it got
-   * there within `budget` presses.
-   */
-  B.walk = async (x, y, { budget = 600 } = {}) => {
-    await mods;
-    await B.autoCombat('all');
-    for (let k = 0; k < budget && alive(); k++) {
-      await B.ready();
-      if (g.battle) {
-        await B.fight();
+    /** A ship's square, which a party on foot steps onto to board. */
+    const standOn = new Set();
+    for (let i = 0; i < 32; i++) {
+      const t = n.baseTile[i];
+      if (!t) continue;
+      if (!ship && !town && t >= 0x10 && t <= 0x13) {
+        standOn.add(n.y[i] * size + n.x[i]);
         continue;
       }
-      if (B.menu()) await B.closeMenus();
-      const there = g.town ? !beyond(x, y) && g.s.x === x && g.s.y === y : g.s.x === (x & 0xff) && g.s.y === (y & 0xff);
-      if (there) return true;
-      const way = B.path(x, y);
-      if (!way || !way.length) return false;
-      B.key(way[0]);
-      await sleep(40);
-      await B.ready(4000);
-      B.observe();
+      // A thing the party may stand on (a horse, the balloon, a chest) is no wall on land; a ship is no wall at sea.
+      if (!ship && (B.walkable(n.tile[i]) || t === 0x18)) continue;
+      if (ship && t >= 0x10 && t <= 0x13) continue;
+      bodies.add(n.y[i] * size + n.x[i]);
+    }
+    const gate = !town && !ship ? B.gateAt() : null;
+    if (gate) bodies.add(gate[1] * 256 + gate[0]);
+    if (avoid) for (const [ax, ay] of avoid) bodies.add(ay * size + ax);
+    const start = s.y * size + s.x;
+    const OFF = -1;
+    const goal = leaving ? OFF : (ty & (size - 1)) * size + (tx & (size - 1));
+    const isGoal = (at) =>
+      near
+        ? at !== OFF && Math.abs((at % size) - (tx & (size - 1))) + Math.abs(Math.floor(at / size) - (ty & (size - 1))) === 1
+        : at === goal;
+    const keys = s.keys;
+    /** The cost of stepping from (cx, cy) onto (x, y) by `dx`, or Infinity. */
+    const cost = (x, y, dx, dy) => {
+      const t = tile(x, y);
+      if (standOn.has(y * size + x)) return 1;
+      if (ship) return sailable(t) ? 1 : Infinity;
+      if (town && t === DOOR) return dx ? 2 : Infinity;
+      if (town && t === LOCKED) return dx && keys > 0 ? 25 : Infinity;
+      if (!town && t === CASTLE_MIDDLE) return dy === -1 ? 1 : Infinity;
+      return B.walkable(t) ? groundCost(t) : Infinity;
+    };
+    // Dijkstra by buckets of a tenth.
+    const dist = new Map([[start, 0]]);
+    const prev = new Map([[start, null]]);
+    const buckets = [[start]];
+    let found = null;
+    for (let b = 0; b < buckets.length && found === null; b++) {
+      const list = buckets[b];
+      if (!list) continue;
+      for (let h = 0; h < list.length; h++) {
+        const c = list[h];
+        if (dist.get(c) !== b / 10) continue;
+        if (c !== start && isGoal(c)) {
+          found = c;
+          break;
+        }
+        if (c === OFF) continue;
+        const [cx, cy] = [c % size, Math.floor(c / size)];
+        for (const [name, dx, dy] of DIRS) {
+          let [x, y] = [cx + dx, cy + dy];
+          let at;
+          let k;
+          if (town && beyond(x, y)) {
+            if (!leaving) continue;
+            at = OFF;
+            k = 1;
+          } else {
+            if (!town) [x, y] = [x & 0xff, y & 0xff];
+            at = y * size + x;
+            const last = at === goal || (near && isGoal(at));
+            if (bodies.has(at) && !(last && !near)) continue;
+            k = cost(x, y, dx, dy);
+            if (k === Infinity) {
+              if (!(at === goal && !near)) continue;
+              k = 1;
+            }
+          }
+          const d = Math.round((b / 10 + k) * 10) / 10;
+          if (dist.has(at) && dist.get(at) <= d) continue;
+          dist.set(at, d);
+          prev.set(at, [c, name]);
+          (buckets[Math.round(d * 10)] ??= []).push(at);
+        }
+      }
+    }
+    if (found === null) return null;
+    const out = [];
+    for (let c = found; prev.get(c); c = prev.get(c)[0]) out.unshift(prev.get(c)[1]);
+    return out;
+  };
+  /** At the command prompt: the game waiting for a command, no menu, no fight, in play. */
+  B.atPrompt = () => g.inPlay && B.waiting() && !B.menu() && !g.battle && g.talkingTo < 0;
+  /** Until the command prompt, `ms` at most (pages of a message turned with A on the way). */
+  B.toPrompt = async (ms = 8000) => {
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms && alive()) {
+      if (g.battle) await B.fight();
+      if (B.atPrompt()) return true;
+      if (B.waiting() && B.menu()) await B.closeMenus();
+      else if (B.waiting() && !B.atPrompt() && g.talkingTo < 0 && !g.battle) {
+        // A page or a box waiting for A (the speech box's, a cheat's answer).
+        B.key('A');
+        await sleep(60);
+      }
+      await sleep(20);
+    }
+    return B.atPrompt();
+  };
+  /** One step by the d-pad at the prompt; a door ahead east or west opened first. */
+  B.step = async (dir) => {
+    await B.toPrompt();
+    const town = g.town;
+    if (town) {
+      const [, dx, dy] = DIRS.find((d) => d[0] === dir);
+      const [x, y] = [g.s.x + dx, g.s.y + dy];
+      const t = beyond(x, y) ? -1 : town.map[y * 32 + x];
+      if (t === DOOR && dx) await B.cmd(`Open (${DIR_WORD[dir]})`);
+      else if (t === LOCKED && dx) await B.cmd(new RegExp(`^(Jimmy|Pick lock) \\(${DIR_WORD[dir]}\\)$`));
+      await B.toPrompt();
+    }
+    B.key(dir);
+    await sleep(40);
+    await B.ready(4000);
+    B.observe();
+  };
+  /**
+   * Walk (or sail) to (x, y), a step at a time, the way planned again each step; a fight met is fought (bot.fight), a
+   * chest it leaves taken (bot.loot). In a place, (x, y) is its own square, or - outside its 0-31 - Britannia's, the
+   * place left on the way. `near`: beside it is enough. Whether it got there within `budget` presses.
+   */
+  B.walk = async (x, y, { budget = 2000, near = false, loot = true } = {}) => {
+    await mods;
+    await B.autoCombat('all');
+    let stuck = 0;
+    let way = [];
+    let at = null;
+    const there = () => {
+      if (g.town) return !beyond(x, y) && (near ? Math.abs(g.s.x - x) + Math.abs(g.s.y - y) === 1 : g.s.x === x && g.s.y === y);
+      const [dx, dy] = [Math.abs(g.s.x - (x & 0xff)), Math.abs(g.s.y - (y & 0xff))];
+      const [wx, wy] = [Math.min(dx, 256 - dx), Math.min(dy, 256 - dy)];
+      return near ? wx + wy === 1 : wx + wy === 0;
+    };
+    for (let k = 0; k < budget && alive(); k++) {
+      await B.toPrompt();
+      if (g.inDungeon) return false;
+      if (there()) return true;
+      // The way planned again where the party is not where it was to be, every tenth step, or where it is used up.
+      const here = `${g.s.location}.${g.town?.floor}.${g.s.x}.${g.s.y}`;
+      if (!way.length || here !== at || k % 10 === 0) way = B.path(x, y, { near }) ?? [];
+      if (!way.length) {
+        // Someone in the way, or nothing to be done: a turn passed for the townsfolk to move.
+        if (++stuck > 12) return false;
+        await B.pass(1);
+        at = null;
+        continue;
+      }
+      stuck = 0;
+      const d = way.shift();
+      const [, dx, dy] = DIRS.find((e) => e[0] === d);
+      const size = g.town ? 32 : 256;
+      at = `${g.s.location}.${g.town?.floor}.${(g.s.x + dx + size) % size}.${(g.s.y + dy + size) % size}`;
+      await B.step(d);
+      if (loot && g.s.location === 0 && !g.battle) await B.loot();
+      if (g.s.location === 0 && (await B.rest())) way = [];
     }
     return false;
   };
+  /** Out of the place by the nearest edge (Britannia's square of it after). Whether out. */
+  B.leave = async (budget = 400) => {
+    for (let k = 0; k < budget && g.town && alive(); k++) {
+      await B.toPrompt();
+      if (!g.town) break;
+      const way = B.path(-1, -1);
+      if (!way?.length) {
+        await B.pass(1);
+        continue;
+      }
+      await B.step(way[0]);
+    }
+    await B.toPrompt();
+    return !g.town;
+  };
+  /** B at the prompt `n` times: a turn each (Pass). */
+  B.pass = async (n = 1) => {
+    for (let i = 0; i < n && alive(); i++) {
+      await B.toPrompt();
+      B.key('B');
+      await sleep(30);
+      await B.ready(4000);
+      B.observe();
+    }
+  };
+  /** Turns passed till `pred()` (fights fought on the way), `max` at most: whether it came. */
+  B.waitUntil = async (pred, max = 1000) => {
+    for (let i = 0; i < max && alive(); i++) {
+      await B.toPrompt();
+      if (pred()) return true;
+      if (await B.rest()) continue;
+      await B.pass(1);
+    }
+    return pred();
+  };
   /**
    * A fight played out: Auto combat plays the members' turns; where it hands one back (no foe hurt for a while), the
-   * member's Commands menu's first Attack (a foe beside), else Pass.
+   * member's Commands menu's first Attack (a foe beside), else Pass. A won field is left (B).
    */
   B.fight = async () => {
+    const foe = g.battle?.foe;
     while (g.battle && alive()) {
       if (B.waiting() && g.battle.turn >= 0) {
         if (!B.menu()) {
@@ -449,12 +624,755 @@
           await B.ready(2000);
         }
         if (!(await B.pick(/^Attack/))) await B.pick(/^Pass$/);
+      } else if (B.waiting() && !B.menu()) {
+        // Between turns a message waiting, or the won field: B leaves it.
+        B.key('B');
+        await sleep(60);
       }
-      await sleep(100);
+      await sleep(80);
       B.observe();
     }
     B.observe();
+    const s = g.s;
+    B.note('fought', { foe: B.creatureName?.(foe) ?? foe, hp: s.members.slice(0, s.size).map((m) => m.hp), xp: s.members[0].xp });
+    return foe;
   };
+  /** The chests the creatures left about the party in Britannia (Get chest, never a town's): opened, `far` squares off at most. */
+  B.loot = async (far = 6) => {
+    for (let tries = 0; tries < 4 && alive(); tries++) {
+      if (g.s.location !== 0 || B.ship() || g.s.transport === 0x18) return;
+      const n = g.monsters;
+      let best = null;
+      for (let i = 0; i < 32; i++) {
+        if (n.baseTile[i] !== 0x3c) continue;
+        const d = Math.abs(n.x[i] - g.s.x) + Math.abs(n.y[i] - g.s.y);
+        if (d <= far && (!best || d < best[2])) best = [n.x[i], n.y[i], d];
+      }
+      if (!best) return;
+      if (best[2] > 0) {
+        const way = B.path(best[0], best[1]);
+        if (!way || way.length > far * 2) return;
+        for (const d of way) await B.step(d);
+      }
+      if (g.s.x !== best[0] || g.s.y !== best[1]) continue;
+      const gold = g.s.gold;
+      await B.toPrompt();
+      if (!(await B.cmd(/^Get chest$/))) {
+        await B.closeMenus();
+        return;
+      }
+      // Who opens it: the Avatar (the first).
+      if (B.menu()) await B.pick(0);
+      await B.toPrompt();
+      B.log.chests = (B.log.chests ?? 0) + 1;
+      B.note('chest', { gold: g.s.gold - gold });
+    }
+  };
+  /** Hole up (on foot in Britannia) when the party is hurt and has not rested this hundred moves: healed. */
+  B.rest = async (below = 0.5) => {
+    const s = g.s;
+    const hurt = s.members.slice(0, s.size).some((m) => m.status !== 'D' && m.hp < m.maxHp * below);
+    if (!hurt || s.location !== 0 || Math.floor(s.moves / 100) === s.lastCamp) return false;
+    if (s.transport !== 0x1f && !B.onHorse()) return false;
+    // Off the horse to camp, and on it again after.
+    const horse = B.onHorse();
+    if (horse) await B.cmd(/^Dismount$/);
+    await B.toPrompt();
+    await B.cmd(/^Hole up$/);
+    await B.toPrompt();
+    if (horse) await B.mount(true);
+    B.note('rest', { hp: s.members.slice(0, s.size).map((m) => m.hp) });
+    return true;
+  };
+
+  // --- The world router (plan 12b): Britannia's land regions, the moongates by the moons, the horse, the ship.
+  let regions = null;
+  /** The land region of a square (Britannia's squares joined by what may be walked on, the castle's middle too), or -1. */
+  B.region = (x, y) => {
+    if (!regions) {
+      const W = g.data.world;
+      regions = new Int32Array(65536).fill(-1);
+      const ok = (t) => B.walkable(t) || t === CASTLE_MIDDLE;
+      let r = 0;
+      for (let i = 0; i < 65536; i++) {
+        if (regions[i] >= 0 || !ok(W[i])) continue;
+        const q = [i];
+        regions[i] = r;
+        for (let h = 0; h < q.length; h++) {
+          const [cx, cy] = [q[h] & 0xff, q[h] >> 8];
+          for (const [, dx, dy] of DIRS) {
+            const j = ((cy + dy) & 0xff) * 256 + ((cx + dx) & 0xff);
+            if (regions[j] < 0 && ok(W[j])) {
+              regions[j] = r;
+              q.push(j);
+            }
+          }
+        }
+        r++;
+      }
+    }
+    return regions[(y & 0xff) * 256 + (x & 0xff)];
+  };
+  /** The moongates (AVATAR.EXE's, by phase) with their regions. */
+  B.gates = () => g.data.exe.moongates.map(([x, y], i) => ({ i, x, y, region: B.region(x, y) }));
+  /**
+   * The moons stepped `n` turns ahead from the play screen's (moons.ts C_3A80, one step a turn above ground): each turn's
+   * Trammel and Felucca phases and the gate's tile.
+   */
+  B.moonsAhead = (n) => {
+    const m = U.play.moons;
+    let [q, t, f, gt] = [m.quarter, m.trammel, m.felucca, m.gateTile];
+    const out = [{ tp: t >> 5, fp: f >> 5, gt }];
+    for (let k = 1; k <= n; k++) {
+      q = (q + 0x40) & 0xff;
+      if (q === 0) {
+        t = (t + 2) & 0xff;
+        f = (f + 6) & 0xff;
+      }
+      if ((t & 0x1f) === 0) gt = (q >> 6) + 0x40;
+      else if ((t & 0x1f) === 0x1e) gt = ((q >> 6) ^ 3) + 0x40;
+      out.push({ tp: t >> 5, fp: f >> 5, gt });
+    }
+    return out;
+  };
+  const GATE_OPEN = 0x43;
+  /**
+   * Through a moongate to gate `to`: of the gates in the party's region, the one whose moons come first after the walk
+   * there (Trammel's phase its own, the gate open, Felucca's phase `to`), walked beside, waited at, and stepped into.
+   * Whether the party stands at gate `to` after.
+   */
+  B.gate = async (to) => {
+    await mods;
+    await B.toPrompt();
+    if (g.s.location !== 0) return false;
+    const gates = B.gates();
+    const here = B.region(g.s.x, g.s.y);
+    const ahead = B.moonsAhead(4096);
+    let best = null;
+    for (const gt of gates) {
+      if (gt.region !== here || gt.i === to) continue;
+      const way = B.path(gt.x, gt.y, { near: true });
+      if (!way) continue;
+      // Slow ground costs turns too: a margin of a half again.
+      const walk = Math.ceil(way.length * 1.5) + 2;
+      const t = ahead.findIndex((m, k) => k >= walk && m.tp === gt.i && m.gt === GATE_OPEN && m.fp === to);
+      if (t >= 0 && (!best || t < best.t)) best = { ...gt, t };
+    }
+    if (!best) return false;
+    B.note('gate', { from: best.i, to, wait: best.t });
+    for (let tries = 0; tries < 6 && alive(); tries++) {
+      if (!(await B.walk(best.x, best.y, { near: true }))) continue;
+      const m = U.play.moons;
+      await B.waitUntil(() => {
+        const near = Math.abs(g.s.x - best.x) + Math.abs(g.s.y - best.y) === 1;
+        return !near || (m.trammelPhase === best.i && m.gateTile === GATE_OPEN && m.feluccaPhase === to);
+      }, 4096);
+      if (Math.abs(g.s.x - best.x) + Math.abs(g.s.y - best.y) !== 1) continue;
+      const d = DIRS.find(([, dx, dy]) => g.s.x + dx === best.x && g.s.y + dy === best.y)[0];
+      B.key(d);
+      await sleep(80);
+      await B.toPrompt();
+      const [tx, ty] = g.data.exe.moongates[to];
+      if (g.s.x === tx && g.s.y === ty) {
+        B.note('gated', { to });
+        // Off the gate's square, that a waiting party is not carried on again.
+        const off = DIRS.find(([, dx, dy]) => B.walkable(B.worldTile(g.world, tx + dx, ty + dy)));
+        if (off) await B.step(off[0]);
+        return true;
+      }
+    }
+    return false;
+  };
+  /** Mounted on a horse underfoot (Mount horse), and its gallop set (Yell): whether on horseback. */
+  B.mount = async (gallop = true) => {
+    await B.toPrompt();
+    if (!B.onHorse()) await B.cmd(/^Mount horse$/);
+    await B.toPrompt();
+    if (B.onHorse() && g.gallop !== gallop) await B.cmd(gallop ? /^Yell: Giddyup$/ : /^Yell: Whoa$/);
+    await B.toPrompt();
+    return B.onHorse();
+  };
+  /** The ships in Britannia's table (things 0x10-0x13), nearest first: [x, y]. */
+  B.ships = () => {
+    const n = g.s.location === 0 ? g.monsters : g.outMonsters;
+    const out = [];
+    for (let i = 0; i < 32; i++) if (n.baseTile[i] >= 0x10 && n.baseTile[i] <= 0x13) out.push([n.x[i], n.y[i]]);
+    const far = ([x, y]) =>
+      Math.min(Math.abs(x - g.s.x), 256 - Math.abs(x - g.s.x)) + Math.min(Math.abs(y - g.s.y), 256 - Math.abs(y - g.s.y));
+    return out.sort((a, b) => far(a) - far(b));
+  };
+  /** Aboard the nearest ship: walked beside it, stepped onto it, Board. Whether aboard. */
+  B.toShip = async () => {
+    await B.toPrompt();
+    if (B.ship()) return true;
+    const sh = B.ships()[0];
+    if (!sh) return false;
+    if (g.s.x !== sh[0] || g.s.y !== sh[1]) {
+      if (!(await B.walk(sh[0], sh[1], { near: true }))) return false;
+      const d = DIRS.find(([, dx, dy]) => ((g.s.x + dx) & 0xff) === sh[0] && ((g.s.y + dy) & 0xff) === sh[1]);
+      if (!d) return false;
+      await B.step(d[0]);
+    }
+    if (g.s.x !== sh[0] || g.s.y !== sh[1]) return false;
+    await B.cmd(/^Board$/);
+    await B.toPrompt();
+    return B.ship();
+  };
+  /**
+   * Aboard, to the water beside the region of (x, y) that makes the voyage and the walk shortest, X-it there, and walk
+   * on. Whether the party got to (x, y).
+   */
+  B.landAt = async (x, y) => {
+    if (!B.ship() && !(await B.toShip())) return false;
+    const want = B.region(x, y);
+    const W = g.world;
+    // The sea's distances from the ship, by C_2A38's water.
+    const dist = new Int32Array(65536).fill(-1);
+    const start = g.s.y * 256 + g.s.x;
+    dist[start] = 0;
+    const q = [start];
+    let best = null;
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h];
+      const [cx, cy] = [c & 0xff, c >> 8];
+      for (const [, dx, dy] of DIRS) {
+        const [nx, ny] = [(cx + dx) & 0xff, (cy + dy) & 0xff];
+        const j = ny * 256 + nx;
+        if (B.region(nx, ny) === want) {
+          const walk = Math.abs(nx - x) + Math.abs(ny - y);
+          const total = dist[c] + walk * 2;
+          if (!best || total < best.total) best = { x: cx, y: cy, total };
+        }
+        if (dist[j] >= 0 || !sailable(W[j])) continue;
+        dist[j] = dist[c] + 1;
+        q.push(j);
+      }
+    }
+    if (!best) return false;
+    B.note('voyage', { to: [x, y], landing: [best.x, best.y] });
+    if (!(await B.walk(best.x, best.y, { budget: 4000 }))) return false;
+    await B.cmd(/^(X-it|Disembark)$/);
+    await B.toPrompt();
+    return B.walk(x, y);
+  };
+  /**
+   * The way to (x, y) in Britannia, from a place too (left first): on foot (or horseback) where the land joins; else
+   * through the moongates, from a gate of the party's region to one of the goal's; else by ship. Whether it got there.
+   */
+  B.travel = async (x, y) => {
+    await mods;
+    await B.toPrompt();
+    if (g.town) await B.leave();
+    if (g.s.location !== 0) return false;
+    const want = B.region(x, y);
+    for (let legs = 0; legs < 4 && alive(); legs++) {
+      if (g.s.x === x && g.s.y === y) return true;
+      if (B.ship()) return B.landAt(x, y);
+      const here = B.region(g.s.x, g.s.y);
+      if (here === want) return B.walk(x, y, { budget: 4000 });
+      const gates = B.gates();
+      const out = gates.filter((t) => t.region === want);
+      if (out.length && gates.some((t) => t.region === here)) {
+        // The goal's gate nearest it.
+        out.sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)));
+        if (!(await B.gate(out[0].i))) return false;
+        continue;
+      }
+      if (B.ships().length) return B.landAt(x, y);
+      return false;
+    }
+    return false;
+  };
+  /**
+   * A ship taken from the pirates: at a shore with the most water about (within `far` squares of the party), turns
+   * passed and what comes fought - a pirate's ship beside attacked - till a ship is left in Britannia's table; boarded.
+   * `max` turns at most. Whether aboard.
+   */
+  B.huntShip = async ({ max = 3000, far = 12 } = {}) => {
+    await B.toPrompt();
+    const W = g.world;
+    let best = null;
+    for (let dy = -far; dy <= far; dy++)
+      for (let dx = -far; dx <= far; dx++) {
+        const [x, y] = [(g.s.x + dx) & 0xff, (g.s.y + dy) & 0xff];
+        if (!B.walkable(W[y * 256 + x]) || B.region(x, y) !== B.region(g.s.x, g.s.y)) continue;
+        if (!DIRS.some(([, ex, ey]) => sailable(W[((y + ey) & 0xff) * 256 + ((x + ex) & 0xff)]))) continue;
+        let water = 0;
+        for (let wy = -8; wy <= 8; wy++)
+          for (let wx = -8; wx <= 8; wx++) if (W[((y + wy) & 0xff) * 256 + ((x + wx) & 0xff)] < 0x02) water++;
+        if (!best || water > best.water) best = { x, y, water };
+      }
+    if (!best) return false;
+    B.note('hunt', { at: [best.x, best.y] });
+    await B.walk(best.x, best.y);
+    for (let t = 0; t < max && alive(); t++) {
+      if (B.ships().length) return B.toShip();
+      await B.toPrompt();
+      await B.rest(0.4);
+      // A pirate beside: attacked (pirates are no innocents: a plain Attack).
+      const n = g.monsters;
+      const beside = DIRS.find(([, dx, dy]) => {
+        for (let i = 0; i < 32; i++)
+          if (
+            (n.baseTile[i] & 0xf0) === 0x80 &&
+            n.baseTile[i] < 0x8c &&
+            n.x[i] === ((g.s.x + dx) & 0xff) &&
+            n.y[i] === ((g.s.y + dy) & 0xff)
+          )
+            return true;
+        return false;
+      });
+      if (beside && (await B.cmd(new RegExp(`^Attack \\(${DIR_WORD[beside[0]]}\\)$`)))) {
+        await B.toPrompt(20000);
+        continue;
+      }
+      await B.closeMenus();
+      if (g.s.x !== best.x || g.s.y !== best.y) await B.walk(best.x, best.y, { budget: 40 });
+      else await B.pass(1);
+    }
+    return false;
+  };
+
+  // --- The places (plan 12b): everyone talked to, every word the menu offers, the shops by the dial.
+  /** The dial (menu.ts amount) turned to `n`: right and left by ten, up and down by one; then A. */
+  B.dial = async (n) => {
+    for (let k = 0; k < 200 && alive(); k++) {
+      await B.ready();
+      const m = B.menu();
+      if (!m) return false;
+      const v = Number(m.labels[0]);
+      if (!Number.isFinite(v) || v === n) break;
+      const d = n - v;
+      B.key(d >= 10 ? 'right' : d <= -10 ? 'left' : d > 0 ? 'up' : 'down');
+      await sleep(25);
+      // Against the dial's end: as near as it goes.
+      if (Number(B.menu()?.labels[0]) === v) break;
+    }
+    B.key('A');
+    await sleep(60);
+    await B.ready(3000);
+    return true;
+  };
+  /**
+   * A conversation or a shop driven to its end: each menu answered by `policy(menu, state)` - a line (label, regular
+   * expression or index), `{ dial: n }`, or null for B - and every page between turned with A. 'done' at the prompt
+   * again, 'fight' where it turned to one.
+   */
+  B.drive = async (policy, { max = 800 } = {}) => {
+    const st = {};
+    for (let k = 0; k < max && alive(); k++) {
+      if (g.battle) {
+        await B.fight();
+        return 'fight';
+      }
+      await B.ready(3000);
+      const m = B.menu();
+      if (!m) {
+        if (g.talkingTo < 0 && B.atPrompt()) return 'done';
+        if (B.waiting()) B.key('A');
+        await sleep(40);
+        continue;
+      }
+      const want = policy(m, st);
+      if (want && typeof want === 'object' && 'dial' in want) await B.dial(want.dial);
+      else if (want === null || want === undefined || !(await B.pick(want))) {
+        B.key('B');
+        await sleep(60);
+      }
+    }
+    return 'budget';
+  };
+
+  let wordsMod = null;
+  const wordsReady = import('/src/game/words.ts').then((m) => (wordsMod = m));
+  const flow = (t) => t.replace(/\s*\n\s*/g, ' ').trim();
+  /** The townsman's own words (talk.ts interest's `own`): what their record says. */
+  const ownWords = (r) =>
+    new Set(
+      flow([r.name, r.look, r.job, r.health, r.answer1, r.answer2, r.question, r.yes, r.no].join(' '))
+        .toLowerCase()
+        .split(/[^a-z']+/),
+    );
+  /** The keywords of record `r` the menu cannot offer yet (nothing heard fits them): their stubs. */
+  B.unoffered = (r) =>
+    [r.keyword1, r.keyword2]
+      .map((k) => k.replace(/ +$/, ''))
+      .filter((k) => wordsMod.key(k) && g.words.forStub(k, false, { own: ownWords(r) }) === null);
+
+  /** What the bot remembers of the townsfolk: each question's answers given, by place and record ('5.3'). */
+  B.log.asked ??= {};
+  /** The townsfolk to see again once a word that fits their keyword is heard: place -> records. */
+  B.log.revisit ??= {};
+  /** The places played, by name: { visits, talked, missed }. */
+  B.log.places ??= {};
+  /** Hawkwind's readings: [moves, virtue, karma, band]. */
+  B.log.seer ??= [];
+
+  /** The townsfolk with a conversation on this floor: [slot, x, y, record number]. */
+  B.people = () => {
+    const n = g.monsters;
+    const out = [];
+    if (!g.town) return out;
+    for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.talk[i] && g.town.talk[n.talk[i] - 1]) out.push([i, n.x[i], n.y[i], n.talk[i]]);
+    return out;
+  };
+  const beggar = (slot) => g.monsters.baseTile[slot] === 0x58;
+  const hurt = () => g.s.members.slice(0, g.s.size).some((m) => m.status !== 'G' || m.hp < m.maxHp);
+
+  /**
+   * The talk's answers: every line of Your Interest not dimmed but Join (Ruling 2); a question's Yes then, asked again,
+   * its No - but a humility question's No always (Ruling 3); a beggar given a gold piece once a visit where the party
+   * has two or more; Take leave. Lord British: every topic, Help, Health (No where hurt); Take leave.
+   */
+  const talkPolicy = (slot, record) => {
+    const r = g.town.talk[record - 1];
+    const who = `${g.s.location}.${record}`;
+    return (m, st) => {
+      const L = m.labels;
+      const open = (i) => !m.dim?.[i] && m.enabled?.[i] !== false;
+      if (m.title === 'Your Interest') {
+        st.labels = L;
+        if (st.again) {
+          const a = st.again;
+          st.again = null;
+          if (L.includes(a)) return (st.topic = a);
+        }
+        const i = L.findIndex((l, k) => open(k) && !['Join', 'Give', 'Take leave'].includes(l));
+        if (i >= 0) return (st.topic = L[i]);
+        if (beggar(slot) && !st.gave && g.s.gold >= 2) {
+          st.gave = true;
+          return 'Give';
+        }
+        st.done = true;
+        return 'Take leave';
+      }
+      if (m.title === 'You say' && g.monsters.baseTile[slot] === 0x5e) return hurt() && !st.healed ? ((st.healed = true), 'No') : 'Yes';
+      if (m.title === 'You say') {
+        const a = (B.log.asked[who] ??= {});
+        if (r.humility) return 'No';
+        if (!a.yes) {
+          a.yes = true;
+          st.again = st.topic;
+          return 'Yes';
+        }
+        a.no = true;
+        return 'No';
+      }
+      if (m.title === 'How much?') return { dial: 1 };
+      if (m.title === 'Thou asketh') {
+        st.labels = L;
+        const i = L.findIndex((l, k) => open(k) && !['Help', 'Health', 'Take leave'].includes(l));
+        if (i >= 0) return i;
+        if (!st.help) return ((st.help = true), 'Help');
+        if (!st.health) return ((st.health = true), 'Health');
+        st.done = true;
+        return 'Take leave';
+      }
+      return null;
+    };
+  };
+
+  /** Beside townsman `slot` (walked to, doors opened), Talk, and the talk driven. What came of it. */
+  B.talkTo = async (slot) => {
+    const n = g.monsters;
+    const record = n.talk[slot];
+    for (let k = 0; k < 120 && alive(); k++) {
+      await B.toPrompt();
+      if (!n.baseTile[slot] || n.talk[slot] !== record) return 'gone';
+      const d = DIRS.find(([, dx, dy]) => g.s.x + dx === n.x[slot] && g.s.y + dy === n.y[slot]);
+      if (d) {
+        if (!(await B.cmd(`Talk (${DIR_WORD[d[0]]})`))) {
+          await B.closeMenus();
+          continue;
+        }
+        const st = {};
+        const policy = talkPolicy(slot, record);
+        const end = await B.drive((m) => policy(m, st));
+        const r = g.town?.talk[record - 1];
+        if (r && g.monsters.baseTile[slot] !== 0x5e) {
+          const missing = B.unoffered(r);
+          const at = String(g.s.location);
+          const list = (B.log.revisit[at] ??= []);
+          if (missing.length && !list.includes(record)) list.push(record);
+          if (!missing.length && list.includes(record)) list.splice(list.indexOf(record), 1);
+        }
+        keepLog();
+        return end === 'fight' ? 'fight' : st.done ? 'talked' : 'turned away';
+      }
+      const way = B.path(n.x[slot], n.y[slot], { near: true });
+      if (!way?.length) {
+        if (k > 30) return 'unreached';
+        await B.pass(1);
+        continue;
+      }
+      await B.step(way[0]);
+    }
+    return 'unreached';
+  };
+
+  /** The ladders of Lord British's castle on this floor: up (0x1B), and down (0x1C) but Hythloth's on its second row. */
+  const ladders = (up) => {
+    const out = [];
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 32; x++) if (g.town.map[y * 32 + x] === (up ? 0x1b : 0x1c) && (up || y !== 2)) out.push([x, y]);
+    return out;
+  };
+  /** To floor `f` of Lord British's castle by its ladders (Klimb, Descend). */
+  B.toFloor = async (f) => {
+    for (let tries = 0; tries < 3 && g.town && g.town.floor !== f && alive(); tries++) {
+      const up = f > g.town.floor;
+      const ls = ladders(up);
+      for (const [x, y] of ls) if (await B.walk(x, y, { budget: 300 })) break;
+      await B.cmd(up ? /^(Klimb|Climb)$/ : /^Descend$/);
+      await B.toPrompt();
+    }
+    return g.town?.floor === f;
+  };
+
+  /**
+   * Everyone on this floor talked to - the nearest first, a record once a visit (guards share one), one who turned
+   * away tried again once - the given `records` alone if any. { talked, missed }.
+   */
+  B.talkFloor = async (records = null) => {
+    const done = new Set();
+    const tries = {};
+    const talked = [];
+    const missed = [];
+    for (let k = 0; k < 80 && alive(); k++) {
+      await B.toPrompt();
+      if (!g.town) break;
+      const left = B.people().filter(([, , , rec]) => !done.has(rec) && (!records || records.includes(rec)));
+      if (!left.length) break;
+      left.sort((a, b) => Math.abs(a[1] - g.s.x) + Math.abs(a[2] - g.s.y) - (Math.abs(b[1] - g.s.x) + Math.abs(b[2] - g.s.y)));
+      const [slot, , , rec] = left[0];
+      const what = await B.talkTo(slot);
+      tries[rec] = (tries[rec] ?? 0) + 1;
+      if (what === 'talked' || tries[rec] >= 2 || what === 'fight') {
+        done.add(rec);
+        (what === 'talked' ? talked : missed).push(`${rec}:${what}`);
+      }
+      if (!g.town) break;
+    }
+    return { talked, missed };
+  };
+
+  /**
+   * A place played through: entered from its square, every floor (Lord British's two by their ladders), everyone talked
+   * to (or the `records` given alone), the shops of `shops` done (bot.shop), then out by the nearest edge.
+   */
+  B.doPlace = async ({ shops = [], records = null, stay = false } = {}) => {
+    await mods;
+    await wordsReady;
+    await B.toPrompt();
+    if (!g.town) {
+      if (!(await B.cmd(/^Enter$/))) return { place: 'none' };
+      await B.toPrompt();
+    }
+    if (!g.town) return { place: 'not entered' };
+    const loc = g.s.location;
+    // Lord British's castle by his name (its own in the files is Britannia's).
+    const name = loc === 1 ? `${g.data.exe.names[92]}'s castle` : g.placeName();
+    const t0 = performance.now();
+    const before = g.words.all().length;
+    const out = { place: name, talked: [], missed: [] };
+    B.note('place played', { name });
+    const floors = loc === 1 ? [1, 2] : [1];
+    for (const f of floors) {
+      if (!(await B.toFloor(f))) continue;
+      const got = await B.talkFloor(records?.[f] ?? records);
+      out.talked.push(...got.talked);
+      out.missed.push(...got.missed);
+    }
+    for (const [kind, want] of shops) out[kind] = await B.shop(kind, want);
+    if (loc === 1 && g.town?.floor !== 1) await B.toFloor(1);
+    if (!stay) await B.leave();
+    out.words = g.words.all().length - before;
+    out.seconds = Math.round((performance.now() - t0) / 1000);
+    const p = (B.log.places[name] ??= { visits: 0, talked: 0, missed: [] });
+    p.visits++;
+    p.talked += out.talked.length;
+    p.missed = out.missed;
+    p.seconds = (p.seconds ?? 0) + out.seconds;
+    B.note('place done', { name, words: out.words, seconds: out.seconds });
+    return out;
+  };
+
+  // --- Shops, across their counters.
+  let shopsMod = null;
+  const shopsReady = import('/src/u4/game/shops.ts').then((m) => (shopsMod = m));
+  const KINDS = ['weapons', 'armour', 'food', 'pub', 'reagents', 'healer', 'inn', 'guild', 'horses', 'hawkwind'];
+  /**
+   * Where the merchant of `kind` is talked to on this floor: the squares before its counter (the rows AVATAR.EXE names
+   * for the shop, shops.ts shopAt) the party can walk to, the nearest first - [party x, party y, direction, counter x,
+   * counter y]. The merchant walks about behind it; the party waits for them across it (bot.shop).
+   */
+  B.counters = (kind) => {
+    const k = KINDS.indexOf(kind);
+    const out = [];
+    for (let cy = 0; cy < 32; cy++) {
+      if (shopsMod.shopAt(g, cy) !== k) continue;
+      for (let cx = 0; cx < 32; cx++) {
+        const c = g.town.map[cy * 32 + cx];
+        if (c < 0x60 || c > 0x7e) continue;
+        for (const [d, dx, dy] of DIRS) {
+          const [px, py] = [cx - dx, cy - dy];
+          const [mx, my] = [cx + dx, cy + dy];
+          if (beyond(px, py) || beyond(mx, my) || !B.walkable(g.town.map[py * 32 + px]) || !B.walkable(g.town.map[my * 32 + mx])) continue;
+          // The booth's side has no way to the party (its own room behind the counter).
+          const way = B.path(px, py);
+          if (!way && (g.s.x !== px || g.s.y !== py)) continue;
+          if (B.path(mx, my)) continue;
+          out.push([px, py, d, cx, cy, way?.length ?? 0]);
+        }
+      }
+    }
+    return out.sort((a, b) => a[5] - b[5]);
+  };
+  /**
+   * Each shop's answers: `want` says what to buy. food { packs }; reagents { each: [[index, n], ...] } paid the price
+   * asked; weapons and armour { buy: label pattern, n, ready: member index or -1 }; horses {}; healer { cure, heal,
+   * blood }; inn {}; guild { goods: [pattern...] }; hawkwind {} (every virtue asked, the bands logged).
+   */
+  const shopPolicy = (kind, want) => (m, st) => {
+    const L = m.labels;
+    const t = m.title;
+    if (kind === 'food') {
+      if (t === 'You say') return st.bought ? 'No' : 'Yes';
+      if (t === 'Packs') return ((st.bought = true), { dial: want.packs ?? 1 });
+    }
+    if (kind === 'reagents') {
+      st.queue ??= [...(want.each ?? [])];
+      if (t === 'You say') return st.queue.length ? 'Yes' : 'No';
+      if (t === 'Your Interest') {
+        const next = st.queue[0];
+        return next ? next[0] : null;
+      }
+      if (t === 'How many?') return { dial: st.queue.shift()?.[1] ?? 0 };
+      // The price offered first: paid in full.
+      if (t === 'You pay') return { dial: Number(L[0]) };
+    }
+    if (kind === 'weapons' || kind === 'armour') {
+      if (t === 'Buy or Sell') return want.buy && !st.bought ? 'Buy' : null;
+      if (t === 'Wares') {
+        if (st.bought) return null;
+        const i = L.findIndex((l) => want.buy.test(l));
+        return i >= 0 ? i : null;
+      }
+      if (t === 'How many?') return ((st.bought = true), { dial: want.n ?? 1 });
+      if (t === 'Ready it?') return (want.ready ?? 0) + 1;
+      if (t === 'You say') return 'No';
+    }
+    if (kind === 'horses' && t === 'You say') return 'Yes';
+    if (kind === 'hawkwind' && t === 'Seek enlightenment') {
+      st.v = (st.v ?? -1) + 1;
+      if (st.v >= 8) return 'Take leave';
+      const k = g.s.karma[st.v];
+      B.log.seer.push([g.s.moves, L[st.v], k, k === 0 ? 'elevated' : k < 20 ? 0 : k < 40 ? 1 : k < 60 ? 2 : k < 99 ? 3 : 4]);
+      return st.v;
+    }
+    if (kind === 'guild') {
+      st.goods ??= [...(want.goods ?? [])];
+      if (t === 'You say') return st.pending ? ((st.pending = false), 'Yes') : st.goods.length ? 'Yes' : 'No';
+      if (t === "Wat'l it be") {
+        const p = st.goods.shift();
+        const i = p ? L.findIndex((l) => p.test(l)) : -1;
+        if (i >= 0) st.pending = true;
+        return i >= 0 ? i : null;
+      }
+    }
+    if (kind === 'healer') {
+      // care.ts healer: the need asked (Yes where one is poisoned, hurt or dead and the purse can pay), the service and
+      // who, the price paid, no more; then the blood asked of an Avatar of 400 or more: given (sacrifice).
+      const s = g.s;
+      const need = () => {
+        for (let i = 0; i < s.size; i++) {
+          const m = s.members[i];
+          if (m.status === 'D' && s.gold >= 300) return [2, i];
+          if (m.status === 'P') return [0, i];
+          if (m.status !== 'D' && m.hp < m.maxHp && s.gold >= 200 && want.heal !== false) return [1, i];
+        }
+        return null;
+      };
+      st.stage ??= 'start';
+      if (t === 'Your need') {
+        st.job = need();
+        return st.job ? st.job[0] : null;
+      }
+      if (t === 'Who is in need?') return ((st.stage = 'pay'), st.job?.[1] ?? 0);
+      if (t === 'You say') {
+        if (st.stage === 'start') return ((st.stage = need() ? 'service' : 'blood'), need() ? 'Yes' : 'No');
+        if (st.stage === 'pay') return ((st.stage = 'more'), 'Yes');
+        if (st.stage === 'more') return ((st.stage = 'blood'), 'No');
+        return want.blood === false ? L[1] : 'Yes';
+      }
+    }
+    if (kind === 'inn') {
+      if (t === 'You say') return want.stay ? 'Yes' : 'No';
+      if (t === 'Beds') return 0;
+    }
+    if (t === 'You say') return 'No';
+    return null;
+  };
+  /** The shop of `kind` on this floor visited across its counter, `want` bought. What came of it. */
+  B.shop = async (kind, want = {}) => {
+    await shopsReady;
+    await B.toPrompt();
+    const spots = B.counters(kind);
+    if (!spots.length) return 'no such shop here';
+    const gold = g.s.gold;
+    const n = g.monsters;
+    // Across the counter from the merchant (0x52) - waited for a while at each square before it.
+    for (const [px, py, d, cx, cy] of spots) {
+      if (!(await B.walk(px, py, { budget: 300 }))) continue;
+      const [, dx, dy] = DIRS.find((e) => e[0] === d);
+      const there = () => {
+        for (let i = 0; i < 32; i++) if (n.baseTile[i] === 0x52 && n.x[i] === cx + dx && n.y[i] === cy + dy) return true;
+        return false;
+      };
+      if (!(await B.waitUntil(() => there() || g.s.x !== px || g.s.y !== py, 24)) || !there()) continue;
+      if (!(await B.cmd(`Talk (${DIR_WORD[d]})`))) {
+        await B.closeMenus();
+        continue;
+      }
+      const st = {};
+      const policy = shopPolicy(kind, want);
+      await B.drive((m) => policy(m, st));
+      B.note('shop', { kind, spent: gold - g.s.gold });
+      return { spent: gold - g.s.gold };
+    }
+    return 'no merchant met';
+  };
+
+  /** The words the end needs, from the game's own lists: the eight mantras heard (Humility's turned too) and the Word's syllables. */
+  B.wordsNeeded = () => {
+    const mantras = g.data.exe.shrine.mantras;
+    const turned = [...mantras[7]].reverse().join('');
+    const virtues = virtueNames();
+    const have = mantras.map((m, v) => g.words.forStub(m, true) !== null || (v === 7 && g.words.forStub(turned, true) !== null));
+    const principles = g.data.exe.codex.principles;
+    const syl = principles.map((_, i) => g.journal.syllables.includes(i));
+    return {
+      mantras: have.filter(Boolean).length,
+      syllables: syl.filter(Boolean).length,
+      missing: [
+        ...virtues.filter((_, v) => !have[v]).map((v) => `mantra of ${v}`),
+        ...principles.filter((_, i) => !syl[i]).map((p) => `syllable of ${p}`),
+      ],
+    };
+  };
+
+  /** The run's log and a saved game posted to serve.mjs (screenshots/u4-pilot/<name>.json), beside the page's storage. */
+  B.post = async (name, text) => {
+    try {
+      await fetch(`http://localhost:5199/keep?name=${encodeURIComponent(name)}`, { method: 'POST', body: text });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  B.keepLog = (name = 'log') => B.post(name, JSON.stringify(B.log, null, 1));
+  /** A saved game kept by serve.mjs read back, to be put back by the title's Manage Saves (its text). */
+  B.fetchKept = async (name) => (await fetch(`http://localhost:5199/keep?name=${encodeURIComponent(name)}`)).text();
 
   // --- Pictures and the report.
   /** A PNG of the canvas, posted to web/tools/pilot/shots.mjs: screenshots/<name>.png at the repository's root. */
