@@ -15,11 +15,13 @@ import type { GameFiles } from '../../data/files.ts';
 import type { Tiles } from '../../game/settings.ts';
 import type { TileEffects } from '../../ui/animate.ts';
 import { egaTileArt } from '../../ui/egaTiles.ts';
-import { SKIN_SPECS, type Skin } from '../../ui/skins.ts';
+import { APPLE_GREEN, APPLE_WHITE, SKIN_SPECS, type Skin } from '../../ui/skins.ts';
 import type { StandardArt } from '../../ui/standardArt.ts';
 import { vgaPalette } from '../data/shapes.ts';
 import { PC_CGA, PC_EGA, PC_VGA, type LineLook } from '../game/lineLooks.ts';
 import { cgaMade, hasUpgrade, vgaMade } from './pcLooks.ts';
+import { APPLE_COLOUR, APPLE_MONO } from '../game/apple2Lines.ts';
+import { appleMade } from './apple2Look.ts';
 import type { Lettering } from './remastered.ts';
 
 /** What a look's maker is handed. */
@@ -105,6 +107,26 @@ export const PERIOD_LOOKS: Partial<Record<Tiles, PeriodLook>> = {
     make: vgaMade,
     skin: vgaSkin,
     line: PC_VGA,
+  },
+  // Plan 10b: the Apple II's own tiles, shipped as sheets (tools/art/u4apple2.ts) - every copy has them - in colour and
+  // on the //e's and //c's monitors (Ultima V's colours, skins.ts), its own line dungeon (apple2Lines.ts).
+  apple2: {
+    note: "Apple Color: the 1985 Apple II game's own tiles, in colour.",
+    make: appleMade(null),
+    skin: () => colourSkin('apple2', SKIN_SPECS.apple2!.colours),
+    line: APPLE_COLOUR,
+  },
+  apple2e: {
+    note: "Apple //e: the Apple II's tiles on the //e's green monitor.",
+    make: appleMade(APPLE_GREEN),
+    skin: () => colourSkin('apple2e', SKIN_SPECS.apple2e!.colours),
+    line: APPLE_MONO,
+  },
+  apple2c: {
+    note: "Apple //c: the Apple II's tiles on the //c's white monitor.",
+    make: appleMade(APPLE_WHITE),
+    skin: () => colourSkin('apple2c', SKIN_SPECS.apple2c!.colours),
+    line: APPLE_MONO,
   },
 };
 

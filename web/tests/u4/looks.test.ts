@@ -59,7 +59,7 @@ describe("Ultima IV's looks for the screen", () => {
     expect(told).toBe(0);
     expect(await looks.make('modern-pc')).toBe(r.art);
     expect(told).toBe(1);
-    expect(await looks.make('apple2')).toBeNull();
+    expect(await looks.make('x68k')).toBeNull();
   });
 
   it('makes Remastered: the art told of once, its own cells in the screen’s tiles, its tiles moving with Ultima IV’s', async () => {
@@ -120,17 +120,19 @@ const rgb = (v: number): number => ((v & 0xff) << 16) | (v & 0xff00) | ((v >> 16
 
 describe('the period looks, one row each (periodLooks.ts)', () => {
   it('offers Remastered, PC EGA and PC CGA from any copy, Upgrade VGA only where the Upgrade is installed', () => {
-    expect(u4LooksOffered(u4Files())).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
-    expect(u4LooksOffered(steamFiles())).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
-    expect(u4LooksOffered(withUpgrade())).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
-    expect(U4_LOOKS).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
+    // The PC's (10b's and 10c's rows tested in their own files).
+    const pc = (t) => t === 'modern-pc' || t.startsWith('pc-');
+    expect(u4LooksOffered(u4Files()).filter(pc)).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
+    expect(u4LooksOffered(steamFiles()).filter(pc)).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
+    expect(u4LooksOffered(withUpgrade()).filter(pc)).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
+    expect(U4_LOOKS.filter(pc)).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
     // In the one order every look is offered in, 10b's and 10c's rows among them.
     expect(LOOK_ORDER).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga', 'apple2', 'apple2e', 'apple2c', 'c64']);
   });
 
   it('says what each look is in Ultima IV’s own words: 1985’s', () => {
     const notes = u4LookNotes();
-    expect(Object.keys(notes)).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
+    expect(Object.keys(notes).filter((t) => t === 'modern-pc' || t.startsWith('pc-'))).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
     expect(notes['pc-ega']).toBe("PC EGA: the 1985 PC game's own tiles.");
     expect(notes['pc-cga']).toBe("PC CGA: the 1985 PC game's four-colour tiles.");
     expect(notes['pc-vga']).toBe("Upgrade VGA: the fan-made VGA upgrade's 256-colour tiles.");

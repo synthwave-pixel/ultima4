@@ -234,7 +234,7 @@ describe('an interface or look changed in play: the screen laid out again', () =
   });
 
   it('a look changed: the view drawn in PC EGA’s own tiles, and Remastered’s again', async () => {
-    useLooks(U4_LOOKS);
+    useLooks(U4_LOOKS.filter((t) => t === 'modern-pc' || t.startsWith('pc-'))); // the PC's (10b's Apples: apple2Rows.test.ts)
     try {
       const s = seen();
       Object.assign(s.g.s, { location: 0, transport: 0x1f });
