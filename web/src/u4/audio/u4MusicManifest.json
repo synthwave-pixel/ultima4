@@ -1,1 +1,320 @@
-{}
+{
+  "TOWNS": {
+    "original": {
+      "file": "original/TOWNS.3ebdf2a0.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "orchestra": {
+      "file": "orchestra/TOWNS.3a557913.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "celtic": {
+      "file": "celtic/TOWNS.f0ff5da4.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "piano": {
+      "file": "piano/TOWNS.08eac616.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "consort": {
+      "file": "consort/TOWNS.8c4ca451.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "strings": {
+      "file": "strings/TOWNS.83cc40e4.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "remastered": {
+      "file": "remastered/TOWNS.d15fd43f.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "grid": {
+      "file": "grid/TOWNS.49e8ef8b.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "newwave": {
+      "file": "newwave/TOWNS.9ce7047b.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    },
+    "upsidedown": {
+      "file": "upsidedown/TOWNS.a665e274.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 120.57501133786847
+    }
+  },
+  "BRITANNIA": {
+    "celtic": {
+      "file": "celtic/BRITANNIA.0597df35.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 92.82501133786847
+    },
+    "consort": {
+      "file": "consort/BRITANNIA.498eb06a.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 92.82501133786847
+    },
+    "original": {
+      "file": "original/BRITANNIA.a77c0998.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 92.82501133786847
+    },
+    "remastered": {
+      "file": "remastered/BRITANNIA.be564b4a.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 92.82501133786847
+    },
+    "newwave": {
+      "file": "newwave/BRITANNIA.29f90add.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 92.82501133786847
+    }
+  },
+  "DUNGEONS": {
+    "orchestra": {
+      "file": "orchestra/DUNGEONS.361ee383.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    },
+    "celtic": {
+      "file": "celtic/DUNGEONS.25ae24cb.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    },
+    "consort": {
+      "file": "consort/DUNGEONS.d6d8db30.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    },
+    "strings": {
+      "file": "strings/DUNGEONS.afacb36e.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    },
+    "original": {
+      "file": "original/DUNGEONS.a58c0a89.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    },
+    "remastered": {
+      "file": "remastered/DUNGEONS.265c26b9.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    },
+    "grid": {
+      "file": "grid/DUNGEONS.2bca2b4c.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    },
+    "newwave": {
+      "file": "newwave/DUNGEONS.3361405a.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    },
+    "upsidedown": {
+      "file": "upsidedown/DUNGEONS.99ef9f0c.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 68.54167800453514
+    }
+  },
+  "CASTLES": {
+    "orchestra": {
+      "file": "orchestra/CASTLES.cd6349d1.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 49.71666666666667
+    },
+    "piano": {
+      "file": "piano/CASTLES.467be097.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 49.71666666666667
+    },
+    "strings": {
+      "file": "strings/CASTLES.d9571342.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 49.71666666666667
+    },
+    "original": {
+      "file": "original/CASTLES.1f7cccbc.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 49.71666666666667
+    },
+    "remastered": {
+      "file": "remastered/CASTLES.953935cd.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 49.71666666666667
+    },
+    "newwave": {
+      "file": "newwave/CASTLES.2f2d7acd.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 49.71666666666667
+    },
+    "upsidedown": {
+      "file": "upsidedown/CASTLES.495aeb6c.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 49.71666666666667
+    }
+  },
+  "SHOPS": {
+    "celtic": {
+      "file": "celtic/SHOPS.6a450b01.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 72.06666666666666
+    },
+    "consort": {
+      "file": "consort/SHOPS.13eb96f0.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 72.06666666666666
+    },
+    "original": {
+      "file": "original/SHOPS.db9a42fa.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 72.06666666666666
+    },
+    "remastered": {
+      "file": "remastered/SHOPS.b72fbe8f.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 72.06666666666666
+    },
+    "newwave": {
+      "file": "newwave/SHOPS.ab140786.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 72.06666666666666
+    }
+  },
+  "RULEBRITANNIA": {
+    "piano": {
+      "file": "piano/RULEBRITANNIA.b1784f1b.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 46.30832199546485
+    },
+    "original": {
+      "file": "original/RULEBRITANNIA.a4b8f4b9.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 46.30832199546485
+    },
+    "remastered": {
+      "file": "remastered/RULEBRITANNIA.462237d4.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 46.30832199546485
+    },
+    "upsidedown": {
+      "file": "upsidedown/RULEBRITANNIA.46ce2691.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 46.30832199546485
+    }
+  },
+  "SHRINES": {
+    "celtic": {
+      "file": "celtic/SHRINES.6b20497c.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 76.05834467120181
+    },
+    "orchestra": {
+      "file": "orchestra/SHRINES.ef0f6e6b.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 76.05834467120181
+    },
+    "piano": {
+      "file": "piano/SHRINES.5913dbcf.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 76.05834467120181
+    },
+    "strings": {
+      "file": "strings/SHRINES.55ff10da.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 76.05834467120181
+    },
+    "original": {
+      "file": "original/SHRINES.f6aa492f.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 76.05834467120181
+    },
+    "remastered": {
+      "file": "remastered/SHRINES.631f2237.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 76.05834467120181
+    },
+    "newwave": {
+      "file": "newwave/SHRINES.05fcbeee.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 76.05834467120181
+    },
+    "upsidedown": {
+      "file": "upsidedown/SHRINES.0a51c433.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 76.05834467120181
+    }
+  },
+  "COMBAT": {
+    "celtic": {
+      "file": "celtic/COMBAT.32694800.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    },
+    "consort": {
+      "file": "consort/COMBAT.ee553b9c.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    },
+    "orchestra": {
+      "file": "orchestra/COMBAT.2a3337a2.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    },
+    "strings": {
+      "file": "strings/COMBAT.628586d9.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    },
+    "original": {
+      "file": "original/COMBAT.ca7fa197.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    },
+    "remastered": {
+      "file": "remastered/COMBAT.c51432b0.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    },
+    "grid": {
+      "file": "grid/COMBAT.4b63374d.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    },
+    "newwave": {
+      "file": "newwave/COMBAT.b07459b5.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    },
+    "upsidedown": {
+      "file": "upsidedown/COMBAT.241e4589.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 45
+    }
+  },
+  "FANFARE": {
+    "orchestra": {
+      "file": "orchestra/FANFARE.8ebf57c6.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 52.69167800453515
+    },
+    "original": {
+      "file": "original/FANFARE.1084bc55.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 52.69167800453515
+    },
+    "remastered": {
+      "file": "remastered/FANFARE.85094d86.ogg",
+      "loopStart": 4.5,
+      "loopEnd": 52.69167800453515
+    }
+  }
+}

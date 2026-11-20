@@ -19,6 +19,7 @@ import type { ArmsShop, ShopKind } from '../data/shopText.ts';
 import { SHOP_KINDS } from '../data/shopText.ts';
 import type { CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
+import { playSetPiece } from './music.ts';
 import { healer, inn } from './care.ts';
 import { hawkwind } from './hawkwind.ts';
 import { food, guild, pub, reagents } from './provisions.ts';
@@ -364,6 +365,7 @@ export const armour: Shop = (g, view) => armsShop(g, view, armourArms(g));
 export async function openShop(g: U4Game, kind: number, view: ShopView | null): Promise<void> {
   // (Looked up here, not at load: provisions.ts, care.ts and hawkwind.ts import this module.)
   const shops: Record<ShopKind, Shop> = { weapons, armour, food, pub, reagents, healer, inn, guild, horses, hawkwind };
+  playSetPiece(g, 'shop'); // the shops' tune, Hawkwind's too (music.ts)
   speech.begin(g);
   await shops[SHOP_KINDS[kind]](g, view);
 }

@@ -197,6 +197,16 @@ export default defineConfig(({ mode }) => ({
               rangeRequests: true,
             },
           },
+          {
+            // Ultima IV's (tools/music/u4render.ts), named the same way.
+            urlPattern: /\/u4music\/[a-z]+\/[A-Z0-9]+\.[0-9a-f]{8}\.ogg$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'u4music',
+              expiration: { maxEntries: 80, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              rangeRequests: true,
+            },
+          },
         ],
         navigateFallbackDenylist: [
           /\/flatpak\//,

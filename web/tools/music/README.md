@@ -17,6 +17,10 @@ the ones heard once, its picks, its folder under `web/public/` and its manifest'
 Ultima V's (`game/music.ts` `ULTIMA5_TUNES`); another game's render is a script of a few lines passing its own set to
 `renderTunes` (`render.ts`), with the same arguments.
 
+`npm run u4music` is Ultima IV's (`u4render.ts`): the Upgrade's nine, each a sequence of `web/public/u4music/LARGE.XMI`
+(`src/u4/audio/tunes.ts` `U4_TUNES`, its picks `U4_PICKS`), to `web/public/u4music/<arrangement>/` and
+`web/src/u4/audio/u4MusicManifest.json`, with the same arguments (`npm run u4music -- piano TOWNS`).
+
 The styles (`styles/`: `orchestrate.ts` for the sampled ones, `engine.ts` for the synthesized, `arrange.ts` for how
 each tune is treated) are Electronic's and Classical's; `node --import ./tools/node-ts.mjs tools/music/styles/render.ts` renders any of
 them to `screenshots/styles-v2/` to listen to, and `fatigue.ts` measures every render for what tires the ear.

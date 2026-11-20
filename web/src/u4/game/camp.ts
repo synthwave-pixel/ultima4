@@ -19,6 +19,7 @@ import { underParty } from './battle.ts';
 import { startFight, type CombatView } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
+import { playSetPiece } from './music.ts';
 import { manaCap, ON_FOOT } from './move.ts';
 
 /** What the camp needs of the play screen: the log, the panel, a still view in place of the map, a fight's screen. */
@@ -59,6 +60,7 @@ export async function holeUp(g: U4Game, view: CampView): Promise<void> {
   const tiles = con.map.slice();
   for (let i = 0; i < s.size; i++) if (alive(s.members[i].status)) tiles[con.partyY[i] * 11 + con.partyX[i]] = SLEEPER;
   view.show(tiles);
+  playSetPiece(g, 'camp'); // silent while camped (music.ts)
   view.panel();
   say(l.resting);
   await g.p.sleep(REST_MS);

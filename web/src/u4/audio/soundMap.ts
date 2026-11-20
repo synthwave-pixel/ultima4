@@ -20,6 +20,7 @@
 
 import type { Occasion } from '../../audio/soundtracks.ts';
 import type { SpeakerSound } from './speaker.ts';
+import { U4Tune } from './tunes.ts';
 
 /** What the suites play for an effect: a suite sound's key, null for the speaker's softened, or 'silent'. */
 export type SuiteSound = string | null;
@@ -60,6 +61,54 @@ export type EffectName = keyof typeof EFFECT_MAP;
 
 // --- Music (plan 11c) ---------------------------------------------------------------------------------------------
 
-/** Every place and set piece with music, by name (§2.3-2.4, the owner's answer 2(b)): plan 11c's. */
-export const MUSIC_MAP = {} as const satisfies Record<string, MusicEntry>;
+/**
+ * Every place and set piece with music, by name (§2.3-2.4, §6; the owner's answers 1(a) and 2(b), "My calls"): the
+ * Apple II's placement where it had music, the Upgrade's where it had none, chosen by where the party is (never by
+ * the text on the screen, as the Upgrade's driver did). What sounds is a fight's tune while one lasts, else the set
+ * piece's, else the place's (u4/game/music.ts). A 'prompt' set piece holds the music until the next command prompt -
+ * in Britannia, a place or a dungeon - and a fight's end gives it back; an 'end' one until it has played through,
+ * or for good.
+ */
+export const MUSIC_MAP = {
+  // The places.
+  britannia: { what: 'Britannia: afoot, ahorse, aboard ship, aloft, at a moongate', tune: U4Tune.Britannia, holds: 'place' },
+  towns: { what: 'The eight towns and the four villages, Magincia too', tune: U4Tune.Towns, holds: 'place' },
+  castles: {
+    what: "The castles: Lord British's, the Lycaeum, Empath Abbey, Serpent's Hold (raised there after death too)",
+    tune: U4Tune.Castles,
+    holds: 'place',
+  },
+  dungeons: { what: 'The eight dungeons, the Abyss among them', tune: U4Tune.Dungeons, holds: 'place' },
+  combat: { what: "A fight, a dungeon's room (over any set piece, and back to it after)", tune: U4Tune.Combat, holds: 'place' },
+  // The title and the story (the Apple II's: the towne tune from the fair's page, STR(0x2B)).
+  title: {
+    what: "The title, from the opening, and the new Avatar's name: until the game's first prompt",
+    tune: U4Tune.Towns,
+    occasion: 'title',
+    holds: 'prompt',
+  },
+  story: { what: "The story's pages before the fair: silent (the Apple II's)", tune: U4Tune.None, holds: 'prompt' },
+  fair: {
+    what: "The story from the fair's page on, the gypsy's reading and her farewell",
+    tune: U4Tune.Towns,
+    occasion: 'introduction',
+    holds: 'prompt',
+  },
+  // Set pieces in play.
+  lordBritish: { what: "Lord British's audience", tune: U4Tune.RuleBritannia, holds: 'prompt' },
+  shop: { what: 'A shop, the inn, the healer, the pub, the guild, the stables, Hawkwind', tune: U4Tune.Shops, holds: 'prompt' },
+  shrine: { what: 'A shrine, once its rune seats the party', tune: U4Tune.Shrines, occasion: 'shrine', holds: 'prompt' },
+  peer: { what: "A gem's map, by Peer or the View spell (the Apple II's do_view: the shrine tune)", tune: U4Tune.Shrines, holds: 'prompt' },
+  camp: { what: 'Hole up and camp: silent (an ambush has the fight’s tune, then silence again)', tune: U4Tune.None, holds: 'prompt' },
+  death: { what: 'The party dead: silent, till raised in Lord British’s castle', tune: U4Tune.None, holds: 'prompt' },
+  chamber: { what: "The Codex's chamber, from its sudden darkness: silent (the Upgrade's)", tune: U4Tune.None, holds: 'prompt' },
+  // The end.
+  infinity: { what: 'The end: the Fanfare, played through once as the infinity is shown', tune: U4Tune.Fanfare, holds: 'end' },
+  voice: {
+    what: "The end: Rule Britannia after the Fanfare, over the voice's pages, the stones and the congratulations",
+    tune: U4Tune.RuleBritannia,
+    occasion: 'closing',
+    holds: 'end',
+  },
+} as const satisfies Record<string, MusicEntry>;
 export type MusicName = keyof typeof MUSIC_MAP;
