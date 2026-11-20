@@ -125,6 +125,11 @@ export interface LineLook {
    * (x & 1) === (kind & 1) - the Apple's masks 0x55 and 0xAA by kind, in the port's columns.
    */
   dotLit?: (x: number, kind: number) => boolean;
+  /**
+   * How a face's top and bottom edges step from column to column: 'together' on the bottom's error, the PC's Gra_18
+   * (none: this); 'apart' each on its own, reaching its own end (the Apple's draw_wall, 10b).
+   */
+  edges?: 'together' | 'apart';
 }
 
 /** PC EGA: EGA.DRV's inks at 0x1F3 (green, blue, light grey), as Peer's dots (peer.ts VISION_COLOURS). */

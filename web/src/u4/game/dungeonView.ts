@@ -90,7 +90,13 @@ class Painter {
     if (!clear && col === 0) return; // OR'd with black: nothing
     d.pen = clear ? 0 : this.look.inks[col];
     const lit = !clear && (col === 1 || col === 2) && this.look.walls === 'columns' ? (this.look.lit ?? byParity) : null;
+    const apart = this.look.edges === 'apart' && dx > 0; // the Apple's draw_wall: each edge on its own
     do {
+      if (apart)
+        [top, bottom] = [
+          y0 + st * Math.round((Math.abs(y0p - y0) * Math.abs(x - x0)) / dx),
+          y1 + sb * Math.round((db * Math.abs(x - x0)) / dx),
+        ];
       if (!lit || lit(x, col)) d.line(x, top, x, bottom);
       x += sx;
       err -= db;
