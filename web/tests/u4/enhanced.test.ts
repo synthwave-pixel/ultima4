@@ -143,7 +143,7 @@ describe('the Interface and the Look, for Ultima IV', () => {
     retro.p.draw.chrome = (on) => void (chrome = on);
     await expect(new U4Play(retro.g).run()).rejects.toThrow(/ran out of keys/);
     expect(images.length).toBeGreaterThan(0);
-    expect(chrome).toBe(false);
+    expect(chrome).toBe(true); // the game's screen up: no copper in Retro, but a look's frame flat (retroFrame.ts)
     const enh = make();
     enh.g.options.tileSet = 'standard';
     const drawn: number[] = [];

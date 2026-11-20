@@ -66,9 +66,14 @@ describe('Retro’s frame, look by look', () => {
       g.s.size = 1;
       const images: Uint8Array[] = [];
       p.fx.image = (res) => void images.push(res);
+      // The game's own screen up (the screen's chrome on, its layout's: Retro draws no copper, but a look's frame is
+      // shown flat only while the game's screen is - Screen.theme, frameFor), as Ultima V's drawFrame in either.
+      const chromes: boolean[] = [];
+      p.draw.chrome = (on) => void chromes.push(on);
       await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
       expect(images.length, tiles).toBeGreaterThan(0);
       expect(images[0], tiles).toEqual(want);
+      expect(chromes.at(-1), tiles).toBe(true);
     }
   });
 

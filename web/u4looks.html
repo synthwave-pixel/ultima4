@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Ultima IV: the looks</title>
+    <link rel="icon" href="pwa-192.png" type="image/png" />
+    <!--
+      Development only (the dev server's /gamedata-u4/): each of Ultima IV's period looks this copy offers, side by side
+      (src/u4/ui/periodLooks.ts) - its tiles, its Retro and Enhanced frames, and every dungeon cell kind at each depth
+      in its line view (src/u4/game/lineLooks.ts). ?scale=2 for larger views.
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: #111;
+        color: #ddd;
+        font:
+          13px/1.35 -apple-system,
+          'Segoe UI',
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 10px 16px;
+        background: #1c1c1c;
+        border-bottom: 1px solid #333;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0;
+      }
+      .legend {
+        margin: 4px 0 0;
+        color: #999;
+        font-size: 12px;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 8px 16px 16px;
+      }
+      th {
+        text-align: left;
+        vertical-align: top;
+        padding: 6px 10px 6px 0;
+        color: #aaa;
+        font-weight: normal;
+        white-space: nowrap;
+      }
+      td {
+        vertical-align: top;
+        padding: 6px 12px 6px 0;
+        white-space: nowrap;
+      }
+      td b {
+        color: #fff;
+      }
+      canvas {
+        image-rendering: pixelated;
+        background: #000;
+        margin: 0 4px 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Ultima IV: the looks</h1>
+      <p class="legend" id="legend">Loading...</p>
+    </header>
+    <table id="main"></table>
+    <script type="module" src="/src/dev/u4looks.ts"></script>
+  </body>
+</html>

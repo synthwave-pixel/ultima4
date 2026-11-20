@@ -325,7 +325,9 @@ export class U4Play implements MoveWorld {
     const g = this.g;
     const t = g.text;
     if (enhanced(g)) return drawEnhancedFrame(g);
-    g.draw.chrome?.(false);
+    // The game's own screen up, as Ultima V's drawFrame says in either interface: Retro draws no copper (Screen.theme),
+    // but a look's frame is shown flat in its two colours only while it is (skins.ts frameFor).
+    g.draw.chrome?.(true);
     g.p.fx.page(0);
     // In the look's two colours where it has its own (retroFrame.ts; the screen's flat frame shows them), else 1985's.
     g.p.fx.image(recolouredIn(g.options.tiles, g.data.files) ? this.frames.recoloured : this.frames.own, 0, 0, 0);

@@ -161,9 +161,12 @@ const FILL = Array<number>(13).fill(K.Space);
 /** Pause, Gameplay, Interface: to Retro (Remastered asks first: Yes), out of both. */
 const TO_RETRO = [...FILL, Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B];
 
-/** Laid out as 1985's: the chrome off, the log's window from row 12, the panel's "1-", the log's last lines kept. */
+/**
+ * Laid out as 1985's: the game's screen up (the chrome on, as Ultima V's in either interface: Retro draws no copper, a
+ * look's frame flat), the log's window from row 12, the panel's "1-", the log's last lines kept.
+ */
 function retro(g: U4Game, p: FakePlatform, chromes: boolean[], kept: RegExp): void {
-  expect(chromes.at(-1)).toBe(false);
+  expect(chromes.at(-1)).toBe(true);
   expect(g.text.windows[2].top).toBe(0x0c);
   expect(p.rows[1].slice(24, 26).join('')).toBe('1-');
   expect(logText(p)).toMatch(kept);
@@ -223,7 +226,7 @@ describe('an interface or look changed in play: the screen laid out again', () =
     const chromes = remasteredIn(g, p);
     script(g, p, [Pad.A, 'Attack (east)', ...TO_RETRO.slice(FILL.length)]);
     await ranOut(new U4Play(g).run());
-    expect(chromes.at(-1)).toBe(false);
+    expect(chromes.at(-1)).toBe(true);
     expect(g.text.windows[2].top).toBe(0x0c);
     expect(p.rows[1].slice(24, 26).join('')).toBe('1-');
     expect(logText(p)).toMatch(/M0 with/);
