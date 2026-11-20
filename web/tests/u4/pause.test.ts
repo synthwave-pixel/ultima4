@@ -247,6 +247,9 @@ describe('an interface or look changed in play: the screen laid out again', () =
       expect([s.g.options.tiles, s.at(5, 5).tile]).toEqual(['pc-cga', 0x1f]); // the CGA's art at Ultima IV's own numbers
       script(s.g, s.p, [Pad.Start, 'Appearance', 'Look: PC CGA', Pad.B, Pad.B]);
       await ranOut(new U4Play(s.g).run());
+      expect([s.g.options.tiles, s.at(5, 5).tile]).toEqual(['c64', 0x1f]); // the C64's art at Ultima IV's own numbers
+      script(s.g, s.p, [Pad.Start, 'Appearance', 'Look: C64', Pad.B, Pad.B]);
+      await ranOut(new U4Play(s.g).run());
       expect(s.g.options.tiles).toBe('modern-pc');
       expect(s.at(5, 5).tile).not.toBe(0x1f); // the art's
     } finally {

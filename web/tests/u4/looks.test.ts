@@ -120,17 +120,17 @@ const rgb = (v: number): number => ((v & 0xff) << 16) | (v & 0xff00) | ((v >> 16
 
 describe('the period looks, one row each (periodLooks.ts)', () => {
   it('offers Remastered, PC EGA and PC CGA from any copy, Upgrade VGA only where the Upgrade is installed', () => {
-    expect(u4LooksOffered(u4Files())).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
-    expect(u4LooksOffered(steamFiles())).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
-    expect(u4LooksOffered(withUpgrade())).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
-    expect(U4_LOOKS).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
+    expect(u4LooksOffered(u4Files())).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'c64']);
+    expect(u4LooksOffered(steamFiles())).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'c64']);
+    expect(u4LooksOffered(withUpgrade())).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga', 'c64']);
+    expect(U4_LOOKS).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'c64']);
     // In the one order every look is offered in, 10b's and 10c's rows among them.
     expect(LOOK_ORDER).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga', 'apple2', 'apple2e', 'apple2c', 'c64']);
   });
 
   it('says what each look is in Ultima IV’s own words: 1985’s', () => {
     const notes = u4LookNotes();
-    expect(Object.keys(notes)).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
+    expect(Object.keys(notes)).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga', 'c64']);
     expect(notes['pc-ega']).toBe("PC EGA: the 1985 PC game's own tiles.");
     expect(notes['pc-cga']).toBe("PC CGA: the 1985 PC game's four-colour tiles.");
     expect(notes['pc-vga']).toBe("Upgrade VGA: the fan-made VGA upgrade's 256-colour tiles.");
