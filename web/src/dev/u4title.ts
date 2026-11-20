@@ -25,6 +25,10 @@ import { newParty, readingFor } from '../u4/game/newGame.ts';
 import { U4Play } from '../u4/game/play.ts';
 import { ultima4Saves } from '../u4/game/saves.ts';
 import { U4Title } from '../u4/game/title.ts';
+import { ABYSS_MOUTH, USED } from '../u4/game/abyss.ts';
+import { ABYSS, EAST, loadDungeon } from '../u4/game/dungeon.ts';
+import { ITEM } from '../u4/game/search.ts';
+import { copyNpcs } from '../u4/game/town.ts';
 import { u4Fonts, type BakedFonts } from '../u4/ui/fonts.ts';
 import { loadLettering, U4Looks } from '../u4/ui/looks.ts';
 import { loadStandardFont } from '../ui/loadArt.ts';
@@ -52,6 +56,29 @@ class MemoryStore implements Storage {
   clear(): void {
     this.m.clear();
   }
+}
+
+/**
+ * ?play&start=abyss: the party of eight from PARTY.NEW on foot at the Abyss's mouth, the bell, book and candle held
+ * but not yet used there, the Key of Three Parts, every stone, mystic arms, every virtue 0 (Avatarhood), torches and
+ * food; &level=n (1-8) straight in at level n's way in (under level n-1's first altar; level 1 at (1,1)), facing east,
+ * lit, the three used.
+ */
+function abyssStart(g: U4Game, level: number): void {
+  const s = g.s;
+  s.size = 8;
+  for (const m of s.members) Object.assign(m, { status: 'G', hp: m.maxHp, weapon: 15, armour: 7 });
+  s.karma.fill(0);
+  [s.stones, s.torches, s.food, s.transport, s.flying] = [0xff, 99, 999900, 0x1f, 0];
+  s.items |= (1 << ITEM.bell) | (1 << ITEM.book) | (1 << ITEM.candle) | (1 << ITEM.keyC) | (1 << ITEM.keyL) | (1 << ITEM.keyT);
+  [s.location, s.x, s.y] = [0, ...ABYSS_MOUTH];
+  if (level < 1 || level > 8) return;
+  s.items |= (1 << USED.bell) | (1 << USED.book) | (1 << USED.candle);
+  [s.location, s.outX, s.outY] = [ABYSS, ...ABYSS_MOUTH];
+  g.outMonsters = copyNpcs(g.monsters);
+  loadDungeon(g);
+  const above = level > 1 ? g.dungeon!.levels[level - 2].indexOf(0xb0) : 9;
+  [s.z, s.x, s.y, s.facing, s.flying] = [level - 1, above & 7, above >> 3, EAST, 99];
 }
 
 async function u4Files(): Promise<GameFiles> {
@@ -107,6 +134,7 @@ async function start(): Promise<void> {
     );
     const at = params.get('at')?.split(',').map(Number);
     if (at?.length === 2) [g.s.x, g.s.y] = [at[0] & 0xff, at[1] & 0xff];
+    if (params.get('start') === 'abyss') abyssStart(g, Number(params.get('level') ?? 0));
   } else await new TitleMenu(g, new U4Title(g).content()).run();
 
   // Journeyed onward: play in Britannia.

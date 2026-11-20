@@ -6,7 +6,7 @@
  * principles its last questions are answered by (D_161A's pointers: truth, love, courage) and the one thing that
  * encompasses them (D_147B, "infinity"). The journal (plan 6b) shows the Word a syllable at a time as each is heard,
  * and each virtue's rune by its letter of INFINITY (C_E6DF's RUNE_n, D_8362: I N F I N I T Y in the virtues' order);
- * the Codex itself is plan 9's.
+ * the Codex itself is plan 9d's (codex.ts), the rest of the endgame's words endText.ts's.
  */
 
 import { DS } from './itemText.ts';

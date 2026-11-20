@@ -61,6 +61,7 @@ import { search, somethingHere, type SearchView } from './search.ts';
 import { opensPause, pauseMenu } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
 import { held, useCommand, type UseView } from './use.ts';
+import { abyssOpen, atMouth, stillToUse } from './abyss.ts';
 import { holeUp, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
@@ -68,7 +69,7 @@ import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
-import { mirrorOffered, remastered } from './enhanced.ts';
+import { logCursor, logInSight, mirrorOffered, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
@@ -366,6 +367,7 @@ export class U4Play implements MoveWorld {
         // The Enhanced screen's whole-level map shows the view small beside it, from the page off the screen.
         if (enhanced(this.g) && this.g.options.dungeonView === 'full') this.g.p.fx.transfer(0, 1, 8, 8, 0xb7, 0xb7);
         drawDungeonMap(this.g);
+        logInSight(this.g); // the next line said under the map, not beneath it
       }
       return;
     }
@@ -603,8 +605,15 @@ export class U4Play implements MoveWorld {
     if (onShip || onHorse || (s.transport === BALLOON && !s.flying))
       out.push({ label: onHorse ? 'Dismount' : plainName(this.g, 'X-it'), act: () => void xit(this) });
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
+    // The Abyss's mouth: Enter grey till C_3FB9's six bits are had, "Can't!" its note (abyss.ts).
+    const shut = atMouth(this.g) && !abyssOpen(this.g);
     if (!this.inTown && placeAt(this.g.data.exe, s.x, s.y))
-      out.unshift({ label: 'Enter', act: () => {}, run: async () => (await this.enter(), true) });
+      out.unshift({
+        label: 'Enter',
+        ...(shut ? { enabled: false, note: this.g.data.exe.items.common.cant } : {}),
+        act: () => {},
+        run: async () => (await this.enter(), true),
+      });
     const say = (t: string): void => this.say(t);
     // A door beside the party, east or west (CMD_Open, CMD_Jimmy): opened, or a locked one jimmied with a key.
     const town = this.g.town;
@@ -677,7 +686,12 @@ export class U4Play implements MoveWorld {
     const hint = somethingHere(this.g);
     if (hint) out.unshift(searchLine);
     // Use (CMD_Use): the list of what is held, where anything is.
-    if (held(this.g).length) out.push({ label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView)) || 'held' });
+    // First at the Abyss's mouth while one of the bell, book and candle is still to use there (abyss.ts).
+    if (held(this.g).length) {
+      const use: Offer = { label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView)) || 'held' };
+      if (stillToUse(this.g)) out.unshift(use);
+      else out.push(use);
+    }
     // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
@@ -686,11 +700,10 @@ export class U4Play implements MoveWorld {
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     if (!hint) out.push(searchLine);
-    // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock; New Order where there are two
-    // companions to exchange (the Avatar must lead).
+    // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock. (New Order is the Pause menu's
+    // Party order, and N.)
     out.push({ label: 'Ready weapon', act: () => {}, run: () => readyCommand(this.g, this.useView, 'weapon') });
     out.push({ label: 'Wear armour', act: () => {}, run: () => readyCommand(this.g, this.useView, 'armour') });
-    if (s.size >= 3) out.push({ label: 'New order', act: () => {}, run: () => newOrder(this.g, this.useView) });
     // Ztats (CMD_Ztats, ztats.ts): the party's pages - no turn, the clock still (the owner's).
     out.push({ label: plainName(this.g, 'Ztats'), act: () => {}, run: () => this.ztats() });
     // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
@@ -710,9 +723,9 @@ export class U4Play implements MoveWorld {
     const g = this.g;
     // Start, Select, Escape, a lost focus: the Pause menu (pause.ts) - no turn, the clock held, the prompt standing.
     if (opensPause(g, raw, false)) {
-      await this.pause();
+      // Party order chosen there: New Order asked as the command it is (the turn spent once done).
+      if ((await this.pause()) === 'partyOrder') return newOrder(g, this.useView);
       this.clockStill = true;
-      this.prompted = true;
       return 'held';
     }
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
@@ -749,7 +762,6 @@ export class U4Play implements MoveWorld {
       // said, no turn, the clock held, the prompt standing.
       if (i < 0) {
         this.clockStill = true;
-        this.prompted = true;
         return 'held';
       }
       const { talk, attack, chest, magic, run } = items[i];
@@ -945,8 +957,8 @@ export class U4Play implements MoveWorld {
   }
 
   /** The Pause menu (pause.ts) over the screen as it stands, the screen drawn again after. */
-  private async pause(): Promise<void> {
-    await pauseMenu(this.g, {
+  private async pause(): Promise<'partyOrder' | void> {
+    return pauseMenu(this.g, {
       redraw: () => {
         this.refresh();
         this.panel();
@@ -1009,13 +1021,15 @@ export class U4Play implements MoveWorld {
         t.select(MESSAGES);
         t.font = U4_OWN;
         if (!this.prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
-        this.prompted = false;
         t.font = 0;
+        const prompt = logCursor(g);
         // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
         g.awaitingCommand = true;
         const k = await g.p.waitKey(() => this.idle()).finally(() => (g.awaitingCommand = false));
         const done = await this.command(k);
         if (done === false) this.say('Bad command!');
+        // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
+        this.prompted = done === 'held' && logCursor(g) === prompt;
         // Into a dungeon (Enter, Lord British's ladder): no turn of Britannia's or the town's (C_3EE4 goes to DNG_main).
         turn = done === true && !g.inDungeon;
       } else {

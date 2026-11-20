@@ -2,7 +2,7 @@
  * use.ts
  *
  * Use (U4_USE.C): the thing named and what it does where it is used - the bell rung, the book read and the candle lit
- * at the Abyss's mouth, in that order (C_0487, C_04C0, C_0501: the way into the Abyss, plan 9); the horn sounded in
+ * at the Abyss's mouth, in that order (C_0487, C_04C0, C_0501: the way into the Abyss, abyss.ts); the horn sounded in
  * Britannia, ten turns that keep the Isle of Deeds' daemons away (C_0553, C_27D9); the wheel mounted on a whole ship
  * (C_058C: its hull 99); the skull held aloft - every creature about gone, every virtue down 5 (C_05CE) - or cast into
  * the Abyss from its mouth, every virtue up 10; the stones and the key with no place to be used outside a dungeon.
@@ -14,7 +14,7 @@
  * fixed - the stones' line alone outside a dungeon (the PC fell on into the altar room's question), the skull's karma
  * at the Abyss (the Apple's wrote it past the virtues), and in a fight only the fight's foes and Britannia's creatures
  * gone (the PC's took every thing on the map, the party's ship and balloon among them). Plans to come: the stones on a
- * dungeon's altars and in its altar rooms (C_0311, C_01E1: plan 7), at the Abyss's last altar (plan 9).
+ * dungeon's altars and in its altar rooms (C_0311, C_01E1: plan 7), on the Abyss's altars (abyss.ts abyssAltar, plan 9c).
  */
 
 import { choose, type Item } from '../../game/menu.ts';
@@ -24,6 +24,7 @@ import type { U4Game } from './game.ts';
 import { ITEM, KEY_COLOURS } from './search.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
+import { ABYSS_MOUTH, abyssAltar, atMouth, onAbyssAltar, USED } from './abyss.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
 export interface UseView {
@@ -32,10 +33,7 @@ export interface UseView {
   draw(): void;
 }
 
-/** The Abyss's mouth in Britannia (C_0487 and its fellows' 0xE9, 0xE9; AVATAR.EXE's place 24). */
-export const ABYSS_MOUTH: [number, number] = [0xe9, 0xe9];
-/** U4.H's ST_USE_ bits: the bell rung, the book read, the candle lit. */
-const USED = { candle: 10, book: 11, bell: 12 };
+export { ABYSS_MOUTH };
 /** The horn's ten turns (spell_cnt). */
 const HORN_TURNS = 10;
 const SHIP_LAST = 0x13;
@@ -46,7 +44,7 @@ const LORD_BRITISH = 0x5e;
 const CREATURES = 8;
 
 const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
-const atAbyss = (g: U4Game): boolean => g.s.location === 0 && g.s.x === ABYSS_MOUTH[0] && g.s.y === ABYSS_MOUTH[1];
+const atAbyss = (g: U4Game): boolean => atMouth(g);
 const bits = (n: number): number => [...n.toString(2)].filter((c) => c === '1').length;
 
 /** How many of each the party holds: the stones, the key's parts; one or none of the rest. */
@@ -102,6 +100,16 @@ export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
   return true;
 }
 
+/** A's "Use stones" on an altar of the Abyss: as U and the stones' word typed - said so, then used (C_0311). */
+export async function useStones(g: U4Game, view: UseView): Promise<void> {
+  const stones = held(g).find((t) => t.what === 'stones');
+  if (!stones) return;
+  view.say(`${g.data.exe.items.use.lines.which} ${stones.word}`);
+  await useItem(g, view, 'stones');
+  view.panel();
+  view.draw();
+}
+
 /** D_0434's routines: `what` used. */
 export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<void> {
   const s = g.s;
@@ -109,11 +117,12 @@ export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<v
   const say = (t: string): void => view.say(t);
   const noEffect = (): void => say(l.noEffect);
   if (what === 'stones' && g.inDungeon) {
-    // C_0311 below: in an altar room, the key (C_01E1); on a corridor's altar, the Abyss's alone (plan 9).
+    // C_0311 below: in an altar room, the key (C_01E1); on a corridor's altar, the Abyss's alone (abyss.ts).
     if (g.battle?.room) return altarRoomKey(g, view);
+    if (onAbyssAltar(g)) return abyssAltar(g, view);
     noEffect();
   } else if (what === 'stones' || what === 'key') {
-    // C_0311, C_044C: no place for the stones outside a dungeon; the key's, the Abyss's (plan 9).
+    // C_0311, C_044C: no place for the stones outside a dungeon; the key's, the Codex's (plan 9d).
     say(l.noPlace);
   } else if (what === 'bell' || what === 'book' || what === 'candle') {
     // C_0487, C_04C0, C_0501: at the Abyss's mouth, each after the one before it.

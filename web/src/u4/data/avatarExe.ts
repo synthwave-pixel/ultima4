@@ -13,6 +13,7 @@
 import { fingerprint } from '../../install/gameFiles.ts';
 import { readCodex, type CodexText } from './codexText.ts';
 import { readDungeonText, type DungeonText } from './dungeonText.ts';
+import { readEndText, type EndText } from './endText.ts';
 import { unpackExe } from './exepack.ts';
 import { readItems, type ItemTables } from './itemText.ts';
 import { readMagic, type MagicTables } from './magicText.ts';
@@ -61,6 +62,8 @@ export interface AvatarTables {
   dungeon: DungeonText;
   /** The Codex's words: the Word of Passage, the principles, INFINITY (codexText.ts, from the unpacked image). */
   codex: CodexText;
+  /** The endgame's words: the Abyss's altars, the Codex, the ending, the return squares (endText.ts). */
+  end: EndText;
   /** Ztats' labels, titles and letters (ztatsText.ts, from the unpacked image). */
   ztats: ZtatsText;
   /** Ready's, Wear's and New Order's words (armsText.ts, from the unpacked image). */
@@ -198,6 +201,7 @@ export function readAvatarExe(exe: Uint8Array): AvatarTables {
     shrine: readShrine(image),
     dungeon: readDungeonText(image),
     codex: readCodex(image),
+    end: readEndText(image),
     ztats: readZtats(image),
     arms: readArmsText(image),
     deathSays: strings(exe, 0xf7b6, 7),

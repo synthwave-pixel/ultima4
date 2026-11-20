@@ -324,6 +324,58 @@ describe('a dungeon walked through, by the controller alone', () => {
       });
 });
 
+describe('the Abyss walked down, by the controller alone (plan 9c)', () => {
+  const ABYSS = 0x18;
+  /** Each level's first altar, from the file. */
+  const altars = (): [number, number, number][] => {
+    const file = data.files.get('ABYSS.DNG');
+    return Array.from({ length: 8 }, (_, z) => {
+      const i = file.subarray(z * 64, z * 64 + 64).indexOf(0xb0);
+      return [z, i & 7, i >> 3];
+    });
+  };
+  for (const remastered of [false, true])
+    it(`walks down the Abyss from its mouth to its eighth altar, each altar answered${remastered ? ' in Remastered’s corridor (Doom’s walls)' : ''}`, async () => {
+      const it = atDungeon(ABYSS);
+      const g = it.g;
+      g.options.input = 'controller';
+      if (remastered) {
+        Object.assign(g.options, { tileSet: 'standard', tiles: 'modern-pc' });
+        g.remastered = testCorridor();
+      }
+      const m = g.s.members[0];
+      Object.assign(m, { hp: 800, maxHp: 800, str: 50, dex: 50, int: 50, mp: 99, weapon: 15, armour: 7 });
+      [g.s.food, g.s.torches, g.s.stones] = [9999 * 100, 50, 0xff];
+      g.s.items = (1 << 2) | (1 << 3) | (1 << 4) | (1 << 10) | (1 << 11) | (1 << 12); // the three held and used
+      g.s.mixtures.fill(0);
+      g.s.mixtures[3] = 40; // Dispel
+      let seed = 4242;
+      g.random = (lo, hi) => lo + (((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % (hi - lo + 1));
+      const virtues = data.exe.names.slice(151, 159);
+      const colours = data.exe.items.stoneColours;
+      const goals = altars().map(([z, x, y]) => ({ loc: ABYSS, z, x, y, altar: { virtue: virtues[z], colour: colours[z] } }));
+      const darkness = data.exe.end.codex.darkness.replace(/\s+/g, '');
+      const codex = (): boolean => it.p.log.replace(/\s+/g, '').includes(darkness);
+      let keys = 0;
+      const steer = pilot(g, goals, (goal) =>
+        goal.z === 7 ? codex() : g.s.location === ABYSS && g.dungeon!.levels[goal.z][goal.y * 8 + goal.x] !== 0xb0,
+      );
+      steps(g, it.p, [Pad.A, 'Enter']);
+      const enter = it.p.next!;
+      it.p.next = () => {
+        if (g.s.location === 0) return enter();
+        if (++keys > 30000) throw new Error('the walk is too long');
+        // The walk is the test, not the fights: the Abyss's rooms would kill a party of one going by, so it is kept whole, its Dispels, Tremors and magic too.
+        [m.hp, m.mp, m.status, g.s.mixtures[3], g.s.mixtures[data.exe.spellNames.indexOf('Tremor')]] = [800, 99, 'G', 40, 40];
+        return steer();
+      };
+      await play(it);
+      expect(codex()).toBe(true);
+      expect([g.s.location, g.s.z]).toEqual([ABYSS, 7]);
+      for (const [z, x, y] of altars().slice(0, 7)) expect(g.dungeon!.levels[z][y * 8 + x], `level ${z + 1}`).toBe(0x20);
+    });
+});
+
 describe('saves below (DNGMAP.SAV)', () => {
   it('saves in a dungeon and restores into it, its map and creatures as they were', async () => {
     const it = below();

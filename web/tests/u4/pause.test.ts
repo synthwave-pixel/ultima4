@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { K, LOST_FOCUS, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { localSave } from '../../src/game/storage.ts';
@@ -15,6 +15,7 @@ import { script, type Shown } from './menuScript.ts';
 import { memoryStore, party } from './magicHelpers.ts';
 import { testArt } from './remasteredHelpers.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
+import { liftDungeonMap } from '../../src/game/dungeonMap.ts';
 import { useLooks } from '../../src/game/settings.ts';
 import { U4_LOOKS } from '../../src/u4/game/enhanced.ts';
 
@@ -26,7 +27,7 @@ import { U4_LOOKS } from '../../src/u4/game/enhanced.ts';
 beforeEach(memoryStore);
 afterEach(() => useStore());
 
-const LINES = ['Resume', 'Auto combat: Off', 'Audio', 'Gameplay', 'Appearance', 'Settings', 'Save game', 'Save and quit'];
+const LINES = ['Resume', 'Auto combat: Off', 'Party order', 'Audio', 'Gameplay', 'Appearance', 'Settings', 'Save game', 'Save and quit'];
 
 const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
 const paused = (seen: Shown[]): Shown[] => seen.filter((s) => s.title === 'Paused');
@@ -78,7 +79,7 @@ describe('the Pause menu at Britannia’s prompt', () => {
     const seen = script(g, p, [Pad.Start, Pad.B]);
     await ranOut(new U4Play(g).run());
     const m = paused(seen)[0];
-    expect([m.enabled[6], m.enabled[7]]).toEqual([false, false]);
+    expect([m.enabled[7], m.enabled[8]]).toEqual([false, false]);
   });
 });
 
@@ -90,23 +91,23 @@ describe('the Pause menu below ground and in a fight', () => {
     await ranOut(new U4Play(g).run());
     const m = paused(seen)[0];
     expect(m.labels).toEqual(LINES);
-    expect(m.enabled[6]).toBe(true);
+    expect(m.enabled[7]).toBe(true);
     expect(g.s.moves).toBe(moves);
   });
 
   it('greys saving in a fight: Not in a fight.', async () => {
     const { g, p } = field([[8, 8]]);
     let note = '';
-    const seen = script(g, p, [K.Down, K.Down, K.Down, K.Down, K.Down, K.Down]);
+    const seen = script(g, p, [K.Down, K.Down, K.Down, K.Down, K.Down, K.Down, K.Down]);
     const next = p.next!;
     p.next = () => {
       const k = next();
-      if (g.menuShown?.at === 6) note = g.menuShown.labels[6];
+      if (g.menuShown?.at === 7) note = g.menuShown.labels[7];
       return k;
     };
     await expect(pauseMenu(g, { redraw: () => {}, relayout: async () => {} })).rejects.toThrow(/ran out of keys/);
     const m = paused(seen)[0];
-    expect([m.enabled[6], m.enabled[7]]).toEqual([false, false]);
+    expect([m.enabled[7], m.enabled[8]]).toEqual([false, false]);
     expect(note).toBe('Save game'); // the bar rests on the grey line (its note says why)
   });
 
@@ -259,5 +260,215 @@ describe('an interface or look changed in play: the screen laid out again', () =
     expect(counts[0]).toBeGreaterThan(0);
     expect(counts[1]).toBe(0);
     expect('relayout' in g.play).toBe(true);
+  });
+});
+
+/** The screen's text, its rows joined (a menu's note at its foot among them). */
+const screen = (p: FakePlatform): string =>
+  p.rows
+    .map((r) => r.join(''))
+    .join(' ')
+    .replace(/\s+/g, ' ');
+
+describe('Party order on the Pause menu (Ultima V’s; 1985’s New Order)', () => {
+  it('is offered with two companions or more, grey with fewer or in a fight, saying why', async () => {
+    for (const [size, open] of [
+      [1, false],
+      [2, false],
+      [3, true],
+      [8, true],
+    ] as const) {
+      const { g, p } = party(size);
+      let note = '';
+      const seen = script(g, p, [Pad.Start, K.Down, K.Down]);
+      const next = p.next!;
+      p.next = () => {
+        if (g.menuShown?.at === 2) note = screen(p);
+        return next();
+      };
+      await ranOut(new U4Play(g).run());
+      expect(paused(seen)[0].enabled[2], `party of ${size}`).toBe(open);
+      if (!open) expect(note).toContain('Needs two companions to swap: the Avatar always leads.');
+    }
+    const fighting = field([[8, 8]], 3);
+    let note = '';
+    const seen = script(fighting.g, fighting.p, [K.Down, K.Down]);
+    const next = fighting.p.next!;
+    fighting.p.next = () => {
+      if (fighting.g.menuShown?.at === 2) note = screen(fighting.p);
+      return next();
+    };
+    await expect(pauseMenu(fighting.g, { redraw: () => {}, relayout: async () => {} })).rejects.toThrow(/ran out of keys/);
+    expect(paused(seen)[0].enabled[2]).toBe(false);
+    expect(note).toContain('Not in a fight.');
+  });
+
+  it('chosen, asks New Order’s two and spends the turn; below ground too', async () => {
+    for (const make of [() => party(3), () => inDungeon(DECEIT, 3)]) {
+      const { g, p } = make();
+      const moves = g.s.moves;
+      script(g, p, [Pad.Start, 'Party order', 'M1', 'M2']);
+      await ranOut(new U4Play(g).run());
+      expect(g.s.members.slice(0, 3).map((m) => m.name)).toEqual(['M0', 'M2', 'M1']);
+      expect(g.s.moves).toBe(moves + 1);
+    }
+  });
+
+  it('notes a saving line greyed in a fight', async () => {
+    const { g, p } = field([[8, 8]]);
+    let note = '';
+    script(g, p, Array<number>(7).fill(K.Down));
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.at === 7) note = screen(p);
+      return next();
+    };
+    await expect(pauseMenu(g, { redraw: () => {}, relayout: async () => {} })).rejects.toThrow(/ran out of keys/);
+    expect(note).toContain('Not in a fight.');
+  });
+});
+
+/** Every character printed, kept (the prompt is 0x10 in Ultima IV's own font). */
+function printed(p: FakePlatform): () => string {
+  let raw = '';
+  const print = p.text.printChar.bind(p.text);
+  p.text.printChar = (ch: number) => {
+    raw += String.fromCharCode(ch);
+    print(ch);
+  };
+  return () => raw;
+}
+const PROMPT = String.fromCharCode(0x10);
+/** Two prompts with nothing between on one line of the log. */
+const doubled = (raw: string): boolean => raw.split('\n').some((line) => line.split(PROMPT).length > 2);
+
+describe('the Pause menu, held: nothing of the game moves, the prompt as it stood', () => {
+  it('turns no clock: the wind, the moons, a balloon aloft where it was (I3)', async () => {
+    const { g, p } = party(1);
+    Object.assign(g.s, { transport: 0x18, flying: 1 });
+    const play = new U4Play(g);
+    const states: string[] = [];
+    script(g, p, [Pad.Start, 'Resume']);
+    const next = p.next!;
+    p.next = () => {
+      if (!g.menuShown) states.push(JSON.stringify([play.wind, play.moons, g.s.x, g.s.y]));
+      return next();
+    };
+    await ranOut(play.run());
+    expect(states).toHaveLength(2);
+    expect(states[1]).toBe(states[0]);
+  });
+
+  it('holds the game while it is up', async () => {
+    const { g, p } = party(1);
+    const held: boolean[] = [];
+    script(g, p, [Pad.Start, 'Resume']);
+    const next = p.next!;
+    p.next = () => (held.push(g.paused), next());
+    await ranOut(new U4Play(g).run());
+    expect(held).toEqual([false, true, false]);
+  });
+
+  it('leaves no doubled prompt, in Britannia or below ground (m1)', async () => {
+    for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
+      const { g, p } = make();
+      const raw = printed(p);
+      script(g, p, [Pad.Start, 'Resume', Pad.Start, 'Resume', Pad.A, Pad.B]);
+      await ranOut(new U4Play(g).run());
+      expect(doubled(raw()), JSON.stringify(raw())).toBe(false);
+    }
+  });
+
+  it('prompts on a row of its own after Save game (m2), the menu closed (Space then passes)', async () => {
+    const { g, p } = party(1);
+    const raw = printed(p);
+    script(g, p, [Pad.Start, 'Save game', K.Space]);
+    await ranOut(new U4Play(g).run());
+    // The log's rows: "(saved)", then the prompt on the next and Pass after it.
+    const rows = p.rows.map((r) => r.slice(24, 40).join('').trimEnd());
+    const saved = rows.lastIndexOf(`${PROMPT}(saved)`);
+    expect(rows[saved + 1], JSON.stringify(rows)).toBe(`${PROMPT}Pass`);
+    expect(raw()).toContain('(saved)');
+  });
+
+  it('waits on a command below ground and on a member’s turn (Auto Pause’s lost focus)', async () => {
+    const below = inDungeon(DECEIT, 1);
+    let waiting = false;
+    below.p.next = () => ((waiting ||= below.g.awaitingCommand), undefined);
+    await ranOut(new U4Play(below.g).run());
+    expect(waiting).toBe(true);
+    const f = field([[8, 8]]);
+    let fighting = false;
+    f.p.next = () => ((fighting ||= f.g.awaitingCommand), undefined);
+    await expect(fight(f.g, f.view)).rejects.toThrow(/ran out of keys/);
+    expect(fighting).toBe(true);
+  });
+
+  it('saves and quits on Yes: the game kept, the page reloaded', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    try {
+      const { g, p } = party(1);
+      const writes = localSave.writes;
+      script(g, p, [Pad.Start, 'Save and quit', 'Yes']);
+      await ranOut(new U4Play(g).run());
+      expect(localSave.writes - writes).toBe(2); // play's own start, and this one
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('lays the screen out again for a new font', async () => {
+    const { g, p } = party(1);
+    const chromes = remasteredIn(g, p);
+    script(g, p, [Pad.Start, 'Appearance', `Font: ${'SixtyFour'}`, Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(g.options.font).not.toBe('sixtyfour');
+    expect(chromes.filter((c) => c)).toHaveLength(2); // play's own layout, and the relayout
+  });
+
+  it('draws nothing under a menu when a look’s art is made', async () => {
+    const { g, p } = party(1);
+    remasteredIn(g, p);
+    let tiles = 0;
+    p.draw.tile = () => void tiles++;
+    let drawn = -1;
+    script(g, p, [Pad.A]);
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown && drawn < 0) {
+        const at = tiles;
+        g.play.settingChanged?.();
+        drawn = tiles - at;
+      }
+      return next();
+    };
+    await ranOut(new U4Play(g).run());
+    expect(drawn).toBe(0);
+  });
+});
+
+describe('below ground, the small map over the log', () => {
+  it('is lifted as the screen is laid out for Retro, the log whole again', async () => {
+    const { g, p } = inDungeon(DECEIT, 1);
+    remasteredIn(g, p);
+    const over: boolean[] = [];
+    script(g, p, [...TO_RETRO]);
+    const next = p.next!;
+    p.next = () => (over.push(g.mapOverLog), next());
+    await ranOut(new U4Play(g).run());
+    expect(over[0]).toBe(true); // the Enhanced screen's map over the log, at the first prompt
+    expect(g.mapOverLog).toBe(false);
+  });
+
+  it('keeps the log under the map through a relayout that leaves it there (a font changed)', async () => {
+    const { g, p } = inDungeon(DECEIT, 1);
+    remasteredIn(g, p);
+    script(g, p, [K.Space, K.Space, Pad.Start, 'Appearance', 'Font: SixtyFour', Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(g.mapOverLog).toBe(true);
+    liftDungeonMap(g); // the map taken off: the log under it as it was
+    expect(logText(p)).toMatch(new RegExp(g.data.exe.dungeon.lines.pass));
   });
 });

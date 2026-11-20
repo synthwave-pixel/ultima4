@@ -4,7 +4,8 @@
  * Britannia's sixteen castles, towns and villages (U4_LOC.H: 1-4 castles, 1 Lord British's; 5-12 towns; 13-16 the
  * villages): entering one from its square (CMD_Enter, U4_EXPLO.C), its map and people (the .ULT: a 32x32 map and its
  * table of 32) and its conversations (the .TLK) taken up while Britannia's creatures wait (OUTMONST, C_3E30), and
- * leaving it by any edge (C_2747). The dungeons are entered here and played in dungeon.ts; the Abyss is plan 9's.
+ * leaving it by any edge (C_2747). The dungeons and the Abyss (C_3FB9, abyss.ts) are entered here and played in
+ * dungeon.ts.
  */
 
 import type { AvatarTables } from '../data/avatarExe.ts';
@@ -14,6 +15,7 @@ import type { U4Game } from './game.ts';
 import type { Dir } from './move.ts';
 import { entered } from './journal.ts';
 import { ABYSS, enterDungeon, intoHythloth } from './dungeon.ts';
+import { abyssOpen } from './abyss.ts';
 
 /** The places' files, by location 1-16 (C_3E30's D_0824, EXPLO's D_1738): NAME.ULT and NAME.TLK. */
 export const PLACE_FILES: readonly string[] = [
@@ -77,7 +79,19 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
   const tile = worldTile(g.world, s.x, s.y);
   const kind =
     tile === 0x0a ? 'towne' : tile === 0x0c ? 'village' : tile === 0x1d ? 'ruin' : tile === 0x0b || tile === 0x0e ? 'castle' : null;
-  // A dungeon (TIL_09): CMD_Enter's "dungeon!", its name, and C_3F03 (dungeon.ts). The Abyss is plan 9's.
+  // C_3FB9: the Abyss's mouth (TIL_46; TIL_4C there falls through to it) - the bell, book and candle held and used (abyss.ts), its name and C_3F03; else
+  // "Can't!" and Britannia still.
+  if (loc === ABYSS && (tile === 0x46 || tile === 0x4c)) {
+    if (!abyssOpen(g)) {
+      say(`Enter ${g.data.exe.items.common.cant}`);
+      return false;
+    }
+    s.location = loc;
+    [s.outX, s.outY] = [s.x, s.y];
+    say(`Enter ${name}\n`);
+    return enterDungeon(g, say);
+  }
+  // A dungeon (TIL_09): CMD_Enter's "dungeon!", its name, and C_3F03 (dungeon.ts).
   if (tile === 0x09 && loc > 16 && loc < ABYSS) {
     s.location = loc;
     [s.outX, s.outY] = [s.x, s.y];
@@ -85,11 +99,8 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
     return enterDungeon(g, say);
   }
   if (kind === null || loc > 16) {
-    // The Abyss has its plan: said as CMD_Enter says it, and not gone into. (A shrine is U4Play's to enter, shrine.ts,
-    // before this is called: here it is only said.)
-    if (tile === 0x09) say(`Enter dungeon!\n\n${name}\n\nNot open yet.`);
-    else if (tile === 0x1e) say(`Enter the Shrine of\n${name}\n\nNot open yet.`);
-    else if (tile === 0x46 || tile === 0x4c) say('Enter\n\nNot open yet.');
+    // A shrine is U4Play's to enter (shrine.ts), before this is called: here it is only said.
+    if (tile === 0x1e) say(`Enter the Shrine of\n${name}\n\nNot open yet.`);
     else say('Enter What?');
     return false;
   }

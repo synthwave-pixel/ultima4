@@ -42,6 +42,34 @@ export function remastered(g: U4Game): U4Remastered | null {
  */
 export const mirrorOffered = (g: U4Game): boolean => remastered(g) !== null;
 
+/**
+ * Where the log's cursor stands on the screen: the same as right after the prompt was printed, the prompt stands still
+ * (play.ts, dungeonPlay.ts: not printed again after a command that said nothing and spent no turn).
+ */
+export function logCursor(g: GameCore): string {
+  const w = g.text.windows[2];
+  return `${w.left + w.x},${w.top + w.y}`;
+}
+
+/** The rows the Standard look's small map lays over the log from its first (game/dungeonMap.ts SLOT_ROWS). */
+const MAP_ROWS = 9;
+
+/**
+ * Below ground in Enhanced, the small map over the log's first rows (game/dungeonMap.ts): the log's cursor put under
+ * it, at the start of its first row in sight, where it stands above - after a save restored below, or a log come down
+ * short from Britannia - so the next line is read. The lines above stay under the map, as the map's design has them.
+ */
+export function logInSight(g: GameCore): void {
+  if (!g.mapOverLog) return;
+  const t = g.text;
+  const w = t.windows[MESSAGES];
+  if (w.y >= MAP_ROWS) return;
+  const was = t.current;
+  t.select(MESSAGES);
+  t.moveTo(0, MAP_ROWS);
+  t.select(was);
+}
+
 /** The text windows: the party panel's and the log's. */
 const STATS = 1;
 const MESSAGES = 2;

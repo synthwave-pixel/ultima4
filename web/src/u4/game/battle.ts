@@ -244,10 +244,15 @@ export const ALTAR_LINKS: readonly (readonly number[])[] = [
 /** C_7FFD's switch: which of the room's four sets of places, by the way the party faced coming in - from the north 0, east 1, south 2, west 3. */
 export const entryBlock = (facing: number): number => ((facing - 1) ^ 2) & 3;
 
-/** The room of the party's cell: its low nibble; the Abyss's 16 rooms a pair of levels (plan 9's). */
+/** The room in its file of `cell` on level z of `location`: the low nibble; the Abyss's 16 rooms a pair of levels (U4_COMBC.C:428-431). */
+export function roomNumber(location: number, z: number, cell: number): number {
+  const n = cell & 0x0f;
+  return location === ABYSS ? (z >> 1) * 16 + n : n;
+}
+
+/** The room of the party's cell. */
 export function roomIndex(g: U4Game): number {
-  const n = here(g) & 0x0f;
-  return g.s.location === ABYSS ? (g.s.z >> 1) * 16 + n : n;
+  return roomNumber(g.s.location, g.s.z, here(g));
 }
 
 /** D_943E: room 15 outside the Abyss is an altar room - x 3 Love, less Truth, more Courage (the maps are authored so). */

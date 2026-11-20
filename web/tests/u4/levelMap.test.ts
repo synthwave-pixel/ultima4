@@ -17,7 +17,10 @@ import { dungeonVision } from '../../src/u4/game/peer.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { forgetCharacter } from '../../src/u4/game/title.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
+import { atDungeon } from './dungeonHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
+import { FakePlatform } from '../helpers.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
 
 beforeEach(memoryStore);
 afterEach(() => useStore());
@@ -214,6 +217,34 @@ describe('the dungeon map below (decision 7: Ultima V’s map, every mode)', () 
 });
 
 describe('the dungeon map in the Enhanced screen (the Standard look’s modes)', () => {
+  /** The log's rows the small map leaves in sight (screen rows 20-23, the right-hand column), as one string. */
+  const inSight = (p: FakePlatform): string =>
+    p.rows
+      .slice(20, 24)
+      .map((r) => r.slice(24, 40).join(''))
+      .join(' ');
+  it('puts the log’s next line in sight under the small map: a save restored below, and a fresh entry', async () => {
+    const pass = (p: FakePlatform): number => p.keys.push(K.Space);
+    // Restored below ground: the log laid out afresh, its cursor at the top, under the map.
+    const { g } = below();
+    const d = parseU4(JSON.stringify(serializeU4(g)));
+    const p = new FakePlatform();
+    const again = new U4Game(g.data, p);
+    restoreU4(again, d);
+    Object.assign(again.options, { tileSet: 'standard', input: 'controller' });
+    pass(p);
+    await expect(new U4Play(again).run()).rejects.toThrow(/ran out of keys/);
+    expect(again.mapOverLog).toBe(true);
+    expect(inSight(p)).toContain(again.data.exe.dungeon.lines.pass);
+    // Gone in from Britannia by A's Enter, the log as Britannia left it.
+    const fresh = atDungeon(DECEIT);
+    Object.assign(fresh.g.options, { tileSet: 'standard', input: 'controller' });
+    steps(fresh.g, fresh.p, [Pad.A, 'Enter', K.Space]);
+    await expect(new U4Play(fresh.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(fresh.g.inDungeon).toBe(true);
+    expect(inSight(fresh.p)).toContain(fresh.g.data.exe.dungeon.lines.pass);
+  });
+
   it('is the Standard look’s: the small map over the log’s rows 11-19, the leader’s figure, PC EGA’s tiles', () => {
     const { g, fills, play } = onScreen('standard');
     const src = dungeonMapSource(g)!;

@@ -699,12 +699,15 @@ holds a test in `web/tests/u4/pause.test.ts`.
 - **Opened at a prompt (the port's).** Start, Select or Escape at Britannia's, a place's or the dungeon's prompt, or a
   member's turn in a fight - there Escape by controller only: with letters it is 1985's pass, as Ultima V's port keeps
   it. The window losing focus opens it too with Auto Pause on. No turn, no clock: Resume puts the prompt back as it
-  stood. Not inside a command's own menus (Start does nothing there).
+  stood. Not inside a command's own menus: there Start (or Select) backs out of the menu, as B does.
+  In the middle of an auto-combat turn Start, Select, Escape (either input) or a lost focus opens it too, as Ultima
+  V's port does - Auto combat turned off there hands the next turn to the player.
 - **Its lines.** Resume; Auto combat (the fight's line too); Audio, Gameplay (the Interface: the screen laid out again
   for Enhanced or Retro where the party stands), Appearance (the Look: Remastered or PC EGA, drawn again), Settings;
   Save game and Save and quit. 1985's Q saved in Britannia and below ground only, and so do these: in a town or a fight
-  they are grey, saying why. Ultima V's Party order (Ultima IV's port has no New Order), Help, Cheats, Tips, Update and
-  Load a save are not offered.
+  they are grey, saying why. Party order is 1985's New Order (below), as Ultima V's port has it on its Pause menu:
+  grey in a fight or with fewer than two companions, saying why; chosen, the menu closes and New Order asks its two,
+  spending the turn. Ultima V's Help, Cheats, Tips, Update and Load a save are not offered.
 
 
 ## Ready, Wear and New Order (plan "loose ends")
@@ -714,8 +717,8 @@ holds a test in `web/tests/u4/pause.test.ts`.
 AVATAR.EXE (`armsText.ts`). Each holds a test in `web/tests/u4/ready.test.ts`.
 
 - **By menus (the port's).** Who from a menu of the party (a party of one straight to the Avatar, as AskChara's "1"),
-  then what from the party's stock by the file's names, each line keyed by its 1985 letter; New Order's two from menus
-  of the companions alone. 1985's answers are the same: the ware readied, the one put away back in the pack (to 99),
+  then what from the party's stock by the file's names, each line keyed by its 1985 letter; New Order - the Pause
+  menu's Party order, as Ultima V's port has it, and N with letters - its two from menus of the companions alone. 1985's answers are the same: the ware readied, the one put away back in the pack (to 99),
   the ware's name said; the records exchanged whole.
 - **What cannot be refused is never offered (the port's).** A ware the member's class may not ready (D_2334) is grey,
   1985's "A <class> may NOT use a <ware>" its note, and cannot be chosen; nothing not in stock is listed ("None left!"
@@ -779,3 +782,38 @@ picture from its LZW pictures (`storyPages.ts`, `gypsyCards.ts`, `storyPicture.t
   arrow blinking; where the look sets nothing (no fonts), Retro's.
 - **The farewell (STR(0x42), STR(0x43))** over the abacus as the reading left it, a key each; then the title, Journey
   Onward lit (Ultima V's creation returns to its title the same way; 1985 left for DOS and AVATAR.EXE).
+
+## The Abyss (plan 9c)
+
+The Great Stygian Abyss from its mouth to its eighth altar: CMD_Enter's C_3FB9 (U4_EXPLO.C) and C_0311 at location
+0x18 (U4_USE.C), checked against the Apple's `try_enter_abyss` (ULT4.s) and `use_stone_in_abyss` and `ask_virtue`
+(USE.s), settled with the owner in `docs/u4-endgame-audit.md` (sections 2, 3 and 8). Every line said is AVATAR.EXE's
+(`data/endText.ts`), the levels and rooms ABYSS.DNG's. Each holds a test in `web/tests/u4/` (abyss, endText, reach,
+dungeonPlay).
+
+- **The same in both (checked).** Enter on the mouth's square takes the bell, book and candle held and rung, read and lit
+  there, or says "Can't!"; then the Abyss's name and in on foot at (1,1) of level 1 facing east, its way out the mouth.
+  Nothing else is asked at the door (the key, the Word, the party of eight and Avatarhood are the Codex's, plan 9d). Below,
+  any dungeon's rules (plan 7), magic weapons only, no Y-up or Z-down, no stone to find. Each level's altar asks, when the
+  stones are Used on it, the virtue that stems from its principles (the eighth: the one independent of them), then the
+  stone, the level's own: "Hmm...No effect!" for a wrong one, "You have none!" for a colour not held, nothing for an
+  empty answer; answered, the altar is a ladder down; on the eighth, the Codex. Nothing is lost for a wrong answer.
+- **By menus (the port's).** A's menu offers Enter on the mouth grey, "Can't!" its note, while a bit is missing, and
+  Use first there while one of the three is still to use (as Search goes first where something lies). On an altar of
+  the Abyss A's first line is "Use stones" (as U and the stones typed). The virtue is a menu of the eight the party
+  knows (all, from the gypsy's reading), the stone a menu of the stones held (as an altar room's), so "You have none!"
+  cannot be asked for by pad; B at either is 1985's empty answer - nothing said, the turn spent (both versions spent
+  it). In the Enhanced screen the small map is lifted off the log for the whole exchange, the question and the answers
+  there to read (abyss.ts voiceView, the Codex's to use), and below ground the log's next line is put under the map,
+  in sight.
+- **Typed (Keyboard input): four letters (the Apple's, O2).** The PC compared the whole word, the Apple the first four
+  letters ("HONE"); the port matches as its shrines and talk do (four letters, a word under four whole).
+- **Kept: 1985's data.** Level 2's plain ladder down at (1,1) (O4): the reach test shows it leads only into a pocket of
+  level 3 - its row 1 and column 1, the ladder back up the one way on - so it skips nothing (the audit had it skipping
+  Love's question). Two altars on levels 2 and 5, either a way down (O5). The Abyss comes back whole on each entry (O6:
+  an altar answered is a ladder only in the level held, as both versions; the dungeon audit's decision 4). A foe in a
+  room's secret door (0x49) cannot be struck there (COM_CheckHitable), as 1985: a party with no spell that reaches every
+  foe (Tremor, Undead, Sleep, Jinx) can be held in a room's pocket by one (the reach pilot met it in a room of level 7).
+- **Fixed for the Codex (B2, both versions' slip; read in 9c, used in 9d).** The square a party failing Humility's
+  question is sent to is the new game's start beside Magincia (0xBA, 0xAB), grass, not 1985's (0xBA, 0xAC), the sea
+  (`data/endText.ts` returns).

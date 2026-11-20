@@ -96,8 +96,8 @@ export interface ItemTables {
   /** D_2F72: each tile below 0x80, the class of its dots on Peer's map (C_B9EF's cases 1-12; 0 none). */
   peer: { lines: Record<PeerLine, string>; classes: number[] };
   camp: { lines: Record<CampLine, string>; ambushers: number[]; fields: { dungeon: string; outdoors: string } };
-  /** w_NotHere, w_OnlyOnFoot, w_DriftOnly, w_What. */
-  common: { notHere: string; onlyOnFoot: string; driftOnly: string; what: string };
+  /** w_NotHere, w_OnlyOnFoot, w_DriftOnly, w_What, w_Cant_t. */
+  common: { notHere: string; onlyOnFoot: string; driftOnly: string; what: string; cant: string };
   /** D_0884: the stones, Blue to Black (Party.mStones' bits 0-7). */
   stoneColours: string[];
 }
@@ -187,7 +187,7 @@ export function readItems(image: Uint8Array): ItemTables {
       ambushers: [...image.subarray(DS + 0x26b8, DS + 0x26b8 + 8)],
       fields: { dungeon: line(image, 0x26d0), outdoors: line(image, 0x26d9) },
     },
-    common: lines(image, { notHere: 0x606, onlyOnFoot: 0x61c, driftOnly: 0x933, what: 0x5f7 }),
+    common: lines(image, { notHere: 0x606, onlyOnFoot: 0x61c, driftOnly: 0x933, what: 0x5f7, cant: 0x5fe }),
     stoneColours: Array.from({ length: 8 }, (_, i) => line(image, word(image, 0x884 + 2 * i))),
   };
 }

@@ -9,13 +9,24 @@
 
 import { DS } from './itemText.ts';
 
-export type ArmsWord = 'readyWeapon' | 'forWho' | 'wearArmour' | 'a' | 'mayNot' | 'newOrder' | 'exchange' | 'with' | 'mustLead';
+export type ArmsWord =
+  | 'readyWeapon'
+  | 'readyWeaponFight'
+  | 'forWho'
+  | 'wearArmour'
+  | 'a'
+  | 'mayNot'
+  | 'newOrder'
+  | 'exchange'
+  | 'with'
+  | 'mustLead';
 
 export type ArmsText = Record<ArmsWord, string>;
 
 /** Each word's D_ address. */
 const AT: Record<ArmsWord, number> = {
   readyWeapon: 0x235b, // "Ready a weapon\n"
+  readyWeaponFight: 0x234c, // "Ready Weapon!\n" (in a fight; the weapons' list's title)
   forWho: 0x236b, // "for:\x12\x12\b"
   wearArmour: 0x237e, // "Wear Armour\n"
   a: 0x2322, // "\nA " (C_75DC)

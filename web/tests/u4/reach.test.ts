@@ -10,15 +10,23 @@ import { GameFiles } from '../../src/data/files.ts';
 import { readDungeon, type Dungeon } from '../../src/u4/data/dungeons.ts';
 import { canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
 import { node, roomExits, roomSides, type Node } from './dungeonWalk.ts';
-import { entryBlock } from '../../src/u4/game/battle.ts';
+import { entryBlock, roomNumber } from '../../src/u4/game/battle.ts';
 import { u4Files } from './helpers.ts';
 import { data } from './magicHelpers.ts';
 
 const HYTHLOTH = 0x17;
+const ABYSS = 0x18;
 
-/** Every cell reached from (loc, z, x, y), and the rooms entered ("loc,z,x,y" of the room's cell). */
-function walk(files: GameFiles, from: [number, number, number, number]): { cells: Set<Node>; rooms: Set<Node> } {
-  const dungeons = new Map(DUNGEON_FILES.slice(0, 7).map((n, i) => [0x11 + i, readDungeon(files.get(`${n}.DNG`))]));
+/**
+ * Every cell reached from (loc, z, x, y), and the rooms entered ("loc,z,x,y" of the room's cell). The Abyss's altars of
+ * the levels `answered` (0-7) are ways down, as C_0311 makes them.
+ */
+function walk(
+  files: GameFiles,
+  from: [number, number, number, number],
+  answered: readonly number[] = [],
+): { cells: Set<Node>; rooms: Set<Node> } {
+  const dungeons = new Map(DUNGEON_FILES.map((n, i) => [0x11 + i, readDungeon(files.get(`${n}.DNG`))]));
   const cells = new Set<Node>();
   const rooms = new Set<Node>();
   const queue: [number, number, number, number][] = [];
@@ -52,7 +60,8 @@ function walk(files: GameFiles, from: [number, number, number, number]): { cells
       if (canAdvance(n) || n === 0xa1) into(loc, z, nx, ny, f);
     }
     if (ladderUp(c) && z > 0) visit(loc, z - 1, x, y);
-    if (ladderDown(c) && z < 7) visit(loc, z + 1, x, y);
+    const answeredAltar = loc === ABYSS && c === 0xb0 && answered.includes(z);
+    if ((ladderDown(c) || answeredAltar) && z < 7) visit(loc, z + 1, x, y);
   }
   return { cells, rooms };
 }
@@ -103,7 +112,7 @@ describe('every dungeon walked on foot (the audit’s reachability check)', () =
     expect([...cells].some((k) => k.startsWith(`${HYTHLOTH},6,`))).toBe(false);
     expect([...cells].some((k) => k.startsWith(`${HYTHLOTH},5,`))).toBe(true);
   });
-  it('leaves no party of two to eight in a room without a side all may leave by, from every side it may come in by', () => {
+  it('leaves no party of two to eight in a room without a side all may leave by, from every side it may come in by (the Abyss’s 64 too)', () => {
     expect(stranded(data.files)).toEqual([]);
     // The check bites: Deceit's room 1 with the Avatar's place (come in from the east) walled about, alone.
     const files = new GameFiles(data.files.names().map((n) => [n, data.files.get(n)]));
@@ -119,10 +128,45 @@ describe('every dungeon walked on foot (the audit’s reachability check)', () =
   });
 });
 
+describe('the Abyss walked on foot (plan 9c)', () => {
+  const abyss = (): Dungeon => readDungeon(data.files.get('ABYSS.DNG'));
+  const ALL = [0, 1, 2, 3, 4, 5, 6, 7];
+  it('walks the Abyss from its way in to its eighth altar, each altar answered in turn, every level reached', () => {
+    const { cells } = walk(data.files, [ABYSS, 0, 1, 1], ALL);
+    const found = altars(abyss());
+    expect(found.map(([z]) => z)).toEqual([0, 1, 1, 2, 3, 4, 4, 5, 6, 7]); // two on levels 2 and 5 (O5)
+    for (const [z, x, y] of found) expect(cells.has(node(ABYSS, z, x, y)), `level ${z + 1}'s altar (${x},${y})`).toBe(true);
+    for (let z = 0; z < 8; z++)
+      expect(
+        [...cells].some((k) => k.startsWith(`${ABYSS},${z},`)),
+        `level ${z + 1}`,
+      ).toBe(true);
+    // No altar answered: level 1 alone (its altar the only way down).
+    expect([...walk(data.files, [ABYSS, 0, 1, 1]).cells].every((k) => k.startsWith(`${ABYSS},0,`))).toBe(true);
+  });
+  it('has a plain ladder down at (1,1) of level 2 - into a pocket of level 3, no way past Love’s altar (O4)', () => {
+    const d = abyss();
+    expect(d.levels[1][1 * 8 + 1]).toBe(0x20);
+    // From level 2's way in (under level 1's altar, 5,5), its altars left unanswered: the ladder is reached, and below
+    // it only row 1 and column 1 of level 3, its ladder up the one way on - Love's question cannot be skipped.
+    expect(d.levels[1][5 * 8 + 5]).toBe(0x10);
+    const skipped = walk(data.files, [ABYSS, 1, 5, 5], [0, 2, 3, 4, 5, 6, 7]);
+    expect(skipped.cells.has(node(ABYSS, 1, 1, 1))).toBe(true);
+    const below = [...skipped.cells].filter((k) => k.startsWith(`${ABYSS},2,`)).map((k) => k.split(',').map(Number));
+    expect(below.length).toBeGreaterThan(0);
+    for (const [, , x, y] of below) expect(x === 1 || y === 1, `(${x},${y})`).toBe(true);
+    expect([...skipped.cells].some((k) => /^24,[3-7],/.test(k))).toBe(false);
+    // Its two altars are reached from there too (O5).
+    const twos = altars(d).filter(([z]) => z === 1);
+    expect(twos).toHaveLength(2);
+    for (const [z, x, y] of twos) expect(skipped.cells.has(node(ABYSS, z, x, y))).toBe(true);
+  });
+});
+
 /** The rooms (and the side come in by, the party's size) where a party of two to eight shares no side to leave by. */
 function stranded(files: GameFiles): string[] {
   const out: string[] = [];
-  for (let loc = 0x11; loc <= HYTHLOTH; loc++) {
+  for (let loc = 0x11; loc <= ABYSS; loc++) {
     const d = readDungeon(files.get(`${DUNGEON_FILES[loc - 0x11]}.DNG`));
     for (let z = 0; z < 8; z++)
       for (let i = 0; i < 64; i++) {
@@ -133,7 +177,7 @@ function stranded(files: GameFiles): string[] {
           // Come in going `facing`: from the cell behind it, if that is not a wall.
           const [bx, by] = stepFrom(x, y, facing, -1);
           if (d.levels[z][by * 8 + bx] >> 4 === 0xf) continue;
-          const room = d.rooms[c & 0x0f];
+          const room = d.rooms[roomNumber(loc, z, c)];
           const block = entryBlock(facing);
           const places = Array.from({ length: 8 }, (_, k) => room.partyY[block][k] * 11 + room.partyX[block][k]);
           for (let size = 2; size <= 8; size++) {
@@ -143,7 +187,8 @@ function stranded(files: GameFiles): string[] {
             const shared = party
               .map((p) => roomSides(room, [p], new Set(opened)).sides)
               .reduce((a, b) => new Set([...a].filter((f) => b.has(f))));
-            if (shared.size === 0) out.push(`${DUNGEON_FILES[loc - 0x11]} room ${c & 15} (${x},${y},L${z + 1}) from ${facing}, ${size}`);
+            if (shared.size === 0)
+              out.push(`${DUNGEON_FILES[loc - 0x11]} room ${roomNumber(loc, z, c)} (${x},${y},L${z + 1}) from ${facing}, ${size}`);
           }
         }
       }

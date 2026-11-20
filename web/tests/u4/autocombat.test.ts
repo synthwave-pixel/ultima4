@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
-import { K, Pad } from '../../src/game/io.ts';
+import { K, LOST_FOCUS, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { autoKeys, autoPlays, setAutoCombat } from '../../src/u4/game/autocombat.ts';
@@ -157,5 +157,36 @@ describe('auto combat', () => {
     expect(await fight(g, view)).toBe('won');
     expect(g.options.autoCombat).toBe('all');
     expect(said.filter((t) => / with /.test(t)).length).toBeGreaterThan(1);
+  });
+
+  it('opens the Pause menu in the middle of an auto turn on Start, Select, Escape or a lost focus, as Ultima V’s', async () => {
+    for (const key of [Pad.Start, Pad.Select, K.Escape, LOST_FOCUS]) {
+      const { g, p, view } = field([[8, 8]]);
+      g.options.autoCombat = 'all';
+      let opened = 0;
+      view.pause = async () => void opened++;
+      p.keys.push(key);
+      expect(await fight(g, view), String(key)).toBe('won');
+      expect(opened, String(key)).toBe(1);
+    }
+  });
+
+  it('hands the next turn to the player where Auto combat is turned off there', async () => {
+    const { g, p, view, said } = field([[8, 8]]);
+    g.options.autoCombat = 'all';
+    view.pause = async () => void (g.options.autoCombat = 'off');
+    p.keys.push(Pad.Start);
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    expect(said.filter((t) => / with /.test(t))).toHaveLength(2); // the turn shown again, then waited on
+  });
+
+  it('waits as on a command while an auto turn plays (Auto Pause’s lost focus)', async () => {
+    const { g, p, view } = field([[8, 8]]);
+    g.options.autoCombat = 'all';
+    const waiting: boolean[] = [];
+    p.sleep = async () => void waiting.push(g.awaitingCommand);
+    await fight(g, view);
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting.every((w) => w)).toBe(true);
   });
 });
