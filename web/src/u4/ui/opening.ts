@@ -130,7 +130,8 @@ export function* openingSteps(
   }
   // The box unrolled from its middle, the view's squares laid in it (Gra_C into the picture, then its middle copied).
   const box: Indexed = { ...title, pixels: title.pixels.slice() };
-  for (let k = cut ? 20 : 1; k <= 20; k++) {
+  for (let k = 1; k <= 20; k++) {
+    if (cut) k = 20; // a key: the box whole at once (1985: loc_A = 20)
     view.animate(rand);
     const v = viewPicture(t.view, tiles, view.flow);
     for (let y = 0; y < v.height; y++)
@@ -140,7 +141,8 @@ export function* openingSteps(
   }
   // The creatures, their bottom rows first at the screen's top, coming down, a frame on each step; the view playing.
   let frames = 0;
-  for (let k = cut ? FRAME_ROWS : 1; k <= FRAME_ROWS; k++) {
+  for (let k = 1; k <= FRAME_ROWS; k++) {
+    if (cut) k = FRAME_ROWS; // a key: their whole frames at once, and no more (1985: loc_A = 32)
     for (const dragon of [false, true]) {
       const f = creatureFrame(animate, t, dragon, (dragon ? t.dragonFrames : t.daemonFrames)[frames]);
       copy(screen, f, 6, k, 0, FRAME_ROWS - k, 0, dragon ? 34 : 0);

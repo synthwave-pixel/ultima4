@@ -186,7 +186,8 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   g.text.clearArea(0, 0, 0x27, 0x18);
   g.draw.pen = 0;
   g.draw.fill(0, 0, 319, 199);
-  const story = new StoryScreen(g);
+  // The new game's pictures read once for its screens, the story's and the reading's.
+  const story = new StoryScreen(g, storyArt(g.data.files));
   await tellStory(g, t, story);
   const { reading, pic } = await theReading(g, t, story);
   await farewell(t, story, pic);
@@ -217,7 +218,7 @@ async function theReading(g: U4Game, t: TitleTables, s: StoryScreen): Promise<{ 
     const virtue = await chooseVirtue(g);
     if (virtue < 0) continue;
     const reading = readingFor(t, virtue, (n) => g.random(0, n - 1));
-    return { reading, pic: threadBeads(storyArt(g.data.files)('ABACUS'), t, reading) };
+    return { reading, pic: threadBeads(s.art('ABACUS'), t, reading) };
   }
 }
 

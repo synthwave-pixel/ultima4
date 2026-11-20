@@ -64,7 +64,6 @@ describe('the story’s pages (C_2883), by controller alone', () => {
     const s = tell(Array<number>(24).fill(Pad.A));
     await s.run();
     expect(s.waits.map((w) => w.row)).toEqual(Array.from({ length: 24 }, (_, i) => firstLine(i)));
-    expect(s.waits[23].row.startsWith('Upon the table she places')).toBe(true);
     for (const page of [0, 6, 11, 15, 17, 20, 21, 23]) expect(same(s.waits[page].last, page), `page ${page}`).toBe(true);
   });
 
@@ -93,6 +92,35 @@ describe('the story’s pages (C_2883), by controller alone', () => {
     expect(s.waits).toHaveLength(3);
     expect(same(s.shown(), 23)).toBe(true);
     expect(s.p.rows[19].join('').trim()).toBe('');
+  });
+
+  it('leaves for the gypsy’s table with Escape too', async () => {
+    const s = tell([Pad.A, K.Escape]);
+    await s.run();
+    expect(s.waits).toHaveLength(2);
+    expect(same(s.shown(), 23)).toBe(true);
+  });
+
+  it('in Enhanced reads a page a step at a time; Left onto the page before lands on its last step', async () => {
+    const s = tell([Pad.A, Pad.A, K.Left, K.Left, Pad.A, Pad.A, Pad.B], true);
+    // Each page two steps (paragraphs), 0 and 1.
+    let at = 0;
+    const steps: string[] = [];
+    s.p.fx.prose = () => {
+      at = 0;
+      return true;
+    };
+    s.p.fx.proseMore = () => at < 1;
+    s.p.fx.proseNext = () => `step ${++at}`;
+    s.p.fx.proseBack = () => (at > 0 ? `step ${--at}` : null);
+    const next = s.p.next!;
+    s.p.next = () => {
+      steps.push(`${s.waits.length}:${at}`);
+      return next();
+    };
+    await s.run();
+    // Page 0 step 0, step 1; page 1 step 0; Left: page 0 at its last step, 1; Left: its step 0; on: 1; on: page 1, 0.
+    expect(steps).toEqual(['0:0', '1:1', '2:0', '3:1', '4:0', '5:1', '6:0']);
   });
 
   it('in Enhanced sets each page by fx.prose in the band: the picture’s rows lit first, nothing printed', async () => {

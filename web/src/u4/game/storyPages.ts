@@ -14,7 +14,7 @@
 import { TICK_MS } from '../../game/effects.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { str, type TitleTables } from '../data/titleExe.ts';
-import { gateStep, pagePicture, STORY_PAGES, storyArt } from '../ui/storyPicture.ts';
+import { gateStep, pagePicture, STORY_PAGES } from '../ui/storyPicture.ts';
 import type { U4Game } from './game.ts';
 import type { StoryScreen } from './storyScreen.ts';
 
@@ -38,7 +38,7 @@ async function moveGate(g: U4Game, s: StoryScreen, tree: Indexed, rising: boolea
 
 /** The story to the gypsy's table: read through, or left by B (its picture then shown, the band empty). */
 export async function tellStory(g: U4Game, t: TitleTables, s: StoryScreen): Promise<void> {
-  const art = storyArt(g.data.files);
+  const art = s.art;
   let i = 0;
   let last = false;
   let ahead = true;

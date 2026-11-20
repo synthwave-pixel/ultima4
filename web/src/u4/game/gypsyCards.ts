@@ -19,7 +19,7 @@ import { K, Pad } from '../../game/io.ts';
 import type { ChoiceLayout } from '../../ui/storyText.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { str, type TitleTables } from '../data/titleExe.ts';
-import { CARD_RECTS, pagePicture, placeBead, placeCard, STORY_PAGES, storyArt } from '../ui/storyPicture.ts';
+import { CARD_RECTS, pagePicture, placeBead, placeCard, STORY_PAGES } from '../ui/storyPicture.ts';
 import type { U4Game } from './game.ts';
 import { rounds, type Reading } from './newGame.ts';
 import type { StoryScreen } from './storyScreen.ts';
@@ -101,7 +101,7 @@ async function typeAnswer(g: U4Game, s: StoryScreen, pic: Indexed, dilemma: stri
 
 /** The seven questions on the cards (C_2C12); the reading, and the abacus's picture as it ends. */
 export async function consultGypsy(g: U4Game, t: TitleTables, s: StoryScreen): Promise<{ reading: Reading; pic: Indexed }> {
-  const art = storyArt(g.data.files);
+  const art = s.art;
   const abacus = art('ABACUS');
   const pic = pagePicture(art, STORY_PAGES - 1);
   const asking = rounds(t, (n) => g.random(0, n - 1));

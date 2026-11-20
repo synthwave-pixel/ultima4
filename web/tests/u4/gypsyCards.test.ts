@@ -6,7 +6,8 @@ import { readTitleExe, str } from '../../src/u4/data/titleExe.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { consultGypsy, threadBeads, U4_CHOICE } from '../../src/u4/game/gypsyCards.ts';
-import { gypsy, readingFor, rounds } from '../../src/u4/game/newGame.ts';
+import { readingFor, rounds } from '../../src/u4/game/newGame.ts';
+import { picture } from '../../src/data/images.ts';
 import { farewell } from '../../src/u4/game/storyPages.ts';
 import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
 import { CARD_RECTS, pagePicture, storyArt } from '../../src/u4/ui/storyPicture.ts';
@@ -28,16 +29,26 @@ function seeded(seed: number): (n: number) => number {
 }
 
 describe('the rounds asked one by one (C_2C12)', () => {
-  it('end as gypsy() does, every question kept', () => {
+  it('ask all eight once, then two of the first four winners twice, then the last two', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const pick = (a: number, b: number): number => ((a + b + seed) & 1 ? a : b);
       const gen = rounds(t, seeded(seed));
+      const asked: [number, number, number][] = [];
       let r = gen.next(0);
-      while (!r.done) r = gen.next(pick(...r.value));
-      const whole = gypsy(t, pick, seeded(seed));
-      expect(r.value).toEqual(whole);
-      expect(whole.asked).toHaveLength(7);
-      expect(whole.asked.at(-1)!.won).toBe(whole.virtue);
+      while (!r.done) {
+        const [a, b] = r.value;
+        const won = (a + b + seed) & 1 ? a : b;
+        asked.push([a, b, won]);
+        r = gen.next(won);
+      }
+      expect(asked).toHaveLength(7);
+      expect(asked.every(([a, b]) => a < b)).toBe(true);
+      const virtues = (qs: [number, number, number][]): number[] => qs.flatMap(([a, b]) => [a, b]).sort();
+      const winners = (qs: [number, number, number][]): number[] => qs.map(([, , w]) => w).sort();
+      expect(virtues(asked.slice(0, 4))).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      expect(virtues(asked.slice(4, 6))).toEqual(winners(asked.slice(0, 4)));
+      expect(virtues(asked.slice(6))).toEqual(winners(asked.slice(4, 6)));
+      expect(r.value.virtue).toBe(asked[6][2]);
+      expect(r.value.asked.map((q) => [q.a, q.b, q.won])).toEqual(asked);
     }
   });
 });
@@ -62,6 +73,17 @@ function consult(keys: number[], look: { enhanced?: boolean; choice?: boolean; i
   g.options.input = look.input ?? 'controller';
   g.options.tileSet = look.enhanced ? 'standard' : 'original';
   const rows: string[] = [];
+  // The picture (320 by 152) on show at each wait, as drawn.
+  const pics: (Indexed | null)[] = [];
+  let shown: Indexed | null = null;
+  p.fx.image = (res, i) => {
+    const v = picture(res, i);
+    if (v?.width !== 320 || v.height !== 152) return;
+    const pixels = new Uint8Array(320 * 152);
+    for (let y = 0; y < 152; y++)
+      for (let x = 0; x < 320; x++) pixels[y * 320 + x] = (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+    shown = { width: 320, height: 152, pixels, palette: abacus.palette };
+  };
   const choices: { lit: number; layout: unknown }[] = [];
   const fires: (number[] | null)[] = [];
   let n = 0;
@@ -71,6 +93,7 @@ function consult(keys: number[], look: { enhanced?: boolean; choice?: boolean; i
   };
   p.next = () => {
     rows.push(p.rows[19].join('').trimEnd());
+    pics.push(shown);
     return key();
   };
   p.pollKey = key;
@@ -83,7 +106,7 @@ function consult(keys: number[], look: { enhanced?: boolean; choice?: boolean; i
     };
     p.fx.stage = (scene) => void fires.push(scene?.fire ? [...scene.fire] : null);
   }
-  return { g, p, rows, choices, fires, run: () => consultGypsy(g, t, new StoryScreen(g)) };
+  return { g, p, rows, pics, choices, fires, run: () => consultGypsy(g, t, new StoryScreen(g)) };
 }
 
 describe('the gypsy’s cards in Retro (C_2C12), by controller alone', () => {
@@ -92,12 +115,26 @@ describe('the gypsy’s cards in Retro (C_2C12), by controller alone', () => {
     const s = consult(answers.flatMap((a) => [Pad.A, a]));
     const { reading } = await s.run();
     reading.asked.forEach((q, i) => expect(q.won).toBe(answers[i] === Pad.A ? q.a : q.b));
-    expect(s.rows[0]).toBe('The gypsy places the first two cards');
-    expect(s.rows[6]).toBe('The gypsy places two more of the cards');
-    expect(s.rows[12]).toBe('The gypsy places the last two cards');
+    // The first, the fourth and the seventh question's page: STR(0x35), STR(0x36), STR(0x37) on its first row.
+    expect([s.rows[0], s.rows[6], s.rows[12]]).toEqual([0x35, 0x36, 0x37].map((i) => str(t, i).trimEnd()));
     const [a, b] = [reading.asked[0].a, reading.asked[0].b];
     expect(s.rows[1]).toBe(str(t, t.dilemmaAt[a] + b).split('\n')[0]);
     expect(reading.virtue).toBe(reading.asked[6].won);
+    // Each question's page shows its two cards: the lower virtue's at the left, the other's at the right (C_2B6D).
+    reading.asked.forEach((q, i) => {
+      const pic = s.pics[i * 2]!;
+      for (const [v, side] of [
+        [q.a, 0],
+        [q.b, 1],
+      ]) {
+        const file = readPicture(files, t.cardFiles[v >> 1].replace('.EGA', ''), 'ega');
+        const [fx, px] = [v & 1 ? 216 : 8, side ? 216 : 8];
+        let same = true;
+        for (let y = 12; y < 136 && same; y++)
+          for (let x = 0; x < 96; x++) if (pic.pixels[y * 320 + px + x] !== file.pixels[y * 320 + fx + x]) same = false;
+        expect(same, `question ${i}, virtue ${v}`).toBe(true);
+      }
+    });
   });
 
   it('draws a white bead for the chosen and a black for the other, in the question’s row', async () => {
@@ -182,6 +219,22 @@ describe('the farewell (C_271D: STR(0x42), STR(0x43))', () => {
       return keys.shift();
     };
     await farewell(t, new StoryScreen(g), pagePicture(storyArt(files), 23));
-    expect(rows).toEqual(['With the final choice, the incense', 'There is a moment of intense, wrenching']);
+    expect(rows).toEqual([0x42, 0x43].map((i) => str(t, i).split('\n')[0]));
+  });
+
+  it('goes back to its first page with Left, and on again', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(files), p);
+    g.options.input = 'controller';
+    g.options.tileSet = 'original';
+    const rows: string[] = [];
+    const keys = [Pad.A, K.Left, Pad.A, Pad.A];
+    p.next = () => {
+      rows.push(p.rows[19].join('').trimEnd());
+      return keys.shift();
+    };
+    await farewell(t, new StoryScreen(g), pagePicture(storyArt(files), 23));
+    const [first, second] = [0x42, 0x43].map((i) => str(t, i).split('\n')[0]);
+    expect(rows).toEqual([first, second, first, second]);
   });
 });

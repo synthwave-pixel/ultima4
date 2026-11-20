@@ -4,7 +4,7 @@ import { readShapes, type Indexed } from '../../src/u4/data/shapes.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { TitleView } from '../../src/u4/game/titleView.ts';
 import { openingSteps, type Piece } from '../../src/u4/ui/opening.ts';
-import { composeTitle, creatureFrame } from '../../src/u4/ui/titlePicture.ts';
+import { composeTitle, creatureFrame, viewPicture } from '../../src/u4/ui/titlePicture.ts';
 import { u4Files } from './helpers.ts';
 
 const files = u4Files();
@@ -42,6 +42,14 @@ function run(cutAt = -1): Run {
 }
 
 const whole = run();
+
+/** A screen black but for the view's D_3683 squares in the box, their water flowed `flow` rows. */
+function viewInBox(flow: number): Uint8Array {
+  const v = viewPicture(t.view, art.tiles, flow);
+  const out = new Uint8Array(320 * 200);
+  for (let y = 0; y < v.height; y++) out.set(v.pixels.subarray(y * v.width, (y + 1) * v.width), (104 + y) * 320 + 8);
+  return out;
+}
 const pieces = (r: Run): Piece[] => r.steps.map((s) => s.piece).filter((p, i, all) => i === 0 || all[i - 1] !== p);
 const of = (piece: Piece): Run['steps'] => whole.steps.filter((s) => s.piece === piece);
 const shot = (pixels: Uint8Array): Indexed => ({ ...art.title, pixels });
@@ -81,6 +89,56 @@ describe("Ultima IV's opening (C_068C)", () => {
       for (let y = 21; y < 29; y++) expect(at(now, x, y)).toBe(at(before, x, y));
     }
     expect(drawn).toBeGreaterThan(0);
+  });
+
+  it('brings "present" down from row 33: its last row first', () => {
+    const first = shot(of('present')[0].screen);
+    for (let x = 112; x < 232; x++) {
+      expect(at(first, x, 33)).toBe(at(art.title, x, 4));
+      for (let y = 34; y < 38; y++) expect(at(first, x, y)).toBe(0);
+    }
+    const third = shot(of('present')[2].screen);
+    for (let x = 112; x < 232; x++) for (let k = 0; k < 3; k++) expect(at(third, x, 33 + k)).toBe(at(art.title, x, 2 + k));
+  });
+
+  it('opens "Quest of the Avatar" from its middle, row 86, up and down', () => {
+    const first = shot(of('quest')[0].screen);
+    const second = shot(of('quest')[1].screen);
+    for (let x = 24; x < 288; x++) {
+      expect(at(first, x, 85)).toBe(at(art.title, x, 81)); // the upper half's first row, just above the middle
+      expect(at(first, x, 86)).toBe(at(art.title, x, 92)); // the lower half's last row, at the middle
+      expect([at(second, x, 84), at(second, x, 85)]).toEqual([at(art.title, x, 81), at(art.title, x, 82)]);
+      expect([at(second, x, 86), at(second, x, 87)]).toEqual([at(art.title, x, 91), at(art.title, x, 92)]);
+    }
+  });
+
+  it('flows the water in the box as it unrolls', () => {
+    const box = of('box');
+    const water = t.view.findIndex((sq) => sq <= 2); // the first square of water
+    const [sx, sy] = [8 + (water % 19) * 16, 104 + Math.floor(water / 19) * 16];
+    const square = (p: Indexed): number[] => {
+      const out: number[] = [];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) out.push(at(p, sx + x, sy + y));
+      return out;
+    };
+    const flowed = (n: number): number[] => square(shot(viewInBox(n)));
+    // Twenty steps, a flow each (C_034D): the water's rows run down twenty, and differ from where they began.
+    expect(square(shot(box.at(-1)!.screen))).toEqual(flowed(20));
+    expect(flowed(20)).not.toEqual(flowed(0));
+  });
+
+  it('is cut short in the creatures’ coming: one more frame, then the title (1985: loc_A = 32)', () => {
+    const at0 = whole.steps.indexOf(of('creatures')[0]);
+    const cut = run(at0);
+    expect(cut.frames).toBe(2);
+    expect(cut.steps).toHaveLength(at0 + 1);
+  });
+
+  it('is cut short in the box: its last step at once, then the creatures whole', () => {
+    const at0 = whole.steps.indexOf(of('box')[0]);
+    const cut = run(at0);
+    expect(cut.steps).toHaveLength(at0 + 1);
+    expect(cut.frames).toBe(1);
   });
 
   it('dissolves Ultima IV in: little of it at the first pass, all of it at the last, nothing but its own pixels', () => {

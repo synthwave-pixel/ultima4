@@ -247,6 +247,19 @@ describe('a new game’s reading, by controller alone', () => {
     expect(atStory.every((idle) => idle === null)).toBe(true);
   });
 
+  it('reads each of the new game’s pictures once, the story’s and the reading’s', async () => {
+    const s = play([...NAME, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
+    const files = s.g.data.files;
+    const get = files.get.bind(files);
+    const reads = new Map<string, number>();
+    files.get = (name: string) => {
+      reads.set(name, (reads.get(name) ?? 0) + 1);
+      return get(name);
+    };
+    expect(await s.made()).toBe(true);
+    expect(reads.get('ABACUS.EGA')).toBe(1); // the story's last page and the abacus threaded after Choose thy virtue
+  });
+
   it('goes back to the choice with B at Thy Virtue; B at the choice does nothing', async () => {
     const s = play([...NAME, Pad.A, Pad.B, Pad.B, K.Down, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
     expect(await s.made()).toBe(true);

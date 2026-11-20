@@ -225,7 +225,8 @@ describe("Ultima IV's view of Britannia at the title (C_05A4), by controller alo
       if (x === 8 && y === 104 && borders.length === 0) borders.push(p.rows[12].join(''), p.rows[23].join(''));
     };
     await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
-    expect(views).toBeDefined();
+    expect(views).toHaveLength(1); // the view played once, its first frame over the borders as checked
+    expect(views[0].length).toBeGreaterThanOrEqual(3);
     expect(borders).toEqual([' '.repeat(40), ' '.repeat(40)]);
   });
 

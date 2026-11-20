@@ -13,7 +13,7 @@ import { K, Pad } from '../../game/io.ts';
 import { blinker, waitMark } from '../../game/waitMark.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource } from '../ui/titlePicture.ts';
-import { PICTURE_H } from '../ui/storyPicture.ts';
+import { PICTURE_H, storyArt, type StoryArt } from '../ui/storyPicture.ts';
 import type { U4Game } from './game.ts';
 
 /** The words' first row (C_271D: txt_Y 19), and the screen's last. */
@@ -60,7 +60,11 @@ export class StoryScreen {
   /** Whether the page on show was set by the look (fx.prose), its steps read through fx.proseNext. */
   private prose = false;
 
-  constructor(private readonly g: U4Game) {}
+  /** `art`, the new game's pictures, read once for all its screens (the story, the cards, the abacus). */
+  constructor(
+    private readonly g: U4Game,
+    readonly art: StoryArt = storyArt(g.data.files),
+  ) {}
 
   /** The picture over the screen's top 152 rows, the band below left as it is. */
   show(pic: Indexed): void {
