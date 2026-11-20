@@ -28,6 +28,18 @@ as the sessions that play it do:
 `node web/tools/pilot/shots.mjs` beside it takes `bot.shot(name)`'s pictures
 (`screenshots/<name>.png` at the repository's root, out of git).
 
+`node web/tools/pilot/u4/serve.mjs` (port 5199) serves the bot as it is on
+disk and keeps the run: evaluate it from there,
+
+    (0, eval)(await (await fetch('http://localhost:5199/bot.js')).text())
+
+and an edit to `bot.js` mid-run does not reload the game (a script fetched
+through the dev server joins its module graph, and an edit to it reloads the
+page). `bot.keep(name)` and `bot.keepLog()` post the saved game and the
+log to `screenshots/u4-pilot/<name>.json` (out of git), the run's save chain;
+`bot.fetchKept(name)` reads one back. An edit under `src/` still reloads the
+page: save first (`bot.save()`), then `bot.journeyOnward()`.
+
 ## The keys
 
 The bot needs Controller input (Settings, Gameplay; the default): there a
@@ -83,6 +95,66 @@ while it waits (`src/ui/holds.ts`), and a held d-pad walks on.
   (plan 12d plays the dungeons in the first person).
 - `bot.shot(name)` a PNG of the canvas, posted to `../shots.mjs`.
 
+## Britannia and the places (plan 12b)
+
+- **The way.** `bot.path(x, y, { near })` is cheapest by the ground's
+  slowing (swamp, scrub, forest, hills; the fields gone round), steps
+  through a door east or west (Open first; a locked one only with a key,
+  Jimmy), never north or south through one, and keeps off the moongate's
+  square; a ship's square is a step for a party on foot (to board). `near`:
+  beside the square is enough. `bot.walk` follows it, planning again where
+  the party is not where it was to be (a moongate opened on the way too),
+  takes the chests the creatures leave (`bot.loot`, Get chest - never a
+  town's), and rests where hurt (`bot.rest`: Hole up once in a hundred moves,
+  off the horse and on again). `bot.leave()` goes out by the nearest edge
+  (Lord British's second floor by its ladder first). `bot.pass(n)` and
+  `bot.waitUntil(pred, max)` pass turns.
+- **Regions and gates.** `bot.region(x, y)` is the land a square is joined
+  to on foot; `bot.gates()` the moongates with theirs. The moons are read
+  from the play screen (`window.u4.play.moons`) and stepped ahead
+  (`bot.moonsAhead(n)`, a step a turn as moons.ts); each gate opens onto the
+  same three gates every time round (`bot.gateLinks()`), so
+  `bot.gateRoute(from, to)` finds the rides from one region to another.
+  `bot.gate(to)` walks beside the gate whose moons come first, waits, and
+  steps in when it is open onto gate `to`.
+- **Craft.** `bot.mount(gallop)` (Mount horse, Yell); `bot.ships()`,
+  `bot.toShip()` (the nearest the party can walk beside, boarded on foot),
+  `bot.landAt(x, y)` (the voyage to the water beside the goal's land that
+  makes the voyage and the walk shortest, X-it, walk), and
+  `bot.huntShip({ max })`: at the shore of the party's land whose window is
+  most deep water and least land, turns passed and what comes fought (a
+  pirate beside attacked) till a pirate's ship is left; boarded. Given up if
+  the party is raised.
+- **`bot.travel(x, y)`** puts these together from anywhere above ground:
+  out of a place, on foot where the land joins, else the gates' rides, else
+  a ship (hunted where none can be walked to).
+- **Places.** `bot.doPlace({ shops, records, stay })` enters, plays every
+  floor (`bot.toFloor`: Lord British's two by their ladders, never
+  Hythloth's on the second row), talks to everyone (`bot.talkFloor`, the
+  nearest first, a conversation's record once a visit, one who turned away
+  tried again), does `shops` (on the castle's first floor) and leaves.
+  `bot.talkTo(slot)` walks beside them and drives the talk
+  (`bot.drive(policy)`, every page turned with A): every line of Your
+  Interest not dimmed but Join; a beggar given a gold piece once a visit
+  (two or more held); a question's Yes and then, asked again, its No - but a
+  humility question's No always; Lord British's topics, Help and Health
+  (No where hurt). A townsman whose own keyword the menu cannot offer yet is
+  noted (`bot.log.revisit`); `bot.revisits()` lists those a word since heard
+  now fits, and `bot.revisitAll()` plays them.
+- **Shops.** `bot.shop(kind, want)` waits across the counter (shops.ts's
+  rows) for the merchant: `food` `{ packs }`, `reagents` `{ each: [[index,
+n]] }` paid the price asked, `weapons`/`armour` `{ buy: /pattern/, n,
+ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
+  poisoned cured, the hurt healed, the dead raised, as the purse allows; the
+  blood given), `inn` `{ stay }`, `hawkwind` (every virtue asked, each band
+  logged). `bot.healUp()`, `bot.lordBritish()`.
+- **The leg.** `bot.tour(places, { shops, keep })` travels to each place
+  (locations 1-16), plays it, heals, saves and keeps the save and the log;
+  `bot.wordsNeeded()` checks the words the end needs against the game's own
+  lists (the eight mantras as the shrine offers them, the Word's syllables as
+  the Codex's lists have them). `bot.setRules(rules)` (Pause, Gameplay,
+  Rules) and `bot.journeyOnward(name)` serve the spot checks.
+
 ## The run's log
 
 `bot.log` is kept in the page's storage (`pilot.u4.log`), so it outlives a
@@ -90,7 +162,13 @@ reload: the keys pressed, the moves (`PARTY.SAV`'s), the fights met (with
 the foe's name), the deaths (Lord British's raising), the karma by virtue,
 every word heard (the party's vocabulary as it grows), and the events in
 order (places entered, cheats taken, saves). It is updated after every
-press. `bot.report()` prints it; `bot.newLog()` begins a fresh one.
+press; fights and Lord British's raisings are watched on a timer too (auto
+combat may begin and end a fight between presses). Plan 12b adds the places
+played (`places`: visits, talked, seconds, missed), the questions answered
+(`asked`), the townsfolk to see again (`revisit`), Hawkwind's readings
+(`seer`: moves, virtue, karma, band), chests opened, rests, gate rides,
+voyages and hunts. The newest 500 events are kept. `bot.report()` prints it;
+`bot.newLog()` begins a fresh one.
 
 Evaluating `bot.js` again stops any loop of the copy before it (each copy
 has its generation, `bot.gen`).

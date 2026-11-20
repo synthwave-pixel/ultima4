@@ -89,6 +89,13 @@
       B.note('fight', { foe: B.creatureName?.(g.battle.foe) ?? g.battle.foe });
     }
     seen.battle = g.battle;
+    // Lord British's raising, caught as it stands (the next step leaves his side).
+    const raised = raisedHere();
+    if (raised && !seen.raised) {
+      B.log.deaths++;
+      B.note('death');
+    }
+    seen.raised = raised;
   };
   const watcher = setInterval(() => (alive() ? watchFights() : clearInterval(watcher)), 25);
   B.observe = () => {
@@ -102,12 +109,6 @@
         B.note('word', { word: w });
       }
     watchFights();
-    const raised = raisedHere();
-    if (raised && !seen.raised) {
-      B.log.deaths++;
-      B.note('death');
-    }
-    seen.raised = raised;
     if (s.location !== seen.place) {
       seen.place = s.location;
       B.note('place');
@@ -223,6 +224,18 @@
     for (let i = 0; i < 3 && g.options.autoCombat !== mode; i++) await B.pause(/^Auto combat/);
     return g.options.autoCombat === mode;
   };
+  /** The rules set to `rules` ('story', 'modern', 'classic') as a player sets them: Pause, Gameplay, the Rules line pressed till it says so. */
+  B.setRules = async (rules) => {
+    await B.closeMenus();
+    await B.ready();
+    B.key('Start');
+    await sleep(80);
+    await B.pick(/^Gameplay$/);
+    for (let i = 0; i < 4 && g.options.rules !== rules; i++) await B.pick(/^Rules:/);
+    await B.closeMenus();
+    B.note('rules', { rules: g.options.rules });
+    return g.options.rules === rules;
+  };
   /** Pause, Save game. Whether it saved (greyed in a town or a fight: the menu left as it was, then resumed). */
   B.save = async () => {
     const before = (await import('/src/game/storage.ts')).localSave.writes;
@@ -286,13 +299,13 @@
     }
   };
   const hasSave = async () => (await import('/src/game/storage.ts')).localSave.read() !== null;
-  /** Journey Onward: the saved game taken up (the title's bar rests on it when there is one). */
-  B.journeyOnward = async () => {
+  /** Journey Onward: the saved game taken up (the title's bar rests on it when there is one); `who` a character's name. */
+  B.journeyOnward = async (who = null) => {
     await titleMenu();
     B.key('A');
     for (let t = 0; t < 400 && !(g.inPlay && B.waiting()); t++) {
-      // More than one character: the latest's.
-      if (B.menu()) await B.pick(0);
+      // More than one character: the latest's, or the one named `who` (Whose journey?).
+      if (B.menu()) await B.pick(who && B.menu().title === 'Whose journey?' ? new RegExp(`^${who},`) : 0);
       await sleep(50);
     }
     B.note('journey onward');
@@ -565,11 +578,22 @@
         continue;
       }
       stuck = 0;
-      const d = way.shift();
+      const d = way[0];
       const [, dx, dy] = DIRS.find((e) => e[0] === d);
       const size = g.town ? 32 : 256;
-      at = `${g.s.location}.${g.town?.floor}.${(g.s.x + dx + size) % size}.${(g.s.y + dy + size) % size}`;
+      const [nx, ny] = [(g.s.x + dx + size) % size, (g.s.y + dy + size) % size];
+      // A moongate opened on the way since it was planned: planned again round it (a step in is a ride elsewhere).
+      const gate = g.town || B.ship() ? null : B.gateAt();
+      if (gate && gate[0] === nx && gate[1] === ny && !(nx === (x & 0xff) && ny === (y & 0xff))) {
+        way = [];
+        continue;
+      }
+      way.shift();
+      at = `${g.s.location}.${g.town?.floor}.${nx}.${ny}`;
+      const was = [g.s.x, g.s.y, g.s.location];
       await B.step(d);
+      if (!g.town && was[2] === 0 && g.s.location === 0 && Math.abs(g.s.x - was[0]) + Math.abs(g.s.y - was[1]) > 2 && !B.ship())
+        B.note('carried', { from: was.slice(0, 2), to: [g.s.x, g.s.y] });
       if (loot && g.s.location === 0 && !g.battle) await B.loot();
       if (g.s.location === 0 && (await B.rest())) way = [];
     }
@@ -577,6 +601,8 @@
   };
   /** Out of the place by the nearest edge (Britannia's square of it after). Whether out. */
   B.leave = async (budget = 400) => {
+    // Lord British's second floor has no way out but its ladders: down first.
+    if (g.town?.floor === 2) await B.toFloor(1);
     for (let k = 0; k < budget && g.town && alive(); k++) {
       await B.toPrompt();
       if (!g.town) break;
@@ -783,6 +809,36 @@
     }
     return false;
   };
+  /**
+   * Which gates lead where, by the moons as they go (moons.ts: Felucca's counter three times Trammel's, a constant
+   * between, so each gate opens onto three gates only, the same each time round): gate -> the gates it opens onto.
+   */
+  B.gateLinks = () => {
+    const links = Array.from({ length: 8 }, () => new Set());
+    for (const m of B.moonsAhead(1100)) if (m.gt === GATE_OPEN && !(m.tp === 4 && m.fp === 4)) links[m.tp].add(m.fp);
+    return links.map((l) => [...l]);
+  };
+  /** The gates to ride through in turn from region `from` to region `to` (breadth first), or null. */
+  B.gateRoute = (from, to) => {
+    const gates = B.gates();
+    const links = B.gateLinks();
+    const prev = new Map([[from, null]]);
+    const q = [from];
+    for (let h = 0; h < q.length; h++) {
+      const r = q[h];
+      for (const gt of gates.filter((t) => t.region === r))
+        for (const j of links[gt.i]) {
+          const nr = gates[j].region;
+          if (prev.has(nr)) continue;
+          prev.set(nr, [r, j]);
+          q.push(nr);
+        }
+    }
+    if (!prev.has(to) || from === to) return null;
+    const out = [];
+    for (let r = to; prev.get(r); r = prev.get(r)[0]) out.unshift(prev.get(r)[1]);
+    return out;
+  };
   /** Mounted on a horse underfoot (Mount horse), and its gallop set (Yell): whether on horseback. */
   B.mount = async (gallop = true) => {
     await B.toPrompt();
@@ -805,12 +861,16 @@
   B.toShip = async () => {
     await B.toPrompt();
     if (B.ship()) return true;
-    const sh = B.ships()[0];
+    // The nearest the party can walk beside (one left at sea after a fight there cannot be).
+    const sh = B.ships().find(([x, y]) => (g.s.x === x && g.s.y === y) || B.path(x, y, { near: true }));
     if (!sh) return false;
     if (g.s.x !== sh[0] || g.s.y !== sh[1]) {
       if (!(await B.walk(sh[0], sh[1], { near: true }))) return false;
       const d = DIRS.find(([, dx, dy]) => ((g.s.x + dx) & 0xff) === sh[0] && ((g.s.y + dy) & 0xff) === sh[1]);
       if (!d) return false;
+      // A ship is boarded on foot: the horse left on the shore.
+      if (B.onHorse()) await B.cmd(/^Dismount$/);
+      await B.toPrompt();
       await B.step(d[0]);
     }
     if (g.s.x !== sh[0] || g.s.y !== sh[1]) return false;
@@ -859,7 +919,7 @@
    * The way to (x, y) in Britannia, from a place too (left first): on foot (or horseback) where the land joins; else
    * through the moongates, from a gate of the party's region to one of the goal's; else by ship. Whether it got there.
    */
-  B.travel = async (x, y) => {
+  B.travel = async (x, y, { hunt = true } = {}) => {
     await mods;
     await B.toPrompt();
     if (g.town) await B.leave();
@@ -870,15 +930,14 @@
       if (B.ship()) return B.landAt(x, y);
       const here = B.region(g.s.x, g.s.y);
       if (here === want) return B.walk(x, y, { budget: 4000 });
-      const gates = B.gates();
-      const out = gates.filter((t) => t.region === want);
-      if (out.length && gates.some((t) => t.region === here)) {
-        // The goal's gate nearest it.
-        out.sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)));
-        if (!(await B.gate(out[0].i))) return false;
+      const hops = B.gateRoute(here, want);
+      if (hops?.length) {
+        if (!(await B.gate(hops[0]))) return false;
         continue;
       }
-      if (B.ships().length) return B.landAt(x, y);
+      // A ship the party can walk to, else one taken from the pirates (bot.huntShip), and sailed.
+      const reach = B.ships().some(([sx, sy]) => B.path(sx, sy, { near: true }));
+      if (reach || (hunt && (await B.huntShip()))) return B.landAt(x, y);
       return false;
     }
     return false;
@@ -888,26 +947,39 @@
    * passed and what comes fought - a pirate's ship beside attacked - till a ship is left in Britannia's table; boarded.
    * `max` turns at most. Whether aboard.
    */
-  B.huntShip = async ({ max = 3000, far = 12 } = {}) => {
+  B.huntShip = async ({ max = 3000 } = {}) => {
     await B.toPrompt();
+    if (g.town) await B.leave();
     const W = g.world;
+    const here = B.region(g.s.x, g.s.y);
+    // The shore of the party's land whose window (the 32 squares about it where creatures come, six off each way at
+    // least: wanderers.ts spawn) is most deep water and least land - pirates and sea creatures, few orcs - not too far.
     let best = null;
-    for (let dy = -far; dy <= far; dy++)
-      for (let dx = -far; dx <= far; dx++) {
-        const [x, y] = [(g.s.x + dx) & 0xff, (g.s.y + dy) & 0xff];
-        if (!B.walkable(W[y * 256 + x]) || B.region(x, y) !== B.region(g.s.x, g.s.y)) continue;
-        if (!DIRS.some(([, ex, ey]) => sailable(W[((y + ey) & 0xff) * 256 + ((x + ex) & 0xff)]))) continue;
-        let water = 0;
-        for (let wy = -8; wy <= 8; wy++)
-          for (let wx = -8; wx <= 8; wx++) if (W[((y + wy) & 0xff) * 256 + ((x + wx) & 0xff)] < 0x02) water++;
-        if (!best || water > best.water) best = { x, y, water };
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 256; x++) {
+        if (!B.walkable(W[y * 256 + x]) || B.region(x, y) !== here) continue;
+        if (!DIRS.some(([, ex, ey]) => W[((y + ey) & 0xff) * 256 + ((x + ex) & 0xff)] < 0x02)) continue;
+        let score = 0;
+        for (let dy = -16; dy < 16; dy++)
+          for (let dx = -16; dx < 16; dx++) {
+            if (Math.abs(dx) < 6 || Math.abs(dy) < 6) continue;
+            const t = W[((y + dy) & 0xff) * 256 + ((x + dx) & 0xff)];
+            score += t < 0x02 ? 1 : t >= 0x04 && t < 0x08 ? -1 : 0;
+          }
+        const far = Math.min(Math.abs(x - g.s.x), 256 - Math.abs(x - g.s.x)) + Math.min(Math.abs(y - g.s.y), 256 - Math.abs(y - g.s.y));
+        score -= far / 4;
+        if (!best || score > best.score) best = { x, y, score };
       }
     if (!best) return false;
     B.note('hunt', { at: [best.x, best.y] });
-    await B.walk(best.x, best.y);
+    await B.walk(best.x, best.y, { budget: 4000 });
+    const deaths = B.log.deaths;
+    const before = B.ships().length;
     for (let t = 0; t < max && alive(); t++) {
-      if (B.ships().length) return B.toShip();
+      if (B.ships().length > before) return B.toShip();
       await B.toPrompt();
+      // Raised in Lord British's castle: the hunt given up.
+      if (B.log.deaths !== deaths || g.s.location !== 0) return false;
       await B.rest(0.4);
       // A pirate beside: attacked (pirates are no innocents: a plain Attack).
       const n = g.monsters;
@@ -1094,6 +1166,7 @@
           const at = String(g.s.location);
           const list = (B.log.revisit[at] ??= []);
           if (missing.length && !list.includes(record)) list.push(record);
+          (B.log.unoffered ??= {})[`${at}.${record}`] = missing.length;
           if (!missing.length && list.includes(record)) list.splice(list.indexOf(record), 1);
         }
         keepLog();
@@ -1179,12 +1252,13 @@
     const floors = loc === 1 ? [1, 2] : [1];
     for (const f of floors) {
       if (!(await B.toFloor(f))) continue;
-      const got = await B.talkFloor(records?.[f] ?? records);
+      const got = await B.talkFloor(Array.isArray(records) || !records ? records : records[f]);
       out.talked.push(...got.talked);
       out.missed.push(...got.missed);
     }
-    for (const [kind, want] of shops) out[kind] = await B.shop(kind, want);
+    // The shops on the first floor (Hawkwind's is Lord British's first).
     if (loc === 1 && g.town?.floor !== 1) await B.toFloor(1);
+    for (const [kind, want] of shops) out[kind] = await B.shop(kind, want);
     if (!stay) await B.leave();
     out.words = g.words.all().length - before;
     out.seconds = Math.round((performance.now() - t0) / 1000);
@@ -1302,7 +1376,8 @@
       if (t === 'You say') {
         if (st.stage === 'start') return ((st.stage = need() ? 'service' : 'blood'), need() ? 'Yes' : 'No');
         if (st.stage === 'pay') return ((st.stage = 'more'), 'Yes');
-        if (st.stage === 'more') return ((st.stage = 'blood'), 'No');
+        // Another need (the poisoned cured, then healed): round again.
+        if (st.stage === 'more') return need() ? ((st.stage = 'service'), 'Yes') : ((st.stage = 'blood'), 'No');
         return want.blood === false ? L[1] : 'Yes';
       }
     }
@@ -1373,6 +1448,108 @@
   B.keepLog = (name = 'log') => B.post(name, JSON.stringify(B.log, null, 1));
   /** A saved game kept by serve.mjs read back, to be put back by the title's Manage Saves (its text). */
   B.fetchKept = async (name) => (await fetch(`http://localhost:5199/keep?name=${encodeURIComponent(name)}`)).text();
+
+  // --- Tours (plan 12b): places in turn, the revisits, Lord British.
+  /** The square in Britannia of location `loc` (1-32), AVATAR.EXE's. */
+  B.square = (loc) => g.data.exe.places[loc - 1];
+  /** Lord British's castle, his second floor, and an audience with him (levels, healing, his topics). */
+  B.lordBritish = async () => {
+    await B.toPrompt();
+    if (g.s.location !== 1) {
+      if (!(await B.travel(...B.square(1)))) return 'not reached';
+      await B.cmd(/^Enter$/);
+      await B.toPrompt();
+    }
+    if (!(await B.toFloor(2))) return 'no second floor';
+    const n = g.monsters;
+    const lb = [...Array(32).keys()].find((i) => n.baseTile[i] === 0x5e);
+    if (lb === undefined) return 'not here';
+    const what = await B.talkTo(lb);
+    B.note('lord british', { what, level: g.s.members.slice(0, g.s.size).map((m) => m.maxHp / 100) });
+    return what;
+  };
+  /** Healed where the party is hurt: by the place's healer if it has one and the purse can pay, else by Lord British. */
+  B.healUp = async () => {
+    const s = g.s;
+    const hurt = s.members.slice(0, s.size).some((m) => m.status !== 'G' || m.hp < m.maxHp * 0.7);
+    if (!hurt) return 'well';
+    // The healer for the poisoned or dead, or where the purse is full; a hurt left to a rest outside or Lord British.
+    const needs = s.members.slice(0, s.size).some((m) => m.status === 'P' || m.status === 'D');
+    if (g.town && s.location !== 1 && (needs ? s.gold >= 100 : s.gold >= 800)) {
+      const r = await B.shop('healer', {});
+      if (typeof r === 'object') return 'healer';
+    }
+    // No healer to pay: Lord British where the party is badly hurt; else a rest outside will do (bot.rest).
+    if (!s.members.slice(0, s.size).some((m) => m.status === 'D' || m.hp < m.maxHp * 0.4)) return 'rest outside';
+    const r = await B.lordBritish();
+    if (g.town) await B.toFloor(1);
+    return r;
+  };
+  /**
+   * Each place of `places` (locations 1-16) in turn: travelled to, played through (bot.doPlace, its `shops` by location),
+   * healed after where hurt; a save kept after each (bot.keep, `keep` its prefix). The places' results.
+   */
+  B.tour = async (places, { shops = {}, keep = 'tour' } = {}) => {
+    const out = [];
+    for (const loc of places) {
+      if (!alive()) break;
+      const t0 = performance.now();
+      if (g.s.location !== loc) {
+        if (g.town) await B.leave();
+        if (!(await B.travel(...B.square(loc)))) {
+          out.push({ loc, place: 'not reached', at: [g.s.x, g.s.y] });
+          continue;
+        }
+      }
+      const r = await B.doPlace({ shops: shops[loc] ?? [], stay: true });
+      if (g.town) await B.healUp();
+      if (g.town) await B.leave();
+      r.travel = Math.round((performance.now() - t0) / 1000) - (r.seconds ?? 0);
+      out.push(r);
+      await B.save();
+      await B.keep(`${keep}-${loc}`);
+      await B.keepLog();
+    }
+    return out;
+  };
+  /**
+   * The townsfolk to see again whose keyword a word since heard fits (Ruling 4): the places with any, their records.
+   */
+  B.revisits = () => {
+    const out = {};
+    for (const [loc, recs] of Object.entries(B.log.revisit)) {
+      const talk = readTalkOf(Number(loc));
+      const now = recs.filter((rec) => talk[rec - 1] && B.unoffered(talk[rec - 1]).length < (B.log.unoffered?.[`${loc}.${rec}`] ?? 2));
+      if (now.length) out[loc] = now;
+    }
+    return out;
+  };
+  let talkMod = null;
+  let townMod = null;
+  const talkReady = Promise.all([import('/src/u4/data/talk.ts'), import('/src/u4/game/town.ts')]).then(
+    ([a, b]) => ([talkMod, townMod] = [a, b]),
+  );
+  const readTalkOf = (loc) => talkMod.readTalk(g.data.files.get(`${townMod.PLACE_FILES[loc - 1]}.TLK`));
+  /** The revisits played: each place with townsfolk to see again, those alone talked to. */
+  B.revisitAll = async ({ keep = 'revisit' } = {}) => {
+    await talkReady;
+    const out = [];
+    for (const [loc, recs] of Object.entries(B.revisits())) {
+      const l = Number(loc);
+      if (g.s.location !== l) {
+        if (g.town) await B.leave();
+        if (!(await B.travel(...B.square(l)))) {
+          out.push({ loc: l, place: 'not reached' });
+          continue;
+        }
+      }
+      out.push(await B.doPlace({ records: recs }));
+      await B.save();
+      await B.keep(`${keep}-${l}`);
+    }
+    await B.keepLog();
+    return out;
+  };
 
   // --- Pictures and the report.
   /** A PNG of the canvas, posted to web/tools/pilot/shots.mjs: screenshots/<name>.png at the repository's root. */
