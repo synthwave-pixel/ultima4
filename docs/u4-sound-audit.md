@@ -443,3 +443,20 @@ each touches only its own; both add rows to the U4 sound page 11a creates.
 - The first Classical and Electronic picks borrowed from Ultima V's tune of the same role, then settled by ear.
 - The spec's "a new `speaker.ts`" is `web/src/u4/audio/speaker.ts`, beside Ultima V's `audio/speaker.ts`.
 - The order: 11a upstream first, then 11b and 11c in parallel; 11d only on decision 1(b).
+
+### The owner's answers (2026-11-19)
+
+1. **(a) The Upgrade's nine only**, in the four Sound choices as they are; no Apple II or C64 music for now.
+2. **(b) The Apple's placement where it has music, the Upgrade's where it has none**: the title Towns, Peer the shrine
+   tune, the fanfare played through once as the infinity is shown, then Rule Britannia over the voice's pages.
+
+The "My calls" above taken as written. The owner: build the effects and the music on Ultima V's strategy and design
+notes (`docs/superpowers/specs/2026-10-27-unified-sound-design.md` and Ultima V's sound plans, `web/tools/music/README.md`)
+as the baseline; the whole is to be reviewed later.
+
+### Kept for a later review (the owner's "revisit later")
+
+- The Apple II's own score as a Sound choice of its own, "Apple II (1985)" (decision 1(b); the old 11d), and the C64's
+  (1(c)): either needs the owner's exception extended from the art to the music.
+- The Apple's title demo of every tune in turn (decision 2(a): a playlist upstream).
+- The whole of plan 11's sounds and music, by ear (the owner, after 11b and 11c).
