@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameFiles } from '../../src/data/files.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
-import { readCharset, readShapes, type Indexed } from '../../src/u4/data/shapes.ts';
+import { CGA_PALETTE, readCharset, readShapes, type Indexed } from '../../src/u4/data/shapes.ts';
 import { u4Files, upgradeFiles } from './helpers.ts';
 
 /** GOG's copy with the Upgrade's files beside it, as the installer keeps them. */
@@ -32,6 +32,12 @@ describe('tiles', () => {
     const diffs = Array.from({ length: 26 }, (_, i) => off(ink(cga[0x60 + i]), ink(ega[0x60 + i])));
     expect(diffs.filter((d) => d === 0).length).toBeGreaterThanOrEqual(20);
     expect(Math.max(...diffs)).toBeLessThan(20);
+  });
+  it("colours SHAPES.CGA in 1985's palette 1 at low intensity: black, cyan, magenta, light grey", () => {
+    // Both drivers set mode 4 with the intensity bit clear (CGA_DRV.ASM:1234-1245, SRC-TITLE/GRAPH.ASM:1383-1395).
+    expect(CGA_PALETTE).toEqual([0x000000, 0x00aaaa, 0xaa00aa, 0xaaaaaa]);
+    expect(readShapes(u4Files(), 'cga')[0].palette).toEqual(CGA_PALETTE);
+    expect(readCharset(u4Files(), 'cga')[0].palette).toEqual(CGA_PALETTE);
   });
   it("reads the Upgrade's SHAPES.VGA with its 256-colour palette", () => {
     const vga = readShapes(withUpgrade(), 'vga');

@@ -27,8 +27,12 @@ export interface Indexed {
 
 export type ShapeKind = 'ega' | 'cga' | 'vga';
 
-/** The CGA's palette 1, high intensity: black, cyan, magenta, white. */
-export const CGA_PALETTE: readonly number[] = [0x000000, 0x55ffff, 0xff55ff, 0xffffff];
+/**
+ * The CGA's palette 1 at low intensity, as both of 1985's drivers set it (mode 4, the border black with the intensity
+ * bit clear: CGA_DRV.ASM:1234-1245, SRC-TITLE/GRAPH.ASM:1383-1395): black, cyan, magenta, light grey. (Once high
+ * intensity here, a bug: docs/fixing-1985.md, "Period looks".)
+ */
+export const CGA_PALETTE: readonly number[] = [0x000000, 0x00aaaa, 0xaa00aa, 0xaaaaaa];
 
 /** A file of exactly `size` bytes, or an error naming it. */
 export function sized(files: GameFiles, name: string, size: number): Uint8Array {
