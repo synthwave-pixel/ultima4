@@ -22,9 +22,9 @@
  * and drawn again by the play screen's every redraw while the party is here (play.ts refresh: drawChamber).
  */
 
-import { choose, type Item } from '../../game/menu.ts';
+import { chooseTwoColumns, type Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
-import { syllables } from '../data/codexText.ts';
+import { runeLetter, syllables } from '../data/codexText.ts';
 import type { U4Data } from './data.ts';
 import type { U4Game } from './game.ts';
 import { noAura } from './aura.ts';
@@ -55,6 +55,14 @@ const MOUTH = 12;
 const NAMES = 151;
 /** u4_gets' 15 letters. */
 const LETTERS = 15;
+/** D_0BF0/D_0BFE's row for "infinity" failed: beside Lord British's castle. */
+const LAST_QUESTION = 11;
+/** The letters spelt at most: INFINITY's eight. */
+const MOST_LETTERS = 8;
+/** The virtues, Honesty's first. */
+const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
+/** A shake's step (the screen scrolled two pixels, then put back). */
+const SHAKE_MS = 60;
 
 /** A picture's lit pixels in the view, as pairs of screen index and colour, read once a picture. */
 const lit = new WeakMap<U4Data, Map<string, Int32Array>>();
@@ -145,28 +153,78 @@ async function typed(g: U4Game): Promise<string> {
   }
 }
 
+/** The log's text window, and a letter rubbed out in it. */
+const LOG = 2;
+const BACKSPACE = 8;
+
+/** Picks shown in the scroll as they are made, as 1985 echoed the letters typed. */
+function typeIn(g: U4Game, text: string | number): void {
+  const t = g.text;
+  const was = t.current;
+  t.select(LOG);
+  if (typeof text === 'number') g.printChar(text);
+  else g.print(text);
+  t.select(was);
+}
+
 /**
- * The Word of Passage answered: by controller three lists in turn of the syllables heard (each list titled with the
- * word so far; B rubs out the last, or with none heard at all is the empty answer); typed in Keyboard input.
+ * A word picked from a short list in a box low in the view, the view's pictures in sight above it (Ultima V's two
+ * columns, as its shrines): each pick typed into the scroll as made, B rubbing out the last. The word ends at the line
+ * `done` (Done), or chosen whole at the line `whole`, or once it is `length` letters. The word, or null where B came
+ * with nothing picked.
+ */
+async function spell(
+  g: U4Game,
+  view: UseView,
+  title: string,
+  lines: (picked: string) => Item[],
+  ends: { done?: number; whole?: number; length?: number },
+): Promise<string | null> {
+  const picks: string[] = [];
+  for (;;) {
+    const word = picks.join('');
+    const items = lines(word);
+    // Only the last line to be had (Done, the word full): the bar on it.
+    const onlyLast = items.length > 1 && items.findIndex((it) => it.enabled !== false) === items.length - 1;
+    const i = await chooseTwoColumns(g, `${title}${word ? ` ${word}` : ''}`, items, onlyLast ? items.length - 1 : 0);
+    view.draw();
+    if (i < 0) {
+      const last = picks.pop();
+      if (last === undefined) return null;
+      for (let n = 0; n < last.length; n++) typeIn(g, BACKSPACE);
+      continue;
+    }
+    if (i === ends.done) {
+      typeIn(g, '\n');
+      return word;
+    }
+    if (i === ends.whole) {
+      typeIn(g, `${items[i].label}\n`);
+      return items[i].label;
+    }
+    picks.push(items[i].label);
+    typeIn(g, items[i].label);
+    if (ends.length !== undefined && picks.join('').length >= ends.length) {
+      typeIn(g, '\n');
+      return picks.join('');
+    }
+  }
+}
+
+/**
+ * The Word of Passage answered: by controller three lists in turn of the syllables heard (each titled with the word
+ * so far; B rubs out the last - with none heard at all, the empty answer); typed in Keyboard input.
  */
 async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
   if (g.options.input !== 'controller') return typed(g);
   const parts = syllables(g.data.exe.codex.passage);
   const heard = [...new Set(g.journal.syllables)].filter((i) => i >= 0 && i < parts.length).sort((a, b) => a - b);
-  const lines: Item[] = heard.length
-    ? heard.map((i) => ({ label: parts[i] }))
-    : [{ label: 'None heard', enabled: false, rest: true, note: 'No syllable of the Word has been heard.' }];
-  const picks: string[] = [];
-  while (picks.length < parts.length) {
-    const i = await choose(g, `Word:${picks.length ? ` ${picks.join('')}` : ''}`, lines, 0);
-    view.draw();
-    if (i >= 0) picks.push(parts[heard[i]]);
-    else if (picks.length) picks.pop();
-    else if (!heard.length) return '';
+  const lines: Item[] = heard.length ? heard.map((i) => ({ label: parts[i] })) : [{ label: 'None heard', enabled: false }];
+  for (;;) {
+    const word = await spell(g, view, 'Word:', () => lines, { length: parts.join('').length });
+    if (word !== null) return word;
+    if (!heard.length) return '';
   }
-  const word = picks.join('');
-  view.say(word);
-  return word;
 }
 
 /** The eleven's answers: the virtues, then the principles, capitalised as the virtues are. */
@@ -183,7 +241,7 @@ async function answered(g: U4Game, view: UseView, q: number): Promise<boolean> {
     return t !== '' && matches(all[q], t);
   }
   for (;;) {
-    const i = await choose(
+    const i = await chooseTwoColumns(
       g,
       'Answer',
       all.map((label) => ({ label })),
@@ -195,6 +253,56 @@ async function answered(g: U4Game, view: UseView, q: number): Promise<boolean> {
     return i === q;
   }
 }
+
+/** shakefx: the view shaken up and down four times (Gra_04, Gra_03), as Ultima V's shakeScreen. */
+async function shake(g: U4Game): Promise<void> {
+  const d = g.draw;
+  d.savePage();
+  for (let n = 0; n < 4; n++)
+    for (const by of [-2, 2]) {
+      d.scroll(...VIEW, by);
+      await g.p.sleep(SHAKE_MS);
+      d.restorePage();
+      await g.p.sleep(SHAKE_MS / 2);
+    }
+}
+
+/** C_2F7E: a key (the port's: no time limit, O9) - the view kept as it is meanwhile. */
+async function aKey(g: U4Game): Promise<void> {
+  g.p.flushKeys();
+  await g.p.waitKey(() => {});
+}
+
+/**
+ * The last answer: by controller spelt from the letters the runes have shown (each virtue at 0's rune, INFINITY's
+ * letters - I, N, F, T, Y - in the virtues' order), up to eight picks, each shown in the list's title as made, and
+ * Done; "infinity" itself first where it is known whole (Cheats' Add word). B rubs out the last letter. Typed in
+ * Keyboard input.
+ */
+async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
+  if (g.options.input !== 'controller') return typed(g);
+  const codex = g.data.exe.codex;
+  const letters = [...new Set(EIGHT.filter((v) => g.s.karma[v] === 0).map((v) => runeLetter(codex, v)))];
+  const whole = g.words.forStub(codex.infinity, true);
+  const first = whole ? 1 : 0;
+  for (;;) {
+    const word = await spell(
+      g,
+      view,
+      'Answer:',
+      (picked) => [
+        ...(whole ? [{ label: whole }] : []),
+        ...letters.map((label) => ({ label, enabled: picked.length < MOST_LETTERS })),
+        { label: 'Done' },
+      ],
+      { done: first + letters.length, ...(whole ? { whole: 0 } : {}) },
+    );
+    if (word !== null) return word;
+  }
+}
+
+/** C_3025: the ending (task 3). */
+async function ending(_g: U4Game, _view: UseView): Promise<void> {}
 
 /** C_31F4: into the Codex's chamber, from the eighth altar answered. */
 export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
@@ -270,6 +378,24 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
         await wait(g, 5);
       }
     }
+    say(c.rumbles);
+    await shake(g);
+    await shake(g);
+    await wait(g, 5);
+    say(c.din);
+    await aKey(g);
+    const infinity = g.data.exe.codex.infinity.toLowerCase();
+    const known = await tries(g, view, async (again) => {
+      say(again ? c.wholeAgain : c.whole);
+      const t = await infinityAnswered(g, view);
+      return g.options.input === 'controller' ? t.toLowerCase() === infinity : t !== '' && matches(infinity, t);
+    });
+    if (!known) {
+      await wait(g, 1);
+      say(c.notUniverse);
+      return await out(LAST_QUESTION);
+    }
+    await ending(g, view);
   } finally {
     g.play = playWas;
   }

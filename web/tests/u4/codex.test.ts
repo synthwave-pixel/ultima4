@@ -5,6 +5,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { inChamber } from '../../src/u4/game/codex.ts';
+import { readPicture } from '../../src/u4/data/pictures.ts';
 import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { script } from './menuScript.ts';
@@ -29,6 +30,9 @@ const WHOLE_KEY = KEY.reduce((a, b) => a | (1 << b), 0);
 /** The right answers to the eighth altar. */
 const ALTAR = [VIRTUES[7], COLOURS[7]];
 const WORD = ['ver', 'amo', 'cor'];
+
+/** Whether the screen shows `text` on a row (the picks typed into the log's window). */
+const onScreen = (p: { rows: string[][] }, text: string): boolean => p.rows.some((r) => r.join('').includes(text));
 
 /** Whether `said` holds each of `lines`, in order. */
 function inOrder(said: string[], lines: string[]): boolean {
@@ -68,7 +72,8 @@ describe('the chamber (C_31F4)', () => {
       return next();
     };
     await ranOut(useItem(g, use, 'stones'));
-    expect(inOrder(said, [c.darkness, c.useKey, c.voice, c.word, 'veramocor', c.granted, c.asks])).toBe(true);
+    expect(inOrder(said, [c.darkness, c.useKey, c.voice, c.word, c.granted, c.asks])).toBe(true);
+    expect(onScreen(p, 'veramocor')).toBe(true); // the picks typed into the scroll as made
     expect(size).toBe(1);
     const words = seen.filter((m) => m.title.startsWith('Word'));
     expect(words.map((m) => m.title)).toEqual(['Word:', 'Word: ver', 'Word: veramo']);
@@ -98,7 +103,8 @@ describe('the chamber (C_31F4)', () => {
     script(word.g, word.p, [...ALTAR, 'cor', 'amo', 'ver', 'cor', 'amo', 'ver', 'cor', 'amo', 'ver']);
     await useItem(word.g, word.use, 'stones');
     expect(word.said.filter((l) => l === c.notPure)).toHaveLength(2);
-    expect(word.said.slice(-2)).toEqual(['coramover', c.notGranted]);
+    expect(word.said.at(-1)).toBe(c.notGranted);
+    expect(onScreen(word.p, 'coramover')).toBe(true);
     outAtMouth(word.g, 8, word.g.s.moves);
     const seven = atCodex(7);
     script(seven.g, seven.p, [...ALTAR, ...WORD]);
@@ -200,5 +206,162 @@ describe('the chamber (C_31F4)', () => {
     await ranOut(useItem(four.g, four.use, 'stones'));
     expect(four.said.at(-1)).toBe(c.word);
     expect(four.said).toContain(c.notPure);
+  });
+});
+
+/** The eleven's answers: the virtues, then Truth, Love and Courage. */
+const ALL = [...VIRTUES, ...data.exe.codex.principles.map((p) => p.charAt(0).toUpperCase() + p.slice(1))];
+const SPELT = [...'INFINITY'];
+/** A run that may end in the ending's pages (Task 3) or with the keys run out there. */
+const played = (run: Promise<unknown>): Promise<void> =>
+  run.then(
+    () => {},
+    (e: unknown) => {
+      if (!/ran out of keys/.test(String(e))) throw e;
+    },
+  );
+
+/** The screen's pixels as drawn (the view's square is what is looked at), in place of the fake's draw. */
+function recorder(p: ReturnType<typeof party>['p']): Uint8Array {
+  const px = new Uint8Array(320 * 200);
+  const d = p.draw;
+  // Only the view's own clearing: a menu's box over it is the menu's, drawn again after (codex.ts drawChamber).
+  d.fill = (x1, y1, x2, y2) => {
+    if ([x1, y1, x2, y2].join() !== '8,8,183,183') return;
+    for (let y = y1; y <= y2; y++) px.fill(d.pen, y * 320 + x1, y * 320 + x2 + 1);
+  };
+  d.plot = (x, y) => void (px[y * 320 + x] = d.pen);
+  return px;
+}
+
+/** The view's lit pixels, as screen indexes. */
+function litView(px: Uint8Array): Set<number> {
+  const out = new Set<number>();
+  for (let y = 8; y <= 0xb7; y++) for (let x = 8; x <= 0xb7; x++) if (px[y * 320 + x]) out.add(y * 320 + x);
+  return out;
+}
+
+/** The lit pixels of pictures `names` laid over each other. */
+function union(names: string[]): Set<number> {
+  const out = new Set<number>();
+  for (const n of names) {
+    const pic = readPicture(data.files, n, 'ega');
+    for (let y = 8; y <= 0xb7; y++) for (let x = 8; x <= 0xb7; x++) if (pic.pixels[y * 320 + x]) out.add(y * 320 + x);
+  }
+  return out;
+}
+
+const sorted = (s: Set<number>): number[] => [...s].sort((a, b) => a - b);
+
+describe('the eleven and infinity', () => {
+  it('asks the eleven by pad from one list of eleven, the questions in order, versed after the eighth', async () => {
+    const { g, p, said, use } = atCodex();
+    const seen = script(g, p, [...ALTAR, ...WORD, ...ALL]);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(seen.filter((m) => m.title === 'Answer').every((m) => m.labels.join() === ALL.join())).toBe(true);
+    expect(inOrder(said, [c.granted, ...end.questions.slice(0, 8), c.versed, ...end.questions.slice(8), c.rumbles, c.din])).toBe(true);
+    for (const a of ALL) expect(said).toContain(a); // each echoed
+    expect(said).not.toContain(c.notPure);
+    expect(said.at(-1)).toBe(c.din); // a key, before the last question
+  });
+
+  it('builds the symbol, never clearing between, and draws it again after the Pause menu', async () => {
+    const { g, p, said, use } = atCodex();
+    const px = recorder(p);
+    const shown: Set<number>[] = [];
+    script(g, p, [...ALTAR, ...WORD, ...ALL]);
+    const next = p.next!;
+    p.next = () => {
+      const asked = said.filter((l) => end.questions.includes(l)).length;
+      if (g.menuShown?.title === 'Answer' && shown.length < asked) {
+        shown.push(litView(px));
+      }
+      return next();
+    };
+    await ranOut(useItem(g, use, 'stones'));
+    expect(shown).toHaveLength(11);
+    shown.forEach((v, q) => expect(sorted(v), `before question ${q + 1}`).toEqual(sorted(union(end.pictures.slice(0, q)))));
+    expect(sorted(litView(px))).toEqual(sorted(union(end.pictures.slice(0, 11))));
+    // Over the sixth question, the Pause menu: the view scribbled on, drawn again on Resume.
+    const again = atCodex();
+    const px2 = recorder(again.p);
+    script(again.g, again.p, [Pad.A, 'Use stones', ...ALTAR, ...WORD, ...ALL.slice(0, 5), Pad.Start, 'Resume']);
+    const nextAgain = again.p.next!;
+    again.p.next = () => {
+      if (again.g.menuShown?.title === 'Paused') px2.fill(3);
+      return nextAgain();
+    };
+    await ranOut(new U4Play(again.g).run());
+    expect(sorted(litView(px2))).toEqual(sorted(union(end.pictures.slice(0, 5))));
+  });
+
+  it('spells infinity from the runes’ letters, each pick shown, B rubbing out, no ninth', async () => {
+    const { g, p, said, use } = atCodex();
+    const seen = script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, Pad.B, 'Y', 'Done']);
+    await played(useItem(g, use, 'stones'));
+    const letters = seen.filter((m) => m.title.startsWith('Answer:'));
+    expect(letters[0].labels).toEqual(['I', 'N', 'F', 'T', 'Y', 'Done']);
+    expect(letters.map((m) => m.title)).toEqual([
+      'Answer:',
+      ...SPELT.map((_, i) => `Answer: ${SPELT.slice(0, i + 1).join('')}`),
+      'Answer: INFINIT',
+      'Answer: INFINITY',
+    ]);
+    expect(letters[8].enabled).toEqual([false, false, false, false, false, true]);
+    expect(inOrder(said, [c.din, c.whole])).toBe(true);
+    expect(onScreen(p, 'INFINITY')).toBe(true);
+    expect(said).not.toContain(c.notPure);
+    expect(said).not.toContain(c.notUniverse);
+  });
+
+  it('offers infinity whole at the top once it is known', async () => {
+    const { g, p, said, use } = atCodex();
+    g.words.add('infinity');
+    const seen = script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'infinity']);
+    await played(useItem(g, use, 'stones'));
+    expect(seen.find((m) => m.title === 'Answer:')!.labels).toEqual(['infinity', 'I', 'N', 'F', 'T', 'Y', 'Done']);
+    expect(said).not.toContain(c.notUniverse);
+    expect(said).not.toContain(c.notPure);
+  });
+
+  it('sends each failure to its square: the eleven by their rows (Humility’s on land, B2), infinity by Lord British’s castle', async () => {
+    for (let q = 0; q < 11; q++) {
+      const { g, p, said, use } = atCodex();
+      const wrong = ALL[(q + 1) % 11];
+      script(g, p, [...ALTAR, ...WORD, ...ALL.slice(0, q), wrong, wrong, wrong]);
+      await useItem(g, use, 'stones');
+      expect(
+        said.filter((l) => l === c.notPure),
+        `question ${q + 1}`,
+      ).toHaveLength(2);
+      expect(said.at(-1)).toBe(c.notComplete);
+      expect([g.s.location, g.s.x, g.s.y, g.s.size], `question ${q + 1}`).toEqual([0, ...end.returns[q], 8]);
+    }
+    expect(end.returns[7]).toEqual([0xba, 0xab]);
+    const { g, p, said, use } = atCodex();
+    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Done', 'N', 'Done', 'Y', 'Done']);
+    await useItem(g, use, 'stones');
+    expect(inOrder(said, [c.whole, c.notPure, c.wholeAgain, c.notPure, c.wholeAgain, c.notUniverse])).toBe(true);
+    expect([g.s.location, g.s.x, g.s.y]).toEqual([0, 0x59, 0x6a]);
+  });
+
+  it('gives Classic one try at a question', async () => {
+    const { g, p, said, use } = atCodex();
+    g.options.rules = 'classic';
+    script(g, p, [...ALTAR, ...WORD, ALL[1]]);
+    await useItem(g, use, 'stones');
+    expect(said).not.toContain(c.notPure);
+    expect([said.at(-1), g.s.x, g.s.y]).toEqual([c.notComplete, ...end.returns[0]]);
+  });
+
+  it('takes typed answers on four letters in Keyboard input', async () => {
+    const { g, p, said, use } = atCodex();
+    g.options.input = 'letters';
+    p.keys.push(...keys('humility', K.Enter, 'black', K.Enter, 'veramocor', K.Enter));
+    for (const a of ALL) p.keys.push(...keys(a.slice(0, 4).toLowerCase(), K.Enter));
+    p.keys.push(K.Enter, ...keys('infi', K.Enter));
+    await played(useItem(g, use, 'stones'));
+    expect(inOrder(said, [c.granted, c.versed, c.din, c.whole])).toBe(true);
+    for (const wrong of [c.notPure, c.notComplete, c.notUniverse]) expect(said).not.toContain(wrong);
   });
 });

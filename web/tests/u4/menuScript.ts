@@ -17,8 +17,8 @@ export interface Shown {
 
 /**
  * Keys for the platform: each a key as it is, or a line of the menu up chosen by its label - the bar moved down a line
- * at a time till it stands there (whatever lines it lands on: a grey one it rests on too), then A. Each menu seen is
- * kept as first shown.
+ * at a time till it stands there (whatever lines it lands on: a grey one it rests on too; in two columns across to its
+ * column, then down a row at a time), then A. Each menu seen is kept as first shown.
  */
 export function script(g: U4Game, p: FakePlatform, keys: (string | number)[]): Shown[] {
   const seen: Shown[] = [];
@@ -35,7 +35,7 @@ export function script(g: U4Game, p: FakePlatform, keys: (string | number)[]): S
         return Pad.A;
       }
       if (++walking.downs > m.labels.length) throw new Error(`the bar never reaches line ${walking.to} of ${m.title}`);
-      return K.Down;
+      return step(m, walking.to);
     }
     walking = null;
     const k = keys[i++];
@@ -43,10 +43,13 @@ export function script(g: U4Game, p: FakePlatform, keys: (string | number)[]): S
     if (!m) throw new Error(`no menu for ${k}`);
     const to = m.labels.indexOf(k);
     if (to < 0) throw new Error(`no line ${k} in ${JSON.stringify(m.labels)}`);
-    if (to < m.at) throw new Error(`${k} above the bar`);
+    if (to < m.at && !m.columns) throw new Error(`${k} above the bar`);
     if (to === m.at) return Pad.A;
     walking = { title: m.title, to, downs: 1 };
-    return K.Down;
+    return step(m, to);
   };
   return seen;
 }
+
+/** The key that takes the bar toward line `to`: down a line - or, in two columns, across to its column, then down a row. */
+const step = (m: { at: number; columns?: number }, to: number): number => (m.columns === 2 && (m.at ^ to) & 1 ? K.Right : K.Down);
