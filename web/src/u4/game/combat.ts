@@ -506,7 +506,8 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   if (k === 0x41) {
     view.say('Dir: ');
     const dir = await askDir(key);
-    if (!dir) return true;
+    // Backed out of: 1985's A spent the turn; X's attack keeps it, as Ultima V's (g.cancelled).
+    if (!dir) return raw !== Pad.X;
     view.say(NAMES[dir]);
     await attackDir(g, view, i, dir);
     return true;

@@ -113,6 +113,21 @@ describe('the command prompt in Britannia, the keyboard read as a controller', (
     }
   });
 
+  it('X’s button aboard a ship fires, asking which way', async () => {
+    const { g, p } = britannia('controller');
+    // A frigate on open water: the first square of deep water with deep water about it.
+    const deep = (x: number, y: number): boolean => worldTile(data.world, x, y) === 0x00;
+    let at: [number, number] | null = null;
+    for (let y = 1; y < 255 && !at; y++)
+      for (let x = 1; x < 255 && !at; x++) if (deep(x, y) && deep(x + 1, y) && deep(x + 2, y)) at = [x, y];
+    [g.s.x, g.s.y] = at!;
+    g.s.transport = 0x11; // a frigate facing north (SHIP_W 0x10 .. SHIP_S 0x13)
+    p.keys.push(Q, D);
+    await play(g);
+    expect(p.log).toContain('Fire Dir: East');
+    expect(p.log).not.toContain('Attack');
+  });
+
   it('Classic input keeps 1985’s letters: Z Ztats, X X-it', async () => {
     const { g, p } = britannia('letters');
     p.keys.push(Z, K.Escape, X);
@@ -220,6 +235,16 @@ describe('a member’s turn in a fight, the keyboard read as a controller', () =
       expect(said, String(key)).toContain('East');
       expect(b.foes[0], String(key)).toBeNull();
     }
+  });
+
+  it('X’s attack backed out of (B) keeps the member’s turn, as Ultima V’s', async () => {
+    const { g, p, view, said } = field([[8, 8]], 2);
+    g.options.autoAim = false;
+    g.s.members[0].name = 'First';
+    g.s.members[1].name = 'Second';
+    p.keys.push(Q, X);
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    expect(said.filter((t) => / with /.test(t)).map((t) => t.split(' ')[0])).toEqual(['First', 'First']);
   });
 
   it('Classic input keeps 1985’s letters: Z Ztats, X "Not Here!"', async () => {

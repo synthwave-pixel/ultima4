@@ -7,6 +7,8 @@
   const U = window.u4;
   if (!U) throw new Error('No window.u4: open the game (index.html) on the dev server first.');
   const g = U.g;
+  if (g.options.input !== 'controller')
+    throw new Error('The bot needs Controller input (Settings, Gameplay): Classic reads Z and X as 1985.');
   const SC = U.screen;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const LOG_KEY = 'pilot.u4.log';

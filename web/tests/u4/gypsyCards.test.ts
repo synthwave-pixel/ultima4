@@ -159,12 +159,12 @@ describe('the gypsy’s cards in Retro (C_2C12), by controller alone', () => {
 });
 
 describe('the gypsy’s cards in Retro, the keyboard read as a controller (the owner’s, 2026-11-20)', () => {
-  it('Z or Enter answers A and X answers B; the letter A typed is the d-pad’s left, nothing here', async () => {
-    // The first question: A typed (the d-pad's left: nothing), then X (B). The second Enter (A), the rest Z (A).
-    const s = consult([Pad.A, 0x61, 0x78, Pad.A, K.Enter, ...Array<number[]>(5).fill([Pad.A, 0x7a]).flat()]);
+  it('Z or Enter answers A and X answers B; the letters A and B the page names answer as typed', async () => {
+    // The first question X (B), the second Enter (A), the third A typed (the page's own letter, kept as Ultima V's
+    // yes-or-no keeps Y and N), the fourth B typed, the rest Z (A); W, a d-pad's up, does nothing before the first.
+    const s = consult([Pad.A, 0x77, 0x78, Pad.A, K.Enter, Pad.A, 0x61, Pad.A, 0x62, ...Array<number[]>(3).fill([Pad.A, 0x7a]).flat()]);
     const { reading } = await s.run();
-    expect(reading.asked[0].won).toBe(reading.asked[0].b);
-    expect(reading.asked.slice(1).every((q) => q.won === q.a)).toBe(true);
+    expect(reading.asked.map((q) => (q.won === q.a ? 'a' : 'b'))).toEqual(['b', 'a', 'a', 'b', 'a', 'a', 'a']);
   });
 });
 

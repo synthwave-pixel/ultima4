@@ -826,7 +826,11 @@ export class U4Play implements MoveWorld {
     if (k === Pad.X) {
       const ship = this.p.transport >= SHIP_W && this.p.transport <= SHIP_S;
       const d = await this.askDir(ship ? 'Fire Dir: ' : 'Attack: ');
-      if (!d) return 'held'; // backed out of (B): nothing done, as Ultima V's
+      if (!d) {
+        // Backed out of (B): nothing done, as Ultima V's - no turn, the clock held.
+        this.clockStill = true;
+        return 'held';
+      }
       if (!ship) return this.attack(d);
       fire(g, d, (t) => this.say(t));
       return true;
