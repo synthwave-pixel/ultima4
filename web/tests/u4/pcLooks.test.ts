@@ -81,5 +81,14 @@ describe('PC CGA and Upgrade VGA tiles', () => {
     expect(hasUpgrade(withUpgrade())).toBe(true);
     const shapesOnly = new GameFiles([['UPGRADE/SHAPES.VGA', new Uint8Array(0x10000)]]);
     expect(hasUpgrade(shapesOnly)).toBe(false);
+    // Damaged (the installer keeps them unmeasured): not offered, so a saved Upgrade VGA never reads a short palette.
+    const short = (name: string, size: number) =>
+      new GameFiles([
+        ['UPGRADE/SHAPES.VGA', new Uint8Array(name === 'SHAPES' ? size : 0x10000)],
+        ['UPGRADE/U4VGA.PAL', new Uint8Array(name === 'PAL' ? size : 768)],
+      ]);
+    expect(hasUpgrade(short('none', 0))).toBe(true);
+    expect(hasUpgrade(short('PAL', 767))).toBe(false);
+    expect(hasUpgrade(short('SHAPES', 0x8000))).toBe(false);
   });
 });

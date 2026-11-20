@@ -162,10 +162,19 @@ describe('the line looks', () => {
     expect(a).not.toEqual(b);
   });
 
-  it('draw a field as its kind’s colour filling its box, or a look’s own box', () => {
+  it('draw a field as its kind’s colour filling its box, or a look’s own box, in lines (the skin’s ink, not the EGA’s)', () => {
+    // A row at a time in lines: Framebuffer.fill paints the EGA's own colour, its line and plot the skin's (lineInk).
+    const rows = (v: ReturnType<typeof view>, pen: number) => v.lines.filter((l) => l[4] === pen && l[1] === l[3]);
     const v = view(COLOUR, 0xa2, 1);
-    expect(v.fills.at(-1)).toEqual([0x28, 0x28, 0x97, 0x97, 12]);
+    expect(v.fills.filter((f) => f[4] === 12)).toEqual([]);
+    expect(rows(v, 12)).toEqual(Array.from({ length: 0x97 - 0x28 + 1 }, (_, i) => [0x28, 0x28 + i, 0x97, 0x28 + i, 12]));
     const boxed = view({ ...COLOUR, fieldBox: (e) => [10 + e, 20, 30, 40] }, 0xa3, 2);
-    expect(boxed.fills.at(-1)).toEqual([12, 20, 30, 40, 13]);
+    expect(rows(boxed, 13)).toEqual(Array.from({ length: 21 }, (_, i) => [12, 20 + i, 30, 20 + i, 13]));
+  });
+
+  it('draw a field’s dots on a look’s own columns where it says (dotLit)', () => {
+    const v = view({ ...DOTS, dotLit: (x) => x % 4 === 0 }, 0xa1, 1);
+    expect(v.plots.length).toBeGreaterThan(20);
+    expect(v.plots.every(([x]) => x % 4 === 0)).toBe(true);
   });
 });

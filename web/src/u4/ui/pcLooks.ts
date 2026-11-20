@@ -107,9 +107,13 @@ export function cgaMade(src: LookSources): LookMade {
   return indexedTileArt(src, readShapes(src.files, 'cga'), CGA_PALETTE);
 }
 
-/** Whether the player's copy has the Upgrade's tiles and palette (GOG's, installed; Steam's has no Upgrade). */
+/**
+ * Whether the player's copy has the Upgrade's tiles and palette whole (GOG's, installed; Steam's has no Upgrade): each
+ * its size, as the installer keeps them unmeasured - a damaged one never offered, nor read where a look is laid out.
+ */
 export function hasUpgrade(files: GameFiles): boolean {
-  return files.has('UPGRADE/SHAPES.VGA') && files.has('UPGRADE/U4VGA.PAL');
+  const whole = (name: string, size: number): boolean => files.has(name) && files.get(name).length === size;
+  return whole('UPGRADE/SHAPES.VGA', 0x10000) && whole('UPGRADE/U4VGA.PAL', 768);
 }
 
 /** Upgrade VGA: the Upgrade's SHAPES.VGA in its U4VGA.PAL. */

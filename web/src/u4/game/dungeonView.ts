@@ -204,8 +204,13 @@ class Painter {
     const [x0, y0, x1, y1] = look.fieldBox?.(e) ?? [g.wallX0[e], g.wallY0[e], g.wallX1[e], g.wallY1[e]];
     const d = this.g.draw;
     d.pen = look.fieldInks?.[kind] ?? look.inks[3];
-    if (look.field === 'colour') return d.fill(x0, y0, x1, y1);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if ((x & 1) === (kind & 1) && viewDie() & 1) d.plot(x, y);
+    // In lines and dots, not a fill: the framebuffer shows those in the skin's ink (lineInk), a fill in the EGA's own.
+    if (look.field === 'colour') {
+      for (let y = y0; y <= y1; y++) d.line(x0, y, x1, y);
+      return;
+    }
+    const lit = look.dotLit ?? ((x: number, k: number): boolean => (x & 1) === (k & 1));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (lit(x, kind) && viewDie() & 1) d.plot(x, y);
   }
 
   /**
