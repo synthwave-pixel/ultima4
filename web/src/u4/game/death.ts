@@ -4,7 +4,9 @@
  * The party's death and Lord British's raising (U4_UTIL.C): C_10FD finds no one left alive, and C_0EB1 - "All is
  * Dark..." - wakes the party on his castle's second floor, everyone Good and whole, but for the weapons and armour
  * carried and not readied, with 200 rations and 200 gold. The PC closed the TLK's handle where it meant the dungeon's
- * (C_0EB1's `File_TLK = 0`): no file is held open here, so nothing of that comes over.
+ * (C_0EB1's `File_TLK = 0`): no file is held open here, so nothing of that comes over. Modern's raising is softer (the
+ * owner's): the gold and food are only ever topped up to 1985's 200 each, and the arms and armour carried are kept; a
+ * death still costs the place, the dungeon and the aura. Classic and Story take it all, as 1985.
  */
 
 import type { Party } from '../state/party.ts';
@@ -43,6 +45,11 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   load(g, 'LCB_2', 2);
   line(t.raisedSays);
   for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['G', s.members[i].maxHp];
+  if (g.options.rules === 'modern') {
+    s.food = Math.max(s.food, 20099);
+    s.gold = Math.max(s.gold, 200);
+    return;
+  }
   s.weapons.fill(0);
   s.armours.fill(0);
   s.food = 20099;

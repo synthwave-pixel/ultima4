@@ -156,6 +156,7 @@ describe('death and Lord British (C_10FD, C_0EB1)', () => {
   it('raises a party killed in a fight at Lord British’s castle', async () => {
     const f = field([], 2);
     f.g.battle = null;
+    f.g.options.rules = 'classic';
     f.g.s.weapons[6] = 3;
     f.g.s.armours[2] = 1;
     f.g.s.members[0].weapon = 6;
@@ -197,6 +198,37 @@ describe('death and Lord British (C_10FD, C_0EB1)', () => {
     g.random = lcg();
     const end = await fight(g, view, foesTurn);
     expect(['lost', 'won', 'fled']).toContain(end);
+  });
+});
+
+describe('Modern’s softer raising (the owner’s)', () => {
+  const dead = (rules: 'classic' | 'modern' | 'story', gold: number, food: number): U4Game => {
+    const g = new U4Game(data, new FakePlatform());
+    g.options.rules = rules;
+    g.s.size = 1;
+    g.s.gold = gold;
+    g.s.food = food;
+    g.s.weapons[6] = 3;
+    g.s.armours[2] = 1;
+    raised(g, () => {});
+    return g;
+  };
+
+  it('keeps the gold and food above 1985’s 200 each, and the arms and armour carried, in Modern', () => {
+    const g = dead('modern', 1234, 50000);
+    expect([g.s.gold, g.s.food, g.s.weapons[6], g.s.armours[2]]).toEqual([1234, 50000, 3, 1]);
+  });
+
+  it('still tops a poorer party up to 200 gold and 200 rations in Modern', () => {
+    const g = dead('modern', 15, 300);
+    expect([g.s.gold, g.s.food]).toEqual([200, 20099]);
+  });
+
+  it('takes it all as 1985 did in Classic and Story', () => {
+    for (const rules of ['classic', 'story'] as const) {
+      const g = dead(rules, 1234, 50000);
+      expect([g.s.gold, g.s.food, g.s.weapons[6], g.s.armours[2]]).toEqual([200, 20099, 0, 0]);
+    }
   });
 });
 

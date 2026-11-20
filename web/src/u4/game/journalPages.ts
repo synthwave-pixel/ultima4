@@ -242,7 +242,11 @@ function thingLines(g: U4Game): JournalLine[] {
 
 // --- The places, the dungeons, the companions ---------------------------------------------------------------------
 
-/** A place's clues (journal.ts clueFields, of all its records) and how many have been heard. */
+/**
+ * A place's clues (journal.ts clueFields, of all its records) and how many have been heard. A humility question's Yes
+ * is a boast, which costs karma: taken down when said, but never a clue the place counts (the owner's), so a humble
+ * player can hear them all.
+ */
 export function placeCount(g: U4Game, place: number): { heard: number; all: number } {
   const j = g.journal;
   const talk = placeTalk(g, place);
@@ -251,6 +255,7 @@ export function placeCount(g: U4Game, place: number): { heard: number; all: numb
   talk.forEach((r, i) => {
     if (!r) return;
     for (const id of clueFields(g, r).keys()) {
+      if (id === 'yes' && r.humility) continue;
       all++;
       if (j.heard.includes(`${place}.${i + 1}.${id}`)) heard++;
     }

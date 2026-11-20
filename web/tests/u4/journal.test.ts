@@ -229,6 +229,29 @@ describe("the journal's state (journal.ts)", () => {
     expect(g.journal.notes.length).toBeGreaterThan(150);
   });
 
+  it('never counts a boast among a place’s clues: a humble player can hear them all (the owner’s)', () => {
+    const g = new U4Game(data, new FakePlatform());
+    let boasts = 0;
+    for (let place = 1; place <= 16; place++) {
+      const records = talk(place);
+      g.journal = newJournalState();
+      g.s.location = place;
+      g.town = { map: new Uint8Array(1024), talk: records, floor: 1, door: null };
+      records.forEach((r, i) => {
+        if (!r) return;
+        if (r.humility && clueFields(g, r).has('yes')) boasts++; // still taken down when said
+        [g.monsters.talk[0], g.monsters.baseTile[0], g.talkingTo] = [i + 1, 0x20, 0];
+        for (const f of ['job', 'health', 'answer1', 'answer2'] as const) heard(g, r[f]);
+        // Yes to a humility question is a boast, and costs karma: the humble answer only.
+        if (r.questionAfter)
+          for (const f of ['question', ...(r.humility ? (['no'] as const) : (['yes', 'no'] as const))] as const) heard(g, r[f]);
+      });
+      const { heard: had, all } = placeCount(g, place);
+      expect([place, had]).toEqual([place, all]);
+    }
+    expect(boasts).toBeGreaterThan(0);
+  });
+
   it('keeps only the latest reason a companion would not join', async () => {
     const { g, p, slot } = talkingTo(BRITAIN, 1);
     g.talkingTo = -1;
