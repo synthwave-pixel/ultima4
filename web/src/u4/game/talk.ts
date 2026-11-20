@@ -26,7 +26,7 @@ import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
 import { heard, refused, refusedNoMore } from './journal.ts';
-import { learnTurned, matches } from './u4Lexicon.ts';
+import { learnSpaced, learnTurned, matches } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
 
 /** The message log (play.ts's window 2). */
@@ -101,6 +101,7 @@ export async function says(g: U4Game, text: string): Promise<void> {
   await wrapped(g, flow(text));
   g.words.learn(g, text);
   learnTurned(g, text);
+  learnSpaced(g, text);
   heard(g, text);
 }
 
