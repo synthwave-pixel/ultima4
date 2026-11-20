@@ -81,6 +81,17 @@ function abyssStart(g: U4Game, level: number): void {
   [s.z, s.x, s.y, s.facing, s.flying] = [level - 1, above & 7, above >> 3, EAST, 99];
 }
 
+/**
+ * ?play&start=codex: as start=abyss&level=8, but on the eighth level's altar (A, Use stones, Humility, Black: the
+ * Codex's chamber), the Word's three syllables heard.
+ */
+function codexStart(g: U4Game): void {
+  abyssStart(g, 8);
+  const altar = g.dungeon!.levels[7].indexOf(0xb0);
+  [g.s.x, g.s.y] = [altar & 7, altar >> 3];
+  g.journal.syllables = [0, 1, 2];
+}
+
 async function u4Files(): Promise<GameFiles> {
   const names = (await (await fetch('/gamedata-u4/index.json')).json()) as string[];
   const got = await Promise.all(
@@ -135,6 +146,7 @@ async function start(): Promise<void> {
     const at = params.get('at')?.split(',').map(Number);
     if (at?.length === 2) [g.s.x, g.s.y] = [at[0] & 0xff, at[1] & 0xff];
     if (params.get('start') === 'abyss') abyssStart(g, Number(params.get('level') ?? 0));
+    if (params.get('start') === 'codex') codexStart(g);
   } else await new TitleMenu(g, new U4Title(g).content()).run();
 
   // Journeyed onward: play in Britannia.
