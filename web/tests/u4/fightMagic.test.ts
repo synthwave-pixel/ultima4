@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Pad } from '../../src/game/io.ts';
+import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { fight } from '../../src/u4/game/combat.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
@@ -25,12 +25,18 @@ function magicField(foes: [number, number][], tile = ORC): Fight & { mview: Magi
 }
 
 describe('Cast in a fight', () => {
-  it('casts from the Commands menu by controller alone, and with Y and C', async () => {
-    for (const keys of [[Pad.A, 'Cast'], [Pad.Y], [0x43]] as (string | number)[][]) {
+  it('casts from the Commands menu by controller alone, and with Y (E on a keyboard read as a pad) and Classic’s C', async () => {
+    for (const [keys, input] of [
+      [[Pad.A, 'Cast', Pad.A, Pad.A], 'controller'],
+      [[Pad.Y, Pad.A, Pad.A], 'controller'],
+      [[0x45, Pad.A, Pad.A], 'controller'],
+      [[0x43, Pad.A, K.Right], 'letters'], // with letters the way by the arrows (magic.ts askWay)
+    ] as [(string | number)[], 'controller' | 'letters'][]) {
       const { g, p, view, said } = magicField([[3, 5]]);
+      g.options.input = input;
       g.s.mixtures.fill(0);
       g.s.mixtures[SP.MagicMisl] = 2;
-      steps(g, p, [...keys, Pad.A, Pad.A]); // the bar on Magic Missile, the only one; on East, where the orc is
+      steps(g, p, keys); // the bar on Magic Missile, the only one; on East, where the orc is
       expect(await fight(g, view)).toBe('won');
       expect(said).toContain('Orc Killed!');
       expect(said.some((t) => t.startsWith('Exp.'))).toBe(true);

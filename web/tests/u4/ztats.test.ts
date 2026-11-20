@@ -466,13 +466,14 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     expect(fills).toContainEqual([192, 0, 311, 6, Colour.brightBlue]);
   });
 
-  it('shows the member whose turn it is in a fight, A’s Stats or Z, and they keep their turn', async () => {
-    for (const keys of [
-      [K.Space, Pad.A, 'Stats', Pad.B, K.Space],
-      [K.Space, 0x5a, Pad.B, K.Space],
-    ]) {
+  it('shows the member whose turn it is in a fight, A’s Stats or Classic’s Z, and they keep their turn', async () => {
+    for (const [keys, input] of [
+      [[K.Space, Pad.A, 'Stats', Pad.B, K.Space], 'controller'],
+      [[K.Space, 0x5a, Pad.B, K.Space], 'letters'],
+    ] as [(string | number)[], 'controller' | 'letters'][]) {
       const f = field([[8, 5]], 2);
       const { g, p, b } = f;
+      g.options.input = input;
       g.s.members[0].name = 'First';
       g.s.members[1].name = 'Second';
       steps(g, p, keys);
@@ -486,13 +487,13 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     }
   });
 
-  it('is in A’s menu below, and Z, no turn either way: no move, the torch unburnt', async () => {
-    for (const keys of [
-      [Pad.A, 'Stats', Pad.B],
-      [0x5a, Pad.B],
-    ]) {
+  it('is in A’s menu below, and Classic’s Z, no turn either way: no move, the torch unburnt', async () => {
+    for (const [keys, input] of [
+      [[Pad.A, 'Stats', Pad.B], 'controller'],
+      [[0x5a, Pad.B], 'letters'],
+    ] as [(string | number)[], 'controller' | 'letters'][]) {
       const it = inDungeon(DECEIT, 1);
-      it.g.options.input = 'controller';
+      it.g.options.input = input;
       it.g.s.flying = 50;
       const moves = it.g.s.moves;
       steps(it.g, it.p, keys);
@@ -514,7 +515,8 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     expect((await run([Pad.A, 'Stats', 'M0', Pad.A, Pad.A, Pad.B])).slice(-4)).toEqual(['M0', 'M1', 'M2', '']);
     expect((await run([Pad.A, 'Stats', 'M0', K.Enter, Pad.B])).slice(-3)).toEqual(['M0', 'M1', '']); // Enter by pad
     expect((await run([Pad.A, 'Stats', 'M0', 0x30, 0x33, Pad.B])).slice(-4)).toEqual(['M0', 'Weapons', 'M2', '']);
-    expect((await run([Pad.A, 'Stats', 'M0', 0x41, K.Escape])).slice(-3)).toEqual(['M0', 'M0', '']);
+    // (K: no button on a keyboard read as a pad - A is the d-pad's left there, a page back: keyboardPad.test.ts.)
+    expect((await run([Pad.A, 'Stats', 'M0', 0x4b, K.Escape])).slice(-3)).toEqual(['M0', 'M0', '']);
     expect((await run([Pad.A, 'Stats', 'M0', K.Space])).slice(-2)).toEqual(['M0', '']);
   });
 

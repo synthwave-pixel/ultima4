@@ -8,7 +8,8 @@
  * Driven as Ultima V's Ztats is (game/zstats.ts ztats, listPage): the member asked by a menu (Ultima IV's port asks a
  * member so, as Cast's "Player"), a party of one straight to the Avatar (AskChara's "1"), in a fight the member whose
  * turn it is; the pages turned by the d-pad - right and down on, left and up back, and A by controller - in 1985's
- * order (C_4CC1: after the last member the weapons, before the weapons the last member); B, Escape or Space leaving;
+ * order (C_4CC1: after the last member the weapons, before the weapons the last member); B, Escape or Space leaving
+ * (and with Controller input a keyboard read as the controller: keyboardPad.ts - Z on, X out, W A S D the d-pad);
  * 1-8 a member's page, 0 the weapons (1985's KBD_0); any other key nothing (1985 left on any - Ultima V's keys). On an
  * Enhanced list longer than its box, up and down are the list's (listPage); Retro's pages are 1985's whole, so up and
  * down turn them there.
@@ -23,6 +24,7 @@ import type { U4Game } from './game.ts';
 import type { Mark } from './shops.ts';
 import { drawEnhancedPage, LIST_ROWS, listLines } from './ztatsEnhanced.ts';
 import { drawRetroPage, retroDone } from './ztatsRetro.ts';
+import { promptKey } from './keyboardPad.ts';
 
 /** D_19C0's pages after the members' (0-7). */
 export const WEAPONS = 8;
@@ -60,7 +62,7 @@ export async function showZtats(g: U4Game, view: ZtatsView, first: number): Prom
     const lines = enhanced(g) ? listLines(g, page) : null;
     if (enhanced(g)) drawEnhancedPage(g, page, top);
     else drawRetroPage(g, page);
-    const k = await g.p.waitKey(() => view.idle?.());
+    const k = await promptKey(g, () => view.idle?.());
     if (k === Pad.B || k === K.Escape || k === K.Space) break;
     let next = page;
     if (lines && (k === K.Up || k === K.Down)) {

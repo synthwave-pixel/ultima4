@@ -159,8 +159,9 @@ could not do.
 
 **The pilot (Ultima IV)** (`web/tools/pilot/u4/`, plan 12a) is Ultima IV's
 own: a console bot evaluated in the dev server's page, on `window.u4`, that
-presses only the controller's keys (a keydown and keyup each) and reads the
-game, never writing it. It plays a new game from the title (the gypsy's
+presses only the controller's keys (a keydown and keyup each: a keyboard read
+as a controller, so it needs Controller input) and reads the game, never
+writing it. It plays a new game from the title (the gypsy's
 cards by the d-pad, the rules by Thine Adventure's line), walks Britannia and
 the towns, fights by Auto combat, saves, quits and journeys onward, takes
 cheats through the Cheats page as a player does, and keeps a log of the run

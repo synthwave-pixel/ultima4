@@ -15,6 +15,7 @@
 
 import { splitQuestion } from '../../game/intro.ts';
 import { asPad, upper } from '../../game/input.ts';
+import { promptKey } from './keyboardPad.ts';
 import { K, Pad } from '../../game/io.ts';
 import type { ChoiceLayout } from '../../ui/storyText.ts';
 import type { Indexed } from '../data/shapes.ts';
@@ -89,12 +90,16 @@ async function chooseCard(g: U4Game, question: string, left: string, right: stri
   return lit;
 }
 
-/** 1985's answer: the dilemma printed (or set as a page by the look), A or B - a controller's A and B, Z and X - taken. */
+/**
+ * 1985's answer: the dilemma printed (or set as a page by the look), A or B taken - a controller's A and B, and a
+ * keyboard's read as one in Controller input (keyboardPad.ts: Z or Enter A, X or Space B; the letter A the d-pad's
+ * left, nothing here); with Classic input A or B typed, Z and X as ever.
+ */
 async function typeAnswer(g: U4Game, s: StoryScreen, pic: Indexed, dilemma: string): Promise<number> {
   s.page(pic, dilemma);
   for (;;) {
-    const k = upper(await g.p.waitKey(() => {}));
-    if (k === A || k === Pad.A || k === 0x5a) return 0;
+    const k = upper(await promptKey(g, () => {}));
+    if (k === A || k === Pad.A || k === 0x5a || (k === K.Enter && g.options.input === 'controller')) return 0;
     if (k === B || k === Pad.B || k === 0x58) return 1;
   }
 }

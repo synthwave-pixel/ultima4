@@ -16,6 +16,7 @@ import { saveOptions, type AutoCombat } from '../../game/settings.ts';
 import type { Battle } from './battle.ts';
 import { foeAt, memberAt } from './combat.ts';
 import type { U4Game } from './game.ts';
+import { padKey } from './keyboardPad.ts';
 import { DIRS, walkable, type Dir } from './move.ts';
 import { snapTargets } from './snap.ts';
 
@@ -133,7 +134,7 @@ function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): 'off' | 'p
       while (g.p.pollKey() !== 0); // the rest of the presses let go, not taken for the player's commands
       return 'pause';
     }
-    if (key !== Pad.B) continue;
+    if (padKey(g, key) !== Pad.B) continue; // B, or a keyboard's read as a controller's (Space, X)
     const now = g.p.now?.() ?? 0;
     if (now - w.backAt < BACK_TWICE_MS) {
       w.backAt = -Infinity;

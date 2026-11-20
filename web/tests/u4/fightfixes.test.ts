@@ -51,6 +51,7 @@ describe('the owner’s fight fixes', () => {
     Object.assign(keep.g.s.members[0], { weapon: DAGGER });
     keep.g.s.weapons[DAGGER] = 0;
     expect(reachFoe(keep.g, 0, 'E')).toBe(-1); // nothing to snap at out of arm's length
+    keep.g.options.input = 'letters'; // A and a way: 1985's letter, Classic input's
     keep.p.keys.push(0x41, K.Right);
     await expect(fight(keep.g, keep.view)).rejects.toThrow(/ran out of keys/);
     expect(keep.said).toContain('Last Dagger kept');
@@ -60,6 +61,7 @@ describe('the owner’s fight fixes', () => {
     Object.assign(classic.g.s.members[0], { weapon: DAGGER });
     classic.g.s.weapons[DAGGER] = 0;
     expect(reachFoe(classic.g, 0, 'E')).toBe(0);
+    classic.g.options.input = 'letters';
     classic.p.keys.push(0x41, K.Right);
     expect(await fight(classic.g, classic.view)).toBe('won'); // thrown, and the orc struck down
     expect(classic.said).toContain('Last one!');
@@ -70,6 +72,7 @@ describe('the owner’s fight fixes', () => {
     const { g, p, b, view, said } = field([[3, 5]]);
     g.s.members[0].weapon = OIL;
     g.s.weapons[OIL] = 0;
+    g.options.input = 'letters'; // A and a way: 1985's letter, Classic input's
     p.keys.push(0x41, K.Right);
     expect(await fight(g, view)).toBe('won');
     expect(said).toContain('Last Flaming Oil kept');

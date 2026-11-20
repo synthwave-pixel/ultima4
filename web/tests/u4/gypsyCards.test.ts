@@ -158,6 +158,16 @@ describe('the gypsy’s cards in Retro (C_2C12), by controller alone', () => {
   });
 });
 
+describe('the gypsy’s cards in Retro, the keyboard read as a controller (the owner’s, 2026-11-20)', () => {
+  it('Z or Enter answers A and X answers B; the letter A typed is the d-pad’s left, nothing here', async () => {
+    // The first question: A typed (the d-pad's left: nothing), then X (B). The second Enter (A), the rest Z (A).
+    const s = consult([Pad.A, 0x61, 0x78, Pad.A, K.Enter, ...Array<number[]>(5).fill([Pad.A, 0x7a]).flat()]);
+    const { reading } = await s.run();
+    expect(reading.asked[0].won).toBe(reading.asked[0].b);
+    expect(reading.asked.slice(1).every((q) => q.won === q.a)).toBe(true);
+  });
+});
+
 describe('the gypsy’s cards in Enhanced, by controller alone', () => {
   it('the d-pad lights a card, its fire on it, and A takes it', async () => {
     const s = consult([Pad.A, 0, K.Right, 0, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Left, Pad.A]).flat()], { enhanced: true });

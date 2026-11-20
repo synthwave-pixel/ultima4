@@ -10,7 +10,8 @@
  * the spell's letter (cmd_cast), so a spell refused where it is cast costs both; Blink, Gate, Dispel and Open from the
  * balloon; View refused in a fight; the PC's bugs fixed. The port's: every question a menu, B at any of a spell's
  * own questions leaving the cast with nothing spent, and the spell list's grey (spellCard.ts) so no mixture is lost
- * to "M.P. too low!". A keyboard player's letters as 1985's: C, the member's number, the spell's letter, the arrows.
+ * to "M.P. too low!". With Classic input a keyboard player's letters as 1985's: C, the member's number, the spell's
+ * letter, the arrows (with Controller input the keyboard is a controller: keyboardPad.ts).
  *
  * Below ground (plan 7a): Light as a torch (dungeon.ts light), X-it out, Y-up and Z-down a level to a bare cell, Dispel
  * and Energy on the cell ahead. View's map is Peer's (peer.ts vision), a level's below.
