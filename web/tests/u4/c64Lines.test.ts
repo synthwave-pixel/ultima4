@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
-import { C64, C64_LINES, ONE_COLOUR } from '../../src/u4/game/c64Lines.ts';
+import { C64, C64_LINES, ONE_COLOUR, oneColour } from '../../src/u4/game/c64Lines.ts';
 import { drawDungeon } from '../../src/u4/game/dungeonView.ts';
 import { PC_EGA, PC_LINES, type LineLook } from '../../src/u4/game/lineLooks.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
@@ -14,7 +14,10 @@ import { memoryStore } from './magicHelpers.ts';
  * for things, no darkening).
  */
 
-beforeEach(memoryStore);
+beforeEach(() => {
+  memoryStore();
+  oneColour.made = true; // the C64's art made (c64Look.ts c64Made)
+});
 afterEach(() => useStore());
 
 /** Every kind of cell the view draws, by its byte (as lineLooks.test.ts). */
@@ -97,7 +100,14 @@ describe('the C64’s line view', () => {
       { x: 92, y: 96, w: 8, h: 8 },
     ]);
     expect(C64_LINES.centre).toEqual({ x: 0x5f, y: 0x60 });
-    expect(C64).toMatchObject({ walls: 'columns', faceWalk: 'drawWall', inks: [0, 15, 15, 15], field: 'dots', fieldInks: [5, 6, 8, 4] });
+    expect(C64).toMatchObject({
+      walls: 'columns',
+      edges: 'apart',
+      lastColumn: true,
+      inks: [0, 15, 15, 15],
+      field: 'dots',
+      fieldInks: [5, 6, 8, 4],
+    });
   });
 
   it('draws every cell kind at every depth and facing, in the view’s colour and the fields’, inside the view', () => {
@@ -155,6 +165,12 @@ describe('the C64’s line view', () => {
     // The PC's looks keep their tiles.
     expect(view(PC_EGA, 0x40, 0).things).toEqual([[0x3c, 0, 0]]);
     expect(PC_EGA.geometry).toBe(PC_LINES);
+  });
+
+  it('draws a thing from its own tile till the C64’s art is made: the art the screen still draws has no one-colour cells', () => {
+    oneColour.made = false;
+    expect(view(C64, 0x40, 0).things).toEqual([[0x3c, 0, 0]]);
+    expect(view(C64, 0x05, 1).things[0][0]).toBe(0x90 + 4 * 4);
   });
 
   it('lights a field’s cells at random on its odd columns, in the field’s colour, with the view’s own dice', () => {

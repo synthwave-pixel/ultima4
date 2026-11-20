@@ -69,12 +69,12 @@ function make(): { g: U4Game; p: FakePlatform } {
 
 describe('the Interface and the Look, for Ultima IV', () => {
   it('starts a fresh player in Enhanced Remastered, keeps a saved PC EGA, and puts Retro’s Remastered to PC EGA', () => {
-    expect(U4_LOOKS).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'c64']);
+    expect(U4_LOOKS.filter((t) => t === 'modern-pc' || t.startsWith('pc-'))).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
     const fresh = loadOptions();
     expect([fresh.tileSet, fresh.tiles]).toEqual(['standard', 'modern-pc']);
     store.set(SETTINGS_KEY, JSON.stringify({ tiles: 'pc-ega' }));
     expect(loadOptions().tiles).toBe('pc-ega');
-    store.set(SETTINGS_KEY, JSON.stringify({ tiles: 'apple2' }));
+    store.set(SETTINGS_KEY, JSON.stringify({ tiles: 'x68k' }));
     expect(loadOptions().tiles).toBe('modern-pc');
     store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original', tiles: 'modern-pc' }));
     expect([loadOptions().tileSet, loadOptions().tiles]).toEqual(['original', 'pc-ega']);
@@ -98,27 +98,33 @@ describe('the Interface and the Look, for Ultima IV', () => {
   });
 
   it('offers Remastered, PC EGA and PC CGA in Enhanced’s Look by controller alone, saying each in 1985’s words', async () => {
-    useLooks(U4_LOOKS, u4LookNotes());
+    useLooks(
+      U4_LOOKS.filter((t) => t === 'modern-pc' || t.startsWith('pc-')),
+      u4LookNotes(),
+    ); // the PC's (10b's Apples: apple2Rows.test.ts)
     const { g, p } = make();
     g.options = loadOptions();
     const look = () => appearanceLines(g).find((l) => l.label.startsWith('Look'))!;
     expect(look().label).toBe('Look: Remastered');
     const round: string[] = [];
-    for (const name of ['Remastered', 'PC EGA', 'PC CGA', 'C64']) {
+    for (const name of ['Remastered', 'PC EGA', 'PC CGA']) {
       steps(g, p, ['Appearance', `Look: ${name}`, Pad.B, Pad.B]);
       await settingsMenu(g, true);
       round.push(loadOptions().tiles);
       if (look().label === 'Look: PC CGA') expect(look().note).toBe("PC CGA: the 1985 PC game's four-colour tiles.");
     }
-    expect(round).toEqual(['pc-ega', 'pc-cga', 'c64', 'modern-pc']);
+    expect(round).toEqual(['pc-ega', 'pc-cga', 'modern-pc']);
   });
 
   it('offers PC EGA and PC CGA in Retro’s Look by controller alone, and Upgrade VGA too where the Upgrade is', async () => {
     for (const [files, want] of [
-      [u4Files(), ['pc-cga', 'c64', 'pc-ega']],
-      [withUpgrade(), ['pc-cga', 'pc-vga', 'c64', 'pc-ega']],
+      [u4Files(), ['pc-cga', 'pc-ega']],
+      [withUpgrade(), ['pc-cga', 'pc-vga', 'pc-ega']],
     ] as const) {
-      useLooks(u4LooksOffered(files), u4LookNotes());
+      useLooks(
+        u4LooksOffered(files).filter((t) => t === 'modern-pc' || t.startsWith('pc-')),
+        u4LookNotes(),
+      );
       store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original' }));
       const { g, p } = make();
       g.options = loadOptions();

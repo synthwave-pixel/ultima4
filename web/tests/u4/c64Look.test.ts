@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
 import { C64_PALETTE } from '../../src/ui/skins.ts';
-import { ONE_COLOUR } from '../../src/u4/game/c64Lines.ts';
+import { ONE_COLOUR, oneColour } from '../../src/u4/game/c64Lines.ts';
 import { C64Effects, c64Made, c64Pixels, c64Skin, loadC64, VIEW_COLOUR } from '../../src/u4/ui/c64Look.ts';
 import { u4Tiles } from '../../src/u4/ui/tiles.ts';
 import { browser, c64SheetPng } from './c64Helpers.ts';
@@ -44,8 +44,10 @@ describe('the C64’s tiles', () => {
     expect(art.figure(0x1f).every((v) => v >>> 24 === 255)).toBe(true);
   });
 
-  it('give the line view each tile in its one colour, light grey, from 0x200', () => {
+  it('give the line view each tile in its one colour, light grey, from 0x200 - and say so once made', () => {
+    oneColour.made = false;
     const { art } = c64Made(sources(), pixels());
+    expect(oneColour.made).toBe(true);
     expect(ONE_COLOUR).toBe(0x200);
     expect(C64_PALETTE[VIEW_COLOUR]).toBe(0x959595);
     for (const t of [0x3c, 0x4e, 0x02, 0x4a, 0x90, 0xd3]) {

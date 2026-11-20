@@ -74,7 +74,7 @@ class Painter {
   }
 
   /**
-   * Gra_18 (EGA.DRV 0x0C14): the face from column x0 to x1 (not x1 itself), top y0 to y0p, bottom y1 to y1p, a column
+   * Gra_18 (EGA.DRV 0x0C14): the face from column x0 to x1 (x1 itself only for a lastColumn look), top y0 to y0p, bottom y1 to y1p, a column
    * at a time - black where `clear`, else ink `col`. A look whose walls are 'columns' (the Apple's, the C64's) lights
    * only the columns its `lit` says of a face's (inks 1 and 2); its doors (ink 3) and a doorway cleared are whole.
    */
@@ -90,23 +90,24 @@ class Painter {
     if (!clear && col === 0) return; // OR'd with black: nothing
     d.pen = clear ? 0 : this.look.inks[col];
     const lit = !clear && (col === 1 || col === 2) && this.look.walls === 'columns' ? (this.look.lit ?? byParity) : null;
-    // The C64's draw_wall: the top on its own slope (its error from its height's half), and x1 drawn too.
-    const apart = this.look.faceWalk === 'drawWall';
-    const dt = Math.abs(y0p - y0);
-    let errTop = dt >> 1;
-    if (apart) err = db >> 1;
+    const apart = this.look.edges === 'apart' && dx > 0; // the Apple's draw_wall: each edge on its own
     do {
+      if (apart)
+        [top, bottom] = [
+          y0 + st * Math.round((Math.abs(y0p - y0) * Math.abs(x - x0)) / dx),
+          y1 + sb * Math.round((db * Math.abs(x - x0)) / dx),
+        ];
       if (!lit || lit(x, col)) d.line(x, top, x, bottom);
       x += sx;
       err -= db;
       if (err < 0) {
-        if (!apart) top += st;
+        top += st;
         bottom += sb;
         err += dx;
       }
-      if (apart && (errTop -= dt) < 0) [top, errTop] = [top + st, errTop + dx];
     } while (x !== x1);
-    if (apart && (!lit || lit(x, col))) d.line(x, top, x, bottom);
+    // The C64's draw_wall draws x1 too (lastColumn), its edges there at their ends.
+    if (this.look.lastColumn && (!lit || lit(x, col))) d.line(x, apart ? y0p : top, x, apart ? y1p : bottom);
   }
 
   /** Gra_line in ink 3. */
@@ -160,7 +161,7 @@ class Painter {
   front(e: number): void {
     const g = this.geo;
     // Its right edge drawn: by the walk past it (Gra_18's), or as the walk's last column (draw_wall's).
-    const x1 = this.look.faceWalk === 'drawWall' ? g.wallX1[e] : g.wallX1[e] + 1;
+    const x1 = this.look.lastColumn ? g.wallX1[e] : g.wallX1[e] + 1;
     this.quad(g.wallX0[e], x1, g.wallY0[e], g.wallY1[e], g.wallY0[e], g.wallY1[e], this.aheadInk);
   }
 

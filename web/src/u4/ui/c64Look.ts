@@ -16,7 +16,7 @@
 import type { TileEffects } from '../../ui/animate.ts';
 import { C64_PALETTE, SKIN_SPECS, type Skin } from '../../ui/skins.ts';
 import { CELL, SHEET_COLUMNS, StandardArt } from '../../ui/standardArt.ts';
-import { ONE_COLOUR } from '../game/c64Lines.ts';
+import { ONE_COLOUR, oneColour } from '../game/c64Lines.ts';
 import { indexedCell } from './pcLooks.ts';
 import type { LookMade, LookSources } from './periodLooks.ts';
 import { fetchSheet } from './remastered.ts';
@@ -130,7 +130,7 @@ export function c64Made(src: LookSources, pixels: Uint8Array): LookMade {
   if (src.lettering) [art.font, art.runes, art.caps] = [src.lettering.font, src.lettering.runes, src.lettering.caps];
   const lit = rgba(C64_PALETTE[VIEW_COLOUR]);
   const black = rgba(0);
-  const oneColour = (t: number): Uint32Array => {
+  const inViewColour = (t: number): Uint32Array => {
     const out = new Uint32Array(CELL * CELL);
     const k = CELL / N;
     for (let i = 0; i < CELL * CELL; i++)
@@ -140,7 +140,7 @@ export function c64Made(src: LookSources, pixels: Uint8Array): LookMade {
   art.useDerived(
     src.screenTiles,
     Array.from({ length: cells }, (_, t) => t),
-    (_tiles, t) => (t >= ONE_COLOUR ? oneColour(t & 0xff) : indexedCell(pixels, C64_PALETTE, t)),
+    (_tiles, t) => (t >= ONE_COLOUR ? inViewColour(t & 0xff) : indexedCell(pixels, C64_PALETTE, t)),
     [
       ...MOVED_ALONE,
       ...MOVED_ALONE.map((t) => t | 0x100),
@@ -149,6 +149,7 @@ export function c64Made(src: LookSources, pixels: Uint8Array): LookMade {
       ...FLOWING.map((t) => ONE_COLOUR + t),
     ],
   );
+  oneColour.made = true;
   return { art, effects: new C64Effects(pixels) };
 }
 

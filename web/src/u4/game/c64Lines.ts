@@ -16,6 +16,13 @@ import type { LineGeometry, LineLook } from './lineLooks.ts';
  */
 export const ONE_COLOUR = 0x200;
 
+/**
+ * Whether the C64 look's art, with its one-colour cells, has been made (c64Look.ts c64Made): the screen keeps it once
+ * made, and draws it whenever the C64 look is chosen. Till then - its sheet still being fetched, or not to be had -
+ * the screen draws the look before, which has no such cells, so a thing is drawn from its own tile there.
+ */
+export const oneColour = { made: false };
+
 /** Laid into the port's view: the C64's x is its view's own (set_pixel adds 8, its first column), its y the screen's. */
 const IN = 8;
 const x8 = (xs: number[]): number[] => xs.map((x) => x + IN);
@@ -73,7 +80,7 @@ export const C64_LINES: LineGeometry = {
 /**
  * The C64's line view: every other column of a face lit (set_or_clear_column), the faces told apart by which columns -
  * the port's inks 1 and 2 are the C64's patterns a and b once its north-first facing is turned to the PC's west-first,
- * so the default parity is the C64's; its faces walked as draw_wall walks them; all in the view's one colour, light
+ * so the default parity is the C64's; its faces walked as draw_wall walks them (each edge on its own, its last column drawn); all in the view's one colour, light
  * grey (the C64's colour numbers: the C64 look's skin shows its sixteen in their own order); a field the face's cells
  * in the field's own colour (the C64's tile colours for 0x44-0x47), lit at random on every other column
  * (render_field's `getrand & $55`); a thing or creature its tile lit in the view's colour (ONE_COLOUR). Not the
@@ -82,10 +89,11 @@ export const C64_LINES: LineGeometry = {
 export const C64: LineLook = {
   geometry: C64_LINES,
   walls: 'columns',
-  faceWalk: 'drawWall',
+  edges: 'apart',
+  lastColumn: true,
   inks: [0, 15, 15, 15],
   field: 'dots',
   fieldInks: [5, 6, 8, 4],
   dotLit: (x) => (x & 1) === 1,
-  thingTile: (tile) => ONE_COLOUR + tile,
+  thingTile: (tile) => (oneColour.made ? ONE_COLOUR + tile : tile),
 };

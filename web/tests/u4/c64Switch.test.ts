@@ -9,7 +9,7 @@ import { lineLook } from '../../src/u4/game/dungeonView.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { U4Looks } from '../../src/u4/ui/looks.ts';
-import { U4_LOOKS, u4LookNotes, u4LooksOffered } from '../../src/u4/ui/periodLooks.ts';
+import { LOOK_ORDER, U4_LOOKS, u4LookNotes, u4LooksOffered } from '../../src/u4/ui/periodLooks.ts';
 import { u4Tiles } from '../../src/u4/ui/tiles.ts';
 import { FakePlatform } from '../helpers.ts';
 import { browser } from './c64Helpers.ts';
@@ -83,7 +83,7 @@ describe('the C64 look', () => {
       g.options = loadOptions();
       g.options.input = 'controller';
       const look = () => appearanceLines(g).find((l) => l.label.startsWith('Look'))!;
-      for (let i = 0; i < 4 && loadOptions().tiles !== 'c64'; i++) {
+      for (let i = 0; i < LOOK_ORDER.length && loadOptions().tiles !== 'c64'; i++) {
         steps(g, p, ['Appearance', look().label, Pad.B, Pad.B]);
         await settingsMenu(g, true);
       }
@@ -94,7 +94,8 @@ describe('the C64 look', () => {
   });
 
   it('switched to below ground in Retro, draws the view at once in the view’s one colour', async () => {
-    useLooks(U4_LOOKS);
+    // The PC's and the C64 (the Apple's, 10b's, between them on the round).
+    useLooks(U4_LOOKS.filter((t) => t === 'modern-pc' || t.startsWith('pc-') || t === 'c64'));
     memoryStore();
     const { g, p } = inDungeon(DECEIT);
     Object.assign(g.options, { tileSet: 'original', tiles: 'pc-cga', input: 'controller' });
