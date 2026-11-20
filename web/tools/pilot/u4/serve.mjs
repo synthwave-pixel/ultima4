@@ -15,7 +15,9 @@ const PORT = 5199;
 
 http
   .createServer((req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    // The dev server's page alone (this machine's), not any site.
+    const origin = req.headers.origin ?? '';
+    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Headers', '*');
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -52,4 +54,4 @@ http
     }
     res.end('ok');
   })
-  .listen(PORT, () => console.log(`Ultima IV's pilot: the bot and its keeping on http://localhost:${PORT}, kept to ${out}`));
+  .listen(PORT, '127.0.0.1', () => console.log(`Ultima IV's pilot: the bot and its keeping on http://localhost:${PORT}, kept to ${out}`));

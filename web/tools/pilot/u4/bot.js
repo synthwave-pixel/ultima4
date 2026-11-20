@@ -642,14 +642,15 @@
    */
   B.fight = async () => {
     const foe = g.battle?.foe;
-    while (g.battle && alive()) {
+    for (let n = 0; n < 5000 && g.battle && alive(); n++) {
       if (B.waiting() && g.battle.turn >= 0) {
         if (!B.menu()) {
           B.key('A');
           await sleep(80);
           await B.ready(2000);
         }
-        if (!(await B.pick(/^Attack/))) await B.pick(/^Pass$/);
+        // A plain Attack only: "Attack!" is the innocent's, in a fight the party began (combat.ts offers).
+        if (!(await B.pick(/^Attack \(/)) && !(await B.pick(/^Pass$/))) B.key('B');
       } else if (B.waiting() && !B.menu()) {
         // Between turns a message waiting, or the won field: B leaves it.
         B.key('B');
@@ -1066,10 +1067,13 @@
         .split(/[^a-z']+/),
     );
   /** The keywords of record `r` the menu cannot offer yet (nothing heard fits them): their stubs. */
-  B.unoffered = (r) =>
-    [r.keyword1, r.keyword2]
+  B.unoffered = (r) => {
+    // Asked of a copy: forStub settles a keyword's label as it answers, which the game keeps (words.ts labels).
+    const words = wordsMod.Vocabulary.decode(g.words.encode());
+    return [r.keyword1, r.keyword2]
       .map((k) => k.replace(/ +$/, ''))
-      .filter((k) => wordsMod.key(k) && g.words.forStub(k, false, { own: ownWords(r) }) === null);
+      .filter((k) => wordsMod.key(k) && words.forStub(k, false, { own: ownWords(r) }) === null);
+  };
 
   /** What the bot remembers of the townsfolk: each question's answers given, by place and record ('5.3'). */
   B.log.asked ??= {};
@@ -1319,11 +1323,18 @@
       if (t === 'You say') return st.queue.length ? 'Yes' : 'No';
       if (t === 'Your Interest') {
         const next = st.queue[0];
+        // The reagent's price, from its line ("<name> <price>gp").
+        if (next) st.price = Number(/(\d+)gp$/.exec(L[next[0]] ?? '')?.[1] ?? 0);
         return next ? next[0] : null;
       }
-      if (t === 'How many?') return { dial: st.queue.shift()?.[1] ?? 0 };
-      // The price offered first: paid in full.
-      if (t === 'You pay') return { dial: Number(L[0]) };
+      if (t === 'How many?') {
+        // No more than the purse pays for in full (the reagents' dial is not held to the gold, as the arms' are).
+        const n = Math.min(st.queue.shift()?.[1] ?? 0, st.price ? Math.floor(g.s.gold / st.price) : 0);
+        st.total = n * st.price;
+        return { dial: n };
+      }
+      // The price offered first, paid in full - and never less: short of it, nothing paid (B), no short payment.
+      if (t === 'You pay') return Number(L[0]) >= st.total ? { dial: Number(L[0]) } : null;
     }
     if (kind === 'weapons' || kind === 'armour') {
       if (t === 'Buy or Sell') return want.buy && !st.bought ? 'Buy' : null;
