@@ -205,7 +205,8 @@ export function appleCell(tiles: AppleTiles, t: number, tint: number | null): Ui
 /**
  * An Apple look's maker (periodLooks.ts): its tiles from the shipped sheets, in colour (`tint` null) or on a
  * monochrome monitor of colour `tint`, moving as the Apple's did. Failing where a sheet is not to be had (offline, its
- * cache not filled): the look before is kept, and this one tried again when next chosen.
+ * cache not filled), as Remastered's does: the tiles drawn before are kept (the EGA's in Retro) - though the look's
+ * colours and line dungeon, made at once, are its own - and the tiles are tried again when the look is next chosen.
  */
 export function appleMade(tint: number | null): (src: LookSources) => Promise<LookMade> {
   return async (src) => {

@@ -67,8 +67,9 @@ machine", §5, §6, §7 item 2, §8 "The owner's answers", which override its re
    bits on the 0x55/0x2A columns xored in, palette bit set; the flags swapped at random (towne 0x0A rows 3-4 left
    half, castle 0x0B rows 1-2 right half, the ships 0x10 and 0x12 rows 2-3 both halves, Lord British's 0x0E rows 1-2
    left half). Figures' frames are the game's (unchanged). The campfire and flags drawn anew each tick (`always`).
-9. **No sheet, no look**: a sheet not to be had makes `make` fail (as Remastered's), the set before kept and the look
-   tried again when next chosen.
+9. **No sheet, no tiles**: a sheet not to be had makes `make` fail (as Remastered's): the tiles drawn before are kept
+   (the EGA's in Retro), the look's colours and line dungeon its own meanwhile (made at once, from data), and the tiles
+   tried again when the look is next chosen.
 10. **The map**: `APPLE_TILE_OF` (port tile -> Apple tile, identity but where listed: all four machines number tiles
     as the PC) and the animation tables live in `apple2Map.ts`; the sheet names too.
 
@@ -185,3 +186,15 @@ of offered looks name every look (`looks.test.ts`, `enhanced.test.ts`: as few li
   5211: u4looks.html, u4title.html?play&tiles=apple2 (Retro and &ux=standard), a dungeon (&start=abyss&level=2).
 - [ ] Whole-branch review by a fresh opus reviewer; fix Critical/Important with tests; record the plan's contract as
   built.
+
+## As built (for the merge with 10c and later plans)
+
+- Rows `apple2`, `apple2e`, `apple2c` in `PERIOD_LOOKS` (no `installed`: every copy), `make: appleMade(tint)`
+  (`u4/ui/apple2Look.ts`), skins `colourSkin(t, SKIN_SPECS[t].colours)`, lines `APPLE_COLOUR` / `APPLE_MONO`
+  (`u4/game/apple2Lines.ts`).
+- Shared with 10c: `LineLook.edges?: 'together' | 'apart'` (lineLooks.ts) and its few lines in `dungeonView.ts quad`
+  ('apart': each edge interpolated to its own end at the last column drawn); `package.json` gains `u4apple2` beside
+  `apple2`; 10a's tests that listed every offered look now filter to the PC's (`looks`, `enhanced`, `pause`).
+- Sheets: `public/graphics/apple2-u4-tiles.png` (7964 bytes) and `apple2-u4-mono.png` (7274 bytes), 448x128 each.
+- Ink ruling as built: `inks [0, 12, 9, 15]` (the port's ink 2 is the face ahead facing north; DNGD's pattern b is
+  blue then), not ruling 4's order.

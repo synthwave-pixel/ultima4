@@ -131,14 +131,14 @@ describe('the Apple’s line looks', () => {
     expect(APPLE_COLOUR.inks).toEqual([0, 12, 9, 15]);
     expect(APPLE_COLOUR.fieldInks).toEqual([10, 9, 12, 13]);
     const wall = view(APPLE_COLOUR, 0xf0, 1);
-    expect(wall.lines.filter((l) => l[1] === 0x28 && l[3] === 0x97).every((l) => l[4] === 9)).toBe(true);
+    expect(wall.lines.filter((l) => l[0] >= 0x28 && l[0] <= 0x97 && l[1] === 0x28 && l[3] === 0x97).every((l) => l[4] === 9)).toBe(true);
     expect(wall.lines.filter((l) => l[0] < 0x28).every((l) => l[4] === 12)).toBe(true); // the sides beside, at depth 0
   });
 
   it('draw a face whole in colour, every other column on a monochrome monitor', () => {
     const cols = (look: LineLook) =>
       view(look, 0xf0, 1)
-        .lines.filter((l) => l[0] === l[2] && l[1] === 0x28 && l[3] === 0x97)
+        .lines.filter((l) => l[0] === l[2] && l[0] >= 0x28 && l[0] <= 0x97 && l[1] === 0x28 && l[3] === 0x97)
         .map((l) => l[0]);
     expect(cols(APPLE_COLOUR)).toHaveLength(0x97 - 0x28 + 1);
     expect(cols(APPLE_MONO)).toHaveLength((0x97 - 0x28 + 1) / 2);
@@ -154,6 +154,24 @@ describe('the Apple’s line looks', () => {
     const pc = view(PC_EGA, 0x00, 0, 50, 0xc0).lines.filter((l) => l[4] === 7 && l[0] === l[2] && l[0] < 0x18);
     const pcLast = pc.reduce((a, b) => (b[0] > a[0] ? b : a));
     expect(Math.min(pcLast[1], pcLast[3])).toBeGreaterThan(0x3d + 1);
+  });
+
+  it('bring each side door’s edges to their own ends at its last column, at every depth (draw_wall draws its end)', () => {
+    const lines = view(APPLE_COLOUR, 0x00, 0, 50, 0xc0).lines.filter((l) => l[4] === 15 && l[0] === l[2]);
+    for (let e = 0; e < 4; e++) {
+      const [x0, x1] = [APPLE_LINES.lDoorX0[e], APPLE_LINES.lDoorX1[e]];
+      const cols = lines.filter((l) => l[0] >= x0 && l[0] < x1);
+      const last = cols.reduce((a, b) => (b[0] > a[0] ? b : a));
+      const first = cols.reduce((a, b) => (b[0] < a[0] ? b : a));
+      expect([Math.min(first[1], first[3]), Math.max(first[1], first[3])], `depth ${e}`).toEqual([
+        DNGD_TABLES.door_top_start_y[e],
+        DNGD_TABLES.door_bottom_start_y[e],
+      ]);
+      expect([Math.min(last[1], last[3]), Math.max(last[1], last[3])], `depth ${e}`).toEqual([
+        DNGD_TABLES.door_top_end_y[e],
+        DNGD_TABLES.door_bottom_end_y[e],
+      ]);
+    }
   });
 
   it('dot a field anew each draw, with the view’s own dice', () => {
