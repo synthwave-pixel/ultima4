@@ -18,6 +18,7 @@ import { choose, type Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { U4_OWN } from '../ui/fonts.ts';
 import { asResource } from '../ui/titlePicture.ts';
+import { recolouredIn, retroFrame } from '../ui/retroFrame.ts';
 import { avatarLady, type U4Game } from './game.ts';
 import { Moons } from './moons.ts';
 import {
@@ -132,7 +133,8 @@ export class U4Play implements MoveWorld {
   gallop = false;
   shipX = 0;
   shipY = 0;
-  private readonly frame: Uint8Array;
+  /** 1985's frame (START.EGA) as Retro draws it, as it is and recoloured for a look's own two colours (retroFrame.ts). */
+  private readonly frames: { own: Uint8Array; recoloured: Uint8Array };
   private view: Uint8Array = new Uint8Array(121);
   /** The party's walk, and the squares its leader came through in a town, for its line (viewArt.ts). */
   private readonly walk = new PartyWalk();
@@ -284,7 +286,8 @@ export class U4Play implements MoveWorld {
         this.panel();
       },
     };
-    this.frame = asResource([readPicture(g.data.files, 'START', 'ega')]);
+    const start = readPicture(g.data.files, 'START', 'ega');
+    this.frames = { own: asResource([start]), recoloured: asResource([retroFrame(start, true)]) };
   }
 
   get p() {
@@ -314,14 +317,20 @@ export class U4Play implements MoveWorld {
     t.select(was);
   }
 
-  /** The screen laid out: the frame and the text windows - 1985's (START.EGA), or the Enhanced screen's (enhanced.ts). */
+  /**
+   * The screen laid out: the frame and the text windows - 1985's (START.EGA, in the look's two colours: retroFrame.ts),
+   * or the Enhanced screen's (enhanced.ts).
+   */
   private layout(): void {
     const g = this.g;
     const t = g.text;
     if (enhanced(g)) return drawEnhancedFrame(g);
-    g.draw.chrome?.(false);
+    // The game's own screen up, as Ultima V's drawFrame says in either interface: Retro draws no copper (Screen.theme),
+    // but a look's frame is shown flat in its two colours only while it is (skins.ts frameFor).
+    g.draw.chrome?.(true);
     g.p.fx.page(0);
-    g.p.fx.image(this.frame, 0, 0, 0);
+    // In the look's two colours where it has its own (retroFrame.ts; the screen's flat frame shows them), else 1985's.
+    g.p.fx.image(recolouredIn(g.options.tiles, g.data.files) ? this.frames.recoloured : this.frames.own, 0, 0, 0);
     t.setWindow(0, 0, 0, 0x27, 0x18);
     t.setWindow(STATS, 0x18, 1, 0x27, 8);
     t.setWindow(MESSAGES, 0x18, 0xc, 0x27, 0x17);

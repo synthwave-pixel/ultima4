@@ -1,3 +1,4 @@
+import { GameFiles } from '../../src/data/files.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { memoryStore } from './magicHelpers.ts';
@@ -212,7 +213,7 @@ describe('the corridor loaded beside Remastered’s art (looks.ts loadRemastered
     expect(tries.length).toBe(2);
   });
   it('is U4Looks’ own loader', () => {
-    const looks = new U4Looks(new Uint8Array(), new Uint8Array(), Promise.resolve(null), () => {});
+    const looks = new U4Looks(new Uint8Array(), new GameFiles(), Promise.resolve(null), () => {});
     expect((looks as unknown as { load: unknown }).load).toBe(loadRemasteredWhole);
   });
 });

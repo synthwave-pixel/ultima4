@@ -14,11 +14,10 @@ import { GameFiles } from '../data/files.ts';
 import { useStore } from '../game/keyStore.ts';
 import { useLexicon } from '../game/lexicon.ts';
 import { useSaves } from '../game/saveCodec.ts';
-import { loadOptions, useLooks } from '../game/settings.ts';
+import { loadOptions, looksOffered, useLooks, type Tiles } from '../game/settings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
 import { readTitleExe } from '../u4/data/titleExe.ts';
 import { loadU4Data } from '../u4/game/data.ts';
-import { U4_LOOKS } from '../u4/game/enhanced.ts';
 import { U4Game } from '../u4/game/game.ts';
 import { u4ChromeTone } from '../u4/game/tone.ts';
 import { newParty, readingFor } from '../u4/game/newGame.ts';
@@ -31,6 +30,7 @@ import { ITEM } from '../u4/game/search.ts';
 import { copyNpcs } from '../u4/game/town.ts';
 import { u4Fonts, type BakedFonts } from '../u4/ui/fonts.ts';
 import { loadLettering, U4Looks } from '../u4/ui/looks.ts';
+import { u4LookNotes, u4LooksOffered } from '../u4/ui/periodLooks.ts';
 import { loadStandardFont } from '../ui/loadArt.ts';
 import { u4Tiles } from '../u4/ui/tiles.ts';
 import { Screen } from '../ui/screen.ts';
@@ -103,27 +103,29 @@ async function u4Files(): Promise<GameFiles> {
 async function start(): Promise<void> {
   useStore(new MemoryStore());
   useSaves(ultima4Saves);
-  // Ultima IV's looks (enhanced.ts U4_LOOKS), before its settings are read: PC EGA in place of any it does not offer.
-  useLooks(U4_LOOKS);
   const files = await u4Files();
+  // Ultima IV's looks this copy has (periodLooks.ts), before its settings are read: its first in place of any other.
+  useLooks(u4LooksOffered(files), u4LookNotes());
   const data = loadU4Data(files);
   const baked = (await (await fetch('/graphics/u4-fonts.json')).json()) as BakedFonts;
   const tiles = u4Tiles(data.files, 1024);
   const canvas = document.getElementById('screen') as HTMLCanvasElement;
   let g: U4Game | null = null;
-  const looks = new U4Looks(tiles, data.files.get('SHAPES.EGA'), loadLettering(loadStandardFont()), (r) => {
+  const looks = new U4Looks(tiles, data.files, loadLettering(loadStandardFont()), (r) => {
     if (g) g.remastered = r;
   });
   const screen = new Screen(canvas, tiles, u4Fonts(data.files, baked), looks.effects);
   screen.makeTiles = (kind) => looks.make(kind);
+  screen.makeSkin = looks.makeSkin;
   // Ultima IV's words (u4Lexicon.ts), before the game's Vocabulary is made with its starting words.
   useLexicon(u4Lexicon(data));
   g = new U4Game(data, screen);
   g.options = loadOptions();
   const params = new URLSearchParams(location.search);
-  if (params.get('ux') === 'standard') {
-    if (params.get('tiles') === 'pc-ega') g.options.tiles = 'pc-ega';
-  } else g.options.tileSet = 'original';
+  if (params.get('ux') !== 'standard') g.options.tileSet = 'original';
+  // ?tiles= any look offered in the interface (pc-ega, pc-cga, pc-vga; Remastered in Enhanced alone).
+  const asked = params.get('tiles') as Tiles | null;
+  if (asked && looksOffered(g.options.tileSet).includes(asked)) g.options.tiles = asked;
   const game = g;
   screen.smoothMotion = () => game.options.smoothMotion;
   screen.toneOf = () => u4ChromeTone(game);

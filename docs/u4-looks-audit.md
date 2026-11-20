@@ -156,6 +156,12 @@ player's tiles, the port's lettering) and 'modern-pc'; any other kind returns nu
 lava a row a tick in the EGA buffer. No CGA, VGA, Apple or C64 art is drawn anywhere; `readPicture` takes 'ega' or
 'vga' (`pictures.ts:49`), and every caller passes 'ega'. Ultima IV sets no `screen.makeSkin`, so no look has a skin.
 
+**Since plan 10a** (`docs/superpowers/plans/2026-11-19-u4-looks-pc.md`): every look is a row of
+`u4/ui/periodLooks.ts PERIOD_LOOKS` (its maker, colour-only skin, line view, note, `installed`); PC CGA and Upgrade
+VGA are made (`u4/ui/pcLooks.ts`), the line view is a per-machine table (`u4/game/lineLooks.ts`), Retro's START is
+recoloured per look (`u4/ui/retroFrame.ts`), and `u4looks.html` shows them side by side. The paragraph above is as
+it stood before.
+
 **A bug to fix with the CGA look (not a decision):** `u4/data/shapes.ts:31` gives the CGA's palette 1 at high
 intensity (0x55ffff, 0xff55ff, 0xffffff). Both AVATAR.EXE's driver and TITLE.EXE set mode 4, the border black with the
 intensity bit clear, then palette 1 (`CGA_DRV.ASM:1234-1245`, `SRC-TITLE/GRAPH.ASM:1383-1395`): black, cyan

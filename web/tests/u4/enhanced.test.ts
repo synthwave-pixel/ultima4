@@ -7,7 +7,9 @@ import { loadOptions, SETTINGS_KEY, useLooks } from '../../src/game/settings.ts'
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { readFileSync } from 'node:fs';
 import { glyphPixel, type Font } from '../../src/data/font.ts';
-import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, PHASE_GLYPH, U4_LOOKS } from '../../src/u4/game/enhanced.ts';
+import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, PHASE_GLYPH } from '../../src/u4/game/enhanced.ts';
+import { U4_LOOKS, u4LookNotes, u4LooksOffered } from '../../src/u4/ui/periodLooks.ts';
+import { GameFiles } from '../../src/data/files.ts';
 import { u4Fonts, type BakedFonts } from '../../src/u4/ui/fonts.ts';
 import { drawSpellCard } from '../../src/u4/game/spellCard.ts';
 import { castCommand } from '../../src/u4/game/magic.ts';
@@ -21,7 +23,13 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { FakePlatform } from '../helpers.ts';
-import { steps, u4Files } from './helpers.ts';
+import { steps, u4Files, upgradeFiles } from './helpers.ts';
+
+/** GOG's copy with the Upgrade's files beside it, as the installer keeps them. */
+const withUpgrade = (): GameFiles =>
+  new GameFiles(
+    [...u4Files().names(), ...upgradeFiles().names()].map((n) => [n, n.startsWith('UPGRADE/') ? upgradeFiles().get(n) : u4Files().get(n)]),
+  );
 
 /**
  * Ultima IV's Enhanced screen (plan 8a): the Interface setting honoured, PC EGA the one look offered, and the screen
@@ -61,7 +69,7 @@ function make(): { g: U4Game; p: FakePlatform } {
 
 describe('the Interface and the Look, for Ultima IV', () => {
   it('starts a fresh player in Enhanced Remastered, keeps a saved PC EGA, and puts Retro’s Remastered to PC EGA', () => {
-    expect(U4_LOOKS).toEqual(['modern-pc', 'pc-ega']);
+    expect(U4_LOOKS).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
     const fresh = loadOptions();
     expect([fresh.tileSet, fresh.tiles]).toEqual(['standard', 'modern-pc']);
     store.set(SETTINGS_KEY, JSON.stringify({ tiles: 'pc-ega' }));
@@ -89,28 +97,41 @@ describe('the Interface and the Look, for Ultima IV', () => {
     expect(loadOptions().tileSet).toBe('standard');
   });
 
-  it('offers Remastered and PC EGA in Appearance’s Look by controller alone, and keeps the one chosen', async () => {
+  it('offers Remastered, PC EGA and PC CGA in Enhanced’s Look by controller alone, saying each in 1985’s words', async () => {
+    useLooks(U4_LOOKS, u4LookNotes());
     const { g, p } = make();
     g.options = loadOptions();
     const look = () => appearanceLines(g).find((l) => l.label.startsWith('Look'))!;
     expect(look().label).toBe('Look: Remastered');
-    steps(g, p, ['Appearance', 'Look: Remastered', Pad.B, Pad.B]);
-    await settingsMenu(g, true);
-    expect(look().label).toBe('Look: PC EGA');
-    expect(loadOptions().tiles).toBe('pc-ega');
-    steps(g, p, ['Appearance', 'Look: PC EGA', Pad.B, Pad.B]);
-    await settingsMenu(g, true);
-    expect(loadOptions().tiles).toBe('modern-pc');
+    const round: string[] = [];
+    for (const name of ['Remastered', 'PC EGA', 'PC CGA']) {
+      steps(g, p, ['Appearance', `Look: ${name}`, Pad.B, Pad.B]);
+      await settingsMenu(g, true);
+      round.push(loadOptions().tiles);
+      if (look().label === 'Look: PC CGA') expect(look().note).toBe("PC CGA: the 1985 PC game's four-colour tiles.");
+    }
+    expect(round).toEqual(['pc-ega', 'pc-cga', 'modern-pc']);
   });
 
-  it('offers PC EGA alone in Retro’s Look', () => {
-    const { g } = make();
-    store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original' }));
-    g.options = loadOptions();
-    const look = () => appearanceLines(g).find((l) => l.label.startsWith('Look'))!;
-    expect(look().label).toBe('Look: PC EGA');
-    void look().act?.();
-    expect(look().label).toBe('Look: PC EGA');
+  it('offers PC EGA and PC CGA in Retro’s Look by controller alone, and Upgrade VGA too where the Upgrade is', async () => {
+    for (const [files, want] of [
+      [u4Files(), ['pc-cga', 'pc-ega']],
+      [withUpgrade(), ['pc-cga', 'pc-vga', 'pc-ega']],
+    ] as const) {
+      useLooks(u4LooksOffered(files), u4LookNotes());
+      store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original' }));
+      const { g, p } = make();
+      g.options = loadOptions();
+      const look = () => appearanceLines(g).find((l) => l.label.startsWith('Look'))!;
+      expect(look().label).toBe('Look: PC EGA');
+      const round: string[] = [];
+      for (let i = 0; i < want.length; i++) {
+        steps(g, p, ['Appearance', look().label, Pad.B, Pad.B]);
+        await settingsMenu(g, true);
+        round.push(loadOptions().tiles);
+      }
+      expect(round).toEqual(want);
+    }
   });
 
   it('draws 1985’s screen in Retro (START.EGA) and its own frame in lines in Enhanced', async () => {
@@ -122,7 +143,7 @@ describe('the Interface and the Look, for Ultima IV', () => {
     retro.p.draw.chrome = (on) => void (chrome = on);
     await expect(new U4Play(retro.g).run()).rejects.toThrow(/ran out of keys/);
     expect(images.length).toBeGreaterThan(0);
-    expect(chrome).toBe(false);
+    expect(chrome).toBe(true); // the game's screen up: no copper in Retro, but a look's frame flat (retroFrame.ts)
     const enh = make();
     enh.g.options.tileSet = 'standard';
     const drawn: number[] = [];

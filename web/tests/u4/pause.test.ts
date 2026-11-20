@@ -17,7 +17,7 @@ import { testArt } from './remasteredHelpers.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { liftDungeonMap } from '../../src/game/dungeonMap.ts';
 import { useLooks } from '../../src/game/settings.ts';
-import { U4_LOOKS } from '../../src/u4/game/enhanced.ts';
+import { U4_LOOKS } from '../../src/u4/ui/periodLooks.ts';
 
 /**
  * Ultima IV's Pause menu (pause.ts; Ultima V's menu.ts pauseMenu, its lines where Ultima IV has them): opened at a
@@ -161,9 +161,12 @@ const FILL = Array<number>(13).fill(K.Space);
 /** Pause, Gameplay, Interface: to Retro (Remastered asks first: Yes), out of both. */
 const TO_RETRO = [...FILL, Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B];
 
-/** Laid out as 1985's: the chrome off, the log's window from row 12, the panel's "1-", the log's last lines kept. */
+/**
+ * Laid out as 1985's: the game's screen up (the chrome on, as Ultima V's in either interface: Retro draws no copper, a
+ * look's frame flat), the log's window from row 12, the panel's "1-", the log's last lines kept.
+ */
 function retro(g: U4Game, p: FakePlatform, chromes: boolean[], kept: RegExp): void {
-  expect(chromes.at(-1)).toBe(false);
+  expect(chromes.at(-1)).toBe(true);
   expect(g.text.windows[2].top).toBe(0x0c);
   expect(p.rows[1].slice(24, 26).join('')).toBe('1-');
   expect(logText(p)).toMatch(kept);
@@ -223,7 +226,7 @@ describe('an interface or look changed in play: the screen laid out again', () =
     const chromes = remasteredIn(g, p);
     script(g, p, [Pad.A, 'Attack (east)', ...TO_RETRO.slice(FILL.length)]);
     await ranOut(new U4Play(g).run());
-    expect(chromes.at(-1)).toBe(false);
+    expect(chromes.at(-1)).toBe(true);
     expect(g.text.windows[2].top).toBe(0x0c);
     expect(p.rows[1].slice(24, 26).join('')).toBe('1-');
     expect(logText(p)).toMatch(/M0 with/);
@@ -241,8 +244,39 @@ describe('an interface or look changed in play: the screen laid out again', () =
       expect([s.g.options.tiles, s.at(5, 5).tile]).toEqual(['pc-ega', 0x1f]); // Ultima IV's own Avatar
       script(s.g, s.p, [Pad.Start, 'Appearance', 'Look: PC EGA', Pad.B, Pad.B]);
       await ranOut(new U4Play(s.g).run());
+      expect([s.g.options.tiles, s.at(5, 5).tile]).toEqual(['pc-cga', 0x1f]); // the CGA's art at Ultima IV's own numbers
+      script(s.g, s.p, [Pad.Start, 'Appearance', 'Look: PC CGA', Pad.B, Pad.B]);
+      await ranOut(new U4Play(s.g).run());
       expect(s.g.options.tiles).toBe('modern-pc');
       expect(s.at(5, 5).tile).not.toBe(0x1f); // the art's
+    } finally {
+      useLooks(null);
+    }
+  });
+
+  it('a look changed below ground in Retro: the view drawn again in the new look’s inks at once', async () => {
+    useLooks(U4_LOOKS);
+    try {
+      const { g, p } = inDungeon(DECEIT);
+      Object.assign(g.options, { tileSet: 'original', tiles: 'pc-ega', input: 'controller' });
+      g.s.flying = 50; // lit
+      const pens: number[] = [];
+      p.draw.line = () => void pens.push(p.draw.pen);
+      script(g, p, [Pad.Start, 'Appearance', 'Look: PC EGA', Pad.B, Pad.B]);
+      let switched = -1;
+      const next = p.next!;
+      p.next = () => {
+        if (switched < 0 && g.options.tiles === 'pc-cga') switched = pens.length;
+        return next();
+      };
+      await ranOut(new U4Play(g).run());
+      expect(g.options.tiles).toBe('pc-cga');
+      expect(switched).toBeGreaterThan(0);
+      // PC EGA's faces green and blue before; PC CGA's cyan and magenta (EGA 3 and 5, its skin's ink) after.
+      expect(pens.slice(0, switched).some((c) => c === 1 || c === 2)).toBe(true);
+      const after = new Set(pens.slice(switched));
+      expect(after.has(3) || after.has(5)).toBe(true);
+      expect(after.has(1) || after.has(2)).toBe(false);
     } finally {
       useLooks(null);
     }

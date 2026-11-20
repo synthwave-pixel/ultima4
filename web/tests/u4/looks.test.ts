@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GameFiles } from '../../src/data/files.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { loadOptions, SETTINGS_KEY, useLooks } from '../../src/game/settings.ts';
+import { vgaPalette } from '../../src/u4/data/shapes.ts';
+import { lineLook } from '../../src/u4/game/dungeonView.ts';
+import { PC_CGA, PC_EGA, PC_VGA } from '../../src/u4/game/lineLooks.ts';
+import { LOOK_ORDER, U4_LOOKS, u4LookNotes, u4LooksOffered } from '../../src/u4/ui/periodLooks.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { remastered } from '../../src/u4/game/enhanced.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -8,7 +15,7 @@ import { ART_MAP } from '../../src/u4/ui/artMap.ts';
 import { ownCells } from '../../src/u4/ui/remastered.ts';
 import { u4Tiles } from '../../src/u4/ui/tiles.ts';
 import { FakePlatform } from '../helpers.ts';
-import { u4Files } from './helpers.ts';
+import { steamFiles, u4Files, upgradeFiles } from './helpers.ts';
 import { makeArt, testArt } from './remasteredHelpers.ts';
 
 /**
@@ -42,7 +49,7 @@ describe("Ultima IV's looks for the screen", () => {
     const loads = [null, r];
     const looks = new U4Looks(
       u4Tiles(u4Files(), 1024),
-      shapes,
+      u4Files(),
       Promise.resolve(null),
       () => told++,
       () => Promise.resolve(loads.shift() ?? null),
@@ -61,7 +68,7 @@ describe("Ultima IV's looks for the screen", () => {
     const made: unknown[] = [];
     const looks = new U4Looks(
       screen,
-      shapes,
+      u4Files(),
       Promise.resolve(null),
       (x) => made.push(x),
       () => Promise.resolve(r),
@@ -82,7 +89,7 @@ describe("Ultima IV's looks for the screen", () => {
   it('makes PC EGA from the screen’s own tiles, lettered when the lettering comes', async () => {
     const screen = u4Tiles(u4Files(), 1024);
     const font = new Uint8Array(96 * 1024);
-    const looks = new U4Looks(screen, shapes, Promise.resolve({ font, runes: null, caps: null }), () => {});
+    const looks = new U4Looks(screen, u4Files(), Promise.resolve({ font, runes: null, caps: null }), () => {});
     const art = await looks.make('pc-ega');
     expect(art?.squares).toBe(true);
     expect(art?.font).toBe(font);
@@ -101,5 +108,117 @@ describe("Ultima IV's looks for the screen", () => {
     const own = tile(screen, 0x00);
     animator.tick();
     expect(tile(screen, 0x00)).not.toEqual(own);
+  });
+});
+
+/** GOG's copy with the Upgrade's files beside it, as the installer keeps them. */
+const withUpgrade = (): GameFiles =>
+  new GameFiles(
+    [...u4Files().names(), ...upgradeFiles().names()].map((n) => [n, n.startsWith('UPGRADE/') ? upgradeFiles().get(n) : u4Files().get(n)]),
+  );
+const rgb = (v: number): number => ((v & 0xff) << 16) | (v & 0xff00) | ((v >> 16) & 0xff);
+
+describe('the period looks, one row each (periodLooks.ts)', () => {
+  it('offers Remastered, PC EGA and PC CGA from any copy, Upgrade VGA only where the Upgrade is installed', () => {
+    expect(u4LooksOffered(u4Files())).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
+    expect(u4LooksOffered(steamFiles())).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
+    expect(u4LooksOffered(withUpgrade())).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
+    expect(U4_LOOKS).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
+    // In the one order every look is offered in, 10b's and 10c's rows among them.
+    expect(LOOK_ORDER).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga', 'apple2', 'apple2e', 'apple2c', 'c64']);
+  });
+
+  it('says what each look is in Ultima IV’s own words: 1985’s', () => {
+    const notes = u4LookNotes();
+    expect(Object.keys(notes)).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
+    expect(notes['pc-ega']).toBe("PC EGA: the 1985 PC game's own tiles.");
+    expect(notes['pc-cga']).toBe("PC CGA: the 1985 PC game's four-colour tiles.");
+    expect(notes['pc-vga']).toBe("Upgrade VGA: the fan-made VGA upgrade's 256-colour tiles.");
+    for (const n of Object.values(notes)) expect(n.length, n).toBeLessThanOrEqual(3 * 38);
+  });
+
+  it('makes PC CGA in the CGA’s colours, and no Upgrade VGA without the Upgrade', async () => {
+    const looks = new U4Looks(u4Tiles(u4Files(), 1024), u4Files(), Promise.resolve(null), () => {});
+    const cga = await looks.make('pc-cga');
+    expect([...new Set([...cga!.square(0x1f)!].map(rgb))].every((c) => [0, 0x00aaaa, 0xaa00aa, 0xaaaaaa].includes(c))).toBe(true);
+    expect(await looks.make('pc-vga')).toBeNull();
+    expect(await looks.makeSkin('pc-vga')).toBeNull();
+    const vga = new U4Looks(u4Tiles(withUpgrade(), 1024), withUpgrade(), Promise.resolve(null), () => {});
+    expect((await vga.make('pc-vga'))?.squares).toBe(true);
+  });
+
+  it('gives each look its colours alone: none for PC EGA and Remastered, the CGA’s and the Upgrade’s', async () => {
+    const looks = new U4Looks(u4Tiles(u4Files(), 1024), u4Files(), Promise.resolve(null), () => {});
+    expect(await looks.makeSkin('pc-ega')).toBeNull();
+    expect(await looks.makeSkin('modern-pc')).toBeNull();
+    const cga = (await looks.makeSkin('pc-cga'))!;
+    expect(cga.frame).toEqual({ blue: 0x00aaaa, white: 0xaaaaaa });
+    expect([3, 5, 7].map((k) => rgb(cga.ink[k]))).toEqual([0x00aaaa, 0xaa00aa, 0xaaaaaa]);
+    expect(cga.piece('DNG1', 0)).toBeNull(); // colours alone: no pictures (Ultima IV's dungeon is drawn in lines)
+    const files = withUpgrade();
+    const vga = (await new U4Looks(u4Tiles(files, 1024), files, Promise.resolve(null), () => {}).makeSkin('pc-vga'))!;
+    const pal = vgaPalette(files);
+    expect(vga.frame).toEqual({ blue: pal[9], white: pal[73] });
+    expect(vga.frame).toEqual({ blue: 0x4141ff, white: 0xc2c2ff }); // the Upgrade's START, its tubes
+    expect([...vga.ink].map(rgb)).toEqual(pal.slice(0, 16));
+  });
+
+  it('moves a made look’s own tiles with Ultima IV’s', async () => {
+    const screen = u4Tiles(u4Files(), 1024);
+    const looks = new U4Looks(screen, u4Files(), Promise.resolve(null), () => {});
+    const animator = looks.effects(screen);
+    const art = (await looks.make('pc-cga'))!;
+    const water = art.square(0x00)!.slice();
+    animator.tick();
+    art.tick();
+    expect(art.square(0x00)).not.toEqual(water);
+  });
+
+  it('draws each look’s own line view, in either interface; Remastered’s and an unknown look’s PC EGA’s', () => {
+    const g = new U4Game(data, new FakePlatform());
+    for (const tileSet of ['standard', 'original'] as const) {
+      g.options.tileSet = tileSet;
+      for (const [tiles, look] of [
+        ['pc-ega', PC_EGA],
+        ['pc-cga', PC_CGA],
+        ['pc-vga', PC_VGA],
+        ['modern-pc', PC_EGA],
+        ['x68k', PC_EGA],
+      ] as const) {
+        g.options.tiles = tiles;
+        expect(lineLook(g), `${tileSet} ${tiles}`).toBe(look);
+      }
+    }
+  });
+});
+
+describe('a saved look the copy has not', () => {
+  let store = new Map<string, string>();
+  beforeEach(() => {
+    store = new Map();
+    useStore({
+      get length() {
+        return store.size;
+      },
+      key: (i) => [...store.keys()][i] ?? null,
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => void store.set(k, String(v)),
+      removeItem: (k) => void store.delete(k),
+      clear: () => store.clear(),
+    });
+  });
+  afterEach(() => {
+    useLooks(null);
+    useStore();
+  });
+
+  it('loads Upgrade VGA where the Upgrade is, and the first look where it is gone', () => {
+    store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'original', tiles: 'pc-vga' }));
+    useLooks(u4LooksOffered(withUpgrade()), u4LookNotes());
+    expect(loadOptions().tiles).toBe('pc-vga');
+    useLooks(u4LooksOffered(steamFiles()), u4LookNotes());
+    expect(loadOptions().tiles).toBe('pc-ega');
+    store.set(SETTINGS_KEY, JSON.stringify({ tileSet: 'standard', tiles: 'pc-vga' }));
+    expect(loadOptions().tiles).toBe('modern-pc');
   });
 });

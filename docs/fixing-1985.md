@@ -869,3 +869,13 @@ Ultima IV's own page on its Pause menu, after Settings, as Ultima V's port has i
 letter picker and answers). A word Ultima IV answers to, made known as if heard; the Word of Passage whole marks its
 three syllables heard (the journal shows them), "infinity" is then offered whole at the Codex. Both are answered whole
 only: no "veranda" or "infinite" heard says them. 1985 had none.
+
+## Period looks (plan 10a)
+
+The looks drawn from the player's PC files (PC CGA, the Upgrade's VGA; `docs/u4-looks-audit.md`). Each holds a test in
+`web/tests/u4/shapes.test.ts`, `pcLooks.test.ts` or `looks.test.ts`.
+
+- **The CGA's colours at low intensity (a bug, fixed in every mode).** The port read SHAPES.CGA and CHARSET.CGA in the
+  CGA's palette 1 at high intensity (light cyan, light magenta, white). Both of 1985's drivers set mode 4 with the
+  intensity bit clear (AVATAR.EXE's CGA.DRV, `CGA_DRV.ASM:1234-1245`; TITLE.EXE's, `SRC-TITLE/GRAPH.ASM:1383-1395`):
+  black, cyan, magenta and light grey, as Ultima V's CGA look has them. `u4/data/shapes.ts CGA_PALETTE`.
