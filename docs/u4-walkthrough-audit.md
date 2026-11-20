@@ -337,21 +337,26 @@ tasks, M about a plan of 5-8 tasks, L a large plan.
    The headless tests, `dungeonWalk.ts` among them, stay in CI, and every bug the pilot finds becomes a headless test
    there.
 2. **Both kinds of run.** A spot run with cheats, to reach a stretch quickly, and a full run from the title with none.
-   Ultima IV's Cheats page has only Add word, so Ultima V's grind cheats come to it, shown in red as in Ultima V (gold,
-   food, reagents, torches, a level, a full restore; never a quest item, word, stone, rune or journey). Add word is the
-   spot run's only word cheat.
+   Ultima IV's Cheats page has only Add word, so it takes Ultima V's two tiers and their UX whole (`game/cheats.ts`,
+   `devMode.ts`). The players' tier, always offered, helps the grind: Full restore, Return to castle, Gold +500, Food
+   +100, gems, keys and torches, reagents, Add word. The development tier, shown in red and offered only with `?dev`,
+   the desktop's `--dev`, the dev server or the Konami code, may break a game: Raise every level, Exit dungeon, Auto
+   kill, Slay every foe, Mix 10 of every spell, the quest's items, Go to..., and Ultima IV's own (a virtue raised, the
+   things a stretch needs). Ultima V's Renew virtue goes to the development tier in Ultima IV, whose quest is virtue;
+   Glass swords and the Underworld's have no Ultima IV kind. The full run uses neither tier; a spot run uses either.
 3. **Modern first.** The full run plays Modern. Story and Classic get spot checks on where their rules differ from
    Modern (the karma throttles, the eased poison and hunger, and the rest of the spec's rules table), each from a
    cheat-run save.
-4. **The guide stays private.** A walkthrough (GameFAQs's, as Ultima V used) may sit in `gamedata/`, which git
-   ignores, as a reading aid. The bot's route is the port's own facts (places, coordinates, words, items); nothing of
+4. **The guides stay private.** Five guides (GameFAQs's Simpson, Clownboss and Schultz; the Ultima Codex wiki;
+   RPGGamers's) sit in the private `ultima4-gamedata` repository's `walkthroughs/`, linked as `gamedata/walkthroughs`,
+   as reading aids for the route and the journal's hints; each claim is checked against the code and the files. The bot's route is the port's own facts (places, coordinates, words, items); nothing of
    the guide goes in the repository.
 
 ### The split, revised
 
 1. **12a, the frame (M).** `web/tools/pilot/u4/` (a new folder of Ultima IV's in the shared one): the bot's keys,
-   its reading of `window.u4`, menus by the dial, walking, `shot` and save and load; the grind cheats on the Cheats
-   page (a headless test each); the run's log (moves, fights, deaths, karma by virtue, words heard); the first leg,
+   its reading of `window.u4`, menus by the dial, walking, `shot` and save and load; the Cheats page's two tiers (a
+   headless test each); the run's log (moves, fights, deaths, karma by virtue, words heard); the first leg,
    the title to Britannia in Modern.
 2. **12b, Britannia and the places (L).** As section 8, by the bot.
 3. **12c, Virtue (L).** As section 8, Modern's karma recipe; Story's and Classic's recipes as spot checks.
@@ -359,6 +364,8 @@ tasks, M about a plan of 5-8 tasks, L a large plan.
 5. **12e, The end (M).** As section 8; the full run whole from the title; Steam's copy once; the Story and Classic
    spot checks.
 6. **12f, the sweep and the record (S-M).** As section 8, with the pilot's README in place of `npm run pilot`.
+
+The pilot is driven through Playwright (the session's browser tools) on this Mac.
 
 Section 10's calls stand except: the pilot lives in `web/tools/pilot/u4/`, not `web/tests/u4/`; one seed is replaced by
 playing as it comes, with a failing stretch kept as a save; the chain plays in Modern.
