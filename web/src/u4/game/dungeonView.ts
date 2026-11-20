@@ -21,17 +21,18 @@ import { UNSEEN } from './view.ts';
 import { PC_EGA, type LineGeometry, type LineLook } from './lineLooks.ts';
 import { atDepth, cell, creatureMark, NORTH, SOUTH, seen } from './dungeon.ts';
 import { corridorOf, drawCorridor } from './corridorView.ts';
+import { PERIOD_LOOKS } from '../ui/periodLooks.ts';
 import type { U4Game } from './game.ts';
 
 export { PC_CGA, PC_EGA, PC_LINES, PC_VGA, type LineGeometry, type LineLook } from './lineLooks.ts';
 
 /**
- * The look's line view: PC EGA's for every tile set that draws one (plan 10: the other machines') - Remastered draws
- * Ultima V's corridor (corridorView.ts), and its line view only where the corridor's sheet was not to be had, its
- * things then in Remastered's art (Painter.thing).
+ * The look's line view, in either interface: its row's (periodLooks.ts PERIOD_LOOKS) - PC EGA's for a look with none.
+ * Remastered draws Ultima V's corridor (corridorView.ts), and PC EGA's line view only where the corridor's sheet was
+ * not to be had, its things then in Remastered's art (Painter.thing).
  */
-export function lineLook(_g: U4Game): LineLook {
-  return PC_EGA;
+export function lineLook(g: U4Game): LineLook {
+  return PERIOD_LOOKS[g.options.tiles]?.line ?? PC_EGA;
 }
 
 /** The view's box. */

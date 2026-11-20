@@ -62,6 +62,8 @@ export class PixelFlow implements TileEffects {
  */
 export class U4Animator implements TileEffects {
   private remastered: TileAnimator | null = null;
+  /** The period looks' own tiles, each made look's (looks.ts), moving in step with Ultima IV's. */
+  private readonly looks: TileEffects[] = [];
 
   constructor(private readonly own: TileEffects) {}
 
@@ -70,13 +72,20 @@ export class U4Animator implements TileEffects {
     this.remastered = new TileAnimator(baked);
   }
 
+  /** A made look's own tiles moving too, from now on (PixelFlow, 10b's and 10c's own). */
+  add(effects: TileEffects): void {
+    this.looks.push(effects);
+  }
+
   tick(): void {
     this.own.tick();
+    for (const e of this.looks) e.tick();
     this.remastered?.tick();
   }
 
   setClock(hour: number, minute: number): void {
     this.own.setClock(hour, minute);
+    for (const e of this.looks) e.setClock(hour, minute);
     this.remastered?.setClock(hour, minute);
   }
 }

@@ -5,8 +5,8 @@
  * Ultima IV's spec), bring Steam's copy to v1.01 (loadU4Data), and start - the title on the engine's own menu, then
  * play. The start-up is every game's (appStart.ts, boot.ts, ui/pageHooks.ts); what is Ultima IV's is under u4/.
  *
- * The looks (ui/looks.ts): Remastered, Ultima V's art by plan 8c's map, and PC EGA, in the Enhanced interface; Retro
- * 1985's own. Until their plans: no boot screen (boot.jpg is Ultima V's box), no sound but the engine's own (Ultima
+ * The looks (ui/looks.ts, ui/periodLooks.ts): Remastered, Ultima V's art by plan 8c's map, in the Enhanced interface;
+ * PC EGA, PC CGA and (where the Upgrade is installed) Upgrade VGA in either, Retro in 1985's frame and lettering. Until their plans: no boot screen (boot.jpg is Ultima V's box), no sound but the engine's own (Ultima
  * IV's music and effects have their plan), and no map (the cloth map's plan).
  */
 
@@ -26,7 +26,6 @@ import { appQuit, appVersion } from '../ui/platform.ts';
 import { Screen } from '../ui/screen.ts';
 import { PcSound } from '../ui/sound.ts';
 import { loadU4Data } from './game/data.ts';
-import { U4_LOOKS } from './game/enhanced.ts';
 import { U4Game } from './game/game.ts';
 import { u4ChromeTone } from './game/tone.ts';
 import { U4Play } from './game/play.ts';
@@ -35,6 +34,7 @@ import { U4Title } from './game/title.ts';
 import { ULTIMA4 } from './install/spec.ts';
 import { u4Fonts, type BakedFonts } from './ui/fonts.ts';
 import { loadLettering, U4Looks } from './ui/looks.ts';
+import { U4_LOOKS, u4LookNotes, u4LooksOffered } from './ui/periodLooks.ts';
 import { u4Tiles } from './ui/tiles.ts';
 
 installCrashHandler();
@@ -53,9 +53,11 @@ async function start(): Promise<void> {
   // Ultima IV's files, saves and looks, before anything looks for any of them.
   useGameSpec(ULTIMA4);
   useSaves(ultima4Saves);
-  useLooks(U4_LOOKS);
+  useLooks(U4_LOOKS, u4LookNotes());
   chooseStore();
   const data = loadU4Data(await gameFiles());
+  // The looks this copy has (the Upgrade's VGA where it is installed), before the settings are read.
+  useLooks(u4LooksOffered(data.files), u4LookNotes());
   await notice;
   const baked = (await (await fetch(`${import.meta.env.BASE_URL}graphics/u4-fonts.json`)).json()) as BakedFonts;
   // The screen's tiles: Ultima IV's, grown for Remastered's own cells (ui/tiles.ts).
@@ -64,11 +66,13 @@ async function start(): Promise<void> {
   // is made, its drawing points then mapping their tiles by it. In Retro the EGA tiles themselves (no set to make).
   // The interface and the look are the settings' (pageHooks.ts applies them).
   let g: U4Game | null = null;
-  const looks = new U4Looks(tiles, data.files.get('SHAPES.EGA'), lettering, (r) => {
+  const looks = new U4Looks(tiles, data.files, lettering, (r) => {
     if (g) g.remastered = r;
   });
   const screen = new Screen(canvas, tiles, u4Fonts(data.files, baked), looks.effects);
   screen.makeTiles = (kind) => looks.make(kind);
+  // Each period look's colours (its line view's ink, its frame's two), made when it is first chosen.
+  screen.makeSkin = looks.makeSkin;
   // Ultima IV's words (u4Lexicon.ts), before the game's Vocabulary is made with its starting words.
   useLexicon(u4Lexicon(data));
   g = new U4Game(data, screen);

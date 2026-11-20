@@ -17,7 +17,7 @@ import { testArt } from './remasteredHelpers.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { liftDungeonMap } from '../../src/game/dungeonMap.ts';
 import { useLooks } from '../../src/game/settings.ts';
-import { U4_LOOKS } from '../../src/u4/game/enhanced.ts';
+import { U4_LOOKS } from '../../src/u4/ui/periodLooks.ts';
 
 /**
  * Ultima IV's Pause menu (pause.ts; Ultima V's menu.ts pauseMenu, its lines where Ultima IV has them): opened at a
@@ -240,6 +240,9 @@ describe('an interface or look changed in play: the screen laid out again', () =
       await ranOut(new U4Play(s.g).run());
       expect([s.g.options.tiles, s.at(5, 5).tile]).toEqual(['pc-ega', 0x1f]); // Ultima IV's own Avatar
       script(s.g, s.p, [Pad.Start, 'Appearance', 'Look: PC EGA', Pad.B, Pad.B]);
+      await ranOut(new U4Play(s.g).run());
+      expect([s.g.options.tiles, s.at(5, 5).tile]).toEqual(['pc-cga', 0x1f]); // the CGA's art at Ultima IV's own numbers
+      script(s.g, s.p, [Pad.Start, 'Appearance', 'Look: PC CGA', Pad.B, Pad.B]);
       await ranOut(new U4Play(s.g).run());
       expect(s.g.options.tiles).toBe('modern-pc');
       expect(s.at(5, 5).tile).not.toBe(0x1f); // the art's

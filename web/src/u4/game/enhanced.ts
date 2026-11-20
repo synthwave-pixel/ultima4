@@ -7,12 +7,11 @@
  * chrome draws as the look has it (PC EGA's flat blue, Remastered's copper); the party panel nine rows tall for eight
  * members; the band; the moons and the wind in the borders, or the dungeon's level and facing.
  *
- * The looks Ultima IV offers (settings.ts useLooks): Remastered (plan 8d: Ultima V's art by the map of plan 8c) and
- * PC EGA - the other machines' with plan 10.
+ * The looks Ultima IV offers (settings.ts useLooks) are periodLooks.ts's (u4LooksOffered): Remastered (plan 8d: Ultima
+ * V's art by the map of plan 8c) first, a fresh player's, and the machines' (plan 10).
  */
 
 import type { GameCore } from '../../game/gameCore.ts';
-import type { Tiles } from '../../game/settings.ts';
 import { Colour } from '../../ui/colours.ts';
 import { Ctl } from '../../ui/text.ts';
 import type { Member } from '../state/party.ts';
@@ -21,9 +20,6 @@ import type { U4Game } from './game.ts';
 import { HORSE_W } from './move.ts';
 import type { Mark } from './shops.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
-
-/** The looks Ultima IV offers in Appearance (settings.ts useLooks), the first a fresh player's: Remastered, as Ultima V's. */
-export const U4_LOOKS: readonly Tiles[] = ['modern-pc', 'pc-ega'];
 
 /** Whether the Enhanced interface is chosen (Gameplay's Interface; settings.ts tileSet 'standard'). */
 export const enhanced = (g: GameCore): boolean => g.options.tileSet === 'standard';
