@@ -16,6 +16,7 @@ import type { Indexed } from '../data/shapes.ts';
 import { str, type TitleTables } from '../data/titleExe.ts';
 import { gateStep, pagePicture, STORY_PAGES } from '../ui/storyPicture.ts';
 import type { U4Game } from './game.ts';
+import { musicForStoryPage } from './music.ts';
 import type { StoryScreen } from './storyScreen.ts';
 
 /** The story's first page (STR(0x1D)); the farewell's two (STR(0x42), STR(0x43)). */
@@ -47,10 +48,12 @@ export async function tellStory(g: U4Game, t: TitleTables, s: StoryScreen): Prom
     const gate = ahead && (i === GATE_RISES || i === GATE_SINKS);
     // Come to on, the gate's page shows the willow as it stood until its words are printed, and then the gate moves.
     s.page(pagePicture(art, gate ? i - 1 : i), text, last);
+    musicForStoryPage(g, FIRST_PAGE + i); // silent till the fair, then Towns (music.ts)
     if (gate) await moveGate(g, s, art('TREE'), i === GATE_RISES);
     const read = await s.read(i > 0, true);
     if (read === 'out') {
       s.page(pagePicture(art, STORY_PAGES - 1), '');
+      musicForStoryPage(g, FIRST_PAGE + STORY_PAGES - 1); // at the gypsy's table, past the fair (music.ts)
       return;
     }
     ahead = read === 'on';

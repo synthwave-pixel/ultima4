@@ -21,6 +21,7 @@ import type { TitleContent } from '../../game/titleMenu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { readTitleExe, type TitleTables } from '../data/titleExe.ts';
 import type { U4Game } from './game.ts';
+import { playSetPiece } from './music.ts';
 import { newGame } from './newGame.ts';
 import { asResource, blank, composeTitle, creatureFrame, DAEMON_X, DRAGON_X, VIEW_RECT, viewPicture } from '../ui/titlePicture.ts';
 import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
@@ -129,6 +130,7 @@ export class U4Title {
   private async playOpening(): Promise<boolean> {
     const g = this.g;
     const files = g.data.files;
+    playSetPiece(g, 'title'); // Towns from the start, the Apple II's (music.ts)
     g.draw.chrome?.(false);
     const screen = blank(320, 200, EGA_PALETTE);
     const art = { title: readPicture(files, 'TITLE', 'ega'), animate: readPicture(files, 'ANIMATE', 'ega'), tiles: this.tiles };
@@ -271,7 +273,7 @@ export class U4Title {
       prompt: () => this.prompt(),
       spin: (n) => this.spin(n),
       idle: () => this.tick(),
-      playTheme: () => {},
+      playTheme: () => playSetPiece(this.g, 'title'),
       quiet: () => {},
       newCharacter: () => this.newCharacter(),
       line: (key) => (key === 'R' ? this.playView() : Promise.resolve()),

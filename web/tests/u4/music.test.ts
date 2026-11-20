@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { arrangementsFor, arrangementsOf, SOUNDTRACKS, type Occasion } from '../../src/audio/soundtracks.ts';
 import { useTunes } from '../../src/audio/tuneSet.ts';
 import { xmiSequenceCount } from '../../src/audio/xmi.ts';
@@ -17,15 +17,41 @@ import {
   playedThrough,
   playSetPiece,
 } from '../../src/u4/game/music.ts';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { readTitleExe } from '../../src/u4/data/titleExe.ts';
+import { holeUp } from '../../src/u4/game/camp.ts';
+import { fightRoom, type CombatView } from '../../src/u4/game/combat.ts';
+import { raised } from '../../src/u4/game/death.ts';
+import { foesTurn } from '../../src/u4/game/foes.ts';
+import { lordBritish } from '../../src/u4/game/lordBritish.ts';
+import { peer, vision } from '../../src/u4/game/peer.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { openShop } from '../../src/u4/game/shops.ts';
+import { shrine } from '../../src/u4/game/shrine.ts';
+import { tellStory } from '../../src/u4/game/storyPages.ts';
+import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
+import { U4Title } from '../../src/u4/game/title.ts';
+import { enter, klimb } from '../../src/u4/game/town.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { renderJobs } from '../../tools/music/render.ts';
-import { party } from './magicHelpers.ts';
+import { DECEIT, inDungeon } from './dungeonHelpers.ts';
+import { data, memoryStore, party } from './magicHelpers.ts';
+import { script } from './menuScript.ts';
 
 /**
  * Ultima IV's music (plan 11c): the Upgrade's nine rendered in every arrangement the Sound choices play, and played
  * where the owner placed them (docs/u4-sound-audit.md §2.3-2.4, §8: the owner's answers 1(a) and 2(b)).
  */
 
-afterEach(() => useTunes(null));
+beforeEach(memoryStore);
+afterEach(() => {
+  useTunes(null);
+  useStore();
+  useLexicon(null);
+});
 
 const PUBLIC = fileURLToPath(new URL('../../public/u4music', import.meta.url));
 const OCCASIONS: (Occasion | undefined)[] = [undefined, 'title', 'shrine', 'introduction', 'closing'];
@@ -253,5 +279,192 @@ describe('Ultima IV’s music, by where the party is', () => {
         Object.values(map).some((e) => e.tune === t),
         `tune ${t}`,
       ).toBe(true);
+  });
+});
+
+/** Whatever is asked after the keys run out (a menu, a prompt): the run ended there. */
+const ranOut = (run: Promise<unknown>) => expect(run).rejects.toThrow(/ran out of keys/);
+/** The game's rolls: `first` in order, then a sequence that goes round (camp.test's). */
+function rolls(first: number[]): (lo: number, hi: number) => number {
+  let i = 0;
+  let seed = 7;
+  return () => {
+    if (i < first.length) return first[i++];
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    return (seed >>> 16) & 0xff;
+  };
+}
+const combatView = (): CombatView => ({ draw: () => {}, say: () => {}, idle: () => {}, panel: () => {} });
+
+describe('Ultima IV’s music, as the game plays', () => {
+  it('plays the place’s tune at each prompt, the title let go: Britannia, a town, a castle, a dungeon', async () => {
+    const cases: [number, number][] = [
+      [0, T.Britannia],
+      [6, T.Towns], // Britain
+      [1, T.Castles], // Lord British's
+      [DECEIT, T.Dungeons],
+    ];
+    for (const [location, tune] of cases) {
+      const { g, asked } = listening();
+      playSetPiece(g, 'title');
+      if (location) {
+        [g.s.x, g.s.y] = data.exe.places[location - 1];
+        enter(g, () => {});
+      }
+      await ranOut(new U4Play(g).run());
+      expect(last(asked), `location ${location}`).toEqual([tune, undefined]);
+    }
+  });
+
+  it('plays Combat for a dungeon’s room, and the dungeon’s again as it is left', async () => {
+    const { g, p } = inDungeon(DECEIT);
+    const asked: number[] = [];
+    p.sound.music = (tune) => void asked.push(tune);
+    [g.s.z, g.s.x, g.s.y, g.s.facing] = [1, 0, 1, 0]; // room 1 (rooms.test's)
+    // Lost at once: the party raised in Lord British's castle, silent till the prompt there.
+    g.s.members[0].status = 'D';
+    g.s.members[0].hp = 0;
+    expect(await fightRoom(g, combatView(), foesTurn)).toBe('lost');
+    expect(asked).toEqual([T.Combat, T.None, T.None]);
+    await ranOut(new U4Play(g).run());
+    expect(asked.at(-1)).toBe(T.Castles);
+  });
+
+  it('keeps a camp silent, an ambush Combat, then silent again till the prompt', async () => {
+    const { g, asked } = listening();
+    g.random = rolls([0x08, 0x02]); // ambushed by rogues (camp.test's)
+    const combat = combatView();
+    combat.draw = () => void g.battle?.foes.fill(null); // beaten at once
+    await holeUp(g, { say: () => {}, panel: () => {}, show: () => {}, combat });
+    expect(asked.map(([t]) => t)).toEqual([T.None, T.Combat, T.None]);
+  });
+
+  it('plays the party dead silent, then the castle’s at the prompt once raised', async () => {
+    const { g, asked } = listening();
+    raised(g, () => {});
+    expect(asked).toEqual([[T.None, undefined]]);
+    await ranOut(new U4Play(g).run());
+    expect(last(asked)).toEqual([T.Castles, undefined]);
+  });
+
+  it('plays Rule Britannia for Lord British’s audience, the castle’s after', async () => {
+    useLexicon(u4Lexicon(data));
+    const { g, p, asked } = listening();
+    g.s.metLordBritish = 1;
+    [g.s.x, g.s.y] = data.exe.places[0];
+    enter(g, () => {});
+    const ladder = g.town!.map.indexOf(0x1b);
+    [g.s.x, g.s.y] = [ladder % 32, ladder >> 5];
+    klimb(g, () => {});
+    p.keys.push(K.Escape);
+    await lordBritish(g);
+    expect(last(asked)).toEqual([T.RuleBritannia, undefined]);
+    await ranOut(new U4Play(g).run());
+    expect(last(asked)).toEqual([T.Castles, undefined]);
+  });
+
+  it('plays Shops in a shop', async () => {
+    const { g, asked } = listening();
+    [g.s.x, g.s.y] = data.exe.places[5];
+    enter(g, () => {});
+    await ranOut(openShop(g, 0, null));
+    expect(asked).toEqual([[T.Shops, undefined]]);
+  });
+
+  it('plays the shrine tune once the rune seats the party, and none without it', async () => {
+    const { g, asked } = listening();
+    const view = { say: () => {}, panel: () => {}, show: () => {}, draw: () => {}, idle: () => {} };
+    g.s.runes = 0;
+    await shrine(g, view, 0x19);
+    expect(asked).toEqual([]);
+    g.s.runes = 0xff;
+    await ranOut(shrine(g, view, 0x19));
+    expect(asked).toEqual([[T.Shrines, 'shrine']]);
+  });
+
+  it('plays the shrine tune over a gem’s map (the Apple II’s Peer and View), the place’s at the next prompt', async () => {
+    const { g, p, asked } = listening();
+    g.s.gems = 1;
+    p.keys.push(Pad.A);
+    await peer(g, { draw: () => {} }, () => {});
+    expect(asked).toEqual([[T.Shrines, undefined]]);
+    await ranOut(new U4Play(g).run());
+    expect(last(asked)).toEqual([T.Britannia, undefined]);
+    // The View spell shows the same map, by the same routine (the Apple II's do_view).
+    asked.length = 0;
+    p.keys.push(Pad.A);
+    await vision(g, { draw: () => {} });
+    expect(asked).toEqual([[T.Shrines, undefined]]);
+  });
+
+  it('plays Towns at the title from the opening on, and as its menu comes round', async () => {
+    const { g, p, asked } = listening();
+    const content = new U4Title(g).content();
+    p.keys.push(K.Escape); // the opening cut short
+    await content.opening();
+    expect(asked[0]).toEqual([T.Towns, 'title']);
+    asked.length = 0;
+    content.playTheme();
+    expect(asked).toEqual([[T.Towns, 'title']]);
+  });
+
+  it('keeps the story silent till the fair’s page, then Towns; B to the gypsy’s table too', async () => {
+    const t = readTitleExe(data.files.get('TITLE.EXE'));
+    const run = (keys: number[]) => {
+      const { g, p, asked } = listening();
+      const waits: ([number, Occasion | undefined] | undefined)[] = [];
+      let n = 0;
+      p.next = () => {
+        waits.push(last(asked));
+        return n < keys.length ? keys[n++] : undefined;
+      };
+      return { waits, asked, done: tellStory(g, t, new StoryScreen(g)) };
+    };
+    const read = run(Array<number>(24).fill(Pad.A));
+    await read.done;
+    expect(read.waits[0]).toEqual([T.None, undefined]);
+    expect(read.waits[FAIR_PAGE - 0x1d - 1]).toEqual([T.None, undefined]);
+    expect(read.waits[FAIR_PAGE - 0x1d]).toEqual([T.Towns, 'introduction']);
+    expect(read.waits.at(-1)).toEqual([T.Towns, 'introduction']);
+    const skipped = run([Pad.B]);
+    await skipped.done;
+    expect(last(skipped.asked)).toEqual([T.Towns, 'introduction']);
+  });
+});
+
+/** The Codex's answers (codex.test's): the altar's, the Word, the eleven, infinity. */
+const VIRTUES = data.exe.names.slice(151, 159);
+const ALTAR = [VIRTUES[7], data.exe.items.stoneColours[7]];
+const WORD = ['ver', 'amo', 'cor'];
+const ELEVEN = [...VIRTUES, ...data.exe.codex.principles.map((p) => p.charAt(0).toUpperCase() + p.slice(1))];
+const SIX = [2, 3, 4, 10, 11, 12, 5, 6, 7].reduce((a, b) => a | (1 << b), 0);
+
+describe('Ultima IV’s music at the end', () => {
+  it('is silent in the chamber, then the Fanfare as the infinity is shown, played through, then Rule Britannia', async () => {
+    vi.stubGlobal('location', { reload: () => {} });
+    try {
+      const { g, p, asked, slept } = listening();
+      g.s.size = 8;
+      for (let i = 0; i < 8; i++) Object.assign(g.s.members[i], { status: 'G', hp: 100, maxHp: 100, name: `M${i}` });
+      [g.s.x, g.s.y] = ABYSS_MOUTH;
+      g.s.items = SIX;
+      g.s.karma.fill(0);
+      g.journal.syllables = [0, 1, 2];
+      enter(g, () => {});
+      const i = g.dungeon!.levels[7].indexOf(0xb0);
+      [g.s.z, g.s.x, g.s.y, g.s.stones, g.s.flying] = [7, i & 7, i >> 3, 0xff, 99];
+      script(g, p, [...ALTAR, ...WORD, ...ELEVEN, Pad.A, ...'INFINITY', 'Done', ...Array<number>(11).fill(Pad.A)]);
+      const use: UseView = { say: () => {}, panel: () => {}, draw: () => {} };
+      await ranOut(useItem(g, use, 'stones'));
+      const at = asked.findIndex(([t]) => t === T.Fanfare);
+      expect(asked.slice(at - 1, at + 2)).toEqual([
+        [T.None, undefined],
+        [T.Fanfare, undefined],
+        [T.RuleBritannia, 'closing'],
+      ]);
+      expect(slept).toContain(playedThrough(T.Fanfare));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

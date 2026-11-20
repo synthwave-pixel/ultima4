@@ -98,7 +98,7 @@ export const MUSIC_MAP = {
   lordBritish: { what: "Lord British's audience", tune: U4Tune.RuleBritannia, holds: 'prompt' },
   shop: { what: 'A shop, the inn, the healer, the pub, the guild, the stables, Hawkwind', tune: U4Tune.Shops, holds: 'prompt' },
   shrine: { what: 'A shrine, once its rune seats the party', tune: U4Tune.Shrines, occasion: 'shrine', holds: 'prompt' },
-  peer: { what: "Peer at a gem: its map (the Apple II's shrine tune)", tune: U4Tune.Shrines, holds: 'prompt' },
+  peer: { what: "A gem's map, by Peer or the View spell (the Apple II's do_view: the shrine tune)", tune: U4Tune.Shrines, holds: 'prompt' },
   camp: { what: 'Hole up and camp: silent (an ambush has the fight’s tune, then silence again)', tune: U4Tune.None, holds: 'prompt' },
   death: { what: 'The party dead: silent, till raised in Lord British’s castle', tune: U4Tune.None, holds: 'prompt' },
   chamber: { what: "The Codex's chamber, from its sudden darkness: silent (the Upgrade's)", tune: U4Tune.None, holds: 'prompt' },

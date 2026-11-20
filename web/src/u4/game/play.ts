@@ -20,6 +20,7 @@ import { U4_OWN } from '../ui/fonts.ts';
 import { asResource } from '../ui/titlePicture.ts';
 import { recolouredIn, retroFrame } from '../ui/retroFrame.ts';
 import { avatarLady, type U4Game } from './game.ts';
+import { musicAtPrompt } from './music.ts';
 import { Moons } from './moons.ts';
 import {
   awake,
@@ -1033,6 +1034,7 @@ export class U4Play implements MoveWorld {
         this.panel();
       } else this.tick();
       let turn: boolean;
+      musicAtPrompt(g); // the music for where the party is, a set piece's let go (music.ts)
       if (awake(this.p)) {
         const t = this.g.text;
         t.select(MESSAGES);

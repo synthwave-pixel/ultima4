@@ -10,6 +10,7 @@
 
 import { Colour } from '../../ui/colours.ts';
 import type { U4Game } from './game.ts';
+import { playSetPiece } from './music.ts';
 import { inWindow, windowAt, type Window } from './wanderers.ts';
 import { cell, seen } from './dungeon.ts';
 import { U4_OWN } from '../ui/fonts.ts';
@@ -151,6 +152,7 @@ export async function dungeonVision(g: U4Game, view: VisionView): Promise<void> 
  */
 export async function vision(g: U4Game, view: VisionView): Promise<void> {
   const s = g.s;
+  playSetPiece(g, 'peer'); // the Apple II's shrine tune over the map, a gem's or the View spell's (do_view; music.ts)
   if (g.inDungeon) return dungeonVision(g, view);
   if (g.town) return showVision(g, view, g.town.map, [s.x, s.y]);
   let w = view.window?.() ?? windowAt(s.x, s.y);

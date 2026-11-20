@@ -47,6 +47,7 @@ import {
 } from './dungeon.ts';
 import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
+import { musicAtPrompt } from './music.ts';
 import { journalScreen, JOURNAL_KEY, type JournalView } from './journalScreen.ts';
 import { castCommand } from './magic.ts';
 import { mixCommand } from './mix.ts';
@@ -330,6 +331,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
     screen.panel();
     let done: Done;
     from = `${g.s.z},${g.s.x},${g.s.y}`;
+    musicAtPrompt(g); // the music for where the party is, a set piece's let go (music.ts)
     if (awake(g.s)) {
       const t = g.text;
       t.select(MESSAGES);
