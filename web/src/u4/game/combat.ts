@@ -12,6 +12,7 @@
  * player's letters do as 1985's: A and a direction, R, G, Space.
  */
 
+import { devMode } from '../../devMode.ts';
 import { K, Pad } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
 import { amount, choose, type Item } from '../../game/menu.ts';
@@ -605,12 +606,32 @@ function ending(g: U4Game, b: Battle): Ending {
   return b.foes.every((f) => f === null) ? 'won' : 'fled';
 }
 
+/**
+ * The development cheats' Slay every foe and Auto kill (cheats.ts): every foe on the field gone at once - none can stand
+ * against it, Lord British too - for no experience, the fight marked won by a cheat (no valor for it: endFight,
+ * roomLeft). How many fell.
+ */
+export function slayFoes(g: U4Game): number {
+  const b = g.battle!;
+  let slain = 0;
+  b.foes.forEach((f, i) => {
+    if (!f) return;
+    b.foes[i] = null;
+    slain++;
+  });
+  if (slain) b.cheated = true;
+  return slain;
+}
+
 /** COM_main: round after round - each member able, then the foes - till the fight is over. */
 export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = async () => {}): Promise<Ending> {
   const b = g.battle!;
   while (!ended(b)) {
     let acted = false;
     for (let i = 0; i < g.s.size && !ended(b); i++) {
+      // Auto kill (a development cheat, cheats.ts): the foes fall as each member's turn comes.
+      if (g.autoKill && devMode()) slayFoes(g);
+      if (ended(b)) break;
       // The member whose turn it is (Use's altar room reads it; the Enhanced panel bars them): none between turns.
       b.turn = -1;
       // Solo over when the one alone can no longer act (fled, dead or asleep): else none would ever act again.
@@ -703,7 +724,7 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
     return;
   }
   say('Victory!');
-  if (!notEvil(b.foe)) deed(g, 'victory', say);
+  if (!notEvil(b.foe) && !b.cheated) deed(g, 'victory', say);
   leftBehind(g, b);
 }
 
@@ -718,7 +739,7 @@ export function roomLeft(g: U4Game, b: Battle, say: (text: string) => void): voi
   const r = b.room!;
   if (r.began.length === 0 || b.foes.some((f) => f !== null)) return;
   if (g.options.rules !== 'classic') g.dungeon!.cleared.add(r.number);
-  if (!r.fled && r.began.every((t) => !notEvil(t))) deed(g, 'roomCleared', say);
+  if (!r.fled && !b.cheated && r.began.every((t) => !notEvil(t))) deed(g, 'roomCleared', say);
 }
 
 /**

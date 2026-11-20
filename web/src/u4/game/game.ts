@@ -59,6 +59,8 @@ export class U4Game extends GameCore {
   private ownWorld: Uint8Array | null = null;
   /** Remastered's art, once made (u4/ui/looks.ts): what the drawing points map Ultima IV's tiles by (enhanced.ts remastered). */
   remastered: U4Remastered | null = null;
+  /** The development cheat Auto kill (cheats.ts): every foe falls at each member's turn while it is on (combat.ts). */
+  autoKill = false;
   /** The effects a rule that cannot wait has started, each after the last (sounding.ts soundAfter): done when all are. */
   sounding: Promise<void> = Promise.resolve();
 

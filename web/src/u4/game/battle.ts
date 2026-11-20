@@ -68,6 +68,8 @@ export interface Battle {
   provoked: boolean;
   /** A dungeon's room (C_7FFD, CurMode MOD_COM_ROOM), or null for any other fight. */
   room: RoomState | null;
+  /** Won by a development cheat (Slay every foe, Auto kill: cheats.ts): its victory pays no valor. */
+  cheated?: boolean;
 }
 
 /**

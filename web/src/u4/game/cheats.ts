@@ -25,9 +25,16 @@ import { Konami } from '../../game/konami.ts';
 import { choose, letterPicker, showText, wrap } from '../../game/menu.ts';
 import { key } from '../../game/words.ts';
 import { Colour } from '../../ui/colours.ts';
+import { worldTile } from '../data/maps.ts';
+import { readParty } from '../state/party.ts';
+import { ABYSS_MOUTH } from './abyss.ts';
+import { slayFoes } from './combat.ts';
+import { ABYSS, enterDungeon, FIRST_DUNGEON } from './dungeon.ts';
 import type { U4Game } from './game.ts';
-import { manaCap, ON_FOOT } from './move.ts';
-import { copyNpcs, load } from './town.ts';
+import { levelUp, TOP_LEVEL } from './lordBritish.ts';
+import { manaCap, ON_FOOT, SHIP_W } from './move.ts';
+import { ITEM } from './search.ts';
+import { copyNpcs, leave, load } from './town.ts';
 
 export interface Cheat {
   label: string;
@@ -174,8 +181,190 @@ export const CHEATS: Cheat[] = [
   },
 ];
 
+/** The Shrine of Spirituality's place (31): its square in AVATAR.EXE's table is Humility's - the moongates reach it. */
+const SPIRITUALITY_SHRINE = 31;
+const FIRST_SHRINE = 25;
+/** C_2A38: water a ship may sail onto. */
+const sailable = (t: number): boolean => t < 0x02 || (t >= 0x8c && t < 0x90);
+/** Where a ship may be had: the water beside a party on foot in Britannia, no creature on it - its way, or null. */
+function shipSide(g: U4Game): { x: number; y: number; d: number } | null {
+  const s = g.s;
+  if (!g.outdoors || g.battle || s.transport !== ON_FOOT) return null;
+  const n = g.monsters;
+  const steps = [
+    [-1, 0],
+    [0, -1],
+    [1, 0],
+    [0, 1],
+  ];
+  for (let d = 0; d < 4; d++) {
+    const [x, y] = [(s.x + steps[d][0]) & 0xff, (s.y + steps[d][1]) & 0xff];
+    const taken = n.baseTile.some((t, i) => t !== 0 && n.x[i] === x && n.y[i] === y);
+    if (sailable(worldTile(g.world, x, y)) && !taken) return { x, y, d };
+  }
+  return null;
+}
+
+/** One step up for virtue `v`: to 99, ready for its shrine; from 99, elevated (0, an Eighth of Avatarhood). */
+function raiseVirtue(g: U4Game, v: number): void {
+  const k = g.s.karma;
+  if (k[v] === 99) k[v] = 0;
+  else if (k[v] !== 0) k[v] = 99;
+}
+
+/**
+ * Go to (the development cheat): out of the place or dungeon the party is in, Britannia's creatures given back, the
+ * craft left where it stood; then place `loc` (1-32): a dungeon (but the Abyss) gone into at its first level, as
+ * CMD_Enter goes in; anywhere else, the party on foot on its square in Britannia, to Enter as a player would.
+ */
+function goTo(g: U4Game, loc: number): void {
+  const s = g.s;
+  leaveCraft(g);
+  if (!g.outdoors) leave(g, () => {});
+  const [x, y] = loc === ABYSS ? ABYSS_MOUTH : g.data.exe.places[loc - 1];
+  [s.x, s.y, s.z, s.flying] = [x, y, 0, 0];
+  if (loc < FIRST_DUNGEON || loc === ABYSS) return;
+  g.restoreWorld(); // the dungeon's in the window's place (play.ts enter)
+  s.location = loc;
+  [s.outX, s.outY] = [x, y];
+  enterDungeon(g, () => {});
+}
+
 /** The development tier: offered only while the development cheats are on (devMode.ts); shown in red. */
-export const DEV_CHEATS: Cheat[] = [];
+export const DEV_CHEATS: Cheat[] = [
+  {
+    label: 'Raise every level',
+    available: notInFight,
+    apply(g) {
+      // A level each, as Lord British gives it (lordBritish.ts C_E4C3), at the experience for the next.
+      for (const m of members(g)) {
+        const p = g.s.members[m];
+        const next = Math.min(TOP_LEVEL, Math.floor(p.maxHp / 100) + 1);
+        if (p.maxHp < next * 100) p.xp = Math.max(p.xp, 100 << (next - 2));
+      }
+      levelUp(g.s, () => g.random(0, 255));
+      return 'The party is stronger.';
+    },
+  },
+  {
+    label: 'Exit dungeon',
+    available: (g) => g.inDungeon && notInFight(g),
+    apply(g) {
+      const name = g.placeName();
+      leave(g, () => {});
+      return `Out of ${name}.`;
+    },
+  },
+  {
+    label: 'Auto kill: Off',
+    available: (g) => !g.autoKill,
+    apply(g) {
+      g.autoKill = true;
+      return 'Every foe will fall at the start of each turn of the party, until this is turned off.';
+    },
+  },
+  {
+    label: 'Auto kill: On',
+    available: (g) => g.autoKill,
+    apply(g) {
+      g.autoKill = false;
+      return 'The party fights its own fights again.';
+    },
+  },
+  {
+    label: 'Slay every foe',
+    available: (g) => g.battle !== null,
+    apply(g) {
+      const n = slayFoes(g);
+      return n === 0 ? 'No foe stands.' : `${n} ${n === 1 ? 'foe' : 'foes'} slain.`;
+    },
+  },
+  {
+    label: 'Mix 10 of every spell',
+    available: () => true,
+    apply(g) {
+      for (let i = 0; i < g.data.exe.spellNames.length; i++) g.s.mixtures[i] = cap(g.s.mixtures[i], 10, 99);
+      return 'Every spell mixed.';
+    },
+  },
+  {
+    // Found, not bought: by the new moons at their squares (search.ts) - a stretch of the quest.
+    label: 'Nightshade, mandrake',
+    available: () => true,
+    apply(g) {
+      for (let i = BOUGHT_REAGENTS; i < 8; i++) g.s.reagents[i] = cap(g.s.reagents[i], 30, 99);
+      return `Thirty more of each: ${g.data.exe.reagentNames.slice(BOUGHT_REAGENTS).join(', ')}.`;
+    },
+  },
+  {
+    label: "The quest's items",
+    available: () => true,
+    apply(g) {
+      const s = g.s;
+      s.runes = s.stones = 0xff;
+      for (const it of ['skull', 'candle', 'book', 'bell', 'keyC', 'keyL', 'keyT', 'horn', 'wheel'] as const) s.items |= 1 << ITEM[it];
+      return 'The runes, the stones, the bell, book and candle, the horn, wheel and skull, the key in three parts.';
+    },
+  },
+  {
+    label: 'Mystic arms',
+    available: () => true,
+    apply(g) {
+      // Eight of each, as Search gives them (search.ts MYSTIC).
+      g.s.weapons[15] = g.s.armours[7] = 8;
+      return `${g.data.exe.weaponNames[15]}, ${g.data.exe.armourNames[7]}: eight of each.`;
+    },
+  },
+  {
+    label: 'The companions',
+    available: (g) => g.s.size < 8 && notInFight(g),
+    apply(g) {
+      // The seven as a new game holds them (PARTY.NEW, the Avatar's own place swapped in by newGame.ts), all joined.
+      const fresh = readParty(g.data.files.get('PARTY.NEW'));
+      for (let i = g.s.size; i < 8; i++) if (!g.s.members[i].name) g.s.members[i] = fresh.members[i];
+      g.s.size = 8;
+      return 'All seven companions are with thee.';
+    },
+  },
+  {
+    label: 'Raise a virtue...',
+    available: () => true,
+    async apply(g) {
+      const names = g.data.exe.names.slice(151, 159);
+      const i = await choose(g, 'Raise a virtue', [...names.map((n) => ({ label: n })), { label: 'All eight' }]);
+      if (i < 0) return 'No virtue raised.';
+      const which = i === 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : [i];
+      for (const v of which) raiseVirtue(g, v);
+      return which.map((v) => `${names[v]}: ${g.s.karma[v] === 0 ? 'elevated' : g.s.karma[v]}.`).join(' ');
+    },
+  },
+  {
+    label: 'Go to...',
+    available: notInFight,
+    async apply(g) {
+      const exe = g.data.exe;
+      const of = exe.shrine.lines.shrineOf.replace(/^the /i, '');
+      const shrineOf = of[0].toUpperCase() + of.slice(1);
+      const places = exe.placeNames
+        .map((name, i) => ({ loc: i + 1, label: i + 1 >= FIRST_SHRINE ? `${shrineOf} ${name}` : name }))
+        .filter((p) => p.loc !== SPIRITUALITY_SHRINE);
+      const i = await choose(g, 'Go to', places);
+      if (i < 0) return 'Stayed.';
+      goTo(g, places[i].loc);
+      return places[i].label;
+    },
+  },
+  {
+    label: 'A ship',
+    available: (g) => shipSide(g) !== null,
+    apply(g) {
+      const at = shipSide(g)!;
+      const s = g.s;
+      [s.x, s.y, s.transport, s.hull] = [at.x, at.y, SHIP_W + at.d, 50];
+      return `Aboard a frigate, facing ${['west', 'north', 'east', 'south'][at.d]}.`;
+    },
+  },
+];
 
 /** The cheats offered here and now. */
 export function cheatsFor(g: U4Game, dev: boolean): Cheat[] {
