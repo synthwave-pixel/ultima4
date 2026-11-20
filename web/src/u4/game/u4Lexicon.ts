@@ -45,7 +45,12 @@ export function u4Lexicon(data: U4Data, more: readonly string[] = []): Lexicon {
   for (const m of data.exe.shrine.mantras) answers.add(key(m));
   const virtues = data.exe.placeNames.slice(24, 32);
   for (const v of virtues) answers.add(key(v));
-  const lexicon: Lexicon = { answerable: () => answers, startingWords: virtues, says: matches };
+  // The Codex's two words nobody says whole (the Word of Passage, "infinity": the audit's O17), for Cheats' Add word -
+  // answered whole only: no "veranda" or "infinite" heard says them.
+  const whole = new Set([key(data.exe.codex.passage), key(data.exe.codex.infinity)]);
+  for (const w of whole) answers.add(w);
+  const says = (word: string, heard: string): boolean => (whole.has(word) ? word === heard : matches(word, heard));
+  const lexicon: Lexicon = { answerable: () => answers, startingWords: virtues, says };
   if (more.length === 0) cached.set(data, lexicon);
   return lexicon;
 }

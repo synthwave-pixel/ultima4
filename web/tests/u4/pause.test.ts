@@ -27,7 +27,18 @@ import { U4_LOOKS } from '../../src/u4/game/enhanced.ts';
 beforeEach(memoryStore);
 afterEach(() => useStore());
 
-const LINES = ['Resume', 'Auto combat: Off', 'Party order', 'Audio', 'Gameplay', 'Appearance', 'Settings', 'Save game', 'Save and quit'];
+const LINES = [
+  'Resume',
+  'Auto combat: Off',
+  'Party order',
+  'Audio',
+  'Gameplay',
+  'Appearance',
+  'Settings',
+  'Cheats',
+  'Save game',
+  'Save and quit',
+];
 
 const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
 const paused = (seen: Shown[]): Shown[] => seen.filter((s) => s.title === 'Paused');
@@ -79,7 +90,7 @@ describe('the Pause menu at Britannia’s prompt', () => {
     const seen = script(g, p, [Pad.Start, Pad.B]);
     await ranOut(new U4Play(g).run());
     const m = paused(seen)[0];
-    expect([m.enabled[7], m.enabled[8]]).toEqual([false, false]);
+    expect([m.enabled[8], m.enabled[9]]).toEqual([false, false]);
   });
 });
 
@@ -91,23 +102,23 @@ describe('the Pause menu below ground and in a fight', () => {
     await ranOut(new U4Play(g).run());
     const m = paused(seen)[0];
     expect(m.labels).toEqual(LINES);
-    expect(m.enabled[7]).toBe(true);
+    expect(m.enabled[8]).toBe(true);
     expect(g.s.moves).toBe(moves);
   });
 
   it('greys saving in a fight: Not in a fight.', async () => {
     const { g, p } = field([[8, 8]]);
     let note = '';
-    const seen = script(g, p, [K.Down, K.Down, K.Down, K.Down, K.Down, K.Down, K.Down]);
+    const seen = script(g, p, Array<number>(8).fill(K.Down));
     const next = p.next!;
     p.next = () => {
       const k = next();
-      if (g.menuShown?.at === 7) note = g.menuShown.labels[7];
+      if (g.menuShown?.at === 8) note = g.menuShown.labels[8];
       return k;
     };
     await expect(pauseMenu(g, { redraw: () => {}, relayout: async () => {} })).rejects.toThrow(/ran out of keys/);
     const m = paused(seen)[0];
-    expect([m.enabled[7], m.enabled[8]]).toEqual([false, false]);
+    expect([m.enabled[8], m.enabled[9]]).toEqual([false, false]);
     expect(note).toBe('Save game'); // the bar rests on the grey line (its note says why)
   });
 
@@ -317,10 +328,10 @@ describe('Party order on the Pause menu (Ultima V’s; 1985’s New Order)', () 
   it('notes a saving line greyed in a fight', async () => {
     const { g, p } = field([[8, 8]]);
     let note = '';
-    script(g, p, Array<number>(7).fill(K.Down));
+    script(g, p, Array<number>(8).fill(K.Down));
     const next = p.next!;
     p.next = () => {
-      if (g.menuShown?.at === 7) note = screen(p);
+      if (g.menuShown?.at === 8) note = screen(p);
       return next();
     };
     await expect(pauseMenu(g, { redraw: () => {}, relayout: async () => {} })).rejects.toThrow(/ran out of keys/);
