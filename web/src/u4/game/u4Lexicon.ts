@@ -39,6 +39,7 @@ export function u4Lexicon(data: U4Data, more: readonly string[] = []): Lexicon {
   for (const base of PLACE_FILES)
     for (const r of readTalk(data.files.get(`${base}.TLK`)))
       if (r) for (const k of [r.keyword1, r.keyword2]) if (key(k)) answers.add(key(k));
+  const spaced = new Set(spacedKeywords(data).map(([k]) => key(k)));
   for (const w of [...STANDARD_TOPICS, ...data.exe.lbTopics, ...more]) answers.add(key(w));
   // The pubs' topics (D_5F34), by the four letters the Apple II's pubs match them on.
   for (const t of data.exe.shops.pub.topics) answers.add(key(t).slice(0, 4));
@@ -49,7 +50,9 @@ export function u4Lexicon(data: U4Data, more: readonly string[] = []): Lexicon {
   // answered whole only: no "veranda" or "infinite" heard says them.
   const whole = new Set([key(data.exe.codex.passage), key(data.exe.codex.infinity)]);
   for (const w of whole) answers.add(w);
-  const says = (word: string, heard: string): boolean => (whole.has(word) ? word === heard : matches(word, heard));
+  // A keyword with a space in it is said by the phrase it begins (learnSpaced): "ho eyo" is "HO E".
+  const says = (word: string, heard: string): boolean =>
+    whole.has(word) ? word === heard : spaced.has(word) ? heard.startsWith(word) : matches(word, heard);
   const lexicon: Lexicon = { answerable: () => answers, startingWords: virtues, says };
   if (more.length === 0) cached.set(data, lexicon);
   return lexicon;
@@ -71,3 +74,39 @@ export function learnTurned(g: U4Game, text: string): void {
 
 /** Humility's mantra turned about, as it was said. */
 export const turnedMantra = (data: U4Data): string => [...data.exe.shrine.mantras[TURNED_MANTRA]].reverse().join('');
+
+const spacedCache = new WeakMap<U4Data, [string, RegExp][]>();
+
+/**
+ * The townsfolk's keywords with a space within them (the PC's TLKs have one: Britain's child's "HO E", the first four
+ * letters of the song), each with what says it - its words in turn, the last begun ("ho eyo"): 1985 matched a typed
+ * line on four characters, the space among them.
+ */
+export function spacedKeywords(data: U4Data): [string, RegExp][] {
+  let out = spacedCache.get(data);
+  if (out) return out;
+  out = [];
+  for (const base of PLACE_FILES)
+    for (const r of readTalk(data.files.get(`${base}.TLK`)))
+      if (r)
+        for (const k of [r.keyword1, r.keyword2]) {
+          const words = k.trim().split(/ +/);
+          if (words.length < 2 || !words.every((w) => /^[a-z]+$/i.test(w))) continue;
+          const last = words.length - 1;
+          out.push([k, new RegExp(`(?<![a-z])${words.map((w, i) => (i < last ? `${w}(?![a-z])` : `${w}[a-z']*`)).join('\\s+')}`, 'i')]);
+        }
+  spacedCache.set(data, out);
+  return out;
+}
+
+/**
+ * A keyword with a space in it learnt from what was said: the phrase it begins kept as one word, as it was said
+ * (lower case), which the talk menu then offers for it - its words one at a time are no word of the game's.
+ */
+export function learnSpaced(g: U4Game, text: string): void {
+  const flat = text.replace(/\s+/g, ' ');
+  for (const [, re] of spacedKeywords(g.data)) {
+    const m = re.exec(flat);
+    if (m) g.words.add(m[0].toLowerCase());
+  }
+}
