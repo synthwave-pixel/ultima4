@@ -125,6 +125,13 @@ export interface LineLook {
    * (x & 1) === (kind & 1) - the Apple's masks 0x55 and 0xAA by kind, in the port's columns.
    */
   dotLit?: (x: number, kind: number) => boolean;
+  /**
+   * How a face's columns are walked: 'gra18' (none) the PC's - top and bottom stepped together on the bottom's slope, its
+   * last column not drawn; 'drawWall' the C64's draw_wall - each on its own slope, the last column drawn too.
+   */
+  faceWalk?: 'gra18' | 'drawWall';
+  /** The art's cell a thing or creature is drawn from below ground (the C64's in one colour); none, its tile. */
+  thingTile?: (tile: number) => number;
 }
 
 /** PC EGA: EGA.DRV's inks at 0x1F3 (green, blue, light grey), as Peer's dots (peer.ts VISION_COLOURS). */

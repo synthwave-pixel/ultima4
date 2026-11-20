@@ -90,16 +90,23 @@ class Painter {
     if (!clear && col === 0) return; // OR'd with black: nothing
     d.pen = clear ? 0 : this.look.inks[col];
     const lit = !clear && (col === 1 || col === 2) && this.look.walls === 'columns' ? (this.look.lit ?? byParity) : null;
+    // The C64's draw_wall: the top on its own slope (its error from its height's half), and x1 drawn too.
+    const apart = this.look.faceWalk === 'drawWall';
+    const dt = Math.abs(y0p - y0);
+    let errTop = dt >> 1;
+    if (apart) err = db >> 1;
     do {
       if (!lit || lit(x, col)) d.line(x, top, x, bottom);
       x += sx;
       err -= db;
       if (err < 0) {
-        top += st;
+        if (!apart) top += st;
         bottom += sb;
         err += dx;
       }
+      if (apart && (errTop -= dt) < 0) [top, errTop] = [top + st, errTop + dx];
     } while (x !== x1);
+    if (apart && (!lit || lit(x, col))) d.line(x, top, x, bottom);
   }
 
   /** Gra_line in ink 3. */
@@ -152,7 +159,9 @@ class Painter {
   /** C_B21D: the face ahead at depth `e`. */
   front(e: number): void {
     const g = this.geo;
-    this.quad(g.wallX0[e], g.wallX1[e] + 1, g.wallY0[e], g.wallY1[e], g.wallY0[e], g.wallY1[e], this.aheadInk);
+    // Its right edge drawn: by the walk past it (Gra_18's), or as the walk's last column (draw_wall's).
+    const x1 = this.look.faceWalk === 'drawWall' ? g.wallX1[e] : g.wallX1[e] + 1;
+    this.quad(g.wallX0[e], x1, g.wallY0[e], g.wallY1[e], g.wallY0[e], g.wallY1[e], this.aheadInk);
   }
 
   /** C_B35C: a door ahead in the face at depth `e`: at depth 0 a doorway cut black, else the door in ink 3. */
@@ -222,7 +231,7 @@ class Painter {
     const fx = this.g.p.fx;
     const { x, y, w, h } = this.geo.things[e];
     const art = remastered(this.g);
-    const [t, ground] = art ? [art.tileOf[tile], art.tileOf[UNSEEN]] : [tile, undefined];
+    const [t, ground] = art ? [art.tileOf[tile], art.tileOf[UNSEEN]] : [this.look.thingTile?.(tile) ?? tile, undefined];
     const draw = (px: number, py: number): void => (ground === undefined ? fx.tilePx(t, px, py) : fx.tilePx(t, px, py, ground));
     if (w === 16 && h === 16) return draw(x, y);
     fx.page(SCRATCH_PAGE);
