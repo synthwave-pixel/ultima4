@@ -707,7 +707,8 @@ holds a test in `web/tests/u4/pause.test.ts`.
   Save game and Save and quit. 1985's Q saved in Britannia and below ground only, and so do these: in a town or a fight
   they are grey, saying why. Party order is 1985's New Order (below), as Ultima V's port has it on its Pause menu:
   grey in a fight or with fewer than two companions, saying why; chosen, the menu closes and New Order asks its two,
-  spending the turn. Ultima V's Help, Cheats, Tips, Update and Load a save are not offered.
+  spending the turn. Ultima V's Help, Tips, Update and Load a save are not offered; Cheats is Ultima IV's own (plan 9d,
+  below).
 
 
 ## Ready, Wear and New Order (plan "loose ends")
@@ -817,3 +818,50 @@ dungeonPlay).
 - **Fixed for the Codex (B2, both versions' slip; read in 9c, used in 9d).** The square a party failing Humility's
   question is sent to is the new game's start beside Magincia (0xBA, 0xAB), grass, not 1985's (0xBA, 0xAC), the sea
   (`data/endText.ts` returns).
+
+## The Codex and the ending (plan 9d)
+
+The Chamber of the Codex below the eighth altar (C_31F4, C_310F, C_2F9D, C_3025 in U4_END.C), checked against the
+Apple's END.s, settled with the owner in `docs/u4-endgame-audit.md` (sections 2, 3 and 8: decisions 2(a), 3(a), 4(a),
+5(a), 6(a)). Every line said is AVATAR.EXE's (`data/endText.ts`, `data/codexText.ts`), every picture the player's own
+(KEY7, HONESTY ... COURAGE, RUNE_5, STONCRCL), in both looks. Each holds a test in `web/tests/u4/` (codex, cheats,
+endText, pause).
+
+- **The same in both (checked).** The party put aside and shown as one, the key in the view; the Key of Three Parts,
+  the Word of Passage, the party of eight (the dead counted), every virtue at 0 - in that order, each failure out to
+  the Abyss's mouth. Eleven questions, the eight virtues' then Truth's, Love's and Courage's, each answer drawing one
+  stroke of the Codex's symbol over the view, never cleared between; the floor rumbles and shakes, and the last
+  question's answer is "infinity". A question failed sends the party to its own square; the Abyss must be gone down
+  again. Then the ending's pages and pictures and the congratulations with the moves.
+- **The Word by syllables (decision 2(a)).** Nobody says the Word whole: three lists in turn, each of the syllables
+  the party has heard of the three lords, the order the player's, the picks typed into the scroll as made. With none
+  heard (a save from DOS), the list has one grey line and B is 1985's empty answer.
+- **"infinity" by the runes (decision 3(a)).** Nobody says it: a list of the letters the runes have shown (I, N, F,
+  T, Y), up to eight picks and Done, each typed into the scroll as made; Cheats' Add word can make it known, and then
+  it is offered whole, first.
+- **The eleven from one list.** The eight virtues and the three principles, the same list every question, so its order
+  gives nothing away (the principles are heard at every altar; the eighth's question now teaches them).
+- **Tries (decision 4(a)).** Classic the Apple's one; Story and Modern the PC's three, "I ask again" between.
+- **B never throws the party out (the port's).** At the list of answers it does nothing; at the Word's and the letters'
+  lists it rubs out the last pick. Start or Select at the chamber's lists opens the Pause menu (its Cheats there), its
+  saving grey: the party is put aside in the chamber, and a save would keep it so.
+- **Thrown out, Britannia as it was (B1, the PC's bug, every mode).** 1985's PC left the Abyss's creatures standing for
+  Britannia's - the ship the party came in gone. The port brings Britannia's creatures and things back, as leaving any
+  dungeon does; on foot, the light out, no spell at work, the size put back, no turn spent, the game saved there as any
+  way out of a dungeon saves it. Humility's square on land (B2, above).
+- **Typed (Keyboard input).** The Word compared whole (both versions); the eleven and "infinity" on four letters (the
+  Apple's, O2), as the altars, shrines and talk. An empty line a wrong try; Escape asks again.
+- **The pages wait for a key (the Apple's, O9)**; the PC's waited a time or a key. In the scroll in both interfaces, the
+  pictures in the view.
+- **After the ending (decision 6(a)).** 1985 looped for ever, nothing saved. The port's next press, once the
+  congratulations have had a moment, goes back to the title (as Ultima V's port); nothing is saved after the Abyss's
+  last level, so Journey Onward goes back below and the ending can be seen again.
+- **The chamber's lists in a box low in the view (the port's)**, as Ultima V's shrines' choices, so the key and the
+  symbol stay in sight as they are answered.
+
+## Cheats (plan 9d)
+
+Ultima IV's own page on its Pause menu, after Settings, as Ultima V's port has its Cheats: Add word alone (Ultima V's
+letter picker and answers). A word Ultima IV answers to, made known as if heard; the Word of Passage whole marks its
+three syllables heard (the journal shows them), "infinity" is then offered whole at the Codex. Both are answered whole
+only: no "veranda" or "infinite" heard says them. 1985 had none.
