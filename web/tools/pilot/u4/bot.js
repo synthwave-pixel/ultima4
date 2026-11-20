@@ -349,7 +349,7 @@
       name: g.s.members[0].name,
       rules: g.options.rules,
       virtue: virtueNames()[g.s.karma.indexOf(Math.max(...g.s.karma))],
-      at: [g.s.x, g.s.y],
+      square: [g.s.x, g.s.y],
     });
     B.observe();
     return g.inPlay;

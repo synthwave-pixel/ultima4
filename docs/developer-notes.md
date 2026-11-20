@@ -157,6 +157,21 @@ build using only the controller's keys. It played the game along the
 GameFAQs walkthrough, start to proclamation, to find what a controller
 could not do.
 
+**The pilot (Ultima IV)** (`web/tools/pilot/u4/`, plan 12a) is Ultima IV's
+own: a console bot evaluated in the dev server's page, on `window.u4`, that
+presses only the controller's keys (a keydown and keyup each) and reads the
+game, never writing it. It plays a new game from the title (the gypsy's
+cards by the d-pad, the rules by Thine Adventure's line), walks Britannia and
+the towns, fights by Auto combat, saves, quits and journeys onward, takes
+cheats through the Cheats page as a player does, and keeps a log of the run
+(keys, moves, fights, deaths, karma by virtue, words heard) in the page's
+storage. A session drives it through Playwright; its
+[README](../web/tools/pilot/u4/README.md) has the calls. Its route is the
+port's own facts, read from the player's files at run time; the guides in
+`gamedata/walkthroughs` are private reading aids, and nothing of them goes in
+the repository. Every bug it finds becomes a headless test in
+`web/tests/u4/`.
+
 **The fight simulator** (`web/tools/sim/`) plays fights headless:
 
 - `armour.ts` weighs the rules: parties at four stages of a game against
@@ -202,6 +217,13 @@ The cheats that skip the climb and the story, shown in red under Cheats.
 - The quest's items
 - Go to...
 - Go to Underworld...
+
+Ultima IV's (`web/src/u4/game/cheats.ts`): the players' Full restore, Return
+to castle, Gold +500, Food +100, gems, keys and torches, the six bought
+reagents and Add word; in red, Raise every level, Exit dungeon, Auto kill,
+Slay every foe, Mix 10 of every spell, nightshade and mandrake, the quest's
+items, mystic arms, the companions, Raise a virtue... (to 99, then elevated),
+Go to... (Ultima IV's places) and a ship.
 
 The dev server always has them. Any other build turns them on for the
 session in one of three ways:
