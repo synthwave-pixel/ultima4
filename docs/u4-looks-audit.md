@@ -162,6 +162,11 @@ VGA are made (`u4/ui/pcLooks.ts`), the line view is a per-machine table (`u4/gam
 recoloured per look (`u4/ui/retroFrame.ts`), and `u4looks.html` shows them side by side. The paragraph above is as
 it stood before.
 
+**Since plan 10b** (`docs/superpowers/plans/2026-11-19-u4-looks-apple2.md`): Apple Color, Apple //e and Apple //c are
+rows, offered in every copy: `npm run u4apple2` (`tools/art/u4apple2.ts`) writes `apple2-u4-tiles.png` and
+`apple2-u4-mono.png` from the 4am crack's Program side (its map `u4/ui/apple2Map.ts`), `u4/ui/apple2Look.ts` draws and
+moves them as SUBS.s did, and `u4/game/apple2Lines.ts` is DNGD's line dungeon.
+
 **A bug to fix with the CGA look (not a decision):** `u4/data/shapes.ts:31` gives the CGA's palette 1 at high
 intensity (0x55ffff, 0xff55ff, 0xffffff). Both AVATAR.EXE's driver and TITLE.EXE set mode 4, the border black with the
 intensity bit clear, then palette 1 (`CGA_DRV.ASM:1234-1245`, `SRC-TITLE/GRAPH.ASM:1383-1395`): black, cyan

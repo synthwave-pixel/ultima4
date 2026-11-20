@@ -121,7 +121,7 @@ const rgb = (v: number): number => ((v & 0xff) << 16) | (v & 0xff00) | ((v >> 16
 describe('the period looks, one row each (periodLooks.ts)', () => {
   it('offers Remastered, PC EGA and PC CGA from any copy, Upgrade VGA only where the Upgrade is installed', () => {
     // The PC's (10b's and 10c's rows tested in their own files).
-    const pc = (t) => t === 'modern-pc' || t.startsWith('pc-');
+    const pc = (t: string): boolean => t === 'modern-pc' || t.startsWith('pc-');
     expect(u4LooksOffered(u4Files()).filter(pc)).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
     expect(u4LooksOffered(steamFiles()).filter(pc)).toEqual(['modern-pc', 'pc-ega', 'pc-cga']);
     expect(u4LooksOffered(withUpgrade()).filter(pc)).toEqual(['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga']);
