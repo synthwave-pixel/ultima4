@@ -8,13 +8,16 @@
  * C_9209), as the owner's rules for combat have it: no food eaten, no move counted.
  *
  * Controller first: the d-pad steps, and walks into a foe to strike it (Ultima V's); A opens what can be done (an
- * attack each way a foe is in reach, Ready, Get chest, Pass, and what later plans bring dimmed); B passes. A keyboard
+ * attack each way a foe is in reach, Ready, Get chest, Pass, and what later plans bring dimmed); B passes; X attacks
+ * (the snap target, or a way asked as A's Attack); Y casts. With Controller input a keyboard is that controller
+ * (keyboardPad.ts, the owner's): W A S D, Z, X, Q / C, E / V, any other letter nothing. With Classic input a keyboard
  * player's letters do as 1985's: A and a direction, R, G, Space.
  */
 
 import { devMode } from '../../devMode.ts';
 import { K, Pad } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
+import { promptKey } from './keyboardPad.ts';
 import { amount, choose, type Item } from '../../game/menu.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom } from './battle.ts';
@@ -428,7 +431,8 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     await g.p.sleep(PACE_MS).finally(() => (g.awaitingCommand = false));
     auto.push(...autoKeys(g, i, (t) => view.say(t)));
   }
-  const key = (): Promise<number> => (auto.length ? Promise.resolve(auto.shift()!) : g.p.waitKey(() => view.idle()));
+  // The player's keys read by promptKey (a keyboard read as a controller, in Controller input); auto combat's as they are.
+  const key = (): Promise<number> => (auto.length ? Promise.resolve(auto.shift()!) : promptKey(g, () => view.idle()));
   // The member's command waited for (a lost focus opens the Pause menu: Auto Pause, ui/pageHooks.ts).
   g.awaitingCommand = auto.length === 0;
   const raw = await key().finally(() => (g.awaitingCommand = false));
@@ -459,7 +463,8 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     view.say(NAMES[d]);
     return stepAsked(g, view, i, d);
   }
-  const k = raw === Pad.Y ? 0x43 : upper(raw); // Y: Cast (the owner's), as C
+  // Y: Cast (the owner's), as C; X without snap attacks: Attack, asking which way, as A (Ultima V's).
+  const k = raw === Pad.Y ? 0x43 : raw === Pad.X ? 0x41 : upper(raw);
   if (k === Pad.A || k === K.Enter) {
     const lines = offers(g, i);
     // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
@@ -501,7 +506,8 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   if (k === 0x41) {
     view.say('Dir: ');
     const dir = await askDir(key);
-    if (!dir) return true;
+    // Backed out of: 1985's A spent the turn; X's attack keeps it, as Ultima V's (g.cancelled).
+    if (!dir) return raw !== Pad.X;
     view.say(NAMES[dir]);
     await attackDir(g, view, i, dir);
     return true;

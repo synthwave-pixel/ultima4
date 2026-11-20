@@ -83,6 +83,17 @@ describe('the prompt after a look that spends no turn', () => {
     expect(s.states[1]).toBe(s.states[0]);
   });
 
+  it('B out of X’s Attack: asks no more, nothing done, no clock turned (the owner’s, 2026-11-20)', async () => {
+    const s = inBritain();
+    s.p.keys.push(Pad.X, Pad.B);
+    await run(s);
+    expect(s.p.log).toContain('Attack: ');
+    expect(s.p.log).not.toContain('Bad command!');
+    expect(s.states).toHaveLength(2);
+    expect(s.states[1]).toBe(s.states[0]);
+    expect(s.g.s.moves).toBe(100);
+  });
+
   it('B out of A’s menu is no command, as Ultima V’s: nothing said, the prompt waiting still, no clock turned', async () => {
     const s = inBritain();
     s.p.keys.push(Pad.A, Pad.B, Pad.A, Pad.B);

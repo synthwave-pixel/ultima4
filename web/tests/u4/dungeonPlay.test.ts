@@ -85,6 +85,7 @@ describe('playing below (DNG_main)', () => {
     const was = lines.whoOpens;
     lines.whoOpens = 'Opens it who?'; // the file's words, whatever they are
     try {
+      it.g.options.input = 'letters'; // G: 1985's letter, Classic input's (by controller the keyboard is a pad)
       it.p.keys.push(0x47);
       await play(it);
       expect(it.g.menuShown?.title).toBe('Opens it who?');
@@ -92,6 +93,7 @@ describe('playing below (DNG_main)', () => {
       leaveDungeon(out.g, () => {});
       out.g.monsters.tile[20] = out.g.monsters.baseTile[20] = 0x3c;
       [out.g.monsters.x[20], out.g.monsters.y[20]] = [out.g.s.x, out.g.s.y];
+      out.g.options.input = 'letters';
       out.p.keys.push(0x47);
       await play(out);
       expect(out.g.menuShown?.title).toBe('Opens it who?');
@@ -99,8 +101,9 @@ describe('playing below (DNG_main)', () => {
       lines.whoOpens = was;
     }
   });
-  it('says Not Here! for 1985’s other letters (a turn) and Bad command for the rest (none)', async () => {
+  it('says Not Here! for 1985’s other letters (a turn) and Bad command for the rest (none), with Classic input', async () => {
     const it = below();
+    it.g.options.input = 'letters'; // by controller the keyboard is a pad: keyboardPad.test.ts
     const moves = it.g.s.moves;
     it.p.keys.push(0x41, 0x31);
     await play(it);

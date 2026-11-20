@@ -6,14 +6,16 @@
  * party in the top right, food and gold under it, the messages below, the moons in the top border and the wind in
  * the bottom one.
  *
- * Controller first: the d-pad moves; A opens what can be done here (Board, X-it, Yell, Pass); the keyboard's own
- * letters (B, X, Y) and Space (Pass) do as they did. The rest of the commands, the towns, the creatures' turns and
- * the Pause menu come with their plans.
+ * Controller first: the d-pad moves; A opens what can be done here (Board, X-it, Yell, Pass); B passes; X attacks
+ * (Fire aboard a ship) and Y casts, as Ultima V's. With Controller input a keyboard is that controller (keyboardPad.ts,
+ * the owner's): W A S D, Z, X (and Space), Q / C, E / V, any other letter nothing. With Classic input the keyboard's
+ * letters are 1985's commands, and Space passes.
  */
 
 import { autosave } from '../../game/storage.ts';
 import { K, Pad, type Figure } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
+import { promptKey } from './keyboardPad.ts';
 import { choose, type Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { U4_OWN } from '../ui/fonts.ts';
@@ -616,7 +618,7 @@ export class U4Play implements MoveWorld {
     const ways: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const names: Record<Dir, string> = { N: 'North', S: 'South', W: 'West', E: 'East' };
     for (;;) {
-      const k = await g.p.waitKey(() => this.idle());
+      const k = await promptKey(g, () => this.idle());
       const d = ways[k];
       if (d) {
         g.print(`${names[d]}\n`);
@@ -815,10 +817,25 @@ export class U4Play implements MoveWorld {
       else items[i].act();
       return true;
     }
-    if (k === K.Space) {
+    // B (Space, X on a keyboard read as a controller) passes; Ultima V's X attacks - Fire aboard a ship, its guns the
+    // attack there - and its Y casts.
+    if (k === K.Space || k === Pad.B) {
       this.say('Pass');
       return true;
     }
+    if (k === Pad.X) {
+      const ship = this.p.transport >= SHIP_W && this.p.transport <= SHIP_S;
+      const d = await this.askDir(ship ? 'Fire Dir: ' : 'Attack: ');
+      if (!d) {
+        // Backed out of (B): nothing done, as Ultima V's - no turn, the clock held.
+        this.clockStill = true;
+        return 'held';
+      }
+      if (!ship) return this.attack(d);
+      fire(g, d, (t) => this.say(t));
+      return true;
+    }
+    if (k === Pad.Y) return this.cast();
     if (k === 0x47) return this.getChest();
     if (k === 0x43) return this.cast();
     if (k === 0x4d) return (await mixCommand(g, this.magicView), true);
@@ -1064,7 +1081,7 @@ export class U4Play implements MoveWorld {
         const prompt = logCursor(g);
         // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
         g.awaitingCommand = true;
-        const k = await g.p.waitKey(() => this.idle()).finally(() => (g.awaitingCommand = false));
+        const k = await promptKey(g, () => this.idle()).finally(() => (g.awaitingCommand = false));
         const done = await this.command(k);
         await this.sounded();
         if (done === false) this.say('Bad command!');

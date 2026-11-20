@@ -30,12 +30,14 @@ as the sessions that play it do:
 
 ## The keys
 
-The arrows are the d-pad everywhere, and Escape is Start (the Pause menu).
-A and B depend on the wait, as a player's keyboard finds them: before play -
-the title's questions, the story, the gypsy's cards - Z and X; in play,
-Enter and Space, because Ultima IV's own prompts keep 1985's letters even in
-Controller input (Z at the prompt is Ztats, X is X-it). The name question
-takes a keyboard's letters as typed, so its A is Enter. Every press is a
+The bot needs Controller input (Settings, Gameplay; the default): there a
+keyboard is read as a controller everywhere, Ultima IV's own prompts too, as
+Ultima V reads it. With Classic input the letters are 1985's commands (Z at
+the prompt is Ztats, X is X-it) and the bot's presses go astray.
+
+The arrows are the d-pad, Z is A and X is B everywhere, and Escape is Start
+(the Pause menu). The name question takes a keyboard's letters as typed, so
+its A is Enter. Every press is a
 keydown and its keyup: a keydown alone is a key held, which the game repeats
 while it waits (`src/ui/holds.ts`), and a held d-pad walks on.
 

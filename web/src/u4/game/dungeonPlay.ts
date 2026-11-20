@@ -9,13 +9,16 @@
  * Controller first: the d-pad as 1985's arrows - up Advance, down Retreat, left and right turn (free: no turn passes) -
  * or, with the whole map up, by the compass (compassStep);
  * A opens what can be done here (Klimb or Descend on a ladder, Search first where something lies, Get chest, Ignite,
- * Use, Cast, Mix, Peer, Hole up, the map, Ztats, Virtues, Journal, Pass). The keyboard's letters as DNG_main's: C, D, G, H, I,
- * K, M, P, S, U, Z and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
+ * Use, Cast, Mix, Peer, Hole up, the map, Ztats, Virtues, Journal, Pass); B passes; Y casts; X, the attack, has none to
+ * make here. With Controller input a keyboard is that controller (keyboardPad.ts, the owner's): W A S D, Z, X, Q / C,
+ * E / V, any other letter nothing. With Classic input the keyboard's letters as DNG_main's: C, D, G, H, I, K, M, P, S, U,
+ * Z and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
  */
 
 import { K, Pad } from '../../game/io.ts';
 import { autosave } from '../../game/storage.ts';
 import { upper } from '../../game/input.ts';
+import { promptKey } from './keyboardPad.ts';
 import { choose, type Item } from '../../game/menu.ts';
 import { saveOptions } from '../../game/settings.ts';
 import { U4_OWN } from '../ui/fonts.ts';
@@ -249,11 +252,14 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
     screen.draw();
     return i < 0 ? 'held' : items[i].run();
   }
-  if (k === K.Space) {
+  // B (Space, X on a keyboard read as a controller) passes; Ultima V's Y casts. (X, its attack, has none to make here:
+  // a fight below begins as the party meets its foes - nothing done, nothing said.)
+  if (k === K.Space || k === Pad.B) {
     say(g.data.exe.dungeon.lines.pass);
     return true;
   }
-  if (k === 0x43) return (await castCommand(g, screen.magic)) || 'held';
+  if (k === Pad.X) return 'held';
+  if (k === 0x43 || k === Pad.Y) return (await castCommand(g, screen.magic)) || 'held';
   if (k === 0x52) return readyCommand(g, screen.use, 'weapon');
   if (k === 0x57) return readyCommand(g, screen.use, 'armour');
   if (k === 0x4e) return newOrder(g, screen.use);
@@ -343,7 +349,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       const prompt = logCursor(g);
       // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
       g.awaitingCommand = true;
-      const k = await g.p.waitKey(() => screen.idle()).finally(() => (g.awaitingCommand = false));
+      const k = await promptKey(g, () => screen.idle()).finally(() => (g.awaitingCommand = false));
       if (screen.pause && opensPause(g, k, false)) done = (await screen.pause()) === 'partyOrder' ? await newOrder(g, screen.use) : 'held';
       else done = await command(g, screen, k);
       if (done === false) say(g.data.exe.dungeon.lines.badCommand);

@@ -408,6 +408,7 @@ describe('chests below (C_722F, C_7337, C_73B8)', () => {
     // In the fight: G, and A's Get chest where the member stands on one.
     b.field[at.y * 11 + at.x] = 0x3c;
     const gold = g.s.gold;
+    g.options.input = 'letters'; // G: 1985's letter, Classic input's (by controller the keyboard is a pad)
     p.keys.push(0x47);
     b.foes[0] = null;
     b.foes[1] = { tile: 0x90, base: 0x90, x: 10, y: 10, prevX: 10, prevY: 10, hp: 5, asleep: false };
@@ -417,6 +418,7 @@ describe('chests below (C_722F, C_7337, C_73B8)', () => {
     expect(g.s.gold).toBeGreaterThanOrEqual(gold);
     expect(b.field[at.y * 11 + at.x]).toBe(0x16);
     b.field[at.y * 11 + at.x] = 0x3c;
+    g.options.input = 'controller';
     g.s.items |= 1 << 8; // the horn: Use not grey above it (steps() counts the bar's moves over greyed lines)
     steps(g, p, [Pad.A, 'Get chest']);
     await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);

@@ -8,8 +8,9 @@
  *
  * As Ultima V's merchants (the port's): what the merchant says is in the speech box beside them with the Dialog
  * setting on Play, in the log else (talk.ts says); every question is a menu - Yes or No, a ware, a member - whose lines
- * carry the letter 1985 asked for, so a keyboard player's letters do as they did; every number is dialled, no higher
- * than the party can pay for and hold.
+ * carry the letter 1985 asked for, so with Classic input a keyboard player's letters do as they did (with Controller
+ * input the keyboard is a controller: keyboardPad.ts); every number is dialled, no higher than the party can pay for
+ * and hold.
  */
 
 import { amount, choose, type Item } from '../../game/menu.ts';

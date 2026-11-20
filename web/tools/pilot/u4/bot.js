@@ -1,13 +1,14 @@
 /* global window, document, KeyboardEvent, localStorage, fetch, performance, setTimeout, console */
 // Ultima IV's controller-only player for the browser (plan 12a): every action a keydown and keyup of the keys a
-// keyboard read as a controller has - the arrows for the d-pad; A and B as each wait reads a keyboard's: before play
-// (the title's questions, the story, the gypsy, the engine's menus) Z and X; in play Enter and Space, since Ultima IV's
-// own prompts keep 1985's letters even in Controller input (Z there is Ztats, X X-it); Escape for Start. Reads the game
-// through window.u4 to plan, and Ultima IV's own modules for their rules (what may be walked on); never writes either.
+// keyboard read as a controller has (Controller input, which it needs: there the keyboard is a controller everywhere) -
+// the arrows for the d-pad, Z for A, X for B, Escape for Start. Reads the game through window.u4 to plan, and Ultima
+// IV's own modules for their rules (what may be walked on); never writes either.
 (() => {
   const U = window.u4;
   if (!U) throw new Error('No window.u4: open the game (index.html) on the dev server first.');
   const g = U.g;
+  if (g.options.input !== 'controller')
+    throw new Error('The bot needs Controller input (Settings, Gameplay): Classic reads Z and X as 1985.');
   const SC = U.screen;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const LOG_KEY = 'pilot.u4.log';
@@ -102,21 +103,17 @@
     down: ['ArrowDown', 'ArrowDown'],
     left: ['ArrowLeft', 'ArrowLeft'],
     right: ['ArrowRight', 'ArrowRight'],
+    A: ['z', 'KeyZ'],
+    B: ['x', 'KeyX'],
     Start: ['Escape', 'Escape'],
     Enter: ['Enter', 'Enter'],
   };
-  /**
-   * A and B as the wait in hand reads a keyboard: in play, Enter and Space (A and B at Ultima IV's prompts, its pages
-   * and the engine's menus alike); before it, Z and X (the gypsy's printed dilemma takes Z, not Enter).
-   */
-  const button = (name) =>
-    name === 'A' ? (g.inPlay ? ['Enter', 'Enter'] : ['z', 'KeyZ']) : name === 'B' ? (g.inPlay ? [' ', 'Space'] : ['x', 'KeyX']) : null;
   /**
    * One press: the keydown and its keyup. A keydown alone is a key held, which the game repeats while it waits
    * (ui/holds.ts) - a d-pad held walks on.
    */
   B.key = (name) => {
-    const [key, code] = button(name) ?? KEYS[name] ?? [name, name];
+    const [key, code] = KEYS[name] ?? [name, name];
     window.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keyup', { key, code, bubbles: true }));
     B.log.keys++;
