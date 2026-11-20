@@ -251,6 +251,34 @@ describe('an interface or look changed in play: the screen laid out again', () =
     }
   });
 
+  it('a look changed below ground in Retro: the view drawn again in the new look’s inks at once', async () => {
+    useLooks(U4_LOOKS);
+    try {
+      const { g, p } = inDungeon(DECEIT);
+      Object.assign(g.options, { tileSet: 'original', tiles: 'pc-ega', input: 'controller' });
+      g.s.flying = 50; // lit
+      const pens: number[] = [];
+      p.draw.line = () => void pens.push(p.draw.pen);
+      script(g, p, [Pad.Start, 'Appearance', 'Look: PC EGA', Pad.B, Pad.B]);
+      let switched = -1;
+      const next = p.next!;
+      p.next = () => {
+        if (switched < 0 && g.options.tiles === 'pc-cga') switched = pens.length;
+        return next();
+      };
+      await ranOut(new U4Play(g).run());
+      expect(g.options.tiles).toBe('pc-cga');
+      expect(switched).toBeGreaterThan(0);
+      // PC EGA's faces green and blue before; PC CGA's cyan and magenta (EGA 3 and 5, its skin's ink) after.
+      expect(pens.slice(0, switched).some((c) => c === 1 || c === 2)).toBe(true);
+      const after = new Set(pens.slice(switched));
+      expect(after.has(3) || after.has(5)).toBe(true);
+      expect(after.has(1) || after.has(2)).toBe(false);
+    } finally {
+      useLooks(null);
+    }
+  });
+
   it('draws the view again when a look’s art is made after it was chosen, but not under a menu or the Pause menu', async () => {
     const { g, p } = party(1);
     remasteredIn(g, p);
