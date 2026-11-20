@@ -9,6 +9,7 @@
 
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
+import { playSetPiece } from './music.ts';
 import { ON_FOOT } from './move.ts';
 import { copyNpcs, load } from './town.ts';
 import { noAura } from './aura.ts';
@@ -25,6 +26,7 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   const t = g.data.exe;
   const line = (text: string): void => say(text.replace(/\n$/, ''));
   void playEffect(g, 'partyDeath');
+  playSetPiece(g, 'death'); // silent till the prompt in his castle (music.ts)
   for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['D', 0];
   g.battle = null;
   g.dungeon = null; // out of any dungeon (C_0EB1 closes its file)

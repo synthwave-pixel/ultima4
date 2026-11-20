@@ -19,6 +19,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
+import { musicForPlace } from './music.ts';
 import { DIRS, slowGround, walkable, type Dir } from './move.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
 import { raised } from './death.ts';
@@ -751,12 +752,14 @@ function leaveRoom(g: U4Game, view: CombatView): void {
  */
 export async function fightRoom(g: U4Game, view: CombatView, theirTurn: TheirTurn): Promise<Ending> {
   beginRoom(g, (t) => view.say(t));
+  musicForPlace(g); // the fight's tune (music.ts)
   view.draw();
   try {
     const how = await fight(g, view, theirTurn);
     endFight(g, view, how);
     g.battle = null;
     if (how === 'lost') raised(g, (t) => view.say(t));
+    musicForPlace(g); // the music back to the set piece or the place (music.ts)
     return how;
   } finally {
     g.battle = null;
@@ -781,12 +784,14 @@ export async function startFight(
   view.say('\n**** Combat ****\n');
   void playEffect(g, 'combatStart');
   beginBattle(g, foeTile, from, camp).provoked = provoked;
+  musicForPlace(g); // the fight's tune (music.ts)
   view.draw();
   try {
     const how = await fight(g, view, theirTurn);
     endFight(g, view, how);
     g.battle = null;
     if (how === 'lost') raised(g, (t) => view.say(t));
+    musicForPlace(g); // the music back to the set piece or the place (music.ts)
     return how;
   } finally {
     g.battle = null;

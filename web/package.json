@@ -35,6 +35,7 @@
     "u4art": "node --import ./tools/node-ts.mjs tools/art/u4art.ts",
     "u4c64": "node --import ./tools/node-ts.mjs tools/art/u4c64.ts",
     "music": "node --import ./tools/node-ts.mjs tools/music/render.ts",
+    "u4music": "node --import ./tools/node-ts.mjs tools/music/u4render.ts",
     "sfx": "node --import ./tools/node-ts.mjs tools/sfx/render.ts"
   },
   "devDependencies": {

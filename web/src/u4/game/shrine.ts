@@ -25,6 +25,7 @@ import { choose, type Item } from '../../game/menu.ts';
 import { readShrineMap } from '../data/combatMaps.ts';
 import { readPicture } from '../data/pictures.ts';
 import type { U4Game } from './game.ts';
+import { playSetPiece } from './music.ts';
 import { log, matches, readWord, tell } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
 import { cameTo, visionSeen } from './journal.ts';
@@ -228,6 +229,7 @@ export async function shrine(g: U4Game, view: ShrineView, loc: number): Promise<
     return;
   }
   view.show(readShrineMap(g.data.files.get('SHRINE.CON')));
+  playSetPiece(g, 'shrine'); // the shrine's tune as the meditation opens, the Apple II's (music.ts)
   try {
     await meditate(g, view, v);
   } finally {

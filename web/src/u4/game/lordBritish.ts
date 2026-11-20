@@ -15,6 +15,7 @@ import { choose, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
+import { playSetPiece } from './music.ts';
 import { log, matches, readLine, says, yesNo } from './talk.ts';
 import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
@@ -149,6 +150,7 @@ export async function lordBritish(g: U4Game): Promise<void> {
   const s = g.s;
   const t = g.data.exe.lbSays;
   const avatar = s.members[0];
+  playSetPiece(g, 'lordBritish'); // Rule Britannia (music.ts)
   speech.begin(g);
   if (s.metLordBritish === 0) {
     s.metLordBritish = 1;

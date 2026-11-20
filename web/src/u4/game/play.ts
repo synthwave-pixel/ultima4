@@ -23,6 +23,7 @@ import { avatarLady, type U4Game } from './game.ts';
 import { playEffect } from '../audio/effects.ts';
 import type { EffectName } from '../audio/soundMap.ts';
 import { moveSounds } from './sounding.ts';
+import { musicAtPrompt } from './music.ts';
 import { Moons } from './moons.ts';
 import {
   awake,
@@ -1047,6 +1048,7 @@ export class U4Play implements MoveWorld {
         this.panel();
       } else this.tick();
       let turn: boolean;
+      musicAtPrompt(g); // the music for where the party is, a set piece's let go (music.ts)
       if (awake(this.p)) {
         const t = this.g.text;
         t.select(MESSAGES);

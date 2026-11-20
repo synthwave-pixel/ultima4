@@ -27,6 +27,7 @@ import { readPicture } from '../data/pictures.ts';
 import { runeLetter, syllables } from '../data/codexText.ts';
 import type { U4Data } from './data.ts';
 import type { U4Game } from './game.ts';
+import { playSetPiece } from './music.ts';
 import { noAura } from './aura.ts';
 import { voiceView } from './abyss.ts';
 import { ITEM } from './search.ts';
@@ -333,6 +334,7 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   await wait(g, 3);
   clearView(g);
   show(g, end.symbol);
+  playSetPiece(g, 'infinity'); // the Fanfare, played through, then Rule Britannia (music.ts)
   await wait(g, 3);
   for (const text of end.ending.slice(0, VOICE_PAGES)) await page(text);
   clearView(g);
@@ -374,6 +376,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     view.panel();
     clearView(g);
     say(c.darkness);
+    playSetPiece(g, 'chamber'); // silent from the sudden darkness, the Upgrade's (music.ts)
     await wait(g, 4);
     show(g, end.pictures[11]);
     if (![ITEM.keyC, ITEM.keyT, ITEM.keyL].every((b) => s.items & (1 << b))) {
