@@ -8,7 +8,7 @@
  * (the port's). And the two farewell pages after the reading (C_271D: STR(0x42), STR(0x43)), over the abacus as the
  * reading left it.
  *
- * Plan 11 places the music: the Apple II starts the towne tune once the fair's page (STR(0x2B)) is shown.
+ * The music (music.ts): silent, until the Apple II's towne tune once the fair's page (STR(0x2B)) is shown.
  */
 
 import { TICK_MS } from '../../game/effects.ts';

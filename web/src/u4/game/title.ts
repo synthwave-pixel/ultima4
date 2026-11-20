@@ -7,7 +7,7 @@
  * game's two lines - Journey Onward and Initiate New Game, TITLE.EXE's words - above the port's.
  *
  * The opening plays first (C_068C, ui/opening.ts), then the view of Britannia (C_05A4, titleView.ts) in the box until
- * a press; left idle, or by its own line Return to the view, the view again. Not yet: the music (plan 11).
+ * a press; left idle, or by its own line Return to the view, the view again. Towns plays from the opening (music.ts).
  */
 
 import { newVirtueState } from './virtue.ts';
