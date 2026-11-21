@@ -739,8 +739,10 @@
         await B.closeMenus();
         return;
       }
-      // Who opens it: the Avatar (the first).
-      if (B.menu()) await B.pick(0);
+      // Who opens it: the first awake (the dead cannot: "Bad command!", and the chest stays).
+      const s0 = g.s;
+      const who = s0.members.slice(0, s0.size).findIndex((m) => m.status === 'G' || m.status === 'P');
+      if (B.menu()) await B.pick(Math.max(0, who));
       await B.toPrompt();
       B.log.chests = (B.log.chests ?? 0) + 1;
       B.note('chest', { gold: g.s.gold - gold });
@@ -1062,17 +1064,12 @@
       // Raised in Lord British's castle: the hunt given up.
       if (B.log.deaths !== deaths || g.s.location !== 0) return false;
       await B.rest(0.4);
-      // A pirate beside: attacked (pirates are no innocents: a plain Attack).
+      // A pirate's ship beside: attacked (pirates are no innocents: a plain Attack). Only a pirate: a fight the party
+      // begins with Nixies brings Seahorses (their partners), whose deaths cost compassion in Modern (plan 12c's find).
       const n = g.monsters;
       const beside = DIRS.find(([, dx, dy]) => {
         for (let i = 0; i < 32; i++)
-          if (
-            (n.baseTile[i] & 0xf0) === 0x80 &&
-            n.baseTile[i] < 0x8c &&
-            n.x[i] === ((g.s.x + dx) & 0xff) &&
-            n.y[i] === ((g.s.y + dy) & 0xff)
-          )
-            return true;
+          if (n.baseTile[i] === 0x80 && n.x[i] === ((g.s.x + dx) & 0xff) && n.y[i] === ((g.s.y + dy) & 0xff)) return true;
         return false;
       });
       if (beside && (await B.cmd(new RegExp(`^Attack \\(${DIR_WORD[beside[0]]}\\)$`)))) {
@@ -1080,6 +1077,17 @@
         continue;
       }
       await B.closeMenus();
+      // A pirate's ship lying off a shore of this land within a dozen squares: walked beside, to be attacked.
+      const off = [];
+      for (let i = 0; i < 32; i++)
+        if (n.baseTile[i] === 0x80)
+          for (const [, dx, dy] of DIRS) {
+            const [sx, sy] = [(n.x[i] + dx) & 0xff, (n.y[i] + dy) & 0xff];
+            const d = Math.abs(sx - g.s.x) + Math.abs(sy - g.s.y);
+            if (d <= 12 && B.region(sx, sy) === here) off.push([sx, sy, d]);
+          }
+      off.sort((a, b) => a[2] - b[2]);
+      if (off.length && (await B.walk(off[0][0], off[0][1], { budget: 40 }))) continue;
       if (g.s.x !== best.x || g.s.y !== best.y) await B.walk(best.x, best.y, { budget: 40 });
       else await B.pass(1);
     }
@@ -1971,8 +1979,38 @@
     if (B.ship()) await B.cmd(/^(X-it|Disembark)$/);
     if (B.onHorse()) await B.cmd(/^Dismount$/);
     await B.toPrompt();
+    // The shrine's hundred moves spent already (another shrine this hundred): the next one waited for.
+    if (g.s.lastMeditation === hundredNow()) await B.toNextHundred();
     if (!(await B.cmd(/^Enter$/))) return 'no shrine';
     return B.meditate(v, cycles);
+  };
+  /**
+   * Every virtue at 99 made an Eighth at its shrine, the nearest first (another land weighed as a ride or a voyage):
+   * the horn fetched first where Humility's is wanted. A save kept after each. What came of each.
+   */
+  B.shrineTour = async ({ keep = 'shrine' } = {}) => {
+    const out = [];
+    const tries = {};
+    const ready = () => [...Array(VIRTUE_COUNT).keys()].filter((v) => g.s.karma[v] === 99 && g.s.runes & (1 << v) && (tries[v] ?? 0) < 2);
+    for (let left = ready(); left.length && alive(); left = ready()) {
+      if (left.includes(7) && !(g.s.items & (1 << 8))) {
+        out.push(['horn', await B.fetchHorn()]);
+        if (!(g.s.items & (1 << 8))) tries[7] = 2;
+        continue;
+      }
+      // The nearest by its square (Spirituality's by its gate, gate 4).
+      const at = (v) => (v === 6 ? [B.gates()[4].x, B.gates()[4].y] : shrineSquare(v));
+      left.sort((a, b) => worldFar(...at(a)) - worldFar(...at(b)));
+      const v = left[0];
+      tries[v] = (tries[v] ?? 0) + 1;
+      out.push([virtueNames()[v], await B.shrine(v)]);
+      await B.toPrompt();
+      if (g.town) await B.leave();
+      await B.save();
+      await B.keep(`${keep}-${v}`);
+      await B.keepLog();
+    }
+    return out;
   };
   /** The silver horn found: to its islet by ship (Search's table), Search. Whether held. */
   B.fetchHorn = async () => {
