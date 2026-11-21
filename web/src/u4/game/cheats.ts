@@ -37,6 +37,7 @@ import { manaCap, ON_FOOT, SHIP_W } from './move.ts';
 import { ITEM } from './search.ts';
 import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
+import { addStock, stockCap } from './stock.ts';
 
 export interface Cheat {
   label: string;
@@ -64,6 +65,8 @@ export function addWord(g: U4Game, typed: string): string {
 }
 
 const cap = (v: number, n: number, max: number): number => Math.min(max, v + n);
+/** A consumable's stock with `n` more, by stock.ts (999, Classic's 99; never lowered). */
+const more = (g: U4Game, v: number, n: number): number => addStock(v, n, stockCap(g.options.rules, 'consumable'));
 const members = (g: U4Game): number[] => Array.from({ length: g.s.size }, (_, i) => i);
 /**
  * Neither in a fight nor in the Codex's chamber (codex.ts), whose questions go on whatever a cheat did and whose door
@@ -164,9 +167,9 @@ export const CHEATS: Cheat[] = [
     available: () => true,
     apply(g) {
       const s = g.s;
-      s.gems = cap(s.gems, 10, 99);
-      s.keys = cap(s.keys, 10, 99);
-      s.torches = cap(s.torches, 10, 99);
+      s.gems = more(g, s.gems, 10);
+      s.keys = more(g, s.keys, 10);
+      s.torches = more(g, s.torches, 10);
       return 'Ten of each more.';
     },
   },
@@ -174,7 +177,7 @@ export const CHEATS: Cheat[] = [
     label: 'Reagents',
     available: () => true,
     apply(g) {
-      for (let i = 0; i < BOUGHT_REAGENTS; i++) g.s.reagents[i] = cap(g.s.reagents[i], 30, 99);
+      for (let i = 0; i < BOUGHT_REAGENTS; i++) g.s.reagents[i] = more(g, g.s.reagents[i], 30);
       return `Thirty more of each: ${g.data.exe.reagentNames.slice(0, BOUGHT_REAGENTS).join(', ')}.`;
     },
   },
@@ -290,7 +293,7 @@ export const DEV_CHEATS: Cheat[] = [
     label: 'Mix 10 of every spell',
     available: () => true,
     apply(g) {
-      for (let i = 0; i < g.data.exe.spellNames.length; i++) g.s.mixtures[i] = cap(g.s.mixtures[i], 10, 99);
+      for (let i = 0; i < g.data.exe.spellNames.length; i++) g.s.mixtures[i] = more(g, g.s.mixtures[i], 10);
       return 'Every spell mixed.';
     },
   },
@@ -299,7 +302,7 @@ export const DEV_CHEATS: Cheat[] = [
     label: 'Nightshade, mandrake',
     available: () => true,
     apply(g) {
-      for (let i = BOUGHT_REAGENTS; i < 8; i++) g.s.reagents[i] = cap(g.s.reagents[i], 30, 99);
+      for (let i = BOUGHT_REAGENTS; i < 8; i++) g.s.reagents[i] = more(g, g.s.reagents[i], 30);
       return `Thirty more of each: ${g.data.exe.reagentNames.slice(BOUGHT_REAGENTS).join(', ')}.`;
     },
   },

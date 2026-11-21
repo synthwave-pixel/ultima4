@@ -133,8 +133,9 @@ describe('the players’ cheats (Ultima V’s tier)', () => {
     expect([g.s.members[1].status, g.s.members[1].hp]).toEqual(['G', 100]);
   });
 
-  it('Gold, food, gems, keys, torches and the six bought reagents, each at its cap', async () => {
+  it('Gold, food, gems, keys, torches and the six bought reagents, each at its cap (Classic’s 99: stock.test for 999)', async () => {
     const { g } = party(1);
+    g.options.rules = 'classic';
     const s = g.s;
     s.gold = 9800;
     await cheat('Gold +500').apply(g);
@@ -327,6 +328,7 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
 
   it('Mix 10 of every spell; nightshade and mandrake', async () => {
     const { g } = party(1);
+    g.options.rules = 'classic'; // 99 (stock.test: 999 in Story and Modern)
     g.s.mixtures[4] = 95;
     await dev('Mix 10 of every spell').apply(g);
     expect(g.s.mixtures.slice(0, 26)).toEqual(Array.from({ length: 26 }, (_, i) => (i === 4 ? 99 : 10)));

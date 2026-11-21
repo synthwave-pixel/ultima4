@@ -89,8 +89,9 @@ describe('Search (CMD_Search)', () => {
     expect(somethingHere(g)).toBe(false);
   });
 
-  it('finds mandrake and nightshade only at the new moons, once a tier, and drops what passes 99', async () => {
+  it('finds mandrake and nightshade only at the new moons, once a tier, and drops what passes 99 (Classic; stock.test for Story and Modern)', async () => {
     const { g, said, view } = on('mandrake');
+    g.options.rules = 'classic';
     g.s.trammel = 1;
     await search(g, view);
     expect(said.at(-1)).toBe('Nothing Here!');

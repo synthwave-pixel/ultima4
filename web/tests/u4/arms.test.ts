@@ -20,7 +20,7 @@ const OIL = 9;
 const LEATHER = 2;
 
 describe('the weaponsmith (SHP_weapon)', () => {
-  it('sells two daggers for 4gp, and never charges for what 99 will not hold', async () => {
+  it('sells two daggers for 4gp, and never charges for what 99 will not hold (Classic; stock.test for 999)', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
     g.s.gold = 100;
     steps(g, p, ['Buy', 'Daggers 2gp', K.Up, Pad.A, 'No']);
@@ -31,6 +31,7 @@ describe('the weaponsmith (SHP_weapon)', () => {
     expect(said(p)).toMatch(/Winston says: Fare thee well!/);
     expect([g.s.gold, g.s.weapons[DAGGER]]).toEqual([96, 2]);
     const full = atShop(data, BRITAIN, 'weapons');
+    full.g.options.rules = 'classic';
     full.g.s.gold = 100;
     full.g.s.weapons[DAGGER] = 98;
     steps(full.g, full.p, ['Buy', 'Daggers 2gp', K.Up, K.Up, Pad.A, 'No']);

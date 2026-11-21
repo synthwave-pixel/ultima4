@@ -214,6 +214,20 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
   PC's ask how many; the port dials how many, at one price a piece, no different in gold. Reagents: the Apple takes one
   digit (0-9), the PC two; the dial goes to 99. Food: the Apple's 99 packs at most (the PC's 999, read into a `char`
   that wrapped past 127 - 300 packs bought 44).
+- **Stocks to 999, one storage, Classic's 99 a soft cap (the owner's, after 12d).** Both 1985 versions hold every
+  stock to 99 (the Apple's two BCD digits; the PC's caps in each shop, C_7631, C_8D6D and mixing). The owner's words:
+  track each reagent separately and raise the consumables to 999 in Story and Modern, with one storage for every mode
+  and Classic enforcing 99 as a soft cap. The consumables are the eight reagents, the 26 mixtures, torches, gems, keys,
+  and the daggers and flasks of oil (Ultima IV's thrown arms, spent as thrown: its only ammunition): 999 in Story and
+  Modern, 99 in Classic. Every other weapon, all armour and the sextants stay at 99 in every mode (a ruling: arms kept,
+  not spent, need no more). PARTY.SAV's counts are 16 bits (state/party.ts), so 999 is saved and read as it is. Every
+  addition goes through one rule (stock.ts addStock): never past the cap, and never lowering a count already over it -
+  so a game switched from Modern to Classic keeps its 500 ash, buys no more (the line greyed), and finds no more by
+  Search (its "Dropped some!" said) until it is under 99. The sites: the weaponsmith's daggers and oil, the reagent
+  shop, the guild's packs, Search's mandrake and nightshade, mixing (by dial and by hand), Ready's and the shop's
+  put-back, and the cheats' gems, keys, torches, reagents and mixtures. The rows above that name 99 for these are
+  Classic's now. Food's 9999 rations and gold's 9999, and the grocer's and pub's 99 a dial, are unchanged. Ztats fits
+  three figures in both looks (below, Ztats). (stock.test; arms, provisions, mix, search, cheats tests as Classic's.)
 - **Bought back at half, each piece floored (design: the Apple II's; its bug fixed).** The PC halves the order's total,
   the Apple each piece (two flasks of oil fetch 4, the PC's 5). The Apple halves its BCD hundreds and units apart and
   loses an odd hundred's 50 (a mace for 0, a sword for 100: the remaster's "buy-back didn't carry the hundreds", a
@@ -377,7 +391,13 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   rest of the moves' tier. Only a reagent sets it (the remaster's fix, 1.2.4). Every mode (search.test "keeps the
   reagents' cooldown").
 - **A reagent over 99.** The PC says "Dropped some!"; the Apple caps it in silence. The PC's line is the player's own
-  text: kept.
+  text: kept - now at the cap (999 in Story and Modern, 99 in Classic: Shops, "Stocks to 999").
+- **Each reagent its own tier (the owner's, after 12d; Story and Modern).** Both 1985 versions hold the mandrake and
+  the nightshade back by one tier (PARTY.SAV's lastFound, the moves' sixteens), so finding one barred the other till
+  the next sixteen moves - and since the moons come new on the same sixteens each time, a party at one square's
+  window could miss the other's for good (plan 12d's pilot). Story and Modern keep a tier for each, beside the save
+  (virtue.ts VirtueState.found, -1 for never; an older save starts with both free); Classic keeps PARTY.SAV's one
+  (search.ts reagentReady; stock.test). A switch of rules leaves each record as it was.
 - **Search from the balloon aloft (design: the Apple II's).** The PC answers "Drift Only!" (CMD_Search); the Apple's
   `cmd_search` has no such test and searches the square below. The Apple's (search.test).
 - **The telescope.** The PC shows the place's map with no mark (C_B9EF(0)); the Apple's TMAP flashes the party's own

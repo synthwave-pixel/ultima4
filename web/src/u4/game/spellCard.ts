@@ -18,6 +18,7 @@ import type { U4Game } from './game.ts';
 import { manaCap } from './move.ts';
 import type { Mark } from './shops.ts';
 import type { Window } from './wanderers.ts';
+import { room, stockCap } from './stock.ts';
 
 /** The play screen, as magic needs it (U4Play's, or a fight's). */
 export interface MagicView {
@@ -44,8 +45,6 @@ export interface MagicView {
  */
 const LEFT = 0x18;
 const width = (g: U4Game): number => (enhanced(g) ? 15 : 16);
-/** The most a mixture holds. */
-const MOST = 99;
 
 /** D_277E: a spell's reagents, by their number (0 Sulfur Ash .. 7 Mandrake). */
 export function recipe(g: U4Game, spell: number): number[] {
@@ -53,11 +52,11 @@ export function recipe(g: U4Game, spell: number): number[] {
   return [...Array(8).keys()].filter((r) => (mask & (0x80 >> r)) !== 0);
 }
 
-/** How many of `spell` the party's reagents make, within the 99 a mixture holds. */
+/** How many of `spell` the party's reagents make, within what a mixture holds (stock.ts: 999, Classic's 99). */
 export function makeable(g: U4Game, spell: number): number {
   const s = g.s;
   const most = Math.min(...recipe(g, spell).map((r) => s.reagents[r]));
-  return Math.max(0, Math.min(most, MOST - s.mixtures[spell]));
+  return Math.max(0, Math.min(most, room(s.mixtures[spell], stockCap(g.options.rules, 'consumable'))));
 }
 
 /** Whether anyone of the party alive could ever hold `cost` magic points (MP_recover's cap by class). */

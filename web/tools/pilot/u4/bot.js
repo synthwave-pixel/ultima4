@@ -2842,11 +2842,14 @@
       // The knob: A (the castle), the vision paged through.
       await B.drive((m) => (m.labels[0] === 'A' ? 0 : null), { max: 40 });
     } else await B.search();
-    // A reagent's tier is the moves' sixteens (search.ts lastFound = moves & 0xF0), and the moons come round new every
-    // 512 moves - the same sixteens each time: one found at a window's start bars the other's at every later start.
-    // The next sixteen of the same window tried (plan 12d's mandrake, twice "Nothing Here!" after the nightshade).
+    // A reagent's tier is the moves' sixteens (search.ts reagentReady: moves & 0xF0), and the moons come round new
+    // every 512 moves - the same sixteens each time. Classic holds one tier for both (lastFound): one found at a
+    // window's start bars the other's at every later start (plan 12d's mandrake, twice "Nothing Here!" after the
+    // nightshade); Story and Modern hold each its own (virtue.found, the owner's ruling after 12d). The next sixteen of
+    // the same window tried.
     const sameTier = () => JSON.stringify([g.s.reagents]) === JSON.stringify([JSON.parse(before)[2]]);
-    if ((what === 'mandrake' || what === 'nightshade') && sameTier() && (g.s.moves & 0xf0) === g.s.lastFound) {
+    const lastTier = () => (g.options.rules === 'classic' ? g.s.lastFound : g.virtue.found[what === 'mandrake' ? 1 : 0]);
+    if ((what === 'mandrake' || what === 'nightshade') && sameTier() && (g.s.moves & 0xf0) === lastTier()) {
       const [x, y] = [g.s.x, g.s.y];
       const tier = g.s.moves & 0xf0;
       await B.waitUntil(() => (g.s.moves & 0xf0) !== tier, 20);
