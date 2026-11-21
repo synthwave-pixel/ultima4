@@ -158,11 +158,20 @@ function wayIn(g: U4Game, place: number): string {
   }
 }
 
-/** A place's (1-24) hint: where it lies; for a dungeon no road leads to, how it is reached. */
+/**
+ * Cove (16): an isle of Lock Lake, a lake no sea reaches (WORLD.MAP's, pinned by journalPages.test). A whirlpool carries
+ * a ship there (wanderers.ts hazards, C_7918), and there it stays; a balloon lands on the isle's grass. The owner's,
+ * after 12d: 1985's whirlpool kept, the player told.
+ */
+const COVE = 16;
+const COVE_WAY =
+  ' No road leads there: it stands on an isle in a lake no sea reaches. A whirlpool at sea carries a ship to that lake, and the ship stays there; or come by balloon.';
+
+/** A place's (1-24) hint: where it lies; for a dungeon no road leads to, or Cove, how it is reached. */
 export function placeHint(g: U4Game, place: number): string {
   const [x, y] = g.data.exe.places[place - 1];
   const w = whereIs(g, x, y, place);
-  return `It lies ${w}.${wayIn(g, place)}`;
+  return `It lies ${w}.${place === COVE ? COVE_WAY : wayIn(g, place)}`;
 }
 
 /** Spirituality's shrine has no square of its own (its place in AVATAR.EXE is Humility's: the full moons' gate leads there). */

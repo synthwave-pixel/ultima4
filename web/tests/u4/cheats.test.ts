@@ -90,7 +90,16 @@ describe('the Cheats page', () => {
 const cheat = (label: string): Cheat => CHEATS.find((c) => c.label === label)!;
 
 describe('the players’ cheats (Ultima V’s tier)', () => {
-  const PLAYERS = ['Full restore', 'Return to castle', 'Gold +500', 'Food +100', 'Gems, keys, torches', 'Reagents', 'Add word'];
+  const PLAYERS = [
+    'Full restore',
+    'Return to castle',
+    'Summon a ship',
+    'Gold +500',
+    'Food +100',
+    'Gems, keys, torches',
+    'Reagents',
+    'Add word',
+  ];
 
   it('are the whole list without the development cheats, on the Pause menu by pad', async () => {
     setDevMode(false);
@@ -110,6 +119,67 @@ describe('the players’ cheats (Ultima V’s tier)', () => {
     expect(flat(p.log)).toContain(flat('Gold: 700.'));
     expect(seen.filter((m) => m.title === 'Paused').length).toBeGreaterThanOrEqual(1);
     expect(g.paused).toBe(false);
+  });
+
+  describe('Summon a ship (the owner’s, after 12d: a ship had otherwise only from pirates)', () => {
+    const SHIP = 0x10;
+    const ships = (n: U4Game['monsters']): [number, number][] =>
+      [...n.baseTile.keys()].filter((i) => i >= 8 && n.baseTile[i] >= 0x10 && n.baseTile[i] <= 0x13).map((i) => [n.x[i], n.y[i]]);
+    const offered = (g: U4Game): boolean => cheatsFor(g, false).some((c) => c.label === 'Summon a ship');
+
+    it('leaves a ship on the water by Lord British’s castle, just south of its gate, and is offered no more', async () => {
+      const { g } = party(1);
+      expect(worldTile(g.world, 86, 110)).toBeLessThan(0x02);
+      expect(offered(g)).toBe(true);
+      expect(await cheat('Summon a ship').apply(g)).toBe('A ship waits on the water by Lord British’s castle.');
+      expect(ships(g.monsters)).toEqual([[86, 110]]);
+      expect(g.monsters.baseTile[g.monsters.x.findIndex((x, i) => x === 86 && g.monsters.y[i] === 110)]).toBe(SHIP);
+      expect(g.s.transport).toBe(0x1f); // the party where it was, on foot
+      expect(offered(g)).toBe(false);
+    });
+
+    it('is not offered to a party aboard a ship at sea, nor with one left on the open sea', () => {
+      const { g } = party(1);
+      [g.s.x, g.s.y, g.s.transport] = [86, 110, 0x13];
+      expect(offered(g)).toBe(false);
+      const left = party(1).g;
+      const n = left.monsters;
+      [n.tile[20], n.baseTile[20], n.x[20], n.y[20]] = [SHIP, SHIP, 0x80, 0x80];
+      expect(worldTile(left.world, 0x80, 0x80)).toBeLessThan(0x02);
+      expect(offered(left)).toBe(false);
+    });
+
+    it('is offered where the party’s only ship lies on Lock Lake, where a whirlpool sets it down (no sea reaches it)', () => {
+      const { g } = party(1);
+      const n = g.monsters;
+      [n.tile[20], n.baseTile[20], n.x[20], n.y[20]] = [SHIP, SHIP, 0x7f, 0x4e];
+      expect(offered(g)).toBe(true);
+      [g.s.x, g.s.y, g.s.transport] = [0x80, 0x4e, 0x13]; // aboard a ship on the lake
+      expect(worldTile(g.world, 0x80, 0x4e)).toBeLessThan(0x02);
+      expect(offered(g)).toBe(true);
+    });
+
+    it('takes the next nearest water of the open sea where something stands on that square', async () => {
+      const { g } = party(1);
+      const n = g.monsters;
+      [n.tile[2], n.baseTile[2], n.x[2], n.y[2]] = [0x84, 0x84, 86, 110]; // a creature of the sea on it
+      await cheat('Summon a ship').apply(g);
+      const [[x, y]] = ships(n);
+      expect([x, y]).not.toEqual([86, 110]);
+      expect(worldTile(g.world, x, y)).toBeLessThan(0x02);
+      expect(Math.abs(x - 86) + Math.abs(y - 108)).toBeLessThanOrEqual(4);
+    });
+
+    it('leaves it among Britannia’s things while the party is in a town', async () => {
+      const { g } = party(1);
+      [g.s.x, g.s.y] = g.data.exe.places[5]; // Britain's square
+      enter(g, () => {});
+      expect(g.outdoors).toBe(false);
+      expect(offered(g)).toBe(true);
+      await cheat('Summon a ship').apply(g);
+      expect(ships(g.outMonsters)).toEqual([[86, 110]]);
+      expect(ships(g.monsters)).toEqual([]);
+    });
   });
 
   it('Full restore: everyone Good, whole, their magic full - the dead too', async () => {

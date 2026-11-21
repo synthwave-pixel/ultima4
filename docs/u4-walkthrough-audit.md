@@ -338,7 +338,7 @@ tasks, M about a plan of 5-8 tasks, L a large plan.
    there.
 2. **Both kinds of run.** A spot run with cheats, to reach a stretch quickly, and a full run from the title with none.
    Ultima IV's Cheats page has only Add word, so it takes Ultima V's two tiers and their UX whole (`game/cheats.ts`,
-   `devMode.ts`). The players' tier, always offered, helps the grind: Full restore, Return to castle, Gold +500, Food
+   `devMode.ts`). The players' tier, always offered, helps the grind: Full restore, Return to castle, Summon a ship (after 12d), Gold +500, Food
    +100, gems, keys and torches, reagents, Add word. The development tier, shown in red and offered only with `?dev`,
    the desktop's `--dev`, the dev server or the Konami code, may break a game: Raise every level, Exit dungeon, Auto
    kill, Slay every foe, Mix 10 of every spell, the quest's items, Go to..., and Ultima IV's own (a virtue raised, the
@@ -427,5 +427,16 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
   mountains an inlet of the sea reaches - each "bring a ship"; Hythloth's in a valley no ship reaches, entered from
   below Lord British's castle; the Abyss's isle reached by an inlet of the sea, with no grass for a balloon to land on
   (`journalHints.ts` DUNGEON_WAYS). The map corrected the first wording: of the three, only Deceit's is an isle.
-- **Awaiting the owner's word: the whirlpool.** A whirlpool on the party carries it, aboard a ship, to Lock Lake by Cove
-  (C_7918, every mode) - a free crossing, or a stranding, the owner has not ruled on.
+- **The whirlpool kept as 1985 (the owner's).** A whirlpool on the party carries it, aboard a ship, to Lock Lake by Cove
+  (C_7918, every mode). The lake is water of its own, 200 squares no sea reaches; its shore is the great land of Britain
+  and Lord British's castle, so the party walks home, but the ship stays on the lake, and a ship is had otherwise only
+  from a pirate beaten. Cove's hint in the journal says so: a lake no sea reaches, a whirlpool carries a ship there and
+  the ship stays, or come by balloon (`journalHints.ts` placeHint, pinned by the map's walk in journalPages.test).
+- **Summon a ship (the owner's; the players' Cheats tier, every mode).** Offered where the party has no ship to sail
+  the sea with - none aboard, none left, but on Lock Lake - and not in a fight: a ship left on the open sea's water
+  nearest the gate of Lord British's castle (just south of it, as WORLD.MAP has it; the next nearest where something
+  stands there), among Britannia's things wherever the party is (`cheats.ts`). Its hull is the boarding's (50, as any
+  other ship's).
+- **Later: ships and the lake.** Review how ships and Lock Lake work as a whole: the whirlpool's carrying, the ships
+  left on the lake, more than one ship, the pirates as the only source, the hull, and whether Summon a ship is the
+  right answer or a stopgap.

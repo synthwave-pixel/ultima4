@@ -222,6 +222,29 @@ describe('how each dungeon is reached (journalHints.ts DUNGEON_WAYS), as the wor
     expect(hints[7]).toMatch(/balloon cannot land/);
     for (const i of [1, 2, 3]) expect(hints[i]).toMatch(/^It lies [^.]*\.$/);
   });
+
+  it('finds Cove on an isle of Lock Lake, which no sea reaches, and its hint says a whirlpool takes a ship there to stay', () => {
+    const { g } = party(1);
+    // Where a whirlpool sets a ship down (wanderers.ts hazards): a lake of its own, not the open sea.
+    const lake = region(0x7f, 0x4e, sails);
+    expect(sea.has(at([0x7f, 0x4e]))).toBe(false);
+    expect(lake.size).toBeLessThan(1000);
+    // Cove's isle: the lake's water beside it, the open sea's nowhere; grass where a balloon lands.
+    const cove = land(16);
+    const water = new Set<number>();
+    for (const n of cove.squares)
+      for (const d of [1, -1, 256, -256]) if (sails(data.world[(n + d + 65536) % 65536])) water.add((n + d + 65536) % 65536);
+    expect(water.size).toBeGreaterThan(0);
+    expect([...water].every((n) => lake.has(n))).toBe(true);
+    expect([cove.shore.size, cove.grass > 0]).toEqual([0, true]);
+    const hint = page(g, 'Places')
+      .map((l) => l.hint ?? '')
+      .filter((h) => /whirlpool/.test(h));
+    expect(hint).toHaveLength(1);
+    expect(hint[0]).toMatch(/lake no sea reaches/);
+    expect(hint[0]).toMatch(/ship stays/);
+    expect(hint[0]).toMatch(/balloon/);
+  });
 });
 
 describe("the journal's facts (journalHints.ts)", () => {

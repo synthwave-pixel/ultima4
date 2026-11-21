@@ -3,9 +3,10 @@
  *
  * Ultima IV's Cheats page (the port's; 1985 had none), on its Pause menu after Settings (pause.ts), with Ultima V's
  * two tiers and their UX whole (game/cheats.ts, game/menu.ts cheatsMenu; `docs/u4-walkthrough-audit.md` section 11):
- * the players' tier, always offered, small help with the grind and an escape to Lord British; the development tier,
- * in red, offered only while the development cheats are on (devMode.ts: the dev server, ?dev, the desktop's --dev, or
- * the Konami code entered at this list, konami.ts) - shortcuts that skip the climb or the story and may break a game.
+ * the players' tier, always offered, small help with the grind, an escape to Lord British and a ship summoned (the
+ * owner's, after 12d: a ship is otherwise had only from a pirate); the development tier, in red, offered only while the
+ * development cheats are on (devMode.ts: the dev server, ?dev, the desktop's --dev, or the Konami code entered at this
+ * list, konami.ts) - shortcuts that skip the climb or the story and may break a game.
  *
  * Ultima IV's play loop takes up where the party is from its state each round (play.ts run, dungeonPlay.ts
  * playDungeon), so a cheat that moves the party sets the place - the town loaded, the dungeon taken up, Britannia's
@@ -33,7 +34,7 @@ import { inChamber } from './codex.ts';
 import { ABYSS, enterDungeon, FIRST_DUNGEON } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { levelUp, TOP_LEVEL } from './lordBritish.ts';
-import { manaCap, ON_FOOT, SHIP_W } from './move.ts';
+import { manaCap, ON_FOOT, SHIP_W, walkable } from './move.ts';
 import { ITEM } from './search.ts';
 import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
@@ -147,6 +148,21 @@ export const CHEATS: Cheat[] = [
     },
   },
   {
+    // The owner's, after 12d: a ship is had otherwise only from a pirate beaten, and a whirlpool leaves the party's on
+    // Lock Lake, which no sea reaches. Offered where the party has none to sail the sea with.
+    label: 'Summon a ship',
+    available: (g) => notInFight(g) && !hasShip(g) && shipBerth(g) !== null,
+    apply(g) {
+      const [x, y] = shipBerth(g)!;
+      const n = britannia(g);
+      let i = 31;
+      while (i >= 8 && n.baseTile[i] !== 0) i--;
+      if (i === 7) i = craftSlot(n, (g.random(0, 255) & 15) | 0x10);
+      [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [SHIP_W, SHIP_W, x, y, x, y, 0, 0];
+      return 'A ship waits on the water by Lord British’s castle.';
+    },
+  },
+  {
     label: 'Gold +500',
     available: () => true,
     apply(g) {
@@ -194,6 +210,13 @@ export const CHEATS: Cheat[] = [
 /** The Shrine of Spirituality's place (31): its square in AVATAR.EXE's table is Humility's - the moongates reach it. */
 const SPIRITUALITY_SHRINE = 31;
 const FIRST_SHRINE = 25;
+/** The four ways, west, north, east, south (a ship's facings' order). */
+const STEPS: readonly [number, number][] = [
+  [-1, 0],
+  [0, -1],
+  [1, 0],
+  [0, 1],
+];
 /** C_2A38: water a ship may sail onto. */
 const sailable = (t: number): boolean => t < 0x02 || (t >= 0x8c && t < 0x90);
 /** Where a ship may be had: the water beside a party on foot in Britannia, no creature on it - its way, or null. */
@@ -201,18 +224,75 @@ function shipSide(g: U4Game): { x: number; y: number; d: number } | null {
   const s = g.s;
   if (!g.outdoors || g.battle || s.transport !== ON_FOOT) return null;
   const n = g.monsters;
-  const steps = [
-    [-1, 0],
-    [0, -1],
-    [1, 0],
-    [0, 1],
-  ];
   for (let d = 0; d < 4; d++) {
-    const [x, y] = [(s.x + steps[d][0]) & 0xff, (s.y + steps[d][1]) & 0xff];
+    const [x, y] = [(s.x + STEPS[d][0]) & 0xff, (s.y + STEPS[d][1]) & 0xff];
     const taken = n.baseTile.some((t, i) => t !== 0 && n.x[i] === x && n.y[i] === y);
     if (sailable(worldTile(g.world, x, y)) && !taken) return { x, y, d };
   }
   return null;
+}
+
+/** Britannia's creatures and things: those on the map, or those kept while the party is in a place or below. */
+const britannia = (g: U4Game): U4Game['monsters'] => (g.outdoors ? g.monsters : g.outMonsters);
+const isShip = (t: number): boolean => t >= SHIP_W && t <= SHIP_W + 3;
+/** Where a whirlpool sets the party's ship down (wanderers.ts hazards, C_7918): on Lock Lake. */
+const LOCK_LAKE = 0x4e * 256 + 0x7f;
+const lakes = new WeakMap<Uint8Array, Uint8Array>();
+/** Lock Lake's water: the squares a ship there can sail, none of them the open sea's (WORLD.MAP's). */
+function lockLake(world: Uint8Array): Uint8Array {
+  let lake = lakes.get(world);
+  if (lake) return lake;
+  lake = new Uint8Array(65536);
+  const queue = [LOCK_LAKE];
+  lake[LOCK_LAKE] = 1;
+  for (let h = 0; h < queue.length; h++) {
+    const [x, y] = [queue[h] & 0xff, queue[h] >> 8];
+    for (const [dx, dy] of STEPS) {
+      const j = ((y + dy) & 0xff) * 256 + ((x + dx) & 0xff);
+      if (!lake[j] && sailable(world[j])) {
+        lake[j] = 1;
+        queue.push(j);
+      }
+    }
+  }
+  lakes.set(world, lake);
+  return lake;
+}
+const onLake = (g: U4Game, x: number, y: number): boolean => lockLake(g.world)[(y & 0xff) * 256 + (x & 0xff)] === 1;
+
+/** Whether the party has a ship to sail the sea with: aboard one, or one left, not on Lock Lake. */
+function hasShip(g: U4Game): boolean {
+  const s = g.s;
+  const [x, y] = g.outdoors ? [s.x, s.y] : [s.outX, s.outY];
+  if (isShip(s.transport) && !onLake(g, x, y)) return true;
+  const n = britannia(g);
+  for (let i = 8; i < 32; i++) if (isShip(n.baseTile[i]) && !onLake(g, n.x[i], n.y[i])) return true;
+  return false;
+}
+
+/** The square outside Lord British's castle's gate, where the party comes out (Return to castle's outX, outY). */
+const CASTLE_GATE: [number, number] = [0x56, 0x6c];
+/**
+ * Summon a ship's berth: the open sea's water nearest the castle's gate (beside land, nothing on it, not the party's
+ * square) - just south of it, as WORLD.MAP has it.
+ */
+function shipBerth(g: U4Game): [number, number] | null {
+  const n = britannia(g);
+  const s = g.s;
+  let best: [number, number] | null = null;
+  let far = Infinity;
+  for (let dy = -6; dy <= 6; dy++)
+    for (let dx = -6; dx <= 6; dx++) {
+      const d = Math.abs(dx) + Math.abs(dy);
+      if (d >= far) continue;
+      const [x, y] = [(CASTLE_GATE[0] + dx) & 0xff, (CASTLE_GATE[1] + dy) & 0xff];
+      if (worldTile(g.world, x, y) >= 0x02 || onLake(g, x, y)) continue;
+      if (!STEPS.some(([sx, sy]) => walkable(worldTile(g.world, x + sx, y + sy)))) continue;
+      if (n.baseTile.some((t, i) => t !== 0 && n.x[i] === x && n.y[i] === y)) continue;
+      if (g.outdoors && s.x === x && s.y === y) continue;
+      [best, far] = [[x, y], d];
+    }
+  return best;
 }
 
 /** One step up for virtue `v`: to 99, ready for its shrine; from 99, elevated (0, an Eighth of Avatarhood). */
