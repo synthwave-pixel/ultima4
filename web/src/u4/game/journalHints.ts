@@ -156,6 +156,8 @@ export type Barred = 'key' | 'keyAndFields';
 export const RUNES_BARRED: Readonly<Partial<Record<number, Barred>>> = { 2: 'keyAndFields' };
 /** The companions so barred, by calling: Jhelom's fighter. */
 export const COMPANIONS_BARRED: Readonly<Partial<Record<number, Barred>>> = { 2: 'key' };
+/** The things Search finds in a place so barred, by what Search's table calls them: the Lycaeum's book, Empath Abbey's mystic armour. */
+export const THINGS_BARRED: Readonly<Partial<Record<string, Barred>>> = { book: 'key', mysticArmour: 'key' };
 
 /** What a hint adds for a thing or person behind a locked door, or fields too. */
 const barredHint = (b: Barred | undefined): string =>
@@ -178,8 +180,8 @@ export function stoneHint(g: U4Game, i: number, known: boolean): string {
   return known ? `${ask(g, STONE_TELLERS[i])} knows of it.` : 'Nothing is known of it yet.';
 }
 
-/** Who tells of a thing (ITEM_TELLERS, THING_TELLERS). */
-export const thingHint = (g: U4Game, t: Teller): string => `${ask(g, t)} tells of it.`;
+/** Who tells of a thing (ITEM_TELLERS, THING_TELLERS), and what bars it where it lies (THINGS_BARRED). */
+export const thingHint = (g: U4Game, t: Teller, barred?: Barred): string => `${ask(g, t)} tells of it.${barredHint(barred)}`;
 
 /** A syllable's keeper. */
 export const syllableHint = (g: U4Game, i: number): string => `${ask(g, SYLLABLE_KEEPERS[i])} knows it.`;

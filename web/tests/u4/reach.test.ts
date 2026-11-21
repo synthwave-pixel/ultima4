@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { GameFiles } from '../../src/data/files.ts';
 import { readDungeon, type Dungeon } from '../../src/u4/data/dungeons.ts';
 import { canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
-import { node, roomExits, roomSides, type Node } from './dungeonWalk.ts';
+import { node, partySides, roomExits, type Node } from './dungeonWalk.ts';
 import { entryBlock, roomNumber } from '../../src/u4/game/battle.ts';
 import { u4Files } from './helpers.ts';
 import { data } from './magicHelpers.ts';
@@ -128,6 +128,36 @@ describe('every dungeon walked on foot (the audit’s reachability check)', () =
   });
 });
 
+describe('a room’s ways out for a whole party (roomExits by its size, the pilot’s: plan 12d)', () => {
+  it('gives the sides every member of a party of eight can leave by - no more than one alone has, never none (the files’ rooms share all their sides)', () => {
+    const dungeons = new Map(DUNGEON_FILES.map((n, i) => [0x11 + i, readDungeon(data.files.get(`${n}.DNG`))]));
+    let rooms = 0;
+    for (let loc = 0x11; loc <= HYTHLOTH; loc++) {
+      const d = dungeons.get(loc)!;
+      for (let z = 0; z < 8; z++)
+        for (let i = 0; i < 64; i++) {
+          if (d.levels[z][i] >> 4 !== 0xd) continue;
+          for (let facing = 0; facing < 4; facing++) {
+            const [x, y] = [i & 7, i >> 3];
+            // Come in going `facing`: from the cell behind it, if that is not a wall.
+            const [bx, by] = stepFrom(x, y, facing, -1);
+            if (d.levels[z][by * 8 + bx] >> 4 === 0xf) continue;
+            const one = roomExits(dungeons, loc, z, x, y, facing).map(([, f]) => f);
+            const eight = roomExits(dungeons, loc, z, x, y, facing, 8).map(([, f]) => f);
+            rooms++;
+            expect(
+              eight.every((f) => one.includes(f)),
+              `${loc},${z},${x},${y} from ${facing}`,
+            ).toBe(true);
+            expect(eight.length, `${loc},${z},${x},${y} from ${facing}`).toBeGreaterThan(0);
+            expect(eight, `${loc},${z},${x},${y} from ${facing}`).toEqual(one);
+          }
+        }
+    }
+    expect(rooms).toBeGreaterThan(100);
+  });
+});
+
 describe('the Abyss walked on foot (plan 9c)', () => {
   const abyss = (): Dungeon => readDungeon(data.files.get('ABYSS.DNG'));
   const ALL = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -179,15 +209,9 @@ function stranded(files: GameFiles): string[] {
           if (d.levels[z][by * 8 + bx] >> 4 === 0xf) continue;
           const room = d.rooms[roomNumber(loc, z, c)];
           const block = entryBlock(facing);
-          const places = Array.from({ length: 8 }, (_, k) => room.partyY[block][k] * 11 + room.partyX[block][k]);
           for (let size = 2; size <= 8; size++) {
-            const party = places.slice(0, size);
-            // What any of them opens, open to all; then each member's sides, and those all share.
-            const { opened } = roomSides(room, party);
-            const shared = party
-              .map((p) => roomSides(room, [p], new Set(opened)).sides)
-              .reduce((a, b) => new Set([...a].filter((f) => b.has(f))));
-            if (shared.size === 0)
+            // What any of them opens, open to all; then each member's sides, and those all share (partySides).
+            if (partySides(room, block, size).size === 0)
               out.push(`${DUNGEON_FILES[loc - 0x11]} room ${roomNumber(loc, z, c)} (${x},${y},L${z + 1}) from ${facing}, ${size}`);
           }
         }

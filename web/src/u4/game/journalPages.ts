@@ -26,6 +26,7 @@ import {
   syllableHint,
   THING_TELLERS,
   thingHint,
+  THINGS_BARRED,
   virtueHint,
 } from './journalHints.ts';
 import { ITEM } from './search.ts';
@@ -173,7 +174,7 @@ function itemLines(g: U4Game): JournalLine[] {
   const lines = ITEMS.map(({ what, held, used, vision }): JournalLine => {
     const hold = has(g, held);
     const known = hold || g.journal.named.includes(what) || sawVision(g, vision, 3);
-    const hint = thingHint(g, ITEM_TELLERS[what]);
+    const hint = thingHint(g, ITEM_TELLERS[what], THINGS_BARRED[what]);
     if (!known) return { label: UNKNOWN, note: MYSTERY, hint };
     const use = has(g, used);
     const seen = sawVision(g, vision, 3);
@@ -232,7 +233,7 @@ function things(g: U4Game): { what: string; name: string; held: number; note?: s
 
 function thingLines(g: U4Game): JournalLine[] {
   return things(g).map((t) => {
-    const hint = thingHint(g, THING_TELLERS[t.what]);
+    const hint = thingHint(g, THING_TELLERS[t.what], THINGS_BARRED[t.what]);
     const cast = t.note !== undefined;
     if (!t.held && !cast && !g.journal.named.includes(t.what)) return { label: UNKNOWN, note: MYSTERY, hint };
     const right = t.held > 1 ? `${t.held}` : t.held ? 'held' : cast ? 'cast' : '';

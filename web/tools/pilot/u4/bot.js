@@ -58,13 +58,19 @@
   };
 
   // The game's own rules and names, read from its modules (served by the dev server).
-  const mods = Promise.all([import('/src/u4/game/move.ts'), import('/src/u4/data/maps.ts'), import('/src/u4/data/avatarExe.ts')]).then(
-    ([move, maps, exe]) => {
-      B.walkable = move.walkable;
-      B.worldTile = maps.worldTile;
-      B.creatureName = (tile) => exe.creatureName(g.data.exe, tile);
-    },
-  );
+  /** blows.ts notEvil: a foe the innocent's (auto combat spares them in a fight the party began). */
+  let notEvilFoe = () => true;
+  const mods = Promise.all([
+    import('/src/u4/game/move.ts'),
+    import('/src/u4/data/maps.ts'),
+    import('/src/u4/data/avatarExe.ts'),
+    import('/src/u4/game/blows.ts'),
+  ]).then(([move, maps, exe, blows]) => {
+    notEvilFoe = blows.notEvil;
+    B.walkable = move.walkable;
+    B.worldTile = maps.worldTile;
+    B.creatureName = (tile) => exe.creatureName(g.data.exe, tile);
+  });
 
   // --- Watching: after every key, what changed - moves, karma, words heard, fights, deaths, places.
   let seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false, at: null, karma: [...g.s.karma] };
@@ -480,6 +486,17 @@
       if (ghosts && town && n.movement[i] !== 0) continue;
       bodies.add(n.y[i] * size + n.x[i]);
     }
+    // A whirlpool or a twister (plan 12d: the ship kept): its square and the squares two about it walls, but the goal;
+    // aboard, a sea creature's square and the squares beside it too (sailed round, not into a fight off the rail).
+    if (!town)
+      for (let i = 0; i < 8; i++) {
+        if (ship && n.baseTile[i] >= 0x80 && n.baseTile[i] < 0x8c)
+          for (const [, dx, dy] of [['', 0, 0], ...DIRS]) bodies.add(((n.y[i] + dy) & 0xff) * 256 + ((n.x[i] + dx) & 0xff));
+        if (n.baseTile[i] === 0x8c || n.baseTile[i] === 0x8e)
+          for (let dy = -2; dy <= 2; dy++)
+            for (let dx = -2; dx <= 2; dx++)
+              if (Math.abs(dx) + Math.abs(dy) <= 2) bodies.add(((n.y[i] + dy) & 0xff) * 256 + ((n.x[i] + dx) & 0xff));
+      }
     const gate = !town && !ship ? B.gateAt() : null;
     if (gate) bodies.add(gate[1] * 256 + gate[0]);
     if (avoid) for (const [ax, ay] of avoid) bodies.add(ay * size + ax);
@@ -698,7 +715,12 @@
    * member's Commands menu's first Attack (a foe beside), else Pass. A won field is left (B).
    */
   B.fight = async () => {
+    // A dungeon's room (plan 12d): fought, then walked out of by the plan's side.
+    if (g.inDungeon && g.battle?.room && B.roomFight) return B.roomFight();
     const foe = g.battle?.foe;
+    let swapped = false;
+    /** The members a ranged weapon was tried for this fight (once each: a class may not ready it). */
+    const tried = new Set();
     for (let n = 0; n < 5000 && g.battle && alive(); n++) {
       if (B.waiting() && g.battle.turn >= 0) {
         if (!B.menu()) {
@@ -706,8 +728,76 @@
           await sleep(80);
           await B.ready(2000);
         }
+        // No foe in reach (a serpent off the ship's rail, plan 12d): a ranged weapon of the party's stock readied in
+        // the fight, the best first (never oil, thrown and spent), its Attack the next turn.
+        const m = B.menu();
+        const ranged = rangedInStock(g.s.members[g.battle.turn]);
+        if (
+          m &&
+          !tried.has(g.battle.turn) &&
+          !m.labels.some((l) => /^Attack \(/.test(l)) &&
+          ranged >= 0 &&
+          (await B.pick(/^Ready weapon$/))
+        ) {
+          tried.add(g.battle.turn);
+          const name = g.data.exe.weaponNames[ranged];
+          if (await B.pick(new RegExp(`^${name}`))) swapped = true;
+          await sleep(60);
+          if (B.menu()?.labels.some((l) => l.startsWith(name))) await B.closeMenus();
+          continue;
+        }
         // A plain Attack only: "Attack!" is the innocent's, in a fight the party began (combat.ts offers).
-        if (!(await B.pick(/^Attack \(/)) && !(await B.pick(/^Pass$/))) B.key('B');
+        if (await B.pick(/^Attack \(/)) continue;
+        // None in reach: a step toward the nearest foe not innocent (handed back, the fight would stand still), else Pass.
+        const b = g.battle;
+        const at = b?.party[b.turn];
+        let toward = null;
+        // A foe on ground no blow reaches (combat.ts nextStep, 1985's COM_CheckHitable: a zorn on a mountain) is drawn
+        // off it: a member beside it steps away, that it follows onto open ground.
+        const unhittable = (f) => {
+          const t = b.field[f.y * 11 + f.x];
+          return t === 0x49 || (t <= 0x80 && t > 0x02 && t !== 0x48 && (t < 0x31 || t > 0x34) && !B.walkable(t));
+        };
+        // Only such foes left: every member draws back from them (the nearest's distance grown), and they follow.
+        const foesLeft = b.foes.filter(Boolean);
+        const lurers = at && foesLeft.length && foesLeft.every(unhittable) ? foesLeft : [];
+        if (lurers.length) {
+          const far = (x, y) => Math.min(...lurers.map((f) => Math.abs(f.x - x) + Math.abs(f.y - y)));
+          const away = DIRS.map(([name, dx, dy]) => [name, at.x + dx, at.y + dy]).find(
+            ([, x, y]) =>
+              x >= 0 &&
+              y >= 0 &&
+              x <= 10 &&
+              y <= 10 &&
+              B.walkable(b.field[y * 11 + x]) &&
+              !b.party.some((p) => p && p.x === x && p.y === y) &&
+              !b.foes.some((f) => f && f.x === x && f.y === y) &&
+              far(x, y) > far(at.x, at.y) &&
+              far(x, y) < 5,
+          );
+          if (away) {
+            await B.closeMenus();
+            await B.ready(2000);
+            B.key(away[0]);
+            await sleep(60);
+            continue;
+          }
+        }
+        if (at && fieldStep)
+          for (const f of b.foes
+            .filter((x) => x && !unhittable(x) && !(b.provoked && notEvilFoe(x.base)))
+            .sort((p, q) => Math.abs(p.x - at.x) + Math.abs(p.y - at.y) - (Math.abs(q.x - at.x) + Math.abs(q.y - at.y)))) {
+            toward = fieldStep(at, -1, f.x, f.y);
+            if (toward !== null) break;
+          }
+        if (toward !== null) {
+          await B.closeMenus();
+          await B.ready(2000);
+          B.key(['left', 'up', 'right', 'down'][toward]);
+          await sleep(60);
+          continue;
+        }
+        if (!(await B.pick(/^Pass$/))) B.key('B');
       } else if (B.waiting() && !B.menu()) {
         // Between turns a message waiting, or the won field: B leaves it.
         B.key('B');
@@ -719,7 +809,18 @@
     B.observe();
     const s = g.s;
     B.note('fought', { foe: B.creatureName?.(foe) ?? foe, hp: s.members.slice(0, s.size).map((m) => m.hp), xp: s.members[0].xp });
+    // The mystic swords back in hand after a fight that took up the stock's ranged weapons.
+    if (swapped && !g.battle && s.weapons[MYSTIC_SWORD] > 0 && B.readyAll) await B.readyAll('weapon', MYSTIC_SWORD);
     return foe;
+  };
+  const MYSTIC_SWORD = 15;
+  /** The best ranged weapon in the party's stock member `m` may ready (not oil), or -1 where they hold one already. */
+  const rangedInStock = (m) => {
+    const R = g.data.exe.weaponRanged;
+    if (R[m.weapon] && m.weapon !== 9) return -1;
+    const may = (w) => ((0x80 >> m.cls) & g.data.exe.weaponClasses[w]) !== 0;
+    for (const w of [13, 14, 8, 7, 11, 3]) if (R[w] && g.s.weapons[w] > 0 && may(w)) return w;
+    return -1;
   };
   /** The chests the creatures left about the party in Britannia (Get chest, never a town's): opened, `far` squares off at most. */
   B.loot = async (far = 6) => {
@@ -921,12 +1022,131 @@
       Math.min(Math.abs(x - g.s.x), 256 - Math.abs(x - g.s.x)) + Math.min(Math.abs(y - g.s.y), 256 - Math.abs(y - g.s.y));
     return out.sort((a, b) => far(a) - far(b));
   };
-  /** Aboard the nearest ship: walked beside it, stepped onto it, Board. Whether aboard. */
-  B.toShip = async () => {
+  /** Whether the party stands on or beside (x, y) of Britannia, or can walk beside it (a ship to board). */
+  const walkableTo = (x, y) => wrapFar(x, y, g.s.x, g.s.y) <= 1 || B.path(x, y, { near: true }) !== null;
+  let seas = null;
+  const seaSquares = [];
+  /** The body of water a square lies in (C_2A38's water joined): its number, or -1 for land (plan 12d: Lock Lake's own). */
+  B.sea = (x, y) => {
+    if (!seas) {
+      const W = g.data.world;
+      seas = new Int32Array(65536).fill(-1);
+      let r = 0;
+      for (let i = 0; i < 65536; i++) {
+        if (seas[i] >= 0 || !sailable(W[i])) continue;
+        const q = [i];
+        seas[i] = r;
+        for (let h = 0; h < q.length; h++) {
+          const [cx, cy] = [q[h] & 0xff, q[h] >> 8];
+          for (const [, dx, dy] of DIRS) {
+            const j = ((cy + dy) & 0xff) * 256 + ((cx + dx) & 0xff);
+            if (seas[j] < 0 && sailable(W[j])) {
+              seas[j] = r;
+              q.push(j);
+            }
+          }
+        }
+        seaSquares.push(q);
+        r++;
+      }
+    }
+    return seas[(y & 0xff) * 256 + (x & 0xff)];
+  };
+  const touches = new Map();
+  /** Whether water `sea` lies beside land `region` anywhere (a ship on it can land there). */
+  const seaTouches = (sea, region) => {
+    const k = `${sea}.${region}`;
+    if (!touches.has(k)) {
+      B.sea(0, 0);
+      touches.set(
+        k,
+        (seaSquares[sea] ?? []).some((c) => DIRS.some(([, dx, dy]) => B.region((c & 0xff) + dx, (c >> 8) + dy) === region)),
+      );
+    }
+    return touches.get(k);
+  };
+  /** Whether a ship at (sx, sy) can reach (x, y): its water, or the water beside the land of (x, y). */
+  const shipServes = (sx, sy, x, y) => {
+    const sea = B.sea(sx, sy);
+    if (sea < 0) return false;
+    const there = B.sea(x, y);
+    return there >= 0 ? there === sea : seaTouches(sea, B.region(x, y));
+  };
+  /** The ships that can take the party to (x, y), nearest first. */
+  B.shipsFor = (x, y) => B.ships().filter(([sx, sy]) => shipServes(sx, sy, x, y));
+  /**
+   * Ashore from a ship whose water does not reach the goal (a whirlpool's on Lock Lake): to the nearest water beside
+   * land of any other region than none, X-it, and a step onto the land. Whether on foot.
+   */
+  B.ashore = async () => {
+    if (!B.ship()) return true;
+    const W = g.world;
+    const dist = new Map([[g.s.y * 256 + g.s.x, 0]]);
+    const q = [g.s.y * 256 + g.s.x];
+    let best = null;
+    for (let h = 0; h < q.length && !best; h++) {
+      const c = q[h];
+      const [cx, cy] = [c & 0xff, c >> 8];
+      for (const [d, dx, dy] of DIRS) {
+        const [nx, ny] = [(cx + dx) & 0xff, (cy + dy) & 0xff];
+        if (B.region(nx, ny) >= 0 && B.walkable(W[ny * 256 + nx])) {
+          best = { x: cx, y: cy, d };
+          break;
+        }
+        const j = ny * 256 + nx;
+        if (!dist.has(j) && sailable(W[j])) {
+          dist.set(j, dist.get(c) + 1);
+          q.push(j);
+        }
+      }
+    }
+    if (!best || !(await B.walk(best.x, best.y, { budget: 1500 }))) return false;
+    await B.cmd(/^(X-it|Disembark)$/);
+    await B.toPrompt();
+    await B.step(best.d);
+    B.note('ashore', { at: [g.s.x, g.s.y], ship: [best.x, best.y] });
+    return !B.ship();
+  };
+  /**
+   * Off a land no ship of the goal's water reaches, by a ship the party can walk to on other water (Lock Lake's, from
+   * Cove): sailed to a land of that water from which the goal is walked to, ridden to or a serving ship reached, and
+   * ashore there. Whether it was done.
+   */
+  B.ferry = async (x, y) => {
+    const here = B.region(g.s.x, g.s.y);
+    const want = B.region(x, y);
+    B.sea(0, 0);
+    for (const [sx, sy] of B.ships()) {
+      if (!walkableTo(sx, sy)) continue;
+      const sea = B.sea(sx, sy);
+      // The lands this water lies beside, and a square of each beside it.
+      const lands = new Map();
+      for (const c of seaSquares[sea] ?? [])
+        for (const [, dx, dy] of DIRS) {
+          const [lx, ly] = [((c & 0xff) + dx) & 0xff, ((c >> 8) + dy) & 0xff];
+          const r = B.region(lx, ly);
+          if (r >= 0 && r !== here && !lands.has(r) && B.walkable(g.data.world[ly * 256 + lx])) lands.set(r, [lx, ly]);
+        }
+      for (const [r, [lx, ly]] of lands) {
+        const on =
+          r === want ||
+          B.gateRoute(r, want) !== null ||
+          shipShore(r, x, y) !== null ||
+          B.shipsFor(x, y).some(([qx, qy]) => DIRS.some(([, dx, dy]) => B.region(qx + dx, qy + dy) === r));
+        if (!on) continue;
+        B.note('ferry', { from: here, to: r, at: [lx, ly] });
+        if (!(await B.toShip(lx, ly))) continue;
+        if (await B.landAt(lx, ly)) return true;
+      }
+    }
+    return false;
+  };
+  /** Aboard the nearest ship (that can take the party to (tx, ty), where given): walked beside it, stepped onto it, Board. Whether aboard. */
+  B.toShip = async (tx = null, ty = null) => {
     await B.toPrompt();
     if (B.ship()) return true;
     // The nearest the party can walk beside (one left at sea after a fight there cannot be).
-    const sh = B.ships().find(([x, y]) => (g.s.x === x && g.s.y === y) || B.path(x, y, { near: true }));
+    const sh = (tx === null ? B.ships() : B.shipsFor(tx, ty)).find(([x, y]) => walkableTo(x, y));
     if (!sh) return false;
     if (g.s.x !== sh[0] || g.s.y !== sh[1]) {
       if (!(await B.walk(sh[0], sh[1], { near: true }))) return false;
@@ -938,6 +1158,8 @@
       await B.step(d[0]);
     }
     if (g.s.x !== sh[0] || g.s.y !== sh[1]) return false;
+    // A chest on the ship's square is what Board would find first: taken first (plan 12d).
+    await B.loot(0);
     await B.cmd(/^Board$/);
     await B.toPrompt();
     return B.ship();
@@ -947,7 +1169,8 @@
    * on. Whether the party got to (x, y).
    */
   B.landAt = async (x, y) => {
-    if (!B.ship() && !(await B.toShip())) return false;
+    if (B.ship() && !shipServes(g.s.x, g.s.y, x, y)) return false;
+    if (!B.ship() && !(await B.toShip(x, y))) return false;
     const want = B.region(x, y);
     const W = g.world;
     // The sea's distances from the ship, by C_2A38's water.
@@ -986,12 +1209,19 @@
   B.travel = async (x, y, { hunt = true } = {}) => {
     await mods;
     await B.toPrompt();
+    // Aboard the balloon (plan 12d): down on the castle's land and off it first.
+    if (g.s.transport === 0x18 && B.alight && !(await B.alight())) return false;
     if (g.town) await B.leave();
     if (g.s.location !== 0) return false;
     const want = B.region(x, y);
     for (let legs = 0; legs < 4 && alive(); legs++) {
       if (g.s.x === x && g.s.y === y) return true;
-      if (B.ship()) return B.landAt(x, y);
+      if (B.ship()) {
+        if (shipServes(g.s.x, g.s.y, x, y)) return B.landAt(x, y);
+        // This ship's water never reaches the goal (Lock Lake's, a whirlpool's): ashore, and on without it.
+        if (!(await B.ashore())) return false;
+        continue;
+      }
       const here = B.region(g.s.x, g.s.y);
       if (here === want) return B.walk(x, y, { budget: 4000 });
       const hops = B.gateRoute(here, want);
@@ -999,52 +1229,147 @@
         if (!(await B.gate(hops[0]))) return false;
         continue;
       }
-      // A ship the party can walk to, else one taken from the pirates (bot.huntShip), and sailed.
-      const reach = B.ships().some(([sx, sy]) => B.path(sx, sy, { near: true }));
-      if (reach || (hunt && (await B.huntShip()))) return B.landAt(x, y);
+      // A ship the party can walk to; else one lying by a land the gates reach, ridden to first (plan 12d: the ship
+      // kept, not hunted again); else one taken from the pirates (bot.huntShip), and sailed.
+      const reach = B.shipsFor(x, y).some(([sx, sy]) => walkableTo(sx, sy));
+      if (!reach && legs < 3) {
+        const side = shipShore(here, x, y);
+        if (side) {
+          B.note('to the ship', { at: side });
+          if (await B.travel(...side, { hunt: false })) continue;
+        }
+      }
+      if (reach) {
+        await mendFirst();
+        if (g.town) await B.leave();
+        if (B.region(g.s.x, g.s.y) !== here && !B.ship()) continue;
+        return B.landAt(x, y);
+      }
+      // No ship of the goal's water within reach: ferried off this land by another's first (Cove, by Lock Lake's).
+      if (legs < 3 && (await B.ferry(x, y))) continue;
+      if (hunt && (await B.huntShip())) return B.landAt(x, y);
       return false;
     }
     return false;
   };
+  const signed8 = (v) => ((v & 0xff) << 24) >> 24;
   /**
-   * A ship taken from the pirates: at a shore with the most water about (within `far` squares of the party), turns
-   * passed and what comes fought - a pirate's ship beside attacked - till a ship is left in Britannia's table; boarded.
-   * `max` turns at most. Whether aboard.
+   * How often a pirate spawned about shore square (px, py) comes beside the party's land within eight squares of it -
+   * a Monte Carlo of 1985's chase (wanderers.ts C_5443, C_5500: straight at the party, land between leaving it turning;
+   * lined up within four, it lies off and fires) - times the window's share of deep water against land (land creatures
+   * fill the slots pirates would take). Plan 12d's finding: 12c's hunts stood behind land.
    */
-  B.huntShip = async ({ max = 3000 } = {}) => {
-    await B.toPrompt();
-    if (g.town) await B.leave();
-    const W = g.world;
-    const here = B.region(g.s.x, g.s.y);
-    // The shore of the party's land whose window (the 32 squares about it where creatures come, six off each way at
-    // least: wanderers.ts spawn) is most deep water and least land - pirates and sea creatures, few orcs - not too far.
-    let best = null;
+  B.pirateScore = (px, py, tries = 30) => {
+    const W = g.data.world;
+    const T = (x, y) => W[(y & 0xff) * 256 + (x & 0xff)];
+    const here = B.region(px, py);
+    const wx0 = ((px & 15) < 8 ? ((px >> 4) - 1) & 15 : px >> 4) * 16;
+    const wy0 = ((py & 15) < 8 ? ((py >> 4) - 1) & 15 : py >> 4) * 16;
+    const [ox, oy] = [(px - wx0) & 0xff, (py - wy0) & 0xff];
+    const rnd = () => (Math.random() * 256) | 0;
+    let came = 0;
+    let tried = 0;
+    for (let n = 0; n < tries * 8 && tried < tries; n++) {
+      const [wx, wy] = [rnd() & 31, rnd() & 31];
+      if (Math.abs(wx - ox) < 6 || Math.abs(wy - oy) < 6) continue;
+      let [x, y] = [(wx + wx0) & 0xff, (wy + wy0) & 0xff];
+      if (T(x, y) > 1) continue;
+      tried++;
+      let f = rnd() & 3;
+      for (let t = 0; t < 160; t++) {
+        const [dx, dy] = [signed8(px - x), signed8(py - y)];
+        const [sx, sy] = [Math.sign(dx), Math.sign(dy)];
+        const dist = Math.abs(dx) + Math.abs(dy);
+        const beside = DIRS.some(
+          ([, ex, ey]) => B.region(x + ex, y + ey) === here && Math.abs(signed8(x + ex - px)) + Math.abs(signed8(y + ey - py)) <= 8,
+        );
+        if (beside) {
+          came++;
+          break;
+        }
+        if (dist < 4 && ((f & 1) === 0 ? sx === 0 : sy === 0)) continue;
+        const sail = (nx, ny) => {
+          if (T(nx, ny) <= 1) {
+            if (rnd() & 3) [x, y] = [nx & 0xff, ny & 0xff];
+          } else f = (f + Math.sign(signed8(rnd()))) & 3;
+        };
+        if ((f === 0 && sx < 0) || (f === 2 && sx > 0)) sail(x + sx, y);
+        else if ((f === 1 && sy < 0) || (f === 3 && sy > 0)) sail(x, y + sy);
+        else if (dist > 5 || (rnd() & 3) === 0) f = Math.abs(dx) < Math.abs(dy) ? (dy >= 0 ? 3 : 1) : dx >= 0 ? 2 : 0;
+        else sail(x + [-1, 0, 1, 0][f], y + [0, -1, 0, 1][f]);
+      }
+    }
+    let [water, land] = [0, 0];
+    for (let dy = -16; dy < 16; dy++)
+      for (let dx = -16; dx < 16; dx++) {
+        const t = T(px + dx, py + dy);
+        if (t <= 1) water++;
+        else if (t >= 4 && t < 8) land++;
+      }
+    return tried ? (came / tried) * (water / (water + land + 1)) : 0;
+  };
+  /** The shore squares of the party's land (beside deep or medium water), best for pirates first (pirateScore, nearer a little). */
+  B.huntSpots = () => {
+    const W = g.data.world;
+    const [hx, hy] = g.town ? B.square(g.s.location) : [g.s.x, g.s.y];
+    const here = B.region(hx, hy);
+    const out = [];
     for (let y = 0; y < 256; y++)
       for (let x = 0; x < 256; x++) {
         if (!B.walkable(W[y * 256 + x]) || B.region(x, y) !== here) continue;
         if (!DIRS.some(([, ex, ey]) => W[((y + ey) & 0xff) * 256 + ((x + ex) & 0xff)] < 0x02)) continue;
-        let score = 0;
-        for (let dy = -16; dy < 16; dy++)
-          for (let dx = -16; dx < 16; dx++) {
-            if (Math.abs(dx) < 6 || Math.abs(dy) < 6) continue;
-            const t = W[((y + dy) & 0xff) * 256 + ((x + dx) & 0xff)];
-            score += t < 0x02 ? 1 : t >= 0x04 && t < 0x08 ? -1 : 0;
-          }
-        const far = Math.min(Math.abs(x - g.s.x), 256 - Math.abs(x - g.s.x)) + Math.min(Math.abs(y - g.s.y), 256 - Math.abs(y - g.s.y));
-        score -= far / 4;
-        if (!best || score > best.score) best = { x, y, score };
+        out.push({ x, y, score: B.pirateScore(x, y) - wrapFar(x, y, hx, hy) / 600 });
       }
-    if (!best) return false;
-    B.note('hunt', { at: [best.x, best.y] });
+    return out.sort((a, b) => b.score - a.score);
+  };
+  /** The squares between two of Britannia's, wrapping. */
+  const wrapFar = (x, y, x2, y2) => Math.min(Math.abs(x - x2), 256 - Math.abs(x - x2)) + Math.min(Math.abs(y - y2), 256 - Math.abs(y - y2));
+  /**
+   * The square beside a ship on a land of another region that the gates reach from `here` (the party's own region's
+   * ships are walked to): [x, y], or null.
+   */
+  const shipShore = (here, tx, ty) => {
+    for (const [sx, sy] of B.shipsFor(tx, ty))
+      for (const [, dx, dy] of DIRS) {
+        const [x, y] = [(sx + dx) & 0xff, (sy + dy) & 0xff];
+        const r = B.region(x, y);
+        if (r >= 0 && r !== here && B.gateRoute(here, r)) return [x, y];
+      }
+    return null;
+  };
+  /**
+   * A ship taken from the pirates: at the shore where pirates come (huntSpots), turns passed and what comes fought - a
+   * pirate lying off within a dozen squares walked beside and attacked - till a ship is left in Britannia's table;
+   * boarded. Where the four slots stand full of creatures that never come (sea creatures parked offshore) a hundred
+   * turns, on to the next spot forty squares off or more, which lets them go (Ruling 2). `max` turns at most. Whether
+   * aboard.
+   */
+  B.huntShip = async ({ max = 3000 } = {}) => {
+    await B.toPrompt();
+    if (g.town) await B.leave();
+    const here = B.region(g.s.x, g.s.y);
+    const spots = B.huntSpots();
+    // A land too small for a hunt (Cove's five squares): none.
+    if (spots.length < 6) return false;
+    // Two spots apart, to go between.
+    const other = spots.find((p) => wrapFar(p.x, p.y, spots[0].x, spots[0].y) >= 40);
+    const stands = [spots[0], other ?? spots[0]];
+    let at = 0;
+    let best = stands[0];
+    B.note('hunt', { at: [best.x, best.y], score: Math.round(best.score * 100) / 100 });
     await B.walk(best.x, best.y, { budget: 4000 });
     const deaths = B.log.deaths;
     const before = B.ships().length;
+    let parked = 0;
+    let slots = '';
     for (let t = 0; t < max && alive(); t++) {
       if (B.ships().length > before) return B.toShip();
       await B.toPrompt();
       // Raised in Lord British's castle: the hunt given up.
       if (B.log.deaths !== deaths || g.s.location !== 0) return false;
       await B.rest(0.4);
+      // The chests the fights leave taken (all 24 things' slots full, a pirate's ship would take a random one's).
+      await B.loot(4);
       // A pirate's ship beside: attacked (pirates are no innocents: a plain Attack). Only a pirate: a fight the party
       // begins with Nixies brings Seahorses (their partners), whose deaths cost compassion in Modern (plan 12c's find).
       const n = g.monsters;
@@ -1064,11 +1389,24 @@
         if (n.baseTile[i] === 0x80)
           for (const [, dx, dy] of DIRS) {
             const [sx, sy] = [(n.x[i] + dx) & 0xff, (n.y[i] + dy) & 0xff];
-            const d = Math.abs(sx - g.s.x) + Math.abs(sy - g.s.y);
+            const d = wrapFar(sx, sy, g.s.x, g.s.y);
             if (d <= 12 && B.region(sx, sy) === here) off.push([sx, sy, d]);
           }
       off.sort((a, b) => a[2] - b[2]);
       if (off.length && (await B.walk(off[0][0], off[0][1], { budget: 40 }))) continue;
+      // The four slots full and unchanged a hundred turns, none a pirate: on to the other spot (Ruling 2).
+      const now = [0, 1, 2, 3].map((i) => n.baseTile[i]).join(',');
+      const full = [0, 1, 2, 3].every((i) => n.baseTile[i] && n.baseTile[i] !== 0x80);
+      parked = full && now === slots ? parked + 1 : 0;
+      slots = now;
+      if (parked >= 100 && stands[1] !== stands[0]) {
+        at ^= 1;
+        best = stands[at];
+        parked = 0;
+        B.note('hunt moved', { at: [best.x, best.y] });
+        await B.walk(best.x, best.y, { budget: 4000 });
+        continue;
+      }
       if (g.s.x !== best.x || g.s.y !== best.y) await B.walk(best.x, best.y, { budget: 40 });
       else await B.pass(1);
     }
@@ -1717,7 +2055,7 @@
     return best;
   };
   /** Cast spell `name` (Cast, the caster, the spell, the way `dir` - 'up', 'down', 'left', 'right' - where it asks one). */
-  B.cast = async (name, { dir = null } = {}) => {
+  B.cast = async (name, { dir = null, target = null } = {}) => {
     const sp = B.spellIndex(name);
     const who = casterFor(sp);
     if (who < 0 || g.s.mixtures[sp] < 1) return false;
@@ -1730,6 +2068,8 @@
       (m) => {
         if (m.title === 'Spells') return m.labels[sp];
         if (m.labels.includes(way)) return way;
+        // The one the spell is for (AskChara, "Who": Cure's, Heal's), where given.
+        if (m.title === 'Who' && target !== null) return target;
         if (m.labels.length === g.s.size && m.labels[who] === g.s.members[who].name) return who;
         return null;
       },
@@ -1926,9 +2266,24 @@
     if (!best) return false;
     if (!(await B.travel(best[0], best[1]))) return false;
     if (!(g.s.items & (1 << 8))) return false;
-    await B.use(/horn/i);
-    B.note('horn sounded');
-    return B.walk(sx, sy, { budget: 30 });
+    // Down to the shrine a step at a time, the horn sounded again whenever its ten turns are nearly spent (a fight on
+    // the way, slow ground: plan 12d's daemons came at its end).
+    for (let k = 0; k < 60 && alive(); k++) {
+      await B.toPrompt();
+      if (g.s.x === sx && g.s.y === sy) return true;
+      if (!(g.aura?.kind === 'H' && g.aura.turns > 2)) {
+        await B.use(/horn/i);
+        B.note('horn sounded');
+        continue;
+      }
+      const way = B.path(sx, sy);
+      if (!way?.length) {
+        await B.pass(1);
+        continue;
+      }
+      await B.step(way[0]);
+    }
+    return g.s.x === sx && g.s.y === sy;
   };
   /**
    * A shrine played: travelled to (Spirituality's through the full moons' gate, Humility's past the daemons with the
@@ -2008,18 +2363,38 @@
    * British's Health (free) for the hurt, a healer (healed, cured, raised as the purse allows) for the poisoned and the
    * dead - the nearest that the party can reach by foot or gate. What was done.
    */
-  B.mend = async ({ below = 0.5 } = {}) => {
+  let mending = false;
+  /** The party mended before a voyage (a sea fight met badly hurt kills: plan 12d) - never from within a mend's own. */
+  const mendFirst = async () => {
+    if (!mending) await B.mend();
+  };
+  B.mend = async (opts = {}) => {
+    if (mending) return 'mending';
+    mending = true;
+    try {
+      return await mendNow(opts);
+    } finally {
+      mending = false;
+    }
+  };
+  const mendNow = async ({ below = 0.5 } = {}) => {
     await mods;
     const s = g.s;
+    // Short of food (Modern's hunger takes half the hit points): the grocer's first (plan 12d).
+    if (s.food < 5000 && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
+    // The poisoned cured by Cure where it is mixed, before a healer's gold.
+    if (B.cureAll && s.members.slice(0, s.size).some((m) => m.status === 'P')) await B.cureAll();
     const mem = () => s.members.slice(0, s.size);
     const needs = () => mem().some((m) => m.status === 'D' || m.status === 'P');
     const low = () => mem().some((m) => m.status !== 'D' && m.hp < m.maxHp * below);
     if (!needs() && !low()) return 'well';
     const from = g.town ? B.square(s.location) : [s.x, s.y];
     const here = B.region(...from);
+    // Aboard ship, any healer by a shore is in reach too (the ship kept: plan 12d).
+    const aboard = B.ship();
     const reach = (loc) => {
       const r = B.region(...B.square(loc));
-      return r === here || r < 0 || B.gateRoute(here, r) !== null;
+      return aboard || r === here || r < 0 || B.gateRoute(here, r) !== null;
     };
     const healers = g.data.exe.shops.healer.byPlace.map((h, i) => (h ? i + 1 : 0)).filter((loc) => loc && reach(loc));
     const options = needs() ? healers : [...new Set([1, ...healers])];
@@ -2040,7 +2415,20 @@
   /** The companion of place `loc` (5-12): virtue loc - 5, the town's record 1, slot 31 of its ULT. */
   const COMPANION_SLOT = 31;
   /** Whether the level gate lets one more join now (TLK_join: 100 * size + 100 no more than the Avatar's hit points). */
-  B.roomForOne = () => 100 * g.s.size + 100 <= g.s.members[0].maxHp;
+  /**
+   * Modern's gate too (talk.ts, the owner's since 12c): the level the party's experience in all gives (levelFor:
+   * 100, 200, 400 ... a level each doubling) is enough.
+   */
+  B.roomForOne = () => {
+    const s = g.s;
+    const need = 100 * s.size + 100;
+    if (need <= s.members[0].maxHp) return true;
+    if (g.options.rules !== 'modern') return false;
+    const xp = s.members.slice(0, s.size).reduce((n, m) => n + m.xp, 0);
+    let level = 1;
+    for (let at = 100; at <= xp && level < 8; at <<= 1) level++;
+    return 100 * level >= need;
+  };
   /** The companions not yet in the party, with whether each may join now: [{ loc, virtue, karma, now }]. */
   B.companions = () => {
     const s = g.s;
@@ -2221,6 +2609,1097 @@
       out[name] = { from: rows[0]?.[2] ?? g.s.karma[v], first, at99, eighth, moves: first !== null && at99 !== null ? at99 - first : null };
     });
     return out;
+  };
+
+  // --- Things and below (plan 12d): means, the ship kept, Search's things by their moons, the balloon by the wind,
+  // the dungeons in the first person.
+  const press = async (name, ms = 3000) => {
+    await B.ready(ms);
+    B.key(name);
+    await sleep(40);
+    await B.ready(ms);
+    B.observe();
+  };
+  /** Bit `b` of the party's things (search.ts ITEM). */
+  const holds = (b) => (g.s.items & (1 << b)) !== 0;
+  const ITEMS = { skull: 0, castSkull: 1, candle: 2, book: 3, bell: 4, keyC: 5, keyL: 6, keyT: 7, horn: 8, wheel: 9 };
+  /** The places (1-16) with a shop of `kind` the party can reach by foot or gate (by sea aboard), the nearest first. */
+  const shopsOf = (kind) => {
+    const from = g.town ? B.square(g.s.location) : [g.s.x, g.s.y];
+    const here = B.region(...from);
+    const aboard = B.ship();
+    const reach = (loc) => {
+      const r = B.region(...B.square(loc));
+      return aboard || r === here || r < 0 || B.gateRoute(here, r) !== null;
+    };
+    const at = g.data.exe.shops[kind].byPlace.map((h, i) => (h ? i + 1 : 0)).filter((l) => l && reach(l));
+    return at.sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
+  };
+  /**
+   * The party's means kept: food to `food` rations (packs of 25, as the purse allows past a reserve of `reserve`
+   * gold), torches and keys to `torches` and `keys` at the nearest guild. What was bought.
+   */
+  B.provision = async ({ food = 600, torches = 12, keys = 8, reserve = 150, cures = 0, ranged = 0 } = {}) => {
+    const out = {};
+    const s = g.s;
+    // Cure mixed ahead (`cures` of them): Modern's poison stops at one hit point, but nothing mends while it lasts.
+    if (cures && s.mixtures[B.spellIndex('Cure')] < cures / 2 && s.gold > reserve + 100) out.cure = await B.readySpell('Cure', cures);
+    const packs = Math.min(99, Math.ceil((food * 100 - s.food) / 2500));
+    // The nearest grocer's, the next where its merchant is not met across the counter.
+    for (const loc of packs > 0 && s.gold > reserve ? shopsOf('food').slice(0, 3) : []) {
+      if (!(await B.into(loc))) continue;
+      const price = g.data.exe.shops.food.prices[g.data.exe.shops.food.byPlace[loc - 1] - 1] ?? 25;
+      const n = Math.max(1, Math.min(packs, Math.floor((s.gold - reserve) / price)));
+      out.food = await B.shop('food', { packs: n });
+      if (typeof out.food === 'object') break;
+    }
+    const goods = g.data.exe.shops.guild.goods;
+    const want = [];
+    for (let k = 0; k < 4 && s.torches + k * 5 < torches; k++) want.push(new RegExp(`^${goods[0]}`, 'i'));
+    if (s.keys < keys) want.push(new RegExp(`^${goods[2]}`, 'i'));
+    // Ranged weapons in the stock for fights whose foes no sword reaches (a serpent off the rail): `ranged` of the kind
+    // most of the party may ready, bought where a weaponsmith sells it.
+    const R = g.data.exe.weaponRanged;
+    const rangedHeld = [3, 7, 8, 11, 13, 14].reduce((n, w) => n + s.weapons[w], 0);
+    if (ranged && rangedHeld < ranged && s.gold > reserve + 200) {
+      const members = s.members.slice(0, s.size);
+      const kinds = [8, 7, 3]
+        .filter((w) => R[w])
+        .map((w) => [w, members.filter((m) => (0x80 >> m.cls) & g.data.exe.weaponClasses[w]).length]);
+      kinds.sort((a, b) => b[1] - a[1]);
+      for (const loc of shopsOf('weapons').slice(0, 2)) {
+        if (!(await B.into(loc))) continue;
+        out.ranged = await B.shop('weapons', {
+          buy: new RegExp(`^${g.data.exe.weaponNames[kinds[0][0]]}`),
+          n: ranged - rangedHeld,
+          ready: -1,
+        });
+        if ([3, 7, 8, 11, 13, 14].reduce((n, w) => n + s.weapons[w], 0) > rangedHeld) break;
+      }
+    }
+    for (const loc of want.length && s.gold > reserve ? shopsOf('guild').slice(0, 2) : []) {
+      if (!(await B.into(loc))) continue;
+      out.guild = await B.shop('guild', { goods: want });
+      if (typeof out.guild === 'object') break;
+    }
+    if (g.town) await B.leave();
+    B.note('provisioned', { food: Math.floor(s.food / 100), torches: s.torches, keys: s.keys, gold: s.gold, out });
+    return out;
+  };
+  /** Every member's weapon (`kind` 'weapon') or armour readied to number `w` where the party has it: the menus. */
+  B.readyAll = async (kind, w) => {
+    const names = kind === 'weapon' ? g.data.exe.weaponNames : g.data.exe.armourNames;
+    const done = [];
+    for (let i = 0; i < g.s.size && alive(); i++) {
+      const m = g.s.members[i];
+      if ((kind === 'weapon' ? m.weapon : m.armour) === w) continue;
+      await B.toPrompt();
+      if (!(await B.cmd(kind === 'weapon' ? /^Ready weapon$/ : /^Wear armour$/))) continue;
+      await B.drive(
+        (menu, st) => {
+          if (menu.title === 'Who') return st.who ? null : ((st.who = true), i);
+          const at = menu.labels.findIndex((l) => l.startsWith(names[w]));
+          return at >= 0 && !st.picked ? ((st.picked = true), at) : null;
+        },
+        { max: 40 },
+      );
+      if ((kind === 'weapon' ? m.weapon : m.armour) === w) done.push(m.name);
+    }
+    B.note('readied', { kind, w, done });
+    return done;
+  };
+
+  // The ship kept (Ruling 1).
+  /** Where the party's ship lies (aboard: under the party), kept in the log. */
+  const markShip = () => {
+    if (B.ship()) B.log.ship = [g.s.x, g.s.y];
+  };
+  /**
+   * To (x, y) by ship: aboard the nearest one (hunted where none can be reached), sailed there - the way kept two squares
+   * off whirlpools and twisters (bot.path) - hove to where the hull is low and no foe is near. Whether there aboard.
+   */
+  B.sailTo = async (x, y) => {
+    await B.toPrompt();
+    if (g.town) await B.leave();
+    // A ship whose water never reaches (x, y) left: ashore first.
+    if (B.ship() && !shipServes(g.s.x, g.s.y, x, y) && !(await B.ashore())) return false;
+    if (!B.ship()) {
+      const reach = B.shipsFor(x, y).some(([sx, sy]) => walkableTo(sx, sy));
+      if (!reach) {
+        // To the ship's land first, where one lies by a shore of another land (a ride), or ferried there.
+        const side = shipShore(B.region(g.s.x, g.s.y), x, y);
+        if (side) await B.travel(...side, { hunt: false });
+        else if (await B.ferry(x, y)) {
+          const again = shipShore(B.region(g.s.x, g.s.y), x, y);
+          if (again) await B.travel(...again, { hunt: false });
+        }
+      }
+      if (!(await B.toShip(x, y)) && !(await B.huntShip())) return false;
+    }
+    if (!shipServes(g.s.x, g.s.y, x, y)) return false;
+    markShip();
+    for (let k = 0; k < 6 && alive(); k++) {
+      if (g.s.x === x && g.s.y === y) break;
+      // Mended first (a healer by a shore: the ship goes there too).
+      if (k === 0 && !mending) {
+        await mendFirst();
+        if (g.town) await B.leave();
+        if (!B.ship() && !(await B.toShip(x, y))) return false;
+      }
+      await B.heaveTo();
+      if (!(await B.walk(x, y, { budget: 1500 }))) continue;
+    }
+    markShip();
+    return B.ship() && g.s.x === x && g.s.y === y;
+  };
+  /** Aboard with the hull under 30 and no creature within eight: turns passed till it mends to 45 (C_1C53: one in four). */
+  B.heaveTo = async () => {
+    const near = () => {
+      const n = g.monsters;
+      for (let i = 0; i < 8; i++) if (n.baseTile[i] && wrapFar(n.x[i], n.y[i], g.s.x, g.s.y) <= 8) return true;
+      return false;
+    };
+    if (!B.ship() || g.s.hull >= 30) return false;
+    B.note('heave to', { hull: g.s.hull });
+    await B.waitUntil(() => !B.ship() || g.s.hull >= 45 || near(), 300);
+    return true;
+  };
+  /** The wheel mounted (Use, aboard a whole ship): the hull 99. Whether it was. */
+  B.mountWheel = async () => {
+    if (!holds(ITEMS.wheel) || !B.ship() || g.s.hull !== 50) return false;
+    await B.use(/^Wheel/i);
+    B.note('wheel', { hull: g.s.hull });
+    return g.s.hull === 99;
+  };
+
+  // Search's things (Ruling 6, 7).
+  /** Search's table (D_2920) with what each needs and whether it is had: [{ what, place, x, y, moons, avatar, held }]. */
+  B.thingRows = () => {
+    const s = g.s;
+    const avatar = s.karma.every((k) => k === 0);
+    const bit = { bell: 4, book: 3, candle: 2, horn: 8, wheel: 9, skull: 0 };
+    return g.data.exe.items.search.finds
+      .filter((f) => f.what !== 'rune')
+      .map((f) => ({
+        ...f,
+        moons: ['mandrake', 'nightshade', 'skull', 'blackStone'].includes(f.what),
+        avatar: f.what === 'mysticArmour' || f.what === 'mysticWeapons',
+        held:
+          f.what in bit
+            ? holds(bit[f.what]) || (f.what === 'skull' && holds(ITEMS.castSkull))
+            : f.what === 'blackStone'
+              ? (s.stones & 0x80) !== 0
+              : f.what === 'whiteStone'
+                ? (s.stones & 0x40) !== 0
+                : f.what === 'mysticArmour'
+                  ? s.armours[7] > 0 || s.members.slice(0, s.size).some((m) => m.armour === 7)
+                  : f.what === 'mysticWeapons'
+                    ? s.weapons[15] > 0 || s.members.slice(0, s.size).some((m) => m.weapon === 15)
+                    : (B.log.found ?? []).includes(`${f.what}.${f.place}.${f.x}.${f.y}`),
+        avatarNow: avatar,
+      }));
+  };
+  /** Both moons new (phase 0: search.ts newMoons) - passed turns in Britannia, out of any place, till they are. */
+  B.newMoons = async () => {
+    const m = () => U.play?.moons;
+    const now = () => m() && m().trammelPhase === 0 && m().feluccaPhase === 0;
+    if (now()) return true;
+    if (g.town) await B.leave();
+    const ahead = B.moonsAhead(8192).findIndex((x) => x.tp === 0 && x.fp === 0);
+    B.note('new moons', { wait: ahead });
+    if (ahead < 0) return false;
+    return B.waitUntil(now, ahead + 64);
+  };
+  /**
+   * The thing of Search's table `what` (its first row not had: `at` for another) searched for: to its square - by ship
+   * for one on the water, into its place for one there (a locked door jimmied with a key on the way) - the new moons
+   * waited for where they matter, Search. Whether found (the bit, the stone, the arms, or the find logged).
+   */
+  B.searchAt = async (what, { at = 0 } = {}) => {
+    await mods;
+    const rows = B.thingRows().filter((r) => r.what === what);
+    const row = rows[at] ?? rows[0];
+    if (!row) return false;
+    if (row.held && !['mandrake', 'nightshade', 'telescope'].includes(what)) return true;
+    await B.mend();
+    const water = row.place === 0 && g.data.world[row.y * 256 + row.x] < 0x02;
+    if (row.place) {
+      if (!(await B.into(row.place))) return false;
+      if (!(await B.walk(row.x, row.y, { budget: 800 }))) return false;
+    } else if (water) {
+      if (!(await B.sailTo(row.x, row.y))) return false;
+    } else if (!(await B.travel(row.x, row.y))) return false;
+    if (row.moons) {
+      const [x, y] = [g.s.x, g.s.y];
+      if (!(await B.newMoons())) return false;
+      // A step aside while waiting (a fight's field) put right.
+      if (g.s.x !== x || g.s.y !== y) await B.walk(x, y, { budget: 100 });
+    }
+    const before = JSON.stringify([g.s.items, g.s.stones, g.s.reagents, g.s.weapons[15], g.s.armours[7]]);
+    if (what === 'telescope') {
+      await B.toPrompt();
+      await B.cmd(/^Search$/);
+      // The knob: A (the castle), the vision paged through.
+      await B.drive((m) => (m.labels[0] === 'A' ? 0 : null), { max: 40 });
+    } else await B.search();
+    // A reagent's tier is the moves' sixteens (search.ts lastFound = moves & 0xF0), and the moons come round new every
+    // 512 moves - the same sixteens each time: one found at a window's start bars the other's at every later start.
+    // The next sixteen of the same window tried (plan 12d's mandrake, twice "Nothing Here!" after the nightshade).
+    const sameTier = () => JSON.stringify([g.s.reagents]) === JSON.stringify([JSON.parse(before)[2]]);
+    if ((what === 'mandrake' || what === 'nightshade') && sameTier() && (g.s.moves & 0xf0) === g.s.lastFound) {
+      const [x, y] = [g.s.x, g.s.y];
+      const tier = g.s.moves & 0xf0;
+      await B.waitUntil(() => (g.s.moves & 0xf0) !== tier, 20);
+      if (g.s.x !== x || g.s.y !== y) await B.walk(x, y, { budget: 40 });
+      if (U.play?.moons?.trammelPhase === 0 && U.play.moons.feluccaPhase === 0) await B.search();
+    }
+    const found = JSON.stringify([g.s.items, g.s.stones, g.s.reagents, g.s.weapons[15], g.s.armours[7]]) !== before || what === 'telescope';
+    if (found) (B.log.found ??= []).push(`${what}.${row.place}.${row.x}.${row.y}`);
+    B.note(found ? 'found' : 'not found', { what, at: [row.place, row.x, row.y] });
+    return found;
+  };
+  /** The Abyss's mouth (abyss.ts ABYSS_MOUTH), where the skull is cast in (use.ts): the only square the bot uses it on. */
+  const MOUTH = [0xe9, 0xe9];
+  /**
+   * The skull cast into the Abyss (Ruling 6): to the mouth's square, Use, the skull - refused anywhere else, where it
+   * would be held aloft and every virtue lose 5 (an Eighth). Whether it was cast.
+   */
+  B.castSkull = async () => {
+    if (!holds(ITEMS.skull)) return holds(ITEMS.castSkull);
+    if (!(await B.travel(...MOUTH))) return false;
+    await B.toPrompt();
+    if (g.s.location !== 0 || g.s.x !== MOUTH[0] || g.s.y !== MOUTH[1]) return false;
+    // At the mouth the line is the skull's word alone (held aloft elsewhere it is marked "!": use.ts held).
+    await B.use(/^Skull$/i);
+    B.note(holds(ITEMS.castSkull) ? 'skull cast' : 'skull not cast');
+    return holds(ITEMS.castSkull);
+  };
+
+  // The balloon (Ruling 3).
+  const BALLOON = 0x18;
+  const GRASS = 0x04;
+  /** Whether a chest lies within `far` squares of the party in Britannia. */
+  const chestsNear = (far) => {
+    const n = g.monsters;
+    for (let i = 8; i < 32; i++) if (n.baseTile[i] === 0x3c && wrapFar(n.x[i], n.y[i], g.s.x, g.s.y) <= far) return true;
+    return false;
+  };
+  /** The balloon in Britannia's table: [x, y] or null. */
+  B.balloonAt = () => {
+    const n = g.s.location === 0 ? g.monsters : g.outMonsters;
+    for (let i = 0; i < 32; i++) if (n.baseTile[i] === BALLOON) return [n.x[i], n.y[i]];
+    return null;
+  };
+  const aboardBalloon = () => g.s.transport === BALLOON;
+  /** Each poisoned member cured by Cure where a mixture and a caster are (no healer's gold). How many. */
+  B.cureAll = async () => {
+    const sp = B.spellIndex('Cure');
+    let n = 0;
+    for (let i = 0; i < g.s.size && alive(); i++)
+      if (g.s.members[i].status === 'P' && g.s.mixtures[sp] > 0 && casterFor(sp) >= 0) {
+        await B.toPrompt();
+        if (await B.cast('Cure', { target: i })) n++;
+      }
+    return n;
+  };
+  /** Aboard the balloon (walked to, Board). Whether aboard. */
+  B.toBalloon = async () => {
+    for (let tries = 0; tries < 4 && alive(); tries++) {
+      await B.toPrompt();
+      if (aboardBalloon()) return true;
+      const at = B.balloonAt();
+      if (!at) return false;
+      if (B.onHorse()) await B.cmd(/^Dismount$/);
+      if (!(await B.walk(at[0], at[1], { budget: 2000 }))) continue;
+      // A chest on the balloon's square is what Board would find first (the things' topmost): taken first.
+      await B.loot(0);
+      await B.cmd(/^Board$/);
+    }
+    await B.toPrompt();
+    return aboardBalloon();
+  };
+  /**
+   * The balloon flown by the wind (move.ts drift: wind 0 east, 1 south, 2 west, 3 north; it turns a quarter one turn
+   * in 64) toward (tx, ty): aloft while the wind brings it nearer on an axis still to go, landed on grass when it does
+   * not, waiting there for a better wind - till `arrive(x, y)` (the square itself by default: Search works aloft). Each
+   * turn a pass. Whether it arrived; `land` lands it there (grass).
+   */
+  B.fly = async (tx, ty, { arrive = (x, y) => x === tx && y === ty, land = false, max = 12000 } = {}) => {
+    if (!(await B.toBalloon())) return false;
+    const s = g.s;
+    const t0 = s.moves;
+    B.note('fly', { from: [s.x, s.y], to: [tx, ty] });
+    for (let k = 0; k < max && alive(); k++) {
+      await B.toPrompt();
+      if (!aboardBalloon() || g.s.location !== 0) return false;
+      const here = B.worldTile(g.world, s.x, s.y);
+      if (arrive(s.x, s.y)) {
+        if (land && s.flying && here === GRASS) await B.cmd(/^Land balloon$/);
+        B.note('flown', { at: [s.x, s.y], turns: s.moves - t0 });
+        return true;
+      }
+      const wind = U.play.wind;
+      const [ex, ey] = [signed8(tx - s.x), signed8(ty - s.y)];
+      const useful = (wind === 0 && ex > 0) || (wind === 2 && ex < 0) || (wind === 1 && ey > 0) || (wind === 3 && ey < 0);
+      if (s.flying && !useful && here === GRASS) await B.cmd(/^Land balloon$/);
+      else if (!s.flying && useful) await B.cmd(/^(Klimb|Climb)$/);
+      else if (!s.flying && chestsNear(3)) {
+        // Landed among the chests the fights leave: taken, that they never fill the things' slots and the balloon's
+        // with it (combat.ts freeSlot: all full, a random thing's taken).
+        await B.cmd(/^(X-it|Disembark)$/);
+        await B.toPrompt();
+        await B.loot(3);
+        await B.toBalloon();
+      } else if (
+        !s.flying &&
+        s.members.slice(0, s.size).some((m) => m.status !== 'D' && m.hp < m.maxHp / 2) &&
+        Math.floor(s.moves / 100) !== s.lastCamp
+      ) {
+        // Landed and hurt, waiting for the wind: off the balloon to camp (Hole up), the poisoned cured, aboard again.
+        await B.cmd(/^(X-it|Disembark)$/);
+        await B.toPrompt();
+        await B.cureAll();
+        await B.rest(0.5);
+        await B.toBalloon();
+      } else await B.pass(1);
+    }
+    return false;
+  };
+  /** Down Lord British's castle's ladder on its first floor's second row (0x1C) into Hythloth. Whether below. */
+  const intoHythloth = async () => {
+    if (!(await B.into(1))) return false;
+    await B.toFloor(1);
+    let at = null;
+    for (let x = 0; x < 32 && !at; x++) if (g.town.map[2 * 32 + x] === 0x1c) at = [x, 2];
+    if (!at || !(await B.walk(at[0], at[1], { budget: 400 }))) return false;
+    await B.cmd(/^Descend$/);
+    await B.toPrompt(3000);
+    return g.inDungeon;
+  };
+  /**
+   * The balloon had: Hythloth crossed from Lord British's castle's ladder (dungeon.ts intoHythloth) - down to its
+   * deepest level and up again, as its maps are made - and left by its own mouth, in a valley the mountains close,
+   * where the balloon waits (town.ts leave). Whether aboard.
+   */
+  B.balloon = async () => {
+    if (B.balloonAt() && (await B.toBalloon())) return true;
+    await B.mend();
+    await B.readySpell('Dispel', 8);
+    if (!(await intoHythloth())) return false;
+    const r = await B.dungeon([{ out: true, loc: 0x17 }]);
+    B.note('balloon', { r, at: B.balloonAt() });
+    return B.toBalloon();
+  };
+  /** The white stone: the balloon flown over its square amid the mountains (Search's table), Search aloft. */
+  B.whiteStone = async () => {
+    if (g.s.stones & 0x40) return true;
+    const row = B.thingRows().find((r) => r.what === 'whiteStone');
+    if (!(await B.balloon())) return false;
+    if (!(await B.fly(row.x, row.y))) return false;
+    await B.search();
+    B.note(g.s.stones & 0x40 ? 'white stone' : 'no white stone');
+    // Down on grass of the castle's land and off the balloon, or on to Cove where its candle is still wanted.
+    if (holds(ITEMS.candle)) await B.alight();
+    return (g.s.stones & 0x40) !== 0;
+  };
+  /** Aboard the balloon: flown to grass of the land of Lord British's castle, landed, and left (X-it). Whether on foot. */
+  B.alight = async () => {
+    if (!aboardBalloon()) return true;
+    const main = B.region(...B.square(1));
+    const [lx, ly] = B.square(6);
+    if (!(await B.fly(lx, ly, { arrive: (x, y) => B.region(x, y) === main && B.worldTile(g.world, x, y) === GRASS, land: true })))
+      return false;
+    await B.toPrompt();
+    if (g.s.flying) await B.cmd(/^Land balloon$/);
+    await B.cmd(/^(X-it|Disembark)$/);
+    await B.toPrompt();
+    return !aboardBalloon();
+  };
+  /**
+   * Cove's candle by the balloon (Ruling 3): flown to grass of Cove's land, landed, X-it, Cove entered and its candle
+   * searched for, back aboard, and flown to grass of the land of Lord British's castle, landed and left. Whether held.
+   */
+  B.cove = async () => {
+    if (holds(ITEMS.candle)) return true;
+    if (!(await B.toBalloon()) && !(await B.balloon())) return false;
+    const [cx, cy] = B.square(16);
+    const isle = B.region(cx, cy);
+    const grassOf = (r) => (x, y) => B.region(x, y) === r && B.worldTile(g.world, x, y) === GRASS;
+    if (!(await B.fly(cx, cy, { arrive: grassOf(isle), land: true }))) return false;
+    await B.cmd(/^(X-it|Disembark)$/);
+    await B.toPrompt();
+    const got = await B.searchAt('candle');
+    if (g.town) await B.leave();
+    if (!(await B.toBalloon())) return got;
+    const [lx, ly] = B.square(6);
+    const main = B.region(...B.square(1));
+    if (await B.fly(lx, ly, { arrive: grassOf(main), land: true })) {
+      await B.cmd(/^(X-it|Disembark)$/);
+      await B.toPrompt();
+    }
+    return got;
+  };
+  /** The black stone: gate 0's square (Search's table) at the new moons, where the gate stands open onto itself. */
+  B.blackStone = async () => {
+    if (g.s.stones & 0x80) return true;
+    return B.searchAt('blackStone');
+  };
+
+  // Below ground (Ruling 5): the dungeons in the first person.
+  let dmods = null;
+  const dReady = Promise.all([
+    import('/tests/u4/dungeonWalk.ts'),
+    import('/src/u4/data/dungeons.ts'),
+    import('/src/u4/game/dungeon.ts'),
+    import('/src/u4/game/levelMap.ts'),
+    import('/src/u4/game/search.ts'),
+  ]).then(([walk, files, dungeon, levelMap, search]) => (dmods = { walk, files, dungeon, levelMap, search }));
+  let dfiles = null;
+  const dungeonFiles = () =>
+    (dfiles ??= new Map(dmods.dungeon.DUNGEON_FILES.map((n, i) => [0x11 + i, dmods.files.readDungeon(g.data.files.get(`${n}.DNG`))])));
+  /** The level `z` of dungeon `loc`: as it stands where the party is, else its file's. */
+  const dLevel = (loc, z) => (loc === g.s.location && g.dungeon ? g.dungeon.levels[z] : dungeonFiles().get(loc).levels[z]);
+  /** A place in the walk: [loc, z, x, y, f] - a cell (f -1), or a room's cell come into going f (dungeonWalk.ts). */
+  const dLand = (loc, z, x, y, f) => ((dLevel(loc, z)[y * 8 + x] & 0xf0) === 0xd0 ? [loc, z, x, y, f] : [loc, z, x, y, -1]);
+  const dMoves = ([loc, z, x, y, f]) => {
+    const D = dmods.dungeon;
+    if (f >= 0)
+      return dmods.walk.roomExits(dungeonFiles(), loc, z, x, y, f, g.s.size).map(([to, side]) => {
+        const [nx, ny] = D.stepFrom(x, y, side);
+        return [side, dLand(to, z, nx, ny, side)];
+      });
+    const out = [];
+    const c = dLevel(loc, z)[y * 8 + x];
+    for (let d = 0; d < 4; d++) {
+      const [nx, ny] = D.stepFrom(x, y, d);
+      const n = dLevel(loc, z)[ny * 8 + nx];
+      // An energy field (0xA1) a way only for a party that can Dispel it.
+      if (D.canAdvance(n) || (n === 0xa1 && canDispel())) out.push([d, dLand(loc, z, nx, ny, d)]);
+    }
+    if (D.ladderUp(c) && z > 0) out.push(['up', [loc, z - 1, x, y, -1]]);
+    if (D.ladderUp(c) && z === 0) out.push(['out', [0, -1, loc, 0, -1]]);
+    if (D.ladderDown(c) && z < 7) out.push(['down', [loc, z + 1, x, y, -1]]);
+    return out;
+  };
+  /** Whether Dispel can be cast now: a mixture held and a member awake with its magic. */
+  const canDispel = () => {
+    const sp = B.spellIndex('Dispel');
+    return g.s.mixtures[sp] > 0 && casterFor(sp) >= 0;
+  };
+  /** The first move of the shortest way from `from` to a place `reached(at)` holds of, and its length; null for none. */
+  const dPlan = (from, reached) => {
+    if (reached(from)) return { first: 'here', length: 0 };
+    const key = (n) => n.join(',');
+    const firsts = new Map();
+    const dist = new Map([[key(from), 0]]);
+    const queue = [from];
+    for (let h = 0; h < queue.length; h++) {
+      const at = queue[h];
+      const k = key(at);
+      for (const [move, to] of dMoves(at)) {
+        const tk = key(to);
+        if (dist.has(tk)) continue;
+        dist.set(tk, dist.get(k) + 1);
+        firsts.set(tk, k === key(from) ? move : firsts.get(k));
+        if (reached(to)) return { first: firsts.get(tk), length: dist.get(tk) };
+        if (to[0] !== 0) queue.push(to);
+      }
+    }
+    return null;
+  };
+  /** Whether a goal is met: a stone held, a key's part held, the party out, a cell stood on. */
+  const goalMet = (goal) => {
+    const s = g.s;
+    if (goal.out) {
+      const at = (l) => s.x === B.square(l)[0] && s.y === B.square(l)[1];
+      return !g.inDungeon && s.location === 0 && (goal.locs ? goal.locs.some(at) : goal.loc === undefined || at(goal.loc));
+    }
+    if (goal.stone !== undefined) return (s.stones & (1 << goal.stone)) !== 0;
+    if (goal.key !== undefined) return holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][goal.key]);
+    return s.location === goal.loc && s.z === goal.z && s.x === goal.x && s.y === goal.y;
+  };
+  /** Where a goal is reached in the walk's places. */
+  const goalAt = (goal) => (at) => {
+    // Out: by any dungeon's way up, or by `loc`'s alone (Hythloth's mouth, where the balloon waits).
+    if (goal.out) return at[0] === 0 && (goal.locs ? goal.locs.includes(at[2]) : goal.loc === undefined || at[2] === goal.loc);
+    return at[0] === goal.loc && at[1] === goal.z && at[2] === goal.x && at[3] === goal.y;
+  };
+  /** The goals below now (bot.dungeon's), and the first of them not met. */
+  let dList = [];
+  const curGoal = () => dList.find((x) => !goalMet(x)) ?? null;
+  /**
+   * In a room's fight (combat.ts): Auto combat plays while foes stand and none of the party is badly hurt (a member
+   * awake under a quarter of their hit points: Ruling 5); then - or handed back - each member's turn is the bot's:
+   * the key's part Used by the member on the altar room's middle (5, 5) where the goal is one, the rest walked out by
+   * the side the plan leaves by (all by one: combat.ts sameExit) - a foe in the way struck, a field dispelled.
+   */
+  B.roomFight = async () => {
+    let auto = true;
+    // Auto combat seen at All in this fight: Off after that is its hand-back.
+    let wasAll = g.options.autoCombat === 'all';
+    /** The member whose turn waits, and since when (auto combat's turn left to the player). */
+    let waitedOn = [-1, 0];
+    for (let n = 0; n < 6000 && g.battle && alive(); n++) {
+      const b = g.battle;
+      const s = g.s;
+      const foes = b.foes.some(Boolean);
+      // Badly hurt: the party still on the field has under a third of its hit points left (Ruling 5).
+      const onField = s.members.slice(0, s.size).filter((m, i) => b.party[i]);
+      const weak = onField.reduce((n, m) => n + m.hp, 0) < onField.reduce((n, m) => n + m.maxHp, 0) / 3;
+      if (g.options.autoCombat === 'all') wasAll = true;
+      if (auto && (!foes || weak || (wasAll && g.options.autoCombat === 'off'))) {
+        auto = false;
+        B.note('room: out', { foes, weak });
+      }
+      if (auto && g.options.autoCombat !== 'all') {
+        // A member's turn up: its menu's Auto combat line till All.
+        if (B.waiting() && b.turn >= 0 && !B.menu()) {
+          B.key('A');
+          await sleep(80);
+          await B.ready(2000);
+          if (!(await B.pick(/^Auto combat: (Off|Allies)$/))) await B.closeMenus();
+        }
+        await sleep(60);
+        continue;
+      }
+      if (auto) {
+        // A turn auto combat leaves to the player (a foe beside that the weapon cannot strike, autocombat.ts): taken
+        // after a moment - the first Attack, else Pass.
+        if (B.waiting() && b.turn >= 0 && !B.menu()) {
+          if (waitedOn[0] !== b.turn) waitedOn = [b.turn, performance.now()];
+          else if (performance.now() - waitedOn[1] > 1500) {
+            B.key('A');
+            await sleep(80);
+            await B.ready(2000);
+            if (!(await B.pick(/^Attack \(/)) && !(await B.pick(/^Pass$/))) await B.closeMenus();
+            waitedOn = [-1, 0];
+          }
+        } else waitedOn = [-1, 0];
+        await sleep(80);
+        B.observe();
+        continue;
+      }
+      // The bot's turns: auto combat off first (B twice in quick succession while it plays).
+      if (g.options.autoCombat !== 'off') {
+        if (B.waiting() && b.turn >= 0 && !B.menu()) {
+          B.key('A');
+          await sleep(80);
+          await B.ready(2000);
+          for (let k = 0; k < 3 && g.options.autoCombat !== 'off' && B.menu(); k++) await B.pick(/^Auto combat:/);
+          await B.closeMenus();
+        } else {
+          B.key('B');
+          await sleep(120);
+          B.key('B');
+          await sleep(200);
+        }
+        continue;
+      }
+      if (!(B.waiting() && b.turn >= 0)) {
+        if (B.waiting() && !B.menu()) B.key('B');
+        await sleep(60);
+        B.observe();
+        continue;
+      }
+      if (B.menu()) {
+        await B.closeMenus();
+        continue;
+      }
+      const at = b.party[b.turn];
+      // The key's part: the member on (5, 5) Uses the stones; one walked there first where none stands on it.
+      const part = curGoal()?.key;
+      const room = b.room;
+      if (part !== undefined && room.altar === part && !holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][part]) && !foes) {
+        if (at.x === 5 && at.y === 5) {
+          // Used (the turn spent), or the stones lacking: then on out, never the same turn waited on again.
+          if (await B.useKeyStones(part)) continue;
+          dList = dList.filter((x) => x.key !== part);
+          await fieldTake(fieldSide(at));
+          continue;
+        }
+        const onMiddle = b.party.some((p) => p && p.x === 5 && p.y === 5);
+        if (!onMiddle) {
+          const st = fieldStep(at, -1, 5, 5);
+          if (st !== null) {
+            await fieldTake(st);
+            continue;
+          }
+        }
+      }
+      await fieldTake(fieldSide(at));
+    }
+    B.observe();
+    return 'room left';
+  };
+  /** In a room: the side to leave by (W N E S) - the exit set, else the plan's, else any. */
+  const roomSidesNow = () => {
+    const b = g.battle;
+    const room = b.room;
+    if (room.exitX || room.exitY) return [room.exitX < 0 ? 0 : room.exitX > 0 ? 2 : room.exitY < 0 ? 1 : 3];
+    const s = g.s;
+    const sides = [0, 1, 2, 3];
+    const goal = curGoal();
+    if (goal) {
+      const way = dPlan([s.location, s.z, s.x, s.y, s.facing], goalAt(goal));
+      if (way && typeof way.first === 'number') return [way.first, ...sides.filter((x) => x !== way.first)];
+    }
+    return sides;
+  };
+  const isField = (t) => t >= 0x44 && t <= 0x47;
+  /** The first step (facing W N E S) from `at` off the field by `side`, or onto (tx, ty); through fields with `fields`. */
+  const fieldStep = (at, side, tx = -1, ty = -1, fields = false) => {
+    const b = g.battle;
+    const seen = new Map([[at.y * 11 + at.x, -1]]);
+    const queue = [[at.x, at.y]];
+    const STEPS = [
+      [0, -1, 0],
+      [1, 0, -1],
+      [2, 1, 0],
+      [3, 0, 1],
+    ];
+    for (let h = 0; h < queue.length; h++) {
+      const [x, y] = queue[h];
+      for (const [f, dx, dy] of STEPS) {
+        const [nx, ny] = [x + dx, y + dy];
+        const first = seen.get(y * 11 + x) < 0 ? f : seen.get(y * 11 + x);
+        if (nx < 0 || ny < 0 || nx > 10 || ny > 10) {
+          if (f === side) return first;
+          continue;
+        }
+        if (nx === tx && ny === ty) return first;
+        const t = b.field[ny * 11 + nx];
+        // An innocent's square no way through in a fight the party began (a step into a foe strikes it: that would cost an
+        // Eighth); an evil foe's is struck on the way, as before.
+        const innocentAt = b.provoked && b.foes.some((f) => f && f.x === nx && f.y === ny && notEvilFoe(f.base));
+        if (seen.has(ny * 11 + nx) || !(B.walkable(t) || (fields && isField(t))) || innocentAt) continue;
+        seen.set(ny * 11 + nx, first);
+        queue.push([nx, ny]);
+      }
+    }
+    return null;
+  };
+  /** The step toward the side out (by the field as it is, then through its fields; a trigger's square to open it). */
+  const fieldSide = (at) => {
+    const b = g.battle;
+    const sides = roomSidesNow();
+    const openers = (b.room?.triggers ?? []).filter(
+      (t) =>
+        t.tile &&
+        B.walkable(t.tile) &&
+        !(t.at[0] === at.x && t.at[1] === at.y) &&
+        [t.to1, t.to2].some(([px, py]) => px | py && !B.walkable(b.field[py * 11 + px])),
+    );
+    for (const fields of [false, true]) {
+      const st = fieldStep(at, sides[0], -1, -1, fields);
+      if (st !== null) return st;
+      for (const t of openers) {
+        const s2 = fieldStep(at, -1, t.at[0], t.at[1], fields);
+        if (s2 !== null) return s2;
+      }
+    }
+    for (const side of sides.slice(1)) {
+      const st = fieldStep(at, side);
+      if (st !== null) return st;
+    }
+    return null;
+  };
+  /** A fight's menus answered by `policy` (as bot.drive's, but in the fight: never bot.fight again), till none is up. */
+  const fightMenus = async (policy, { max = 20 } = {}) => {
+    const st = {};
+    for (let k = 0; k < max && alive(); k++) {
+      await B.ready(2000);
+      const m = B.menu();
+      if (!m) return;
+      const want = policy(m, st);
+      if (want === null || want === undefined || !(await B.pick(want))) {
+        B.key('B');
+        await sleep(60);
+      }
+    }
+  };
+  const FACING_KEY = ['left', 'up', 'right', 'down'];
+  const FACING_WORD = ['west', 'north', 'east', 'south'];
+  /** A member's step `f` (W N E S) taken: a foe there struck (Attack), a field there dispelled (Cast), else the d-pad; null passes. */
+  const fieldTake = async (f) => {
+    const b = g.battle;
+    const at = b.party[b.turn];
+    if (f === null) return press('B');
+    const [nx, ny] = [at.x + [-1, 0, 1, 0][f], at.y + [0, -1, 0, 1][f]];
+    if (b.foes.some((foe) => foe && foe.x === nx && foe.y === ny)) {
+      B.key('A');
+      await sleep(80);
+      await B.ready(2000);
+      if (!(await B.pick(new RegExp(`^Attack \\(${FACING_WORD[f]}\\)$`)))) {
+        await B.closeMenus();
+        return press('B');
+      }
+      return;
+    }
+    // A field that bars the way (energy: no walking it) dispelled; sleep, poison and fire walked through.
+    if (nx >= 0 && ny >= 0 && nx <= 10 && ny <= 10 && isField(b.field[ny * 11 + nx]) && !B.walkable(b.field[ny * 11 + nx])) {
+      const sp = B.spellIndex('Dispel');
+      if (g.s.mixtures[sp] > 0 && g.s.members[b.turn].mp >= g.data.exe.spellMp[sp]) {
+        const ways = g.data.exe.magic.ways; // North, South, East, West
+        const way = [ways[3], ways[0], ways[2], ways[1]][f];
+        B.key('A');
+        await sleep(80);
+        await B.ready(2000);
+        await B.pick(/^Cast$/);
+        await fightMenus((m, st) => (m.title === 'Spells' && !st.sp ? ((st.sp = 1), m.labels[sp]) : m.labels.includes(way) ? way : null), {
+          max: 12,
+        });
+        return;
+      }
+    }
+    return press(FACING_KEY[f]);
+  };
+  /**
+   * The key's part at an altar room (use.ts C_01E1): Use, the stones, and the four colours of KEY_COLOURS[part] from
+   * the menus (A-D), in turn. Whether the part is held after.
+   */
+  B.useKeyStones = async (part) => {
+    const colours = g.data.exe.items.stoneColours;
+    const mask = dmods.search.KEY_COLOURS[part];
+    const want = colours.filter((_, i) => mask & (1 << i));
+    if (want.some((c) => !(g.s.stones & (1 << colours.indexOf(c))))) {
+      B.note('key: stones lacking', { part });
+      return false;
+    }
+    B.key('A');
+    await sleep(80);
+    await B.ready(2000);
+    if (!(await B.pick(/^Use$/))) return false;
+    await fightMenus(
+      (m, st) => {
+        if (!st.stones) {
+          const i = m.labels.findIndex((l) => /^Stones?$/i.test(l));
+          if (i >= 0) return ((st.stones = 1), i);
+        }
+        if (/^[A-D]$/.test(m.title)) {
+          const c = want.find((w) => m.labels.includes(w));
+          return c ?? null;
+        }
+        return null;
+      },
+      { max: 20 },
+    );
+    const got = holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][part]);
+    B.note(got ? 'key part' : 'no key part', { part });
+    return got;
+  };
+  /** At the prompt below: a command of A's menu (Commands). */
+  const dCmd = async (label) => {
+    await B.ready();
+    if (!B.menu()) {
+      B.key('A');
+      await sleep(80);
+      await B.ready();
+    }
+    const ok = await B.pick(label);
+    if (!ok) await B.closeMenus();
+    return ok;
+  };
+  /**
+   * Below ground in the first person, goal after goal (`goals`: { stone: i } an altar's stone searched for, { key: altar }
+   * the part at that altar room, { loc, z, x, y } a cell, { out: true } out by level 1's way up), planned afresh each
+   * press as dungeonWalk.ts plans (the level as it stands, the rooms' sides for the party's size from the files): the
+   * d-pad to turn and advance (by the compass where the whole map is up), A's menu to Klimb, Descend, Search, Cast Dispel
+   * at a field, Ignite a torch in the dark; fights by bot.fight (a room's by bot.roomFight). 'done', 'raised', 'stuck'.
+   */
+  B.dungeon = async (goals, { budget = 30000 } = {}) => {
+    await mods;
+    await dReady;
+    const D = dmods.dungeon;
+    const t0 = performance.now();
+    const deaths = B.log.deaths;
+    B.note('below', { goals: goals.map((x) => JSON.stringify(x)).join(' ') });
+    // A stone's goal: the altar of the dungeon the party is in.
+    const resolve = (goal) => {
+      if (goal.stone === undefined || goal.loc !== undefined) return goal;
+      const loc = 0x11 + goal.stone;
+      const lv = dungeonFiles().get(loc).levels;
+      for (let z = 0; z < 8; z++) for (let i = 0; i < 64; i++) if (lv[z][i] >> 4 === 0xb) return { ...goal, loc, z, x: i & 7, y: i >> 3 };
+      return goal;
+    };
+    const keyRoom = (goal) => {
+      if (goal.key === undefined || goal.loc !== undefined) return goal;
+      // An altar room of the part on level 8 (room 15: x 3 Love, less Truth, more Courage) of the dungeon the party is in.
+      // This dungeon's first, else another's (its sides lead between them: ALTAR_LINKS).
+      for (const loc of [g.s.location, 0x17, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16]) {
+        const lv = dungeonFiles().get(loc)?.levels[7];
+        for (let i = 0; lv && i < 64; i++) {
+          const x = i & 7;
+          if (lv[i] === 0xdf && (x === 3 ? 1 : x < 3 ? 0 : 2) === goal.key) return { ...goal, loc, z: 7, x, y: i >> 3 };
+        }
+      }
+      return goal;
+    };
+    const list = goals.map(resolve);
+    dList = list;
+    let stuck = 0;
+    // Where the party stood, and for how many presses with no fight: a walk that goes nowhere ends 'stuck'.
+    let still = [null, 0];
+    for (let k = 0; k < budget && alive(); k++) {
+      if (B.log.deaths !== deaths) return 'raised';
+      const goal = list.find((x) => !goalMet(x));
+      if (!goal) {
+        B.note('below done', { seconds: Math.round((performance.now() - t0) / 1000) });
+        return 'done';
+      }
+      if (goal.key !== undefined && goal.loc === undefined && g.inDungeon) Object.assign(goal, keyRoom(goal));
+      if (g.battle) {
+        await B.fight();
+        continue;
+      }
+      await B.ready(4000);
+      if (!g.inDungeon) {
+        if (goal.out && g.s.location === 0) continue;
+        return g.s.location === 1 ? 'raised' : 'out';
+      }
+      if (B.menu()) {
+        await B.closeMenus();
+        continue;
+      }
+      if (!B.atPrompt()) {
+        // A page waiting (a message, the orb's question): A turns it.
+        B.key('A');
+        await sleep(60);
+        continue;
+      }
+      const s = g.s;
+      const spot = `${s.location}.${s.z}.${s.x}.${s.y}.${s.facing}`;
+      still = still[0] === spot ? [spot, still[1] + 1] : [spot, 0];
+      if (still[1] > 40) {
+        B.note('below: going nowhere', { at: spot, goal: JSON.stringify(goal) });
+        return 'stuck';
+      }
+      // Auto combat All again for the corridors' fights (a room's walk out turns it off).
+      if (g.options.autoCombat !== 'all') {
+        await B.autoCombat('all');
+        continue;
+      }
+      // A chest underfoot (a creature's, below: no town's): opened by the first awake.
+      if ((D.here(g) & 0xf0) === 0x40) {
+        if (await dCmd(/^Get chest$/)) {
+          const who = s.members.slice(0, s.size).findIndex((m) => m.status === 'G' || m.status === 'P');
+          if (B.menu()) await B.pick(Math.max(0, who));
+          B.log.chests = (B.log.chests ?? 0) + 1;
+          continue;
+        }
+      }
+      // Light where it is dark and torches are held.
+      if (s.flying === 0 && s.torches > 0) {
+        await dCmd(/^Ignite torch$/);
+        continue;
+      }
+      // The key's part goal: the room's cell come into (any way): a step into it.
+      const reached =
+        goal.key !== undefined ? (at) => at[0] === goal.loc && at[1] === goal.z && at[2] === goal.x && at[3] === goal.y : goalAt(goal);
+      const way = dPlan([s.location, s.z, s.x, s.y, -1], reached);
+      if (!way) {
+        if (++stuck > 3) {
+          B.note('below: no way', { at: [s.location, s.z, s.x, s.y], goal: JSON.stringify(goal) });
+          return 'stuck';
+        }
+        await press('B');
+        continue;
+      }
+      stuck = 0;
+      if (way.first === 'here') {
+        if (goal.stone !== undefined) await dCmd(/^Search$/);
+        else if (goal.key !== undefined) await press('B');
+        else if (!goal.out) return 'done';
+        continue;
+      }
+      if (way.first === 'up' || way.first === 'out') {
+        await dCmd(/^(Klimb|Climb)$/);
+        continue;
+      }
+      if (way.first === 'down') {
+        await dCmd(/^Descend$/);
+        continue;
+      }
+      const f = way.first;
+      if (dmods.levelMap.byCompass(g)) {
+        await press(FACING_KEY[f]);
+        continue;
+      }
+      if (s.facing !== f) {
+        await press(((f - s.facing) & 3) === 1 ? 'right' : 'left');
+        continue;
+      }
+      if (D.ahead(g) === 0xa1) {
+        if (!(await B.cast('Dispel'))) await press('B');
+        continue;
+      }
+      await press('up');
+    }
+    return 'budget';
+  };
+  /** The dungeon of location `loc` (17-23) entered from its square on foot. Whether below. */
+  B.enterDungeon = async (loc) => {
+    await B.toPrompt();
+    if (g.inDungeon && g.s.location === loc) return true;
+    if (g.town) await B.leave();
+    if (!(await B.travel(...B.square(loc)))) return false;
+    if (B.ship()) await B.cmd(/^(X-it|Disembark)$/);
+    if (B.onHorse()) await B.cmd(/^Dismount$/);
+    await B.toPrompt();
+    await B.cmd(/^Enter$/);
+    await B.ready(4000);
+    return g.inDungeon;
+  };
+  /**
+   * The dungeons (17-22) whose way up comes out on Lord British's castle's land or one the gates reach from it: the ways
+   * out a walk below may take (plan 12d: out by Shame's, on its isle of four squares, the party was left with no ship).
+   */
+  B.goodExits = () => {
+    const home = B.region(...B.square(1));
+    return [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].filter((l) => {
+      const r = B.region(...B.square(l));
+      return r === home || (r >= 0 && B.gateRoute(r, home) !== null);
+    });
+  };
+  /** A dungeon's stone (dungeons 17-22: stone loc - 17): in, to its altar, Search, out again. What came of it. */
+  B.stoneAt = async (loc, { keep = 'stone' } = {}) => {
+    const i = loc - 0x11;
+    if (g.s.stones & (1 << i)) return 'held';
+    await B.mend();
+    await B.readySpell('Dispel', 6);
+    if (!(await B.enterDungeon(loc))) return 'not entered';
+    // Out by its own way up, or by one on the castle's land (never another isle's).
+    const r = await B.dungeon([{ stone: i }, { out: true, locs: [...new Set([loc, ...B.goodExits()])] }]);
+    B.note('stone', { loc, r, held: (g.s.stones & (1 << i)) !== 0 });
+    if (!g.inDungeon && !g.battle) {
+      await B.toPrompt();
+      if (g.s.location === 0) {
+        await B.save();
+        await B.keep(`${keep}-${loc}`);
+        await B.keepLog();
+      }
+    }
+    return r;
+  };
+  /**
+   * The key's three parts (Ruling 4): into Hythloth from the castle, down to its eighth level, each part's altar room
+   * (its stones Used on the middle), and out by Hythloth's mouth. What came of it.
+   */
+  B.keyParts = async () => {
+    await dReady;
+    const missing = [0, 1, 2].filter((p) => !holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][p]));
+    if (!missing.length) return 'held';
+    // Only the parts whose four stones are all held (each wants the white one too): else nothing to Use them for.
+    const parts = missing.filter((p) => (g.s.stones & dmods.search.KEY_COLOURS[p]) === dmods.search.KEY_COLOURS[p]);
+    if (!parts.length) return 'stones lacking';
+    await B.mend();
+    await B.readySpell('Dispel', 8);
+    // Down from where the party stands where its land has a dungeon's way in (an isle's: Shame's), else Hythloth from
+    // the castle; out by a way up on the castle's land.
+    const here = B.region(...(g.town ? B.square(g.s.location) : [g.s.x, g.s.y]));
+    const local = [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].find((l) => B.region(...B.square(l)) === here);
+    if (local ? !(await B.enterDungeon(local)) : !(await intoHythloth())) return 'not below';
+    const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true, locs: B.goodExits() }]);
+    B.note('key parts', { r, items: g.s.items });
+    return r;
+  };
+
+  /**
+   * The leg of plan 12d (Ruling 4's order), step by step from where it stands - each step skipped once its end is had,
+   * a save kept after each (`keep` its prefix) and its seconds and moves logged (`bot.log.leg`): means, the eighth
+   * companion, a ship and its wheel, the last shrines, the mystic arms, Search's things, the skull cast, the six
+   * dungeons' stones, the balloon and the white stone, Cove's candle, the black stone, the key's parts. `only`: the steps
+   * to play (their names). What came of each.
+   */
+  B.below = async ({ keep = 'b', only = null } = {}) => {
+    const s = () => g.s;
+    const has = (b) => holds(b);
+    const steps = [
+      ['means', () => false, async () => (await B.mend(), await B.provision({ cures: 8, ranged: 4 }))],
+      ['geoffrey', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
+      ['wheel', () => has(ITEMS.wheel), () => B.searchAt('wheel')],
+      ['hull', () => !has(ITEMS.wheel) || s().hull === 99 || !B.ship(), () => B.mountWheel()],
+      ['shrines', () => s().karma.every((k) => k === 0), () => B.shrineTour({ keep: `${keep}-shrine` })],
+      ['mysticWeapons', () => B.thingRows().find((r) => r.what === 'mysticWeapons').held, () => B.searchAt('mysticWeapons')],
+      ['mysticArmour', () => B.thingRows().find((r) => r.what === 'mysticArmour').held, () => B.searchAt('mysticArmour')],
+      [
+        'ready',
+        () =>
+          s()
+            .members.slice(0, s().size)
+            .every((m) => m.weapon === 15 || !s().weapons[15]),
+        async () => [await B.readyAll('weapon', 15), await B.readyAll('armour', 7)],
+      ],
+      ['bell', () => has(ITEMS.bell), () => B.searchAt('bell')],
+      ['book', () => has(ITEMS.book), () => B.searchAt('book')],
+      ['telescope', () => (B.log.found ?? []).some((f) => f.startsWith('telescope')), () => B.searchAt('telescope')],
+      ['skull', () => has(ITEMS.skull) || has(ITEMS.castSkull), () => B.searchAt('skull')],
+      ['cast', () => has(ITEMS.castSkull) || !has(ITEMS.skull), () => B.castSkull()],
+      ['nightshade', () => (B.log.found ?? []).some((f) => f.startsWith('nightshade')), () => B.searchAt('nightshade')],
+      ['mandrake', () => (B.log.found ?? []).some((f) => f.startsWith('mandrake')), () => B.searchAt('mandrake')],
+      ...[0x11, 0x12, 0x13, 0x14, 0x15, 0x16].map((loc) => [
+        `stone${loc}`,
+        () => (s().stones & (1 << (loc - 0x11))) !== 0,
+        async () => (await B.provision({ food: 400, torches: 8, keys: 4, cures: 8 }), await B.stoneAt(loc, { keep: `${keep}-stone` })),
+      ]),
+      ['balloon', () => (s().stones & 0x40) !== 0, () => B.whiteStone()],
+      ['cove', () => has(ITEMS.candle), () => B.cove()],
+      ['blackStone', () => (s().stones & 0x80) !== 0, () => B.blackStone()],
+      ['key', () => [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(has), () => B.keyParts()],
+    ];
+    const out = [];
+    B.log.leg ??= [];
+    for (const [name, done, run] of steps) {
+      if (!alive()) break;
+      if (only && !only.includes(name)) continue;
+      if (done()) continue;
+      const [t0, m0, d0] = [performance.now(), g.s.moves, B.log.deaths];
+      let r;
+      try {
+        r = await run();
+      } catch (e) {
+        r = `error: ${e.message}`;
+      }
+      await B.toPrompt();
+      if (g.town) await B.leave();
+      const row = {
+        step: name,
+        r: JSON.stringify(r)?.slice(0, 120),
+        done: done(),
+        seconds: Math.round((performance.now() - t0) / 1000),
+        moves: g.s.moves - m0,
+        deaths: B.log.deaths - d0,
+      };
+      B.log.leg.push(row);
+      out.push(row);
+      B.note('leg', row);
+      if (!g.inDungeon && !g.battle) {
+        await B.save();
+        await B.keep(`${keep}-${name}`);
+        await B.keepLog(`${keep}-log`);
+      }
+    }
+    return out;
+  };
+  /** Where the run stands, for a look from the console: the place, the fight, hit points, stones, things, the last events. */
+  B.status = () => {
+    const s = g.s;
+    const b = g.battle;
+    return {
+      at: [s.location, s.z, s.x, s.y],
+      moves: s.moves,
+      fight: b ? { room: !!b.room, foes: b.foes.filter(Boolean).length } : null,
+      hp: s.members
+        .slice(0, s.size)
+        .map((m) => m.hp + m.status)
+        .join(' '),
+      stones: s.stones,
+      items: s.items,
+      karma: s.karma.join(','),
+      gold: s.gold,
+      food: Math.floor(s.food / 100),
+      deaths: B.log.deaths,
+      events: B.log.events.slice(-8).map((e) => `${e.moves} ${e.what} ${e.foe ?? e.step ?? ''}`),
+    };
   };
 
   // --- Pictures and the report.

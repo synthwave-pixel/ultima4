@@ -55,7 +55,21 @@ export function roomSides(room: Room, starts: number[], opened = new Set<number>
   return { sides, opened };
 }
 
-/** The ways out of the room at (x, y) of level z, come in facing `facing` by a party of one: where each side leads. */
+/**
+ * The sides a party of `size` come into `room` by entry block `block` may all leave it by (combat.ts sameExit: all by
+ * one side): what any member's walk opens, open to all; then the sides each member's own place reaches, and those all
+ * share.
+ */
+export function partySides(room: Room, block: number, size = 1): Set<number> {
+  const places = Array.from({ length: size }, (_, k) => room.partyY[block][k] * 11 + room.partyX[block][k]);
+  const { opened } = roomSides(room, places);
+  return places.map((p) => roomSides(room, [p], new Set(opened)).sides).reduce((a, b) => new Set([...a].filter((f) => b.has(f))));
+}
+
+/**
+ * The ways out of the room at (x, y) of level z, come in facing `facing` by a party of `size` (the Avatar alone by
+ * default): where each side leads.
+ */
 export function roomExits(
   dungeons: Map<number, Dungeon>,
   loc: number,
@@ -63,14 +77,14 @@ export function roomExits(
   x: number,
   y: number,
   facing: number,
+  size = 1,
 ): [number, number, number][] {
   const d = dungeons.get(loc)!;
   const c = d.levels[z][y * 8 + x];
   const room = d.rooms[roomNumber(loc, z, c)];
   // Room 15 an altar room but in the Abyss (U4_COMBC.C:437).
   const altar = (c & 0x0f) === 15 && loc < ABYSS ? (x === 3 ? 1 : x < 3 ? 0 : 2) : -1;
-  const block = entryBlock(facing);
-  const { sides } = roomSides(room, [room.partyY[block][0] * 11 + room.partyX[block][0]]); // the Avatar's place
+  const sides = partySides(room, entryBlock(facing), size);
   return [...sides].map((f) => [altar >= 0 ? ALTAR_LINKS[altar][(f - 1) & 3] : loc, f, 0]);
 }
 
@@ -107,7 +121,7 @@ export function pilot(g: U4Game, goals: Goal[], met: (goal: Goal) => boolean): (
   /** The moves from a place: a facing advanced (or a room's side left by), 'up', 'down'. */
   const moves = ([loc, z, x, y, f]: At): [number | 'up' | 'down', At][] => {
     if (f >= 0)
-      return roomExits(files, loc, z, x, y, f).map(([to, side]): [number, At] => {
+      return roomExits(files, loc, z, x, y, f, g.s.size).map(([to, side]): [number, At] => {
         const [nx, ny] = stepFrom(x, y, side);
         return [side, land(to, z, nx, ny, side)];
       });

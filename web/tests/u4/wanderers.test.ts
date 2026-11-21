@@ -198,6 +198,34 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     expect(far.g.monsters.tile[0]).toBe(0x83);
   });
 
+  it('chases the party in a straight line only, as 1985’s C_5443 and C_5500: land between leaves a pirate turning where it is (plan 12d’s hunts)', () => {
+    // Verity Isle's east shore (230, 133), a pirate due west of it beyond the isle (220, 133): it never comes nearer.
+    const { g } = game([230, 133]);
+    put(g, 0, 0x80, 220, 133, 0x82);
+    const rand = lcg(3);
+    g.random = (lo, hi) => lo + (rand() % (hi - lo + 1));
+    const w = windowAt(230, 133);
+    let nearest = Infinity;
+    for (let t = 0; t < 2000; t++) {
+      g.s.moves = t;
+      wanderersTurn(g, w, () => {}, t & 3);
+      nearest = Math.min(nearest, Math.abs(g.monsters.x[0] - 230) + Math.abs(g.monsters.y[0] - 133));
+    }
+    expect(g.monsters.baseTile[0]).toBe(0x80);
+    expect(nearest).toBeGreaterThanOrEqual(9);
+    // Open water between: the same chase comes within a broadside's reach (where it lies off and fires).
+    const open = game(sea);
+    put(open.g, 0, 0x80, open.g.s.x - 3, open.g.s.y + 2, 0x81);
+    open.g.random = (lo, hi) => lo + (rand() % (hi - lo + 1));
+    let met = false;
+    for (let t = 0; t < 400 && !met; t++) {
+      open.g.s.moves = t;
+      wanderersTurn(open.g, windowAt(open.g.s.x, open.g.s.y), () => {}, t & 3);
+      met = Math.abs(open.g.monsters.x[0] - open.g.s.x) + Math.abs(open.g.monsters.y[0] - open.g.s.y) < 4;
+    }
+    expect(met).toBe(true);
+  });
+
   it('hurts the whole party 0-24 each from a broadside, and sinks the ship at hull 0', () => {
     const afoot = game(grass);
     afoot.g.random = () => 24; // 24 & 0x80: hurt; 24 % 25 = 24
