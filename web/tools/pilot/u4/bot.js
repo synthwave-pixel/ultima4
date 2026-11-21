@@ -480,13 +480,17 @@
       if (ghosts && town && n.movement[i] !== 0) continue;
       bodies.add(n.y[i] * size + n.x[i]);
     }
-    // A whirlpool or a twister (plan 12d: the ship kept): its square and the squares two about it walls, but the goal.
+    // A whirlpool or a twister (plan 12d: the ship kept): its square and the squares two about it walls, but the goal;
+    // aboard, a sea creature's square and the squares beside it too (sailed round, not into a fight off the rail).
     if (!town)
-      for (let i = 0; i < 8; i++)
+      for (let i = 0; i < 8; i++) {
+        if (ship && n.baseTile[i] >= 0x80 && n.baseTile[i] < 0x8c)
+          for (const [, dx, dy] of [['', 0, 0], ...DIRS]) bodies.add(((n.y[i] + dy) & 0xff) * 256 + ((n.x[i] + dx) & 0xff));
         if (n.baseTile[i] === 0x8c || n.baseTile[i] === 0x8e)
           for (let dy = -2; dy <= 2; dy++)
             for (let dx = -2; dx <= 2; dx++)
               if (Math.abs(dx) + Math.abs(dy) <= 2) bodies.add(((n.y[i] + dy) & 0xff) * 256 + ((n.x[i] + dx) & 0xff));
+      }
     const gate = !town && !ship ? B.gateAt() : null;
     if (gate) bodies.add(gate[1] * 256 + gate[0]);
     if (avoid) for (const [ax, ay] of avoid) bodies.add(ay * size + ax);
@@ -708,12 +712,33 @@
     // A dungeon's room (plan 12d): fought, then walked out of by the plan's side.
     if (g.inDungeon && g.battle?.room && B.roomFight) return B.roomFight();
     const foe = g.battle?.foe;
+    let swapped = false;
+    /** The members a ranged weapon was tried for this fight (once each: a class may not ready it). */
+    const tried = new Set();
     for (let n = 0; n < 5000 && g.battle && alive(); n++) {
       if (B.waiting() && g.battle.turn >= 0) {
         if (!B.menu()) {
           B.key('A');
           await sleep(80);
           await B.ready(2000);
+        }
+        // No foe in reach (a serpent off the ship's rail, plan 12d): a ranged weapon of the party's stock readied in
+        // the fight, the best first (never oil, thrown and spent), its Attack the next turn.
+        const m = B.menu();
+        const ranged = rangedInStock(g.s.members[g.battle.turn]);
+        if (
+          m &&
+          !tried.has(g.battle.turn) &&
+          !m.labels.some((l) => /^Attack \(/.test(l)) &&
+          ranged >= 0 &&
+          (await B.pick(/^Ready weapon$/))
+        ) {
+          tried.add(g.battle.turn);
+          const name = g.data.exe.weaponNames[ranged];
+          if (await B.pick(new RegExp(`^${name}`))) swapped = true;
+          await sleep(60);
+          if (B.menu()?.labels.some((l) => l.startsWith(name))) await B.closeMenus();
+          continue;
         }
         // A plain Attack only: "Attack!" is the innocent's, in a fight the party began (combat.ts offers).
         if (!(await B.pick(/^Attack \(/)) && !(await B.pick(/^Pass$/))) B.key('B');
@@ -728,7 +753,17 @@
     B.observe();
     const s = g.s;
     B.note('fought', { foe: B.creatureName?.(foe) ?? foe, hp: s.members.slice(0, s.size).map((m) => m.hp), xp: s.members[0].xp });
+    // The mystic swords back in hand after a fight that took up the stock's ranged weapons.
+    if (swapped && !g.battle && s.weapons[MYSTIC_SWORD] > 0 && B.readyAll) await B.readyAll('weapon', MYSTIC_SWORD);
     return foe;
+  };
+  const MYSTIC_SWORD = 15;
+  /** The best ranged weapon in the party's stock member `m` may ready (not oil), or -1 where they hold one already. */
+  const rangedInStock = (m) => {
+    const R = g.data.exe.weaponRanged;
+    if (R[m.weapon] && m.weapon !== 9) return -1;
+    for (const w of [13, 14, 8, 7, 11, 3]) if (R[w] && g.s.weapons[w] > 0) return w;
+    return -1;
   };
   /** The chests the creatures left about the party in Britannia (Get chest, never a town's): opened, `far` squares off at most. */
   B.loot = async (far = 6) => {
@@ -1010,8 +1045,16 @@
         if (!(await B.gate(hops[0]))) return false;
         continue;
       }
-      // A ship the party can walk to, else one taken from the pirates (bot.huntShip), and sailed.
+      // A ship the party can walk to; else one lying by a land the gates reach, ridden to first (plan 12d: the ship
+      // kept, not hunted again); else one taken from the pirates (bot.huntShip), and sailed.
       const reach = B.ships().some(([sx, sy]) => B.path(sx, sy, { near: true }));
+      if (!reach && legs < 3) {
+        const side = shipShore(here);
+        if (side) {
+          B.note('to the ship', { at: side });
+          if (await B.travel(...side, { hunt: false })) continue;
+        }
+      }
       if (reach || (hunt && (await B.huntShip()))) return B.landAt(x, y);
       return false;
     }
@@ -1089,6 +1132,19 @@
   };
   /** The squares between two of Britannia's, wrapping. */
   const wrapFar = (x, y, x2, y2) => Math.min(Math.abs(x - x2), 256 - Math.abs(x - x2)) + Math.min(Math.abs(y - y2), 256 - Math.abs(y - y2));
+  /**
+   * The square beside a ship on a land of another region that the gates reach from `here` (the party's own region's
+   * ships are walked to): [x, y], or null.
+   */
+  const shipShore = (here) => {
+    for (const [sx, sy] of B.ships())
+      for (const [, dx, dy] of DIRS) {
+        const [x, y] = [(sx + dx) & 0xff, (sy + dy) & 0xff];
+        const r = B.region(x, y);
+        if (r >= 0 && r !== here && B.gateRoute(here, r)) return [x, y];
+      }
+    return null;
+  };
   /**
    * A ship taken from the pirates: at the shore where pirates come (huntSpots), turns passed and what comes fought - a
    * pirate lying off within a dozen squares walked beside and attacked - till a ship is left in Britannia's table;
@@ -2108,9 +2164,11 @@
     if (!needs() && !low()) return 'well';
     const from = g.town ? B.square(s.location) : [s.x, s.y];
     const here = B.region(...from);
+    // Aboard ship, any healer by a shore is in reach too (the ship kept: plan 12d).
+    const aboard = B.ship();
     const reach = (loc) => {
       const r = B.region(...B.square(loc));
-      return r === here || r < 0 || B.gateRoute(here, r) !== null;
+      return aboard || r === here || r < 0 || B.gateRoute(here, r) !== null;
     };
     const healers = g.data.exe.shops.healer.byPlace.map((h, i) => (h ? i + 1 : 0)).filter((loc) => loc && reach(loc));
     const options = needs() ? healers : [...new Set([1, ...healers])];
@@ -3213,6 +3271,105 @@
     const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true }]);
     B.note('key parts', { r, items: g.s.items });
     return r;
+  };
+
+  /**
+   * The leg of plan 12d (Ruling 4's order), step by step from where it stands - each step skipped once its end is had,
+   * a save kept after each (`keep` its prefix) and its seconds and moves logged (`bot.log.leg`): means, the eighth
+   * companion, a ship and its wheel, the last shrines, the mystic arms, Search's things, the skull cast, the six
+   * dungeons' stones, the balloon and the white stone, Cove's candle, the black stone, the key's parts. `only`: the steps
+   * to play (their names). What came of each.
+   */
+  B.below = async ({ keep = 'b', only = null } = {}) => {
+    const s = () => g.s;
+    const has = (b) => holds(b);
+    const steps = [
+      ['means', () => false, async () => (await B.mend(), await B.provision())],
+      ['geoffrey', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
+      ['wheel', () => has(ITEMS.wheel), () => B.searchAt('wheel')],
+      ['hull', () => !has(ITEMS.wheel) || s().hull === 99 || !B.ship(), () => B.mountWheel()],
+      ['shrines', () => s().karma.every((k) => k === 0), () => B.shrineTour({ keep: `${keep}-shrine` })],
+      ['mysticWeapons', () => B.thingRows().find((r) => r.what === 'mysticWeapons').held, () => B.searchAt('mysticWeapons')],
+      ['mysticArmour', () => B.thingRows().find((r) => r.what === 'mysticArmour').held, () => B.searchAt('mysticArmour')],
+      [
+        'ready',
+        () =>
+          s()
+            .members.slice(0, s().size)
+            .every((m) => m.weapon === 15 || !s().weapons[15]),
+        async () => [await B.readyAll('weapon', 15), await B.readyAll('armour', 7)],
+      ],
+      ['bell', () => has(ITEMS.bell), () => B.searchAt('bell')],
+      ['book', () => has(ITEMS.book), () => B.searchAt('book')],
+      ['telescope', () => (B.log.found ?? []).some((f) => f.startsWith('telescope')), () => B.searchAt('telescope')],
+      ['skull', () => has(ITEMS.skull) || has(ITEMS.castSkull), () => B.searchAt('skull')],
+      ['cast', () => has(ITEMS.castSkull) || !has(ITEMS.skull), () => B.castSkull()],
+      ['nightshade', () => (B.log.found ?? []).some((f) => f.startsWith('nightshade')), () => B.searchAt('nightshade')],
+      ['mandrake', () => (B.log.found ?? []).some((f) => f.startsWith('mandrake')), () => B.searchAt('mandrake')],
+      ...[0x11, 0x12, 0x13, 0x14, 0x15, 0x16].map((loc) => [
+        `stone${loc}`,
+        () => (s().stones & (1 << (loc - 0x11))) !== 0,
+        async () => (await B.provision({ food: 400, torches: 8, keys: 4 }), await B.stoneAt(loc, { keep: `${keep}-stone` })),
+      ]),
+      ['balloon', () => (s().stones & 0x40) !== 0, () => B.whiteStone()],
+      ['cove', () => has(ITEMS.candle), () => B.cove()],
+      ['blackStone', () => (s().stones & 0x80) !== 0, () => B.blackStone()],
+      ['key', () => [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(has), () => B.keyParts()],
+    ];
+    const out = [];
+    B.log.leg ??= [];
+    for (const [name, done, run] of steps) {
+      if (!alive()) break;
+      if (only && !only.includes(name)) continue;
+      if (done()) continue;
+      const [t0, m0, d0] = [performance.now(), g.s.moves, B.log.deaths];
+      let r;
+      try {
+        r = await run();
+      } catch (e) {
+        r = `error: ${e.message}`;
+      }
+      await B.toPrompt();
+      if (g.town) await B.leave();
+      const row = {
+        step: name,
+        r: JSON.stringify(r)?.slice(0, 120),
+        done: done(),
+        seconds: Math.round((performance.now() - t0) / 1000),
+        moves: g.s.moves - m0,
+        deaths: B.log.deaths - d0,
+      };
+      B.log.leg.push(row);
+      out.push(row);
+      B.note('leg', row);
+      if (!g.inDungeon && !g.battle) {
+        await B.save();
+        await B.keep(`${keep}-${name}`);
+        await B.keepLog(`${keep}-log`);
+      }
+    }
+    return out;
+  };
+  /** Where the run stands, for a look from the console: the place, the fight, hit points, stones, things, the last events. */
+  B.status = () => {
+    const s = g.s;
+    const b = g.battle;
+    return {
+      at: [s.location, s.z, s.x, s.y],
+      moves: s.moves,
+      fight: b ? { room: !!b.room, foes: b.foes.filter(Boolean).length } : null,
+      hp: s.members
+        .slice(0, s.size)
+        .map((m) => m.hp + m.status)
+        .join(' '),
+      stones: s.stones,
+      items: s.items,
+      karma: s.karma.join(','),
+      gold: s.gold,
+      food: Math.floor(s.food / 100),
+      deaths: B.log.deaths,
+      events: B.log.events.slice(-8).map((e) => `${e.moves} ${e.what} ${e.foe ?? e.step ?? ''}`),
+    };
   };
 
   // --- Pictures and the report.
