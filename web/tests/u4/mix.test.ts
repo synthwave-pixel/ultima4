@@ -48,8 +48,9 @@ describe('Mix (CMD_Mix)', () => {
     expect(p.log.replace(/\s+/g, ' ')).toMatch(/You mix the Reagents, and\.\.\.\s*Success!/);
   });
 
-  it('greys a spell the reagents do not make, and stops the dial at what they make or 99', async () => {
+  it('greys a spell the reagents do not make, and stops the dial at what they make or 99 (Classic; stock.test for 999)', async () => {
     const { g, p, view } = party();
+    g.options.rules = 'classic';
     g.s.reagents[SILK] = 50;
     g.s.reagents[MOSS] = 40;
     g.s.mixtures[SP.Blink] = 90;

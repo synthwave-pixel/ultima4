@@ -204,9 +204,22 @@ export interface VirtueState {
   fled: number;
   /** Whether this visit to the town has had its reagents paid for in karma (the owner's: once a visit to the town). */
   reagents: boolean;
+  /**
+   * Story's and Modern's tier (moves & 0xF0) each of nightshade and mandrake was last found in, -1 never (the owner's
+   * ruling after 12d: each its own; Classic keeps PARTY.SAV's one, search.ts reagentReady).
+   */
+  found: [nightshade: number, mandrake: number];
 }
 
-export const newVirtueState = (): VirtueState => ({ alms: {}, humble: [], blood: -1, hawkwind: -1, fled: -1, reagents: false });
+export const newVirtueState = (): VirtueState => ({
+  alms: {},
+  humble: [],
+  blood: -1,
+  hawkwind: -1,
+  fled: -1,
+  reagents: false,
+  found: [-1, -1],
+});
 
 /** A save's virtue state as far as it is sound; a fresh one for what is not (older saves have none). */
 export function validVirtueState(d: unknown): VirtueState {
@@ -221,6 +234,7 @@ export function validVirtueState(d: unknown): VirtueState {
   v.hawkwind = num(o.hawkwind);
   v.fled = num(o.fled);
   v.reagents = o.reagents === true;
+  if (Array.isArray(o.found)) v.found = [num(o.found[0]), num(o.found[1])];
   return v;
 }
 

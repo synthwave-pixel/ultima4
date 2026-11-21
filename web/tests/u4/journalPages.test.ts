@@ -7,6 +7,7 @@ import type { U4Game } from '../../src/u4/game/game.ts';
 import { flow, visionSeen } from '../../src/u4/game/journal.ts';
 import {
   COMPANIONS_BARRED,
+  DUNGEON_WAYS,
   companionHint,
   hints,
   ITEM_TELLERS,
@@ -134,6 +135,92 @@ describe('what bars a rune or a companion (journalHints.ts RUNES_BARRED, COMPANI
     const hintsOf = (name: string): string[] => page(g, name).map((l) => l.hint ?? '');
     expect(hintsOf('Bell Book Candle').filter((h) => locked.test(h))).toHaveLength(1);
     expect(hintsOf('Other things').filter((h) => locked.test(h))).toHaveLength(1);
+  });
+});
+
+/** WORLD.MAP's squares from (x0, y0) by steps onto ground `ok` (wrapping as Britannia does), the first square counted. */
+function region(x0: number, y0: number, ok: (t: number) => boolean): Set<number> {
+  const seen = new Set([y0 * 256 + x0]);
+  const queue = [[x0, y0]];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const [nx, ny] = [(x + dx) & 0xff, (y + dy) & 0xff];
+      const n = ny * 256 + nx;
+      if (seen.has(n) || !ok(data.world[n])) continue;
+      seen.add(n);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+describe('how each dungeon is reached (journalHints.ts DUNGEON_WAYS), as the world map has it', () => {
+  /** move.ts C_2A38: water a ship sails. */
+  const sails = (t: number): boolean => t < 0x02 || (t >= 0x8c && t < 0x90);
+  const GRASS = 0x04;
+  const at = ([x, y]: readonly number[]): number => y * 256 + x;
+  /** The open sea: the water a ship sails from beside Britain. */
+  const sea = region(0x80, 0x80, sails);
+  /** A dungeon's land: the squares walked to from its mouth; the sea's squares beside them; its grass. */
+  const land = (place: number) => {
+    const squares = region(...exe.places[place - 1], walkable);
+    const shore = new Set<number>();
+    for (const n of squares)
+      for (const d of [1, -1, 256, -256])
+        if (sails(data.world[(n + d + 65536) % 65536]) && sea.has((n + d + 65536) % 65536)) shore.add(n + d);
+    return { squares, shore, grass: [...squares].filter((n) => data.world[n] === GRASS).length };
+  };
+  /** Whether no castle, towne or village (1-16), nor a moongate, lies on the dungeon's land: no road leads there. */
+  const cutOff = (place: number): boolean => {
+    const { squares } = land(place);
+    return !exe.places.slice(0, 16).some((p) => squares.has(at(p))) && !exe.moongates.some((p) => squares.has(at(p)));
+  };
+
+  it('finds Deceit, Covetous, Shame, Hythloth and the Abyss cut off from every road, and the hints say how each is reached', () => {
+    const { g } = party(1);
+    const dungeons = Array.from({ length: 8 }, (_, i) => 17 + i);
+    expect(dungeons.filter(cutOff)).toEqual([17, 21, 22, 23, 24]);
+    expect(Object.keys(DUNGEON_WAYS).map(Number)).toEqual([17, 21, 22, 23, 24]);
+    // Deceit: a small isle of its own, with the open sea about it.
+    const deceit = land(17);
+    expect(DUNGEON_WAYS[17]).toBe('isle');
+    expect(deceit.squares.size).toBeLessThan(10);
+    expect(deceit.shore.size).toBeGreaterThan(0);
+    // Covetous: its mouth its whole land, the sea beside it.
+    const covetous = land(21);
+    expect(DUNGEON_WAYS[21]).toBe('shore');
+    expect([covetous.squares.size, covetous.shore.size > 0, covetous.grass]).toEqual([1, true, 0]);
+    // Shame: a little land in the mountains, the open sea reaching it at one square.
+    const shame = land(22);
+    expect(DUNGEON_WAYS[22]).toBe('inlet');
+    expect([shame.squares.size < 10, shame.shore.size, shame.grass]).toEqual([true, 1, 0]);
+    // Hythloth: no water a ship sails touches its valley (Lord British's ladder leads in: dungeon.test, doors.test).
+    const hythloth = land(23);
+    expect(DUNGEON_WAYS[23]).toBe('valley');
+    expect(hythloth.shore.size).toBe(0);
+    // The Abyss: the open sea touches its land at one square; no grass, where alone the balloon lands (CMD_Descend).
+    const abyss = land(24);
+    expect(DUNGEON_WAYS[24]).toBe('abyss');
+    expect([abyss.shore.size, abyss.grass]).toEqual([1, 0]);
+    // The journal's Dungeons page carries each.
+    const hints = page(g, 'Dungeons').map((l) => l.hint ?? '');
+    expect(hints).toHaveLength(8);
+    const ship = /bring a ship\.$/i;
+    expect(hints.map((h) => ship.test(h))).toEqual([true, false, false, false, true, true, false, true]);
+    expect(hints[0]).toMatch(/small isle/);
+    expect(hints[4]).toMatch(/shore.*mountains/);
+    expect(hints[5]).toMatch(/inlet of the sea/);
+    expect(hints[6]).toMatch(/no ship/i);
+    expect(hints[6]).toMatch(new RegExp(`below ${exe.names[92]}’s castle`));
+    expect(hints[7]).toMatch(/inlet of the sea/);
+    expect(hints[7]).toMatch(/balloon cannot land/);
+    for (const i of [1, 2, 3]) expect(hints[i]).toMatch(/^It lies [^.]*\.$/);
   });
 });
 

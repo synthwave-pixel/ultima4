@@ -13,6 +13,7 @@ import type { U4Game } from './game.ts';
 import { ask, dial, dialStart, letter, MOST, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log, readLine } from './talk.ts';
 import { deed, easedKarma, keepsEighth, lowers } from './virtue.ts';
+import { addStock, room, stockCap } from './stock.ts';
 
 /** Food is kept in hundredths of a ration, 9999 rations at most (Party._food). */
 const RATION = 100;
@@ -199,13 +200,20 @@ export const reagents: Shop = async (g, view) => {
       const items: Item[] = prices.map((price, i) => ({
         label: `${names[i]} ${price}gp`,
         key: letter('A') + i,
-        enabled: s.reagents[i] < MOST,
+        enabled: s.reagents[i] < stockCap(g.options.rules, 'consumable'),
       }));
       const i = await ask(g, 'Your Interest', items);
       if (i < 0) break;
       const price = prices[i];
       await say(g, `${l.weSell}${names[i]}${l.for}${price}${l.howMany}`);
-      const n = await dial(g, 0, MOST - s.reagents[i], dialStart(g), 'How many?', (k) => `${k * price}gp`);
+      const n = await dial(
+        g,
+        0,
+        room(s.reagents[i], stockCap(g.options.rules, 'consumable')),
+        dialStart(g),
+        'How many?',
+        (k) => `${k * price}gp`,
+      );
       if (n) {
         const total = n * price;
         await say(g, `${l.thatWillBe}${total}${l.youPay}`);
@@ -232,7 +240,7 @@ export const reagents: Shop = async (g, view) => {
               g.virtue.reagents = true;
             }
             pay(g, view, paid);
-            s.reagents[i] += n;
+            s.reagents[i] = addStock(s.reagents[i], n, stockCap(g.options.rules, 'consumable'));
             await say(g, l.veryGood);
           }
         }
@@ -253,6 +261,8 @@ export const guild: Shop = async (g, view) => {
   const shop = shopIndex(g, t.byPlace);
   const keeper = t.keepers[shop];
   const held = (): number[] => [s.torches, s.gems, s.keys, s.sextants];
+  // Torches, gems and keys consumable (stock.ts), the sextant a ware.
+  const caps = (['consumable', 'consumable', 'consumable', 'ware'] as const).map((k) => stockCap(g.options.rules, k));
   const sextant = capital(g.data.exe.shops.pub.topics[1]);
   view?.panel();
   await say(g, `${l.avast}${keeper}${l.asks}`);
@@ -266,7 +276,7 @@ export const guild: Shop = async (g, view) => {
     const items: Item[] = goods.map((name, i) => ({
       label: `${name} ${t.prices[i]}gp`,
       key: letter('A') + i,
-      enabled: held()[i] < MOST,
+      enabled: held()[i] < caps[i],
     }));
     const i = await ask(g, "Wat'l it be", items);
     if (i < 0) break;
@@ -279,7 +289,7 @@ export const guild: Shop = async (g, view) => {
         await say(g, l.buzz);
         return;
       }
-      const n = Math.min(MOST, held()[i] + t.amounts[i]);
+      const n = addStock(held()[i], t.amounts[i], caps[i]);
       if (i === 0) s.torches = n;
       else if (i === 1) s.gems = n;
       else if (i === 2) s.keys = n;

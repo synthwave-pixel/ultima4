@@ -125,11 +125,44 @@ export function whereIs(g: U4Game, x: number, y: number, self = 0): string {
   return far < 4 ? `beside ${placeCalled(g, best)}` : `${[ns, ew].filter(Boolean).join('-')} of ${placeCalled(g, best)}`;
 }
 
-/** A place's (1-24) hint: where it lies. */
+/**
+ * How a dungeon no road leads to is reached (the owner's, after 12d): facts of WORLD.MAP, pinned by a test that walks it
+ * from each mouth - cut off from every castle, towne, village and moongate. Deceit's mouth on a small isle of its own;
+ * Covetous's a lone square of shore under the mountains; Shame's in a little land among the mountains the open sea
+ * reaches by an inlet; Hythloth's in a valley no ship's water touches, entered from below Lord British's castle; the
+ * Abyss's land, the sea at one square of it, with no grass, where alone a balloon lands.
+ */
+export const DUNGEON_WAYS: Readonly<Partial<Record<number, 'isle' | 'shore' | 'inlet' | 'valley' | 'abyss'>>> = {
+  17: 'isle',
+  21: 'shore',
+  22: 'inlet',
+  23: 'valley',
+  24: 'abyss',
+};
+
+/** A dungeon's way in, in the port's words (DUNGEON_WAYS). */
+function wayIn(g: U4Game, place: number): string {
+  switch (DUNGEON_WAYS[place]) {
+    case 'isle':
+      return ' No road leads there: its mouth stands on a small isle of its own. Bring a ship.';
+    case 'shore':
+      return ' No road leads there: its mouth is a lone patch of shore walled in by mountains. Bring a ship.';
+    case 'inlet':
+      return ' No road leads there: its mouth lies in a hollow of the mountains that an inlet of the sea reaches. Bring a ship.';
+    case 'valley':
+      return ` No ship reaches it: its mouth lies in a valley ringed by mountains. The way in is from below ${placeCalled(g, 1)}.`;
+    case 'abyss':
+      return ' Mountains wall its isle, but an inlet of the sea reaches in; no grass grows there, so a balloon cannot land. Bring a ship.';
+    default:
+      return '';
+  }
+}
+
+/** A place's (1-24) hint: where it lies; for a dungeon no road leads to, how it is reached. */
 export function placeHint(g: U4Game, place: number): string {
   const [x, y] = g.data.exe.places[place - 1];
   const w = whereIs(g, x, y, place);
-  return `It lies ${w}.`;
+  return `It lies ${w}.${wayIn(g, place)}`;
 }
 
 /** Spirituality's shrine has no square of its own (its place in AVATAR.EXE is Humility's: the full moons' gate leads there). */

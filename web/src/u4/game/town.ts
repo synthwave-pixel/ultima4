@@ -12,11 +12,12 @@ import type { AvatarTables } from '../data/avatarExe.ts';
 import { readNpcs, readTown, worldTile, type Npcs } from '../data/maps.ts';
 import { readTalk, type TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
-import type { Dir } from './move.ts';
+import { BALLOON, type Dir } from './move.ts';
 import { entered } from './journal.ts';
 import { ABYSS, enterDungeon, intoHythloth } from './dungeon.ts';
 import { abyssOpen } from './abyss.ts';
 import { playEffect } from '../audio/effects.ts';
+import { isCraft, spareSlot } from './slots.ts';
 
 /** The places' files, by location 1-16 (C_3E30's D_0824, EXPLO's D_1738): NAME.ULT and NAME.TLK. */
 export const PLACE_FILES: readonly string[] = [
@@ -136,10 +137,20 @@ export function leave(g: U4Game, say: (text: string) => void): void {
   s.flying = 0; // the balloon landed, or the dungeon's light out (Party.f_1dc)
   g.town = null;
   g.dungeon = null;
-  // Out of Hythloth by Lord British's castle's way down: a balloon waits by its mouth.
+  // Out of Hythloth by Lord British's castle's way down: a balloon waits by its mouth - in slot 31 as 1985 put it, but
+  // never over another craft the party left (the owner's ruling after 12d): then the first free slot, else the next
+  // holding no craft, else none.
   if (s.x === 0xef && s.y === 0xf0) {
-    g.monsters.tile[31] = g.monsters.baseTile[31] = 0x18;
-    [g.monsters.x[31], g.monsters.y[31]] = [0xe9, 0xf2];
+    const n = g.monsters;
+    let i = 31;
+    if (isCraft(n.baseTile[31]) && n.baseTile[31] !== BALLOON) {
+      i = n.baseTile.lastIndexOf(0);
+      if (i < 8) i = spareSlot(n, 31, 8, 31);
+    }
+    if (i >= 0) {
+      n.tile[i] = n.baseTile[i] = BALLOON;
+      [n.x[i], n.y[i]] = [0xe9, 0xf2];
+    }
   }
 }
 

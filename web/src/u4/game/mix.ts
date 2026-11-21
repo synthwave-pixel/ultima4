@@ -15,8 +15,7 @@ import { amount, choose, type Item } from '../../game/menu.ts';
 import { Colour } from '../../ui/colours.ts';
 import type { U4Game } from './game.ts';
 import { chooseSpell, drawSpellCard, makeable, recipe, type MagicView } from './spellCard.ts';
-
-const MOST = 99;
+import { addStock, stockCap } from './stock.ts';
 
 /** The mixture made of `mask`'s reagents (already spent): "Success!" for `spell`'s recipe, "It Fizzles!" else. */
 function made(g: U4Game, view: MagicView, spell: number, mask: number, n: number): void {
@@ -27,7 +26,7 @@ function made(g: U4Game, view: MagicView, spell: number, mask: number, n: number
     return;
   }
   view.say(l.success);
-  g.s.mixtures[spell] = Math.min(MOST, g.s.mixtures[spell] + n);
+  g.s.mixtures[spell] = addStock(g.s.mixtures[spell], n, stockCap(g.options.rules, 'consumable'));
 }
 
 /** The keyboard's way (CMD_Mix's "Reagent:"): letters A-H put one in, Enter mixes. False for Escape (all put back). */

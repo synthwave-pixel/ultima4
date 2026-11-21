@@ -20,10 +20,11 @@ import { notEvil, partyBlow } from './blows.ts';
 import type { Ending } from './combat.ts';
 import { partyDead, raised } from './death.ts';
 import type { U4Game } from './game.ts';
-import { slowGround, windLets, type Dir } from './move.ts';
+import { ON_FOOT, slowGround, windLets, type Dir } from './move.ts';
 import { groundFor } from './townsfolk.ts';
 import { playEffect } from '../audio/effects.ts';
 import { soundAfter } from './sounding.ts';
+import { isCraft } from './slots.ts';
 
 /** The 32x32 squares the game holds about the party: their corner, in sixteens (D_95A5). */
 export interface Window {
@@ -323,11 +324,16 @@ export function spawn(g: U4Game, w: Window): void {
   }
 }
 
-/** C_7821: whatever else stands on the square of `i` swallowed up. */
-function swallow(g: U4Game, i: number): void {
+/**
+ * C_7821: whatever else stands on the square of `i` swallowed up - but in Story and Modern never a ship, horse or
+ * balloon the party left there (the owner's ruling after 12d; Classic's is 1985's), unless it is `carried`: the ship a
+ * party on foot stood on, carried off with it to Lock Lake as the party's own. Creatures and chests in every mode.
+ */
+function swallow(g: U4Game, i: number, carried = false): void {
   const n = g.monsters;
+  const spares = g.options.rules !== 'classic' && !carried;
   for (let j = 31; j >= 0; j--)
-    if (j !== i && n.baseTile[j] && n.x[j] === n.x[i] && n.y[j] === n.y[i]) {
+    if (j !== i && n.baseTile[j] && n.x[j] === n.x[i] && n.y[j] === n.y[i] && !(spares && isCraft(n.baseTile[j]))) {
       clear(g, j);
       void playEffect(g, n.baseTile[i] === WHIRLPOOL ? 'swallowedWhirl' : 'swallowedTwister');
     }
@@ -341,6 +347,8 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
     const t = n.baseTile[i];
     if (t !== WHIRLPOOL && t !== TWISTER) continue;
     const on = g.s.x === n.x[i] && g.s.y === n.y[i];
+    // On foot on its square (X-it at sea), the party is carried off aboard the ship it stood on (C_7918 sets the ship).
+    const carried = on && t === WHIRLPOOL && g.s.transport === ON_FOOT;
     if (on && t === WHIRLPOOL) {
       [g.s.x, g.s.y] = [0x7f, 0x4e];
       soundAfter(g, 'whirlpool');
@@ -350,7 +358,7 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
       soundAfter(g, 'twister');
       for (let k = 0; k < 4; k++) partyHit(g, say, harmFor(g, 'twister'));
     }
-    swallow(g, i);
+    swallow(g, i, carried);
   }
 }
 

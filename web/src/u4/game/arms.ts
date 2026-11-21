@@ -15,6 +15,7 @@
 
 import { choose, type Item } from '../../game/menu.ts';
 import type { U4Game } from './game.ts';
+import { addStock, stockCap, weaponKind } from './stock.ts';
 
 export type ArmKind = 'weapon' | 'armour';
 
@@ -24,9 +25,6 @@ export interface ArmsView {
   draw(): void;
   panel(): void;
 }
-
-/** The most of a ware the party holds (the 1985 caps). */
-const MOST = 99;
 
 const stock = (g: U4Game, kind: ArmKind): number[] => (kind === 'weapon' ? g.s.weapons : g.s.armours);
 const names = (g: U4Game, kind: ArmKind): string[] => (kind === 'weapon' ? g.data.exe.weaponNames : g.data.exe.armourNames);
@@ -38,11 +36,14 @@ export function classMay(g: U4Game, kind: ArmKind, m: number, w: number): boolea
   return ((0x80 >> g.s.members[m].cls) & masks[w]) !== 0;
 }
 
-/** Ware `w` readied by member `m`: the one put away back in the pack (to 99, as C_7631 caps it), `w` out of it. */
+/**
+ * Ware `w` readied by member `m`: the one put away back in the pack (to its cap, as C_7631 caps it at 99 - stock.ts:
+ * a dagger or oil to 999 in Story and Modern), `w` out of it.
+ */
 export function readyArm(g: U4Game, kind: ArmKind, m: number, w: number): void {
   const held = stock(g, kind);
   const old = readied(g, kind, m);
-  if (old !== 0) held[old] = Math.min(MOST, held[old] + 1);
+  if (old !== 0) held[old] = addStock(held[old], 1, stockCap(g.options.rules, kind === 'weapon' ? weaponKind(old) : 'ware'));
   if (w !== 0) held[w]--;
   if (kind === 'weapon') g.s.members[m].weapon = w;
   else g.s.members[m].armour = w;

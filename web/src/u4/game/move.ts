@@ -17,6 +17,7 @@ import type { EffectName } from '../audio/soundMap.ts';
 import type { Party } from '../state/party.ts';
 import { GATE_OPEN } from './moons.ts';
 import type { Around } from './view.ts';
+import { craftSlot } from './slots.ts';
 
 /** The party's own figures (Party.transport): on foot, the ship facing west/north/east/south, the horse, the balloon. */
 export const ON_FOOT = 0x1f;
@@ -216,12 +217,15 @@ function daemons(n: Npcs, y: number): void {
   }
 }
 
-/** C_4164: the horse, ship or balloon left where the party stands, in the first free place of the things' 24. */
+/**
+ * C_4164: the horse, ship or balloon left where the party stands, in the first free place of the things' 24; all full,
+ * one of 16-31 at random - never over another craft (slots.ts craftSlot, the owner's ruling after 12d).
+ */
 function leave(w: MoveWorld): void {
   const n = w.npcs;
   let i = 31;
   while (i >= 8 && n.baseTile[i] !== 0) i--;
-  if (i === 7) i = w.rand(15) | 0x10;
+  if (i === 7) i = craftSlot(n, w.rand(15) | 0x10);
   n.tile[i] = n.baseTile[i] = w.p.transport;
   n.x[i] = w.p.x;
   n.y[i] = w.p.y;

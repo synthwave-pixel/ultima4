@@ -109,6 +109,31 @@ describe('the fight’s end (C_837A, C_8283)', () => {
     }
   });
 
+  it('never erases the party’s craft: every slot full, the roll landing on a ship or the balloon goes round to a slot holding none (the owner’s ruling after 12d)', () => {
+    const BALLOON = 0x18;
+    for (let n = 0; n < 200; n++) {
+      for (const foe of [ORC, 0x80]) {
+        const f = won(foe, foe === 0x80 ? 0x00 : 0x04);
+        const m = f.g.monsters;
+        for (let i = 8; i < 32; i++) [m.baseTile[i], m.tile[i], m.x[i], m.y[i]] = [CHEST, CHEST, 1, 1];
+        [m.baseTile[13], m.tile[13]] = [BALLOON, BALLOON];
+        [m.baseTile[14], m.tile[14]] = [SHIP + 2, SHIP + 2];
+        f.g.random = lcg(n);
+        endFight(f.g, f.view, 'won');
+        expect([m.baseTile[13], m.baseTile[14]]).toEqual([BALLOON, SHIP + 2]);
+        const left = foe === 0x80 ? SHIP : CHEST;
+        const at = [...m.baseTile.keys()].filter((i) => m.baseTile[i] === left && m.x[i] === 40 && m.y[i] === 50);
+        expect(at).toHaveLength(1);
+      }
+    }
+    // Every slot a craft: nothing is left.
+    const f = won(ORC);
+    const m = f.g.monsters;
+    for (let i = 8; i < 32; i++) [m.baseTile[i], m.tile[i]] = [SHIP, SHIP];
+    endFight(f.g, f.view, 'won');
+    expect(m.baseTile.slice(8).every((t) => t === SHIP)).toBe(true);
+  });
+
   it('says Battle is lost! and lowers valor when the party flees an evil foe', () => {
     const evil = won(ORC);
     endFight(evil.g, evil.view, 'fled');

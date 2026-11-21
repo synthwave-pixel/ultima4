@@ -162,6 +162,36 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   back. The line is the fight's, and the Pause menu's too (plan "loose ends").
 - **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
   takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.
+- **A thing left never erases the party's craft (a bug, fixed in every mode; the owner's ruling after 12d).** With
+  Britannia's things' slots 8-31 all taken, C_8228 puts a fight's chest or a pirate's ship in `8 + random % 24`,
+  which may be a ship (0x10-0x13), a horse (0x14-0x15) or the balloon (0x18) the party left - gone. X-it's C_4164
+  does the same with 16-31 when the party leaves a craft, and the balloon out of Hythloth is put in slot 31 whatever
+  holds it. The port rolls as 1985 does (the random stream unchanged), but where the roll lands on a craft takes the
+  next slot round holding none - for a chest or a pirate's ship, none at all where all 24 are craft; for X-it, round
+  16-31, then 8-31; the balloon in slot 31 unless another craft is there, else the first free slot, else the next
+  holding no craft (slots.ts; death.test, slots.test). Neither remaster's changelog names it; it is mended as the
+  remaster mends 1985's bugs. With all 24 slots holding craft, X-it still parks the party's craft in 1985's rolled slot
+  (the one place there is).
+- **A whirlpool or twister leaves the party's craft alone (the owner's, after 12d; Story and Modern).** C_7821 clears
+  everything else on a whirlpool's or twister's square each turn, and C_4E94 lets the two step onto any square (worldStep:
+  only they may share one) - so a ship, horse or balloon the party left was gone when one passed over it. In Story and
+  Modern a craft is passed over; creatures and chests are still swallowed in every mode, and Classic is 1985's
+  (wanderers.ts swallow). The party is unchanged: a whirlpool on it still carries it, aboard a ship, to Lock Lake in
+  every mode - and where the party stood on foot on the ship it had left (X-it at sea), that ship is the one carried, so
+  no second ship is made (wanderers.test).
+- **No Eighth lost to foes beyond reach (the owner's, Story and Modern; after 12d).** COM_CheckHitable lets no blow,
+  missile or spell into ground none may stand on, nor strike one standing there: a zorn (or a ghost) that walks onto a
+  mountain cannot be struck, and the fight is a stalemate the party can only flee - at valor and sacrifice 2 each for a
+  member unhurt (C_7962), and valor 2 more for "Battle is lost!" (C_837A). In Story and Modern, where every foe left on
+  the field stands on such ground (combat.ts unstruck, factored out of nextStep; a room's secret door, 0x49, is not
+  such ground - one standing there is struck), the party leaves free: nothing for fleeing unhurt, Story's "Lose an
+  Eighth?" not put, and at the end "The foe stands beyond reach!" in place of "Battle is lost!", no deed. It is judged
+  at each member's flight, from where the foes stand then (a zorn may step down between flights), and again at the
+  end, where it is the last flight's (the foes have no turn after the last member leaves). A foe that could still be
+  struck anywhere on the field keeps the costs. Not covered: a serpent in water (missiles and spells reach water); and
+  Tremor, which strikes a foe under 192 hit points wherever it stands, does not count (the test is the ground). No
+  creature not evil can stand on such ground, so fleeing the innocent never meets it. Classic is 1985's
+  (combat.ts beyondReach; beyondReach.test).
 
 ## Shops (plan 5a)
 
@@ -192,6 +222,20 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
   PC's ask how many; the port dials how many, at one price a piece, no different in gold. Reagents: the Apple takes one
   digit (0-9), the PC two; the dial goes to 99. Food: the Apple's 99 packs at most (the PC's 999, read into a `char`
   that wrapped past 127 - 300 packs bought 44).
+- **Stocks to 999, one storage, Classic's 99 a soft cap (the owner's, after 12d).** Both 1985 versions hold every
+  stock to 99 (the Apple's two BCD digits; the PC's caps in each shop, C_7631, C_8D6D and mixing). The owner's words:
+  track each reagent separately and raise the consumables to 999 in Story and Modern, with one storage for every mode
+  and Classic enforcing 99 as a soft cap. The consumables are the eight reagents, the 26 mixtures, torches, gems, keys,
+  and the daggers and flasks of oil (Ultima IV's thrown arms, spent as thrown: its only ammunition): 999 in Story and
+  Modern, 99 in Classic. Every other weapon, all armour and the sextants stay at 99 in every mode (a ruling: arms kept,
+  not spent, need no more). PARTY.SAV's counts are 16 bits (state/party.ts), so 999 is saved and read as it is. Every
+  addition goes through one rule (stock.ts addStock): never past the cap, and never lowering a count already over it -
+  so a game switched from Modern to Classic keeps its 500 ash, buys no more (the line greyed), and finds no more by
+  Search (its "Dropped some!" said) until it is under 99. The sites: the weaponsmith's daggers and oil, the reagent
+  shop, the guild's packs, Search's mandrake and nightshade, mixing (by dial and by hand), Ready's and the shop's
+  put-back, and the cheats' gems, keys, torches, reagents and mixtures. The rows above that name 99 for these are
+  Classic's now. Food's 9999 rations and gold's 9999, and the grocer's and pub's 99 a dial, are unchanged. Ztats fits
+  three figures in both looks (below, Ztats). (stock.test; arms, provisions, mix, search, cheats tests as Classic's.)
 - **Bought back at half, each piece floored (design: the Apple II's; its bug fixed).** The PC halves the order's total,
   the Apple each piece (two flasks of oil fetch 4, the PC's 5). The Apple halves its BCD hundreds and units apart and
   loses an odd hundred's 50 (a mace for 0, a sword for 100: the remaster's "buy-back didn't carry the hundreds", a
@@ -355,7 +399,13 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   rest of the moves' tier. Only a reagent sets it (the remaster's fix, 1.2.4). Every mode (search.test "keeps the
   reagents' cooldown").
 - **A reagent over 99.** The PC says "Dropped some!"; the Apple caps it in silence. The PC's line is the player's own
-  text: kept.
+  text: kept - now at the cap (999 in Story and Modern, 99 in Classic: Shops, "Stocks to 999").
+- **Each reagent its own tier (the owner's, after 12d; Story and Modern).** Both 1985 versions hold the mandrake and
+  the nightshade back by one tier (PARTY.SAV's lastFound, the moves' sixteens), so finding one barred the other till
+  the next sixteen moves - and since the moons come new on the same sixteens each time, a party at one square's
+  window could miss the other's for good (plan 12d's pilot). Story and Modern keep a tier for each, beside the save
+  (virtue.ts VirtueState.found, -1 for never; an older save starts with both free); Classic keeps PARTY.SAV's one
+  (search.ts reagentReady; stock.test). A switch of rules leaves each record as it was.
 - **Search from the balloon aloft (design: the Apple II's).** The PC answers "Drift Only!" (CMD_Search); the Apple's
   `cmd_search` has no such test and searches the square below. The Apple's (search.test).
 - **The telescope.** The PC shows the place's map with no mark (C_B9EF(0)); the Apple's TMAP flashes the party's own
@@ -707,6 +757,14 @@ V's layout with Ultima IV's content; the pages and their order are 1985's, the k
   longer name whole, its closing bracket past the panel); its mixtures stop at X, three columns of eight, as 1985's did.
   Enhanced's lists hold what the party has - the arms the members hold readied counted in, marked * - a name past
   Ultima V's ten letters shortened ("Mys. Sword"), and scroll to the last.
+- **Three figures (the owner's 999, after 12d; display only).** 1985's pages leave two cells for a count. In Retro a
+  three-figure count takes its separator's cell, so every line is as wide as 1985's: `C150DAG` beside `G12-SWD`,
+  `A999Sulfur Ash` beside `F-5-Black Pearl`, a mixture `A999` beside `B-05`; the equipment's counts are three wide
+  where any passes 99 (`999 Torches`, `  5 Keys`), 1985's two while all are under 100. Enhanced's lists already widen
+  the count and shorten the name a letter ("999-Sulf. Ash"); its equipment's counts are three wide where any passes
+  99, in line. Nothing reaches the frame's column in either look (ztats.test; the browser's screenshots
+  `screenshots/u4-999-*.png`, out of git). The menus that show a count (Ready's "Dagger (999)", Mix's "Blink x999",
+  the spell card's "Mixed 999", a shop's dial) are wide enough as they are.
 
 ## The Pause menu (plan "loose ends")
 

@@ -22,6 +22,12 @@ const CLOSE = 0x11;
 /** C_45D6's widest measure: a title no longer than this keeps its brackets within the panel. */
 const TITLE_MOST = 12;
 
+/**
+ * A count and its separator in 1985's three cells: `-5-`, `12-` - and three figures (the owner's 999 after 12d) taking
+ * the separator's cell, `150`, so a line is as wide as 1985's.
+ */
+const counted = (n: number): string => putl(n, 2, '-').padEnd(3, '-');
+
 /** `text` at the screen's cell (x, y). */
 function at(g: U4Game, x: number, y: number, text: string): void {
   g.text.moveTo(x, y);
@@ -107,14 +113,14 @@ function weapons(g: U4Game): void {
   for (let i = 1; i < 0x10; i++) {
     const n = g.s.weapons[i];
     if (!n) continue;
-    at(g, x, y, `${String.fromCharCode(0x41 + i)}${putl(n, 2, '-')}-${g.data.exe.names[61 + i] ?? ''}`);
+    at(g, x, y, `${String.fromCharCode(0x41 + i)}${counted(n)}${g.data.exe.names[61 + i] ?? ''}`);
     if (++y === 9) [x, y] = [x + 8, 1];
   }
 }
 
 /** A list's line as C_48F8 and C_4BC7 print it: its letter, the count dash-filled, a dash, the name, to column 38. */
 const line = (i: number, n: number, name: string): string =>
-  `${String.fromCharCode(0x41 + i)}${putl(n, 2, '-')}-${name}`.padEnd(RIGHT - LEFT + 1);
+  `${String.fromCharCode(0x41 + i)}${counted(n)}${name}`.padEnd(RIGHT - LEFT + 1);
 
 /** C_48F8: the armour, "No Armour" first, then each held. */
 function armour(g: U4Game): void {
@@ -125,15 +131,19 @@ function armour(g: U4Game): void {
   for (let i = 1; i < 8; i++) if (g.s.armours[i]) at(g, LEFT, y++, line(i, g.s.armours[i], g.data.exe.names[53 + i] ?? ''));
 }
 
-/** C_4987: the torches, gems and keys, and the sextants where there are any; its title one column left. */
+/**
+ * C_4987: the torches, gems and keys, and the sextants where there are any; its title one column left. The counts two
+ * wide as 1985's, three where any passes 99 (the owner's 999 after 12d), so they stay in line.
+ */
 function equipment(g: U4Game): void {
   const s = g.s;
   const z = g.data.exe.ztats;
   centred(g, 0, z.equipment, -1);
-  at(g, LEFT, 1, `${putl(s.torches, 2, ' ')}${z.torches}`);
-  at(g, LEFT, 2, `${putl(s.gems, 2, ' ')}${z.gems}`);
-  at(g, LEFT, 3, `${putl(s.keys, 2, ' ')}${z.keys}`);
-  if (s.sextants) at(g, LEFT, 4, `${putl(s.sextants, 2, ' ')}${z.sextants}`);
+  const w = Math.max(s.torches, s.gems, s.keys, s.sextants) > 99 ? 3 : 2;
+  at(g, LEFT, 1, `${putl(s.torches, w, ' ')}${z.torches}`);
+  at(g, LEFT, 2, `${putl(s.gems, w, ' ')}${z.gems}`);
+  at(g, LEFT, 3, `${putl(s.keys, w, ' ')}${z.keys}`);
+  if (s.sextants) at(g, LEFT, 4, `${putl(s.sextants, w, ' ')}${z.sextants}`);
 }
 
 /**
@@ -174,14 +184,17 @@ function reagents(g: U4Game): void {
   for (let i = 0; i < 8; i++) if (g.s.reagents[i]) at(g, LEFT, y++, line(i, g.s.reagents[i], g.data.exe.names[93 + i] ?? ''));
 }
 
-/** C_4C42: the mixtures held, letter and count, in columns of eight five apart - three, the rest unshown (1985's). */
+/**
+ * C_4C42: the mixtures held, letter and count, in columns of eight five apart - three, the rest unshown (1985's); three
+ * figures taking the dash's cell (`A150`), so the columns keep their gap.
+ */
 function mixtures(g: U4Game): void {
   centred(g, 0, g.data.exe.ztats.mixtures);
   let [x, y] = [LEFT, 1];
   for (let i = 0; i < 26; i++) {
     const n = g.s.mixtures[i];
     if (!n) continue;
-    at(g, x, y, `${String.fromCharCode(0x41 + i)}-${putl(n, 2, '0')}`);
+    at(g, x, y, `${String.fromCharCode(0x41 + i)}${n > 99 ? n : `-${putl(n, 2, '0')}`}`);
     if (++y === 9) {
       [x, y] = [x + 5, 1];
       if (x >= 39) return;

@@ -26,6 +26,7 @@ import { hawkwind } from './hawkwind.ts';
 import { food, guild, pub, reagents } from './provisions.ts';
 import { classMay, readyArm, type ArmKind } from './arms.ts';
 import { log, says } from './talk.ts';
+import { addStock, room, stockCap, weaponKind } from './stock.ts';
 
 /** What a member's row of the party panel shows in place of the hit points while a ware is weighed. */
 export interface Mark {
@@ -144,7 +145,7 @@ export const horses: Shop = async (g, view) => {
   s.transport = HORSE;
 };
 
-/** The most of a ware, a reagent or a tool the party holds (the 1985 caps). */
+/** The most a dial of the food shops and the pub goes to: packs, plates, gold paid (1985's; stock.ts holds the stocks'). */
 export const MOST = 99;
 /** The most gold (the sale's clamp, C_CEBE). */
 export const MOST_GOLD = 9999;
@@ -223,7 +224,7 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
     const items: Item[] = wares.map((w) => ({
       label: `${a.plural(a.names[w])} ${a.shop.prices[w]}gp`,
       key: letter('A') + w,
-      enabled: a.held[w] < MOST,
+      enabled: a.held[w] < cap(g, a, w),
     }));
     const was = g.choiceWatch;
     g.choiceWatch = (at) => view?.panel(weigh(g, a, wares[at]));
@@ -243,13 +244,13 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
     } else {
       await say(g, a.shop.describe[ware - 1]);
       await say(g, l.howMany);
-      const most = Math.min(MOST - a.held[ware], Math.floor(s.gold / price));
+      const most = Math.min(room(a.held[ware], cap(g, a, ware)), Math.floor(s.gold / price));
       const n = await dial(g, 0, most, dialStart(g), 'How many?', (k) => `${k * price}gp`);
       if (n === 0) await say(g, l.tooBad);
       else if (n !== null) {
-        // C_CD1D and C_D16D: paid in whole numbers (the PC's 16-bit total wrapped), no more than 99 held.
+        // C_CD1D and C_D16D: paid in whole numbers (the PC's 16-bit total wrapped), no more than the cap held.
         pay(g, view, price * n);
-        a.held[ware] += n;
+        a.held[ware] = addStock(a.held[ware], n, cap(g, a, ware));
         await say(g, `${keeper}${l.fine}`);
         await offerReady(g, view, a, ware);
       }
@@ -258,6 +259,9 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
     if ((await yesNo(g)) !== true) return;
   }
 }
+
+/** The most of ware `w` the party may hold (stock.ts): the daggers and oil consumable, the rest wares. */
+const cap = (g: U4Game, a: Arms, w: number): number => stockCap(g.options.rules, a.kind === 'weapon' ? weaponKind(w) : 'ware');
 
 /** Whether member `m` may ready the ware: alive, and of a class D_2334 allows it (CMD_Ready's, CMD_Wear's). */
 const mayReady = (g: U4Game, a: Arms, m: number, ware: number): boolean => g.s.members[m].status !== 'D' && classMay(g, a.kind, m, ware);

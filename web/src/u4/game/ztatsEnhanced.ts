@@ -120,7 +120,9 @@ function equipment(g: U4Game): void {
     [z.keys, s.keys],
   ];
   if (s.sextants) rows.push([z.sextants, s.sextants]);
-  rows.forEach(([label, n], r) => at(g, LEFT, 5 + r, `${label.padEnd(12, '.')}${putl(n, 2, ' ')}`));
+  // Two wide, three where any passes 99 (the owner's 999 after 12d), so the counts stay in line.
+  const w = rows.some(([, n]) => n > 99) ? 3 : 2;
+  rows.forEach(([label, n], r) => at(g, LEFT, 5 + r, `${label.padEnd(12, '.')}${putl(n, w, ' ')}`));
 }
 
 /** Nothing owned: Use's own "None owned!" (D_0100), centred where a list's lines would be. */

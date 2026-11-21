@@ -148,8 +148,9 @@ describe('the reagents (SHP_reagent)', () => {
     expect(honest.g.s.gold).toBe(94);
   });
 
-  it('caps the reagents at 99', async () => {
+  it('caps the reagents at 99 in Classic (stock.test: 999 in Story and Modern)', async () => {
     const { g, p, dir } = atShop(data, MOONGLOW, 'reagents');
+    g.options.rules = 'classic';
     g.s.gold = 100;
     g.s.reagents[5] = 98;
     steps(g, p, ['Yes', 'Black Pearl 9gp', K.Up, K.Up, Pad.A, Pad.A, 'No']);

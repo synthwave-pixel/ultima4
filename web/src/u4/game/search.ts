@@ -22,6 +22,7 @@ import { deed } from './virtue.ts';
 import { PLACE_FILES } from './town.ts';
 import { dungeonHarm, here, setCell } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
+import { addStock, stockCap } from './stock.ts';
 
 /** What Search needs of the play screen: the log, the party panel, the view (and Peer's, for the telescope). */
 export interface SearchView extends VisionView {
@@ -50,7 +51,6 @@ function holdsMystic(g: U4Game, kind: 'armour' | 'weapon'): boolean {
 }
 const MANDRAKE = 7;
 const NIGHTSHADE = 6;
-const MOST = 99;
 const MOST_XP = 9999;
 
 const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
@@ -58,6 +58,17 @@ const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
 const newMoons = (g: U4Game): boolean => (g.s.trammel | g.s.felucca) === 0;
 /** An Avatar of all eight: every karma 0. */
 const avatar = (g: U4Game): boolean => g.s.karma.every((k) => k === 0);
+
+/**
+ * Whether reagent `which` (nightshade or mandrake) may be found now: the new moons, and not yet in this sixteen moves'
+ * tier (moves & 0xF0) - 1985's one tier for both (PARTY.SAV's lastFound) in Classic; in Story and Modern each its own
+ * (the owner's ruling after 12d), kept beside the save (virtue.ts VirtueState.found).
+ */
+export function reagentReady(g: U4Game, which: number): boolean {
+  const tier = g.s.moves & 0xf0;
+  const last = g.options.rules === 'classic' ? g.s.lastFound : g.virtue.found[which - NIGHTSHADE];
+  return newMoons(g) && tier !== last;
+}
 
 /** XP_inc(0, n): the Avatar's experience, 9999 at most. */
 function experience(g: U4Game, n: number): void {
@@ -97,14 +108,19 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
     experience(g, 400);
     return true;
   };
-  /** C_8DAA, C_8DE0, C_8D6D: a reagent at the new moons, once in the moves' tier, 2-9 of it (99 at most). */
+  /**
+   * C_8DAA, C_8DE0, C_8D6D: a reagent at the new moons, once in the moves' tier (each its own in Story and Modern:
+   * reagentReady), 2-9 of it - what passes the cap dropped (stock.ts: 999, Classic's 99).
+   */
   const reagent = (which: number, line: string): true => {
-    if (!newMoons(g) || (s.moves & 0xf0) === s.lastFound) return nothing();
-    s.lastFound = s.moves & 0xf0;
+    if (!reagentReady(g, which)) return nothing();
+    if (g.options.rules === 'classic') s.lastFound = s.moves & 0xf0;
+    else g.virtue.found[which - NIGHTSHADE] = s.moves & 0xf0;
     found(line);
-    s.reagents[which] += (g.random(0, 255) & 7) + 2;
-    if (s.reagents[which] > MOST) {
-      s.reagents[which] = MOST;
+    const n = (g.random(0, 255) & 7) + 2;
+    const was = s.reagents[which];
+    s.reagents[which] = addStock(was, n, stockCap(g.options.rules, 'consumable'));
+    if (s.reagents[which] < was + n) {
       say(l.droppedSome);
       void playEffect(g, 'droppedSome');
     }
@@ -184,8 +200,9 @@ export function somethingHere(g: U4Game): boolean {
   };
   switch (row.what) {
     case 'mandrake':
+      return reagentReady(g, MANDRAKE);
     case 'nightshade':
-      return newMoons(g) && (s.moves & 0xf0) !== s.lastFound;
+      return reagentReady(g, NIGHTSHADE);
     case 'skull':
       return newMoons(g) && !has(g, ITEM.skull) && !has(g, ITEM.castSkull);
     case 'blackStone':
