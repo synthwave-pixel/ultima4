@@ -158,6 +158,33 @@ describe('a room’s ways out for a whole party (roomExits by its size, the pilo
   });
 });
 
+describe('a room’s ways out with no Dispel (plan 12e: the pilot ran out of mixtures in the Abyss)', () => {
+  it('gives no more sides than with Dispel, fewer for some rooms whose way is barred by an energy field', () => {
+    const dungeons = new Map(DUNGEON_FILES.map((n, i) => [0x11 + i, readDungeon(data.files.get(`${n}.DNG`))]));
+    let fewer = 0;
+    for (let loc = 0x11; loc <= ABYSS; loc++) {
+      const d = dungeons.get(loc)!;
+      for (let z = 0; z < 8; z++)
+        for (let i = 0; i < 64; i++) {
+          if (d.levels[z][i] >> 4 !== 0xd) continue;
+          for (let facing = 0; facing < 4; facing++) {
+            const [x, y] = [i & 7, i >> 3];
+            const [bx, by] = stepFrom(x, y, facing, -1);
+            if (d.levels[z][by * 8 + bx] >> 4 === 0xf) continue;
+            const can = roomExits(dungeons, loc, z, x, y, facing, 8).map(([, f]) => f);
+            const cannot = roomExits(dungeons, loc, z, x, y, facing, 8, false).map(([, f]) => f);
+            expect(
+              cannot.every((f) => can.includes(f)),
+              `${loc},${z},${x},${y} from ${facing}`,
+            ).toBe(true);
+            if (cannot.length < can.length) fewer++;
+          }
+        }
+    }
+    expect(fewer).toBeGreaterThan(0);
+  });
+});
+
 describe('the Abyss walked on foot (plan 9c)', () => {
   const abyss = (): Dungeon => readDungeon(data.files.get('ABYSS.DNG'));
   const ALL = [0, 1, 2, 3, 4, 5, 6, 7];
