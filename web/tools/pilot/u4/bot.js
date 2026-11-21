@@ -771,6 +771,7 @@
               y <= 10 &&
               B.walkable(b.field[y * 11 + x]) &&
               !b.party.some((p) => p && p.x === x && p.y === y) &&
+              !b.foes.some((f) => f && f.x === x && f.y === y) &&
               far(x, y) > far(at.x, at.y) &&
               far(x, y) < 5,
           );
@@ -1158,7 +1159,7 @@
     }
     if (g.s.x !== sh[0] || g.s.y !== sh[1]) return false;
     // A chest on the ship's square is what Board would find first: taken first (plan 12d).
-    await B.loot(1);
+    await B.loot(0);
     await B.cmd(/^Board$/);
     await B.toPrompt();
     return B.ship();
@@ -2911,7 +2912,7 @@
       if (B.onHorse()) await B.cmd(/^Dismount$/);
       if (!(await B.walk(at[0], at[1], { budget: 2000 }))) continue;
       // A chest on the balloon's square is what Board would find first (the things' topmost): taken first.
-      await B.loot(1);
+      await B.loot(0);
       await B.cmd(/^Board$/);
     }
     await B.toPrompt();
@@ -3210,7 +3211,10 @@
       const room = b.room;
       if (part !== undefined && room.altar === part && !holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][part]) && !foes) {
         if (at.x === 5 && at.y === 5) {
-          await B.useKeyStones(part);
+          // Used (the turn spent), or the stones lacking: then on out, never the same turn waited on again.
+          if (await B.useKeyStones(part)) continue;
+          dList = dList.filter((x) => x.key !== part);
+          await fieldTake(fieldSide(at));
           continue;
         }
         const onMiddle = b.party.some((p) => p && p.x === 5 && p.y === 5);
@@ -3264,7 +3268,10 @@
         }
         if (nx === tx && ny === ty) return first;
         const t = b.field[ny * 11 + nx];
-        if (seen.has(ny * 11 + nx) || !(B.walkable(t) || (fields && isField(t)))) continue;
+        // An innocent's square no way through in a fight the party began (a step into a foe strikes it: that would cost an
+        // Eighth); an evil foe's is struck on the way, as before.
+        const innocentAt = b.provoked && b.foes.some((f) => f && f.x === nx && f.y === ny && notEvilFoe(f.base));
+        if (seen.has(ny * 11 + nx) || !(B.walkable(t) || (fields && isField(t))) || innocentAt) continue;
         seen.set(ny * 11 + nx, first);
         queue.push([nx, ny]);
       }
@@ -3578,8 +3585,12 @@
    * (its stones Used on the middle), and out by Hythloth's mouth. What came of it.
    */
   B.keyParts = async () => {
-    const parts = [0, 1, 2].filter((p) => !holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][p]));
-    if (!parts.length) return 'held';
+    await dReady;
+    const missing = [0, 1, 2].filter((p) => !holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][p]));
+    if (!missing.length) return 'held';
+    // Only the parts whose four stones are all held (each wants the white one too): else nothing to Use them for.
+    const parts = missing.filter((p) => (g.s.stones & dmods.search.KEY_COLOURS[p]) === dmods.search.KEY_COLOURS[p]);
+    if (!parts.length) return 'stones lacking';
     await B.mend();
     await B.readySpell('Dispel', 8);
     // Down from where the party stands where its land has a dungeon's way in (an isle's: Shame's), else Hythloth from
