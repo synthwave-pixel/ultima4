@@ -1316,7 +1316,9 @@
     const out = [];
     for (let y = 0; y < 256; y++)
       for (let x = 0; x < 256; x++) {
-        if (!B.walkable(W[y * 256 + x]) || B.region(x, y) !== here) continue;
+        // Never a swamp's square: a fight there is on the marsh's field, which poisons whoever steps on it (plan 12e: a
+        // hunt in a swamp kept the whole crew poisoned).
+        if (!B.walkable(W[y * 256 + x]) || W[y * 256 + x] === 0x03 || B.region(x, y) !== here) continue;
         if (!DIRS.some(([, ex, ey]) => W[((y + ey) & 0xff) * 256 + ((x + ex) & 0xff)] < 0x02)) continue;
         out.push({ x, y, score: B.pirateScore(x, y) - wrapFar(x, y, hx, hy) / 600 });
       }
@@ -1370,6 +1372,9 @@
       await B.toPrompt();
       // Raised in Lord British's castle: the hunt given up.
       if (B.log.deaths !== deaths || g.s.location !== 0) return false;
+      // The poisoned cured by Cure between fights (plan 12e: a hunt's pirates and rogues poison the crew, and nothing
+      // mends while it lasts), then a rest where hurt.
+      if (g.s.members.slice(0, g.s.size).some((m) => m.status === 'P')) await B.cureAll();
       await B.rest(0.4);
       // The chests the fights leave taken (all 24 things' slots full, a pirate's ship would take a random one's).
       await B.loot(4);
@@ -3059,7 +3064,8 @@
     import('/src/u4/game/dungeon.ts'),
     import('/src/u4/game/levelMap.ts'),
     import('/src/u4/game/search.ts'),
-  ]).then(([walk, files, dungeon, levelMap, search]) => (dmods = { walk, files, dungeon, levelMap, search }));
+    import('/src/u4/game/combat.ts'),
+  ]).then(([walk, files, dungeon, levelMap, search, combat]) => (dmods = { walk, files, dungeon, levelMap, search, combat }));
   let dfiles = null;
   const dungeonFiles = () =>
     (dfiles ??= new Map(dmods.dungeon.DUNGEON_FILES.map((n, i) => [0x11 + i, dmods.files.readDungeon(g.data.files.get(`${n}.DNG`))])));
@@ -3175,7 +3181,8 @@
    * the side the plan leaves by (all by one: combat.ts sameExit) - a foe in the way struck, a field dispelled.
    */
   B.roomFight = async () => {
-    let auto = true;
+    // In the Abyss the bot plays every turn (abyssTurn: Heal, then the sword); elsewhere auto combat till the walk out.
+    let auto = g.s.location !== ABYSS_LOC;
     // Auto combat seen at All in this fight: Off after that is its hand-back.
     let wasAll = g.options.autoCombat === 'all';
     /** The member whose turn waits, and since when (auto combat's turn left to the player). */
@@ -3186,7 +3193,9 @@
       const foes = b.foes.some(Boolean);
       // Badly hurt: the party still on the field has under a third of its hit points left (Ruling 5).
       const onField = s.members.slice(0, s.size).filter((m, i) => b.party[i]);
-      const weak = onField.reduce((n, m) => n + m.hp, 0) < onField.reduce((n, m) => n + m.maxHp, 0) / 3;
+      // In the Abyss a room is fought out (plan 12e: walking out under the foes' blows cost three members at once, the
+      // foes following and striking while the members' turns went on steps).
+      const weak = s.location !== ABYSS_LOC && onField.reduce((n, m) => n + m.hp, 0) < onField.reduce((n, m) => n + m.maxHp, 0) / 3;
       if (g.options.autoCombat === 'all') wasAll = true;
       if (auto && (!foes || weak || (wasAll && g.options.autoCombat === 'off'))) {
         auto = false;
@@ -3247,6 +3256,10 @@
         continue;
       }
       const at = b.party[b.turn];
+      if (foes && s.location === ABYSS_LOC) {
+        await abyssTurn(at);
+        continue;
+      }
       // The key's part: the member on (5, 5) Uses the stones; one walked there first where none stands on it.
       const part = curGoal()?.key;
       const room = b.room;
@@ -3395,6 +3408,113 @@
     return press(FACING_KEY[f]);
   };
   /**
+   * A member's turn in an Abyss room (plan 12e: auto combat casts nothing, and rooms chained door to door leave no prompt
+   * to heal between them): Heal on the most hurt on the field under 0.4 of their hit points where a mixture and this
+   * member's magic allow; else the first Attack the menu offers (a foe in reach, never the innocent's "Attack!"); else a
+   * step toward the nearest foe not innocent; else Pass.
+   */
+  const abyssTurn = async (at) => {
+    const b = g.battle;
+    const s = g.s;
+    const me = s.members[b.turn];
+    const sp = B.spellIndex('Heal');
+    const hurt = s.members
+      .slice(0, s.size)
+      .map((m, i) => [i, m])
+      .filter(([i, m]) => b.party[i] && m.status !== 'D' && m.hp < m.maxHp * 0.4)
+      .sort((a, c) => a[1].hp / a[1].maxHp - c[1].hp / c[1].maxHp);
+    B.key('A');
+    await sleep(80);
+    await B.ready(2000);
+    if (hurt.length && s.mixtures[sp] > 0 && me.mp >= g.data.exe.spellMp[sp] && (await B.pick(/^Cast$/))) {
+      const who = hurt[0][0];
+      await fightMenus(
+        (m, st) => {
+          if (m.title === 'Spells' && !st.sp) return ((st.sp = 1), m.labels[sp]);
+          if (m.title === 'Who' || (m.labels.length === s.size && m.labels[who] === s.members[who].name)) return who;
+          return null;
+        },
+        { max: 8 },
+      );
+      return;
+    }
+    // A weapon below the magic axe misses every blow here (combat.ts): such a member strikes nothing and waits.
+    const hits = me.weapon >= 11;
+    if (hits && B.menu() && (await B.pick(/^Attack \(/))) return;
+    const f = hits ? stepBesideFoe(at) : null;
+    await B.closeMenus();
+    await B.ready(2000);
+    if (f !== null) return press(FACING_KEY[f]);
+    // No foe this member can come at (beyond an energy field, the run's Daemons): out by the plan's side, as a room
+    // is left once its foes are gone - a room left costs nothing (combat.ts fleeCosts).
+    if (!foeReachable()) return fieldTake(fieldSide(at));
+    return press('B');
+  };
+  /**
+   * A foe a blow may strike: not the innocent's, nor one on ground no blow enters (combat.ts unstruck: Ghosts stood in
+   * a room's rock in the 12e run, beside three members who passed their turns).
+   */
+  const struckable = (f) => {
+    const b = g.battle;
+    return !!f && !(b.provoked && notEvilFoe(f.base)) && !dmods.combat.unstruck(b.field[f.y * 11 + f.x]);
+  };
+  /** Whether any member able to strike here can come beside a foe a blow strikes (or stands beside one). */
+  const foeReachable = () => {
+    const b = g.battle;
+    return b.party.some((p, i) => {
+      if (!p || g.s.members[i].weapon < 11) return false;
+      const near = b.foes.some((f) => struckable(f) && Math.abs(f.x - p.x) + Math.abs(f.y - p.y) === 1);
+      return near || stepBesideFoe(p) !== null;
+    });
+  };
+  /**
+   * The first step (W N E S) toward a square beside the nearest foe not innocent, by the field's walkable squares (fire,
+   * poison, sleep and lava too: a lava lizard stood on lava with only a sling beside it in the 12e run; never an energy
+   * field), never through a member's or a foe's square; null where none is reached (or this member is beside one).
+   */
+  const stepBesideFoe = (at) => {
+    const b = g.battle;
+    const taken = new Set();
+    b.party.forEach((p) => p && taken.add(p.y * 11 + p.x));
+    b.foes.forEach((f) => f && taken.add(f.y * 11 + f.x));
+    const goals = new Set();
+    for (const f of b.foes)
+      if (struckable(f))
+        for (const [dx, dy] of [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ]) {
+          const [x, y] = [f.x + dx, f.y + dy];
+          if (x >= 0 && y >= 0 && x <= 10 && y <= 10) goals.add(y * 11 + x);
+        }
+    if (goals.has(at.y * 11 + at.x)) return null;
+    const seen = new Map([[at.y * 11 + at.x, -1]]);
+    const queue = [at.y * 11 + at.x];
+    for (let h = 0; h < queue.length; h++) {
+      const i = queue[h];
+      const [x, y] = [i % 11, Math.floor(i / 11)];
+      for (const [f, dx, dy] of [
+        [0, -1, 0],
+        [1, 0, -1],
+        [2, 1, 0],
+        [3, 0, 1],
+      ]) {
+        const [nx, ny] = [x + dx, y + dy];
+        const j = ny * 11 + nx;
+        if (nx < 0 || ny < 0 || nx > 10 || ny > 10 || seen.has(j) || taken.has(j)) continue;
+        // What a member walks onto (fire, poison, sleep and lava too: hurt, not barred); an energy field bars.
+        if (!B.walkable(b.field[j])) continue;
+        const first = seen.get(i) < 0 ? f : seen.get(i);
+        if (goals.has(j)) return first;
+        seen.set(j, first);
+        queue.push(j);
+      }
+    }
+    return null;
+  };
+  /**
    * The key's part at an altar room (use.ts C_01E1): Use, the stones, and the four colours of KEY_COLOURS[part] from
    * the menus (A-D), in turn. Whether the part is held after.
    */
@@ -3450,6 +3570,8 @@
   B.dungeon = async (goals, { budget = 30000, levels = null } = {}) => {
     /** `levels`: a shot and a kept save (that prefix and the level) each time the party comes onto a new level. */
     let lastZ = levels && g.inDungeon ? -1 : null;
+    /** The move a heal was last tried on (once a move: the caster's magic comes back a point a move). */
+    let healTried = -1;
     await mods;
     await dReady;
     const D = dmods.dungeon;
@@ -3538,7 +3660,9 @@
           continue;
         }
       }
-      // In the Abyss, a camp where the party is under half its hit points (Ruling 3 of plan 12e): once a hundred moves.
+      // In the Abyss, Heal where a member is under 0.7 (mixtures and magic as they last), then a camp where the party is
+      // under half its hit points (Ruling 3 of plan 12e): once a hundred moves.
+      if (goal.abyss !== undefined && healTried !== s.moves && (healTried = s.moves) && (await B.healAll(0.7))) continue;
       if (goal.abyss !== undefined && s.lastCamp !== Math.floor(s.moves / 100) && partyBelow(0.5)) {
         await dCmd(/^Hole up$/);
         B.note('camped below', { z: s.z, hp: s.members.slice(0, s.size).map((m) => m.hp) });
@@ -3683,7 +3807,11 @@
   B.openAbyss = async () => {
     await endReady;
     const A = endMods.abyss;
-    if (A.abyssOpen(g)) return true;
+    await B.toPrompt();
+    if (A.abyssOpen(g) && A.atMouth(g)) return true;
+    // By sea (the isle's inlet is the only way, and its fleet waits there: bot.runFleet), then on to the mouth.
+    if (g.town) await B.leave();
+    if (B.region(g.s.x, g.s.y) !== B.region(...MOUTH)) await B.runFleet();
     if (!(await B.travel(...MOUTH))) return false;
     await B.toPrompt();
     if (B.ship()) await B.cmd(/^(X-it|Disembark)$/);
@@ -3696,7 +3824,125 @@
       B.note(g.s.items & (1 << A.USED[what]) ? `${what} used` : `${what} not used`);
     }
     if (A.abyssOpen(g)) await B.shot('e-mouth-open');
-    return A.abyssOpen(g);
+    return A.abyssOpen(g) && A.atMouth(g);
+  };
+  /**
+   * The pirate fleet at the Abyss's inlet (wanderers.ts afterStep, C_280A: a step east onto the inlet's square brings
+   * AVATAR.EXE's eight pirates into the lagoon beyond). The only way to the isle by sea is that square, the inlet a
+   * channel a square wide between mountains (WORLD.MAP), and a ship that waits in the lagoon or the channel is sunk by
+   * the fleet's broadsides (the 12e run's first descents: four deaths, one with the wheel's hull of 99 waiting in the
+   * channel). So the ship waits west of the inlet, the fleet not yet come, for a wind that does not hold her back going
+   * east (move.ts windLets: into it one move in four), takes the wheel's hull, and runs east along the inlet's row
+   * through the lagoon to its east shore (the fleet's eight lie off that row, none lined up across its bows at the
+   * start), X-its and steps ashore. Whether ashore on the isle.
+   */
+  B.runFleet = async ({ windWait = 400 } = {}) => {
+    const [ix, iy] = [0xdd, 0xe0];
+    const W = g.data.world;
+    // The lagoon's east shore on the inlet's row: the first land east of the inlet.
+    let shore = ix + 1;
+    while (shore < ix + 20 && W[iy * 256 + shore] < 0x02) shore++;
+    if (!(await B.sailTo(ix - 1, iy))) return false;
+    await B.mountWheel();
+    const deaths = B.log.deaths;
+    // A wind that blows from the east (U.play.wind 2: toward the west) holds the ship back: waited out here.
+    await B.waitUntil(() => U.play?.wind !== 2 || !B.ship(), windWait);
+    B.note('fleet', { hull: g.s.hull, wind: U.play?.wind });
+    // East, a press at a time (a ship turns before she sails another way; the wind may hold her): to the square before
+    // the shore, then X-it and ashore.
+    // Each press planned afresh over the lagoon's water round whatever stands on it (a pirate, or a ship a beaten one
+    // left - the run's fourth sinking was a ship pressed east against one for twenty turns under the fleet's fire); a
+    // pirate in the way and beside, attacked (boarded).
+    const n = g.monsters;
+    const craftAt = (x, y) =>
+      [...Array(32).keys()].some((i) => n.baseTile[i] >= 0x10 && n.baseTile[i] <= 0x13 && n.x[i] === x && n.y[i] === y);
+    const takenAt = (x, y) => [...Array(32).keys()].some((i) => n.baseTile[i] && n.x[i] === x && n.y[i] === y);
+    const near = (x, y) => DIRS.map(([name, dx, dy]) => [name, x + dx, y + dy]);
+    const inLagoon = (x, y) => x >= ix && x < shore && Math.abs(y - iy) <= 8 && sailable(W[y * 256 + x]);
+    /**
+     * The squares a party on foot crosses to the shore: the landing (the water before it), and the ships left on the
+     * lagoon joined to it - a beaten pirate's ship or a sunk party's lay on the landing itself in the run, and a ship
+     * cannot sail onto another's square, but a party on foot steps across them.
+     */
+    const footway = () => {
+      const out = new Set([`${shore - 1},${iy}`]);
+      const queue = [[shore - 1, iy]];
+      if (!craftAt(shore - 1, iy)) return out;
+      for (let h = 0; h < queue.length; h++)
+        for (const [, x, y] of near(...queue[h]))
+          if (!out.has(`${x},${y}`) && inLagoon(x, y) && craftAt(x, y)) {
+            out.add(`${x},${y}`);
+            queue.push([x, y]);
+          }
+      return out;
+    };
+    /** Where the ship may stop to X-it: the landing if nothing stands there, else a free square beside the footway. */
+    const stops = () => {
+      const way = footway();
+      if (!takenAt(shore - 1, iy)) return new Set([`${shore - 1},${iy}`]);
+      const out = new Set();
+      for (const k of way)
+        for (const [, x, y] of near(...k.split(',').map(Number)))
+          if (inLagoon(x, y) && !takenAt(x, y) && !way.has(`${x},${y}`)) out.add(`${x},${y}`);
+      return out;
+    };
+    // Each press planned afresh over the lagoon's water round whatever stands on it (a pirate, or a ship a beaten one
+    // left - the run's fourth sinking was a ship pressed east against one for twenty turns under the fleet's fire); a
+    // pirate in the way and beside, attacked (boarded).
+    const lagoonStep = (goals) => {
+      const seen = new Map([[`${g.s.x},${g.s.y}`, null]]);
+      const queue = [[g.s.x, g.s.y]];
+      for (let h = 0; h < queue.length; h++) {
+        const [x, y] = queue[h];
+        for (const [name, nx, ny] of near(x, y)) {
+          const k = `${nx},${ny}`;
+          if (seen.has(k) || !inLagoon(nx, ny) || takenAt(nx, ny)) continue;
+          seen.set(k, seen.get(`${x},${y}`) ?? name);
+          if (goals.has(k)) return seen.get(k);
+          queue.push([nx, ny]);
+        }
+      }
+      return null;
+    };
+    for (let k = 0; k < 160 && alive() && B.ship() && !stops().has(`${g.s.x},${g.s.y}`); k++) {
+      if (B.log.deaths !== deaths) return false;
+      await B.toPrompt();
+      const d = lagoonStep(stops());
+      if (d) {
+        await B.step(d);
+        continue;
+      }
+      const beside = DIRS.find(([, dx, dy]) =>
+        [...Array(8).keys()].some((i) => n.baseTile[i] === 0x80 && n.x[i] === g.s.x + dx && n.y[i] === g.s.y + dy),
+      );
+      if (!(beside && (await B.cmd(new RegExp(`^Attack \\(${DIR_WORD[beside[0]]}\\)$`))))) await B.pass(1);
+      await B.toPrompt(20000);
+    }
+    if (B.log.deaths !== deaths || !B.ship() || !stops().has(`${g.s.x},${g.s.y}`)) {
+      B.note('fleet run', { at: [g.s.x, g.s.y], hull: g.s.hull, sunk: B.log.deaths !== deaths });
+      return false;
+    }
+    // Off the ship, and on foot across the footway's ships to the shore.
+    const way = footway();
+    await B.cmd(/^(X-it|Disembark)$/);
+    for (let k = 0; k < 12 && alive() && g.s.x !== shore; k++) {
+      await B.toPrompt();
+      const seen = new Map([[`${g.s.x},${g.s.y}`, null]]);
+      const queue = [[g.s.x, g.s.y]];
+      let first = null;
+      for (let h = 0; h < queue.length && !first; h++)
+        for (const [name, x, y] of near(...queue[h])) {
+          const key = `${x},${y}`;
+          if (seen.has(key) || !(way.has(key) || (x === shore && y === iy))) continue;
+          seen.set(key, seen.get(queue[h].join(',')) ?? name);
+          if (x === shore && y === iy) first = seen.get(key);
+          queue.push([x, y]);
+        }
+      if (!first) break;
+      await B.step(first);
+    }
+    B.note('fleet run', { at: [g.s.x, g.s.y], hull: g.s.hull });
+    return B.region(g.s.x, g.s.y) === B.region(...MOUTH);
   };
   /**
    * An altar of the Abyss answered (abyss.ts abyssAltar): Use stones, then the level's own virtue and stone from their
@@ -3837,6 +4083,27 @@
     }
     return 'budget';
   };
+  /**
+   * Each member awake under `below` of their hit points healed by Heal (Cast, the caster with the most magic, the
+   * member), the most hurt first, while mixtures and magic last. How many were healed.
+   */
+  B.healAll = async (below = 0.7) => {
+    const sp = B.spellIndex('Heal');
+    let n = 0;
+    for (let k = 0; k < 16 && alive(); k++) {
+      const m = g.s.members.slice(0, g.s.size);
+      const hurt = m
+        .map((x, i) => [i, x.hp / x.maxHp])
+        .filter(([i, f]) => f < below && m[i].status !== 'D')
+        .sort((a, b) => a[1] - b[1]);
+      if (!hurt.length || g.s.mixtures[sp] < 1 || casterFor(sp) < 0) break;
+      const hp = m[hurt[0][0]].hp;
+      if (!(await B.cast('Heal', { target: hurt[0][0] }))) break;
+      if (m[hurt[0][0]].hp > hp) n++;
+    }
+    if (n) B.note('healed', { n, hp: g.s.members.slice(0, g.s.size).map((x) => `${x.hp}${x.status}`) });
+    return n;
+  };
   /** Ruling 1 of plan 12e: mended (Lord British for any member under 0.8), food, torches, Dispel and Cure, before the Abyss. */
   B.endMeans = async () => {
     // From the Abyss's isle (no shop, no gate): aboard the ship first, that every shore's shops and healers are in reach.
@@ -3852,11 +4119,13 @@
     await B.mend({ below: 0.8 });
     await B.provision({ food: 400, torches: 20, keys: 0, cures: 8 });
     await B.readySpell('Dispel', 12);
+    // Heal for the Abyss's corridors between its rooms (auto combat casts nothing; camps come once a hundred moves).
+    await B.readySpell('Heal', 30);
     if (partyBelow(0.8)) await B.mend({ below: 0.8 });
     return { torches: g.s.torches, dispel: g.s.mixtures[B.spellIndex('Dispel')], food: Math.floor(g.s.food / 100) };
   };
   /** Into the Abyss (opened first) and down its eight altars to the Codex: what came of it (bot.dungeon's, the chamber's). */
-  B.abyss = async () => {
+  B.abyss = async ({ levels = 'e-level' } = {}) => {
     await dReady;
     await endReady;
     if (!(g.inDungeon && g.s.location === ABYSS_LOC)) {
@@ -3870,7 +4139,7 @@
     }
     return B.dungeon(
       [...Array(8).keys()].map((z) => ({ abyss: z })),
-      { budget: 80000, levels: 'e-abyss' },
+      { budget: 80000, levels },
     );
   };
   /**
@@ -3910,12 +4179,14 @@
     };
     for (let d = 0; d < descents && alive(); d++) {
       const inside = g.inDungeon && g.s.location === ABYSS_LOC;
-      if (!inside && (partyBelow(0.8) || g.s.torches < 10 || g.s.mixtures[B.spellIndex('Dispel')] < 8))
+      const mixed = (name, n) => g.s.mixtures[B.spellIndex(name)] >= n;
+      if (!inside && (partyBelow(0.8) || g.s.torches < 10 || !mixed('Dispel', 8) || !mixed('Heal', 10)))
         await step(d ? `means-${d}` : 'means', () => B.endMeans());
       if (!inside && !endMods.abyss.abyssOpen(g)) await step('open', () => B.openAbyss());
-      const r = await step(d ? `abyss-${d}` : 'abyss', () => B.abyss());
+      const r = await step(d ? `abyss-${d}` : 'abyss', () => B.abyss({ levels: `${keep}-level` }));
       if (r === 'the end') return out;
-      if (r !== 'raised' && r !== 'sent out') return out;
+      // Raised, sent out, or the mouth not reached (a voyage lost at sea): again, from where the party stands.
+      if (!['raised', 'sent out', 'not open', 'not entered', 'out'].includes(r)) return out;
     }
     return out;
   };
@@ -4153,13 +4424,14 @@
 
   /**
    * Where the run stands posted to serve.mjs every half minute (screenshots/u4-pilot/status.json): for a session's
-   * watcher outside the page (plan 12e). `bot.task` is the step running, set by bot.fullRun and bot.end.
+   * watcher outside the page (plan 12e). `bot.task` is the step running, set by bot.fullRun and bot.end; `bot.statusName`
+   * another file's name, for a second page beside the first (Steam's copy).
    */
   const poster = setInterval(() => {
     if (!alive()) return clearInterval(poster);
     if (!g.inPlay) return;
     const st = { ...B.status(), task: B.task ?? null, keys: B.log.keys, fights: B.log.fights, wall: Date.now() };
-    void B.post('status', JSON.stringify(st));
+    void B.post(B.statusName ?? 'status', JSON.stringify(st));
   }, 30000);
 
   B.observe();

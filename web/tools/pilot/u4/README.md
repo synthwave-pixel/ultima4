@@ -91,8 +91,8 @@ while it waits (`src/ui/holds.ts`), and a held d-pad walks on.
   and townsfolk as walls; `bot.walk(x, y, { budget })` walks it a step at a
   time, planning again each step, with Auto combat on All; a fight met is
   `bot.fight()`: Auto combat plays the turns, and where it hands one back,
-  the member's first Attack, else Pass. Below ground it does nothing yet
-  (plan 12d plays the dungeons in the first person).
+  the member's first Attack, else Pass. Below ground `bot.path` and
+  `bot.walk` do nothing: `bot.dungeon` (plan 12d) walks there.
 - `bot.shot(name)` a PNG of the canvas, posted to `../shots.mjs`.
 
 ## Britannia and the places (plan 12b)
@@ -253,6 +253,39 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
 - **The leg.** `bot.below({ keep })` plays the steps in turn, each skipped
   once had, a save kept after each, the seconds, moves and deaths in
   `bot.log.leg`. `bot.status()` says where the run stands.
+
+## The end (plan 12e)
+
+- **The mouth.** `bot.openAbyss()` goes to the Abyss's mouth on foot and
+  Uses the bell, the book and the candle there in that order (each only where
+  it is still to be used: the bits outlive a death). `bot.endMeans()` mends
+  (Lord British for anyone under four fifths), buys food, torches, Cure and
+  Dispel - from the mouth's isle by the ship, or a pirate's taken from its
+  shore where a broadside has cleared the one left there.
+- **The Abyss.** `bot.abyss()` enters and plays `bot.dungeon` with a goal
+  `{ abyss: z }` a level: met once an altar of level z is answered (a cell the
+  file has as an altar is a ladder down as the level stands) and the party is
+  below it - never by a level reached by another ladder first. On the altar,
+  `bot.answerAltar(z)`: Use stones, the level's virtue and stone from their
+  menus (the virtues' names and the stones' colours, read now). The party
+  camps (Hole up) where it is under half; a save is kept on each new level
+  (`dungeon(goals, { levels })`).
+- **The chamber.** `bot.codex()` answers every menu by its title: the Word's
+  lists by the passage's syllables in order, each of the eleven by its place
+  in the list of answers, the last spelt from the infinity word's letters and
+  Done; pages turned with A, never at a menu. It keeps the log and a picture
+  before the ending's last press, which reloads the page to the title.
+- **The leg.** `bot.end({ keep })`: the means, the mouth, the Abyss and the
+  chamber, again after a raising (three descents at most); a save after each
+  step, `bot.log.leg` and `bot.log.end` (the chamber's seconds and keys).
+- **The run whole.** `bot.fullRun({ keep })` chains the legs from the title:
+  a new game (Modern, The Reading's Choose of Honor), 12b's places, words and
+  Lord British, 12c's runes, companions, virtues and shrines, 12d's
+  `bot.below`, 12e's `bot.end` - each step skipped once its end is had, so it
+  resumes after a reload; a save after each, `bot.log.run` its numbers.
+- **Watching.** The bot posts `bot.status()` with `bot.task` to serve.mjs every
+  half minute (`screenshots/u4-pilot/status.json`), for a watcher outside the
+  page.
 
 ## The run's log
 
