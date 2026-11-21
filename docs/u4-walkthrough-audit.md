@@ -440,3 +440,22 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
 - **Later: ships and the lake.** Review how ships and Lock Lake work as a whole: the whirlpool's carrying, the ships
   left on the lake, more than one ship, the pirates as the only source, the hull, and whether Summon a ship is the
   right answer or a stopgap.
+
+### After 12e (2026-11-21)
+
+- **The Abyss's way in, in the journal (the owner's).** Its hint now tells of the inlet's fleet (C_280A: eight pirate
+  ships set about the inlet as a ship enters, pinned by journalPages.test against `exe.pirateFleet` and WORLD.MAP),
+  best run past across the lagoon to the landing rather than waited out in the channel, and of the spells the levels
+  below ask for: many Dispel, Heal and Undead (`journalHints.ts` wayIn).
+- **Awaiting the owner's word: ships at sea.** The owner's idea: in Story and Modern a ship sinks only with the party
+  aboard and every member dead ("ship sunk" then, a defeat at sea), and a ship no one is aboard is never sunk nor shot
+  away (C_5569's missile clears a parked ship today). To settle: whether the hull's count stays (shown, mended by the
+  wheel) or goes.
+- **A beaten pirate's ship blocking a landing.** 1985 already answers it: X-it at sea, step onto the other ship, Board
+  (a new hull, 50), or walk over the ships to the shore. Kept.
+- **The gremlin.** Each foe turn beside a member (one step, not fleeing) it takes 25 rations, no roll, then strikes
+  (C_9CBC; every mode). Awaiting the owner's word.
+- **Rooms with no blow to strike.** 1985's answers: Tremor strikes every foe on the field (no reach asked), Undead
+  frightens the undead (ghosts in the walls) off; Dispel opens the fields; Negate stills the Balron's and the Reaper's
+  sleep; a member poisoned cannot be put to sleep. Leaving a room costs no virtue. Awaiting the owner's word on easing
+  these, and on adding Tremor to the Abyss's hint.

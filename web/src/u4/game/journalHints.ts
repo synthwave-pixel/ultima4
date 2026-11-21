@@ -130,7 +130,9 @@ export function whereIs(g: U4Game, x: number, y: number, self = 0): string {
  * from each mouth - cut off from every castle, towne, village and moongate. Deceit's mouth on a small isle of its own;
  * Covetous's a lone square of shore under the mountains; Shame's in a little land among the mountains the open sea
  * reaches by an inlet; Hythloth's in a valley no ship's water touches, entered from below Lord British's castle; the
- * Abyss's land, the sea at one square of it, with no grass, where alone a balloon lands.
+ * Abyss's land, the sea at one square of it, with no grass, where alone a balloon lands. The Abyss's hint also tells of
+ * its fleet (C_280A: eight pirate ships set about the inlet as a ship enters), best run past across the lagoon, and of
+ * the spells the levels below ask for (the owner's, after 12e).
  */
 export const DUNGEON_WAYS: Readonly<Partial<Record<number, 'isle' | 'shore' | 'inlet' | 'valley' | 'abyss'>>> = {
   17: 'isle',
@@ -152,7 +154,11 @@ function wayIn(g: U4Game, place: number): string {
     case 'valley':
       return ` No ship reaches it: its mouth lies in a valley ringed by mountains. The way in is from below ${placeCalled(g, 1)}.`;
     case 'abyss':
-      return ' Mountains wall its isle, but an inlet of the sea reaches in; no grass grows there, so a balloon cannot land. Bring a ship.';
+      return (
+        ' Mountains wall its isle, but an inlet of the sea reaches in; no grass grows there, so a balloon cannot land.' +
+        ' Bring a ship: pirate ships lie in wait in the inlet, so sail on across the lagoon to the landing rather than' +
+        ' lingering in the channel. Below, carry many spells of Dispel, Heal and Undead.'
+      );
     default:
       return '';
   }

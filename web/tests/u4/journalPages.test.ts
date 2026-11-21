@@ -208,10 +208,18 @@ describe('how each dungeon is reached (journalHints.ts DUNGEON_WAYS), as the wor
     const abyss = land(24);
     expect(DUNGEON_WAYS[24]).toBe('abyss');
     expect([abyss.shore.size, abyss.grass]).toEqual([1, 0]);
+    // The fleet (C_280A): eight pirate ships, every one on the sea's water by the Abyss's one landing square.
+    const [landing] = [...abyss.shore];
+    const [lx, ly] = [landing % 256, Math.floor(landing / 256)];
+    expect(exe.pirateFleet).toHaveLength(8);
+    for (const f of exe.pirateFleet) {
+      expect(sea.has(at([f.x, f.y]))).toBe(true);
+      expect(Math.max(Math.abs(f.x - lx), Math.abs(f.y - ly))).toBeLessThan(16);
+    }
     // The journal's Dungeons page carries each.
     const hints = page(g, 'Dungeons').map((l) => l.hint ?? '');
     expect(hints).toHaveLength(8);
-    const ship = /bring a ship\.$/i;
+    const ship = /bring a ship[.:]/i;
     expect(hints.map((h) => ship.test(h))).toEqual([true, false, false, false, true, true, false, true]);
     expect(hints[0]).toMatch(/small isle/);
     expect(hints[4]).toMatch(/shore.*mountains/);
@@ -220,6 +228,9 @@ describe('how each dungeon is reached (journalHints.ts DUNGEON_WAYS), as the wor
     expect(hints[6]).toMatch(new RegExp(`below ${exe.names[92]}’s castle`));
     expect(hints[7]).toMatch(/inlet of the sea/);
     expect(hints[7]).toMatch(/balloon cannot land/);
+    expect(hints[7]).toMatch(/pirate ships lie in wait/);
+    expect(hints[7]).toMatch(/across the lagoon/);
+    expect(hints[7]).toMatch(/Dispel, Heal and Undead/);
     for (const i of [1, 2, 3]) expect(hints[i]).toMatch(/^It lies [^.]*\.$/);
   });
 
