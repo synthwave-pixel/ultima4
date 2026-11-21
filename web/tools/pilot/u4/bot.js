@@ -58,13 +58,19 @@
   };
 
   // The game's own rules and names, read from its modules (served by the dev server).
-  const mods = Promise.all([import('/src/u4/game/move.ts'), import('/src/u4/data/maps.ts'), import('/src/u4/data/avatarExe.ts')]).then(
-    ([move, maps, exe]) => {
-      B.walkable = move.walkable;
-      B.worldTile = maps.worldTile;
-      B.creatureName = (tile) => exe.creatureName(g.data.exe, tile);
-    },
-  );
+  /** blows.ts notEvil: a foe the innocent's (auto combat spares them in a fight the party began). */
+  let notEvilFoe = () => true;
+  const mods = Promise.all([
+    import('/src/u4/game/move.ts'),
+    import('/src/u4/data/maps.ts'),
+    import('/src/u4/data/avatarExe.ts'),
+    import('/src/u4/game/blows.ts'),
+  ]).then(([move, maps, exe, blows]) => {
+    notEvilFoe = blows.notEvil;
+    B.walkable = move.walkable;
+    B.worldTile = maps.worldTile;
+    B.creatureName = (tile) => exe.creatureName(g.data.exe, tile);
+  });
 
   // --- Watching: after every key, what changed - moves, karma, words heard, fights, deaths, places.
   let seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false, at: null, karma: [...g.s.karma] };
@@ -741,7 +747,56 @@
           continue;
         }
         // A plain Attack only: "Attack!" is the innocent's, in a fight the party began (combat.ts offers).
-        if (!(await B.pick(/^Attack \(/)) && !(await B.pick(/^Pass$/))) B.key('B');
+        if (await B.pick(/^Attack \(/)) continue;
+        // None in reach: a step toward the nearest foe not innocent (handed back, the fight would stand still), else Pass.
+        const b = g.battle;
+        const at = b?.party[b.turn];
+        let toward = null;
+        // A foe on ground no blow reaches (combat.ts nextStep, 1985's COM_CheckHitable: a zorn on a mountain) is drawn
+        // off it: a member beside it steps away, that it follows onto open ground.
+        const unhittable = (f) => {
+          const t = b.field[f.y * 11 + f.x];
+          return t === 0x49 || (t <= 0x80 && t > 0x02 && t !== 0x48 && (t < 0x31 || t > 0x34) && !B.walkable(t));
+        };
+        // Only such foes left: every member draws back from them (the nearest's distance grown), and they follow.
+        const foesLeft = b.foes.filter(Boolean);
+        const lurers = at && foesLeft.length && foesLeft.every(unhittable) ? foesLeft : [];
+        if (lurers.length) {
+          const far = (x, y) => Math.min(...lurers.map((f) => Math.abs(f.x - x) + Math.abs(f.y - y)));
+          const away = DIRS.map(([name, dx, dy]) => [name, at.x + dx, at.y + dy]).find(
+            ([, x, y]) =>
+              x >= 0 &&
+              y >= 0 &&
+              x <= 10 &&
+              y <= 10 &&
+              B.walkable(b.field[y * 11 + x]) &&
+              !b.party.some((p) => p && p.x === x && p.y === y) &&
+              far(x, y) > far(at.x, at.y) &&
+              far(x, y) < 5,
+          );
+          if (away) {
+            await B.closeMenus();
+            await B.ready(2000);
+            B.key(away[0]);
+            await sleep(60);
+            continue;
+          }
+        }
+        if (at && fieldStep)
+          for (const f of b.foes
+            .filter((x) => x && !unhittable(x) && !(b.provoked && notEvilFoe(x.base)))
+            .sort((p, q) => Math.abs(p.x - at.x) + Math.abs(p.y - at.y) - (Math.abs(q.x - at.x) + Math.abs(q.y - at.y)))) {
+            toward = fieldStep(at, -1, f.x, f.y);
+            if (toward !== null) break;
+          }
+        if (toward !== null) {
+          await B.closeMenus();
+          await B.ready(2000);
+          B.key(['left', 'up', 'right', 'down'][toward]);
+          await sleep(60);
+          continue;
+        }
+        if (!(await B.pick(/^Pass$/))) B.key('B');
       } else if (B.waiting() && !B.menu()) {
         // Between turns a message waiting, or the won field: B leaves it.
         B.key('B');
@@ -1153,6 +1208,8 @@
   B.travel = async (x, y, { hunt = true } = {}) => {
     await mods;
     await B.toPrompt();
+    // Aboard the balloon (plan 12d): down on the castle's land and off it first.
+    if (g.s.transport === 0x18 && B.alight && !(await B.alight())) return false;
     if (g.town) await B.leave();
     if (g.s.location !== 0) return false;
     const want = B.region(x, y);
@@ -2784,6 +2841,17 @@
       // The knob: A (the castle), the vision paged through.
       await B.drive((m) => (m.labels[0] === 'A' ? 0 : null), { max: 40 });
     } else await B.search();
+    // A reagent's tier is the moves' sixteens (search.ts lastFound = moves & 0xF0), and the moons come round new every
+    // 512 moves - the same sixteens each time: one found at a window's start bars the other's at every later start.
+    // The next sixteen of the same window tried (plan 12d's mandrake, twice "Nothing Here!" after the nightshade).
+    const sameTier = () => JSON.stringify([g.s.reagents]) === JSON.stringify([JSON.parse(before)[2]]);
+    if ((what === 'mandrake' || what === 'nightshade') && sameTier() && (g.s.moves & 0xf0) === g.s.lastFound) {
+      const [x, y] = [g.s.x, g.s.y];
+      const tier = g.s.moves & 0xf0;
+      await B.waitUntil(() => (g.s.moves & 0xf0) !== tier, 20);
+      if (g.s.x !== x || g.s.y !== y) await B.walk(x, y, { budget: 40 });
+      if (U.play?.moons?.trammelPhase === 0 && U.play.moons.feluccaPhase === 0) await B.search();
+    }
     const found = JSON.stringify([g.s.items, g.s.stones, g.s.reagents, g.s.weapons[15], g.s.armours[7]]) !== before || what === 'telescope';
     if (found) (B.log.found ??= []).push(`${what}.${row.place}.${row.x}.${row.y}`);
     B.note(found ? 'found' : 'not found', { what, at: [row.place, row.x, row.y] });
@@ -2929,7 +2997,22 @@
     if (!(await B.fly(row.x, row.y))) return false;
     await B.search();
     B.note(g.s.stones & 0x40 ? 'white stone' : 'no white stone');
+    // Down on grass of the castle's land and off the balloon, or on to Cove where its candle is still wanted.
+    if (holds(ITEMS.candle)) await B.alight();
     return (g.s.stones & 0x40) !== 0;
+  };
+  /** Aboard the balloon: flown to grass of the land of Lord British's castle, landed, and left (X-it). Whether on foot. */
+  B.alight = async () => {
+    if (!aboardBalloon()) return true;
+    const main = B.region(...B.square(1));
+    const [lx, ly] = B.square(6);
+    if (!(await B.fly(lx, ly, { arrive: (x, y) => B.region(x, y) === main && B.worldTile(g.world, x, y) === GRASS, land: true })))
+      return false;
+    await B.toPrompt();
+    if (g.s.flying) await B.cmd(/^Land balloon$/);
+    await B.cmd(/^(X-it|Disembark)$/);
+    await B.toPrompt();
+    return !aboardBalloon();
   };
   /**
    * Cove's candle by the balloon (Ruling 3): flown to grass of Cove's land, landed, X-it, Cove entered and its candle
@@ -3026,10 +3109,10 @@
   /** Whether a goal is met: a stone held, a key's part held, the party out, a cell stood on. */
   const goalMet = (goal) => {
     const s = g.s;
-    if (goal.out)
-      return (
-        !g.inDungeon && s.location === 0 && (goal.loc === undefined || (s.x === B.square(goal.loc)[0] && s.y === B.square(goal.loc)[1]))
-      );
+    if (goal.out) {
+      const at = (l) => s.x === B.square(l)[0] && s.y === B.square(l)[1];
+      return !g.inDungeon && s.location === 0 && (goal.locs ? goal.locs.some(at) : goal.loc === undefined || at(goal.loc));
+    }
     if (goal.stone !== undefined) return (s.stones & (1 << goal.stone)) !== 0;
     if (goal.key !== undefined) return holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][goal.key]);
     return s.location === goal.loc && s.z === goal.z && s.x === goal.x && s.y === goal.y;
@@ -3037,7 +3120,7 @@
   /** Where a goal is reached in the walk's places. */
   const goalAt = (goal) => (at) => {
     // Out: by any dungeon's way up, or by `loc`'s alone (Hythloth's mouth, where the balloon waits).
-    if (goal.out) return at[0] === 0 && (goal.loc === undefined || at[2] === goal.loc);
+    if (goal.out) return at[0] === 0 && (goal.locs ? goal.locs.includes(at[2]) : goal.loc === undefined || at[2] === goal.loc);
     return at[0] === goal.loc && at[1] === goal.z && at[2] === goal.x && at[3] === goal.y;
   };
   /** The goals below now (bot.dungeon's), and the first of them not met. */
@@ -3053,6 +3136,8 @@
     let auto = true;
     // Auto combat seen at All in this fight: Off after that is its hand-back.
     let wasAll = g.options.autoCombat === 'all';
+    /** The member whose turn waits, and since when (auto combat's turn left to the player). */
+    let waitedOn = [-1, 0];
     for (let n = 0; n < 6000 && g.battle && alive(); n++) {
       const b = g.battle;
       const s = g.s;
@@ -3077,6 +3162,18 @@
         continue;
       }
       if (auto) {
+        // A turn auto combat leaves to the player (a foe beside that the weapon cannot strike, autocombat.ts): taken
+        // after a moment - the first Attack, else Pass.
+        if (B.waiting() && b.turn >= 0 && !B.menu()) {
+          if (waitedOn[0] !== b.turn) waitedOn = [b.turn, performance.now()];
+          else if (performance.now() - waitedOn[1] > 1500) {
+            B.key('A');
+            await sleep(80);
+            await B.ready(2000);
+            if (!(await B.pick(/^Attack \(/)) && !(await B.pick(/^Pass$/))) await B.closeMenus();
+            waitedOn = [-1, 0];
+          }
+        } else waitedOn = [-1, 0];
         await sleep(80);
         B.observe();
         continue;
@@ -3320,10 +3417,13 @@
     const keyRoom = (goal) => {
       if (goal.key === undefined || goal.loc !== undefined) return goal;
       // An altar room of the part on level 8 (room 15: x 3 Love, less Truth, more Courage) of the dungeon the party is in.
-      const lv = dungeonFiles().get(g.s.location).levels[7];
-      for (let i = 0; i < 64; i++) {
-        const x = i & 7;
-        if (lv[i] === 0xdf && (x === 3 ? 1 : x < 3 ? 0 : 2) === goal.key) return { ...goal, loc: g.s.location, z: 7, x, y: i >> 3 };
+      // This dungeon's first, else another's (its sides lead between them: ALTAR_LINKS).
+      for (const loc of [g.s.location, 0x17, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16]) {
+        const lv = dungeonFiles().get(loc)?.levels[7];
+        for (let i = 0; lv && i < 64; i++) {
+          const x = i & 7;
+          if (lv[i] === 0xdf && (x === 3 ? 1 : x < 3 ? 0 : 2) === goal.key) return { ...goal, loc, z: 7, x, y: i >> 3 };
+        }
       }
       return goal;
     };
@@ -3442,6 +3542,17 @@
     await B.ready(4000);
     return g.inDungeon;
   };
+  /**
+   * The dungeons (17-22) whose way up comes out on Lord British's castle's land or one the gates reach from it: the ways
+   * out a walk below may take (plan 12d: out by Shame's, on its isle of four squares, the party was left with no ship).
+   */
+  B.goodExits = () => {
+    const home = B.region(...B.square(1));
+    return [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].filter((l) => {
+      const r = B.region(...B.square(l));
+      return r === home || (r >= 0 && B.gateRoute(r, home) !== null);
+    });
+  };
   /** A dungeon's stone (dungeons 17-22: stone loc - 17): in, to its altar, Search, out again. What came of it. */
   B.stoneAt = async (loc, { keep = 'stone' } = {}) => {
     const i = loc - 0x11;
@@ -3449,7 +3560,8 @@
     await B.mend();
     await B.readySpell('Dispel', 6);
     if (!(await B.enterDungeon(loc))) return 'not entered';
-    const r = await B.dungeon([{ stone: i }, { out: true }]);
+    // Out by its own way up, or by one on the castle's land (never another isle's).
+    const r = await B.dungeon([{ stone: i }, { out: true, locs: [...new Set([loc, ...B.goodExits()])] }]);
     B.note('stone', { loc, r, held: (g.s.stones & (1 << i)) !== 0 });
     if (!g.inDungeon && !g.battle) {
       await B.toPrompt();
@@ -3470,8 +3582,12 @@
     if (!parts.length) return 'held';
     await B.mend();
     await B.readySpell('Dispel', 8);
-    if (!(await intoHythloth())) return 'not below';
-    const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true }]);
+    // Down from where the party stands where its land has a dungeon's way in (an isle's: Shame's), else Hythloth from
+    // the castle; out by a way up on the castle's land.
+    const here = B.region(...(g.town ? B.square(g.s.location) : [g.s.x, g.s.y]));
+    const local = [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].find((l) => B.region(...B.square(l)) === here);
+    if (local ? !(await B.enterDungeon(local)) : !(await intoHythloth())) return 'not below';
+    const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true, locs: B.goodExits() }]);
     B.note('key parts', { r, items: g.s.items });
     return r;
   };
