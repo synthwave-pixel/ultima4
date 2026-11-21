@@ -1349,8 +1349,11 @@
     if (g.town) await B.leave();
     const here = B.region(g.s.x, g.s.y);
     const spots = B.huntSpots();
-    // A land too small for a hunt (Cove's five squares): none.
-    if (spots.length < 6) return false;
+    // A land too small for a hunt (Cove's five squares): none - but where pirates lie off it already (the Abyss's isle,
+    // plan 12e), the hunt is there.
+    const n0 = g.monsters;
+    const piratesNear = [...Array(8).keys()].some((i) => n0.baseTile[i] === 0x80 && wrapFar(n0.x[i], n0.y[i], g.s.x, g.s.y) <= 12);
+    if (spots.length < (piratesNear ? 1 : 6)) return false;
     // Two spots apart, to go between.
     const other = spots.find((p) => wrapFar(p.x, p.y, spots[0].x, spots[0].y) >= 40);
     const stands = [spots[0], other ?? spots[0]];
@@ -3119,13 +3122,48 @@
     }
     if (goal.stone !== undefined) return (s.stones & (1 << goal.stone)) !== 0;
     if (goal.key !== undefined) return holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][goal.key]);
+    // An Abyss altar (plan 12e): answered, and the party on a level below it (the eighth: the chamber begun) - never a
+    // level reached by another ladder with the altar still unanswered (Review Focus 3).
+    if (goal.abyss !== undefined) {
+      if (goal.abyss === 7) return codexBegun;
+      return s.location === ABYSS_LOC && g.inDungeon && altarAnswered(goal.abyss) && s.z > goal.abyss;
+    }
     return s.location === goal.loc && s.z === goal.z && s.x === goal.x && s.y === goal.y;
+  };
+  // The Abyss (plan 12e).
+  const ABYSS_LOC = 0x18;
+  const ALTAR = 0xb0;
+  /** Whether the party has come into the Codex's chamber this descent (its first page seen). */
+  let codexBegun = false;
+  /** Whether an altar of the Abyss's level `z` has been answered this descent: a cell the file has an altar is a ladder down now. */
+  const altarAnswered = (z) => {
+    if (g.s.location !== ABYSS_LOC || !g.dungeon) return false;
+    const file = dungeonFiles().get(ABYSS_LOC).levels[z];
+    const live = g.dungeon.levels[z];
+    for (let i = 0; i < 64; i++) if (file[i] === ALTAR && live[i] === 0x20) return true;
+    return false;
+  };
+  /** Where an Abyss altar's goal is reached: an altar of its level as it stands, else (answered) the level below. */
+  const abyssAt = (z) => (at) => {
+    if (at[0] !== ABYSS_LOC || at[4] >= 0) return false;
+    if (!altarAnswered(z)) return at[1] === z && dLevel(ABYSS_LOC, z)[at[3] * 8 + at[2]] === ALTAR;
+    return at[1] === z + 1;
   };
   /** Where a goal is reached in the walk's places. */
   const goalAt = (goal) => (at) => {
     // Out: by any dungeon's way up, or by `loc`'s alone (Hythloth's mouth, where the balloon waits).
     if (goal.out) return at[0] === 0 && (goal.locs ? goal.locs.includes(at[2]) : goal.loc === undefined || at[2] === goal.loc);
     return at[0] === goal.loc && at[1] === goal.z && at[2] === goal.x && at[3] === goal.y;
+  };
+  /**
+   * Where the walk's plan ends for a goal - the same in the corridors and a room's fight (plan 12e: a room planned by
+   * goalAt alone for an Abyss altar found no way, and the party left by the side it came in, again and again).
+   */
+  const reachedOf = (goal) => {
+    if (goal.abyss !== undefined) return abyssAt(goal.abyss);
+    // The key's part goal: the room's cell come into (any way): a step into it.
+    if (goal.key !== undefined) return (at) => at[0] === goal.loc && at[1] === goal.z && at[2] === goal.x && at[3] === goal.y;
+    return goalAt(goal);
   };
   /** The goals below now (bot.dungeon's), and the first of them not met. */
   let dList = [];
@@ -3243,7 +3281,7 @@
     const sides = [0, 1, 2, 3];
     const goal = curGoal();
     if (goal) {
-      const way = dPlan([s.location, s.z, s.x, s.y, s.facing], goalAt(goal));
+      const way = dPlan([s.location, s.z, s.x, s.y, s.facing], reachedOf(goal));
       if (way && typeof way.first === 'number') return [way.first, ...sides.filter((x) => x !== way.first)];
     }
     return sides;
@@ -3409,7 +3447,9 @@
    * d-pad to turn and advance (by the compass where the whole map is up), A's menu to Klimb, Descend, Search, Cast Dispel
    * at a field, Ignite a torch in the dark; fights by bot.fight (a room's by bot.roomFight). 'done', 'raised', 'stuck'.
    */
-  B.dungeon = async (goals, { budget = 30000 } = {}) => {
+  B.dungeon = async (goals, { budget = 30000, levels = null } = {}) => {
+    /** `levels`: a shot and a kept save (that prefix and the level) each time the party comes onto a new level. */
+    let lastZ = levels && g.inDungeon ? -1 : null;
     await mods;
     await dReady;
     const D = dmods.dungeon;
@@ -3470,6 +3510,14 @@
         continue;
       }
       const s = g.s;
+      if (lastZ !== null && s.z > lastZ) {
+        lastZ = s.z;
+        B.note('level', { z: s.z + 1, hp: s.members.slice(0, s.size).map((m) => `${m.hp}${m.status}`) });
+        await B.shot(`${levels}-${s.z + 1}`);
+        if (await B.save()) await B.keep(`${levels}-${s.z + 1}`);
+        await B.keepLog();
+        continue;
+      }
       const spot = `${s.location}.${s.z}.${s.x}.${s.y}.${s.facing}`;
       still = still[0] === spot ? [spot, still[1] + 1] : [spot, 0];
       if (still[1] > 40) {
@@ -3490,15 +3538,18 @@
           continue;
         }
       }
+      // In the Abyss, a camp where the party is under half its hit points (Ruling 3 of plan 12e): once a hundred moves.
+      if (goal.abyss !== undefined && s.lastCamp !== Math.floor(s.moves / 100) && partyBelow(0.5)) {
+        await dCmd(/^Hole up$/);
+        B.note('camped below', { z: s.z, hp: s.members.slice(0, s.size).map((m) => m.hp) });
+        continue;
+      }
       // Light where it is dark and torches are held.
       if (s.flying === 0 && s.torches > 0) {
         await dCmd(/^Ignite torch$/);
         continue;
       }
-      // The key's part goal: the room's cell come into (any way): a step into it.
-      const reached =
-        goal.key !== undefined ? (at) => at[0] === goal.loc && at[1] === goal.z && at[2] === goal.x && at[3] === goal.y : goalAt(goal);
-      const way = dPlan([s.location, s.z, s.x, s.y, -1], reached);
+      const way = dPlan([s.location, s.z, s.x, s.y, -1], reachedOf(goal));
       if (!way) {
         if (++stuck > 3) {
           B.note('below: no way', { at: [s.location, s.z, s.x, s.y], goal: JSON.stringify(goal) });
@@ -3509,7 +3560,11 @@
       }
       stuck = 0;
       if (way.first === 'here') {
-        if (goal.stone !== undefined) await dCmd(/^Search$/);
+        if (goal.abyss !== undefined) {
+          // On the altar: its question answered; the eighth's, the chamber played to its end (or the party sent out).
+          const r = await B.answerAltar(goal.abyss);
+          if (goal.abyss === 7 && r !== 'no effect') return r;
+        } else if (goal.stone !== undefined) await dCmd(/^Search$/);
         else if (goal.key !== undefined) await press('B');
         else if (!goal.out) return 'done';
         continue;
@@ -3604,6 +3659,370 @@
     const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true, locs: B.goodExits() }]);
     B.note('key parts', { r, items: g.s.items });
     return r;
+  };
+
+  // --- The end (plan 12e): bell, book and candle at the mouth, the Abyss's altars, the Codex's chamber, the ending.
+  let endMods = null;
+  const endReady = Promise.all([import('/src/u4/data/codexText.ts'), import('/src/u4/game/abyss.ts')]).then(
+    ([codexText, abyss]) => (endMods = { codexText, abyss }),
+  );
+  /** Whether the party has under `f` of its hit points in all (the dead counted at none). */
+  const partyBelow = (f) => {
+    const m = g.s.members.slice(0, g.s.size);
+    return m.reduce((n, x) => n + (x.status === 'D' ? 0 : x.hp), 0) < f * m.reduce((n, x) => n + x.maxHp, 0);
+  };
+  /** The Use list's line for a thing (use.ts held: its word from AVATAR.EXE's list, capitalised), as a pattern. */
+  const useLine = (what) => {
+    const w = g.data.exe.items.use.words.find((x) => x.what === what)?.word ?? what;
+    return new RegExp(`^${w}$`, 'i');
+  };
+  /**
+   * The Abyss opened (use.ts C_0487, C_04C0, C_0501): to the mouth's square on foot, then the bell rung, the book read
+   * and the candle lit there, in that order - each only where it is still to be used. Whether the mouth is open.
+   */
+  B.openAbyss = async () => {
+    await endReady;
+    const A = endMods.abyss;
+    if (A.abyssOpen(g)) return true;
+    if (!(await B.travel(...MOUTH))) return false;
+    await B.toPrompt();
+    if (B.ship()) await B.cmd(/^(X-it|Disembark)$/);
+    if (B.onHorse()) await B.cmd(/^Dismount$/);
+    await B.toPrompt();
+    if (!A.atMouth(g)) return false;
+    for (const what of ['bell', 'book', 'candle']) {
+      if (g.s.items & (1 << A.USED[what])) continue;
+      await B.use(useLine(what));
+      B.note(g.s.items & (1 << A.USED[what]) ? `${what} used` : `${what} not used`);
+    }
+    if (A.abyssOpen(g)) await B.shot('e-mouth-open');
+    return A.abyssOpen(g);
+  };
+  /**
+   * An altar of the Abyss answered (abyss.ts abyssAltar): Use stones, then the level's own virtue and stone from their
+   * menus - level z's by the game's own lists (the virtues' names, the stones' colours), read now. The eighth's opens the
+   * Codex's chamber, played by bot.codex(). 'answered', 'no effect', or the chamber's end.
+   */
+  B.answerAltar = async (z) => {
+    await endReady;
+    const virtue = virtueNames()[z];
+    const colour = g.data.exe.items.stoneColours[z];
+    await B.shot(`e-altar-${z + 1}`);
+    if (!(await dCmd(/^Use stones$/))) return 'no effect';
+    const st = {};
+    for (let k = 0; k < 12 && alive(); k++) {
+      await B.ready(3000);
+      const m = B.menu();
+      if (!m) break;
+      if (!st.virtue && m.labels.includes(virtue)) {
+        st.virtue = await B.pick(virtue);
+        continue;
+      }
+      if (st.virtue && !st.colour && m.labels.includes(colour)) {
+        st.colour = await B.pick(colour);
+        if (z === 7) break;
+        continue;
+      }
+      // A menu neither answer is on: left (B is 1985's empty answer: nothing said, nothing lost).
+      await B.closeMenus();
+      break;
+    }
+    if (z === 7 && st.colour) return B.codex();
+    await B.ready(3000);
+    const ok = altarAnswered(z);
+    (B.log.altars ??= []).push([g.s.moves, z + 1, ok]);
+    B.note(ok ? 'altar answered' : 'altar: no effect', { level: z + 1 });
+    return ok ? 'answered' : 'no effect';
+  };
+  /**
+   * The Codex's chamber (codex.ts C_31F4), every menu answered by its title from the game's own lists: the Word by the
+   * passage's syllables in order (each list's next, the word so far in its title), each of the eleven by its place in
+   * the list of answers (question q's line q: the virtues, then the principles), the last spelt from the infinity
+   * word's letters (the runes' letters offered), then Done; every page turned with A (never a bare A at a menu: Review
+   * Focus 1). The log and pictures kept before the ending's last press, which reloads the page to the title. 'the end',
+   * 'sent out', or why it stopped.
+   */
+  B.codex = async () => {
+    await endReady;
+    codexBegun = true;
+    const exe = g.data.exe;
+    const end = exe.end;
+    const parts = endMods.codexText.syllables(exe.codex.passage);
+    const answers = [...virtueNames(), ...exe.codex.principles.map((p) => p.charAt(0).toUpperCase() + p.slice(1))];
+    const infinity = exe.codex.infinity.toUpperCase();
+    const norm = (t) => t.replace(/\s+/g, '').toLowerCase();
+    const t0 = performance.now();
+    const k0 = B.log.keys;
+    let asked = 0;
+    const shot = new Set();
+    const once = async (name) => {
+      if (shot.has(name)) return;
+      shot.add(name);
+      await B.shot(name);
+    };
+    B.note('codex', { size: g.s.size, karma: g.s.karma.join(',') });
+    for (let n = 0; n < 4000 && alive(); n++) {
+      if (!g.inDungeon && g.s.location === 0) {
+        B.note('codex: sent out', { asked, at: [g.s.x, g.s.y] });
+        codexBegun = false;
+        return 'sent out';
+      }
+      await B.ready(4000);
+      const m = B.menu();
+      const screen = norm(B.screenText().join(''));
+      if (m) {
+        await sleep(150);
+        if (m.title.startsWith('Word:')) {
+          await once('e-codex-word');
+          const word = m.title.slice(5).trim().toLowerCase();
+          const i = parts.findIndex((_, k) => parts.slice(0, k).join('').toLowerCase() === word);
+          const next = parts[i];
+          if (i < 0 || !m.labels.includes(next)) {
+            B.note('codex: syllable not offered', { picked: word.length, of: parts.length });
+            return 'syllable not heard';
+          }
+          await B.pick(next);
+        } else if (m.title === 'Answer') {
+          // The question on screen where it can be read whole; else the count of those answered.
+          let q = asked;
+          for (let k = end.questions.length - 1; k >= 0; k--)
+            if (screen.includes(norm(end.questions[k]).slice(-24))) {
+              q = k;
+              break;
+            }
+          if (q !== asked) B.note('codex: question read', { counted: asked, read: q });
+          if (q === 0 || q === 7) await once(`e-codex-question-${q + 1}`);
+          await B.pick(answers[q]);
+          asked = q + 1;
+        } else if (m.title.startsWith('Answer:')) {
+          await once('e-codex-last');
+          const picked = m.title.slice(7).trim().toUpperCase();
+          const whole = m.labels.find((l) => l.toUpperCase() === infinity);
+          if (picked === infinity) await B.pick('Done');
+          else if (!picked && whole) await B.pick(whole);
+          else {
+            const letter = m.labels.find((l) => l.toUpperCase() === infinity[picked.length]);
+            if (!letter) {
+              B.note('codex: letter not offered', { at: picked.length });
+              return 'letter not offered';
+            }
+            await B.pick(letter);
+          }
+        } else {
+          B.note('codex: a menu not the chamber’s', { title: m.title });
+          return 'unknown menu';
+        }
+        continue;
+      }
+      if (!B.waiting()) {
+        await sleep(100);
+        continue;
+      }
+      // A page waiting for a key. The congratulations' the last: everything kept before the press that reloads.
+      const c1 = norm(end.congratulations[1]);
+      if (screen.includes(`${g.s.moves}${c1}`.slice(0, 24))) {
+        await once('e-congratulations');
+        const row = { seconds: Math.round((performance.now() - t0) / 1000), keys: B.log.keys - k0, moves: g.s.moves };
+        B.log.end = row;
+        B.note('the end', row);
+        await B.keepLog('e-log');
+        await B.keepLog();
+        B.key('A');
+        return 'the end';
+      }
+      if (screen.includes(norm(end.ending[0]).slice(0, 30))) await once('e-ending-voice');
+      if (screen.includes(norm(end.ending[6]).slice(0, 30))) await once('e-ending-stones');
+      B.key('A');
+      await sleep(200);
+    }
+    return 'budget';
+  };
+  /** Ruling 1 of plan 12e: mended (Lord British for any member under 0.8), food, torches, Dispel and Cure, before the Abyss. */
+  B.endMeans = async () => {
+    // From the Abyss's isle (no shop, no gate): aboard the ship first, that every shore's shops and healers are in reach.
+    await B.toPrompt();
+    // The ship left by the mouth may be gone (a pirate's broadside clears whatever thing its shot meets, C_5569): a
+    // pirate's taken from the shore then (bot.huntShip), as 12d's Ruling 1 hunts again for a ship lost.
+    if (!g.town && !B.ship() && !(shopsOf('guild').length && shopsOf('healer').length)) {
+      if (!(await B.toShip())) {
+        B.note('end: no ship, hunting');
+        await B.huntShip({ max: 3000 });
+      }
+    }
+    await B.mend({ below: 0.8 });
+    await B.provision({ food: 400, torches: 20, keys: 0, cures: 8 });
+    await B.readySpell('Dispel', 12);
+    if (partyBelow(0.8)) await B.mend({ below: 0.8 });
+    return { torches: g.s.torches, dispel: g.s.mixtures[B.spellIndex('Dispel')], food: Math.floor(g.s.food / 100) };
+  };
+  /** Into the Abyss (opened first) and down its eight altars to the Codex: what came of it (bot.dungeon's, the chamber's). */
+  B.abyss = async () => {
+    await dReady;
+    await endReady;
+    if (!(g.inDungeon && g.s.location === ABYSS_LOC)) {
+      if (!(await B.openAbyss())) return 'not open';
+      await B.toPrompt();
+      codexBegun = false;
+      await B.cmd(/^Enter$/);
+      await B.ready(4000);
+      if (!g.inDungeon) return 'not entered';
+      B.note('into the abyss');
+    }
+    return B.dungeon(
+      [...Array(8).keys()].map((z) => ({ abyss: z })),
+      { budget: 80000, levels: 'e-abyss' },
+    );
+  };
+  /**
+   * The leg of plan 12e from where it stands (`save-b-skull-cast`): the means, the mouth opened, the Abyss and the
+   * Codex - again after a raising, three descents at most (Ruling 4). A save kept after each step (`keep` its prefix),
+   * the seconds, moves and deaths in `bot.log.leg`. What came of it.
+   */
+  B.end = async ({ keep = 'e', descents = 3 } = {}) => {
+    await endReady;
+    const out = [];
+    const step = async (name, run) => {
+      const [t0, m0, d0, k0] = [performance.now(), g.s.moves, B.log.deaths, B.log.keys];
+      let r;
+      try {
+        r = await run();
+      } catch (e) {
+        r = `error: ${e.message}`;
+      }
+      const row = {
+        step: name,
+        r: JSON.stringify(r)?.slice(0, 120),
+        seconds: Math.round((performance.now() - t0) / 1000),
+        moves: g.s.moves - m0,
+        keys: B.log.keys - k0,
+        deaths: B.log.deaths - d0,
+      };
+      (B.log.leg ??= []).push(row);
+      out.push(row);
+      B.note('leg', row);
+      if (r !== 'the end' && !g.battle && (await B.toPrompt(3000))) {
+        if (g.town) await B.leave();
+        await B.save();
+        await B.keep(`${keep}-${name}`);
+        await B.keepLog(`${keep}-log`);
+      }
+      return r;
+    };
+    for (let d = 0; d < descents && alive(); d++) {
+      const inside = g.inDungeon && g.s.location === ABYSS_LOC;
+      if (!inside && (partyBelow(0.8) || g.s.torches < 10 || g.s.mixtures[B.spellIndex('Dispel')] < 8))
+        await step(d ? `means-${d}` : 'means', () => B.endMeans());
+      if (!inside && !endMods.abyss.abyssOpen(g)) await step('open', () => B.openAbyss());
+      const r = await step(d ? `abyss-${d}` : 'abyss', () => B.abyss());
+      if (r === 'the end') return out;
+      if (r !== 'raised' && r !== 'sent out') return out;
+    }
+    return out;
+  };
+
+  /**
+   * The run whole from the title (plan 12e, Task 3): 12a-12e's legs as their plans played them, step by step - each
+   * skipped once its end is had, so a reload or a stop resumes at the first not done (evaluate the bot, journey onward,
+   * `bot.fullRun()` again). The title (a new game in Modern, The Reading's Choose of Honor: Ruling 6), 12b's places and
+   * words, 12c's runes, virtues, shrines and companions, 12d's things and below (bot.below), 12e's end (bot.end). A save
+   * kept after each step (`keep` its prefix), its seconds, moves, keys, fights and deaths in `bot.log.run`. `only`: the
+   * steps to play (their names). What came of each.
+   */
+  B.fullRun = async ({ keep = 'f', only = null, rules = /^Modern/, reading = 'Honor' } = {}) => {
+    await mods;
+    const s = () => g.s;
+    const toured = () => (B.log.toured ??= []);
+    /** The places 12b plays: every one but Cove (Lock Lake's: 12d's) - Buccaneer's Den and Serpent's Hold by ship. */
+    const PLACES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    const placesLeft = () => PLACES.filter((l) => !toured().includes(l) && (B.log.tourTries?.[l] ?? 0) < 2);
+    const all = (f) => s().karma.every(f);
+    const steps = [
+      [
+        'title',
+        () => g.inPlay && B.log.run?.some((r) => r.step === 'title'),
+        async () => (await B.newGame({ rules, reading }), { name: s().members[0].name, rules: g.options.rules }),
+      ],
+      [
+        'places',
+        () => placesLeft().length === 0,
+        async () => {
+          const out = [];
+          // The nearest first each time (another land weighed as a ride or a voyage).
+          for (let left = placesLeft(); left.length && alive(); left = placesLeft()) {
+            left.sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
+            const loc = left[0];
+            (B.log.tourTries ??= {})[loc] = (B.log.tourTries[loc] ?? 0) + 1;
+            await B.mend();
+            const r = await B.tour([loc], { keep: `${keep}-tour` });
+            if (r[0]?.place && r[0].place !== 'not reached' && r[0].place !== 'not entered') toured().push(loc);
+            out.push([loc, r[0]?.place]);
+            if (s().food < 10000) await B.provision({ food: 300, torches: 0, keys: 0 });
+          }
+          return out;
+        },
+      ],
+      [
+        'words',
+        () => B.wordsNeeded().missing.length === 0 && !Object.keys(B.revisits()).length,
+        async () => (await B.revisitAll({ keep: `${keep}-revisit` }), B.wordsNeeded()),
+      ],
+      ['lordBritish', () => B.log.run?.some((r) => r.step === 'lordBritish'), () => B.lordBritish()],
+      ['runes', () => B.runeRows().every((r) => r.held), () => B.runes({ keep: `${keep}-runes` })],
+      ['join', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
+      [
+        'raise',
+        // Valor and humility come by the fights and the humble answers on the way (12b's); the rest by the hub's rounds.
+        () => [0, 1, 3, 4, 5, 6].every((v) => s().karma[v] >= 99 || s().karma[v] === 0),
+        () => B.raise({ want: [0, 1, 3, 4, 5, 6], rounds: 60, keep: `${keep}-raise` }),
+      ],
+      ['shrines', () => all((k) => k === 0), () => B.shrineTour({ keep: `${keep}-shrine` })],
+      ['join2', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
+      [
+        'below',
+        () => s().stones === 0xff && [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(holds) && holds(ITEMS.castSkull),
+        () => B.below({ keep: `${keep}-b` }),
+      ],
+      ['end', () => false, () => B.end({ keep: `${keep}-e` })],
+    ];
+    const out = [];
+    B.log.run ??= [];
+    for (const [name, done, run] of steps) {
+      if (!alive()) break;
+      if (only && !only.includes(name)) continue;
+      if (name !== 'title' && !g.inPlay) break;
+      if (done()) continue;
+      B.task = `fullRun:${name}`;
+      const [t0, m0, d0, k0, f0] = [performance.now(), g.s.moves, B.log.deaths, B.log.keys, B.log.fights];
+      let r;
+      try {
+        r = await run();
+      } catch (e) {
+        r = `error: ${e.message}`;
+      }
+      if (g.inPlay) {
+        await B.toPrompt();
+        if (g.town) await B.leave();
+      }
+      const row = {
+        step: name,
+        r: JSON.stringify(r)?.slice(0, 160),
+        done: done(),
+        seconds: Math.round((performance.now() - t0) / 1000),
+        moves: g.s.moves - m0,
+        keys: B.log.keys - k0,
+        fights: B.log.fights - f0,
+        deaths: B.log.deaths - d0,
+      };
+      B.log.run.push(row);
+      out.push(row);
+      B.note('run', row);
+      if (g.inPlay && !g.battle && (!g.inDungeon || name === 'end')) {
+        await B.save();
+        await B.keep(`${keep}-${name}`);
+        await B.keepLog(`${keep}-log`);
+      }
+    }
+    return out;
   };
 
   /**
@@ -3731,6 +4150,17 @@
     console.log(lines.join('\n'));
     return lines.join('\n');
   };
+
+  /**
+   * Where the run stands posted to serve.mjs every half minute (screenshots/u4-pilot/status.json): for a session's
+   * watcher outside the page (plan 12e). `bot.task` is the step running, set by bot.fullRun and bot.end.
+   */
+  const poster = setInterval(() => {
+    if (!alive()) return clearInterval(poster);
+    if (!g.inPlay) return;
+    const st = { ...B.status(), task: B.task ?? null, keys: B.log.keys, fights: B.log.fights, wall: Date.now() };
+    void B.post('status', JSON.stringify(st));
+  }, 30000);
 
   B.observe();
   return 'bot ready';
