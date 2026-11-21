@@ -403,3 +403,29 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
   (`fixing-1985.md`). The shared Thine Adventure and Rules notes (Ultima V's) still say "XP shared" for Modern only;
   their words for Ultima IV wait with the Settings text's.
 
+
+### After 12d (2026-11-21)
+
+- **A thing left never erases the party's craft (a bug, every mode).** With Britannia's things' slots all taken, a
+  fight's chest or pirate's ship (C_8228), X-it's craft (C_4164) and the balloon by Hythloth's mouth went into a slot
+  1985 rolled or fixed, over a ship, horse or balloon the party had left. The same roll now goes round to a slot holding
+  none (`slots.ts`; `fixing-1985.md`, Combat).
+- **A whirlpool or twister passes over the party's craft (the owner's; Story and Modern).** C_7821 swallowed whatever
+  shared its square; now not a ship, horse or balloon. Creatures and chests still go, Classic is 1985's, and the party
+  is still carried to Lock Lake in every mode (`wanderers.ts` swallow).
+- **No Eighth lost to foes beyond reach (the owner's; Story and Modern).** Where every foe left stands on ground no
+  blow, missile or spell enters (a zorn on a mountain), fleeing costs no valor or sacrifice, Story asks nothing, and the
+  end says "The foe stands beyond reach!" in place of "Battle is lost!" - judged at each member's flight. A serpent in
+  water is struck by missiles and spells, so is not covered (`combat.ts` beyondReach).
+- **Stocks to 999, one storage, Classic's 99 a soft cap (the owner's).** The reagents, mixtures, torches, gems, keys,
+  daggers and flasks of oil to 999 in Story and Modern; other arms, armour and sextants 99 in every mode; Classic adds
+  no further than 99 but never lowers a count a switch of rules brought over it. Each found reagent keeps its own
+  sixteen-move tier in Story and Modern, beside the save. Ztats fits three figures in both looks (`stock.ts`;
+  `fixing-1985.md`, Shops, Items, Ztats).
+- **How four dungeons are reached, in the journal (the owner's).** Pinned by a walk of WORLD.MAP from each mouth:
+  Deceit's on a small isle, Covetous's a lone patch of shore walled in by mountains, Shame's in a hollow of the
+  mountains an inlet of the sea reaches - each "bring a ship"; Hythloth's in a valley no ship reaches, entered from
+  below Lord British's castle; the Abyss's isle reached by an inlet of the sea, with no grass for a balloon to land on
+  (`journalHints.ts` DUNGEON_WAYS). The map corrected the first wording: of the three, only Deceit's is an isle.
+- **Awaiting the owner's word: the whirlpool.** A whirlpool on the party carries it, aboard a ship, to Lock Lake by Cove
+  (C_7918, every mode) - a free crossing, or a stranding, the owner has not ruled on.
