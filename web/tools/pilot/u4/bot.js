@@ -3409,7 +3409,7 @@
   };
   /**
    * A member's turn in an Abyss room (plan 12e: auto combat casts nothing, and rooms chained door to door leave no prompt
-   * to heal between them): Heal on the most hurt on the field under 0.4 of their hit points where a mixture and this
+   * to heal between them): Heal on the most hurt on the field under half their hit points where a mixture and this
    * member's magic allow; else the first Attack the menu offers (a foe in reach, never the innocent's "Attack!"); else a
    * step toward the nearest foe not innocent; else Pass.
    */
@@ -3421,7 +3421,7 @@
     const hurt = s.members
       .slice(0, s.size)
       .map((m, i) => [i, m])
-      .filter(([i, m]) => b.party[i] && m.status !== 'D' && m.hp < m.maxHp * 0.4)
+      .filter(([i, m]) => b.party[i] && m.status !== 'D' && m.hp < m.maxHp * 0.5)
       .sort((a, c) => a[1].hp / a[1].maxHp - c[1].hp / c[1].maxHp);
     B.key('A');
     await sleep(80);
@@ -3438,6 +3438,14 @@
       );
       return;
     }
+    // Undead where two or more of the undead stand unfrightened (magic.ts SPL_Undead: each half the time down to the
+    // fleeing 23): the Abyss's Phantoms and Ghosts killed most of the 12e run's members.
+    const us = B.spellIndex('Undead');
+    const undead = b.foes.filter((f) => f && UNDEAD_TILES.has(f.base) && f.hp > 23).length;
+    if (undead >= 2 && s.mixtures[us] > 0 && me.mp >= g.data.exe.spellMp[us] && B.menu() && (await B.pick(/^Cast$/))) {
+      await fightMenus((m, st) => (m.title === 'Spells' && !st.sp ? ((st.sp = 1), m.labels[us]) : null), { max: 6 });
+      return;
+    }
     // A weapon below the magic axe misses every blow here (combat.ts): such a member strikes nothing and waits.
     const hits = me.weapon >= 11;
     if (hits && B.menu() && (await B.pick(/^Attack \(/))) return;
@@ -3450,6 +3458,8 @@
     if (!foeReachable()) return fieldTake(fieldSide(at));
     return press('B');
   };
+  /** magic.ts UNDEAD: the creatures Undead frightens (Ghost, Skeleton, Zombie, Phantom). */
+  const UNDEAD_TILES = new Set([0x9c, 0xbc, 0xc4, 0xe4]);
   /**
    * A foe a blow may strike: not the innocent's, nor one on ground no blow enters (combat.ts unstruck: Ghosts stood in
    * a room's rock in the 12e run, beside three members who passed their turns).
@@ -3572,6 +3582,8 @@
     let lastZ = levels && g.inDungeon ? -1 : null;
     /** The move a heal was last tried on (once a move: the caster's magic comes back a point a move). */
     let healTried = -1;
+    /** The turns passed before the room ahead, waiting for the casters' magic (Ruling 3 of plan 12e). */
+    let waitedFor = 0;
     await mods;
     await dReady;
     const D = dmods.dungeon;
@@ -3683,6 +3695,20 @@
         continue;
       }
       stuck = 0;
+      // In the Abyss, before a step into a room (its fight comes at once, and rooms open door to door): Heal to 0.85,
+      // turns passed for the casters' magic where the mixtures last (forty a room at most) - Ruling 3 of plan 12e.
+      if (goal.abyss !== undefined && typeof way.first === 'number') {
+        const [nx, ny] = D.stepFrom(s.x, s.y, way.first);
+        const room = (dLevel(s.location, s.z)[ny * 8 + nx] & 0xf0) === 0xd0;
+        const sp = B.spellIndex('Heal');
+        if (room && partyBelow(0.85) && g.s.mixtures[sp] > 0 && waitedFor < 40) {
+          if (healTried !== s.moves && (healTried = s.moves) >= 0 && (await B.healAll(0.85))) continue;
+          waitedFor++;
+          await press('B');
+          continue;
+        }
+        if (!room) waitedFor = 0;
+      }
       if (way.first === 'here') {
         if (goal.abyss !== undefined) {
           // On the altar: its question answered; the eighth's, the chamber played to its end (or the party sent out).
@@ -3988,18 +4014,20 @@
    * Focus 1). The log and pictures kept before the ending's last press, which reloads the page to the title. 'the end',
    * 'sent out', or why it stopped.
    */
+  /** codex.ts ending: the voice's pages, the vertigo's, the circle's - every page but the congratulations. */
+  const ENDING_PAGES = 10;
   B.codex = async () => {
     await endReady;
     codexBegun = true;
     const exe = g.data.exe;
-    const end = exe.end;
     const parts = endMods.codexText.syllables(exe.codex.passage);
     const answers = [...virtueNames(), ...exe.codex.principles.map((p) => p.charAt(0).toUpperCase() + p.slice(1))];
     const infinity = exe.codex.infinity.toUpperCase();
-    const norm = (t) => t.replace(/\s+/g, '').toLowerCase();
     const t0 = performance.now();
     const k0 = B.log.keys;
     let asked = 0;
+    /** The ending's pages turned since the last answer was taken, or null before it. */
+    let ending = null;
     const shot = new Set();
     const once = async (name) => {
       if (shot.has(name)) return;
@@ -4015,7 +4043,6 @@
       }
       await B.ready(4000);
       const m = B.menu();
-      const screen = norm(B.screenText().join(''));
       if (m) {
         await sleep(150);
         if (m.title.startsWith('Word:')) {
@@ -4029,23 +4056,19 @@
           }
           await B.pick(next);
         } else if (m.title === 'Answer') {
-          // The question on screen where it can be read whole; else the count of those answered.
-          let q = asked;
-          for (let k = end.questions.length - 1; k >= 0; k--)
-            if (screen.includes(norm(end.questions[k]).slice(-24))) {
-              q = k;
-              break;
-            }
-          if (q !== asked) B.note('codex: question read', { counted: asked, read: q });
-          if (q === 0 || q === 7) await once(`e-codex-question-${q + 1}`);
-          await B.pick(answers[q]);
-          asked = q + 1;
+          // Question q's answer is the list's line q (codex.ts answers); the questions come in order, a right answer
+          // the next (the screen's rows mix the log with the panel's, so the question is counted, not read).
+          if (asked === 0 || asked === 7) await once(`e-codex-question-${asked + 1}`);
+          await B.pick(answers[asked]);
+          asked++;
         } else if (m.title.startsWith('Answer:')) {
           await once('e-codex-last');
           const picked = m.title.slice(7).trim().toUpperCase();
           const whole = m.labels.find((l) => l.toUpperCase() === infinity);
-          if (picked === infinity) await B.pick('Done');
-          else if (!picked && whole) await B.pick(whole);
+          if (picked === infinity) {
+            await B.pick('Done');
+            ending = 0;
+          } else if (!picked && whole) await B.pick(whole);
           else {
             const letter = m.labels.find((l) => l.toUpperCase() === infinity[picked.length]);
             if (!letter) {
@@ -4064,20 +4087,24 @@
         await sleep(100);
         continue;
       }
-      // A page waiting for a key. The congratulations' the last: everything kept before the press that reloads.
-      const c1 = norm(end.congratulations[1]);
-      if (screen.includes(`${g.s.moves}${c1}`.slice(0, 24))) {
-        await once('e-congratulations');
-        const row = { seconds: Math.round((performance.now() - t0) / 1000), keys: B.log.keys - k0, moves: g.s.moves };
-        B.log.end = row;
-        B.note('the end', row);
-        await B.keepLog('e-log');
-        await B.keepLog();
-        B.key('A');
-        return 'the end';
+      // A page waiting for a key. After the last answer the ending's pages, counted (codex.ts ending: ten pages, then the
+      // congratulations, whose press reloads the page): pictures at the symbol, the stone circle and the last; the log
+      // kept before the last press.
+      if (ending !== null) {
+        ending++;
+        if (ending === 1) await once('e-ending-symbol');
+        if (ending === 8) await once('e-ending-stones');
+        if (ending >= ENDING_PAGES + 1) {
+          await once('e-congratulations');
+          const row = { seconds: Math.round((performance.now() - t0) / 1000), keys: B.log.keys - k0, moves: g.s.moves };
+          B.log.end = row;
+          B.note('the end', row);
+          await B.keepLog('e-log');
+          await B.keepLog();
+          B.key('A');
+          return 'the end';
+        }
       }
-      if (screen.includes(norm(end.ending[0]).slice(0, 30))) await once('e-ending-voice');
-      if (screen.includes(norm(end.ending[6]).slice(0, 30))) await once('e-ending-stones');
       B.key('A');
       await sleep(200);
     }
@@ -4117,10 +4144,11 @@
       }
     }
     await B.mend({ below: 0.8 });
-    await B.provision({ food: 400, torches: 20, keys: 0, cures: 8 });
+    await B.provision({ food: 600, torches: 20, keys: 0, cures: 8 });
     await B.readySpell('Dispel', 12);
     // Heal for the Abyss's corridors between its rooms (auto combat casts nothing; camps come once a hundred moves).
-    await B.readySpell('Heal', 30);
+    await B.readySpell('Heal', 60);
+    await B.readySpell('Undead', 30);
     if (partyBelow(0.8)) await B.mend({ below: 0.8 });
     return { torches: g.s.torches, dispel: g.s.mixtures[B.spellIndex('Dispel')], food: Math.floor(g.s.food / 100) };
   };
