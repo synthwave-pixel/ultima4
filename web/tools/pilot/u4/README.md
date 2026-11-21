@@ -155,6 +155,49 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   the Codex's lists have them). `bot.setRules(rules)` (Pause, Gameplay,
   Rules) and `bot.journeyOnward(name)` serve the spot checks.
 
+## Virtue (plan 12c)
+
+- **Restore.** `bot.restore(name)` from the title puts a save kept by
+  `bot.keep(name)` back (the save system's own `put`, as Manage Saves
+  imports a pasted save) and journeys onward.
+- **Runes.** `bot.runeRows()` reads where Search's table puts each rune;
+  `bot.findRune(loc)` goes in, walks to its square (Lord British's first
+  floor) and searches; `bot.runes()` takes every one not held, the nearest
+  first (another land weighed as a ride), the town's companion joined on
+  the way where the level gate allows. A field in the way (Jhelom's tower)
+  is dispelled: `bot.readySpell(name, n)` buys what the recipe lacks at the
+  nearest reagent shop and mixes (`bot.mix`), `bot.dispelTo(x, y)` walks to
+  each field and casts (`bot.cast(name, { dir })`); a locked door needs
+  keys (the guild's).
+- **Shrines.** `bot.shrine(v)` travels to the shrine, enters and
+  `bot.meditate(v, cycles)` answers the virtue, the cycles and the shrine's
+  own mantra each cycle (Humility's own word, never the one heard turned
+  about): 'elevated', 'meditated', 'weary' or 'out'. Spirituality's is
+  `bot.fullMoons()` (gate 4's moons both full, waited for), Humility's
+  `bot.humility()` (to the isle north of the daemons' rows, the horn
+  sounded with `bot.use(/horn/i)`, down to the shrine). `bot.fetchHorn()`
+  searches the horn's islet.
+- **Companions.** `bot.companions()` the ones not in the party and whether
+  each may join now (their virtue 40 or an Eighth, `bot.roomForOne()`: the
+  Avatar's hit points against the party's size); `bot.join(loc)` talks to
+  the town's record 1 (slot 31) and says Join; `bot.joinAll()` takes each
+  the gate lets in, nearest first.
+- **Karma.** `bot.reagentVisits({ until })` one of the cheapest reagent a
+  talk across the counter, paid in full (Story's and Modern's honesty is
+  once a visit); `bot.almsAll()` a gold piece to every beggar on the
+  floor; `bot.bloodAt()` the healer's blood alone; `bot.round()` one round
+  of the hub - Lord British's healing, the castle healer's blood,
+  Hawkwind's farewell, Britain's beggars, Compassion's shrine for
+  spirituality - and `bot.raise({ want })` the nearest reagent shop's
+  visits, then rounds a hundred moves apart till the virtues of `want` are
+  99. `bot.virtueMoves(since)` reads each virtue's climb from the log.
+- **Keeping the party.** `bot.mend()` takes the badly hurt to Lord British
+  (free) and the poisoned and dead to the nearest healer the party can
+  reach; a long wait for a gate's moons is spent in a town near it
+  (`bot.waitIndoors`), not beside the gate; a step that never goes
+  (Blocked!) is a wall for the rest of that walk; a castle's middle is
+  left and entered from the south alone.
+
 ## The run's log
 
 `bot.log` is kept in the page's storage (`pilot.u4.log`), so it outlives a
@@ -167,7 +210,10 @@ combat may begin and end a fight between presses). Plan 12b adds the places
 played (`places`: visits, talked, seconds, missed), the questions answered
 (`asked`), the townsfolk to see again (`revisit`), Hawkwind's readings
 (`seer`: moves, virtue, karma, band), chests opened, rests, gate rides,
-voyages and hunts. The newest 500 events are kept. `bot.report()` prints it;
+voyages and hunts. Plan 12c adds every change of a virtue (`karmaLog`:
+moves, virtue, from, to), the meditations (`shrines`), the joins
+(`joined`), and a death's note of what stood before it (the square, the
+hit points and statuses, the foe). The newest 500 events are kept. `bot.report()` prints it;
 `bot.newLog()` begins a fresh one.
 
 Evaluating `bot.js` again stops any loop of the copy before it (each copy

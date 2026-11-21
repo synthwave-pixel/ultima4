@@ -448,7 +448,7 @@
    * the square before it is a step (opened first), north or south a wall; a locked one only with a key; the moongate's
    * square a wall but as the goal. A list of d-pad names, or null.
    */
-  B.path = (tx, ty, { near = false, avoid = null } = {}) => {
+  B.path = (tx, ty, { near = false, avoid = null, fields = false, ghosts = false } = {}) => {
     const s = g.s;
     if (g.inDungeon || !B.walkable) return null;
     const town = g.town;
@@ -470,6 +470,8 @@
       // A thing the party may stand on (a horse, the balloon, a chest) is no wall on land; a ship is no wall at sea.
       if (!ship && (B.walkable(n.tile[i]) || t === 0x18)) continue;
       if (ship && t >= 0x10 && t <= 0x13) continue;
+      // `ghosts`: the townsfolk who walk about passed through (they move on), for a plan of the place's own walls.
+      if (ghosts && town && n.movement[i] !== 0) continue;
       bodies.add(n.y[i] * size + n.x[i]);
     }
     const gate = !town && !ship ? B.gateAt() : null;
@@ -491,6 +493,8 @@
       if (town && t === DOOR) return dx ? 2 : Infinity;
       if (town && t === LOCKED) return dx && keys > 0 ? 25 : Infinity;
       if (!town && t === CASTLE_MIDDLE) return dy === -1 ? 1 : Infinity;
+      // `fields`: a field to be dispelled is a step (bot.dispelTo).
+      if (fields && t >= 0x44 && t <= 0x47) return 10;
       return B.walkable(t) ? groundCost(t) : Infinity;
     };
     // Dijkstra by buckets of a tenth.
@@ -834,6 +838,7 @@
     }
     if (!best) return false;
     B.note('gate', { from: best.i, to, wait: best.t });
+    await B.waitIndoors(best.x, best.y, best.t);
     for (let tries = 0; tries < 6 && alive(); tries++) {
       if (!(await B.walk(best.x, best.y, { near: true }))) continue;
       const m = U.play.moons;
@@ -856,6 +861,34 @@
       }
     }
     return false;
+  };
+  /**
+   * A long wait for the moons by a gate at (x, y), `turns` from now, spent in a place near it (a town has no wandering
+   * creatures: 12b's lone Avatar died waiting by gates): the nearest of the sixteen on the same land within fourteen
+   * squares entered, turns passed there till the walk back and a margin are left, and out again. Whether it waited so.
+   */
+  B.waitIndoors = async (x, y, turns) => {
+    const here = B.region(x, y);
+    const far = (px, py) => Math.min(Math.abs(px - x), 256 - Math.abs(px - x)) + Math.min(Math.abs(py - y), 256 - Math.abs(py - y));
+    let best = null;
+    for (let loc = 1; loc <= 16; loc++) {
+      const [px, py] = B.square(loc);
+      const d = far(px, py);
+      if (B.region(px, py) === here && d <= 14 && (!best || d < best[1])) best = [loc, d];
+    }
+    if (!best) return false;
+    const [loc, d] = best;
+    const t0 = g.s.moves;
+    // The walk there and back, slow ground and a fight allowed for: twice the distance and more, each way.
+    const spare = turns - d * 6 - 40;
+    if (spare < 40) return false;
+    if (!(await B.into(loc))) return false;
+    if (loc === 1) await B.toFloor(1);
+    const left = spare - (g.s.moves - t0);
+    for (let i = 0; i < left && alive() && g.town; i++) await B.pass(1);
+    await B.leave();
+    B.note('waited indoors', { loc, turns: g.s.moves - t0 });
+    return true;
   };
   /**
    * Which gates lead where, by the moons as they go (moons.ts: Felucca's counter three times Trammel's, a constant
@@ -1661,6 +1694,111 @@
     await B.toPrompt();
     return g.s.location === loc && !!g.town;
   };
+  // Magic (plan 12c: a rune's room behind an energy field, Jhelom's): mixed by the dial, cast by the menus.
+  /** A spell's number by its name (AVATAR.EXE's, matched on its first four letters: "Dispell"). */
+  B.spellIndex = (name) => g.data.exe.spellNames.findIndex((n) => n.toLowerCase().startsWith(name.toLowerCase().slice(0, 4)));
+  /** The reagents spell `sp` takes (D_277E's mask), by number. */
+  const recipeOf = (sp) => [...Array(8).keys()].filter((r) => g.data.exe.magic.recipes[sp] & (0x80 >> r));
+  /** Mix `n` of spell `name` (Mix, its line, the dial): whether the mixtures grew. */
+  B.mix = async (name, n = 1) => {
+    const sp = B.spellIndex(name);
+    const before = g.s.mixtures[sp];
+    await B.toPrompt();
+    if (!(await B.cmd(/^Mix$/))) return false;
+    await B.drive(
+      (m, st) => {
+        if (m.title === 'Spells') return st.mixed ? null : m.labels[sp];
+        if (m.title === 'How many?') return ((st.mixed = true), { dial: n });
+        return null;
+      },
+      { max: 60 },
+    );
+    await B.toPrompt();
+    B.note('mixed', { spell: name, n: g.s.mixtures[sp] - before });
+    return g.s.mixtures[sp] > before;
+  };
+  /** Who casts `sp`: the member awake with the most magic who has its cost, or -1. */
+  const casterFor = (sp) => {
+    const s = g.s;
+    let best = -1;
+    for (let i = 0; i < s.size; i++) {
+      const m = s.members[i];
+      if ((m.status === 'G' || m.status === 'P') && m.mp >= g.data.exe.spellMp[sp] && (best < 0 || m.mp > s.members[best].mp)) best = i;
+    }
+    return best;
+  };
+  /** Cast spell `name` (Cast, the caster, the spell, the way `dir` - 'up', 'down', 'left', 'right' - where it asks one). */
+  B.cast = async (name, { dir = null } = {}) => {
+    const sp = B.spellIndex(name);
+    const who = casterFor(sp);
+    if (who < 0 || g.s.mixtures[sp] < 1) return false;
+    const ways = g.data.exe.magic.ways; // North, South, East, West
+    const way = { up: ways[0], down: ways[1], right: ways[2], left: ways[3] }[dir];
+    const before = g.s.mixtures[sp];
+    await B.toPrompt();
+    if (!(await B.cmd(/^Cast$/))) return false;
+    await B.drive(
+      (m) => {
+        if (m.title === 'Spells') return m.labels[sp];
+        if (m.labels.includes(way)) return way;
+        if (m.labels.length === g.s.size && m.labels[who] === g.s.members[who].name) return who;
+        return null;
+      },
+      { max: 60 },
+    );
+    await B.toPrompt();
+    B.note('cast', { spell: name, dir });
+    return g.s.mixtures[sp] < before;
+  };
+  /**
+   * `n` of spell `name` made ready: the reagents its recipe lacks bought at the nearest reagent shop (paid in full),
+   * and mixed. Whether a mixture is held after.
+   */
+  B.readySpell = async (name, n = 2) => {
+    const sp = B.spellIndex(name);
+    if (g.s.mixtures[sp] >= n) return true;
+    const need = recipeOf(sp).filter((r) => g.s.reagents[r] < n);
+    if (need.length) {
+      const shops = g.data.exe.shops.reagents.byPlace.map((h, i) => (h ? i + 1 : 0)).filter((l) => l && l !== 14);
+      shops.sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
+      if (!(await B.into(shops[0]))) return false;
+      await B.shop('reagents', { each: need.map((r) => [r, n - g.s.reagents[r]]) });
+    }
+    if (recipeOf(sp).some((r) => g.s.reagents[r] < 1)) return false;
+    await B.mix(name, Math.min(n, ...recipeOf(sp).map((r) => g.s.reagents[r])));
+    return g.s.mixtures[sp] > 0;
+  };
+  /** The energy fields and their fellows (poison, fire, sleep) that Dispel lays: a rune's way past them. */
+  const FIELD_TILES = new Set([0x44, 0x45, 0x46, 0x47]);
+  /**
+   * To (x, y) in this place where a field stands in the way (Jhelom's rune): the way planned as if fields were floor,
+   * walked to the square before the first field, Dispel cast at it, and on. Whether there.
+   */
+  B.dispelTo = async (x, y) => {
+    for (let tries = 0; tries < 12 && alive(); tries++) {
+      if (g.s.x === x && g.s.y === y) return true;
+      const way = B.path(x, y, { fields: true, ghosts: true });
+      if (!way) return false;
+      let [cx, cy] = [g.s.x, g.s.y];
+      let stop = null;
+      for (const d of way) {
+        const [, dx, dy] = DIRS.find((e) => e[0] === d);
+        const [nx, ny] = [cx + dx, cy + dy];
+        if (!beyond(nx, ny) && FIELD_TILES.has(g.town.map[ny * 32 + nx])) {
+          stop = [cx, cy, d];
+          break;
+        }
+        [cx, cy] = [nx, ny];
+      }
+      if (!stop) return B.walk(x, y, { budget: 300 });
+      if (!(await B.walk(stop[0], stop[1], { budget: 300 }))) return false;
+      // The magic for it waited for (a point a turn), a caster's.
+      const sp = B.spellIndex('Dispel');
+      await B.waitUntil(() => casterFor(sp) >= 0, 120);
+      if (!(await B.cast('Dispel', { dir: stop[2] }))) return false;
+    }
+    return g.s.x === x && g.s.y === y;
+  };
   /** The rune of place `loc` found: in, to its square (the castle's first floor), Search. Whether held after. */
   B.findRune = async (loc) => {
     const row = B.runeRows().find((r) => r.place === loc);
@@ -1668,7 +1806,12 @@
     if (row.held) return true;
     if (!(await B.into(loc))) return false;
     if (loc === 1) await B.toFloor(1);
-    if (!(await B.walk(row.x, row.y, { budget: 600 }))) return false;
+    // A field in the way (Jhelom's rune room): Dispel made ready first, and cast at each field met.
+    if (!B.path(row.x, row.y, { ghosts: true }) && B.path(row.x, row.y, { fields: true, ghosts: true })) {
+      if (!(await B.readySpell('Dispel', 4))) return false;
+      if (!(await B.into(loc))) return false;
+      if (!(await B.dispelTo(row.x, row.y))) return false;
+    } else if (!(await B.walk(row.x, row.y, { budget: 600 }))) return false;
     await B.search();
     const held = (g.s.runes & row.bit) !== 0;
     B.note(held ? 'rune' : 'no rune', { virtue: virtueNames()[row.virtue] });
@@ -1677,24 +1820,33 @@
   /** Every rune not held, the nearest place first each time: what came of each. */
   B.runes = async ({ keep = 'runes' } = {}) => {
     const out = [];
-    for (let left = B.runeRows().filter((r) => !r.held); left.length && alive(); left = B.runeRows().filter((r) => !r.held)) {
+    const tries = {};
+    const open = () => B.runeRows().filter((r) => !r.held && (tries[r.place] ?? 0) < 3);
+    for (let left = open(); left.length && alive(); left = open()) {
       left.sort((a, b) => worldFar(...B.square(a.place)) - worldFar(...B.square(b.place)));
       const r = left[0];
       await B.mend();
+      tries[r.place] = (tries[r.place] ?? 0) + 1;
       const ok = await B.findRune(r.place);
       out.push([r.place, ok]);
+      // The town's companion taken in on the way, where the level gate lets one more join.
+      if (B.companions().some((c) => c.loc === r.place && c.now)) out.push([r.place, 'joined', await B.join(r.place)]);
       if (g.town) await B.leave();
       await B.save();
       await B.keep(`${keep}-${r.place}`);
-      if (!ok) break;
     }
     await B.keepLog();
     return out;
   };
-  /** The squares between the party and (x, y) in Britannia, wrapping: a rough measure for nearest-first. */
+  /**
+   * The squares between the party and (x, y) in Britannia, wrapping: a rough measure for nearest-first - with a ride's
+   * or a voyage's wait (two hundred) where (x, y) is on other land.
+   */
   const worldFar = (x, y) => {
     const [px, py] = g.town ? B.square(g.s.location) : [g.s.x, g.s.y];
-    return Math.min(Math.abs(x - px), 256 - Math.abs(x - px)) + Math.min(Math.abs(y - py), 256 - Math.abs(y - py));
+    const far = Math.min(Math.abs(x - px), 256 - Math.abs(x - px)) + Math.min(Math.abs(y - py), 256 - Math.abs(y - py));
+    const there = B.region(x, y);
+    return far + (there >= 0 && there !== B.region(px, py) ? 200 : 0);
   };
 
   /**
@@ -1748,6 +1900,8 @@
     }
     const full = (m) => m.trammelPhase === 4 && m.feluccaPhase === 4 && m.gateTile === GATE_OPEN;
     for (let tries = 0; tries < 6 && alive(); tries++) {
+      const soon = B.moonsAhead(8192).findIndex((m) => m.tp === 4 && m.fp === 4 && m.gt === GATE_OPEN);
+      if (soon > 150) await B.waitIndoors(gt.x, gt.y, soon);
       if (!(await B.walk(gt.x, gt.y, { near: true, budget: 4000 }))) continue;
       const ahead = B.moonsAhead(8192).findIndex((m) => m.tp === 4 && m.fp === 4 && m.gt === GATE_OPEN);
       B.note('full moons', { wait: ahead });
@@ -1856,7 +2010,8 @@
     const loc = options[0];
     if (!loc || !(await B.into(loc))) return 'not reached';
     const done = [];
-    if (needs() || loc !== 1) done.push(`healer ${JSON.stringify(await B.shop('healer', {}))}`);
+    // At the castle the healer only cures and raises: Lord British heals the hurt for nothing.
+    if (needs() || loc !== 1) done.push(`healer ${JSON.stringify(await B.shop('healer', { heal: loc !== 1 }))}`);
     if (loc === 1 && low()) {
       done.push(`lord british ${await B.lordBritish()}`);
       await B.toFloor(1);
@@ -1980,13 +2135,15 @@
   B.round = async ({ shrine = true } = {}) => {
     const done = [];
     const h = hundredNow();
+    await B.mend();
     if (!(await B.into(1))) return ['castle not reached'];
     // Lord British first: the Avatar made whole for the blood (his Health, free).
     if (g.s.members[0].hp < 400 || hurt()) {
       await B.lordBritish();
-      await B.toFloor(1);
       done.push('lord british');
     }
+    // The healer and Hawkwind are on the first floor (a raising wakes the party on the second).
+    await B.toFloor(1);
     if (wants(4) && g.virtue.blood !== h) done.push(`blood ${await B.bloodAt()}`);
     if (wants(6) && g.virtue.hawkwind !== h && g.options.rules !== 'classic')
       done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
@@ -2013,7 +2170,9 @@
    */
   B.raise = async ({ want = [0, 1, 3, 4, 5, 6], rounds = 30, keep = 'raise' } = {}) => {
     if ([0, 3, 5].some((v) => want.includes(v) && wants(v))) {
-      if (await B.into(13)) await B.reagentVisits({ until: () => ![0, 3, 5].some((v) => want.includes(v) && wants(v)) });
+      // The nearest reagent shop (Moonglow, Skara Brae, Paws; Buccaneer's Den only by ship).
+      const shops = [5, 11, 13].sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
+      if (await B.into(shops[0])) await B.reagentVisits({ until: () => ![0, 3, 5].some((v) => want.includes(v) && wants(v)) });
       if (g.town) await B.leave();
       await B.save();
       await B.keep(`${keep}-reagents`);
