@@ -386,3 +386,17 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
   foe fled, an innocent struck) as a path of their own, as the journal tracks the clues; what it would show, and
   whether anything in play answers to it.
 
+### After 12c (2026-11-20)
+
+- **Auto combat spares the innocent.** In a fight the party began, auto combat never strikes a townsman or a creature
+  not evil, in every mode, and hands the fight back when only they are left (`autocombat.ts`). The pilot lost
+  Compassion's Eighth to Seahorses that came with Nixies.
+- **The reagents' honesty once a visit to the town** in Story and Modern, kept in the save (`provisions.ts`,
+  `virtue.ts` VirtueState.reagents); a talk at the counter after another had cost two moves a time.
+- **Locked doors and fields in the hints.** Valor's rune (a locked door and energy fields), Jhelom's fighter (a locked
+  door), and the places' line (some wait behind locked doors), pinned by a test that walks the places' maps
+  (`journalHints.ts`). The Lycaeum's book and Empath Abbey's mystic armour lie behind locked doors too; their hints are
+  12d's.
+- **Open: the join rule in Modern.** Shared experience slows the Avatar's level, which the join gate reads; a party of
+  eight wants level 8, reached only after the dungeons. For the owner.
+

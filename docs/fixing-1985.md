@@ -468,7 +468,7 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
 - **"Thou hast lost an Eighth!"** The PC prints it in the status area (txt 31,10), the Apple in the log: the log.
 - **The farms under Story and Modern (the owner's, decision 2).** Classic keeps 1985's. Story and Modern: each
   humility asker's No counted once a game (the place and the record), a boast still costing every time; each beggar
-  once in a hundred moves; the reagents' +2 once a shop visit and never for a short payment (its -4 still taken); blood
+  once in a hundred moves; the reagents' +2 once a visit to the town (the owner's, after the pilot found a talk at the counter after another as cheap as 1985's farm) and never for a short payment (its -4 still taken); blood
   asked once in a hundred moves (the question itself: neither the gift nor a refusal again in that hundred); fleeing
   the innocent paid only where no foe was struck by the party (a blow or a spell, `Battle.harmed`), once in a hundred
   moves. The targeted throttles stand in for the 16-move tier, not beside it (virtue.test).

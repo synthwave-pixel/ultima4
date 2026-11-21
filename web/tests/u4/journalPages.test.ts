@@ -6,7 +6,12 @@ import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { flow, visionSeen } from '../../src/u4/game/journal.ts';
 import {
+  COMPANIONS_BARRED,
+  companionHint,
+  hints,
   ITEM_TELLERS,
+  runeHint,
+  RUNES_BARRED,
   MANTRA_TELLERS,
   RUNE_TELLERS,
   STONE_TELLERS,
@@ -16,6 +21,9 @@ import {
 } from '../../src/u4/game/journalHints.ts';
 import { journalTop, MYSTERY, type JournalLine } from '../../src/u4/game/journalPages.ts';
 import { says } from '../../src/u4/game/talk.ts';
+import { walkable } from '../../src/u4/game/move.ts';
+import { U4Game as Game } from '../../src/u4/game/game.ts';
+import { FakePlatform } from '../helpers.ts';
 import { enter, PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
@@ -48,6 +56,70 @@ const everything = (g: U4Game): string => {
   return out.join(' || ');
 };
 const whole = (w: string): RegExp => new RegExp(`(^|[^a-z])${w}([^a-z]|$)`, 'i');
+
+/** Every square of `map` reached from (x0, y0) on foot, a closed door opened; a locked one too with `key`, an energy
+ *  field too with `fields`. */
+function reach(map: Uint8Array, x0: number, y0: number, key: boolean, fields: boolean): Set<number> {
+  const [DOOR, LOCKED, ENERGY] = [0x3b, 0x3a, 0x45];
+  const seen = new Set([y0 * 32 + x0]);
+  const queue = [[x0, y0]];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const [nx, ny] = [x + dx, y + dy];
+      const n = ny * 32 + nx;
+      if (nx < 0 || ny < 0 || nx > 31 || ny > 31 || seen.has(n)) continue;
+      const t = map[n];
+      if (!(walkable(t) || t === DOOR || (key && t === LOCKED) || (fields && t === ENERGY))) continue;
+      seen.add(n);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+/** What bars a square of place `place` from its way in, as journalHints.ts's Barred: undefined for nothing. */
+function barred(place: number): (x: number, y: number) => 'key' | 'keyAndFields' | undefined {
+  const g = new Game(data, new FakePlatform());
+  [g.s.x, g.s.y] = exe.places[place - 1];
+  enter(g, () => {});
+  const map = g.town!.map;
+  const [open, key, all] = [
+    reach(map, g.s.x, g.s.y, false, false),
+    reach(map, g.s.x, g.s.y, true, false),
+    reach(map, g.s.x, g.s.y, true, true),
+  ];
+  return (x, y) => (open.has(y * 32 + x) ? undefined : key.has(y * 32 + x) ? 'key' : all.has(y * 32 + x) ? 'keyAndFields' : undefined);
+}
+
+describe('what bars a rune or a companion (journalHints.ts RUNES_BARRED, COMPANIONS_BARRED)', () => {
+  it('is what the places’ maps put between the way in and each, and the hints say so', () => {
+    const { g } = party(1);
+    for (let v = 0; v < 8; v++) {
+      const place = exe.items.search.runes.find((r) => r.bit === 1 << v)!.place;
+      const at = exe.items.search.finds.find((f) => f.what === 'rune' && f.place === place)!;
+      expect([v, barred(place)(at.x, at.y)]).toEqual([v, RUNES_BARRED[v]]);
+    }
+    for (let cls = 0; cls < 8; cls++) {
+      const place = 5 + cls;
+      const t = new Game(data, new FakePlatform());
+      [t.s.x, t.s.y] = exe.places[place - 1];
+      enter(t, () => {});
+      const i = t.monsters.talk.indexOf(1); // TLK_join's companion: the town's record 1
+      expect([cls, barred(place)(t.monsters.x[i], t.monsters.y[i])]).toEqual([cls, COMPANIONS_BARRED[cls]]);
+    }
+    expect(runeHint(g, 2)).toMatch(/a key, and a spell to clear the fields\.$/);
+    expect(runeHint(g, 0)).not.toMatch(/locked/);
+    expect(companionHint(g, 2)).toMatch(/A locked door stands in the way: bring a key\.$/);
+    expect(companionHint(g, 0)).not.toMatch(/locked/);
+    expect(hints(g).places).toMatch(/locked doors/);
+  });
+});
 
 describe("the journal's facts (journalHints.ts)", () => {
   it('names who tells of each thing as the player’s files have it', () => {

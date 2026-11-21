@@ -147,11 +147,29 @@ export function virtueHint(g: U4Game, v: number): string {
   return `${RISES[v]} ${shrine} ${ask(g, MANTRA_TELLERS[v])} knows its mantra. ${runeHint(g, v)}`;
 }
 
+/**
+ * What stands between a place's way in and a rune or a companion: a locked door (a key wanted), or energy fields too (a
+ * spell to clear them). Facts of the places' maps, pinned by a test that walks each from the way in.
+ */
+export type Barred = 'key' | 'keyAndFields';
+/** The runes so barred, by virtue: Valor's, in Jhelom. */
+export const RUNES_BARRED: Readonly<Partial<Record<number, Barred>>> = { 2: 'keyAndFields' };
+/** The companions so barred, by calling: Jhelom's fighter. */
+export const COMPANIONS_BARRED: Readonly<Partial<Record<number, Barred>>> = { 2: 'key' };
+
+/** What a hint adds for a thing or person behind a locked door, or fields too. */
+const barredHint = (b: Barred | undefined): string =>
+  b === 'key'
+    ? ' A locked door stands in the way: bring a key.'
+    : b === 'keyAndFields'
+      ? ' A locked door and energy fields stand in the way: bring a key, and a spell to clear the fields.'
+      : '';
+
 /** Where a virtue's rune lies: the town to search in (D_2904's), never the square; and who tells of it. */
 export function runeHint(g: U4Game, v: number): string {
   const row = g.data.exe.items.search.runes.find((r) => r.bit === 1 << v);
   const town = row ? placeCalled(g, row.place) : '';
-  return `Its rune lies hidden in ${town}: ${ask(g, RUNE_TELLERS[v])} knows where.`;
+  return `Its rune lies hidden in ${town}: ${ask(g, RUNE_TELLERS[v])} knows where.${barredHint(RUNES_BARRED[v])}`;
 }
 
 /** A stone's hint: a dungeon's, its dungeon (D_0884's order); the white and black, who knows - once `known`. */
@@ -186,7 +204,7 @@ export function hints(
     key: `Its three parts are had at the dungeons’ altar rooms of ${truth}, ${love} and ${courage}.`,
     word: 'Three syllables, each kept by the lord of one of the three principles’ castles.',
     things: 'Things to be found or bought that help on the way.',
-    places: 'Every castle, towne and village, entered and all its clues heard. Talk to everyone.',
+    places: 'Every castle, towne and village, entered and all its clues heard. Talk to everyone: some wait behind locked doors.',
     dungeons: `The eight dungeons, and ${placeCalled(g, 24)}.`,
     companions: 'Each waits in their own town, and joins one of enough virtue and experience.',
   };
@@ -195,5 +213,5 @@ export function hints(
 /** A companion's hint: their calling, town and virtue. */
 export function companionHint(g: U4Game, cls: number): string {
   const exe = g.data.exe;
-  return `A ${exe.classNames[cls].toLowerCase()} of ${placeCalled(g, 5 + cls)}, who joins one of enough ${exe.names[151 + cls]}.`;
+  return `A ${exe.classNames[cls].toLowerCase()} of ${placeCalled(g, 5 + cls)}, who joins one of enough ${exe.names[151 + cls]}.${barredHint(COMPANIONS_BARRED[cls])}`;
 }

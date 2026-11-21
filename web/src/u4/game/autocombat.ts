@@ -9,11 +9,14 @@
  * player's to choose - their turn is theirs, as is a halberd's with a foe beside (it reaches two squares, not one). All plays every
  * member; Allies every one but the Avatar (the first). B twice in quick succession turns it off; any other key pressed
  * meanwhile is let go. A fight going nowhere - thirty turns, or twelve rounds, with no foe hurt or down - is handed back.
+ * The innocent (a townsman, a creature not evil) are left alone in a fight the party began, in every mode (the
+ * owner's): theirs is the player's choice, as killing one costs karma in Modern; with only they left, it is handed back.
  */
 
 import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { saveOptions, type AutoCombat } from '../../game/settings.ts';
 import type { Battle } from './battle.ts';
+import { notEvil } from './blows.ts';
 import { foeAt, memberAt } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { padKey } from './keyboardPad.ts';
@@ -76,13 +79,20 @@ export function autoPlays(g: U4Game, i: number): boolean {
   return mode === 'all' || (i !== 0 && !watch(g.battle).held);
 }
 
-/** The foes member `i` would strike from where they stand: snap.ts's, a dagger or oil at arm's length alone. */
+/** Whether auto combat leaves foe `f` alone: the innocent, in a fight the party began. */
+const spared = (b: Battle, f: { base: number }): boolean => b.provoked && notEvil(f.base);
+
+/**
+ * The foes member `i` would strike from where they stand: snap.ts's, a dagger or oil at arm's length alone, the
+ * innocent spared.
+ */
 function strikes(g: U4Game, i: number): Dir[] {
   const b = g.battle!;
   const at = b.party[i]!;
   const w = g.s.members[i].weapon;
   const near = w === DAGGER || w === OIL;
   return snapTargets(g, i)
+    .filter((t) => !spared(b, b.foes[t.foe]!))
     .filter((t) => !near || Math.abs(b.foes[t.foe]!.x - at.x) + Math.abs(b.foes[t.foe]!.y - at.y) === 1)
     .map((t) => t.d);
 }
@@ -166,6 +176,12 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   if (pressed === 'off') return [];
   // The Pause menu asked for: Start, which the member's turn opens it on (combat.ts), the turn then asked again.
   if (pressed === 'pause') return [Pad.Start];
+  // Only the innocent left, in a fight the party began: theirs is the player's choice.
+  if (b.foes.some(Boolean) && b.foes.every((f) => !f || spared(b, f))) {
+    say('Auto combat spares the innocent');
+    handBack(g, w, say);
+    return [];
+  }
   const left = b.foes.reduce((n, f) => n + (f ? 1000 + f.hp : 0), 0);
   if (left < w.progress) [w.progress, w.idle] = [left, 0];
   else if (++w.idle > Math.max(MAX_IDLE, MAX_IDLE_ROUNDS * b.party.filter(Boolean).length)) {
@@ -180,7 +196,7 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   if (ways.length) return [0x41, DIR_KEY[ways[0]]];
   // A foe beside and none to strike (a halberd reaches two squares, not one): backing away, it would only follow.
   const at = g.battle!.party[i]!;
-  if (b.foes.some((f) => f && Math.abs(f.x - at.x) + Math.abs(f.y - at.y) === 1)) return [];
+  if (b.foes.some((f) => f && !spared(b, f) && Math.abs(f.x - at.x) + Math.abs(f.y - at.y) === 1)) return [];
   const step = firstStep(g, i, false) ?? firstStep(g, i, true);
   return step ? [DIR_KEY[step]] : [K.Space];
 }

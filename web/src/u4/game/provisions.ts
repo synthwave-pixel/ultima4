@@ -191,8 +191,6 @@ export const reagents: Shop = async (g, view) => {
   const keeper = t.keepers[shop];
   const names = g.data.exe.reagentNames;
   const prices = t.prices[shop];
-  /** Story and Modern: the visit's purchase already paid for in karma. */
-  let honoured = false;
   await say(g, `${l.blind}${t.names[shop]}`);
   await say(g, `${l.iAm}${keeper}${l.need}`);
   if ((await yesNo(g)) === true) {
@@ -225,12 +223,13 @@ export const reagents: Shop = async (g, view) => {
           if (paid !== null) {
             const said = (text: string): void => log(g, text);
             if (paid < total) deed(g, 'reagentsShort', said);
-            // Classic: every purchase, a short one too (1985's). Story and Modern: once a visit, never a short one
-            // (decision 2: one ash for 2gp, again and again, was honesty's farm).
+            // Classic: every purchase, a short one too (1985's). Story and Modern: once a visit to the town, never a
+            // short one (decision 2: one ash for 2gp, again and again, was honesty's farm; the owner's, after the
+            // pilot found one talk at the counter after another as cheap).
             if (!easedKarma(g.options.rules)) deed(g, 'reagents', said);
-            else if (paid >= total && !honoured) {
+            else if (paid >= total && !g.virtue.reagents) {
               deed(g, 'reagents', said);
-              honoured = true;
+              g.virtue.reagents = true;
             }
             pay(g, view, paid);
             s.reagents[i] += n;

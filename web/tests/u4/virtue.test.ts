@@ -286,18 +286,33 @@ describe('Story’s and Modern’s throttles (decision 2, decision 7)', () => {
     }
   });
 
-  it('pays the reagents once a visit, never a short payment, in Story and Modern', async () => {
+  it('pays the reagents once a visit to the town, never a short payment, in Story and Modern (the owner’s)', async () => {
     const buy = ['Sulfur Ash 2gp', K.Up, K.Up, Pad.A];
+    const MOONGLOW = 5;
     for (const rules of EASED) {
-      const { g, p, dir } = atShop(data, 5, 'reagents'); // Moonglow
+      const { g, p, dir } = atShop(data, MOONGLOW, 'reagents');
+      const counter = [g.s.x, g.s.y];
       g.options.rules = rules;
       g.s.gold = 100;
       g.s.karma.fill(50);
-      // Two purchases paid in full, one visit: +2 once.
+      // Two purchases paid in full, one talk: +2 once.
       steps(g, p, ['Yes', ...buy, Pad.A, 'Yes', ...buy, Pad.A, 'No']);
       await talkTo(g, dir, fakeView());
       expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([52, 52, 52]);
-      // A short payment first in a visit: -4, and nothing for it - then one paid in full, +2.
+      // Talked to again in the same visit to the town: nothing more.
+      steps(g, p, ['Yes', ...buy, Pad.A, 'No']);
+      await talkTo(g, dir, fakeView());
+      expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([52, 52, 52]);
+      // Kept in the save: a reload in the town pays nothing more either.
+      expect(g.virtue.reagents).toBe(true);
+      // The town left and entered again: a new visit. A short payment first: -4, and nothing for it - then one paid in
+      // full, +2.
+      g.s.location = 0;
+      [g.s.x, g.s.y] = data.exe.places[MOONGLOW - 1];
+      enter(g, () => {});
+      expect(g.virtue.reagents).toBe(false);
+      [g.s.x, g.s.y] = counter;
+      for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
       steps(g, p, ['Yes', ...buy, K.Down, Pad.A, 'Yes', ...buy, Pad.A, 'No']);
       await talkTo(g, dir, fakeView());
       expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([50, 50, 50]);

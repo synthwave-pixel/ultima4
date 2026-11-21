@@ -121,7 +121,7 @@ export const DEEDS = {
     throttle: ['a fight the party began'],
   },
   /** SHP_reagent: reagents bought. */
-  reagents: same(each([HONESTY, JUSTICE, HONOR], 2), 'none', 'once a shop visit, never for a short payment'),
+  reagents: same(each([HONESTY, JUSTICE, HONOR], 2), 'none', 'once a visit to the town, never for a short payment'),
   /** SHP_reagent: reagents paid short (the Apple II's 4). */
   reagentsShort: same(each([HONESTY, JUSTICE, HONOR], -4), 'none'),
   /** C_DBF5: blood given. */
@@ -202,9 +202,11 @@ export interface VirtueState {
   hawkwind: number;
   /** The hundred moves fleeing the innocent last paid in (-1: never). */
   fled: number;
+  /** Whether this visit to the town has had its reagents paid for in karma (the owner's: once a visit to the town). */
+  reagents: boolean;
 }
 
-export const newVirtueState = (): VirtueState => ({ alms: {}, humble: [], blood: -1, hawkwind: -1, fled: -1 });
+export const newVirtueState = (): VirtueState => ({ alms: {}, humble: [], blood: -1, hawkwind: -1, fled: -1, reagents: false });
 
 /** A save's virtue state as far as it is sound; a fresh one for what is not (older saves have none). */
 export function validVirtueState(d: unknown): VirtueState {
@@ -218,6 +220,7 @@ export function validVirtueState(d: unknown): VirtueState {
   v.blood = num(o.blood);
   v.hawkwind = num(o.hawkwind);
   v.fled = num(o.fled);
+  v.reagents = o.reagents === true;
   return v;
 }
 

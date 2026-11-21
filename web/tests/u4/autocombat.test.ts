@@ -6,7 +6,7 @@ import { autoKeys, autoPlays, setAutoCombat } from '../../src/u4/game/autocombat
 import { fight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { field } from './fightHelpers.ts';
+import { field, ORC } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -74,6 +74,28 @@ describe('auto combat', () => {
     Object.assign(kept.g.options, { autoCombat: 'all', rules: 'modern' });
     kept.g.s.weapons[OIL] = 0; // the last flask, struck at arm's length (Story and Modern)
     expect(autoKeys(kept.g, 0)).toEqual([0x41, K.Right]);
+  });
+
+  it('leaves the innocent alone in a fight the party began, in every mode (the owner’s)', () => {
+    const SEAHORSE = 0x90; // not evil (blows.ts notEvil)
+    for (const rules of ['story', 'modern', 'classic'] as const) {
+      // A Nixie's fight with a Seahorse beside the member and an orc further off: the orc is gone for, not the Seahorse.
+      const { g, b } = field([[3, 5]], 1, undefined, SEAHORSE);
+      Object.assign(g.options, { autoCombat: 'all', rules });
+      b.provoked = true;
+      b.foes[1] = { tile: ORC, base: ORC, x: 8, y: 5, prevX: 8, prevY: 5, hp: 10, asleep: false };
+      // A step round the Seahorse towards the orc: neither a blow at it nor a turn left to the player.
+      expect([rules, autoKeys(g, 0)]).toEqual([rules, [K.Up]]);
+      // Only the innocent left: the fight is handed back, the turn the player's.
+      b.foes[1] = null;
+      const said: string[] = [];
+      expect([rules, autoKeys(g, 0, (t) => void said.push(t))]).toEqual([rules, []]);
+      expect(said).toContain('Auto combat off');
+    }
+    // A fight the innocent began: struck as any foe (it costs nothing).
+    const { g } = field([[3, 5]], 1, undefined, SEAHORSE);
+    g.options.autoCombat = 'all';
+    expect(autoKeys(g, 0)).toEqual([0x41, K.Right]);
   });
 
   it('leaves a halberd with a foe beside to the player, not backing away for ever', () => {
