@@ -306,11 +306,12 @@ describe('the Enhanced borders', () => {
   it('shows both moons’ phases in Ultima V’s glyphs on the top border, and the wind’s arrow on the bottom', async () => {
     const { g, p } = make();
     const w = watched(g, p);
-    [g.s.trammel, g.s.felucca] = [3, 5];
+    // Phases a game can save (Felucca keeps pace with Trammel, two phases past three times it at most: moons.ts).
+    [g.s.trammel, g.s.felucca] = [1, 5];
     const play = new U4Play(g);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
     expect([w.at(0, 11), w.at(0, 12)].map((d) => [d?.font, d?.code])).toEqual([
-      [1, 0x33],
+      [1, 0x31],
       [1, 0x35],
     ]);
     expect([w.at(0, 10)?.code, w.at(0, 13)?.code]).toEqual([2, 1]); // the caps
@@ -375,10 +376,10 @@ describe('the Enhanced borders', () => {
     const { g, p } = make();
     const w = watched(g, p);
     g.options.tileSet = 'original';
-    [g.s.trammel, g.s.felucca] = [3, 5];
+    [g.s.trammel, g.s.felucca] = [1, 5];
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect([w.at(0, 11), w.at(0, 12)].map((d) => [d?.font, d?.code])).toEqual([
-      [2, 0x16],
+      [2, 0x14],
       [2, 0x18],
     ]);
     expect(p.rows[23].slice(7, 11).join('')).toBe('Wind');

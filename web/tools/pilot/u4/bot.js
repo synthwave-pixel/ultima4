@@ -67,21 +67,15 @@
   );
 
   // --- Watching: after every key, what changed - moves, karma, words heard, fights, deaths, places.
-  let seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false };
+  let seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false, at: null, karma: [...g.s.karma] };
   const virtueNames = () => g.data.exe.names.slice(151, 159);
-  const raisedHere = () => {
-    const s = g.s;
-    // Lord British's raising (death.ts C_0EB1): his second floor by him, 200 gold, 200.99 rations, no arms.
-    return (
-      s.location === 1 &&
-      g.town?.floor === 2 &&
-      s.x === 0x13 &&
-      s.y === 0x08 &&
-      s.gold === 200 &&
-      s.food === 20099 &&
-      s.weapons.every((n) => n === 0)
-    );
-  };
+  /** Where the party stands, as the death watch compares it: place, floor, square. */
+  const standing = () => `${g.s.location}.${g.town?.floor ?? 0}.${g.s.x}.${g.s.y}`;
+  /**
+   * Lord British's raising (death.ts C_0EB1): the party at his side on his second floor (0x13, 0x08), come there in one
+   * leap from anywhere else - not walked (Story and Modern keep the arms now, so the purse and the arms tell nothing).
+   */
+  const RAISED_AT = '1.2.19.8';
   /** A fight met (g.battle new): counted. Watched on a timer too - auto combat may begin and end one between presses. */
   const watchFights = () => {
     if (g.battle && g.battle !== seen.battle) {
@@ -89,19 +83,38 @@
       B.note('fight', { foe: B.creatureName?.(g.battle.foe) ?? g.battle.foe });
     }
     seen.battle = g.battle;
-    // Lord British's raising, caught as it stands (the next step leaves his side).
-    const raised = raisedHere();
-    if (raised && !seen.raised) {
-      B.log.deaths++;
-      B.note('death');
+    // Lord British's raising, caught as it stands (the next step leaves his side): a leap there from a fight or
+    // Britannia, never a step from a square beside it on the same floor.
+    const now = standing();
+    const was = seen.at;
+    if (now === RAISED_AT && was !== null && was !== now) {
+      const [l, f, x, y] = was.split('.').map(Number);
+      const walked = l === 1 && f === 2 && Math.abs(x - 0x13) + Math.abs(y - 0x08) === 1;
+      if (!walked) {
+        B.log.deaths++;
+        B.note('death', { size: g.s.size, before: seen.last });
+      }
     }
-    seen.raised = raised;
+    seen.at = now;
+    // What stood before, for a death's note: the square, the hit points and statuses, a fight's foe.
+    if (now !== RAISED_AT)
+      seen.last = {
+        at: now,
+        hp: g.s.members.slice(0, g.s.size).map((m) => `${m.hp}${m.status}`),
+        foe: g.battle ? (B.creatureName?.(g.battle.foe) ?? g.battle.foe) : null,
+        moves: g.s.moves,
+      };
   };
   const watcher = setInterval(() => (alive() ? watchFights() : clearInterval(watcher)), 25);
   B.observe = () => {
     const s = g.s;
     B.log.moves = s.moves;
     virtueNames().forEach((v, i) => (B.log.karma[v] = s.karma[i]));
+    // Every change of a virtue (plan 12c): [moves, virtue, from, to], for the moves each took to 99.
+    s.karma.forEach((k, v) => {
+      if (k !== seen.karma[v]) (B.log.karmaLog ??= []).push([s.moves, v, seen.karma[v], k]);
+      seen.karma[v] = k;
+    });
     for (const w of g.words.all())
       if (!seen.words.has(w)) {
         seen.words.add(w);
@@ -226,6 +239,8 @@
   };
   /** The rules set to `rules` ('story', 'modern', 'classic') as a player sets them: Pause, Gameplay, the Rules line pressed till it says so. */
   B.setRules = async (rules) => {
+    // A page left waiting (a vision's) turned first: Start would be taken by it.
+    if (g.inPlay) await B.toPrompt(3000);
     await B.closeMenus();
     await B.ready();
     B.key('Start');
@@ -239,8 +254,12 @@
   /** Pause, Save game. Whether it saved (greyed in a town or a fight: the menu left as it was, then resumed). */
   B.save = async () => {
     const before = (await import('/src/game/storage.ts')).localSave.writes;
-    await B.pause(/^Save game$/);
-    await B.closeMenus();
+    // Twice at most: a page that waits for a key looks like the prompt (a vision's after a meditation) and takes the
+    // first Start.
+    for (let i = 0; i < 2 && (await import('/src/game/storage.ts')).localSave.writes === before; i++) {
+      await B.pause(/^Save game$/);
+      await B.closeMenus();
+    }
     const saved = (await import('/src/game/storage.ts')).localSave.writes > before;
     B.note(saved ? 'saved' : 'not saved');
     return saved;
@@ -270,6 +289,8 @@
    * Pause menu left. The answer's rows.
    */
   B.cheat = async (label, ...then) => {
+    // A page left waiting (a vision's, a message's) turned first: Start would be taken by it.
+    if (g.inPlay) await B.toPrompt(3000);
     await B.closeMenus();
     await B.ready();
     B.key('Start');
@@ -308,9 +329,25 @@
       if (B.menu()) await B.pick(who && B.menu().title === 'Whose journey?' ? new RegExp(`^${who},`) : 0);
       await sleep(50);
     }
+    // The game taken up is another's state: what the watch compares starts afresh (no karma change or raising counted).
+    seen.karma = [...g.s.karma];
+    seen.at = null;
     B.note('journey onward');
     B.observe();
     return g.inPlay;
+  };
+  /**
+   * A save kept by serve.mjs (`bot.keep(name)`) put back from the title and taken up: the save system's own `put`, as
+   * the title's Manage Saves imports a pasted save (Ruling 1 of plan 12c), then Journey Onward. Whether in play.
+   */
+  B.restore = async (name) => {
+    const text = await B.fetchKept(`save-${name}`);
+    if (!text) throw new Error(`No kept save ${name}`);
+    if (g.inPlay) throw new Error('Restore from the title (Save and quit first).');
+    const storage = await import('/src/game/storage.ts');
+    if (!storage.localSave.put(text)) throw new Error(`The save ${name} would not be put back`);
+    B.note('restored', { name });
+    return B.journeyOnward();
   };
   /**
    * A new game from the title to the first prompt in Britannia, by pad: the name suggested, Lady or Sir, the mirror's
@@ -373,7 +410,7 @@
         answered++;
       } else if (g.s !== before) B.key('A'); // Journey Onward, lit now, the bar on it
     }
-    seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false };
+    seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false, at: null, karma: [...g.s.karma] };
     B.note('new game', {
       name: g.s.members[0].name,
       rules: g.options.rules,
@@ -417,7 +454,7 @@
    * the square before it is a step (opened first), north or south a wall; a locked one only with a key; the moongate's
    * square a wall but as the goal. A list of d-pad names, or null.
    */
-  B.path = (tx, ty, { near = false, avoid = null } = {}) => {
+  B.path = (tx, ty, { near = false, avoid = null, fields = false, ghosts = false } = {}) => {
     const s = g.s;
     if (g.inDungeon || !B.walkable) return null;
     const town = g.town;
@@ -439,6 +476,8 @@
       // A thing the party may stand on (a horse, the balloon, a chest) is no wall on land; a ship is no wall at sea.
       if (!ship && (B.walkable(n.tile[i]) || t === 0x18)) continue;
       if (ship && t >= 0x10 && t <= 0x13) continue;
+      // `ghosts`: the townsfolk who walk about passed through (they move on), for a plan of the place's own walls.
+      if (ghosts && town && n.movement[i] !== 0) continue;
       bodies.add(n.y[i] * size + n.x[i]);
     }
     const gate = !town && !ship ? B.gateAt() : null;
@@ -460,6 +499,8 @@
       if (town && t === DOOR) return dx ? 2 : Infinity;
       if (town && t === LOCKED) return dx && keys > 0 ? 25 : Infinity;
       if (!town && t === CASTLE_MIDDLE) return dy === -1 ? 1 : Infinity;
+      // `fields`: a field to be dispelled is a step (bot.dispelTo).
+      if (fields && t >= 0x44 && t <= 0x47) return 10;
       return B.walkable(t) ? groundCost(t) : Infinity;
     };
     // Dijkstra by buckets of a tenth.
@@ -479,8 +520,13 @@
         }
         if (c === OFF) continue;
         const [cx, cy] = [c % size, Math.floor(c / size)];
+        // Out of a castle's middle by its south side alone (move.ts step: north from it is Blocked!), a goal too.
+        const castle = !town && tile(cx, cy) === CASTLE_MIDDLE;
         for (const [name, dx, dy] of DIRS) {
+          if (castle && dy === -1) continue;
           let [x, y] = [cx + dx, cy + dy];
+          // Into a castle's middle from the south alone (a step north), the goal too.
+          if (!town && dy !== -1 && tile(x & 0xff, y & 0xff) === CASTLE_MIDDLE) continue;
           let at;
           let k;
           if (town && beyond(x, y)) {
@@ -555,6 +601,8 @@
     await mods;
     await B.autoCombat('all');
     let stuck = 0;
+    let still = 0;
+    const walls = new Set();
     let way = [];
     let at = null;
     const there = () => {
@@ -569,7 +617,8 @@
       if (there()) return true;
       // The way planned again where the party is not where it was to be, every tenth step, or where it is used up.
       const here = `${g.s.location}.${g.town?.floor}.${g.s.x}.${g.s.y}`;
-      if (!way.length || here !== at || k % 10 === 0) way = B.path(x, y, { near }) ?? [];
+      if (!way.length || here !== at || k % 10 === 0)
+        way = B.path(x, y, { near, avoid: [...walls].map((w) => w.split(',').map(Number)) }) ?? [];
       if (!way.length) {
         // Someone in the way, or nothing to be done: a turn passed for the townsfolk to move.
         if (++stuck > 12) return false;
@@ -592,6 +641,14 @@
       at = `${g.s.location}.${g.town?.floor}.${nx}.${ny}`;
       const was = [g.s.x, g.s.y, g.s.location];
       await B.step(d);
+      // A step that never goes (Blocked! by what the plan cannot see): after four tries, that square a wall this walk.
+      if (g.s.x === was[0] && g.s.y === was[1] && g.s.location === was[2] && !g.battle) {
+        if (++still >= 4) {
+          walls.add(`${nx},${ny}`);
+          still = 0;
+          way = [];
+        }
+      } else still = 0;
       if (!g.town && was[2] === 0 && g.s.location === 0 && Math.abs(g.s.x - was[0]) + Math.abs(g.s.y - was[1]) > 2 && !B.ship())
         B.note('carried', { from: was.slice(0, 2), to: [g.s.x, g.s.y] });
       if (loot && g.s.location === 0 && !g.battle) await B.loot();
@@ -683,14 +740,20 @@
       }
       if (g.s.x !== best[0] || g.s.y !== best[1]) continue;
       const gold = g.s.gold;
+      const chestsAt = (x, y) => [...Array(32).keys()].filter((i) => n.baseTile[i] === 0x3c && n.x[i] === x && n.y[i] === y).length;
+      const stack = chestsAt(best[0], best[1]);
       await B.toPrompt();
       if (!(await B.cmd(/^Get chest$/))) {
         await B.closeMenus();
         return;
       }
-      // Who opens it: the Avatar (the first).
-      if (B.menu()) await B.pick(0);
+      // Who opens it: the first awake (the dead cannot: "Bad command!", and the chest stays).
+      const s0 = g.s;
+      const who = s0.members.slice(0, s0.size).findIndex((m) => m.status === 'G' || m.status === 'P');
+      if (B.menu()) await B.pick(Math.max(0, who));
       await B.toPrompt();
+      // Counted once opened (one chest fewer on its square): a member who cannot open it leaves it, and the bot too.
+      if (chestsAt(best[0], best[1]) >= stack) return;
       B.log.chests = (B.log.chests ?? 0) + 1;
       B.note('chest', { gold: g.s.gold - gold });
     }
@@ -982,17 +1045,12 @@
       // Raised in Lord British's castle: the hunt given up.
       if (B.log.deaths !== deaths || g.s.location !== 0) return false;
       await B.rest(0.4);
-      // A pirate beside: attacked (pirates are no innocents: a plain Attack).
+      // A pirate's ship beside: attacked (pirates are no innocents: a plain Attack). Only a pirate: a fight the party
+      // begins with Nixies brings Seahorses (their partners), whose deaths cost compassion in Modern (plan 12c's find).
       const n = g.monsters;
       const beside = DIRS.find(([, dx, dy]) => {
         for (let i = 0; i < 32; i++)
-          if (
-            (n.baseTile[i] & 0xf0) === 0x80 &&
-            n.baseTile[i] < 0x8c &&
-            n.x[i] === ((g.s.x + dx) & 0xff) &&
-            n.y[i] === ((g.s.y + dy) & 0xff)
-          )
-            return true;
+          if (n.baseTile[i] === 0x80 && n.x[i] === ((g.s.x + dx) & 0xff) && n.y[i] === ((g.s.y + dy) & 0xff)) return true;
         return false;
       });
       if (beside && (await B.cmd(new RegExp(`^Attack \\(${DIR_WORD[beside[0]]}\\)$`)))) {
@@ -1000,6 +1058,17 @@
         continue;
       }
       await B.closeMenus();
+      // A pirate's ship lying off a shore of this land within a dozen squares: walked beside, to be attacked.
+      const off = [];
+      for (let i = 0; i < 32; i++)
+        if (n.baseTile[i] === 0x80)
+          for (const [, dx, dy] of DIRS) {
+            const [sx, sy] = [(n.x[i] + dx) & 0xff, (n.y[i] + dy) & 0xff];
+            const d = Math.abs(sx - g.s.x) + Math.abs(sy - g.s.y);
+            if (d <= 12 && B.region(sx, sy) === here) off.push([sx, sy, d]);
+          }
+      off.sort((a, b) => a[2] - b[2]);
+      if (off.length && (await B.walk(off[0][0], off[0][1], { budget: 40 }))) continue;
       if (g.s.x !== best.x || g.s.y !== best.y) await B.walk(best.x, best.y, { budget: 40 });
       else await B.pass(1);
     }
@@ -1148,8 +1217,11 @@
     };
   };
 
-  /** Beside townsman `slot` (walked to, doors opened), Talk, and the talk driven. What came of it. */
-  B.talkTo = async (slot) => {
+  /**
+   * Beside townsman `slot` (walked to, doors opened), Talk, and the talk driven - by `policy(slot, record)`'s answers
+   * (the walker's own, talkPolicy, by default). What came of it.
+   */
+  B.talkTo = async (slot, { policy: makePolicy = talkPolicy } = {}) => {
     const n = g.monsters;
     const record = n.talk[slot];
     for (let k = 0; k < 120 && alive(); k++) {
@@ -1162,7 +1234,7 @@
           continue;
         }
         const st = {};
-        const policy = talkPolicy(slot, record);
+        const policy = makePolicy(slot, record);
         const end = await B.drive((m) => policy(m, st));
         const r = g.town?.talk[record - 1];
         if (r && g.monsters.baseTile[slot] !== 0x5e) {
@@ -1319,6 +1391,16 @@
       if (t === 'Packs') return ((st.bought = true), { dial: want.packs ?? 1 });
     }
     if (kind === 'reagents') {
+      // `cheapest`: one of the cheapest reagent the party can still carry (plan 12c's honesty, a visit at a time).
+      if (want.cheapest && !st.queue) {
+        if (t === 'You say') return 'Yes';
+        if (t === 'Your Interest') {
+          const price = (i) => Number(/(\d+)gp$/.exec(L[i] ?? '')?.[1] ?? Infinity);
+          const open = L.map((_, i) => i).filter((i) => m.enabled?.[i] !== false && price(i) <= g.s.gold);
+          open.sort((a, b) => price(a) - price(b));
+          st.queue = open.length ? [[open[0], 1]] : [];
+        }
+      }
       st.queue ??= [...(want.each ?? [])];
       if (t === 'You say') return st.queue.length ? 'Yes' : 'No';
       if (t === 'Your Interest') {
@@ -1476,7 +1558,7 @@
     const lb = [...Array(32).keys()].find((i) => n.baseTile[i] === 0x5e);
     if (lb === undefined) return 'not here';
     const what = await B.talkTo(lb);
-    B.note('lord british', { what, level: g.s.members.slice(0, g.s.size).map((m) => m.maxHp / 100) });
+    B.note('lord british', { answer: what, level: g.s.members.slice(0, g.s.size).map((m) => m.maxHp / 100) });
     return what;
   };
   /** Healed where the party is hurt: by the place's healer if it has one and the purse can pay, else by Lord British. */
@@ -1559,6 +1641,585 @@
       await B.keep(`${keep}-${l}`);
     }
     await B.keepLog();
+    return out;
+  };
+
+  // --- Virtue (plan 12c): the runes, the shrines, the companions, the karma's recipes.
+  const VIRTUE_COUNT = 8;
+  /** The hundred moves now (virtue.ts hundred: the shrines', Hawkwind's, blood's and alms' tier). */
+  const hundredNow = () => Math.floor(g.s.moves / 100) & 0xffff;
+  /** Search at the prompt: what was said. */
+  B.search = async () => {
+    await B.toPrompt();
+    await B.cmd(/^Search$/);
+    await B.toPrompt();
+    B.observe();
+  };
+  /** Use, and the thing whose line matches `want` (the horn: /horn/i). Whether it was used. */
+  B.use = async (want) => {
+    await B.toPrompt();
+    if (!(await B.cmd(/^Use$/))) return false;
+    const ok = await B.pick(want);
+    if (!ok) await B.closeMenus();
+    await B.toPrompt();
+    return ok;
+  };
+  /** The runes from Search's table (D_2920's rows, D_2904's bits): where each lies, its virtue, and whether held. */
+  B.runeRows = () => {
+    const S = g.data.exe.items.search;
+    return S.runes.map((r, v) => {
+      const at = S.finds.find((f) => f.what === 'rune' && f.place === r.place);
+      return { place: r.place, x: at.x, y: at.y, bit: r.bit, virtue: v, held: (g.s.runes & r.bit) !== 0 };
+    });
+  };
+  /** Into place `loc` from wherever the party is (travelled to, entered): whether in it. */
+  B.into = async (loc) => {
+    await mods;
+    await B.toPrompt();
+    if (g.s.location === loc && g.town) return true;
+    if (g.town) await B.leave();
+    if (!(await B.travel(...B.square(loc)))) return false;
+    await B.cmd(/^Enter$/);
+    await B.toPrompt();
+    return g.s.location === loc && !!g.town;
+  };
+  // Magic (plan 12c: a rune's room behind an energy field, Jhelom's): mixed by the dial, cast by the menus.
+  /** A spell's number by its name (AVATAR.EXE's, matched on its first four letters: "Dispell"). */
+  B.spellIndex = (name) => g.data.exe.spellNames.findIndex((n) => n.toLowerCase().startsWith(name.toLowerCase().slice(0, 4)));
+  /** The reagents spell `sp` takes (D_277E's mask), by number. */
+  const recipeOf = (sp) => [...Array(8).keys()].filter((r) => g.data.exe.magic.recipes[sp] & (0x80 >> r));
+  /** Mix `n` of spell `name` (Mix, its line, the dial): whether the mixtures grew. */
+  B.mix = async (name, n = 1) => {
+    const sp = B.spellIndex(name);
+    const before = g.s.mixtures[sp];
+    await B.toPrompt();
+    if (!(await B.cmd(/^Mix$/))) return false;
+    await B.drive(
+      (m, st) => {
+        if (m.title === 'Spells') return st.mixed ? null : m.labels[sp];
+        if (m.title === 'How many?') return ((st.mixed = true), { dial: n });
+        return null;
+      },
+      { max: 60 },
+    );
+    await B.toPrompt();
+    B.note('mixed', { spell: name, n: g.s.mixtures[sp] - before });
+    return g.s.mixtures[sp] > before;
+  };
+  /** Who casts `sp`: the member awake with the most magic who has its cost, or -1. */
+  const casterFor = (sp) => {
+    const s = g.s;
+    let best = -1;
+    for (let i = 0; i < s.size; i++) {
+      const m = s.members[i];
+      if ((m.status === 'G' || m.status === 'P') && m.mp >= g.data.exe.spellMp[sp] && (best < 0 || m.mp > s.members[best].mp)) best = i;
+    }
+    return best;
+  };
+  /** Cast spell `name` (Cast, the caster, the spell, the way `dir` - 'up', 'down', 'left', 'right' - where it asks one). */
+  B.cast = async (name, { dir = null } = {}) => {
+    const sp = B.spellIndex(name);
+    const who = casterFor(sp);
+    if (who < 0 || g.s.mixtures[sp] < 1) return false;
+    const ways = g.data.exe.magic.ways; // North, South, East, West
+    const way = { up: ways[0], down: ways[1], right: ways[2], left: ways[3] }[dir];
+    const before = g.s.mixtures[sp];
+    await B.toPrompt();
+    if (!(await B.cmd(/^Cast$/))) return false;
+    await B.drive(
+      (m) => {
+        if (m.title === 'Spells') return m.labels[sp];
+        if (m.labels.includes(way)) return way;
+        if (m.labels.length === g.s.size && m.labels[who] === g.s.members[who].name) return who;
+        return null;
+      },
+      { max: 60 },
+    );
+    await B.toPrompt();
+    B.note('cast', { spell: name, dir });
+    return g.s.mixtures[sp] < before;
+  };
+  /**
+   * `n` of spell `name` made ready: the reagents its recipe lacks bought at the nearest reagent shop (paid in full),
+   * and mixed. Whether a mixture is held after.
+   */
+  B.readySpell = async (name, n = 2) => {
+    const sp = B.spellIndex(name);
+    if (g.s.mixtures[sp] >= n) return true;
+    const need = recipeOf(sp).filter((r) => g.s.reagents[r] < n);
+    if (need.length) {
+      const shops = g.data.exe.shops.reagents.byPlace.map((h, i) => (h ? i + 1 : 0)).filter((l) => l && l !== 14);
+      shops.sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
+      if (!(await B.into(shops[0]))) return false;
+      await B.shop('reagents', { each: need.map((r) => [r, n - g.s.reagents[r]]) });
+    }
+    if (recipeOf(sp).some((r) => g.s.reagents[r] < 1)) return false;
+    await B.mix(name, Math.min(n, ...recipeOf(sp).map((r) => g.s.reagents[r])));
+    return g.s.mixtures[sp] > 0;
+  };
+  /** The energy fields and their fellows (poison, fire, sleep) that Dispel lays: a rune's way past them. */
+  const FIELD_TILES = new Set([0x44, 0x45, 0x46, 0x47]);
+  /**
+   * To (x, y) in this place where a field stands in the way (Jhelom's rune): the way planned as if fields were floor,
+   * walked to the square before the first field, Dispel cast at it, and on. Whether there.
+   */
+  B.dispelTo = async (x, y) => {
+    for (let tries = 0; tries < 12 && alive(); tries++) {
+      if (g.s.x === x && g.s.y === y) return true;
+      const way = B.path(x, y, { fields: true, ghosts: true });
+      if (!way) return false;
+      let [cx, cy] = [g.s.x, g.s.y];
+      let stop = null;
+      for (const d of way) {
+        const [, dx, dy] = DIRS.find((e) => e[0] === d);
+        const [nx, ny] = [cx + dx, cy + dy];
+        if (!beyond(nx, ny) && FIELD_TILES.has(g.town.map[ny * 32 + nx])) {
+          stop = [cx, cy, d];
+          break;
+        }
+        [cx, cy] = [nx, ny];
+      }
+      if (!stop) return B.walk(x, y, { budget: 300 });
+      if (!(await B.walk(stop[0], stop[1], { budget: 300 }))) return false;
+      // The magic for it waited for (a point a turn), a caster's.
+      const sp = B.spellIndex('Dispel');
+      await B.waitUntil(() => casterFor(sp) >= 0, 120);
+      if (!(await B.cast('Dispel', { dir: stop[2] }))) return false;
+    }
+    return g.s.x === x && g.s.y === y;
+  };
+  /** The rune of place `loc` found: in, to its square (the castle's first floor), Search. Whether held after. */
+  B.findRune = async (loc) => {
+    const row = B.runeRows().find((r) => r.place === loc);
+    if (!row) return false;
+    if (row.held) return true;
+    if (!(await B.into(loc))) return false;
+    if (loc === 1) await B.toFloor(1);
+    // A field in the way (Jhelom's rune room): Dispel made ready first, and cast at each field met.
+    if (!B.path(row.x, row.y, { ghosts: true }) && B.path(row.x, row.y, { fields: true, ghosts: true })) {
+      if (!(await B.readySpell('Dispel', 4))) return false;
+      if (!(await B.into(loc))) return false;
+      if (!(await B.dispelTo(row.x, row.y))) return false;
+    } else if (!(await B.walk(row.x, row.y, { budget: 600 }))) return false;
+    await B.search();
+    const held = (g.s.runes & row.bit) !== 0;
+    B.note(held ? 'rune' : 'no rune', { virtue: virtueNames()[row.virtue] });
+    return held;
+  };
+  /** Every rune not held, the nearest place first each time: what came of each. */
+  B.runes = async ({ keep = 'runes' } = {}) => {
+    const out = [];
+    const tries = {};
+    const open = () => B.runeRows().filter((r) => !r.held && (tries[r.place] ?? 0) < 3);
+    for (let left = open(); left.length && alive(); left = open()) {
+      left.sort((a, b) => worldFar(...B.square(a.place)) - worldFar(...B.square(b.place)));
+      const r = left[0];
+      await B.mend();
+      tries[r.place] = (tries[r.place] ?? 0) + 1;
+      const ok = await B.findRune(r.place);
+      out.push([r.place, ok]);
+      // The town's companion taken in on the way, where the level gate lets one more join.
+      if (B.companions().some((c) => c.loc === r.place && c.now)) out.push([r.place, 'joined', await B.join(r.place)]);
+      if (g.town) await B.leave();
+      await B.save();
+      await B.keep(`${keep}-${r.place}`);
+    }
+    await B.keepLog();
+    return out;
+  };
+  /**
+   * The squares between the party and (x, y) in Britannia, wrapping: a rough measure for nearest-first - with a ride's
+   * or a voyage's wait (two hundred) where (x, y) is on other land.
+   */
+  const worldFar = (x, y) => {
+    const [px, py] = g.town ? B.square(g.s.location) : [g.s.x, g.s.y];
+    const far = Math.min(Math.abs(x - px), 256 - Math.abs(x - px)) + Math.min(Math.abs(y - py), 256 - Math.abs(y - py));
+    const there = B.region(x, y);
+    return far + (there >= 0 && there !== B.region(px, py) ? 200 : 0);
+  };
+
+  /**
+   * C_E72C's meditation answered, the party seated before virtue `v`'s altar: the virtue's line, the cycles' line, and
+   * each cycle the shrine's own mantra (Humility's own word, never the one heard turned about: that is a wrong mantra);
+   * every page turned with A. 'elevated', 'meditated', 'weary' (the hundred moves not turned), or 'out'.
+   */
+  B.meditate = async (v, cycles = 3) => {
+    const name = virtueNames()[v];
+    const mantra = g.data.exe.shrine.mantras[v].toLowerCase();
+    const before = { k: g.s.karma[v], spirit: g.s.karma[6], last: g.s.lastMeditation };
+    const t0 = g.s.moves;
+    const end = await B.drive((m) => {
+      if (m.title === 'Virtue') return m.labels.indexOf(name) >= 0 ? name : null;
+      if (/^For how many/i.test(m.title) || /cycles/i.test(m.title)) return String(cycles);
+      if (/^Mantra/i.test(m.title)) {
+        const i = m.labels.findIndex((l) => l.toLowerCase() === mantra);
+        return i >= 0 ? i : null;
+      }
+      return null;
+    });
+    const s = g.s;
+    const what =
+      before.k !== 0 && s.karma[v] === 0
+        ? 'elevated'
+        : s.karma[6] > before.spirit || (v === 6 && s.karma[6] !== before.spirit)
+          ? 'meditated'
+          : before.last === hundredNow() && s.lastMeditation === before.last
+            ? 'weary'
+            : 'out';
+    B.observe();
+    B.note('meditation', { virtue: name, cycles, what, spirituality: s.karma[6], end, spent: s.moves - t0 });
+    (B.log.shrines ??= []).push([s.moves, name, what]);
+    return what;
+  };
+  /** The square of a shrine (locations 25-32, AVATAR.EXE's), or null for Spirituality's (the full moons' gate). */
+  const shrineSquare = (v) => (v === 6 ? null : B.square(25 + v));
+  /**
+   * Through the moongate whose moons are both full (phase 4: Trammel's gate 4, onto the Shrine of Spirituality, move.ts):
+   * walked beside it, waited for the moons, stepped in. Whether the shrine was reached (a menu of its own is up).
+   */
+  B.fullMoons = async () => {
+    await mods;
+    await B.toPrompt();
+    if (g.town) await B.leave();
+    const gt = B.gates()[4];
+    if (B.region(g.s.x, g.s.y) !== gt.region) {
+      // To the gate's land first (a ride or a voyage), a square beside it.
+      const side = DIRS.map(([, dx, dy]) => [gt.x + dx, gt.y + dy]).find(([x, y]) => B.walkable(B.worldTile(g.world, x, y)));
+      if (!side || !(await B.travel(...side))) return false;
+    }
+    const full = (m) => m.trammelPhase === 4 && m.feluccaPhase === 4 && m.gateTile === GATE_OPEN;
+    for (let tries = 0; tries < 6 && alive(); tries++) {
+      if (!(await B.walk(gt.x, gt.y, { near: true, budget: 4000 }))) continue;
+      const ahead = B.moonsAhead(8192).findIndex((m) => m.tp === 4 && m.fp === 4 && m.gt === GATE_OPEN);
+      B.note('full moons', { wait: ahead });
+      if (ahead < 0) return false;
+      const m = U.play.moons;
+      await B.waitUntil(() => Math.abs(g.s.x - gt.x) + Math.abs(g.s.y - gt.y) !== 1 || full(m), ahead + 64);
+      if (Math.abs(g.s.x - gt.x) + Math.abs(g.s.y - gt.y) !== 1 || !full(m)) continue;
+      const d = DIRS.find(([, dx, dy]) => g.s.x + dx === gt.x && g.s.y + dy === gt.y)[0];
+      await B.ready();
+      B.key(d);
+      await sleep(200);
+      await B.ready();
+      return true;
+    }
+    return false;
+  };
+  /** The Isle of Deeds' daemon rows (move.ts C_2C8A: a step south within them calls them, but while the horn sounds). */
+  const DAEMONS = { x0: 0xe5, x1: 0xe9, y0: 0xd4, y1: 0xd8 };
+  /**
+   * To the Shrine of Humility: to the isle's last square north of the daemons' rows, the horn sounded (ten turns), and
+   * down to the shrine. Whether at its square.
+   */
+  B.humility = async () => {
+    await mods;
+    const [sx, sy] = shrineSquare(7);
+    const region = B.region(sx, sy);
+    // The isle's square nearest the shrine's column, north of the daemons' rows.
+    let best = null;
+    for (let y = DAEMONS.y0 - 6; y < DAEMONS.y0; y++)
+      for (let x = DAEMONS.x0 - 2; x <= DAEMONS.x1 + 2; x++)
+        if (B.region(x, y) === region) {
+          const d = Math.abs(x - sx) + (DAEMONS.y0 - y) * 2;
+          if (!best || d < best[2]) best = [x, y, d];
+        }
+    if (!best) return false;
+    if (!(await B.travel(best[0], best[1]))) return false;
+    if (!(g.s.items & (1 << 8))) return false;
+    await B.use(/horn/i);
+    B.note('horn sounded');
+    return B.walk(sx, sy, { budget: 30 });
+  };
+  /**
+   * A shrine played: travelled to (Spirituality's through the full moons' gate, Humility's past the daemons with the
+   * horn), entered, and meditated `cycles` (bot.meditate). What came of it.
+   */
+  B.shrine = async (v, { cycles = 3 } = {}) => {
+    await mods;
+    await B.toPrompt();
+    if (g.town) await B.leave();
+    if (!(g.s.runes & (1 << v))) return 'no rune';
+    await B.mend();
+    if (v === 6) {
+      if (!(await B.fullMoons())) return 'no full moons';
+      const what = await B.meditate(v, cycles);
+      // Off the gate's square, that it does not carry the party when it opens again.
+      await B.toPrompt();
+      const off = DIRS.find(([, dx, dy]) => B.walkable(B.worldTile(g.world, g.s.x + dx, g.s.y + dy)));
+      if (off) await B.step(off[0]);
+      return what;
+    }
+    const [x, y] = shrineSquare(v);
+    if (g.s.x !== x || g.s.y !== y) {
+      const there = v === 7 ? await B.humility() : await B.travel(x, y);
+      if (!there) return 'not reached';
+    }
+    await B.toPrompt();
+    if (B.ship()) await B.cmd(/^(X-it|Disembark)$/);
+    if (B.onHorse()) await B.cmd(/^Dismount$/);
+    await B.toPrompt();
+    // The shrine's hundred moves spent already (another shrine this hundred): the next one waited for.
+    if (g.s.lastMeditation === hundredNow()) await B.toNextHundred();
+    if (!(await B.cmd(/^Enter$/))) return 'no shrine';
+    return B.meditate(v, cycles);
+  };
+  /**
+   * Every virtue at 99 made an Eighth at its shrine, the nearest first (another land weighed as a ride or a voyage):
+   * the horn fetched first where Humility's is wanted. A save kept after each. What came of each.
+   */
+  B.shrineTour = async ({ keep = 'shrine' } = {}) => {
+    const out = [];
+    const tries = {};
+    const ready = () => [...Array(VIRTUE_COUNT).keys()].filter((v) => g.s.karma[v] === 99 && g.s.runes & (1 << v) && (tries[v] ?? 0) < 2);
+    for (let left = ready(); left.length && alive(); left = ready()) {
+      if (left.includes(7) && !(g.s.items & (1 << 8))) {
+        out.push(['horn', await B.fetchHorn()]);
+        if (!(g.s.items & (1 << 8))) tries[7] = 2;
+        continue;
+      }
+      // The nearest by its square (Spirituality's by its gate, gate 4).
+      const at = (v) => (v === 6 ? [B.gates()[4].x, B.gates()[4].y] : shrineSquare(v));
+      left.sort((a, b) => worldFar(...at(a)) - worldFar(...at(b)));
+      const v = left[0];
+      tries[v] = (tries[v] ?? 0) + 1;
+      out.push([virtueNames()[v], await B.shrine(v)]);
+      await B.toPrompt();
+      if (g.town) await B.leave();
+      await B.save();
+      await B.keep(`${keep}-${v}`);
+      await B.keepLog();
+    }
+    return out;
+  };
+  /** The silver horn found: to its islet by ship (Search's table), Search. Whether held. */
+  B.fetchHorn = async () => {
+    const at = g.data.exe.items.search.finds.find((f) => f.what === 'horn' && f.place === 0);
+    const has = () => (g.s.items & (1 << 8)) !== 0;
+    if (has()) return true;
+    await B.mend();
+    if (!(await B.travel(at.x, at.y))) return false;
+    await B.search();
+    B.note(has() ? 'horn' : 'no horn');
+    return has();
+  };
+
+  /**
+   * The party mended where it is badly hurt (a member under `below` of their hit points), poisoned or dead: Lord
+   * British's Health (free) for the hurt, a healer (healed, cured, raised as the purse allows) for the poisoned and the
+   * dead - the nearest that the party can reach by foot or gate. What was done.
+   */
+  B.mend = async ({ below = 0.5 } = {}) => {
+    await mods;
+    const s = g.s;
+    const mem = () => s.members.slice(0, s.size);
+    const needs = () => mem().some((m) => m.status === 'D' || m.status === 'P');
+    const low = () => mem().some((m) => m.status !== 'D' && m.hp < m.maxHp * below);
+    if (!needs() && !low()) return 'well';
+    const from = g.town ? B.square(s.location) : [s.x, s.y];
+    const here = B.region(...from);
+    const reach = (loc) => {
+      const r = B.region(...B.square(loc));
+      return r === here || r < 0 || B.gateRoute(here, r) !== null;
+    };
+    const healers = g.data.exe.shops.healer.byPlace.map((h, i) => (h ? i + 1 : 0)).filter((loc) => loc && reach(loc));
+    const options = needs() ? healers : [...new Set([1, ...healers])];
+    options.sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)) + (a === 1 ? -30 : 0) - (b === 1 ? -30 : 0));
+    const loc = options[0];
+    if (!loc || !(await B.into(loc))) return 'not reached';
+    const done = [];
+    // At the castle the healer only cures and raises: Lord British heals the hurt for nothing.
+    if (needs() || loc !== 1) done.push(`healer ${JSON.stringify(await B.shop('healer', { heal: loc !== 1 }))}`);
+    if (loc === 1 && low()) {
+      done.push(`lord british ${await B.lordBritish()}`);
+      await B.toFloor(1);
+    }
+    B.note('mended', { loc, done, hp: mem().map((m) => `${m.hp}${m.status}`) });
+    return done;
+  };
+
+  /** The companion of place `loc` (5-12): virtue loc - 5, the town's record 1, slot 31 of its ULT. */
+  const COMPANION_SLOT = 31;
+  /** Whether the level gate lets one more join now (TLK_join: 100 * size + 100 no more than the Avatar's hit points). */
+  B.roomForOne = () => 100 * g.s.size + 100 <= g.s.members[0].maxHp;
+  /** The companions not yet in the party, with whether each may join now: [{ loc, virtue, karma, now }]. */
+  B.companions = () => {
+    const s = g.s;
+    const own = s.members[0].cls;
+    const inParty = new Set(s.members.slice(0, s.size).map((m) => m.cls));
+    const out = [];
+    for (let v = 0; v < VIRTUE_COUNT; v++) {
+      if (v === own || inParty.has(v)) continue;
+      const k = s.karma[v];
+      out.push({ loc: 5 + v, virtue: v, karma: k, now: (k >= 40 || k === 0) && B.roomForOne() });
+    }
+    return out;
+  };
+  /** The talk's answers for a companion: Join, then Take leave. */
+  const joinPolicy = () => (m, st) => {
+    if (m.title === 'Your Interest') {
+      if (!st.asked) return ((st.asked = true), 'Join');
+      st.done = true;
+      return 'Take leave';
+    }
+    if (m.title === 'You say') return 'No';
+    return null;
+  };
+  /** The companion of place `loc` asked to join: travelled to, entered, slot 31 talked to, Join. Whether they joined. */
+  B.join = async (loc) => {
+    await wordsReady;
+    const size = g.s.size;
+    if (!(await B.into(loc))) return false;
+    const n = g.monsters;
+    if (!n.baseTile[COMPANION_SLOT] || n.talk[COMPANION_SLOT] !== 1) return false;
+    const what = await B.talkTo(COMPANION_SLOT, { policy: () => joinPolicy() });
+    const joined = g.s.size > size;
+    B.note(joined ? 'joined' : 'not joined', { loc, answer: what, size: g.s.size, level: g.s.members[0].maxHp / 100 });
+    (B.log.joined ??= []).push([g.s.moves, loc, joined]);
+    return joined;
+  };
+  /** Each companion the gate lets in now, the nearest first: the places joined from. */
+  B.joinAll = async ({ keep = 'join' } = {}) => {
+    const out = [];
+    for (;;) {
+      if (!alive()) break;
+      const now = B.companions().filter((c) => c.now && !out.includes(c.loc));
+      if (!now.length) break;
+      now.sort((a, b) => worldFar(...B.square(a.loc)) - worldFar(...B.square(b.loc)));
+      const c = now[0];
+      out.push(c.loc);
+      await B.mend();
+      await B.join(c.loc);
+      if (g.town) await B.leave();
+      await B.save();
+      await B.keep(`${keep}-${c.loc}`);
+    }
+    await B.keepLog();
+    return out;
+  };
+
+  // The karma's recipes (DEEDS, by the rules' throttles).
+  /** The talk's answers for a beggar's alms: Give, a gold piece, then Take leave (no topic asked). */
+  const almsPolicy = () => (m, st) => {
+    if (m.title === 'Your Interest') {
+      if (!st.gave && g.s.gold >= 2) return ((st.gave = true), 'Give');
+      st.done = true;
+      return 'Take leave';
+    }
+    if (m.title === 'How much?') return { dial: 1 };
+    if (m.title === 'You say') return 'No';
+    return null;
+  };
+  /** Every beggar on this floor given a gold piece (compassion: each once in a hundred moves under Story and Modern). */
+  B.almsAll = async () => {
+    const out = [];
+    for (const [slot] of B.people().filter(([sl]) => beggar(sl))) {
+      const k = g.s.karma[1];
+      await B.talkTo(slot, { policy: () => almsPolicy() });
+      out.push(g.s.karma[1] - k);
+    }
+    B.note('alms', { paid: out });
+    return out;
+  };
+  /**
+   * A reagent shop's counter talked to one visit at a time - one of the cheapest reagent each, paid in full - till
+   * `until()` holds, `max` visits, or the purse is too thin. The visits made.
+   */
+  B.reagentVisits = async ({ until = () => false, max = 40 } = {}) => {
+    let n = 0;
+    for (; n < max && alive() && !until() && g.s.gold >= 10; n++) {
+      const r = await B.shop('reagents', { cheapest: true });
+      if (typeof r !== 'object') break;
+      // Off the counter's square and back: one visit ended before the next.
+      await B.pass(1);
+    }
+    B.note('reagent visits', { n, honesty: g.s.karma[0], justice: g.s.karma[3], honor: g.s.karma[5] });
+    return n;
+  };
+  /** The healer's blood alone (no service asked): given (sacrifice) where asked. What came of it. */
+  B.bloodAt = async () => {
+    if (g.s.members[0].hp < 400) return 'too weak';
+    const k = g.s.karma[4];
+    const r = await B.shop('healer', { heal: false });
+    return typeof r === 'object' ? (g.s.karma[4] > k ? 'given' : 'not asked') : r;
+  };
+  /** Whether a virtue still wants raising (below 99 and no Eighth). */
+  const wants = (v) => g.s.karma[v] !== 0 && g.s.karma[v] < 99;
+  /**
+   * One round of the hub (Ruling 3), at most once a hundred moves each: at Lord British's castle the healer's blood
+   * (the Avatar whole first), Hawkwind's farewell, Lord British; Britain's beggars; Compassion's shrine for spirituality.
+   * Then turns passed in the castle till the next hundred. What was done.
+   */
+  B.round = async ({ shrine = true } = {}) => {
+    const done = [];
+    const h = hundredNow();
+    await B.mend();
+    if (!(await B.into(1))) return ['castle not reached'];
+    // Lord British first: the Avatar made whole for the blood (his Health, free).
+    if (g.s.members[0].hp < 400 || hurt()) {
+      await B.lordBritish();
+      done.push('lord british');
+    }
+    // The healer and Hawkwind are on the first floor (a raising wakes the party on the second).
+    await B.toFloor(1);
+    if (wants(4) && g.virtue.blood !== h) done.push(`blood ${await B.bloodAt()}`);
+    if (wants(6) && g.virtue.hawkwind !== h && g.options.rules !== 'classic')
+      done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
+    if (wants(6) && g.options.rules === 'classic' && g.s.lastMeditation !== h)
+      done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
+    if (wants(1)) {
+      await B.into(6);
+      done.push(`alms ${(await B.almsAll()).join(',')}`);
+    }
+    if (shrine && wants(6) && g.s.lastMeditation !== hundredNow() && g.s.karma[1] !== 99) {
+      done.push(`shrine ${await B.shrine(1)}`);
+    }
+    B.note('round', { done });
+    return done;
+  };
+  /** Turns passed (in a place, or where the party stands) till the hundred moves turn. */
+  B.toNextHundred = async () => {
+    const h = hundredNow();
+    return B.waitUntil(() => hundredNow() !== h, 140);
+  };
+  /**
+   * Rounds of the hub till each virtue of `want` (indices) is 99 or an Eighth: honesty and justice first by the
+   * reagents (Paws, the nearest shop on the mainland: Ruling 2), then the rounds. `rounds` at most. The karma after.
+   */
+  B.raise = async ({ want = [0, 1, 3, 4, 5, 6], rounds = 30, keep = 'raise' } = {}) => {
+    if ([0, 3, 5].some((v) => want.includes(v) && wants(v))) {
+      // The nearest reagent shop (Moonglow, Skara Brae, Paws; Buccaneer's Den only by ship).
+      const shops = [5, 11, 13].sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
+      if (await B.into(shops[0])) await B.reagentVisits({ until: () => ![0, 3, 5].some((v) => want.includes(v) && wants(v)) });
+      if (g.town) await B.leave();
+      await B.save();
+      await B.keep(`${keep}-reagents`);
+    }
+    for (let r = 0; r < rounds && alive() && want.some(wants); r++) {
+      await B.round();
+      if (g.town && g.s.location !== 1) await B.into(1);
+      if (want.some(wants)) await B.toNextHundred();
+      if (r % 3 === 2) {
+        if (g.town) await B.leave();
+        await B.save();
+        await B.keep(`${keep}-${r}`);
+        await B.keepLog();
+      }
+    }
+    return [...g.s.karma];
+  };
+  /**
+   * Each virtue's climb from the run's karma log: its first change, the move it reached 99, the move it became an
+   * Eighth, and the moves between the first two - the virtue audit's open line.
+   */
+  B.virtueMoves = (since = 0) => {
+    const out = {};
+    virtueNames().forEach((name, v) => {
+      const rows = (B.log.karmaLog ?? []).filter(([mv, vv]) => vv === v && mv >= since);
+      const first = rows[0]?.[0] ?? null;
+      const at99 = rows.find(([, , , to]) => to === 99)?.[0] ?? null;
+      const eighth = rows.find(([, , , to]) => to === 0)?.[0] ?? null;
+      out[name] = { from: rows[0]?.[2] ?? g.s.karma[v], first, at99, eighth, moves: first !== null && at99 !== null ? at99 - first : null };
+    });
     return out;
   };
 

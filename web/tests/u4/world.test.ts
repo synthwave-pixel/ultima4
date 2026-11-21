@@ -75,6 +75,35 @@ describe('the moons (C_3A80)', () => {
     expect(tiles.slice(63, 67)).toEqual([0x40, 0x41, 0x42, 0x43]);
     expect([m.gateX, m.gateY]).toEqual(gates[1]);
   });
+
+  it('keep the full moons within reach of a game taken up again, its phases as saved (the pilot’s find, plan 12c)', () => {
+    // A game saves the phases alone. Felucca's counter keeps pace with Trammel's at three times its rate, so which gates
+    // a gate opens onto rests on the two counters' offset; the PC began both at 0 at every load (U4_ANIM.C D_1665,
+    // D_1666), and so always reached the Shrine of Spirituality (both full at gate 4). Every pair a game can save - Felucca
+    // up to two phases past three times Trammel's - must keep it, and keep its phases.
+    for (let t0 = 0; t0 < 8; t0++)
+      for (let d = 0; d < 3; d++) {
+        const f0 = (3 * t0 + d) & 7;
+        const p = readParty(data.files.get('PARTY.NEW'));
+        const m = new Moons({ trammel: t0, felucca: f0 }, gates);
+        m.step(p, gates);
+        expect([p.trammel, p.felucca]).toEqual([t0, f0]);
+        let full = false;
+        // The gate goes on as ever: it stands at each gate in turn, opening and closing through its four tiles.
+        const stood = new Set<number>();
+        const tiles = new Set<number>();
+        for (let i = 0; i < 4096; i++) {
+          m.step(p, gates);
+          stood.add(gates.findIndex(([x, y]) => x === m.gateX && y === m.gateY));
+          tiles.add(m.gateTile);
+          if (m.trammelPhase === 4 && m.feluccaPhase === 4 && m.gateTile === GATE_OPEN)
+            full ||= m.gateX === gates[4][0] && m.gateY === gates[4][1];
+        }
+        expect(full, `trammel ${t0}, felucca ${f0}`).toBe(true);
+        expect([...stood].sort(), `trammel ${t0}, felucca ${f0}`).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect([...tiles].sort(), `trammel ${t0}, felucca ${f0}`).toEqual([0x40, 0x41, 0x42, 0x43]);
+      }
+  });
 });
 
 /** A world of grass around the party at (100, 100), its squares as `map` says. */

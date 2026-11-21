@@ -28,11 +28,30 @@ export class Moons {
   gateX = 0;
   gateY = 0;
 
-  /** The moons as a saved party has them (the counters' fractions are not saved: each begins its phase). */
-  constructor(p?: Pick<Party, 'trammel' | 'felucca'>) {
-    if (p) {
-      this.trammel = (p.trammel & 7) << 5;
-      this.felucca = (p.felucca & 7) << 5;
+  /**
+   * The moons as a saved party has them. The counters are not saved, only their phases; and Felucca's keeps pace at
+   * three times Trammel's, so their offset settles which gates each gate opens onto - the PC began both at 0 at every
+   * load (U4_ANIM.C), so a gate's three never changed and the full moons (Spirituality's shrine) always came round.
+   * Taken from the phases alone (each counter at its phase's start), a reload could set them apart so that they never
+   * did again (the pilot's find, plan 12c). So Felucca's counter is three times Trammel's, as the PC's offset, and
+   * Trammel's put as far into its phase (up to two of Felucca's) as the saved phases need; past that (a save made
+   * otherwise), Felucca's phase is the one the pace gives. A gate opened mid-phase is placed and open at once.
+   */
+  constructor(p?: Pick<Party, 'trammel' | 'felucca'>, gates?: readonly [number, number][]) {
+    if (!p) return;
+    const t0 = (p.trammel & 7) << 5;
+    let into = 0;
+    // Trammel's counter steps by two: an odd one would never meet 0 or 0x1e again, and the gate would never move.
+    for (let r = 0; r < 0x1e; r += 2)
+      if (((3 * (t0 + r)) & 0xff) >> 5 === (p.felucca & 7)) {
+        into = r;
+        break;
+      }
+    this.trammel = t0 + into;
+    this.felucca = (3 * this.trammel) & 0xff;
+    if (into && gates) {
+      this.placeGate(gates);
+      this.gateTile = GATE_OPEN;
     }
   }
 
