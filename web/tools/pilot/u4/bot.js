@@ -3188,6 +3188,10 @@
     let wasAll = g.options.autoCombat === 'all';
     /** The member whose turn waits, and since when (auto combat's turn left to the player). */
     let waitedOn = [-1, 0];
+    /** The Abyss's turns with nothing on the field changed (a stalled room), and the field as last seen. */
+    let stall = 0;
+    let stallSig = '';
+    let leaving = false;
     for (let n = 0; n < 6000 && g.battle && alive(); n++) {
       const b = g.battle;
       const s = g.s;
@@ -3258,6 +3262,19 @@
       }
       const at = b.party[b.turn];
       if (foes && s.location === ABYSS_LOC) {
+        // A room where nothing changes for six rounds (foes beyond fields and water, the way barred, no Dispel left):
+        // out by any side the field as it is allows (12d's walk out).
+        const sig = JSON.stringify([b.party, b.foes.map((f) => f && [f.x, f.y, f.hp])]);
+        stall = sig === stallSig ? stall + 1 : 0;
+        stallSig = sig;
+        if (stall > 6 * s.size && !leaving) {
+          leaving = true;
+          B.note('room: stalled, out');
+        }
+        if (leaving) {
+          await fieldTake(fieldSide(at));
+          continue;
+        }
         await abyssTurn(at);
         continue;
       }
@@ -4272,10 +4289,11 @@
       }
     }
     await B.mend({ below: 0.8 });
-    await B.provision({ food: 600, torches: 20, keys: 0, cures: 8 });
-    await B.readySpell('Dispel', 12);
+    await B.provision({ food: 600, torches: 20, keys: 0, cures: 20 });
+    // The Abyss's rooms want many (the 12e run's descents used 12 Dispels and 55 Heals by its fifth level).
+    await B.readySpell('Dispel', 30);
     // Heal for the Abyss's corridors between its rooms (auto combat casts nothing; camps come once a hundred moves).
-    await B.readySpell('Heal', 60);
+    await B.readySpell('Heal', 120);
     await B.readySpell('Undead', 30);
     if (partyBelow(0.8)) await B.mend({ below: 0.8 });
     return { torches: g.s.torches, dispel: g.s.mixtures[B.spellIndex('Dispel')], food: Math.floor(g.s.food / 100) };
@@ -4336,7 +4354,7 @@
     for (let d = 0; d < descents && alive(); d++) {
       const inside = g.inDungeon && g.s.location === ABYSS_LOC;
       const mixed = (name, n) => g.s.mixtures[B.spellIndex(name)] >= n;
-      if (!inside && (partyBelow(0.8) || g.s.torches < 10 || !mixed('Dispel', 8) || !mixed('Heal', 10)))
+      if (!inside && (partyBelow(0.8) || g.s.torches < 10 || !mixed('Dispel', 20) || !mixed('Heal', 60)))
         await step(d ? `means-${d}` : 'means', () => B.endMeans());
       if (!inside && !endMods.abyss.abyssOpen(g)) await step('open', () => B.openAbyss());
       const r = await step(d ? `abyss-${d}` : 'abyss', () => B.abyss({ levels: `${keep}-level` }));
