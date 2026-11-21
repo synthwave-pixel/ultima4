@@ -520,6 +520,12 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   then C_E72C; the full moons' open gate (phase 4 both: C_2A91's test; the analysis's "new moon" is wrong) flashes the
   view and enters the Shrine of Spirituality, unannounced as the PC's. Either way the party is back on the square it
   stood on (MOD_OUTDOORS), SHRINE.CON shown meanwhile, figures none (C_3C54 draws none in MOD_SHRINE).
+- **Fixed (the port's): the full moons after a reload (plan 12c, the pilot's find).** Felucca's counter steps three
+  times Trammel's (C_3A80), so the counters' offset fixes the three gates each gate opens onto; the PC began both at 0
+  at every load (U4_ANIM.C D_1665, D_1666), so gate 4 always opened onto gate 4 at the full moons. The port began each
+  counter at its saved phase, and a game saved late in Trammel's phase came back with the offset moved: gate 4 opened
+  onto 6, 7 and 0 only, and the Shrine of Spirituality never came round. Now Felucca's counter is three times Trammel's,
+  Trammel's set as far into its phase as the saved phases need (moons.ts), every mode (world.test).
 - **The elevation's vision.** C_E6DF draws RUNE_n (the PC's EGA; CGA and the Upgrade's VGA with their looks) with
   Gra_16 at 0, 0: each picture lies within the view, so the port draws the view's part, cleared first (Gra_10).
   Meditating at an elevated virtue's shrine again gives the vision and the spirituality, the Eighth kept (both).

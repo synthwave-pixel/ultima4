@@ -272,7 +272,7 @@ export class U4Play implements MoveWorld {
   private frame4 = 0;
 
   constructor(private readonly g: U4Game) {
-    this.moons = new Moons(g.s);
+    this.moons = new Moons(g.s, g.data.exe.moongates);
     this.win = windowAt(g.s.x, g.s.y);
     // The speech box's speaker (game/speech.ts): the townsman talked to, the view drawn again, the map going on.
     useSpeaker(g, {
