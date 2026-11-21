@@ -3318,6 +3318,11 @@
     return sides;
   };
   const isField = (t) => t >= 0x44 && t <= 0x47;
+  /** Whether (x, y) of the room in play is a trigger's square that only lays what no one walks (a field, a wall). */
+  const closerAt = (x, y) => {
+    const here = (g.battle?.room?.triggers ?? []).filter((t) => t.tile && t.at[0] === x && t.at[1] === y);
+    return here.length > 0 && here.every((t) => !B.walkable(t.tile));
+  };
   /** The first step (facing W N E S) from `at` off the field by `side`, or onto (tx, ty); through fields with `fields`. */
   const fieldStep = (at, side, tx = -1, ty = -1, fields = false) => {
     const b = g.battle;
@@ -3343,6 +3348,9 @@
         // An innocent's square no way through in a fight the party began (a step into a foe strikes it: that would cost an
         // Eighth); an evil foe's is struck on the way, as before.
         const innocentAt = b.provoked && b.foes.some((f) => f && f.x === nx && f.y === ny && notEvilFoe(f.base));
+        // A trigger that lays a field (energy round its square: a chest in a ring, the 12e spot check) never stepped on:
+        // with no Dispel the member stood there is shut in for good, and the room never ends.
+        if (closerAt(nx, ny) && !(nx === tx && ny === ty)) continue;
         if (seen.has(ny * 11 + nx) || !(B.walkable(t) || (fields && isField(t))) || innocentAt) continue;
         seen.set(ny * 11 + nx, first);
         queue.push([nx, ny]);
@@ -3504,7 +3512,7 @@
           }
           if (out) continue;
           const j = ny * 11 + nx;
-          if (prev.has(j) || foesAt.has(j) || !(B.walkable(b.field[j]) || isField(b.field[j]))) continue;
+          if (prev.has(j) || foesAt.has(j) || closerAt(nx, ny) || !(B.walkable(b.field[j]) || isField(b.field[j]))) continue;
           prev.set(j, i);
           queue.push(j);
         }
@@ -3556,7 +3564,7 @@
           }
           const j = ny * 11 + nx;
           if (nx === tx && ny === ty) return first;
-          if (seen.has(j) || (round && taken.has(j)) || !(B.walkable(b.field[j]) || isField(b.field[j]))) continue;
+          if (seen.has(j) || (round && taken.has(j)) || closerAt(nx, ny) || !(B.walkable(b.field[j]) || isField(b.field[j]))) continue;
           seen.set(j, first);
           queue.push(j);
         }
@@ -3654,7 +3662,7 @@
       ]) {
         const [nx, ny] = [x + dx, y + dy];
         const j = ny * 11 + nx;
-        if (nx < 0 || ny < 0 || nx > 10 || ny > 10 || seen.has(j) || taken.has(j)) continue;
+        if (nx < 0 || ny < 0 || nx > 10 || ny > 10 || seen.has(j) || taken.has(j) || closerAt(nx, ny)) continue;
         // What a member walks onto (fire, poison, sleep and lava too: hurt, not barred); an energy field bars.
         if (!B.walkable(b.field[j])) continue;
         const first = seen.get(i) < 0 ? f : seen.get(i);
