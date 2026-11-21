@@ -24,11 +24,17 @@ const DIRS: [number, number, number][] = [
 
 /**
  * The sides of `room` reached from the squares `starts` (each y * 11 + x) - its squares walked as a member walks them,
- * a field (0x44-0x47) dispelled where it bars the way, a trigger's opening kept once stepped on (triggers may put back
- * what another took away: the walk counts it open) - and the squares opened. `opened` given: opened already.
+ * a field (0x44-0x47) dispelled where it bars the way (only where the party can: `dispel`; else an energy field bars),
+ * a trigger's opening kept once stepped on (triggers may put back what another took away: the walk counts it open) -
+ * and the squares opened. `opened` given: opened already.
  */
-export function roomSides(room: Room, starts: number[], opened = new Set<number>()): { sides: Set<number>; opened: Set<number> } {
-  const open = (i: number): boolean => walkable(room.map[i]) || (room.map[i] >= 0x44 && room.map[i] <= 0x47) || opened.has(i);
+export function roomSides(
+  room: Room,
+  starts: number[],
+  opened = new Set<number>(),
+  dispel = true,
+): { sides: Set<number>; opened: Set<number> } {
+  const open = (i: number): boolean => walkable(room.map[i]) || (dispel && room.map[i] >= 0x44 && room.map[i] <= 0x47) || opened.has(i);
   const fired = new Set<number>();
   const seen = new Set<number>(starts);
   const queue = [...seen];
@@ -60,15 +66,16 @@ export function roomSides(room: Room, starts: number[], opened = new Set<number>
  * one side): what any member's walk opens, open to all; then the sides each member's own place reaches, and those all
  * share.
  */
-export function partySides(room: Room, block: number, size = 1): Set<number> {
+export function partySides(room: Room, block: number, size = 1, dispel = true): Set<number> {
   const places = Array.from({ length: size }, (_, k) => room.partyY[block][k] * 11 + room.partyX[block][k]);
-  const { opened } = roomSides(room, places);
-  return places.map((p) => roomSides(room, [p], new Set(opened)).sides).reduce((a, b) => new Set([...a].filter((f) => b.has(f))));
+  const { opened } = roomSides(room, places, new Set(), dispel);
+  return places.map((p) => roomSides(room, [p], new Set(opened), dispel).sides).reduce((a, b) => new Set([...a].filter((f) => b.has(f))));
 }
 
 /**
  * The ways out of the room at (x, y) of level z, come in facing `facing` by a party of `size` (the Avatar alone by
- * default): where each side leads.
+ * default), its energy fields dispelled where `dispel` (a mixture and a caster: the pilot's plan 12e): where each side
+ * leads.
  */
 export function roomExits(
   dungeons: Map<number, Dungeon>,
@@ -78,13 +85,14 @@ export function roomExits(
   y: number,
   facing: number,
   size = 1,
+  dispel = true,
 ): [number, number, number][] {
   const d = dungeons.get(loc)!;
   const c = d.levels[z][y * 8 + x];
   const room = d.rooms[roomNumber(loc, z, c)];
   // Room 15 an altar room but in the Abyss (U4_COMBC.C:437).
   const altar = (c & 0x0f) === 15 && loc < ABYSS ? (x === 3 ? 1 : x < 3 ? 0 : 2) : -1;
-  const sides = partySides(room, entryBlock(facing), size);
+  const sides = partySides(room, entryBlock(facing), size, dispel);
   return [...sides].map((f) => [altar >= 0 ? ALTAR_LINKS[altar][(f - 1) & 3] : loc, f, 0]);
 }
 

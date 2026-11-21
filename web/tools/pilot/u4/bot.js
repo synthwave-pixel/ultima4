@@ -3076,7 +3076,8 @@
   const dMoves = ([loc, z, x, y, f]) => {
     const D = dmods.dungeon;
     if (f >= 0)
-      return dmods.walk.roomExits(dungeonFiles(), loc, z, x, y, f, g.s.size).map(([to, side]) => {
+      // Its energy fields a way only for a party that can Dispel them (plan 12e: the Abyss's rooms used up the mixtures).
+      return dmods.walk.roomExits(dungeonFiles(), loc, z, x, y, f, g.s.size, canDispel()).map(([to, side]) => {
         const [nx, ny] = D.stepFrom(x, y, side);
         return [side, dLand(to, z, nx, ny, side)];
       });
@@ -3455,8 +3456,131 @@
     if (f !== null) return press(FACING_KEY[f]);
     // No foe this member can come at (beyond an energy field, the run's Daemons): out by the plan's side, as a room
     // is left once its foes are gone - a room left costs nothing (combat.ts fleeCosts).
-    if (!foeReachable()) return fieldTake(fieldSide(at));
+    if (!foeReachable()) return abyssWalkOut(at);
     return press('B');
+  };
+  /**
+   * The squares (y * 11 + x) of the way from member square `from` to `side` or, failing that, to the first of
+   * `openers` it reaches - through fields, round the foes, not round the members; null for none.
+   */
+  const pathFrom = (from, side, openers) => {
+    const b = g.battle;
+    const foesAt = new Set(b.foes.filter(Boolean).map((f) => f.y * 11 + f.x));
+    const search = (tx, ty) => {
+      const prev = new Map([[from.y * 11 + from.x, -1]]);
+      const queue = [from.y * 11 + from.x];
+      for (let h = 0; h < queue.length; h++) {
+        const i = queue[h];
+        const [x, y] = [i % 11, Math.floor(i / 11)];
+        for (const [f, dx, dy] of [
+          [0, -1, 0],
+          [1, 0, -1],
+          [2, 1, 0],
+          [3, 0, 1],
+        ]) {
+          const [nx, ny] = [x + dx, y + dy];
+          const out = nx < 0 || ny < 0 || nx > 10 || ny > 10;
+          if ((out && f === side && tx < 0) || (nx === tx && ny === ty)) {
+            const path = out ? [] : [ny * 11 + nx];
+            for (let k = i; k !== -1 && k !== from.y * 11 + from.x; k = prev.get(k)) path.push(k);
+            return path;
+          }
+          if (out) continue;
+          const j = ny * 11 + nx;
+          if (prev.has(j) || foesAt.has(j) || !(B.walkable(b.field[j]) || isField(b.field[j]))) continue;
+          prev.set(j, i);
+          queue.push(j);
+        }
+      }
+      return null;
+    };
+    const first = search(-1, -1);
+    if (first) return first;
+    for (const t of openers) {
+      const p = search(t.at[0], t.at[1]);
+      if (p) return p;
+    }
+    return null;
+  };
+  /**
+   * The walk out of an Abyss room whose foes no member can come at: toward the plan's side, else a trigger that opens
+   * a way, else any side - round the members and foes (12d's fieldStep walks through them: a mage pressed into a Zorn
+   * in rock for a hundred turns in the 12e run), through fields, an energy field in the way dispelled by a member who
+   * can (else the turn passed, for one who can).
+   */
+  const abyssWalkOut = async (at) => {
+    const b = g.battle;
+    const s = g.s;
+    const taken = new Set();
+    b.party.forEach((p) => p && taken.add(p.y * 11 + p.x));
+    b.foes.forEach((f) => f && taken.add(f.y * 11 + f.x));
+    const sides = roomSidesNow();
+    const openers = (b.room?.triggers ?? []).filter(
+      (t) => t.tile && B.walkable(t.tile) && [t.to1, t.to2].some(([px, py]) => px | py && !B.walkable(b.field[py * 11 + px])),
+    );
+    /** The first step toward `side` (or onto (tx, ty)), round what stands, through fields: [facing, a field first]. */
+    const toward = (side, tx = -1, ty = -1, round = true) => {
+      const seen = new Map([[at.y * 11 + at.x, -1]]);
+      const queue = [at.y * 11 + at.x];
+      for (let h = 0; h < queue.length; h++) {
+        const i = queue[h];
+        const [x, y] = [i % 11, Math.floor(i / 11)];
+        for (const [f, dx, dy] of [
+          [0, -1, 0],
+          [1, 0, -1],
+          [2, 1, 0],
+          [3, 0, 1],
+        ]) {
+          const [nx, ny] = [x + dx, y + dy];
+          const first = seen.get(i) < 0 ? f : seen.get(i);
+          if (nx < 0 || ny < 0 || nx > 10 || ny > 10) {
+            if (f === side) return first;
+            continue;
+          }
+          const j = ny * 11 + nx;
+          if (nx === tx && ny === ty) return first;
+          if (seen.has(j) || (round && taken.has(j)) || !(B.walkable(b.field[j]) || isField(b.field[j]))) continue;
+          seen.set(j, first);
+          queue.push(j);
+        }
+      }
+      return null;
+    };
+    const ways = (round) => {
+      let f = toward(sides[0], -1, -1, round);
+      for (const t of openers) if (f === null && !(t.at[0] === at.x && t.at[1] === at.y)) f = toward(-1, t.at[0], t.at[1], round);
+      return f;
+    };
+    // Where the way needs an energy field dispelled, the member who can cast Dispel goes, and the rest stand off its
+    // path (the 12e run: two members with no magic stood in the one square before the field, and the mage behind them).
+    const sp0 = B.spellIndex('Dispel');
+    const canDispel = (i) => s.mixtures[sp0] > 0 && s.members[i].mp >= g.data.exe.spellMp[sp0] && s.members[i].status !== 'S';
+    const caster = b.party.findIndex((p, i) => p && canDispel(i));
+    if (caster >= 0 && caster !== b.turn) {
+      const c = b.party[caster];
+      const path = pathFrom(c, sides[0], openers);
+      if (path && path.some((i) => isField(b.field[i]) && !B.walkable(b.field[i]))) {
+        if (!path.includes(at.y * 11 + at.x)) return press('B');
+        const off = [0, 1, 2, 3].find((d) => {
+          const [nx, ny] = [at.x + [-1, 0, 1, 0][d], at.y + [0, -1, 0, 1][d]];
+          const j = ny * 11 + nx;
+          return nx >= 0 && ny >= 0 && nx <= 10 && ny <= 10 && !taken.has(j) && !path.includes(j) && B.walkable(b.field[j]);
+        });
+        return off === undefined ? press('B') : press(FACING_KEY[off]);
+      }
+    }
+    let f = ways(true);
+    // The plan's way barred only by who stands in it: wait (the room's first side taken sets the side for all).
+    if (f === null && ways(false) !== null) return press('B');
+    for (const side of sides.slice(1)) if (f === null) f = toward(side);
+    if (f === null) return press('B');
+    const [nx, ny] = [at.x + [-1, 0, 1, 0][f], at.y + [0, -1, 0, 1][f]];
+    const t = nx >= 0 && ny >= 0 && nx <= 10 && ny <= 10 ? b.field[ny * 11 + nx] : -1;
+    const sp = B.spellIndex('Dispel');
+    // An energy field ahead and no Dispel this member can cast: the turn passed (another may).
+    if (t >= 0 && isField(t) && !B.walkable(t) && !(s.mixtures[sp] > 0 && s.members[b.turn].mp >= g.data.exe.spellMp[sp]))
+      return press('B');
+    return fieldTake(f);
   };
   /** magic.ts UNDEAD: the creatures Undead frightens (Ghost, Skeleton, Zombie, Phantom). */
   const UNDEAD_TILES = new Set([0x9c, 0xbc, 0xc4, 0xe4]);
@@ -3582,6 +3706,7 @@
     let lastZ = levels && g.inDungeon ? -1 : null;
     /** The move a heal was last tried on (once a move: the caster's magic comes back a point a move). */
     let healTried = -1;
+    let curedAt = -1;
     /** The turns passed before the room ahead, waiting for the casters' magic (Ruling 3 of plan 12e). */
     let waitedFor = 0;
     await mods;
@@ -3675,6 +3800,8 @@
       // In the Abyss, Heal where a member is under 0.7 (mixtures and magic as they last), then a camp where the party is
       // under half its hit points (Ruling 3 of plan 12e): once a hundred moves.
       if (goal.abyss !== undefined && healTried !== s.moves && (healTried = s.moves) && (await B.healAll(0.7))) continue;
+      // The poisoned cured where Cure is mixed (poison takes a point a move and nothing mends while it lasts).
+      if (goal.abyss !== undefined && curedAt !== s.moves && (curedAt = s.moves) && (await B.cureAll())) continue;
       if (goal.abyss !== undefined && s.lastCamp !== Math.floor(s.moves / 100) && partyBelow(0.5)) {
         await dCmd(/^Hole up$/);
         B.note('camped below', { z: s.z, hp: s.members.slice(0, s.size).map((m) => m.hp) });
@@ -3704,6 +3831,7 @@
         if (room && partyBelow(0.85) && g.s.mixtures[sp] > 0 && waitedFor < 40) {
           if (healTried !== s.moves && (healTried = s.moves) >= 0 && (await B.healAll(0.85))) continue;
           waitedFor++;
+          still = [null, 0]; // a wait, not a walk that goes nowhere
           await press('B');
           continue;
         }
