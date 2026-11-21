@@ -173,6 +173,66 @@ describe("1985's pages in Retro (ztatsRetro.ts)", () => {
     expect(p.rows.map((r) => r.join('')).join('')).not.toMatch(/[YZ]-07/);
   });
 
+  it('fits three figures (the owner’s 999, after 12d): the count takes its separator’s cell, the equipment three wide', () => {
+    const { g, p, cells } = make();
+    g.s.weapons[2] = 150;
+    g.s.weapons[9] = 999;
+    g.s.weapons[6] = 12;
+    drawRetroPage(g, WEAPONS);
+    expect(cells(2).trimEnd()).toBe('C150DAG');
+    expect(cells(3).trimEnd()).toBe('G12-SWD');
+    expect(cells(4).trimEnd()).toBe('J999OIL');
+    g.s.weapons.fill(999);
+    drawRetroPage(g, WEAPONS);
+    expect(cells(1)).toBe('A-Hands I999XBO');
+    g.s.reagents.fill(0);
+    [g.s.reagents[0], g.s.reagents[5], g.s.reagents[7]] = [999, 5, 120];
+    drawRetroPage(g, REAGENTS);
+    expect(cells(1)).toBe('A999Sulfur Ash ');
+    expect(cells(2)).toBe('F-5-Black Pearl');
+    expect(cells(3)).toBe('H120Mandrake   ');
+    g.s.mixtures.fill(0);
+    [g.s.mixtures[0], g.s.mixtures[1], g.s.mixtures[8]] = [999, 7, 120];
+    drawRetroPage(g, MIXTURES);
+    expect([1, 2, 3].map((r) => cells(r))).toEqual(['A999           ', 'B-07           ', 'I120           ']);
+    g.s.mixtures.fill(999);
+    drawRetroPage(g, MIXTURES);
+    expect(cells(8)).toBe('H999 P999 X999 ');
+    Object.assign(g.s, { torches: 999, gems: 5, keys: 120, sextants: 2 });
+    drawRetroPage(g, EQUIPMENT);
+    expect([1, 2, 3, 4].map((r) => cells(r).trimEnd())).toEqual(['999 Torches', '  5 Gems', '120 Keys', '  2 Sextants']);
+    Object.assign(g.s, { torches: 3, gems: 0, keys: 12, sextants: 0 });
+    drawRetroPage(g, EQUIPMENT);
+    expect(cells(1).trimEnd()).toBe(' 3 Torches'); // 1985's two wide while all are under 100
+    for (const page of [WEAPONS, ARMOUR, EQUIPMENT, REAGENTS, MIXTURES]) {
+      Object.assign(g.s, { torches: 999, gems: 999, keys: 999, sextants: 99 });
+      g.s.weapons.fill(999);
+      g.s.reagents.fill(999);
+      g.s.mixtures.fill(999);
+      drawRetroPage(g, page);
+      for (let r = 0; r <= 8; r++) expect(p.rows[r][39], `page ${page} row ${r}`).toBe(' ');
+    }
+  });
+
+  it('fits three figures in Enhanced too: the lists and the equipment within the panel', () => {
+    const { g, p, cells } = make('standard');
+    Object.assign(g.s, { torches: 999, gems: 999, keys: 999, sextants: 99 });
+    drawEnhancedPage(g, EQUIPMENT, 0);
+    expect(cells(5)).toBe(' Torches....999');
+    Object.assign(g.s, { gems: 120, keys: 5, sextants: 1 });
+    drawEnhancedPage(g, EQUIPMENT, 0);
+    // In line: three wide where any passes 99.
+    expect([5, 6, 7, 8].map((r) => cells(r))).toEqual([' Torches....999', ' Gems.......120', ' Keys.......  5', ' Sextants...  1']);
+    g.s.reagents.fill(999);
+    expect(listLines(g, REAGENTS)![0]).toBe('999-Sulf. Ash'); // the name a letter shorter, as Ultima V's arrows
+    g.s.weapons.fill(999);
+    g.s.mixtures.fill(999);
+    for (const page of [WEAPONS, EQUIPMENT, REAGENTS, MIXTURES]) {
+      drawEnhancedPage(g, page, 0);
+      for (let r = 0; r <= 10; r++) expect(p.rows[r][39], `page ${page} row ${r}`).toBe(' ');
+    }
+  });
+
   it('lays C_4649’s border back over the title when done, in its two colours', () => {
     const { g, cells, fills, lines } = make();
     drawRetroPage(g, 0);

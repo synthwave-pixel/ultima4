@@ -749,6 +749,14 @@ V's layout with Ultima IV's content; the pages and their order are 1985's, the k
   longer name whole, its closing bracket past the panel); its mixtures stop at X, three columns of eight, as 1985's did.
   Enhanced's lists hold what the party has - the arms the members hold readied counted in, marked * - a name past
   Ultima V's ten letters shortened ("Mys. Sword"), and scroll to the last.
+- **Three figures (the owner's 999, after 12d; display only).** 1985's pages leave two cells for a count. In Retro a
+  three-figure count takes its separator's cell, so every line is as wide as 1985's: `C150DAG` beside `G12-SWD`,
+  `A999Sulfur Ash` beside `F-5-Black Pearl`, a mixture `A999` beside `B-05`; the equipment's counts are three wide
+  where any passes 99 (`999 Torches`, `  5 Keys`), 1985's two while all are under 100. Enhanced's lists already widen
+  the count and shorten the name a letter ("999-Sulf. Ash"); its equipment's counts are three wide where any passes
+  99, in line. Nothing reaches the frame's column in either look (ztats.test; the browser's screenshots
+  `screenshots/u4-999-*.png`, out of git). The menus that show a count (Ready's "Dagger (999)", Mix's "Blink x999",
+  the spell card's "Mixed 999", a shop's dial) are wide enough as they are.
 
 ## The Pause menu (plan "loose ends")
 
