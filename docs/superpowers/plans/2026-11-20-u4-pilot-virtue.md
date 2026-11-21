@@ -171,7 +171,7 @@ pirate that came to the shore. 240 fights, 6 deaths (all of the party: a Cyclops
 poisoned to 1 hit point, one at a gate, a Serpent at sea), chests about 300 (the log's count inflated by a dead
 Avatar's tries, since fixed).
 
-**Moves per virtue to 99 (Modern)**, from the recipe's start (36883 moves, after the runes): Honesty 57 to 99 and
+**Moves per virtue to 99 (Modern)**, from the recipe's start (36883 moves, after the runes): Honesty 59 to 99 and
 Justice 57 to 99 by 21 visits across Skara Brae's counter, two moves each (1246 moves with the ride there); Sacrifice
 65 to 99 by blood, once a hundred moves (5280); Spirituality 53 to 99 by Hawkwind and three cycles at Compassion's
 shrine a round (4951); Compassion 73 to 99 by alms, Britain's beggar once a hundred (7105); Honor 67 to 99 by the runes
