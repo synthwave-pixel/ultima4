@@ -194,3 +194,49 @@ matter, a locked door's keys); `bot.castSkull()` (Ruling 6); `bot.balloon()` thr
 - [ ] **Step 1:** README: the new calls; this plan's run record.
 - [ ] **Step 2:** All the checks; the whole-branch review by a fresh opus reviewer; fixes with tests; checks again;
   commit.
+
+---
+
+## Run record (2026-11-21)
+
+**Rulings made in the run** (beside 1-7 above): the plan's "fewer sides for eight in some room" is false of the files -
+every room's sides are shared by all eight places (the test pins it; the walker plans by the party's size anyway); the
+hunt's spot is a Monte Carlo of 1985's pirate chase (below); the balloon is had by crossing Hythloth from the castle -
+its mouth lies in a valley no ship reaches; the candle came by Lock Lake in the full run (a whirlpool carried the
+ship there: Ruling 3's fallback taken as it came, the party ferried off Cove by the same ship); rooms are fought by auto
+combat till the party on the field has a third of its hit points, then walked out of; a walk below goes out only by a
+dungeon whose way up is on the castle's land or a gate's (Shame's isle of four squares left the party with no ship);
+the key's parts are had from the dungeon the party's own land has a way into, else Hythloth from the castle; in a fight
+with no foe in reach the stock's ranged weapons are readied (a class's own), a foe on ground no blow reaches is drawn
+off it, and the mystic swords readied again after. The bot was fixed and evaluated again several times in the run (its
+own faults: no cheat, the game state carried on).
+
+**Found in the port:** no port bug. Faithful to 1985 and worth the owner's eye (design questions in the report): a
+pirate chases in a straight line only (C_5443, C_5500), so land between leaves it turning - why 12c's hunts behind
+Verity's and the north coast's land met none (pinned by `wanderers.test`); the things' 24 slots fill with the chests
+fights leave and a new thing then takes a random slot (C_8228) - the balloon was lost so in the spot run; a foe on
+ground no blow reaches (COM_CheckHitable: a zorn on a mountain, a serpent off a ship's rail) stalemates a fight whose
+only way out costs an Eighth (fleeing an evil foe unhurt, "Battle is lost!"); the moons come round new every 512
+moves for 24 (checked by the moons' own stepping), while a reagent's tier is the moves' sixteens, so one reagent found
+at a window's start can bar the other's at the next window's start; a whirlpool's ship is kept on Lock Lake.
+
+**The full run (Modern, no cheats)** from `save-v-join-12` (52542 moves): 289 minutes of wall-clock (with the bot's
+fixes and reloads), 47198 moves (to 99740), 96568 keys, 622 fights, 11 deaths (the party raised each time; most at sea
+or on the long hunts with the party poisoned or starving), 410 chests. At the end: a party of eight (Geoffrey joined by
+Modern's gate on the party's experience, 10013 of it, no level of the Avatar's needed), the Avatar level 8 (9999
+experience; the party's 35182 in all), every virtue an Eighth (Honesty's and Humility's shrines, the horn sounded again
+on the way down), all eight stones (the six dungeons' played in the first person: Deceit 998 s, Despise 669 s, Destard
+117 s, Wrong 780 s, Covetous 685 s, Shame 338 s - Shame's reached by Covetous's altar rooms), the white stone by the
+balloon (Hythloth crossed, 1197 s), the black stone at gate 0's square at the new moons, the key's three parts at
+Shame's eighth level's altar rooms (in 50 moves), the bell, book (the Lycaeum's locked door), candle (Cove), horn,
+wheel (the hull 99), the skull at the new moons and cast in at the Abyss's mouth (every virtue still an Eighth), the
+mystic arms by Search (eight of each, readied by all), the telescope, nightshade. Not had: mandrake (two tries at the
+new moons said nothing: the reagent's sixteens, above; the bot now tries the window's next sixteen). Saves: `b-*` in
+`screenshots/u4-pilot/` (the last clean ones `b-eight-stones`, `b-skull-cast` at the Abyss's mouth).
+
+**Spot checks** (from cheat-run saves and `v-join-12` with its rules changed): the join - Story and Classic refuse
+Geoffrey to the party of seven (the Avatar's 700 hit points, 800 wanted), Modern takes him on the party's experience;
+a dungeon fight's experience - Classic to each killer (18, 12, 8, 19), Story the Avatar's whole (18) and three to each
+companion, Modern shared among the living (a small kill's odd points to its killer: 15, 5, 5). The cheat spot run
+proved the stone of Deceit, Hythloth crossed to the balloon, the white stone, Cove's candle, the wheel, the bell, the
+skull found and cast, both shrines, the book, the telescope, the black stone, nightshade and mandrake.
