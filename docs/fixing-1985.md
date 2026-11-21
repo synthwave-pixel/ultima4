@@ -72,8 +72,14 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
 - **The hit (design: the Apple II's).** The PC never misses from 40 dexterity and hits 129 + dex in 256 below it
   (TryDamage, U4_COMBA.C:290); the Apple hits under 128 + 2 dex (A2:7484-7495). The Apple's, in every mode
   (blows.ts memberHits; blows.test).
-- **Experience (the owner's).** Both versions give a kill's worth to the killer. Classic keeps that; Story and Modern
-  share it among the living as Ultima V's eased rules do (blows.ts giveXp).
+- **Experience (the owner's).** Both versions give a kill's worth to the killer. Classic keeps that; Modern shares it
+  among the living as Ultima V's eased rules do; Story gives the Avatar the whole of it and the companions alive share
+  it too (blows.ts giveXp).
+- **A companion's join (the owner's).** TLK_join takes a companion where the Avatar's hit points are at least 100 for
+  each of the party they would make: an eighth wants level 8. Classic and Story keep that (Story's Avatar has every
+  fight's experience whole). Modern, whose shared experience would make each companion slow the next, takes one too
+  where the party's experience in all would give that level (talk.ts partyLevel), as if every fight's had gone to the
+  Avatar; with no visit to Lord British needed for it. The pilot's find (plan 12c).
 - **How many foes (PC bug, fixed: the Apple II's).** The PC reads a creature's group size (D_242A) only on a roll of 0,
   so any creature comes 2-8 strong; the Apple reads it always, `(rand % max + max) / 2` (A2:6063-6075). Every mode
   (battle.ts foeCount; battle.test).

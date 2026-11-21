@@ -118,7 +118,7 @@ describe('the blows (TryDamage, COM_DoDamage, C_9BE5, C_96B9)', () => {
     expect([Math.min(...blows), Math.max(...blows)]).toEqual([0, 24]);
   });
 
-  it('gives the killer the experience in Classic, shares it in Story and Modern', () => {
+  it('gives the killer the experience in Classic, shares it in Modern, and gives the Avatar it whole in Story', () => {
     expect(killXp(96)).toBe(7);
     const party = () => {
       const p = readParty(u4Files().get('PARTY.NEW'));
@@ -136,6 +136,21 @@ describe('the blows (TryDamage, COM_DoDamage, C_9BE5, C_96B9)', () => {
     const modern = party();
     giveXp(modern, 1, 7, 'modern');
     expect(modern.members.slice(0, 3).map((m) => m.xp)).toEqual([3, 4, 0]); // 3 each, the odd one to the killer
+    // Story: the Avatar the whole of it, and the companions alive share it too (the owner's), the odd one to a
+    // companion who struck the blow.
+    const story = party();
+    giveXp(story, 1, 7, 'story');
+    expect(story.members.slice(0, 3).map((m) => m.xp)).toEqual([7, 7, 0]);
+    const four = party();
+    four.size = 4;
+    four.members[3].status = 'G';
+    four.members[3].xp = 0;
+    giveXp(four, 3, 7, 'story');
+    expect(four.members.slice(0, 4).map((m) => m.xp)).toEqual([7, 3, 0, 4]);
+    const avatarDead = party();
+    avatarDead.members[0].status = 'D';
+    giveXp(avatarDead, 1, 7, 'story');
+    expect(avatarDead.members.slice(0, 3).map((m) => m.xp)).toEqual([0, 7, 0]);
     const capped = party();
     capped.members[1].xp = 9998;
     giveXp(capped, 1, 7, 'classic');

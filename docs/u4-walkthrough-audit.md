@@ -397,6 +397,9 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
   door), and the places' line (some wait behind locked doors), pinned by a test that walks the places' maps
   (`journalHints.ts`). The Lycaeum's book and Empath Abbey's mystic armour lie behind locked doors too; their hints are
   12d's.
-- **Open: the join rule in Modern.** Shared experience slows the Avatar's level, which the join gate reads; a party of
-  eight wants level 8, reached only after the dungeons. For the owner.
+- **The join rule and experience by mode (the owner's).** Classic: 1985's (the killer's experience; the Avatar's hit
+  points for a join). Modern: experience shared; a join reads the party's experience in all. Story: the Avatar has
+  every fight's experience whole and the companions share it too; a join reads the Avatar's hit points
+  (`fixing-1985.md`). The shared Thine Adventure and Rules notes (Ultima V's) still say "XP shared" for Modern only;
+  their words for Ultima IV wait with the Settings text's.
 

@@ -68,11 +68,40 @@ describe('JOIN (TLK_join)', () => {
     steps(meek.g, meek.p, ['Join', K.Escape]);
     await talkTo(meek.g, 'E');
     expect(meek.p.log).toMatch(/Thou art not\s+compassionate\s+enough/);
-    const weak = beside(1, (g) => void (g.s.members[0].maxHp = 199));
+    const weak = beside(1, (g) => {
+      g.options.rules = 'classic'; // (Modern reads the party's experience too: below)
+      g.s.members[0].maxHp = 199;
+    });
     steps(weak.g, weak.p, ['Join', K.Escape]);
     await talkTo(weak.g, 'E');
     expect(weak.p.log).toMatch(/not experienced\s+enough/);
     expect(weak.g.s.size).toBe(1);
+  });
+
+  it('reads the party’s whole experience in Modern, the Avatar’s hit points in Story and Classic (the owner’s)', async () => {
+    for (const rules of ['modern', 'story', 'classic'] as const) {
+      // A party of two whose Avatar has 200 hit points (a third wants 300): the Avatar 100 experience, the other 300,
+      // 400 in all - level 4, as if every fight's had gone to the Avatar.
+      const { g, p } = beside(1, (g) => {
+        g.options.rules = rules;
+        const iolo = g.s.members.findIndex((m) => m.cls === 1);
+        if (iolo === 1) [g.s.members[1], g.s.members[2]] = [g.s.members[2], g.s.members[1]];
+        g.s.size = 2;
+        g.s.members[0].maxHp = 200;
+        [g.s.members[0].xp, g.s.members[1].xp] = [100, 300];
+      });
+      steps(g, p, ['Join', K.Escape]);
+      await talkTo(g, 'E');
+      expect([rules, g.s.size]).toEqual([rules, rules === 'modern' ? 3 : 2]);
+    }
+    // Modern never stricter than 1985: hit points enough are enough, whatever the experience.
+    const strong = beside(1, (g) => {
+      g.options.rules = 'modern';
+      g.s.members[0].xp = 0;
+    });
+    steps(strong.g, strong.p, ['Join']);
+    await talkTo(strong.g, 'E');
+    expect(strong.g.s.size).toBe(2);
   });
 
   it('lets an Avatar of an Eighth of compassion (karma 0) be joined', async () => {
