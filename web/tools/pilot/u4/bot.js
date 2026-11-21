@@ -947,6 +947,8 @@
       await B.step(d[0]);
     }
     if (g.s.x !== sh[0] || g.s.y !== sh[1]) return false;
+    // A chest on the ship's square is what Board would find first: taken first (plan 12d).
+    await B.loot(1);
     await B.cmd(/^Board$/);
     await B.toPrompt();
     return B.ship();
@@ -1117,6 +1119,8 @@
       // Raised in Lord British's castle: the hunt given up.
       if (B.log.deaths !== deaths || g.s.location !== 0) return false;
       await B.rest(0.4);
+      // The chests the fights leave taken (all 24 things' slots full, a pirate's ship would take a random one's).
+      await B.loot(4);
       // A pirate's ship beside: attacked (pirates are no innocents: a plain Attack). Only a pirate: a fight the party
       // begins with Nixies brings Seahorses (their partners), whose deaths cost compassion in Modern (plan 12c's find).
       const n = g.monsters;
@@ -1802,7 +1806,7 @@
     return best;
   };
   /** Cast spell `name` (Cast, the caster, the spell, the way `dir` - 'up', 'down', 'left', 'right' - where it asks one). */
-  B.cast = async (name, { dir = null } = {}) => {
+  B.cast = async (name, { dir = null, target = null } = {}) => {
     const sp = B.spellIndex(name);
     const who = casterFor(sp);
     if (who < 0 || g.s.mixtures[sp] < 1) return false;
@@ -1815,6 +1819,8 @@
       (m) => {
         if (m.title === 'Spells') return m.labels[sp];
         if (m.labels.includes(way)) return way;
+        // The one the spell is for (AskChara, "Who": Cure's, Heal's), where given.
+        if (m.title === 'Who' && target !== null) return target;
         if (m.labels.length === g.s.size && m.labels[who] === g.s.members[who].name) return who;
         return null;
       },
@@ -2542,6 +2548,12 @@
   // The balloon (Ruling 3).
   const BALLOON = 0x18;
   const GRASS = 0x04;
+  /** Whether a chest lies within `far` squares of the party in Britannia. */
+  const chestsNear = (far) => {
+    const n = g.monsters;
+    for (let i = 8; i < 32; i++) if (n.baseTile[i] === 0x3c && wrapFar(n.x[i], n.y[i], g.s.x, g.s.y) <= far) return true;
+    return false;
+  };
   /** The balloon in Britannia's table: [x, y] or null. */
   B.balloonAt = () => {
     const n = g.s.location === 0 ? g.monsters : g.outMonsters;
@@ -2549,15 +2561,30 @@
     return null;
   };
   const aboardBalloon = () => g.s.transport === BALLOON;
+  /** Each poisoned member cured by Cure where a mixture and a caster are (no healer's gold). How many. */
+  B.cureAll = async () => {
+    const sp = B.spellIndex('Cure');
+    let n = 0;
+    for (let i = 0; i < g.s.size && alive(); i++)
+      if (g.s.members[i].status === 'P' && g.s.mixtures[sp] > 0 && casterFor(sp) >= 0) {
+        await B.toPrompt();
+        if (await B.cast('Cure', { target: i })) n++;
+      }
+    return n;
+  };
   /** Aboard the balloon (walked to, Board). Whether aboard. */
   B.toBalloon = async () => {
-    await B.toPrompt();
-    if (aboardBalloon()) return true;
-    const at = B.balloonAt();
-    if (!at) return false;
-    if (B.onHorse()) await B.cmd(/^Dismount$/);
-    if (!(await B.walk(at[0], at[1], { budget: 2000 }))) return false;
-    await B.cmd(/^Board$/);
+    for (let tries = 0; tries < 4 && alive(); tries++) {
+      await B.toPrompt();
+      if (aboardBalloon()) return true;
+      const at = B.balloonAt();
+      if (!at) return false;
+      if (B.onHorse()) await B.cmd(/^Dismount$/);
+      if (!(await B.walk(at[0], at[1], { budget: 2000 }))) continue;
+      // A chest on the balloon's square is what Board would find first (the things' topmost): taken first.
+      await B.loot(1);
+      await B.cmd(/^Board$/);
+    }
     await B.toPrompt();
     return aboardBalloon();
   };
@@ -2586,27 +2613,51 @@
       const useful = (wind === 0 && ex > 0) || (wind === 2 && ex < 0) || (wind === 1 && ey > 0) || (wind === 3 && ey < 0);
       if (s.flying && !useful && here === GRASS) await B.cmd(/^Land balloon$/);
       else if (!s.flying && useful) await B.cmd(/^(Klimb|Climb)$/);
-      else await B.pass(1);
+      else if (!s.flying && chestsNear(3)) {
+        // Landed among the chests the fights leave: taken, that they never fill the things' slots and the balloon's
+        // with it (combat.ts freeSlot: all full, a random thing's taken).
+        await B.cmd(/^(X-it|Disembark)$/);
+        await B.toPrompt();
+        await B.loot(3);
+        await B.toBalloon();
+      } else if (
+        !s.flying &&
+        s.members.slice(0, s.size).some((m) => m.status !== 'D' && m.hp < m.maxHp / 2) &&
+        Math.floor(s.moves / 100) !== s.lastCamp
+      ) {
+        // Landed and hurt, waiting for the wind: off the balloon to camp (Hole up), the poisoned cured, aboard again.
+        await B.cmd(/^(X-it|Disembark)$/);
+        await B.toPrompt();
+        await B.cureAll();
+        await B.rest(0.5);
+        await B.toBalloon();
+      } else await B.pass(1);
     }
     return false;
   };
-  /**
-   * The balloon had: into Hythloth by the ladder on the castle's first floor's second row (dungeon.ts intoHythloth),
-   * out by its own way up on level 1 to its mouth, where the balloon waits (town.ts leave). Whether aboard.
-   */
-  B.balloon = async () => {
-    if (B.balloonAt() && (await B.toBalloon())) return true;
+  /** Down Lord British's castle's ladder on its first floor's second row (0x1C) into Hythloth. Whether below. */
+  const intoHythloth = async () => {
     if (!(await B.into(1))) return false;
     await B.toFloor(1);
-    // The ladder down on the second row (0x1C): Hythloth's.
     let at = null;
     for (let x = 0; x < 32 && !at; x++) if (g.town.map[2 * 32 + x] === 0x1c) at = [x, 2];
     if (!at || !(await B.walk(at[0], at[1], { budget: 400 }))) return false;
     await B.cmd(/^Descend$/);
     await B.toPrompt(3000);
-    if (!g.inDungeon) return false;
-    const r = await B.dungeon([{ out: true }]);
-    B.note('through hythloth', { r, balloon: B.balloonAt() });
+    return g.inDungeon;
+  };
+  /**
+   * The balloon had: Hythloth crossed from Lord British's castle's ladder (dungeon.ts intoHythloth) - down to its
+   * deepest level and up again, as its maps are made - and left by its own mouth, in a valley the mountains close,
+   * where the balloon waits (town.ts leave). Whether aboard.
+   */
+  B.balloon = async () => {
+    if (B.balloonAt() && (await B.toBalloon())) return true;
+    await B.mend();
+    await B.readySpell('Dispel', 8);
+    if (!(await intoHythloth())) return false;
+    const r = await B.dungeon([{ out: true, loc: 0x17 }]);
+    B.note('balloon', { r, at: B.balloonAt() });
     return B.toBalloon();
   };
   /** The white stone: the balloon flown over its square amid the mountains (Search's table), Search aloft. */
@@ -2681,7 +2732,7 @@
       if (D.canAdvance(n) || (n === 0xa1 && canDispel())) out.push([d, dLand(loc, z, nx, ny, d)]);
     }
     if (D.ladderUp(c) && z > 0) out.push(['up', [loc, z - 1, x, y, -1]]);
-    if (D.ladderUp(c) && z === 0) out.push(['out', [0, -1, 0, 0, -1]]);
+    if (D.ladderUp(c) && z === 0) out.push(['out', [0, -1, loc, 0, -1]]);
     if (D.ladderDown(c) && z < 7) out.push(['down', [loc, z + 1, x, y, -1]]);
     return out;
   };
@@ -2714,14 +2765,18 @@
   /** Whether a goal is met: a stone held, a key's part held, the party out, a cell stood on. */
   const goalMet = (goal) => {
     const s = g.s;
-    if (goal.out) return !g.inDungeon && s.location === 0;
+    if (goal.out)
+      return (
+        !g.inDungeon && s.location === 0 && (goal.loc === undefined || (s.x === B.square(goal.loc)[0] && s.y === B.square(goal.loc)[1]))
+      );
     if (goal.stone !== undefined) return (s.stones & (1 << goal.stone)) !== 0;
     if (goal.key !== undefined) return holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][goal.key]);
     return s.location === goal.loc && s.z === goal.z && s.x === goal.x && s.y === goal.y;
   };
   /** Where a goal is reached in the walk's places. */
   const goalAt = (goal) => (at) => {
-    if (goal.out) return at[0] === 0;
+    // Out: by any dungeon's way up, or by `loc`'s alone (Hythloth's mouth, where the balloon waits).
+    if (goal.out) return at[0] === 0 && (goal.loc === undefined || at[2] === goal.loc);
     return at[0] === goal.loc && at[1] === goal.z && at[2] === goal.x && at[3] === goal.y;
   };
   /** The goals below now (bot.dungeon's), and the first of them not met. */
@@ -3154,14 +3209,7 @@
     if (!parts.length) return 'held';
     await B.mend();
     await B.readySpell('Dispel', 8);
-    if (!(await B.into(1))) return 'castle not reached';
-    await B.toFloor(1);
-    let at = null;
-    for (let x = 0; x < 32 && !at; x++) if (g.town.map[2 * 32 + x] === 0x1c) at = [x, 2];
-    if (!at || !(await B.walk(at[0], at[1], { budget: 400 }))) return 'no ladder';
-    await B.cmd(/^Descend$/);
-    await B.toPrompt(3000);
-    if (!g.inDungeon) return 'not below';
+    if (!(await intoHythloth())) return 'not below';
     const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true }]);
     B.note('key parts', { r, items: g.s.items });
     return r;
