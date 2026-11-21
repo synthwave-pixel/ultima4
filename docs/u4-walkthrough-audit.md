@@ -375,11 +375,13 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
 - **A boast is no clue.** A place's clues never count a humility question's Yes, which costs karma: a humble player can
   hear them all (`journalPages.ts` placeCount). The Yes is still taken down when said. Lord British's prisoner ("Are
   you a pirate?") was the case the pilot found.
-- **Modern's raising softened, for now.** Gold and food only ever topped up to 200, the arms and armour carried kept
-  (`fixing-1985.md`, Lord British's raising). Classic and Story are 1985's.
+- **Story's and Modern's raising softened, for now.** Gold and food only ever topped up to 200, the arms and armour
+  carried kept (`fixing-1985.md`, Lord British's raising). Story matches Modern, so the gentlest rules never cost more
+  at a death; Classic is 1985's.
 - **Later: deaths.** Look again at how often a lone Avatar dies in Modern (six in the pilot's Britannia leg: gate waits on
   small islands under fire from sea creatures, long walks while hurt, sea fights), and whether the cure is the raising,
-  the fights, companions joining earlier, or the journal's advice.
+  the fights, companions joining earlier, or the journal's advice. Then settle Story's raising on its own: it matches
+  Modern's for now, and may want to be gentler still.
 - **Later: the Dark Avatar.** An idea of the owner's to explore: track the choices that cost karma (a boast, a theft, a
   foe fled, an innocent struck) as a path of their own, as the journal tracks the clues; what it would show, and
   whether anything in play answers to it.

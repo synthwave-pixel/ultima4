@@ -201,7 +201,7 @@ describe('death and Lord British (C_10FD, C_0EB1)', () => {
   });
 });
 
-describe('Modern’s softer raising (the owner’s)', () => {
+describe('Story’s and Modern’s softer raising (the owner’s)', () => {
   const dead = (rules: 'classic' | 'modern' | 'story', gold: number, food: number): U4Game => {
     const g = new U4Game(data, new FakePlatform());
     g.options.rules = rules;
@@ -214,21 +214,23 @@ describe('Modern’s softer raising (the owner’s)', () => {
     return g;
   };
 
-  it('keeps the gold and food above 1985’s 200 each, and the arms and armour carried, in Modern', () => {
-    const g = dead('modern', 1234, 50000);
-    expect([g.s.gold, g.s.food, g.s.weapons[6], g.s.armours[2]]).toEqual([1234, 50000, 3, 1]);
-  });
-
-  it('still tops a poorer party up to 200 gold and 200 rations in Modern', () => {
-    const g = dead('modern', 15, 300);
-    expect([g.s.gold, g.s.food]).toEqual([200, 20099]);
-  });
-
-  it('takes it all as 1985 did in Classic and Story', () => {
-    for (const rules of ['classic', 'story'] as const) {
+  it('keeps the gold and food above 1985’s 200 each, and the arms and armour carried, in Story and Modern', () => {
+    for (const rules of ['story', 'modern'] as const) {
       const g = dead(rules, 1234, 50000);
-      expect([g.s.gold, g.s.food, g.s.weapons[6], g.s.armours[2]]).toEqual([200, 20099, 0, 0]);
+      expect([g.s.gold, g.s.food, g.s.weapons[6], g.s.armours[2]]).toEqual([1234, 50000, 3, 1]);
     }
+  });
+
+  it('still tops a poorer party up to 200 gold and 200 rations in Story and Modern', () => {
+    for (const rules of ['story', 'modern'] as const) {
+      const g = dead(rules, 15, 300);
+      expect([g.s.gold, g.s.food]).toEqual([200, 20099]);
+    }
+  });
+
+  it('takes it all as 1985 did in Classic', () => {
+    const g = dead('classic', 1234, 50000);
+    expect([g.s.gold, g.s.food, g.s.weapons[6], g.s.armours[2]]).toEqual([200, 20099, 0, 0]);
   });
 });
 

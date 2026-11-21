@@ -114,9 +114,10 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
 - **Poison and hunger on the march (the owner's).** Classic's kill as 1985's; Story's and Modern's poison stops at 1
   hit point, Modern's hunger at half a member's hit points, Story's never hurts (Ultima V's eased rules).
 - **Lord British's raising (the owner's).** 1985 wakes a dead party with 200 gold and 200 rations, the arms and armour
-  carried and not readied gone. Classic and Story keep that. Modern only tops the gold and food up to 200 each and keeps
+  carried and not readied gone. Classic keeps that. Story and Modern only top the gold and food up to 200 each and keep
   the arms and armour: a death costs the place, the dungeon and the aura (death.ts). Found by the pilot's lone Avatar,
-  whose six deaths each took its gold; kept for a closer look later (`u4-walkthrough-audit.md` section 12).
+  whose six deaths each took its gold; Story matches Modern for now, so the gentlest rules never cost more at a death.
+  Kept for a closer look later (`u4-walkthrough-audit.md` section 12).
 - **A foe's hit points signed (PC bug, fixed).** `char _HP` (U4_COMBA.C:182): a foe left above 127 read as dead, and
   one struck more than 128 past 0 as standing. Unsigned, as the Apple's borrow.
 - **A creature's blow read as BCD (PC bug, fixed).** C_96B9 rolls 0 to power/4 less one and then reads it as BCD,
