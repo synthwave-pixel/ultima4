@@ -189,8 +189,7 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   of the hub - Lord British's healing, the castle healer's blood,
   Hawkwind's farewell, Britain's beggars, Compassion's shrine for
   spirituality - and `bot.raise({ want })` the nearest reagent shop's
-  visits, then rounds a hundred moves apart till the virtues of `want` are
-  99. `bot.virtueMoves(since)` reads each virtue's climb from the log.
+  visits, then rounds a hundred moves apart till the virtues of `want` are 99. `bot.virtueMoves(since)` reads each virtue's climb from the log.
 - **Keeping the party.** `bot.mend()` takes the badly hurt to Lord British
   (free) and the poisoned and dead to the nearest healer the party can
   reach; a long wait for a gate's moons is spent in a town near it
