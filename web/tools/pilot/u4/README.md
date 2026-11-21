@@ -259,22 +259,44 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
 - **The mouth.** `bot.openAbyss()` goes to the Abyss's mouth on foot and
   Uses the bell, the book and the candle there in that order (each only where
   it is still to be used: the bits outlive a death). `bot.endMeans()` mends
-  (Lord British for anyone under four fifths), buys food, torches, Cure and
-  Dispel - from the mouth's isle by the ship, or a pirate's taken from its
-  shore where a broadside has cleared the one left there.
+  (Lord British for anyone under four fifths), buys food, torches, and mixes
+  Cure, Dispel (30), Heal (120) and Undead (30) - from the mouth's isle by the
+  ship, or a pirate's taken from its shore where a broadside has cleared the
+  one left there.
+- **The inlet's fleet.** The isle is reached by sea through a channel a
+  square wide, and a step east onto its square brings 1985's pirate fleet
+  into the lagoon beyond. `bot.runFleet()` waits west of it for a wind that
+  does not hold the ship back, mounts the wheel, and runs across the lagoon
+  to the one landing square, each press planned round what stands on the
+  water (pirates, the ships beaten ones left); where a ship lies on the
+  landing, the party X-its beside it and crosses the ships on foot.
 - **The Abyss.** `bot.abyss()` enters and plays `bot.dungeon` with a goal
   `{ abyss: z }` a level: met once an altar of level z is answered (a cell the
   file has as an altar is a ladder down as the level stands) and the party is
   below it - never by a level reached by another ladder first. On the altar,
   `bot.answerAltar(z)`: Use stones, the level's virtue and stone from their
-  menus (the virtues' names and the stones' colours, read now). The party
-  camps (Hole up) where it is under half; a save is kept on each new level
-  (`dungeon(goals, { levels })`).
+  menus (the virtues' names and the stones' colours, read now). Between
+  fights it Cures the poisoned and Heals anyone under 0.7 (`bot.healAll`),
+  Heals to 0.85 before a step into a room (turns passed for the casters'
+  magic), and camps (Hole up) where it is under half; a save is kept on each
+  new level (`dungeon(goals, { levels })`).
+- **The Abyss's rooms.** Played turn by turn, not by auto combat (which
+  casts nothing): Heal on anyone on the field under half, Undead where two
+  of the undead stand, else the first Attack, else a step beside the nearest
+  foe a blow can strike (round the members; never the innocent, never one in
+  rock). Where no foe can be come at, the party walks out by the plan's
+  side, the one member who can Dispel going first and the rest standing off
+  its path; a room where nothing changes for six rounds is left by any side.
+  A trigger that only lays fields is never stepped on. The plan's rooms are
+  `roomExits(..., size, canDispel)`: an energy field is a way only while a
+  Dispel can be cast.
 - **The chamber.** `bot.codex()` answers every menu by its title: the Word's
   lists by the passage's syllables in order, each of the eleven by its place
   in the list of answers, the last spelt from the infinity word's letters and
-  Done; pages turned with A, never at a menu. It keeps the log and a picture
-  before the ending's last press, which reloads the page to the title.
+  Done; pages turned with A, never at a menu. The ending's pages are counted
+  (ten, then the congratulations: the screen's rows mix the log with the
+  panel, so its text is not read); the log and a picture are kept before the
+  last press, which reloads the page to the title.
 - **The leg.** `bot.end({ keep })`: the means, the mouth, the Abyss and the
   chamber, again after a raising (three descents at most); a save after each
   step, `bot.log.leg` and `bot.log.end` (the chamber's seconds and keys).
