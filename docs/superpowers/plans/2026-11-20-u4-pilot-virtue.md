@@ -152,7 +152,7 @@ throttles); plan 12b `docs/superpowers/plans/2026-11-20-u4-pilot-britannia.md` (
 **Rulings made in the run** (beside 1-5 above): the bot's own faults it found were fixed in the bot (a castle's middle
 left and entered from the south alone; a step that never goes made a wall; chests opened by the first awake; the hunt
 attacks pirates alone); a rune behind fields is dispelled (spells mixed and cast by the menus, reagents bought for
-them) and a locked door opened with the guild's keys; a gate's long wait is spent in a town near it; the full run stops
+them) and a locked door opened with the guild's keys; the full run stops
 at a clean save when the ship hunts fail (12b's risk 1).
 
 **Found in the port:** the moons' counters begun at their saved phases moved Felucca's offset from Trammel's, so after a
@@ -182,3 +182,9 @@ Hawkwind's farewell sets the shrine's hundred (spirituality +3, the meditation's
 Eighth lost it with no question (0 to 94); Story - its throttles are Modern's (`easedKarma`), its question before an
 Eighth is lost already pinned by `virtue.test`. At Classic's pace (every purchase, every goodbye, alms every sixteen
 moves, valor a coin) the same climbs are a few hundred moves each.
+
+**After the final review:** the moons' fix put Trammel's counter on an odd step for a third of saved pairs (it steps by
+two, so the gate never moved again): the search now steps by two, and `world.test` asks that the gate stands at every
+gate in turn through its four tiles and at gate 4 at the full moons. The run's waits for a gate's moons in a nearby town
+were dropped from the bot: the moons stand still in a town (play.ts steps them in Britannia alone), so those waits only
+put the gate further off; the run's gate rides that used them came round late, and the numbers above include it.

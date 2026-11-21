@@ -41,7 +41,8 @@ export class Moons {
     if (!p) return;
     const t0 = (p.trammel & 7) << 5;
     let into = 0;
-    for (let r = 0; r < 0x1e; r++)
+    // Trammel's counter steps by two: an odd one would never meet 0 or 0x1e again, and the gate would never move.
+    for (let r = 0; r < 0x1e; r += 2)
       if (((3 * (t0 + r)) & 0xff) >> 5 === (p.felucca & 7)) {
         into = r;
         break;

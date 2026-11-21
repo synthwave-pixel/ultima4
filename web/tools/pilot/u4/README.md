@@ -192,8 +192,8 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   visits, then rounds a hundred moves apart till the virtues of `want` are 99. `bot.virtueMoves(since)` reads each virtue's climb from the log.
 - **Keeping the party.** `bot.mend()` takes the badly hurt to Lord British
   (free) and the poisoned and dead to the nearest healer the party can
-  reach; a long wait for a gate's moons is spent in a town near it
-  (`bot.waitIndoors`), not beside the gate; a step that never goes
+  reach (a gate's moons are waited for beside it: they stand still in a
+  town); a step that never goes
   (Blocked!) is a wall for the rest of that walk; a castle's middle is
   left and entered from the south alone.
 

@@ -89,11 +89,19 @@ describe('the moons (C_3A80)', () => {
         m.step(p, gates);
         expect([p.trammel, p.felucca]).toEqual([t0, f0]);
         let full = false;
-        for (let i = 0; i < 4096 && !full; i++) {
+        // The gate goes on as ever: it stands at each gate in turn, opening and closing through its four tiles.
+        const stood = new Set<number>();
+        const tiles = new Set<number>();
+        for (let i = 0; i < 4096; i++) {
           m.step(p, gates);
-          full = m.trammelPhase === 4 && m.feluccaPhase === 4 && m.gateTile === GATE_OPEN;
+          stood.add(gates.findIndex(([x, y]) => x === m.gateX && y === m.gateY));
+          tiles.add(m.gateTile);
+          if (m.trammelPhase === 4 && m.feluccaPhase === 4 && m.gateTile === GATE_OPEN)
+            full ||= m.gateX === gates[4][0] && m.gateY === gates[4][1];
         }
         expect(full, `trammel ${t0}, felucca ${f0}`).toBe(true);
+        expect([...stood].sort(), `trammel ${t0}, felucca ${f0}`).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect([...tiles].sort(), `trammel ${t0}, felucca ${f0}`).toEqual([0x40, 0x41, 0x42, 0x43]);
       }
   });
 });

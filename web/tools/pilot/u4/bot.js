@@ -850,7 +850,6 @@
     }
     if (!best) return false;
     B.note('gate', { from: best.i, to, wait: best.t });
-    await B.waitIndoors(best.x, best.y, best.t);
     for (let tries = 0; tries < 6 && alive(); tries++) {
       if (!(await B.walk(best.x, best.y, { near: true }))) continue;
       const m = U.play.moons;
@@ -873,34 +872,6 @@
       }
     }
     return false;
-  };
-  /**
-   * A long wait for the moons by a gate at (x, y), `turns` from now, spent in a place near it (a town has no wandering
-   * creatures: 12b's lone Avatar died waiting by gates): the nearest of the sixteen on the same land within fourteen
-   * squares entered, turns passed there till the walk back and a margin are left, and out again. Whether it waited so.
-   */
-  B.waitIndoors = async (x, y, turns) => {
-    const here = B.region(x, y);
-    const far = (px, py) => Math.min(Math.abs(px - x), 256 - Math.abs(px - x)) + Math.min(Math.abs(py - y), 256 - Math.abs(py - y));
-    let best = null;
-    for (let loc = 1; loc <= 16; loc++) {
-      const [px, py] = B.square(loc);
-      const d = far(px, py);
-      if (B.region(px, py) === here && d <= 14 && (!best || d < best[1])) best = [loc, d];
-    }
-    if (!best) return false;
-    const [loc, d] = best;
-    const t0 = g.s.moves;
-    // The walk there and back, slow ground and a fight allowed for: twice the distance and more, each way.
-    const spare = turns - d * 6 - 40;
-    if (spare < 40) return false;
-    if (!(await B.into(loc))) return false;
-    if (loc === 1) await B.toFloor(1);
-    const left = spare - (g.s.moves - t0);
-    for (let i = 0; i < left && alive() && g.town; i++) await B.pass(1);
-    await B.leave();
-    B.note('waited indoors', { loc, turns: g.s.moves - t0 });
-    return true;
   };
   /**
    * Which gates lead where, by the moons as they go (moons.ts: Felucca's counter three times Trammel's, a constant
@@ -1918,8 +1889,6 @@
     }
     const full = (m) => m.trammelPhase === 4 && m.feluccaPhase === 4 && m.gateTile === GATE_OPEN;
     for (let tries = 0; tries < 6 && alive(); tries++) {
-      const soon = B.moonsAhead(8192).findIndex((m) => m.tp === 4 && m.fp === 4 && m.gt === GATE_OPEN);
-      if (soon > 150) await B.waitIndoors(gt.x, gt.y, soon);
       if (!(await B.walk(gt.x, gt.y, { near: true, budget: 4000 }))) continue;
       const ahead = B.moonsAhead(8192).findIndex((m) => m.tp === 4 && m.fp === 4 && m.gt === GATE_OPEN);
       B.note('full moons', { wait: ahead });
