@@ -3731,6 +3731,8 @@
     let lastZ = levels && g.inDungeon ? -1 : null;
     /** The move a heal was last tried on (once a move: the caster's magic comes back a point a move). */
     let healTried = -1;
+    /** The move the heal to 0.85 before a room was last tried on (its own: the 0.7 heal's marks every move). */
+    let roomHealAt = -1;
     let curedAt = -1;
     /** The turns passed before the room ahead, waiting for the casters' magic (Ruling 3 of plan 12e). */
     let waitedFor = 0;
@@ -3776,6 +3778,7 @@
       if (goal.key !== undefined && goal.loc === undefined && g.inDungeon) Object.assign(goal, keyRoom(goal));
       if (g.battle) {
         await B.fight();
+        waitedFor = 0; // each room its own wait for the casters' magic
         continue;
       }
       await B.ready(4000);
@@ -3854,7 +3857,7 @@
         const room = (dLevel(s.location, s.z)[ny * 8 + nx] & 0xf0) === 0xd0;
         const sp = B.spellIndex('Heal');
         if (room && partyBelow(0.85) && g.s.mixtures[sp] > 0 && waitedFor < 40) {
-          if (healTried !== s.moves && (healTried = s.moves) >= 0 && (await B.healAll(0.85))) continue;
+          if (roomHealAt !== s.moves && (roomHealAt = s.moves) >= 0 && (await B.healAll(0.85))) continue;
           waitedFor++;
           still = [null, 0]; // a wait, not a walk that goes nowhere
           await press('B');
@@ -3990,7 +3993,8 @@
     if (A.abyssOpen(g) && A.atMouth(g)) return true;
     // By sea (the isle's inlet is the only way, and its fleet waits there: bot.runFleet), then on to the mouth.
     if (g.town) await B.leave();
-    if (B.region(g.s.x, g.s.y) !== B.region(...MOUTH)) await B.runFleet();
+    // The fleet's run failed (the ship sunk, or none to sail): no voyage into the inlet by other means.
+    if (B.region(g.s.x, g.s.y) !== B.region(...MOUTH) && !(await B.runFleet())) return false;
     if (!(await B.travel(...MOUTH))) return false;
     await B.toPrompt();
     if (B.ship()) await B.cmd(/^(X-it|Disembark)$/);
@@ -4167,8 +4171,8 @@
    * Focus 1). The log and pictures kept before the ending's last press, which reloads the page to the title. 'the end',
    * 'sent out', or why it stopped.
    */
-  /** codex.ts ending: the voice's pages, the vertigo's, the circle's - every page but the congratulations. */
-  const ENDING_PAGES = 10;
+  /** codex.ts ending: the voice's pages, the vertigo's, the circle's - every page but the congratulations (the files'). */
+  const endingPages = () => g.data.exe.end.ending.length;
   B.codex = async () => {
     await endReady;
     codexBegun = true;
@@ -4212,7 +4216,10 @@
           // Question q's answer is the list's line q (codex.ts answers); the questions come in order, a right answer
           // the next (the screen's rows mix the log with the panel's, so the question is counted, not read).
           if (asked === 0 || asked === 7) await once(`e-codex-question-${asked + 1}`);
-          await B.pick(answers[asked]);
+          if (!(await B.pick(answers[asked]))) {
+            B.note('codex: answer not offered', { q: asked });
+            return 'answer not offered';
+          }
           asked++;
         } else if (m.title.startsWith('Answer:')) {
           await once('e-codex-last');
@@ -4246,8 +4253,9 @@
       if (ending !== null) {
         ending++;
         if (ending === 1) await once('e-ending-symbol');
+        // The circle of stones shown with the page after the voice's six and the vertigo's (codex.ts VOICE_PAGES).
         if (ending === 8) await once('e-ending-stones');
-        if (ending >= ENDING_PAGES + 1) {
+        if (ending >= endingPages() + 1) {
           await once('e-congratulations');
           const row = { seconds: Math.round((performance.now() - t0) / 1000), keys: B.log.keys - k0, moves: g.s.moves };
           B.log.end = row;
@@ -4381,7 +4389,7 @@
    * kept after each step (`keep` its prefix), its seconds, moves, keys, fights and deaths in `bot.log.run`. `only`: the
    * steps to play (their names). What came of each.
    */
-  B.fullRun = async ({ keep = 'f', only = null, rules = /^Modern/, reading = 'Honor' } = {}) => {
+  B.fullRun = async ({ keep = 'f', only = null, rules = /^Modern/, reading = null } = {}) => {
     await mods;
     const s = () => g.s;
     const toured = () => (B.log.toured ??= []);
@@ -4392,8 +4400,11 @@
     const steps = [
       [
         'title',
-        () => g.inPlay && B.log.run?.some((r) => r.step === 'title'),
-        async () => (await B.newGame({ rules, reading }), { name: s().members[0].name, rules: g.options.rules }),
+        // In play already: never a new game over it (its name's keys would go into the game).
+        () => g.inPlay,
+        async () =>
+          // Honor's by default (12b's paladin): the virtue's name from the files (D_1E98[151 + 5]).
+          (await B.newGame({ rules, reading: reading ?? virtueNames()[5] }), { name: s().members[0].name, rules: g.options.rules }),
       ],
       [
         'places',
@@ -4452,14 +4463,16 @@
       } catch (e) {
         r = `error: ${e.message}`;
       }
-      if (g.inPlay) {
+      // The ending's last press has reloaded the page (Review Focus 2): nothing pressed after it.
+      const ended = Array.isArray(r) && r.some((x) => x.r === '"the end"');
+      if (g.inPlay && !ended) {
         await B.toPrompt();
         if (g.town) await B.leave();
       }
       const row = {
         step: name,
         r: JSON.stringify(r)?.slice(0, 160),
-        done: done(),
+        done: ended || done(),
         seconds: Math.round((performance.now() - t0) / 1000),
         moves: g.s.moves - m0,
         keys: B.log.keys - k0,
@@ -4469,7 +4482,8 @@
       B.log.run.push(row);
       out.push(row);
       B.note('run', row);
-      if (g.inPlay && !g.battle && (!g.inDungeon || name === 'end')) {
+      if (ended) break;
+      if (g.inPlay && !g.battle && !g.inDungeon) {
         await B.save();
         await B.keep(`${keep}-${name}`);
         await B.keepLog(`${keep}-log`);
