@@ -17,6 +17,8 @@ import {
   STONE_TELLERS,
   SYLLABLE_KEEPERS,
   THING_TELLERS,
+  THINGS_BARRED,
+  thingHint,
   type Teller,
 } from '../../src/u4/game/journalHints.ts';
 import { journalTop, MYSTERY, type JournalLine } from '../../src/u4/game/journalPages.ts';
@@ -118,6 +120,20 @@ describe('what bars a rune or a companion (journalHints.ts RUNES_BARRED, COMPANI
     expect(companionHint(g, 2)).toMatch(/A locked door stands in the way: bring a key\.$/);
     expect(companionHint(g, 0)).not.toMatch(/locked/);
     expect(hints(g).places).toMatch(/locked doors/);
+  });
+  it('is what the places’ maps put between the way in and each thing Search finds there (THINGS_BARRED), and the hints say so', () => {
+    const { g } = party(1);
+    for (const f of exe.items.search.finds.filter((f) => f.place > 0 && f.what !== 'rune'))
+      expect([f.what, barred(f.place)(f.x, f.y)]).toEqual([f.what, THINGS_BARRED[f.what]]);
+    expect(THINGS_BARRED).toEqual({ book: 'key', mysticArmour: 'key' });
+    const locked = /A locked door stands in the way: bring a key\.$/;
+    expect(thingHint(g, ITEM_TELLERS.book, THINGS_BARRED.book)).toMatch(locked);
+    expect(thingHint(g, THING_TELLERS.mysticArmour, THINGS_BARRED.mysticArmour)).toMatch(locked);
+    expect(thingHint(g, THING_TELLERS.telescope, THINGS_BARRED.telescope)).not.toMatch(/locked/);
+    // The journal's own lines carry it: the book's (the items' page) and the mystic armour's (the things' page).
+    const hintsOf = (name: string): string[] => page(g, name).map((l) => l.hint ?? '');
+    expect(hintsOf('Bell Book Candle').filter((h) => locked.test(h))).toHaveLength(1);
+    expect(hintsOf('Other things').filter((h) => locked.test(h))).toHaveLength(1);
   });
 });
 
