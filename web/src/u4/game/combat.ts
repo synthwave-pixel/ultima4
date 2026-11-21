@@ -42,6 +42,7 @@ import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import type { Mark } from './shops.ts';
 import { soundAfter } from './sounding.ts';
+import { spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
@@ -666,12 +667,16 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
   return ending(g, b);
 }
 
-/** C_8228: a free slot for what a fight leaves - from the last, never a creature's (0-7) in Britannia; a random thing's, all full. */
+/**
+ * C_8228: a free slot for what a fight leaves - from the last, never a creature's (0-7) in Britannia; all full, a
+ * random thing's (8-31) - but never the party's craft: the roll kept, the next slot round holding none (slots.ts, the
+ * owner's ruling after 12d); -1 where every one is a craft.
+ */
 function freeSlot(g: U4Game): number {
   const n = g.monsters;
   const low = g.town ? 0 : 8;
   for (let i = 31; i >= low; i--) if (!n.baseTile[i]) return i;
-  return 8 + (g.random(0, 255) % 24);
+  return spareSlot(n, 8 + (g.random(0, 255) % 24), 8, 31);
 }
 
 /** C_8283: what the foe leaves where it stood - a pirate's ship, or a chest (not from the creatures that carry none). */
@@ -686,6 +691,7 @@ function leftBehind(g: U4Game, b: Battle): void {
   if (!from) return;
   const put = (tile: number): void => {
     const i = freeSlot(g);
+    if (i < 0) return;
     const n = g.monsters;
     [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [
       tile,

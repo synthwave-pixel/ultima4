@@ -36,6 +36,7 @@ import { levelUp, TOP_LEVEL } from './lordBritish.ts';
 import { manaCap, ON_FOOT, SHIP_W } from './move.ts';
 import { ITEM } from './search.ts';
 import { copyNpcs, leave, load } from './town.ts';
+import { craftSlot } from './slots.ts';
 
 export interface Cheat {
   label: string;
@@ -78,7 +79,7 @@ const BOUGHT_REAGENTS = 6;
 
 /**
  * The horse, ship or balloon the party rides left behind, as X-it leaves it (move.ts C_4164: the first free place of
- * the things' 24 in Britannia's table, else one of 16-31 at random) - at the party's square in Britannia, or at the
+ * the things' 24 in Britannia's table, else one of 16-31 at random, never over another craft: slots.ts) - at the party's square in Britannia, or at the
  * place's door from inside one - and the party on foot.
  */
 export function leaveCraft(g: U4Game): void {
@@ -88,7 +89,7 @@ export function leaveCraft(g: U4Game): void {
   const n = outside ? g.monsters : g.outMonsters;
   let i = 31;
   while (i >= 8 && n.baseTile[i] !== 0) i--;
-  if (i === 7) i = (g.random(0, 255) & 15) | 0x10;
+  if (i === 7) i = craftSlot(n, (g.random(0, 255) & 15) | 0x10);
   n.tile[i] = n.baseTile[i] = s.transport;
   [n.x[i], n.y[i]] = outside ? [s.x, s.y] : [s.outX, s.outY];
   [n.prevX[i], n.prevY[i]] = [n.x[i], n.y[i]];

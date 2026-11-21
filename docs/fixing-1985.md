@@ -162,6 +162,15 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   back. The line is the fight's, and the Pause menu's too (plan "loose ends").
 - **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
   takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.
+- **A thing left never erases the party's craft (a bug, fixed in every mode; the owner's ruling after 12d).** With
+  Britannia's things' slots 8-31 all taken, C_8228 puts a fight's chest or a pirate's ship in `8 + random % 24`,
+  which may be a ship (0x10-0x13), a horse (0x14-0x15) or the balloon (0x18) the party left - gone. X-it's C_4164
+  does the same with 16-31 when the party leaves a craft, and the balloon out of Hythloth is put in slot 31 whatever
+  holds it. The port rolls as 1985 does (the random stream unchanged), but where the roll lands on a craft takes the
+  next slot round holding none - for a chest or a pirate's ship, none at all where all 24 are craft; for X-it, round
+  16-31, then 8-31; the balloon in slot 31 unless another craft is there, else the first free slot, else the next
+  holding no craft (slots.ts; death.test, slots.test). Neither remaster's changelog names it; it is mended as the
+  remaster mends 1985's bugs.
 
 ## Shops (plan 5a)
 
