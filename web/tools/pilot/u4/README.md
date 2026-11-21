@@ -197,6 +197,63 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   (Blocked!) is a wall for the rest of that walk; a castle's middle is
   left and entered from the south alone.
 
+## Things and below (plan 12d)
+
+- **Means.** `bot.provision({ food, torches, keys, cures })` buys food by
+  the pack at the nearest grocer's that the party can reach (the next where
+  the merchant is not met), torches and keys at a guild, and mixes Cure
+  ahead; `bot.mend()` buys food first where it runs short and cures the
+  poisoned by Cure before a healer's gold. `bot.readyAll(kind, index)`
+  readies a weapon or armour for every member by the menus.
+  `bot.roomForOne()` reads Modern's join gate too: the level the party's
+  experience in all gives.
+- **The ship kept.** At sea the way keeps two squares off whirlpools and
+  twisters and a square off sea creatures; `bot.sailTo(x, y)` (to a square
+  of water: the ship's own, ridden to by the gates where it lies by another
+  land, else hunted), `bot.heaveTo()` (the hull mended where it is low and
+  no creature is near), `bot.mountWheel()`. A ship by a land the gates reach
+  is gone back to rather than hunted again; aboard, a healer by any shore is
+  in reach. Where a fight's foe is out of reach (a serpent off the rail) the
+  stock's ranged weapons are readied, and the mystic swords again after.
+- **The hunt.** `bot.pirateScore(x, y)` is a Monte Carlo of 1985's chase
+  (straight at the party: land between leaves a pirate turning where it
+  is); `bot.huntSpots()` ranks the party's land's shores by it, and
+  `bot.huntShip()` stands at the best, goes on to another forty squares off
+  where the four slots stand full of creatures that never come, and takes
+  the chests the fights leave (when all 24 things' slots are full, a new
+  one takes a random one's - the balloon or a ship).
+- **Search's things.** `bot.thingRows()` reads Search's table with what is
+  had; `bot.newMoons()` passes turns in Britannia till both moons are new;
+  `bot.searchAt(what)` goes to the thing's square - by ship on the water,
+  into its place (a locked door jimmied) - waits for the moons where they
+  matter and searches (the telescope's knob turned to A). `bot.castSkull()`
+  uses the skull on the Abyss's mouth's square alone, where it is cast in;
+  held aloft anywhere else it would cost every virtue five.
+- **The balloon.** `bot.balloon()` crosses Hythloth from the castle's ladder
+  to its own mouth, in a valley no ship reaches, where the balloon waits;
+  `bot.fly(x, y, { arrive, land })` flies by the wind - aloft while it
+  brings the balloon nearer on an axis still to go, landed on grass when
+  not (camping where hurt, taking the chests about); `bot.whiteStone()`,
+  `bot.cove()` (Cove's candle, and back to grass of the castle's land),
+  `bot.blackStone()` (gate 0's square at the new moons).
+- **Below.** `bot.dungeon(goals)` plays a dungeon in the first person, goal
+  after goal - `{ stone: i }`, `{ key: altar }`, `{ out: true, loc }`, a
+  cell - planned afresh each press as `web/tests/u4/dungeonWalk.ts` plans
+  (imported through the dev server: the level as it stands, a room's sides
+  for the party's size from the files); the d-pad to turn and advance (by
+  the compass with the whole map up), A's menu to Klimb, Descend, Search,
+  Get chest, Ignite a torch, Cast Dispel at an energy field (only with a
+  mixture and a caster). A room is `bot.roomFight()`: auto combat while
+  foes stand and the party has a third of its hit points, then each
+  member's turn stepped to the plan's side (foes in the way struck, energy
+  fields dispelled, triggers stepped on), the key's stones Used from the
+  middle square (`bot.useKeyStones(part)`). `bot.stoneAt(loc)`,
+  `bot.keyParts()` (Hythloth from the castle, its eighth level's altar
+  rooms).
+- **The leg.** `bot.below({ keep })` plays the steps in turn, each skipped
+  once had, a save kept after each, the seconds, moves and deaths in
+  `bot.log.leg`. `bot.status()` says where the run stands.
+
 ## The run's log
 
 `bot.log` is kept in the page's storage (`pilot.u4.log`), so it outlives a

@@ -762,7 +762,8 @@
   const rangedInStock = (m) => {
     const R = g.data.exe.weaponRanged;
     if (R[m.weapon] && m.weapon !== 9) return -1;
-    for (const w of [13, 14, 8, 7, 11, 3]) if (R[w] && g.s.weapons[w] > 0) return w;
+    const may = (w) => ((0x80 >> m.cls) & g.data.exe.weaponClasses[w]) !== 0;
+    for (const w of [13, 14, 8, 7, 11, 3]) if (R[w] && g.s.weapons[w] > 0 && may(w)) return w;
     return -1;
   };
   /** The chests the creatures left about the party in Britannia (Get chest, never a town's): opened, `far` squares off at most. */
@@ -965,12 +966,131 @@
       Math.min(Math.abs(x - g.s.x), 256 - Math.abs(x - g.s.x)) + Math.min(Math.abs(y - g.s.y), 256 - Math.abs(y - g.s.y));
     return out.sort((a, b) => far(a) - far(b));
   };
-  /** Aboard the nearest ship: walked beside it, stepped onto it, Board. Whether aboard. */
-  B.toShip = async () => {
+  /** Whether the party stands on or beside (x, y) of Britannia, or can walk beside it (a ship to board). */
+  const walkableTo = (x, y) => wrapFar(x, y, g.s.x, g.s.y) <= 1 || B.path(x, y, { near: true }) !== null;
+  let seas = null;
+  const seaSquares = [];
+  /** The body of water a square lies in (C_2A38's water joined): its number, or -1 for land (plan 12d: Lock Lake's own). */
+  B.sea = (x, y) => {
+    if (!seas) {
+      const W = g.data.world;
+      seas = new Int32Array(65536).fill(-1);
+      let r = 0;
+      for (let i = 0; i < 65536; i++) {
+        if (seas[i] >= 0 || !sailable(W[i])) continue;
+        const q = [i];
+        seas[i] = r;
+        for (let h = 0; h < q.length; h++) {
+          const [cx, cy] = [q[h] & 0xff, q[h] >> 8];
+          for (const [, dx, dy] of DIRS) {
+            const j = ((cy + dy) & 0xff) * 256 + ((cx + dx) & 0xff);
+            if (seas[j] < 0 && sailable(W[j])) {
+              seas[j] = r;
+              q.push(j);
+            }
+          }
+        }
+        seaSquares.push(q);
+        r++;
+      }
+    }
+    return seas[(y & 0xff) * 256 + (x & 0xff)];
+  };
+  const touches = new Map();
+  /** Whether water `sea` lies beside land `region` anywhere (a ship on it can land there). */
+  const seaTouches = (sea, region) => {
+    const k = `${sea}.${region}`;
+    if (!touches.has(k)) {
+      B.sea(0, 0);
+      touches.set(
+        k,
+        (seaSquares[sea] ?? []).some((c) => DIRS.some(([, dx, dy]) => B.region((c & 0xff) + dx, (c >> 8) + dy) === region)),
+      );
+    }
+    return touches.get(k);
+  };
+  /** Whether a ship at (sx, sy) can reach (x, y): its water, or the water beside the land of (x, y). */
+  const shipServes = (sx, sy, x, y) => {
+    const sea = B.sea(sx, sy);
+    if (sea < 0) return false;
+    const there = B.sea(x, y);
+    return there >= 0 ? there === sea : seaTouches(sea, B.region(x, y));
+  };
+  /** The ships that can take the party to (x, y), nearest first. */
+  B.shipsFor = (x, y) => B.ships().filter(([sx, sy]) => shipServes(sx, sy, x, y));
+  /**
+   * Ashore from a ship whose water does not reach the goal (a whirlpool's on Lock Lake): to the nearest water beside
+   * land of any other region than none, X-it, and a step onto the land. Whether on foot.
+   */
+  B.ashore = async () => {
+    if (!B.ship()) return true;
+    const W = g.world;
+    const dist = new Map([[g.s.y * 256 + g.s.x, 0]]);
+    const q = [g.s.y * 256 + g.s.x];
+    let best = null;
+    for (let h = 0; h < q.length && !best; h++) {
+      const c = q[h];
+      const [cx, cy] = [c & 0xff, c >> 8];
+      for (const [d, dx, dy] of DIRS) {
+        const [nx, ny] = [(cx + dx) & 0xff, (cy + dy) & 0xff];
+        if (B.region(nx, ny) >= 0 && B.walkable(W[ny * 256 + nx])) {
+          best = { x: cx, y: cy, d };
+          break;
+        }
+        const j = ny * 256 + nx;
+        if (!dist.has(j) && sailable(W[j])) {
+          dist.set(j, dist.get(c) + 1);
+          q.push(j);
+        }
+      }
+    }
+    if (!best || !(await B.walk(best.x, best.y, { budget: 1500 }))) return false;
+    await B.cmd(/^(X-it|Disembark)$/);
+    await B.toPrompt();
+    await B.step(best.d);
+    B.note('ashore', { at: [g.s.x, g.s.y], ship: [best.x, best.y] });
+    return !B.ship();
+  };
+  /**
+   * Off a land no ship of the goal's water reaches, by a ship the party can walk to on other water (Lock Lake's, from
+   * Cove): sailed to a land of that water from which the goal is walked to, ridden to or a serving ship reached, and
+   * ashore there. Whether it was done.
+   */
+  B.ferry = async (x, y) => {
+    const here = B.region(g.s.x, g.s.y);
+    const want = B.region(x, y);
+    B.sea(0, 0);
+    for (const [sx, sy] of B.ships()) {
+      if (!walkableTo(sx, sy)) continue;
+      const sea = B.sea(sx, sy);
+      // The lands this water lies beside, and a square of each beside it.
+      const lands = new Map();
+      for (const c of seaSquares[sea] ?? [])
+        for (const [, dx, dy] of DIRS) {
+          const [lx, ly] = [((c & 0xff) + dx) & 0xff, ((c >> 8) + dy) & 0xff];
+          const r = B.region(lx, ly);
+          if (r >= 0 && r !== here && !lands.has(r) && B.walkable(g.data.world[ly * 256 + lx])) lands.set(r, [lx, ly]);
+        }
+      for (const [r, [lx, ly]] of lands) {
+        const on =
+          r === want ||
+          B.gateRoute(r, want) !== null ||
+          shipShore(r, x, y) !== null ||
+          B.shipsFor(x, y).some(([qx, qy]) => DIRS.some(([, dx, dy]) => B.region(qx + dx, qy + dy) === r));
+        if (!on) continue;
+        B.note('ferry', { from: here, to: r, at: [lx, ly] });
+        if (!(await B.toShip(lx, ly))) continue;
+        if (await B.landAt(lx, ly)) return true;
+      }
+    }
+    return false;
+  };
+  /** Aboard the nearest ship (that can take the party to (tx, ty), where given): walked beside it, stepped onto it, Board. Whether aboard. */
+  B.toShip = async (tx = null, ty = null) => {
     await B.toPrompt();
     if (B.ship()) return true;
     // The nearest the party can walk beside (one left at sea after a fight there cannot be).
-    const sh = B.ships().find(([x, y]) => (g.s.x === x && g.s.y === y) || B.path(x, y, { near: true }));
+    const sh = (tx === null ? B.ships() : B.shipsFor(tx, ty)).find(([x, y]) => walkableTo(x, y));
     if (!sh) return false;
     if (g.s.x !== sh[0] || g.s.y !== sh[1]) {
       if (!(await B.walk(sh[0], sh[1], { near: true }))) return false;
@@ -993,7 +1113,8 @@
    * on. Whether the party got to (x, y).
    */
   B.landAt = async (x, y) => {
-    if (!B.ship() && !(await B.toShip())) return false;
+    if (B.ship() && !shipServes(g.s.x, g.s.y, x, y)) return false;
+    if (!B.ship() && !(await B.toShip(x, y))) return false;
     const want = B.region(x, y);
     const W = g.world;
     // The sea's distances from the ship, by C_2A38's water.
@@ -1037,7 +1158,12 @@
     const want = B.region(x, y);
     for (let legs = 0; legs < 4 && alive(); legs++) {
       if (g.s.x === x && g.s.y === y) return true;
-      if (B.ship()) return B.landAt(x, y);
+      if (B.ship()) {
+        if (shipServes(g.s.x, g.s.y, x, y)) return B.landAt(x, y);
+        // This ship's water never reaches the goal (Lock Lake's, a whirlpool's): ashore, and on without it.
+        if (!(await B.ashore())) return false;
+        continue;
+      }
       const here = B.region(g.s.x, g.s.y);
       if (here === want) return B.walk(x, y, { budget: 4000 });
       const hops = B.gateRoute(here, want);
@@ -1047,15 +1173,23 @@
       }
       // A ship the party can walk to; else one lying by a land the gates reach, ridden to first (plan 12d: the ship
       // kept, not hunted again); else one taken from the pirates (bot.huntShip), and sailed.
-      const reach = B.ships().some(([sx, sy]) => B.path(sx, sy, { near: true }));
+      const reach = B.shipsFor(x, y).some(([sx, sy]) => walkableTo(sx, sy));
       if (!reach && legs < 3) {
-        const side = shipShore(here);
+        const side = shipShore(here, x, y);
         if (side) {
           B.note('to the ship', { at: side });
           if (await B.travel(...side, { hunt: false })) continue;
         }
       }
-      if (reach || (hunt && (await B.huntShip()))) return B.landAt(x, y);
+      if (reach) {
+        await mendFirst();
+        if (g.town) await B.leave();
+        if (B.region(g.s.x, g.s.y) !== here && !B.ship()) continue;
+        return B.landAt(x, y);
+      }
+      // No ship of the goal's water within reach: ferried off this land by another's first (Cove, by Lock Lake's).
+      if (legs < 3 && (await B.ferry(x, y))) continue;
+      if (hunt && (await B.huntShip())) return B.landAt(x, y);
       return false;
     }
     return false;
@@ -1136,8 +1270,8 @@
    * The square beside a ship on a land of another region that the gates reach from `here` (the party's own region's
    * ships are walked to): [x, y], or null.
    */
-  const shipShore = (here) => {
-    for (const [sx, sy] of B.ships())
+  const shipShore = (here, tx, ty) => {
+    for (const [sx, sy] of B.shipsFor(tx, ty))
       for (const [, dx, dy] of DIRS) {
         const [x, y] = [(sx + dx) & 0xff, (sy + dy) & 0xff];
         const r = B.region(x, y);
@@ -1157,7 +1291,8 @@
     if (g.town) await B.leave();
     const here = B.region(g.s.x, g.s.y);
     const spots = B.huntSpots();
-    if (!spots.length) return false;
+    // A land too small for a hunt (Cove's five squares): none.
+    if (spots.length < 6) return false;
     // Two spots apart, to go between.
     const other = spots.find((p) => wrapFar(p.x, p.y, spots[0].x, spots[0].y) >= 40);
     const stands = [spots[0], other ?? spots[0]];
@@ -2073,9 +2208,24 @@
     if (!best) return false;
     if (!(await B.travel(best[0], best[1]))) return false;
     if (!(g.s.items & (1 << 8))) return false;
-    await B.use(/horn/i);
-    B.note('horn sounded');
-    return B.walk(sx, sy, { budget: 30 });
+    // Down to the shrine a step at a time, the horn sounded again whenever its ten turns are nearly spent (a fight on
+    // the way, slow ground: plan 12d's daemons came at its end).
+    for (let k = 0; k < 60 && alive(); k++) {
+      await B.toPrompt();
+      if (g.s.x === sx && g.s.y === sy) return true;
+      if (!(g.aura?.kind === 'H' && g.aura.turns > 2)) {
+        await B.use(/horn/i);
+        B.note('horn sounded');
+        continue;
+      }
+      const way = B.path(sx, sy);
+      if (!way?.length) {
+        await B.pass(1);
+        continue;
+      }
+      await B.step(way[0]);
+    }
+    return g.s.x === sx && g.s.y === sy;
   };
   /**
    * A shrine played: travelled to (Spirituality's through the full moons' gate, Humility's past the daemons with the
@@ -2155,9 +2305,27 @@
    * British's Health (free) for the hurt, a healer (healed, cured, raised as the purse allows) for the poisoned and the
    * dead - the nearest that the party can reach by foot or gate. What was done.
    */
-  B.mend = async ({ below = 0.5 } = {}) => {
+  let mending = false;
+  /** The party mended before a voyage (a sea fight met badly hurt kills: plan 12d) - never from within a mend's own. */
+  const mendFirst = async () => {
+    if (!mending) await B.mend();
+  };
+  B.mend = async (opts = {}) => {
+    if (mending) return 'mending';
+    mending = true;
+    try {
+      return await mendNow(opts);
+    } finally {
+      mending = false;
+    }
+  };
+  const mendNow = async ({ below = 0.5 } = {}) => {
     await mods;
     const s = g.s;
+    // Short of food (Modern's hunger takes half the hit points): the grocer's first (plan 12d).
+    if (s.food < 5000 && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
+    // The poisoned cured by Cure where it is mixed, before a healer's gold.
+    if (B.cureAll && s.members.slice(0, s.size).some((m) => m.status === 'P')) await B.cureAll();
     const mem = () => s.members.slice(0, s.size);
     const needs = () => mem().some((m) => m.status === 'D' || m.status === 'P');
     const low = () => mem().some((m) => m.status !== 'D' && m.hp < m.maxHp * below);
@@ -2397,41 +2565,64 @@
   /** Bit `b` of the party's things (search.ts ITEM). */
   const holds = (b) => (g.s.items & (1 << b)) !== 0;
   const ITEMS = { skull: 0, castSkull: 1, candle: 2, book: 3, bell: 4, keyC: 5, keyL: 6, keyT: 7, horn: 8, wheel: 9 };
-  /** The nearest place (1-16) with a shop of `kind` the party can reach by foot or gate, or 0. */
-  const nearestShop = (kind) => {
+  /** The places (1-16) with a shop of `kind` the party can reach by foot or gate (by sea aboard), the nearest first. */
+  const shopsOf = (kind) => {
     const from = g.town ? B.square(g.s.location) : [g.s.x, g.s.y];
     const here = B.region(...from);
+    const aboard = B.ship();
     const reach = (loc) => {
       const r = B.region(...B.square(loc));
-      return r === here || r < 0 || B.gateRoute(here, r) !== null;
+      return aboard || r === here || r < 0 || B.gateRoute(here, r) !== null;
     };
     const at = g.data.exe.shops[kind].byPlace.map((h, i) => (h ? i + 1 : 0)).filter((l) => l && reach(l));
-    at.sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
-    return at[0] ?? 0;
+    return at.sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
   };
   /**
    * The party's means kept: food to `food` rations (packs of 25, as the purse allows past a reserve of `reserve`
    * gold), torches and keys to `torches` and `keys` at the nearest guild. What was bought.
    */
-  B.provision = async ({ food = 600, torches = 12, keys = 8, reserve = 150 } = {}) => {
+  B.provision = async ({ food = 600, torches = 12, keys = 8, reserve = 150, cures = 0, ranged = 0 } = {}) => {
     const out = {};
     const s = g.s;
+    // Cure mixed ahead (`cures` of them): Modern's poison stops at one hit point, but nothing mends while it lasts.
+    if (cures && s.mixtures[B.spellIndex('Cure')] < cures / 2 && s.gold > reserve + 100) out.cure = await B.readySpell('Cure', cures);
     const packs = Math.min(99, Math.ceil((food * 100 - s.food) / 2500));
-    if (packs > 0 && s.gold > reserve) {
-      const loc = nearestShop('food');
-      if (loc && (await B.into(loc))) {
-        const price = g.data.exe.shops.food.prices[g.data.exe.shops.food.byPlace[loc - 1] - 1] ?? 25;
-        const n = Math.max(1, Math.min(packs, Math.floor((s.gold - reserve) / price)));
-        out.food = await B.shop('food', { packs: n });
-      }
+    // The nearest grocer's, the next where its merchant is not met across the counter.
+    for (const loc of packs > 0 && s.gold > reserve ? shopsOf('food').slice(0, 3) : []) {
+      if (!(await B.into(loc))) continue;
+      const price = g.data.exe.shops.food.prices[g.data.exe.shops.food.byPlace[loc - 1] - 1] ?? 25;
+      const n = Math.max(1, Math.min(packs, Math.floor((s.gold - reserve) / price)));
+      out.food = await B.shop('food', { packs: n });
+      if (typeof out.food === 'object') break;
     }
     const goods = g.data.exe.shops.guild.goods;
     const want = [];
     for (let k = 0; k < 4 && s.torches + k * 5 < torches; k++) want.push(new RegExp(`^${goods[0]}`, 'i'));
     if (s.keys < keys) want.push(new RegExp(`^${goods[2]}`, 'i'));
-    if (want.length && s.gold > reserve) {
-      const loc = nearestShop('guild');
-      if (loc && (await B.into(loc))) out.guild = await B.shop('guild', { goods: want });
+    // Ranged weapons in the stock for fights whose foes no sword reaches (a serpent off the rail): `ranged` of the kind
+    // most of the party may ready, bought where a weaponsmith sells it.
+    const R = g.data.exe.weaponRanged;
+    const rangedHeld = [3, 7, 8, 11, 13, 14].reduce((n, w) => n + s.weapons[w], 0);
+    if (ranged && rangedHeld < ranged && s.gold > reserve + 200) {
+      const members = s.members.slice(0, s.size);
+      const kinds = [8, 7, 3]
+        .filter((w) => R[w])
+        .map((w) => [w, members.filter((m) => (0x80 >> m.cls) & g.data.exe.weaponClasses[w]).length]);
+      kinds.sort((a, b) => b[1] - a[1]);
+      for (const loc of shopsOf('weapons').slice(0, 2)) {
+        if (!(await B.into(loc))) continue;
+        out.ranged = await B.shop('weapons', {
+          buy: new RegExp(`^${g.data.exe.weaponNames[kinds[0][0]]}`),
+          n: ranged - rangedHeld,
+          ready: -1,
+        });
+        if ([3, 7, 8, 11, 13, 14].reduce((n, w) => n + s.weapons[w], 0) > rangedHeld) break;
+      }
+    }
+    for (const loc of want.length && s.gold > reserve ? shopsOf('guild').slice(0, 2) : []) {
+      if (!(await B.into(loc))) continue;
+      out.guild = await B.shop('guild', { goods: want });
+      if (typeof out.guild === 'object') break;
     }
     if (g.town) await B.leave();
     B.note('provisioned', { food: Math.floor(s.food / 100), torches: s.torches, keys: s.keys, gold: s.gold, out });
@@ -2472,19 +2663,31 @@
   B.sailTo = async (x, y) => {
     await B.toPrompt();
     if (g.town) await B.leave();
+    // A ship whose water never reaches (x, y) left: ashore first.
+    if (B.ship() && !shipServes(g.s.x, g.s.y, x, y) && !(await B.ashore())) return false;
     if (!B.ship()) {
-      const reach = B.ships().some(([sx, sy]) => (g.s.x === sx && g.s.y === sy) || B.path(sx, sy, { near: true }));
+      const reach = B.shipsFor(x, y).some(([sx, sy]) => walkableTo(sx, sy));
       if (!reach) {
-        // To the ship's land first, where one lies by a shore of another land (a ride).
-        const sh = B.ships().find(([sx, sy]) => DIRS.some(([, dx, dy]) => B.region(sx + dx, sy + dy) >= 0));
-        const side = sh && DIRS.map(([, dx, dy]) => [(sh[0] + dx) & 0xff, (sh[1] + dy) & 0xff]).find(([sx, sy]) => B.region(sx, sy) >= 0);
-        if (side && B.gateRoute(B.region(g.s.x, g.s.y), B.region(...side))) await B.travel(...side, { hunt: false });
+        // To the ship's land first, where one lies by a shore of another land (a ride), or ferried there.
+        const side = shipShore(B.region(g.s.x, g.s.y), x, y);
+        if (side) await B.travel(...side, { hunt: false });
+        else if (await B.ferry(x, y)) {
+          const again = shipShore(B.region(g.s.x, g.s.y), x, y);
+          if (again) await B.travel(...again, { hunt: false });
+        }
       }
-      if (!(await B.toShip()) && !(await B.huntShip())) return false;
+      if (!(await B.toShip(x, y)) && !(await B.huntShip())) return false;
     }
+    if (!shipServes(g.s.x, g.s.y, x, y)) return false;
     markShip();
     for (let k = 0; k < 6 && alive(); k++) {
       if (g.s.x === x && g.s.y === y) break;
+      // Mended first (a healer by a shore: the ship goes there too).
+      if (k === 0 && !mending) {
+        await mendFirst();
+        if (g.town) await B.leave();
+        if (!B.ship() && !(await B.toShip(x, y))) return false;
+      }
       await B.heaveTo();
       if (!(await B.walk(x, y, { budget: 1500 }))) continue;
     }
@@ -3284,7 +3487,7 @@
     const s = () => g.s;
     const has = (b) => holds(b);
     const steps = [
-      ['means', () => false, async () => (await B.mend(), await B.provision())],
+      ['means', () => false, async () => (await B.mend(), await B.provision({ cures: 8, ranged: 4 }))],
       ['geoffrey', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
       ['wheel', () => has(ITEMS.wheel), () => B.searchAt('wheel')],
       ['hull', () => !has(ITEMS.wheel) || s().hull === 99 || !B.ship(), () => B.mountWheel()],
@@ -3309,7 +3512,7 @@
       ...[0x11, 0x12, 0x13, 0x14, 0x15, 0x16].map((loc) => [
         `stone${loc}`,
         () => (s().stones & (1 << (loc - 0x11))) !== 0,
-        async () => (await B.provision({ food: 400, torches: 8, keys: 4 }), await B.stoneAt(loc, { keep: `${keep}-stone` })),
+        async () => (await B.provision({ food: 400, torches: 8, keys: 4, cures: 8 }), await B.stoneAt(loc, { keep: `${keep}-stone` })),
       ]),
       ['balloon', () => (s().stones & 0x40) !== 0, () => B.whiteStone()],
       ['cove', () => has(ITEMS.candle), () => B.cove()],
