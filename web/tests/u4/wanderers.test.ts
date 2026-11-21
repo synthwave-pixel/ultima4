@@ -282,14 +282,53 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     expect(crew(twister('classic'))).toEqual(['D0', 'D0']);
   });
 
-  it('carries the ship to Lock Lake in a whirlpool', () => {
+  it('carries the ship to Lock Lake in a whirlpool (Classic: a ship parked on its square swallowed)', () => {
     const { g } = game(sea, SHIP_N);
+    g.options.rules = 'classic';
     put(g, 0, 0x8c, g.s.x, g.s.y);
     put(g, 9, 0x10, g.s.x, g.s.y); // a ship on its square: swallowed
     g.random = () => 1;
     hazards(g, () => {});
     expect([g.s.x, g.s.y, g.s.transport]).toEqual([0x7f, 0x4e, 0x10]);
     expect(g.monsters.baseTile[9]).toBe(0);
+  });
+
+  it('leaves a parked ship, horse or balloon alone under a whirlpool or twister in Story and Modern; Classic swallows it (the owner’s)', () => {
+    for (const rules of ['story', 'modern', 'classic'] as const)
+      for (const hazard of [0x8c, 0x8e]) {
+        const { g } = game(sea, SHIP_N);
+        g.options.rules = rules;
+        const [x, y] = [g.s.x + 3, g.s.y];
+        put(g, 0, hazard, x, y);
+        put(g, 20, 0x12, x, y); // a ship left
+        put(g, 21, 0x14, x, y); // a horse
+        put(g, 22, 0x18, x, y); // the balloon
+        put(g, 23, 0x3c, x, y); // a chest: swallowed in every mode
+        put(g, 1, 0x84, x, y); // a creature: swallowed in every mode
+        hazards(g, () => {});
+        const n = g.monsters;
+        const kept = rules !== 'classic';
+        expect([rules, hazard, n.baseTile[20], n.baseTile[21], n.baseTile[22]]).toEqual(
+          kept ? [rules, hazard, 0x12, 0x14, 0x18] : [rules, hazard, 0, 0, 0],
+        );
+        expect([n.baseTile[23], n.baseTile[1]]).toEqual([0, 0]);
+      }
+    // The party itself is carried in every mode, aboard its ship - a second ship parked under it kept.
+    const { g } = game(sea, SHIP_N);
+    g.options.rules = 'modern';
+    put(g, 0, 0x8c, g.s.x, g.s.y);
+    put(g, 20, 0x11, g.s.x, g.s.y);
+    g.random = () => 1;
+    hazards(g, () => {});
+    expect([g.s.x, g.s.y, g.s.transport, g.monsters.baseTile[20]]).toEqual([0x7f, 0x4e, 0x10, 0x11]);
+    // On foot on the ship it left (X-it at sea): that ship is the one carried with it - no second ship made.
+    const foot = game(sea, 0x1f).g;
+    foot.options.rules = 'modern';
+    put(foot, 0, 0x8c, foot.s.x, foot.s.y);
+    put(foot, 20, 0x11, foot.s.x, foot.s.y);
+    foot.random = () => 1;
+    hazards(foot, () => {});
+    expect([foot.s.x, foot.s.y, foot.s.transport, foot.monsters.baseTile[20]]).toEqual([0x7f, 0x4e, 0x10, 0]);
   });
 
   it('fires the party’s cannon through a whirlpool and the balloon', () => {

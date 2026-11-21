@@ -170,7 +170,15 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   next slot round holding none - for a chest or a pirate's ship, none at all where all 24 are craft; for X-it, round
   16-31, then 8-31; the balloon in slot 31 unless another craft is there, else the first free slot, else the next
   holding no craft (slots.ts; death.test, slots.test). Neither remaster's changelog names it; it is mended as the
-  remaster mends 1985's bugs.
+  remaster mends 1985's bugs. With all 24 slots holding craft, X-it still parks the party's craft in 1985's rolled slot
+  (the one place there is).
+- **A whirlpool or twister leaves the party's craft alone (the owner's, after 12d; Story and Modern).** C_7821 clears
+  everything else on a whirlpool's or twister's square each turn, and C_4E94 lets the two step onto any square (worldStep:
+  only they may share one) - so a ship, horse or balloon the party left was gone when one passed over it. In Story and
+  Modern a craft is passed over; creatures and chests are still swallowed in every mode, and Classic is 1985's
+  (wanderers.ts swallow). The party is unchanged: a whirlpool on it still carries it, aboard a ship, to Lock Lake in
+  every mode - and where the party stood on foot on the ship it had left (X-it at sea), that ship is the one carried, so
+  no second ship is made (wanderers.test).
 - **No Eighth lost to foes beyond reach (the owner's, Story and Modern; after 12d).** COM_CheckHitable lets no blow,
   missile or spell into ground none may stand on, nor strike one standing there: a zorn (or a ghost) that walks onto a
   mountain cannot be struck, and the fight is a stalemate the party can only flee - at valor and sacrifice 2 each for a
