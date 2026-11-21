@@ -239,6 +239,8 @@
   };
   /** The rules set to `rules` ('story', 'modern', 'classic') as a player sets them: Pause, Gameplay, the Rules line pressed till it says so. */
   B.setRules = async (rules) => {
+    // A page left waiting (a vision's) turned first: Start would be taken by it.
+    if (g.inPlay) await B.toPrompt(3000);
     await B.closeMenus();
     await B.ready();
     B.key('Start');
@@ -252,8 +254,12 @@
   /** Pause, Save game. Whether it saved (greyed in a town or a fight: the menu left as it was, then resumed). */
   B.save = async () => {
     const before = (await import('/src/game/storage.ts')).localSave.writes;
-    await B.pause(/^Save game$/);
-    await B.closeMenus();
+    // Twice at most: a page that waits for a key looks like the prompt (a vision's after a meditation) and takes the
+    // first Start.
+    for (let i = 0; i < 2 && (await import('/src/game/storage.ts')).localSave.writes === before; i++) {
+      await B.pause(/^Save game$/);
+      await B.closeMenus();
+    }
     const saved = (await import('/src/game/storage.ts')).localSave.writes > before;
     B.note(saved ? 'saved' : 'not saved');
     return saved;
@@ -734,6 +740,8 @@
       }
       if (g.s.x !== best[0] || g.s.y !== best[1]) continue;
       const gold = g.s.gold;
+      const chestsAt = (x, y) => [...Array(32).keys()].filter((i) => n.baseTile[i] === 0x3c && n.x[i] === x && n.y[i] === y).length;
+      const stack = chestsAt(best[0], best[1]);
       await B.toPrompt();
       if (!(await B.cmd(/^Get chest$/))) {
         await B.closeMenus();
@@ -744,6 +752,8 @@
       const who = s0.members.slice(0, s0.size).findIndex((m) => m.status === 'G' || m.status === 'P');
       if (B.menu()) await B.pick(Math.max(0, who));
       await B.toPrompt();
+      // Counted once opened (one chest fewer on its square): a member who cannot open it leaves it, and the bot too.
+      if (chestsAt(best[0], best[1]) >= stack) return;
       B.log.chests = (B.log.chests ?? 0) + 1;
       B.note('chest', { gold: g.s.gold - gold });
     }

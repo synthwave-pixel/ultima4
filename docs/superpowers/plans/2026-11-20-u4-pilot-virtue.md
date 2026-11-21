@@ -144,3 +144,41 @@ throttles); plan 12b `docs/superpowers/plans/2026-11-20-u4-pilot-britannia.md` (
 
 - [ ] **Step 1:** README: the new calls; this plan's run record.
 - [ ] **Step 2:** All the checks; the whole-branch review by a fresh opus reviewer; fixes with tests; checks again; commit.
+
+---
+
+## Run record (2026-11-20)
+
+**Rulings made in the run** (beside 1-5 above): the bot's own faults it found were fixed in the bot (a castle's middle
+left and entered from the south alone; a step that never goes made a wall; chests opened by the first awake; the hunt
+attacks pirates alone); a rune behind fields is dispelled (spells mixed and cast by the menus, reagents bought for
+them) and a locked door opened with the guild's keys; a gate's long wait is spent in a town near it; the full run stops
+at a clean save when the ship hunts fail (12b's risk 1).
+
+**Found in the port:** the moons' counters begun at their saved phases moved Felucca's offset from Trammel's, so after a
+reload gate 4 could open onto 6, 7 and 0 only and the Shrine of Spirituality never came round (the checkpoint's own
+moons): fixed in every mode (`world.test`, `fixing-1985.md`).
+
+**The full run (Modern, no cheats)** from 12b's checkpoint (23970 moves, level 4 alone): about 110 minutes of
+wall-clock to the last clean save (`v-join-12`, 52542 moves), 124 to the stop (56135): every rune (Jhelom's through
+its locked door and three fields), the horn, the six companions the gate and the run allowed (Iolo, Mariah, Julia,
+Jaana, Shamino, Katrina: a party of seven; Geoffrey's door was locked when the gate allowed him; Dupre is the paladin
+Avatar's own), level 7 (3894 experience), every virtue to 99 and six Eighths - Compassion (lost once and taken again:
+a Nixie's fight the hunt began brought Seahorses), Spirituality (by the full moons' gate), Sacrifice, Justice, Honor,
+Valor. Honesty's and Humility's shrines wanted a ship: the first was lost at sea (a party death on the horn's voyage),
+the second carried by a whirlpool onto Lock Lake, and two hunts of 3000 turns (the north coast, Verity Isle) met no
+pirate that came to the shore. 240 fights, 6 deaths (all of the party: a Cyclops, an Ettin, two with the party
+poisoned to 1 hit point, one at a gate, a Serpent at sea), chests about 300 (the log's count inflated by a dead
+Avatar's tries, since fixed).
+
+**Moves per virtue to 99 (Modern)**, from the recipe's start (36883 moves, after the runes): Honesty 57 to 99 and
+Justice 57 to 99 by 21 visits across Skara Brae's counter, two moves each (1246 moves with the ride there); Sacrifice
+65 to 99 by blood, once a hundred moves (5280); Spirituality 53 to 99 by Hawkwind and three cycles at Compassion's
+shrine a round (4951); Compassion 73 to 99 by alms, Britain's beggar once a hundred (7105); Honor 67 to 99 by the runes
+(3483 moves of the tour); Valor and Humility were 99 already (12b's fights and humble answers).
+
+**Spot checks** (from the cheat run's save): Classic - blood given at the next goodbye in the same hundred (+5, +5),
+Hawkwind's farewell sets the shrine's hundred (spirituality +3, the meditation's timer spent), a boast with Humility an
+Eighth lost it with no question (0 to 94); Story - its throttles are Modern's (`easedKarma`), its question before an
+Eighth is lost already pinned by `virtue.test`. At Classic's pace (every purchase, every goodbye, alms every sixteen
+moves, valor a coin) the same climbs are a few hundred moves each.
