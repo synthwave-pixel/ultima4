@@ -171,6 +171,19 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   16-31, then 8-31; the balloon in slot 31 unless another craft is there, else the first free slot, else the next
   holding no craft (slots.ts; death.test, slots.test). Neither remaster's changelog names it; it is mended as the
   remaster mends 1985's bugs.
+- **No Eighth lost to foes beyond reach (the owner's, Story and Modern; after 12d).** COM_CheckHitable lets no blow,
+  missile or spell into ground none may stand on, nor strike one standing there: a zorn (or a ghost) that walks onto a
+  mountain cannot be struck, and the fight is a stalemate the party can only flee - at valor and sacrifice 2 each for a
+  member unhurt (C_7962), and valor 2 more for "Battle is lost!" (C_837A). In Story and Modern, where every foe left on
+  the field stands on such ground (combat.ts unstruck, factored out of nextStep; a room's secret door, 0x49, is not
+  such ground - one standing there is struck), the party leaves free: nothing for fleeing unhurt, Story's "Lose an
+  Eighth?" not put, and at the end "The foe stands beyond reach!" in place of "Battle is lost!", no deed. It is judged
+  at each member's flight, from where the foes stand then (a zorn may step down between flights), and again at the
+  end, where it is the last flight's (the foes have no turn after the last member leaves). A foe that could still be
+  struck anywhere on the field keeps the costs. Not covered: a serpent in water (missiles and spells reach water); and
+  Tremor, which strikes a foe under 192 hit points wherever it stands, does not count (the test is the ground). No
+  creature not evil can stand on such ground, so fleeing the innocent never meets it. Classic is 1985's
+  (combat.ts beyondReach; beyondReach.test).
 
 ## Shops (plan 5a)
 

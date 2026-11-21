@@ -112,8 +112,31 @@ export function nextStep(b: Battle, x: number, y: number, dx: number, dy: number
   if (nx < 0 || ny < 0 || nx > 10 || ny > 10) return null;
   const t = b.field[ny * 11 + nx];
   if (t === 0x49) return foeAt(b, nx, ny) >= 0 || memberAt(b, nx, ny) >= 0 ? [nx, ny] : null;
-  if (t <= 0x80 && t > 0x02 && t !== 0x48 && (t < 0x31 || t > 0x34) && !walkable(t)) return null;
+  if (unstruck(t)) return null;
   return [nx, ny];
+}
+
+/**
+ * COM_CheckHitable's ground: what no blow, missile or spell enters, nor strikes one standing on it (a mountain, a
+ * wall). Not water, the fields, the 0x31-0x34 pieces or creatures' tiles; nor a room's secret door (0x49), where one
+ * standing is struck (nextStep).
+ */
+export function unstruck(t: number): boolean {
+  return t !== 0x49 && t <= 0x80 && t > 0x02 && t !== 0x48 && (t < 0x31 || t > 0x34) && !walkable(t);
+}
+
+/**
+ * Story and Modern (the owner's ruling after 12d): every foe left on the field stands on ground nothing strikes (a
+ * zorn on a mountain) - a stalemate, which the party leaves free: no valor or sacrifice for fleeing unhurt, no "Battle
+ * is lost!", and Story's keep-an-Eighth question not put. Judged at each member's flight, from where the foes stand
+ * then. (A serpent in water is struck by missiles and spells: not such ground. Tremor reaches anywhere, but the test is
+ * the ground, as the owner has it.)
+ */
+export function beyondReach(g: U4Game): boolean {
+  const b = g.battle!;
+  if (!easedKarma(g.options.rules)) return false;
+  const foes = b.foes.filter((f) => f !== null);
+  return foes.length > 0 && foes.every((f) => unstruck(b.field[f.y * 11 + f.x]));
 }
 
 /**
@@ -248,23 +271,24 @@ export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir):
 /**
  * Whether member `i` fleeing now costs valor and sacrifice (C_7962): unhurt, from an evil foe, in a wandering
  * creature's fight - never a night's ambush (U4_COMBB.C:101's CurMode == MOD_COMBAT, the Apple II's
- * mode_combat_wandering; the port took it in every fight, a bug fixed).
+ * mode_combat_wandering; the port took it in every fight, a bug fixed); never from foes beyond reach (beyondReach).
  */
 export function fleeCosts(g: U4Game, i: number): boolean {
   const b = g.battle!;
   const m = g.s.members[i];
-  return !b.ambush && !b.room && !notEvil(b.enemy) && m.hp === m.maxHp;
+  return !b.ambush && !b.room && !notEvil(b.enemy) && m.hp === m.maxHp && !beyondReach(g);
 }
 
 /**
  * The virtues member `i` stepping off the field now would lower: valor and sacrifice for fleeing unhurt (fleeCosts),
- * and valor for "Battle is lost!" where they are the last on the field and the foe evil (C_837A).
+ * and valor for "Battle is lost!" where they are the last on the field and the foe evil (C_837A) - neither where every
+ * foe is beyond reach (beyondReach).
  */
-function fleeRisk(g: U4Game, i: number): number[] {
+export function fleeRisk(g: U4Game, i: number): number[] {
   const b = g.battle!;
   const risk = fleeCosts(g, i) ? lowers(g, 'fleeUnhurt') : [];
   const last = b.party.every((p, j) => j === i || p === null);
-  if (last && !b.room && !notEvil(b.foe)) risk.push(...lowers(g, 'battleLost'));
+  if (last && !b.room && !notEvil(b.foe) && !beyondReach(g)) risk.push(...lowers(g, 'battleLost'));
   return risk;
 }
 
@@ -721,6 +745,11 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   if (how === 'lost') return;
   if (b.room) return leaveRoom(g, view);
   if (how === 'fled') {
+    // Every foe beyond reach (Story and Modern): left free, no deed (the foes have had no turn since the last flight).
+    if (beyondReach(g)) {
+      say('The foe stands beyond reach!');
+      return;
+    }
     if (notEvil(b.foe)) {
       // Story and Modern: only where none of them was harmed, once in a hundred moves (decision 2: rats and bats
       // come to the party, and fleeing them paid every fight).
