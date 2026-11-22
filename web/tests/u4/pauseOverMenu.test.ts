@@ -8,11 +8,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { fight } from '../../src/u4/game/combat.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { enter } from '../../src/u4/game/town.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { wirePad } from '../../src/u4/ui/padWiring.ts';
 import type { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
@@ -162,6 +165,51 @@ describe("Start in Britannia's command menu", () => {
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(greyed(paused!, 'Save game')).toBe(false);
     expect(greyed(paused!, 'Cheats')).toBe(false);
+  });
+});
+
+describe("Start in a talk's menu", () => {
+  it('opens Pause over it; after, the view under the talk drawn whole again, then the boxes over it', async () => {
+    const { g, p } = party();
+    useLexicon(u4Lexicon(g.data));
+    g.options.dialog = 'play'; // the townsman's words in the speech box, the menu low in the view
+    [g.s.x, g.s.y] = g.data.exe.places[5]; // Britain
+    enter(g, () => {});
+    const n = g.monsters;
+    for (let i = 0; i < 32; i++) n.movement[i] = 0;
+    const julio = n.talk.indexOf(14);
+    [g.s.x, g.s.y] = [n.x[julio] - 1, n.y[julio]];
+    g.random = () => 0xfe; // he never turns away
+    const run = await pageHarness(
+      g,
+      (screen) => wirePad(g, screen),
+      () => true,
+    );
+    // Each drawing of the view: whether something lay over it (g.covers: the talk's menu, the speech box), whose
+    // squares are left undrawn; and where the Pause menu closed.
+    const drawn: (boolean | 'closed')[] = [];
+    p.draw.viewDrawn = (v) => void drawn.push(v?.covered ?? false);
+    let interest: Seen | null = null;
+    const seen = drive(g, p, run, (s, i) => {
+      if (i === 0 || i === 1) return PAD.A; // A's menu, its first line Talk (east)
+      if (s?.title === 'Your Interest' && !interest) {
+        interest = s;
+        return PAD.Start;
+      }
+      if (s?.title === 'Paused') {
+        drawn.push('closed');
+        return PAD.B;
+      }
+      return undefined;
+    });
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(interest).not.toBeNull();
+    expect(seen.at(-1)?.title).toBe('Your Interest');
+    expect(seen.at(-1)?.at).toBe(interest!.at);
+    // The view drawn after the Pause menu, with nothing kept over it: the Pause menu's panel covered it all.
+    const after = drawn.slice(drawn.lastIndexOf('closed') + 1);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after[0]).toBe(false);
   });
 });
 

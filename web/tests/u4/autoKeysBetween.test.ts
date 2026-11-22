@@ -111,6 +111,24 @@ describe("auto combat's keys between turns", () => {
     expect(events.slice(off + 1).filter(turnOrPause)).toHaveLength(1);
   });
 
+  it('All: Start pressed as the last foe falls is no Pause on a field already won', async () => {
+    const { g, p, view, b } = field([[3, 5]]); // beside the member: struck down at its first turn
+    g.options.autoCombat = 'all';
+    const start = await pressed(g, PAD.Start, Pad.Start);
+    let down = false;
+    view.draw = () => {
+      if (!down && b.foes.every((f) => f === null)) {
+        down = true;
+        p.keys.push(start);
+      }
+    };
+    let opened = 0;
+    view.pause = async () => void opened++;
+    expect(await fight(g, view, foesTurn)).toBe('won');
+    expect(down).toBe(true);
+    expect(opened).toBe(0);
+  });
+
   it("Allies with the Avatar standing: the key waits for the Avatar's own turn", async () => {
     const { g, p, view } = field([[9, 9]], 2);
     g.options.autoCombat = 'allies';

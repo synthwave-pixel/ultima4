@@ -1058,6 +1058,10 @@ export class U4Play implements MoveWorld {
         g,
         {
           redraw: () => {
+            // The view whole: the Pause menu's panel lay over all of it, the boxes' squares too (g.covers, which a
+            // talk's menu and the speech box set again as they are drawn over it: game/menu.ts restoreView's way).
+            g.covers.delete('menu');
+            g.covers.delete('speech');
             this.refresh();
             this.panel();
             redrawBox(g);

@@ -680,8 +680,9 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
       }
       if (afterTurn(g, view, i)) i--;
       await g.sounding; // the turn's sounds, each after the last (sounding.ts)
-      // The keys pressed meanwhile, where auto combat plays every turn: heard now (autocombat.ts heedKeys).
-      await heedKeys(g, view);
+      // The keys pressed meanwhile, where auto combat plays every turn: heard now (autocombat.ts heedKeys) - but not on
+      // a field the turn has won or lost, which no Pause or B twice is for.
+      if (!ended(b)) await heedKeys(g, view);
     }
     b.turn = -1; // the foes' half: no member's turn
     if (!ended(b)) await theirTurn(g, view);
