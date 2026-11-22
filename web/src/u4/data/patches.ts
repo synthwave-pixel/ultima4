@@ -107,9 +107,10 @@ export const ROOM_FIXES: readonly Patch[] = [
 ];
 
 /**
- * Estro of the Lycaeum names his work "Research", but listens for REAS: no word he or anyone says begins so, so his first
- * answer was had in neither 1985 version but by a guess (both versions' slip; the C64's and the Apple II's remasters
- * make it RESE, "misspelled keyword"). Every mode, as the broken rooms; the two letters at the PC's offset.
+ * Estro of the Lycaeum names his work "Research", but listens for REAS: only "reason", a word of strangers in other
+ * towns, reached his first answer - the PC's slip (both its versions) and the first Apple release's; the later Apple and
+ * Amiga releases read RESE, as the C64 remaster mends it ("misspelled keyword") and the Apple remaster's `fixed`
+ * branch has it. Every mode, as v1.01's SINN for the Yew prisoner; the two letters at the PC's offset.
  */
 export const TALK_FIXES: readonly Patch[] = [
   { file: 'LYCAEUM.TLK', offset: 2256, from: 0x41, to: 0x53, why: 'Estro answers to RESE (the research he names), not REAS' },

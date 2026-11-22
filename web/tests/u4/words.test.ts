@@ -127,9 +127,11 @@ describe('a keyword the health topic masked (C_A4B4 matches name, look, job and 
       const { r } = whereIs(name);
       expect(r.keyword2.trim()).toBe('HEAL');
       for (const w of ['heal', 'healing']) expect(await typedTo(name, w), w).toContain(said(r.answer2));
-      const health = await typedTo(name, 'health');
-      expect(health).toContain(said(r.health));
-      expect(health).not.toContain(said(r.answer2));
+      for (const w of ['health', 'healthy', 'health?']) {
+        const health = await typedTo(name, w);
+        expect(health, w).toContain(said(r.health));
+        expect(health, w).not.toContain(said(r.answer2));
+      }
     });
   }
 

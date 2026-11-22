@@ -254,10 +254,11 @@ async function interest(g: U4Game, r: TalkRecord, slot: number): Promise<Said> {
     ];
     // A keyword that is a standard topic's four letters (Calabrini's and Michelle's HEAL, health's) was never answered
     // typed in either 1985 version (both versions' slip, the remasters' "masking HEALTH": a keyword renamed there):
-    // here it is, to anything typed that says it but the topic's own word whole.
+    // here it is, to anything typed that says it but the topic's own word (its first word begun so: "health",
+    // "healthy", "health?" are the health still).
+    const word = typed.toLowerCase().match(/^[a-z]*/)![0];
     const masked = topics.find(
-      ([t, said]) =>
-        t && /^keyword/.test(said) && matches(t, typed) && STANDARD_TOPICS.some((s) => s !== typed.toLowerCase() && matches(t, s)),
+      ([t, said]) => t && /^keyword/.test(said) && matches(t, typed) && STANDARD_TOPICS.some((s) => matches(t, s) && !word.startsWith(s)),
     );
     return (masked ?? topics.find(([t]) => t && matches(t, typed)))?.[1] ?? ('' as Said);
   }

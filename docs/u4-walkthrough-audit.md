@@ -231,10 +231,10 @@ branch, whose list says some were unflagged).
   last descent was taught the principles at the altars and spelt "infinity" from the runes' letters in the chamber; the
   full run from the title heard every word again in all fifteen places.
 - *Each virtue to 99, and the moves:* Modern's measured (12c: Honesty 59 and Justice 57 to 99 in 1246 moves by 21 visits
-  across a counter, Sacrifice 5280 by blood, Spirituality 4951, Compassion 7105, Honor 3483 of the runes' tour; Valor and
-  Humility by 12b's fights and answers). Since then the reagents' honesty is once a visit to the town (After 12c), and
-  under it the full run's recipe stopped at Honesty 54 and Justice 74 (the bot's: below, After 12f): today's climb for
-  those two is unmeasured. Story and Classic: spot checks of each throttle (12b, 12c), not a climb.
+  across a counter, Sacrifice 5280 by blood, Spirituality 4951, Compassion 7105, Honor 3483 of the runes' tour; Valor
+  and Humility by 12b's fights and answers). Since then the reagents' honesty is once a visit to the town (After 12c),
+  and under it the full run's recipe stopped at Honesty 54 and Justice 74 (the bot's: below, After 12f): today's climb
+  for those two is unmeasured. Story and Classic: spot checks of each throttle (12b, 12c), not a climb.
 - *The fixes on the way:* Hythloth crossed (12d: the white stone by the balloon, 1197 s), the mystic arms found once
   (12d: eight of each, readied by all), the Abyss come back whole on each entry (O6: twenty altars answered over 12e's
   four descents, each afresh) and its level 7 crossed by a party of eight (12e's fourth descent) - confirmed. Not met in
@@ -243,7 +243,8 @@ branch, whose list says some were unflagged).
   Humility's square (B2) - the Codex was answered at the first try.
 - *The talk items of 6.1:* checked against the files rather than the talk log (12f, `fixing-1985.md` Talk): the PC's
   v1.01 already has the C64 remaster's repairs; Calabrini's HEAL, which 12b's run heard and the controller's menu
-  offered, was masked only when typed; Estro's REAS was never offered (now RESE).
+  offered, was masked only when typed; Estro's REAS was reached only by a stranger's "reason", never his own "research"
+  (now RESE).
 - *Saves, the pad, B:* every leg began from the last leg's kept save restored (12c from 12b's, 12d from `v-join-12`,
   12e from `b-skull-cast`, the chamber's replay from `e-level-8`) and journeyed onward after each reload; every prompt
   of the whole game was answered by pad, the one that could not be (Britain's child's HO E, 12b) fixed; B backed out of
@@ -501,12 +502,12 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
   Apple's remaster's `fixed` branch (its talk data and sources read from its git pack). 6.2's stale lines are rewritten
   as done, and new sections hold what had no row: Britannia (the moons and the wind by turns, Lock Lake), the journal,
   input, Cheats' two tiers, the looks and the sound (none changes a rule).
-- **Bugs found and fixed, every mode, each with a test.** A horse left in a town took a townsman's slot where slots
-  8-31 are full (both versions; the Apple's remaster's "dismounting horse"; `move.ts`). Calabrini's and Michelle's HEAL,
-  health's four letters, never answered typed (both versions; `talk.ts`). Estro listened for REAS, never said (both
-  versions; `data/patches.ts` TALK_FIXES). Mixing by the keyboard at a full mixture spent the reagents (both versions;
-  `spellCard.ts`). And of the minors left from the legs: the ship's figures one range (`move.ts` isShip), the balloon's
-  move out of Hythloth pinned, Enhanced Ztats' four figures pinned inside the box, the put-back's comments.
+- **Bugs found and fixed, every mode, each with a test.** A horse left in a town took a townsman's slot where slots 8-31
+  are full (both versions; the Apple's remaster's "dismounting horse"; `move.ts`). Calabrini's and Michelle's HEAL,
+  health's four letters, never answered typed (both versions; `talk.ts`). Estro listened for REAS, not the research he
+  names (the PC's slip; `data/patches.ts` TALK_FIXES). Mixing by the keyboard at a full mixture spent the reagents (both
+  versions; `spellCard.ts`). And of the minors left from the legs: the ship's figures one range (`move.ts` isShip), the
+  balloon's move out of Hythloth pinned, Enhanced Ztats' four figures pinned inside the box, the put-back's comments.
 - **Already right on the PC's data, or the Apple's own.** Thevel, Water, Alkerion, Shamino, Charm, the Yew prisoner and
   Serpent's Hold's gate guards (v1.01's); LOOK and Katrina's excuse; the frigate up a ladder, the ankh, Ztats' key line,
   the stacks, the pictures and the sound cards, the remaster's own regressions, the C64's wind below.
@@ -521,8 +522,8 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
   remaster's; the PC's works there). The remasters' enhancements: a neutral gender, names for the "phantoms" fought, a
   campfire that stands and spits fire, the library's lettering, the trainers (balloon steering among them).
 - **Still open from before.** Deaths in Modern and Story's raising (After 12b); the Dark Avatar (After 12b); ships and
-  Lock Lake as a whole (After 12d); the Settings text, the Thine Adventure and Rules notes' "XP shared" (After 12c); Load
-  on the Pause menu; where the ship was left not saved (`fixing-1985.md`, Combat); 6.4's later reviews of the looks and
-  the sound.
-- **The record.** `docs/developer-notes.md` "The pilot" for Ultima IV, `web/tools/pilot/u4/README.md` made whole (serving,
-  each leg, the full run, the saves and status files, resuming), the spec's testing line read by decision 4.
+  Lock Lake as a whole (After 12d); the Settings text, the Thine Adventure and Rules notes' "XP shared" (After 12c);
+  Load on the Pause menu; where the ship was left not saved (`fixing-1985.md`, Combat); 6.4's later reviews of the looks
+  and the sound.
+- **The record.** `docs/developer-notes.md` "The pilot" for Ultima IV, `web/tools/pilot/u4/README.md` made whole
+  (serving, each leg, the full run, the saves and status files, resuming), the spec's testing line read by decision 4.
