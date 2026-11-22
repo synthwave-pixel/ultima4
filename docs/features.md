@@ -372,7 +372,9 @@ describes how the Enhanced interface and the Remastered look are drawn.
   crosshair is wanted.
   On the world map, two neighbouring ways held on the d-pad (up and
   right, say) go in turn at the Max input pace, as two arrow keys held
-  do on a keyboard: a near diagonal, with no rocking the d-pad.
+  do on a keyboard: a near diagonal, with no rocking the d-pad. On a
+  ship, whose turn spends the move, they go two at a time - turn, then
+  sail - on the d-pad and the keyboard alike.
 - **A harpsichord has a keyboard.** Play (beside one, on any side) or
   walking into it opens nine keys in a box over the map: left and right
   move along them, A plays the key, B gets up, and the number keys 1-9
@@ -408,7 +410,9 @@ describes how the Enhanced interface and the Remastered look are drawn.
   and a held button does not repeat into a second turn. Every connected
   controller is read at once - a Steam Deck's own controls and an
   external pad, or a pad on a TV box beside its remote - so it does not
-  matter which one the system lists first.
+  matter which one the system lists first. Only the window with the
+  focus reads the controller: with the game open in a browser and the
+  desktop app at once, a press moves only the one in front.
 - **The command menu** lists what the surroundings call for first, names
   the weapon in hand ("Attack (Bow)", or "Attack (no arrows)" for a bow
   with nothing to shoot) and leads with it when it reaches,
