@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readNpcs } from '../../src/u4/data/maps.ts';
+import { readNpcs, readTown } from '../../src/u4/data/maps.ts';
 import { leaveCraft } from '../../src/u4/game/cheats.ts';
-import { ON_FOOT, xit, type MoveWorld } from '../../src/u4/game/move.ts';
+import { board, ON_FOOT, xit, type MoveWorld } from '../../src/u4/game/move.ts';
 import { isCraft, spareSlot } from '../../src/u4/game/slots.ts';
 import { leave } from '../../src/u4/game/town.ts';
 import { around } from '../../src/u4/game/view.ts';
@@ -100,6 +100,43 @@ describe('X-it with every slot taken (move.ts C_4164, cheats.ts leaveCraft)', ()
       expect(n.baseTile.filter((t) => t === SHIP)).toHaveLength(15);
       expect(n.baseTile[24]).toBe(0x12);
     }
+  });
+});
+
+describe('X-it off a horse in a town (move.ts C_4164, the remaster’s "dismounting horse... NPC to vanish")', () => {
+  /** A party on a horse in Minoc, whose townsfolk fill slots 6-31, on a free square; the roll `roll`. */
+  function riding(roll: number): { w: MoveWorld; people: number[] } {
+    const { npcs } = readTown(data.files.get('MINOC.ULT'));
+    const people = [...npcs.baseTile];
+    const w = { ...sailing(npcs, roll), inTown: true };
+    [w.p.x, w.p.y, w.p.transport] = [16, 16, HORSE];
+    w.around = () => around(new Uint8Array(121).fill(0x00));
+    return { w, people };
+  }
+
+  it('leaves the horse in a free slot of all 32, never over a townsman, and Board takes it back', () => {
+    for (let roll = 0; roll < 16; roll++) {
+      const { w, people } = riding(roll);
+      expect(people.slice(8).every((t) => t !== 0)).toBe(true); // 8-31 all taken, as Minoc's file has them
+      expect(xit(w)).toBe(true);
+      const n = w.npcs;
+      const at = n.baseTile.findIndex((t, i) => t === HORSE && people[i] === 0);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect([n.x[at], n.y[at]]).toEqual([16, 16]);
+      people.forEach((t, i) => i !== at && expect(n.baseTile[i], `slot ${i}`).toBe(t));
+      w.around = () => ({ ...around(new Uint8Array(121)), here: HORSE });
+      board(w);
+      expect(w.p.transport).toBe(HORSE);
+      expect(n.baseTile[at]).toBe(0);
+    }
+  });
+
+  it('in Britannia still parks in 8-31 alone, slots 0-7 the creatures’', () => {
+    const n = full();
+    const w = sailing(n, 3);
+    xit(w);
+    expect(n.baseTile.slice(0, 8).every((t) => t === 0)).toBe(true);
+    expect(n.baseTile[19]).toBe(0x12);
   });
 });
 
