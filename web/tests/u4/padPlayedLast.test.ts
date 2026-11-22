@@ -46,19 +46,35 @@ const pad = (index: number, down: () => number[]): Gamepad =>
   }) as unknown as Gamepad;
 
 describe('a pad left frozen in the list, Up held', () => {
-  it("holds nothing once the player's own pad, listed again after it, is let go at Britannia's prompt", async () => {
+  /** At Britannia's prompt, the old place frozen with Up down listed first, the player's pad (`mine`) after it. */
+  async function frozenFirst(): Promise<{ run: Awaited<ReturnType<typeof pageHarness>>; hold: (down: number[]) => void }> {
     const { g } = party();
     g.inPlay = g.awaitingCommand = true;
     const run = await pageHarness(g);
     let mine: number[] = [];
-    // The old place frozen with Up down, listed first; the player's pad listed again in a new place.
     vi.stubGlobal('navigator', { getGamepads: () => [pad(0, () => [PAD.Up]), pad(1, () => mine)] });
-    mine = [PAD.Up];
+    return { run, hold: (down) => void (mine = down) };
+  }
+
+  it("holds nothing once the player's own pad, Up held on it too, is let go", async () => {
+    const { run, hold } = await frozenFirst();
+    hold([PAD.Up]);
     const walked = run.hold([], 0, 600).map((p) => p.code);
     expect(walked.length).toBeGreaterThan(1);
     expect(new Set(walked)).toEqual(new Set([K.Up]));
-    mine = [];
-    run.hold([], 616, 700); // let go: the slack of the last repeat
-    expect(run.hold([], 716, 3000)).toEqual([]);
+    hold([]);
+    expect(run.hold([], 616, 3000)).toEqual([]);
+  });
+
+  it("gives way to the player's first press: Right goes right, and nothing after it is let go", async () => {
+    const { run, hold } = await frozenFirst();
+    // Listed with Up down from the first, the frozen pad is read till the player plays.
+    expect(new Set(run.hold([], 0, 600).map((p) => p.code))).toEqual(new Set([K.Up]));
+    hold([PAD.Right]);
+    const turned = run.hold([], 616, 1200).map((p) => p.code);
+    expect(turned.length).toBeGreaterThan(0);
+    expect(new Set(turned)).toEqual(new Set([K.Right]));
+    hold([]);
+    expect(run.hold([], 1216, 3000)).toEqual([]);
   });
 });

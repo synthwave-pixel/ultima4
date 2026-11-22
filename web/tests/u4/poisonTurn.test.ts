@@ -1,8 +1,9 @@
 /**
  * Ultima V's 64c9e25 (#40) asked of Ultima IV: there the poisoned at a turn's end were hurt under a flash and a hit
  * the game waited out, so a poisoned party paused every step. Ultima IV's own turn's end (move.ts endTurn, play.ts,
- * dungeon.ts dungeonTurn) deals poison's hurt at once and sounds it without waiting, no row flashed: pinned here with
- * the hit's sound never ending - the party passes on, a turn a B, in Britannia and below ground. Every mode.
+ * dungeon.ts dungeonTurn) deals poison's hurt at once and sounds it without waiting: pinned here with the hit's sound
+ * never ending - the party passes on, a turn a B, in Britannia and below ground. Every mode, each by its rule: the
+ * Avatar, low, killed in Classic as 1985's, left at 1 in Story and Modern.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -45,12 +46,15 @@ async function passPoisoned(g: U4Game): Promise<number> {
 describe("poison at a turn's end", () => {
   for (const rules of ['classic', 'story', 'modern'] as const)
     for (const where of ['britannia', 'dungeon'] as const)
-      it(`never waits on its hit: ${where}, ${rules}`, { timeout: 3000 }, async () => {
+      it(`never waits on its hit: ${where}, ${rules}`, async () => {
         const { g } = where === 'dungeon' ? inDungeon(undefined, 2) : party(2);
         g.options.rules = rules;
-        const [moves, hp] = [g.s.moves, g.s.members[0].hp];
+        const [avatar, companion] = g.s.members;
+        avatar.hp = 5;
+        const [moves, hp] = [g.s.moves, companion.hp];
         expect(await passPoisoned(g)).toBe(3);
         expect(g.s.moves - moves).toBe(3);
-        expect(g.s.members[0].hp).toBe(hp - 6);
+        expect(companion.hp).toBe(hp - 6);
+        expect([avatar.hp, avatar.status]).toEqual(rules === 'classic' ? [0, 'D'] : [1, 'P']);
       });
 });
