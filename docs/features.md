@@ -374,7 +374,8 @@ describes how the Enhanced interface and the Remastered look are drawn.
   right, say) go in turn at the Max input pace, as two arrow keys held
   do on a keyboard: a near diagonal, with no rocking the d-pad. On a
   ship, whose turn spends the move, they go two at a time - turn, then
-  sail - on the d-pad and the keyboard alike.
+  sail - on the d-pad and the keyboard alike, the arrows or (in
+  Controller input) W, A, S and D.
 - **A harpsichord has a keyboard.** Play (beside one, on any side) or
   walking into it opens nine keys in a box over the map: left and right
   move along them, A plays the key, B gets up, and the number keys 1-9
@@ -408,9 +409,11 @@ describes how the Enhanced interface and the Remastered look are drawn.
   menu wherever the game waits, and the game carries on where it was. A
   press on a gamepad or the touch pad puts the game in controller mode,
   and a held button does not repeat into a second turn. Every connected
-  controller is read at once - a Steam Deck's own controls and an
-  external pad, or a pad on a TV box beside its remote - so it does not
-  matter which one the system lists first. Only the window with the
+  controller is watched - a Steam Deck's own controls and an external
+  pad, or a pad on a TV box beside its remote - and the one last played
+  with is read, so it does not matter which one the system lists first,
+  and a controller the system keeps listing after it has stopped
+  answering, a button stuck down, holds nothing. Only the window with the
   focus reads the controller: with the game open in a browser and the
   desktop app at once, a press moves only the one in front.
 - **The command menu** lists what the surroundings call for first, names
@@ -460,7 +463,8 @@ describes how the Enhanced interface and the Remastered look are drawn.
   sailed into, "Blocked" says why ("Blocked - dismount!", "Blocked - off
   the carpet!", "Blocked - go ashore!"). Those who fall climbing, and the
   poisoned at a turn's end, are hurt together under one flash and one hit,
-  where 1988 flashed each in turn. A bumped
+  where 1988 flashed each in turn - and the game goes on as it plays, so
+  the next step is taken at once. A bumped
   command is made by whoever suits it: a chest searched by the cleverest,
   jimmied by the most dexterous and opened by the hardiest. While foes are
   about (a monster within five squares, or in a fight one still standing),
@@ -475,7 +479,9 @@ describes how the Enhanced interface and the Remastered look are drawn.
 - **The log folds a move made again.** A step that prints what the step
   before it printed is counted on the line already there - "North (x6)",
   and under it "Blocked! (x6)" - instead of marching down the log; a turn
-  passed again folds the same way, "Pass (x3)". A line too long to take
+  passed again folds the same way, "Pass (x3)". A diagonal walk, two
+  ways in turn, folds into a line for each: "North (x3)" over "East
+  (x3)". A line too long to take
   its count is cut at its last whole word that fits ("Slow (x2)" for "Slow
   progress!"). Anything else said again is said again in full.
 - **Someone in the way steps aside.** In a settlement, one of its
