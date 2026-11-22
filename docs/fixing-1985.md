@@ -36,6 +36,16 @@ tied to turns). Each holds a test in `web/tests/u4/` (world, moongates, wanderer
   Serpent's Hold, Buccaneer's Den and Lord British's upper floor - it rolls one of 16-31, and the townsman there is
   gone. In a town the port looks through all 32, and Board takes the horse back from any of them, as the remaster does;
   Britannia's 8-31 are unchanged. Every mode (`move.ts` leave, take; slots.test).
+- **Someone in the way steps aside at two Passes (the port's, Ultima V's ultima5 5f1dd61; Story and Modern, a Thine
+  Adventure rules row).** 1985's townsfolk wander a random way half the turns (C_5293), so one in a doorway or a
+  passage was waited out Pass after Pass. In Story and Modern one of the place's people who wanders - one of the eight
+  classes, a guard, a citizen, a bard, a jester, a beggar or a child, its movement 1-0x7f; not one posted (0),
+  following (0x80) or hostile (0xff), nor a horse, the bull, Lord British or a creature - beside the party at two
+  Passes in a row (B, Space or A's Pass) takes one step at the second to a square not beside it, by its own wandering's
+  rules (C_4E94: within the place, onto nobody nor the party, onto ground it may stand on), which of those open by
+  chance; where none is, it stays. That step is its move for the turn; anything but a Pass between starts the count
+  again. Ultima V's takes it under every rules setting; here it changes 1985's town rules, so Classic is 1985's, no
+  chance spent on it (`townsfolk.ts` passAside, stepAside; play.ts; `web/tests/u4/stepAside.test.ts`).
 - **The library's lettering (the remaster's, not taken).** The Apple's remaster relabels the Lycaeum's shelves for Lord
   Terence's "look under T" (its shelves are lettered A, E, I, N, R, V, so T falls on R's); the port reads the PC's
   LYCAEUM.ULT as it is: the puzzle as 1985 set it.

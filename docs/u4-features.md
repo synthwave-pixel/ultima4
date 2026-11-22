@@ -116,6 +116,7 @@ the Apple II's.
 | The virtue farms (a beggar, a boast, a reagent seller, giving blood) | Once in a while | Once in a while | 1985's |
 | A victory over evil | Always valor | Always valor | 1985's |
 | Killing the innocent in a fight you began | 1985's | Costs compassion (and justice, for a townsman) | 1985's |
+| Someone wandering in your way in a town | Steps aside at your second Pass in a row | As Story | 1985's: wait them out |
 | Before an act that would lose an Eighth | The game asks | Marked on the menu | Marked on the menu |
 
 There is no armour bonus in any mode: armour protects as 1985 has it.

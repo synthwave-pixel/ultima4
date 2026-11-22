@@ -5,9 +5,13 @@
  * one's `movement` (_var) - 0 stands; 1-0x7f wanders, half the turns, a random way; 0x80 and more follows the party,
  * stopping beside it; 0xff, beside it, attacks (C_7DFE: combat, its plan; until then the one attacking is named and
  * stands). None steps off the place, onto a wall, another or the party; few step back where they came from.
+ *
+ * Story and Modern (the port's: Ultima V's ultima5 5f1dd61, its npc.ts passAside): one of the place's people who
+ * wanders, beside the party at two Passes in a row, steps aside at the second (passAside, stepAside). Classic is 1985's.
  */
 
 import type { Npcs } from '../data/maps.ts';
+import type { TownState } from './town.ts';
 import { slowGround, walkable } from './move.ts';
 
 /** u4_sign((char)u_rand_a()): a random way along one axis, -1, 0 or 1, as a signed random byte's sign. */
@@ -88,17 +92,93 @@ function tryMove(
   if (n.movement[i] !== 0x80 && tries >= 0) tryMove(map, n, i, randomSign(rand), randomSign(rand), tries - 1, party, rand);
 }
 
-/** C_5293: each of the place's people moves, the last first; the one attacking the party (0xff, beside it), if any. */
+/**
+ * Whether townsman `i` would step aside for the party (Ultima V's movesAside, by Ultima IV's people): a person's tile -
+ * the eight classes (0x20-0x2f), a guard, a citizen, a bard, a jester, a beggar or a child (0x50-0x5b); not a horse
+ * (0x14, 0x15), the bull (0x5c), Lord British (0x5e) or a creature (0x80 up) - who wanders (movement 1-0x7f). One who
+ * stands at a post (0), follows the party (0x80) or is hostile (0xff) moves for nobody.
+ */
+export function movesAside(n: Npcs, i: number): boolean {
+  const t = n.baseTile[i];
+  const person = (t >= 0x20 && t < 0x30) || (t >= 0x50 && t < 0x5c);
+  return person && n.movement[i] >= 1 && n.movement[i] < 0x80;
+}
+
+const apart = (n: Npcs, i: number, x: number, y: number): number => Math.abs(n.x[i] - x) + Math.abs(n.y[i] - y);
+
+/** Those who would step aside (movesAside) standing beside the party: on one of the four squares a step reaches. */
+export function besideParty(n: Npcs, party: { x: number; y: number }): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < 32; i++) if (movesAside(n, i) && apart(n, i, party.x, party.y) === 1) out.push(i);
+  return out;
+}
+
+/**
+ * Townsman `i` beside the party, a step aside (Ultima V's stepAside): one step of the four, by its own wandering's rules
+ * (C_4E94: within the place, onto nobody - a chest is nobody - nor the party, onto ground it may stand on; not refused
+ * by the ground's chance of slowing it, nor for going back, a step aside being no wander), to a square not beside the
+ * party. Which, of those open, by `pick` (how many, the one taken); none open, nothing moved, false. Ultima IV's people
+ * wander anywhere in the place, so every square is in their reach (Ultima V's kind 2).
+ */
+export function stepAside(map: Uint8Array, n: Npcs, i: number, party: { x: number; y: number }, pick: (count: number) => number): boolean {
+  const open: [number, number][] = [];
+  for (const [dx, dy] of [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ]) {
+    const [x, y] = [n.x[i] + dx, n.y[i] + dy];
+    if (x < 0 || y < 0 || x >= 32 || y >= 32 || Math.abs(x - party.x) + Math.abs(y - party.y) < 2) continue;
+    if (!groundFor(n.baseTile[i], map[y * 32 + x])) continue;
+    let taken = false;
+    for (let j = 0; j < 32; j++) if (n.baseTile[j] && n.baseTile[j] !== 0x3c && n.x[j] === x && n.y[j] === y) taken = true;
+    if (!taken) open.push([x, y]);
+  }
+  if (open.length === 0) return false;
+  const [x, y] = open[open.length === 1 ? 0 : pick(open.length)];
+  step(n, i, x, y);
+  return true;
+}
+
+/**
+ * A turn in a place, `passed` if it was a Pass (Ultima V's passAside): at the second Pass in a row, each who stood
+ * beside the party at both (besideParty, as each Pass was taken) steps aside (stepAside); anything else between starts
+ * the count over. Those who stepped aside, whose move for the turn that was (moveTownsfolk's `still`).
+ */
+export function passAside(
+  town: TownState,
+  n: Npcs,
+  party: { x: number; y: number },
+  passed: boolean,
+  pick: (count: number) => number,
+): Set<number> {
+  const moved = new Set<number>();
+  if (!passed) {
+    town.passedBeside = null;
+    return moved;
+  }
+  const beside = besideParty(n, party);
+  if (town.passedBeside) for (const i of beside) if (town.passedBeside.includes(i) && stepAside(town.map, n, i, party, pick)) moved.add(i);
+  town.passedBeside = beside;
+  return moved;
+}
+
+/**
+ * C_5293: each of the place's people moves, the last first; the one attacking the party (0xff, beside it), if any.
+ * Those `still` (stepped aside this turn: passAside) take no step of their own besides.
+ */
 export function moveTownsfolk(
   map: Uint8Array,
   n: Npcs,
   party: { x: number; y: number },
   rand: (mask: number) => number,
+  still: ReadonlySet<number> = new Set(),
 ): { attacker: number | null } {
   let attacker: number | null = null;
   for (let i = 31; i >= 0; i--) {
     const m = n.movement[i];
-    if (!n.baseTile[i] || !m) continue;
+    if (!n.baseTile[i] || !m || still.has(i)) continue;
     if (m < 0x80) {
       if (rand(1)) tryMove(map, n, i, randomSign(rand), randomSign(rand), 2, party, rand);
       continue;
