@@ -14,6 +14,8 @@ every turn, the foes' half included, where auto combat plays every party turn. T
 `bootScreen` called by u4/main.ts as web/src/main.ts calls it.
 
 **Tech Stack:** TypeScript, vitest (Node, no DOM), the Gamepad API faked by `vi.stubGlobal` (web/tests/u4/pageHarness.ts).
+Since ultima5#47's merge that harness wraps upstream's web/tests/pageHarness.ts, and padWiring.ts is gone (the
+pad-features plan's last section).
 
 **Spec:** the owner's brief (this session's task); Ultima V's ultima5 5f1dd61 (npc.ts passAside, stepAside), c9cfddd
 (PlayHooks.pause), fa6b085 (autocombat.ts heedKeys); `docs/superpowers/plans/2026-11-22-u4-pad-features.md` (the

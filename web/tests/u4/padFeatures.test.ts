@@ -6,7 +6,6 @@ import type { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { enter } from '../../src/u4/game/town.ts';
-import { wirePad } from '../../src/u4/ui/padWiring.ts';
 import { inDungeon } from './dungeonHelpers.ts';
 import { party } from './magicHelpers.ts';
 import { PAD, pageHarness, type Pushed } from './pageHarness.ts';
@@ -47,16 +46,16 @@ function placed(where: 'britannia' | 'town' | 'dungeon'): U4Game {
   return g;
 }
 
-/** `g` at its prompt, in play: the page's hooks and Ultima IV's own after them (u4/main.ts wirePad). */
+/** `g` at its prompt, in play, under the page's hooks alone (u4/main.ts sets nothing of the pad's after them). */
 async function atPrompt(g: U4Game, waiting = true): Promise<Awaited<ReturnType<typeof pageHarness>>> {
   g.inPlay = true;
   g.awaitingCommand = waiting;
-  return pageHarness(g, (screen) => wirePad(g, screen));
+  return pageHarness(g);
 }
 
 /**
- * Ultima V's #40 in Ultima IV, where the shared page asks Ultima V's prompt by name and Ultima IV's play names none:
- * the game says (U4Game.pairsWays, passRepeats, sailsInTwos), and u4/main.ts's wirePad answers the page by it.
+ * Ultima V's #40 in Ultima IV: the shared page asks the game (ui/pageHooks.ts, ultima5#47), and U4Game answers by its
+ * own rules (pairsWays, passRepeats, sailsInTwos) - Ultima IV's play names no Ultima V prompt.
  */
 describe("Ultima IV's answers to the page", () => {
   it('pairs in Britannia out of a fight; passes again at a prompt out of a fight; sails in twos on a ship there', () => {
@@ -142,8 +141,8 @@ describe('B held', () => {
   });
 });
 
-/** Aboard ship two ways held go two at a time (u4/main.ts's InTwos, by U4Game.sailsInTwos), the d-pad's pair too. */
-describe("a ship's two ways held, as the page and Ultima IV's start-up set it", () => {
+/** Aboard ship two ways held go two at a time (the page's InTwos, by U4Game.sailsInTwos), the d-pad's pair too. */
+describe("a ship's two ways held, as the page sets it", () => {
   it('turns, then sails: the d-pad', async () => {
     const g = placed('britannia');
     g.s.transport = SHIP_N;

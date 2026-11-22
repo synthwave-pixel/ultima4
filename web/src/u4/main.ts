@@ -47,7 +47,6 @@ import { u4Fonts, type BakedFonts } from './ui/fonts.ts';
 import { loadLettering, U4Looks } from './ui/looks.ts';
 import { U4_LOOKS, u4LookNotes, u4LooksOffered } from './ui/periodLooks.ts';
 import { u4Tiles } from './ui/tiles.ts';
-import { wirePad } from './ui/padWiring.ts';
 
 installCrashHandler();
 watchForUpdates();
@@ -108,10 +107,8 @@ async function start(): Promise<void> {
   screen.onKey = () => sound.unlock();
   window.addEventListener('pointerdown', () => sound.unlock());
   await keepStorage();
+  // The page's controller features (Ultima V's #40) ask the game: U4Game's pairsWays, passRepeats and sailsInTwos.
   installPageHooks(g, screen, canvas, sound);
-  // Ultima V's controller features by Ultima IV's rules (ui/padWiring.ts): the d-pad's pairs in Britannia, B held
-  // passing again, two ways held aboard ship two at a time - the page's own asks Ultima V's prompts by name.
-  wirePad(game, screen);
   g.hooks.update = updateHook(capacitor);
   const version = await appVersion(capacitor);
   g.hooks.version = () => version;

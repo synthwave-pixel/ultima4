@@ -1,17 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { K } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
-import { InTwos } from '../../src/ui/inTwos.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
-import { wirePad } from '../../src/u4/ui/padWiring.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { FakePlatform } from '../helpers.ts';
 import { MockRandom } from '../mockRandom.ts';
 import { u4Files } from './helpers.ts';
+import { pageHarness } from './pageHarness.ts';
 
 const data = loadU4Data(u4Files());
 const PACE = 150;
@@ -31,7 +30,10 @@ beforeEach(() => {
   });
   useSaves(ultima4Saves);
 });
-afterEach(() => useStore());
+afterEach(() => {
+  useStore();
+  vi.unstubAllGlobals();
+});
 
 /** A square of deep water with deep water nine squares round it each way: open sea. */
 function openSea(): [number, number] {
@@ -61,9 +63,9 @@ describe('two ways held aboard ship, in Ultima IV', () => {
     Object.assign(g.s, { x, y, size: 1, transport: SHIP_N, location: 0 });
     g.monsters.tile.fill(0);
     g.monsters.baseTile.fill(0);
-    // The keys as the screen gives them (ui/screen.ts push), through the two-at-a-time u4/main.ts sets (padWiring.ts).
-    const screen: { inTwos: InTwos | null; holds: { pace: number } } = { inTwos: null, holds: { pace: PACE } };
-    wirePad(g, screen);
+    // The keys as the screen gives them (ui/screen.ts push), through the two-at-a-time the page's hooks set.
+    const { screen } = await pageHarness(g);
+    screen.holds.pace = PACE;
     const twos = screen.inTwos!;
     const keys: [number, boolean][] = [
       [up, false],

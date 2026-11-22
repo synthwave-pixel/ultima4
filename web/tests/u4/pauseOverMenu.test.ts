@@ -16,7 +16,6 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { wirePad } from '../../src/u4/ui/padWiring.ts';
 import type { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
 import { party } from './magicHelpers.ts';
@@ -81,11 +80,7 @@ const greyed = (s: Seen, label: string): boolean => s.enabled[s.labels.indexOf(l
 describe("Start in Britannia's command menu", () => {
   it('opens Pause over it, its saving, Party order and Cheats grey; B goes back to the menu as it was', async () => {
     const { g, p } = party();
-    const run = await pageHarness(
-      g,
-      (screen) => wirePad(g, screen),
-      () => true,
-    );
+    const run = await pageHarness(g);
     let save = -1;
     let paused: Seen | null = null;
     const seen = drive(g, p, run, (s, i) => {
@@ -121,11 +116,7 @@ describe("Start in Britannia's command menu", () => {
 
   it('Select does the same, and a line chosen after does its command', async () => {
     const { g, p } = party();
-    const run = await pageHarness(
-      g,
-      (screen) => wirePad(g, screen),
-      () => true,
-    );
+    const run = await pageHarness(g);
     let back: Seen | null = null;
     const seen = drive(g, p, run, (s, i) => {
       if (i === 0) return PAD.A;
@@ -148,11 +139,7 @@ describe("Start in Britannia's command menu", () => {
 
   it("at the prompt itself Start's Pause saves, where 1985 saves (Britannia)", async () => {
     const { g, p } = party();
-    const run = await pageHarness(
-      g,
-      (screen) => wirePad(g, screen),
-      () => true,
-    );
+    const run = await pageHarness(g);
     let paused: Seen | null = null;
     drive(g, p, run, (s, i) => {
       if (i === 0) return PAD.Start;
@@ -180,11 +167,7 @@ describe("Start in a talk's menu", () => {
     const julio = n.talk.indexOf(14);
     [g.s.x, g.s.y] = [n.x[julio] - 1, n.y[julio]];
     g.random = () => 0xfe; // he never turns away
-    const run = await pageHarness(
-      g,
-      (screen) => wirePad(g, screen),
-      () => true,
-    );
+    const run = await pageHarness(g);
     // Each drawing of the view: whether something lay over it (g.covers: the talk's menu, the speech box), whose
     // squares are left undrawn; and where the Pause menu closed.
     const drawn: (boolean | 'closed')[] = [];
@@ -218,11 +201,7 @@ describe("Start in a fight's menu", () => {
     const { g, p, view } = field([[8, 8]]);
     new U4Play(g); // its hooks: the Pause menu over a menu (g.play.pause)
     g.inPlay = true;
-    const run = await pageHarness(
-      g,
-      (screen) => wirePad(g, screen),
-      () => true,
-    );
+    const run = await pageHarness(g);
     const seen = drive(g, p, run, (s, i) => {
       if (i === 0) return PAD.A; // the member's turn: the fight's menu
       if (i === 1) return PAD.Down;
