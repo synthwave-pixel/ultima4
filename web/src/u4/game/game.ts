@@ -126,7 +126,7 @@ export class U4Game extends GameCore {
    * Britannia's prompt. Held in turn, two arrow keys (each repeating at Max input's pace, holds.ts) only turned it, and
    * it never sailed; 1985's keyboard repeated the last key held alone.
    */
-  get sailsInTwos(): boolean {
+  override get sailsInTwos(): boolean {
     return this.inPlay && this.awaitingCommand && this.aboardShip;
   }
   /**
@@ -135,7 +135,7 @@ export class U4Game extends GameCore {
    * under way goes on through the step it took. Not in a town (Ultima V's neither), nor below ground, where left and
    * right turn the party.
    */
-  get pairsWays(): boolean {
+  override get pairsWays(): boolean {
     return this.inPlay && this.outdoors && this.battle === null;
   }
   /**
@@ -144,7 +144,7 @@ export class U4Game extends GameCore {
    * U4_MAIN.C, U4_DNG.C). Not in a fight (Ultima V's neither: B twice turns auto combat off), nor at a menu or a
    * question, where B backs out.
    */
-  get passRepeats(): boolean {
+  override get passRepeats(): boolean {
     return this.inPlay && this.awaitingCommand && this.battle === null;
   }
 
