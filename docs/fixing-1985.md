@@ -108,9 +108,9 @@ tied to turns). Each holds a test in `web/tests/u4/` (world, moongates, wanderer
   question. Its sixth rule (any not elevated) ORs them, which is right either way. Every mode.
 - **The Abyss's answer stops short on the PC (PC bug, fixed).** In AVATAR.EXE (GOG's and Steam's alike) the answer
   to "abyss" (D_6DF2) has seven stray bytes and a NUL after "...remaining in Britannia!", so the PC prints a little
-  garbage there and stops; the rest - "It is said that in the deepest recesses of the Abyss is the Chamber of the
-  Codex! ... such as an Avatar!!!" - lies unread behind the NUL. The Apple II says all of it. The port reads on past
-  the stray bytes (avatarExe.ts). Every mode.
+  garbage there and stops; the rest - where in the Abyss the Chamber of the Codex lies, and who alone may enter it -
+  lies unread behind the NUL. The Apple II says all of it. The port reads on past the stray bytes (avatarExe.ts).
+  Every mode.
 - **Levels stop at 8.** C_E4C3 raises a level for each doubling of 100 in a member's experience; experience is held
   under 10000, so 8 is the top, as the manual says. The port caps it at 8 as well, so a save edited past 9999 is not
   levelled to 10 (1000 hit points). No play difference.

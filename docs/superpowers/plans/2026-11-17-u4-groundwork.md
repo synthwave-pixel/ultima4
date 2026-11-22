@@ -193,7 +193,7 @@ it('unRle expands a run and refuses short input', () => {
 
 **Interfaces:**
 - Produces: `type Patch = { file: string; offset: number; from: number; to: number; why: string }`; `V101: readonly Patch[]` (seven entries: one byte each in COVE, YEW, MINOC, SKARA, LCB `.TLK`, two in SERPENT.ULT); `applyPatches(files: GameFiles, patches?: readonly Patch[]): string[]` (applies each patch whose `from` byte matches, to a copy of that file in `files`; returns the names patched; a byte already `to` is left; a byte that is neither throws `Error('<file> at <offset>: neither v1.00 nor v1.01')`).
-- `why` strings from GOG's FIXES.TXT: Charm in Cove asks her question; Water in Lord British's castle asks its question; Alkerion in Minoc asks his question; Shamino in Skara Brae asks his question; the prisoner in Yew's keyword is spelt right; Serpent's Hold's guards' indices.
+- `why` strings after GOG's FIXES.TXT, in the port's words: the four townsfolk whose question went unasked (in Cove, in Lord British's castle, in Minoc, in Skara Brae), the Yew prisoner's misspelt keyword, the guards' indices at Serpent's Hold.
 
 - [ ] **Step 1: Find the bytes.** `cmp -l gamedata/steam-ultima4/<F> gamedata/ultima4/<F>` for the six files gives offset (1-based, octal values) and the from/to bytes; write them into `V101` as decimal offset (0-based) and hex bytes, with each `why`.
 - [ ] **Step 2: Write the failing tests:** after `applyPatches(steamFiles())`, each of the six files equals GOG's byte for byte, and the returned names are those six; `applyPatches(u4Files())` returns `[]` and changes nothing; a TLK with the patched byte set to 0xEE throws `/neither v1.00 nor v1.01/`.

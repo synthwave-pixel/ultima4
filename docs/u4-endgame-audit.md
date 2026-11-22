@@ -167,11 +167,11 @@ Nothing else is taken. The Abyss must be descended again: every altar and room c
 ### The ending (`C_3025`, U4_END.C:68-105; Apple END.s:241-396)
 
 Four shakes; the infinity symbol (`Gra_17`, RUNE_5.EGA, U4_GRAPH.ASM:27-28) in the view; six pages of the voice
-("The boundless knowledge of the Codex of Ultimate Wisdom is revealed unto thee." to "Return now unto thine own
-world..."); the view cleared, the vertigo; STONCRCL.EGA (the stone circle) in the view; three pages (the circle, the
-Ankh in hand, the gates); then "CONGRATULATIONS! Thou hast completed ULTIMA IV Quest of the AVATAR in <moves> turns!
-Report thy feat unto Lord British at Origin Systems!" and **a loop for ever** (`while(1);`; the Apple's `halt: jmp
-halt`). Nothing is saved; the game cannot go on; the player reboots, and the last save is where the party last quit.
+(from the Codex's knowledge revealed to the player, to the bidding to go home to their own world); the view cleared,
+the vertigo; STONCRCL.EGA (the stone circle) in the view; three pages (the circle, the Ankh in hand, the gates); then
+the congratulations, with the turns the quest took and the bidding to report the feat to Lord British at Origin
+Systems, and **a loop for ever** (`while(1);`; the Apple's `halt: jmp halt`). Nothing is saved; the game cannot go
+on; the player reboots, and the last save is where the party last quit.
 The PC's pages wait a fixed time or a key (`C_2F7E`: `u_delay(15, 1)`); the Apple's wait for a key and play Rule
 Britannia from the first page (END.s:262-263). The Apple opens a door picture (`anim_open_door`) where the PC shows
 RUNE_5, and its own picture (`spk_WIN`) for the stone circle. Every line of it is in AVATAR.EXE (D_0C25-D_1087).

@@ -10,7 +10,7 @@ build the pilot, the final sweep, the risks, a split, and the owner's decisions.
 or the earlier audits are cited, not re-opened.
 
 **How places are cited.** The port: `web/src/...`, `web/tests/...`, `web/tools/...` with a line where it helps.
-Ultima V's port: the same paths in `/Users/will/src/synthwave-pixel/ultima5` (its `web/tools/pilot/` is byte for byte
+Ultima V's port: the same paths in a checkout of synthwave-pixel/ultima5 (its `web/tools/pilot/` is byte for byte
 the same file in this repository, merged in). The fix list: u4remasteredA2's README "FIXES MADE" and `CHANGELOG.md`
 (`reference/u4remasteredA2/`), and the C64 remaster's `Changelog.txt` (`reference/u4remastered/`).
 
