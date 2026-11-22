@@ -98,6 +98,7 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.town = null;
   g.dungeon = null;
   g.battle = null;
+  [g.shipX, g.shipY] = [0, 0]; // where a ship was left is not saved: none is the party's till it next leaves one
   // A save made below ground is taken up there, as the PC's main goes straight to DNG_main: its map as it was
   // (DNGMAP.SAV), or - a save with none - afresh from its file; the creatures (MONSTERS.SAV) the level's.
   if (g.s.location >= FIRST_DUNGEON && g.s.location <= ABYSS) {

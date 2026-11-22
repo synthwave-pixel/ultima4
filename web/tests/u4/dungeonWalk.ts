@@ -1,19 +1,16 @@
 /**
- * The walk of a dungeon by the port's own rules, for the reach check (reach.test) and the pilot (dungeonPlay.test): a
- * room's ways out from the side come in by.
+ * The pilot of a dungeon (dungeonPlay.test), planning by the port's own walk (src/u4/game/dungeonReach.ts): a room's
+ * ways out from the side come in by. The walk's parts are re-exported for the reach check (reach.test).
  */
 
 import { K, Pad } from '../../src/game/io.ts';
-import { readDungeon, type Dungeon, type Room } from '../../src/u4/data/dungeons.ts';
-import { ALTAR_LINKS, entryBlock, roomNumber } from '../../src/u4/game/battle.ts';
-import { ABYSS, ahead, canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
+import { readDungeon } from '../../src/u4/data/dungeons.ts';
+import { ahead, canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
+import { roomExits } from '../../src/u4/game/dungeonReach.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { walkable } from '../../src/u4/game/move.ts';
 import { reachFoe } from '../../src/u4/game/combat.ts';
-/** A cell of a dungeon: "loc,z,x,y". */
-export type Node = string;
-export const node = (loc: number, z: number, x: number, y: number): Node => `${loc},${z},${x},${y}`;
-
+export { node, partySides, roomExits, roomSides, walkDungeon, type Node } from '../../src/u4/game/dungeonReach.ts';
 /** The four ways, W N E S, as [facing, dx, dy]. */
 const DIRS: [number, number, number][] = [
   [0, -1, 0],
@@ -21,80 +18,6 @@ const DIRS: [number, number, number][] = [
   [2, 1, 0],
   [3, 0, 1],
 ];
-
-/**
- * The sides of `room` reached from the squares `starts` (each y * 11 + x) - its squares walked as a member walks them,
- * a field (0x44-0x47) dispelled where it bars the way (only where the party can: `dispel`; else an energy field bars),
- * a trigger's opening kept once stepped on (triggers may put back what another took away: the walk counts it open) -
- * and the squares opened. `opened` given: opened already.
- */
-export function roomSides(
-  room: Room,
-  starts: number[],
-  opened = new Set<number>(),
-  dispel = true,
-): { sides: Set<number>; opened: Set<number> } {
-  const open = (i: number): boolean => walkable(room.map[i]) || (dispel && room.map[i] >= 0x44 && room.map[i] <= 0x47) || opened.has(i);
-  const fired = new Set<number>();
-  const seen = new Set<number>(starts);
-  const queue = [...seen];
-  const sides = new Set<number>(); // by the facing left in
-  while (queue.length) {
-    const at = queue.shift()!;
-    const [sx, sy] = [at % 11, Math.floor(at / 11)];
-    room.triggers.forEach((t, k) => {
-      if (!t.tile || t.at[0] !== sx || t.at[1] !== sy || fired.has(k)) return;
-      fired.add(k);
-      if (!walkable(t.tile)) return;
-      for (const [px, py] of [t.to1, t.to2]) if (px | py) opened.add(py * 11 + px);
-      queue.push(...seen); // what was walked may lead on now
-    });
-    for (const [f, dx, dy] of DIRS) {
-      const [nx, ny] = [sx + dx, sy + dy];
-      if (nx < 0 || ny < 0 || nx > 10 || ny > 10) sides.add(f);
-      else if (!seen.has(ny * 11 + nx) && open(ny * 11 + nx)) {
-        seen.add(ny * 11 + nx);
-        queue.push(ny * 11 + nx);
-      }
-    }
-  }
-  return { sides, opened };
-}
-
-/**
- * The sides a party of `size` come into `room` by entry block `block` may all leave it by (combat.ts sameExit: all by
- * one side): what any member's walk opens, open to all; then the sides each member's own place reaches, and those all
- * share.
- */
-export function partySides(room: Room, block: number, size = 1, dispel = true): Set<number> {
-  const places = Array.from({ length: size }, (_, k) => room.partyY[block][k] * 11 + room.partyX[block][k]);
-  const { opened } = roomSides(room, places, new Set(), dispel);
-  return places.map((p) => roomSides(room, [p], new Set(opened), dispel).sides).reduce((a, b) => new Set([...a].filter((f) => b.has(f))));
-}
-
-/**
- * The ways out of the room at (x, y) of level z, come in facing `facing` by a party of `size` (the Avatar alone by
- * default), its energy fields dispelled where `dispel` (a mixture and a caster: the pilot's plan 12e): where each side
- * leads.
- */
-export function roomExits(
-  dungeons: Map<number, Dungeon>,
-  loc: number,
-  z: number,
-  x: number,
-  y: number,
-  facing: number,
-  size = 1,
-  dispel = true,
-): [number, number, number][] {
-  const d = dungeons.get(loc)!;
-  const c = d.levels[z][y * 8 + x];
-  const room = d.rooms[roomNumber(loc, z, c)];
-  // Room 15 an altar room but in the Abyss (U4_COMBC.C:437).
-  const altar = (c & 0x0f) === 15 && loc < ABYSS ? (x === 3 ? 1 : x < 3 ? 0 : 2) : -1;
-  const sides = partySides(room, entryBlock(facing), size, dispel);
-  return [...sides].map((f) => [altar >= 0 ? ALTAR_LINKS[altar][(f - 1) & 3] : loc, f, 0]);
-}
 
 /** What the pilot aims at: a cell to stand on (and Search there), or a room to come into. */
 export interface Goal {

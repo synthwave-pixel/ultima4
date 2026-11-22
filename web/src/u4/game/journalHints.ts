@@ -9,7 +9,10 @@
  * words are the port's.
  */
 
+import { creatureName } from '../data/avatarExe.ts';
 import { readTalk } from '../data/talk.ts';
+import { dungeonSpells, type CalledSpell } from './dungeonSpells.ts';
+import { gremlinTakes } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { flow } from './journal.ts';
 import { PLACE_FILES } from './town.ts';
@@ -131,8 +134,8 @@ export function whereIs(g: U4Game, x: number, y: number, self = 0): string {
  * Covetous's a lone square of shore under the mountains; Shame's in a little land among the mountains the open sea
  * reaches by an inlet; Hythloth's in a valley no ship's water touches, entered from below Lord British's castle; the
  * Abyss's land, the sea at one square of it, with no grass, where alone a balloon lands. The Abyss's hint also tells of
- * its fleet (C_280A: eight pirate ships set about the inlet as a ship enters), best run past across the lagoon, and of
- * the spells the levels below ask for (the owner's, after 12e).
+ * its fleet (C_280A: eight pirate ships set about the inlet as a ship enters), best run past across the lagoon (the
+ * owner's, after 12e); the spells below are every dungeon's, from its files (spellsHint).
  */
 export const DUNGEON_WAYS: Readonly<Partial<Record<number, 'isle' | 'shore' | 'inlet' | 'valley' | 'abyss'>>> = {
   17: 'isle',
@@ -157,11 +160,35 @@ function wayIn(g: U4Game, place: number): string {
       return (
         ' Mountains wall its isle, but an inlet of the sea reaches in; no grass grows there, so a balloon cannot land.' +
         ' Bring a ship: pirate ships lie in wait in the inlet, so sail on across the lagoon to the landing rather than' +
-        ' lingering in the channel. Below, carry many spells of Dispel, Heal and Undead.'
+        ' lingering in the channel.'
       );
     default:
       return '';
   }
+}
+
+/** Why a dungeon calls for each spell (dungeonSpells.ts), in the port's words, and its spell's place in the book. */
+const CALLED: Record<CalledSpell, { spell: number; why: string }> = {
+  dispel: { spell: 3, why: 'for the energy fields that bar the way' },
+  negate: { spell: 13, why: 'for the foes there that cast sleep' },
+  tremor: { spell: 19, why: 'for the foes that stand in its rock, where no blow reaches' },
+  undead: { spell: 20, why: 'for the undead in its rooms' },
+};
+/** Heal, which the Abyss's long way down asks for many of (the owner's, after 12e). */
+const HEAL = 7;
+const ABYSS_PLACE = 24;
+
+/**
+ * The spells a dungeon calls for, read from its files (dungeonSpells.ts), by the files' names: a sentence for its
+ * hint. The Abyss's asks for many, and Heal besides.
+ */
+export function spellsHint(g: U4Game, place: number): string {
+  const names = g.data.exe.spellNames;
+  const parts = dungeonSpells(g.data.files, place).map((s) => `${names[CALLED[s].spell]}, ${CALLED[s].why}`);
+  if (place === ABYSS_PLACE) parts.push(`${names[HEAL]}, for the long way down`);
+  if (!parts.length) return '';
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join('; ')}; and ${parts.at(-1)}` : parts[0];
+  return place === ABYSS_PLACE ? ` Below, carry many spells: ${list}.` : ` Carry spells: ${list}.`;
 }
 
 /**
@@ -173,11 +200,15 @@ const COVE = 16;
 const COVE_WAY =
   ' No road leads there: it stands on an isle in a lake no sea reaches. A whirlpool at sea carries a ship to that lake, and the ship stays there; or come by balloon.';
 
-/** A place's (1-24) hint: where it lies; for a dungeon no road leads to, or Cove, how it is reached. */
+/**
+ * A place's (1-24) hint: where it lies; for a dungeon no road leads to, or Cove, how it is reached; for a dungeon, the
+ * spells it calls for (spellsHint).
+ */
 export function placeHint(g: U4Game, place: number): string {
   const [x, y] = g.data.exe.places[place - 1];
   const w = whereIs(g, x, y, place);
-  return `It lies ${w}.${place === COVE ? COVE_WAY : wayIn(g, place)}`;
+  const spells = place >= 17 ? spellsHint(g, place) : '';
+  return `It lies ${w}.${place === COVE ? COVE_WAY : wayIn(g, place)}${spells}`;
 }
 
 /** Spirituality's shrine has no square of its own (its place in AVATAR.EXE is Humility's: the full moons' gate leads there). */
@@ -258,6 +289,85 @@ export function hints(
     dungeons: `The eight dungeons, and ${placeCalled(g, 24)}.`,
     companions: 'Each waits in their own town, and joins one of enough virtue and experience.',
   };
+}
+
+/** A tip of the journal's Tips: its title (the line), a short note (the list's foot) and its page. */
+export interface Tip {
+  title: string;
+  note: string;
+  detail: string;
+}
+
+/**
+ * The journal's Tips (the owner's, after 12e), in the port's words, the spells' and creatures' names from the files;
+ * each true of the code (pinned: fightMagic.test, foes.test, rooms.test, dungeonSpells.test). The gremlin's by the
+ * rules now in play.
+ */
+export function tips(g: U4Game): Tip[] {
+  const exe = g.data.exe;
+  const spell = (i: number): string => exe.spellNames[i];
+  const foe = (tile: number): string => creatureName(exe, tile);
+  const [tremor, undead, dispel, negate, protection] = [19, 20, 3, 13, 15].map(spell);
+  const rules = g.options.rules;
+  const rations = gremlinTakes(rules) / 100;
+  return [
+    {
+      title: tremor,
+      note: 'Reaches every foe on the field, even one in rock.',
+      detail:
+        `${tremor} shakes every foe on the field wherever it stands - even a ${foe(0x9c)} or a ${foe(0xec)} that has ` +
+        'walked into rock, where no blow or missile can reach it. About half of those it shakes fall, and ' +
+        'some of the rest turn to flee; the mightiest foes are not shaken at all.',
+    },
+    {
+      title: undead,
+      note: 'Frightens the undead into flight.',
+      detail:
+        `${undead} frightens the undead - the ${foe(0xc4)}, ${foe(0x9c)}, ${foe(0xbc)} and ${foe(0xe4)} - about half of ` +
+        'them each time it is cast, and a frightened foe turns to flee. It reaches them in the walls as well.',
+    },
+    {
+      title: dispel,
+      note: 'Opens a field that bars the way.',
+      detail:
+        `${dispel} opens a field that bars the way, in a dungeon's passage or in one of its rooms. Some dungeons cannot be ` +
+        'crossed without it: each dungeon’s hint on the Dungeons page says which spells it calls for.',
+    },
+    {
+      title: negate,
+      note: `Stops the ${foe(0xb0)} and the ${foe(0xfc)} putting the party to sleep.`,
+      detail:
+        `While ${negate} lasts, a ${foe(0xb0)} or a ${foe(0xfc)} cannot cast sleep over the party, and no foe’s magic ` +
+        'sphere flies; their other missiles still do. The party’s own spells fail while it lasts, too.',
+    },
+    {
+      title: 'Poison and sleep',
+      note: 'A poisoned member is not put to sleep by a foe.',
+      detail:
+        'A poisoned member cannot be put to sleep by a foe’s spell or missile. A field of sleep underfoot still takes ' +
+        'them, poisoned or not.',
+    },
+    {
+      title: 'Leaving a room',
+      note: 'Costs no virtue.',
+      detail:
+        'Leaving a dungeon room before its foes are beaten costs no virtue: a room too hard for now can be left, and fought again later.',
+    },
+    {
+      title: 'Gremlins',
+      note: `They steal food: ${rations} rations at a time.`,
+      detail:
+        rules === 'classic'
+          ? `A ${foe(0xa8)} beside a member takes ${rations} rations each turn, whether its blow lands or not: strike it first.`
+          : `A ${foe(0xa8)} takes ${rations} rations each time its blow lands; a blow turned by armour or ${protection} ` +
+            'takes nothing.',
+    },
+    {
+      title: 'The Abyss',
+      note: 'Pirate ships wait in its inlet.',
+      detail: `Pirate ships lie in wait in the inlet to ${placeCalled(g, 24)}: its hint on the Dungeons page tells how to pass them.`,
+    },
+  ];
 }
 
 /** A companion's hint: their calling, town and virtue. */

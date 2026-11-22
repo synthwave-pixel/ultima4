@@ -84,6 +84,7 @@ describe('the final review’s fixes', () => {
 
   it('leaves the castle’s people be when a broadside sinks the ship mid-turn', () => {
     const g = afloat(5);
+    g.options.rules = 'classic'; // Story and Modern never sink her by the hull (the owner's, after 12e)
     put(g, 7, 0x80, g.s.x, g.s.y - 2, 0x82); // a pirate due north, broadside on
     for (let i = 0; i < 6; i++) put(g, i, 0x84, g.s.x + 40, g.s.y + i); // gone from the window: let go (C_56D3)
     wanderersTurn(g, windowAt(g.s.x, g.s.y), () => {});
@@ -93,8 +94,9 @@ describe('the final review’s fixes', () => {
     expect([...g.monsters.x]).toEqual([...castle.x]);
   });
 
-  it('spares the hull in a twister, as the Apple II does, and hurts the crew', () => {
+  it('spares the hull in a twister, as the Apple II does, and hurts the crew (Classic)', () => {
     const g = afloat(50);
+    g.options.rules = 'classic'; // Story and Modern: the hull the crew's armour, 10 a blow (wanderers.test)
     put(g, 0, 0x8e, g.s.x, g.s.y);
     g.random = () => 24; // each blow lands (24 & 0x80 clear): 24
     hazards(g, () => {});

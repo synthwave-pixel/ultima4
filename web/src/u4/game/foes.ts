@@ -6,9 +6,11 @@
  * a missile one turn in four (C_9A41, C_978C), the Balron's and the Reaper's sleep one in four, fleeing under 24 hit
  * points, closing in, the gremlin's and the rogue's thieving, and the blow (C_9BE5, C_96B9) - and then the square it
  * stands on acts on it. The owner's rules: the wisp's leap is its turn (the Apple II), a sleep field takes the weak
- * (the Apple II), the rogue takes no more gold than there is.
+ * (the Apple II), the rogue takes no more gold than there is; in Story and Modern the gremlin steals only with a blow
+ * that lands, and less (gremlinTakes).
  */
 
+import type { Rules } from '../../game/settings.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
@@ -108,12 +110,28 @@ function blow(g: U4Game, view: CombatView, m: number, i: number): void {
   view.panel();
 }
 
-/** C_9BE5: foe `i` strikes member `m` - turned by Protection one time in two, or by the member's armour. */
-function melee(g: U4Game, view: CombatView, i: number, m: number): void {
+/** C_9BE5: foe `i` strikes member `m` - turned by Protection one time in two, or by the member's armour. True if it landed. */
+function melee(g: U4Game, view: CombatView, i: number, m: number): boolean {
   soundAfter(g, 'foeBlow'); // do_foe_melee_attack's sound(5), whether or not the blow is turned
-  if (auraIs(g, 'P') && g.random(0, 255) & 1) return;
-  if (armourTurns(g.data.exe.armourValues[g.s.members[m].armour], g.random(0, 255))) return;
+  if (auraIs(g, 'P') && g.random(0, 255) & 1) return false;
+  if (armourTurns(g.data.exe.armourValues[g.s.members[m].armour], g.random(0, 255))) return false;
   blow(g, view, m, i);
+  return true;
+}
+
+/**
+ * The rations a gremlin takes, in hundredths: Classic 1985's 25 (C_9CBC: each turn beside a member, no roll, before
+ * its blow); Modern 15 and Story 5, and only with a blow that lands - past Protection and the armour (the owner's,
+ * after 12e).
+ */
+export function gremlinTakes(rules: Rules): number {
+  return rules === 'classic' ? 2500 : rules === 'modern' ? 1500 : 500;
+}
+
+/** The gremlin's theft: the 'stolen' sound, and its rations gone (never below none). */
+function steal(g: U4Game): void {
+  soundAfter(g, 'stolen');
+  g.s.food = Math.max(g.s.food - gremlinTakes(g.options.rules), 0);
 }
 
 /** C_978C: foe `i`'s missile `kind` flies (dx, dy) till it is stopped or finds a member. */
@@ -204,13 +222,14 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
   }
   if (f.hp < FLEEING) [dx, dy] = [-dx, -dy];
   else if (dist < 2) {
-    if (f.base === GREMLIN) soundAfter(g, 'stolen');
-    if (f.base === GREMLIN) g.s.food = Math.max(g.s.food - 2500, 0);
+    const classic = g.options.rules === 'classic';
+    if (f.base === GREMLIN && classic) steal(g);
     if (f.base === ROGUE && (rand() & 3) === 0) {
       soundAfter(g, 'stolen');
       g.s.gold = Math.max(g.s.gold - (rand() & 0x3f), 0);
     }
-    return melee(g, view, i, m);
+    if (melee(g, view, i, m) && f.base === GREMLIN && !classic) steal(g);
+    return;
   }
   if (f.base === MIMIC || f.base === REAPER) return;
   let to: [number, number] | null = null;

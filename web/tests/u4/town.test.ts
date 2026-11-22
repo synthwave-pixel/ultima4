@@ -105,7 +105,9 @@ describe('entering and leaving (C_3F4A, C_3E30, C_2747)', () => {
     enter(g, () => {});
     const d = parseU4(JSON.stringify(serializeU4(g)));
     const { g: back } = at(1);
+    [back.shipX, back.shipY] = [40, 50]; // where another game left its ship this session: forgotten (not saved)
     restoreU4(back, d);
+    expect([back.shipX, back.shipY]).toEqual([0, 0]);
     expect([back.s.location, back.s.x, back.s.y]).toEqual([0, ...places[5]]);
     expect(back.monsters.tile[5]).toBe(0x80); // Britannia's creatures, not the town's people
     expect(back.town).toBeNull();

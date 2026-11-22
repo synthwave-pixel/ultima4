@@ -97,6 +97,21 @@ describe('Cast in a fight', () => {
     expect(said).toContain('Orc Killed!');
   });
 
+  it('shakes a zorn standing in rock no blow reaches with Tremor, and frightens a ghost there with Undead (the journal’s Tips)', async () => {
+    const zorn = magicField([[5, 1]], 0xec);
+    zorn.b.field[1 * 11 + 5] = 0x08; // a mountain: no blow, missile or other spell enters (combat.ts unstruck)
+    zorn.b.foes[0]!.hp = 100;
+    rolls(zorn.g, [0x80]); // struck for 255
+    await castSpell(zorn.g, zorn.mview, 0, SP.Tremor);
+    expect(zorn.b.foes[0]).toBeNull();
+    const ghost = magicField([[5, 1]], 0x9c);
+    ghost.b.field[1 * 11 + 5] = 0x08;
+    ghost.b.foes[0]!.hp = 100;
+    rolls(ghost.g, [0x00]);
+    await castSpell(ghost.g, ghost.mview, 0, SP.Undead);
+    expect(ghost.b.foes[0]!.hp).toBe(23); // under 24: it flees (foes.ts foeTurn)
+  });
+
   it('frightens the undead', async () => {
     const { g, b, mview } = magicField([
       [5, 1],

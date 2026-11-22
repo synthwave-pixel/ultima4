@@ -64,6 +64,12 @@ export class U4Game extends GameCore {
    * Lord British's raising (C_0EB1), the Codex sending the party out (U4_END.C), a cheat that moves it - ends it too.
    */
   gallop = false;
+  /**
+   * Where the party last left a ship (ship_x, ship_y; move.ts MoveWorld): boarding another, its hull is new. Kept here,
+   * not on the play screen, so a creature's missile meeting that ship knows it for the party's (wanderers.ts shootAt).
+   */
+  shipX = 0;
+  shipY = 0;
   /** The development cheat Auto kill (cheats.ts): every foe falls at each member's turn while it is on (combat.ts). */
   autoKill = false;
   /** The effects a rule that cannot wait has started, each after the last (sounding.ts soundAfter): done when all are. */

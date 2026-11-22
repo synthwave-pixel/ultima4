@@ -194,6 +194,7 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address!, reading);
   g.monsters = readNpcs(new Uint8Array(256));
   g.outMonsters = readNpcs(new Uint8Array(256));
+  [g.shipX, g.shipY] = [0, 0]; // no ship left yet (U4Game.shipX)
   g.words.clear(); // a new Avatar knows what every one does (u4Lexicon.ts's starting words)
   return true;
 }

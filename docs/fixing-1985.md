@@ -100,10 +100,17 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   crew's alone: the Apple strikes with the party's transport set to the twister, so the hull is never touched
   (`enter_twister`, A2:5485-5497); the PC took 10 of the hull four times and spared the crew. A ship that sinks raises
   the party at once (C_0EB1 does not return), and nothing more of that turn is played.
-- **Harm to ship and crew by mode (the owner's).** Classic: the Apple's, above. Modern: a broadside or a serpent's
-  fire the same; a whirlpool hurts the hull but never sinks her, and the crew never killed; a twister or a chest's bomb
-  hurts, never kills (each member left 1). Story: as Modern, but never the hull - broadsides and fire hurt the crew
-  alone (they may still kill: the party can sail away) (wanderers.ts harmFor).
+- **Harm to ship and crew by mode (the owner's).** Classic: the Apple's, above. Story and Modern aboard ship (the
+  owner's, after 12e): the hull is the party's armour - every blow on the whole party, a broadside, a sea creature's
+  fire, the whirlpool or the twister's four, is rolled as above and then scaled by (100 - hull) / 100, rounded down,
+  from the hull as it stood before the blow (the wheel's 99 lets 1% through, a hull of 1 lets 99%), and takes 10 of the
+  hull, never below 1: the ship never sinks. The hull keeps its 50 on boarding another ship, its mending to 50 and the
+  wheel's 99. Modern's broadsides and fire may still kill, the whirlpool and twister never; Story's blows never kill at
+  sea (each member left 1), so its ship is lost only with a fight. A party dead aboard ship - Modern's blows, or a
+  fight lost at sea in either - hears "The ship goes down with all hands!" (the port's) before the raising, which
+  leaves it on foot at the castle and the ship gone, as 1985's. Off a ship, Story and Modern: a broadside or fire as
+  1985; a whirlpool, a twister or a chest's bomb hurts, never kills (each member left 1) (wanderers.ts harmFor,
+  death.ts SHIP_LOST; wanderers.test, death.test). A hull a Classic save left at 0 takes the whole blow and stays 0.
 - **Every creature beside the party attacks (the owner's).** Both versions let one attack a turn (C_5712 returns at
   the first); the next waited a turn. Each now attacks in its turn: a fight won, the creatures after it go on from
   where the turn left off; a fight fled or lost ends the turn (wanderers.ts creaturesTurn).
@@ -161,7 +168,13 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   to the player for that turn: the party's stock theirs to throw. Thirty turns, or twelve rounds, with no foe hurt hand the fight
   back. The line is the fight's, and the Pause menu's too (plan "loose ends").
 - **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
-  takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.
+  takes 25 rations (Classic keeps it; Story and Modern below); a town's own chest costs honesty, justice and honor 1
+  each.
+- **The gremlin (the owner's, after 12e; Story and Modern).** C_9CBC takes 25 rations each turn a gremlin stands beside
+  a member (one step, not fleeing), with no roll and before its blow, which is then struck as any other: a gremlin
+  could empty the packs while its blows were all turned. In Story and Modern it steals only when its blow lands - past
+  Protection and the member's armour (C_9BE5), whatever the blow's damage - and takes 15 rations in Modern, 5 in
+  Story, after the blow; its 'stolen' sound with the theft. Classic is 1985's (foes.ts gremlinTakes; foes.test).
 - **A thing left never erases the party's craft (a bug, fixed in every mode; the owner's ruling after 12d).** With
   Britannia's things' slots 8-31 all taken, C_8228 puts a fight's chest or a pirate's ship in `8 + random % 24`,
   which may be a ship (0x10-0x13), a horse (0x14-0x15) or the balloon (0x18) the party left - gone. X-it's C_4164
@@ -179,6 +192,19 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   (wanderers.ts swallow). The party is unchanged: a whirlpool on it still carries it, aboard a ship, to Lock Lake in
   every mode - and where the party stood on foot on the ship it had left (X-it at sea), that ship is the one carried, so
   no second ship is made (wanderers.test).
+- **A parked craft is never shot away (the owner's, after 12e; Story and Modern).** C_5569's missile - a pirate's
+  broadside, a sea creature's fire - clears the first thing it meets (slots 8-31) and a creature one time in four, so a
+  ship or horse the party had left was gone; the party's own cannon (CMD_Fire) clears a thing likewise. In Story and
+  Modern a craft (slots.ts isCraft) stops the shot and stands. A parked ship has no hull of its own in 1985 - the one
+  hull is the party's, the ship left at ship_x, ship_y, and boarding any other makes it 50 - so in Modern a missile
+  meeting the ship the party last left (the party not aboard) takes 10 off that hull, never below 1; any other craft,
+  and every craft in Story, takes nothing. Nothing unoccupied ever sinks. Classic is 1985's. (wanderers.ts shootAt,
+  fire; where the ship was left now kept on the game, U4Game.shipX, shipY; wanderers.test.) Checked for anything else
+  that clears a parked craft: the pirate fleet (C_280A), Verity's daemons (C_27D9), the skull held aloft (C_05CE) and
+  the window letting go (C_5712) touch only slots 0-7, where no craft is ever put (X-it and a fight's leavings take
+  8-31); a fight's chest or ship and X-it already go round craft (slots.ts, after 12d); the whirlpool and twister
+  already pass over them in Story and Modern (after 12d). Not saved, as before: after a load or a new game no parked
+  ship is the party's until it next leaves one (saves.ts restoreU4, newGame.ts).
 - **No Eighth lost to foes beyond reach (the owner's, Story and Modern; after 12d).** COM_CheckHitable lets no blow,
   missile or spell into ground none may stand on, nor strike one standing there: a zorn (or a ghost) that walks onto a
   mountain cannot be struck, and the fight is a stalemate the party can only flee - at valor and sacrifice 2 each for a

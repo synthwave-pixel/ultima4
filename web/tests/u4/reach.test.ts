@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import { GameFiles } from '../../src/data/files.ts';
 import { readDungeon, type Dungeon } from '../../src/u4/data/dungeons.ts';
-import { canAdvance, DUNGEON_FILES, ladderDown, ladderUp, stepFrom } from '../../src/u4/game/dungeon.ts';
-import { node, partySides, roomExits, type Node } from './dungeonWalk.ts';
+import { DUNGEON_FILES, stepFrom } from '../../src/u4/game/dungeon.ts';
+import { node, partySides, roomExits, walkDungeon, type Node } from './dungeonWalk.ts';
 import { entryBlock, roomNumber } from '../../src/u4/game/battle.ts';
 import { u4Files } from './helpers.ts';
 import { data } from './magicHelpers.ts';
@@ -17,53 +17,14 @@ import { data } from './magicHelpers.ts';
 const HYTHLOTH = 0x17;
 const ABYSS = 0x18;
 
-/**
- * Every cell reached from (loc, z, x, y), and the rooms entered ("loc,z,x,y" of the room's cell). The Abyss's altars of
- * the levels `answered` (0-7) are ways down, as C_0311 makes them.
- */
+/** Every cell reached from (loc, z, x, y), and the rooms entered (dungeonReach.ts walkDungeon), from these files. */
 function walk(
   files: GameFiles,
   from: [number, number, number, number],
   answered: readonly number[] = [],
 ): { cells: Set<Node>; rooms: Set<Node> } {
   const dungeons = new Map(DUNGEON_FILES.map((n, i) => [0x11 + i, readDungeon(files.get(`${n}.DNG`))]));
-  const cells = new Set<Node>();
-  const rooms = new Set<Node>();
-  const queue: [number, number, number, number][] = [];
-  const visit = (loc: number, z: number, x: number, y: number): void => {
-    const k = node(loc, z, x, y);
-    if (!cells.has(k)) {
-      cells.add(k);
-      queue.push([loc, z, x, y]);
-    }
-  };
-  /** Into the cell (x, y) of level z going `facing`: a room fought through, else the cell. */
-  const into = (loc: number, z: number, x: number, y: number, facing: number, depth = 0): void => {
-    const c = dungeons.get(loc)!.levels[z][y * 8 + x];
-    if ((c & 0xf0) !== 0xd0 || depth > 8) return visit(loc, z, x, y);
-    const key = `${node(loc, z, x, y)}:${facing}`;
-    if (rooms.has(key)) return;
-    rooms.add(key);
-    rooms.add(node(loc, z, x, y));
-    for (const [to, f] of roomExits(dungeons, loc, z, x, y, facing)) {
-      const [nx, ny] = stepFrom(x, y, f);
-      into(to, z, nx, ny, f, depth + 1);
-    }
-  };
-  visit(...from);
-  while (queue.length) {
-    const [loc, z, x, y] = queue.shift()!;
-    const c = dungeons.get(loc)!.levels[z][y * 8 + x];
-    for (let f = 0; f < 4; f++) {
-      const [nx, ny] = stepFrom(x, y, f);
-      const n = dungeons.get(loc)!.levels[z][ny * 8 + nx];
-      if (canAdvance(n) || n === 0xa1) into(loc, z, nx, ny, f);
-    }
-    if (ladderUp(c) && z > 0) visit(loc, z - 1, x, y);
-    const answeredAltar = loc === ABYSS && c === 0xb0 && answered.includes(z);
-    if ((ladderDown(c) || answeredAltar) && z < 7) visit(loc, z + 1, x, y);
-  }
-  return { cells, rooms };
+  return walkDungeon(dungeons, from, answered);
 }
 
 /** The stone's altar of each dungeon (Hythloth's has none: its altar is on level 1, no stone). */

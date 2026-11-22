@@ -249,28 +249,30 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
       return g;
     };
     const crew = (g: U4Game): string[] => g.s.members.slice(0, 2).map((m) => `${m.status}${m.hp}`);
-    // A broadside (or a sea serpent's fire): Story the crew alone; Modern and Classic the hull too, and she sinks.
+    // A broadside (or a sea serpent's fire) aboard at hull 5: Story never kills at sea, the hull 1 at least; Modern's
+    // blows may kill (5 hit points, 22 of 24 through a hull of 5), the ship afloat; Classic sinks her.
     const story = at('story');
     partyHit(story, () => {}, harmFor(story, 'broadside'));
-    expect([story.s.hull, crew(story)]).toEqual([5, ['D0', 'D0']]);
-    for (const rules of ['modern', 'classic'] as const) {
-      const g = at(rules);
-      partyHit(g, () => {}, harmFor(g, 'broadside'));
-      expect(g.s.location).toBe(1); // sunk, and raised
-    }
-    // A whirlpool: Modern the hull hurt but never sunk, the crew never killed; Story the crew alone; Classic as 1985.
+    expect([story.s.location, story.s.hull, crew(story)]).toEqual([0, 1, ['G1', 'G1']]);
+    const modern = at('modern');
+    partyHit(modern, () => {}, harmFor(modern, 'broadside'));
+    expect([modern.s.hull, crew(modern)]).toEqual([1, ['D0', 'D0']]);
+    const classic = at('classic');
+    partyHit(classic, () => {}, harmFor(classic, 'broadside'));
+    expect(classic.s.location).toBe(1); // sunk, and raised
+    // A whirlpool aboard: Story and Modern the hull its armour, never sunk, the crew never killed; Classic as 1985.
     const pool = (rules: Rules): U4Game => {
       const g = at(rules);
       put(g, 0, 0x8c, g.s.x, g.s.y);
       hazards(g, () => {});
       return g;
     };
-    const modernPool = pool('modern');
-    expect([modernPool.s.location, modernPool.s.hull, crew(modernPool)]).toEqual([0, 0, ['G1', 'G1']]);
-    const storyPool = pool('story');
-    expect([storyPool.s.hull, crew(storyPool)]).toEqual([5, ['G1', 'G1']]);
+    for (const rules of ['modern', 'story'] as const) {
+      const g = pool(rules);
+      expect([g.s.location, g.s.hull, crew(g)]).toEqual([0, 1, ['G1', 'G1']]);
+    }
     expect(pool('classic').s.location).toBe(1);
-    // A twister: never the hull; in Story and Modern the crew hurt, never killed.
+    // A twister on foot: never the hull; in Story and Modern the crew hurt, never killed.
     const twister = (rules: Rules): U4Game => {
       const g = at(rules, grass, 0x1f);
       put(g, 0, 0x8e, g.s.x, g.s.y);
@@ -280,6 +282,52 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     expect(crew(twister('story'))).toEqual(['G1', 'G1']);
     expect(crew(twister('modern'))).toEqual(['G1', 'G1']);
     expect(crew(twister('classic'))).toEqual(['D0', 'D0']);
+  });
+
+  it('takes the hull as the party’s armour aboard ship in Story and Modern, 10 a blow, never below 1, never sunk (the owner’s, after 12e)', () => {
+    const aboard = (rules: Rules, hull: number): U4Game => {
+      const { g } = game(sea, SHIP_N);
+      g.options.rules = rules;
+      g.s.hull = hull;
+      g.random = () => 24; // 24 & 0x80: struck; 24 % 25 = 24
+      return g;
+    };
+    const hp = (g: U4Game): number[] => g.s.members.slice(0, 2).map((m) => m.hp);
+    for (const rules of ['story', 'modern'] as const) {
+      // The blow scaled by what the hull lets through, (100 - hull) / 100, rounded down, from the hull before the blow.
+      for (const [hull, left, after] of [
+        [99, 100, 89], // 1%: 0
+        [89, 98, 79], // 11%: 2
+        [50, 88, 40], // 50%: 12
+        [5, 78, 1], // 95%: 22
+        [1, 77, 1], // 99%: 23
+      ]) {
+        const g = aboard(rules, hull);
+        expect(
+          partyHit(g, () => {}, harmFor(g, 'broadside')),
+          `${rules} ${hull}`,
+        ).toBe(false);
+        expect([g.s.location, g.s.hull, hp(g)], `${rules} ${hull}`).toEqual([0, after, [left, left]]);
+      }
+      // The twister's four blows aboard: each through the hull, each 10 off it.
+      const twisted = aboard(rules, 50);
+      put(twisted, 0, 0x8e, twisted.s.x, twisted.s.y);
+      hazards(twisted, () => {});
+      expect([twisted.s.hull, hp(twisted)]).toEqual([10, [100 - 12 - 14 - 16 - 19, 100 - 12 - 14 - 16 - 19]]);
+      // A hull a Classic save left at 0: the whole blow, the hull no lower and not raised.
+      const bare = aboard(rules, 0);
+      partyHit(bare, () => {}, harmFor(bare, 'whirlpool'));
+      expect([bare.s.hull, hp(bare)]).toEqual([0, [76, 76]]);
+    }
+    // Classic: 1985's - the whole blow and 10 off the hull, sunk below 0.
+    const classic = aboard('classic', 50);
+    partyHit(classic, () => {}, harmFor(classic, 'broadside'));
+    expect([classic.s.hull, hp(classic)]).toEqual([40, [76, 76]]);
+    // On foot (X-it at sea) the hull is no armour, and untouched.
+    const { g: afoot } = game(sea);
+    afoot.random = () => 24;
+    partyHit(afoot, () => {}, harmFor(afoot, 'broadside'));
+    expect([afoot.s.hull, hp(afoot)]).toEqual([50, [76, 76]]);
   });
 
   it('carries the ship to Lock Lake in a whirlpool (Classic: a ship parked on its square swallowed)', () => {
@@ -344,11 +392,42 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     expect(across.said).toContain('Broadsides Only!');
   });
 
+  it('never shoots away a parked craft in Story and Modern: the shot stops there, Modern’s docking the hull of the ship the party left, never below 1 (the owner’s, after 12e)', () => {
+    /** A pirate due north, broadside on, a craft between it and the party (on foot), the ship left at (shipX, shipY) or not. */
+    const shot = (rules: Rules, craft: number, hull = 50, left = true): U4Game => {
+      const { g } = game(sea);
+      g.options.rules = rules;
+      g.s.hull = hull;
+      put(g, 0, 0x80, g.s.x, g.s.y - 2, 0x82);
+      put(g, 20, craft, g.s.x, g.s.y - 1);
+      [g.shipX, g.shipY] = left ? [g.s.x, g.s.y - 1] : [g.s.x + 5, g.s.y];
+      g.random = () => 1;
+      wanderersTurn(g, windowAt(g.s.x, g.s.y), () => {}, 0, 0);
+      return g;
+    };
+    const after = (g: U4Game): [number, number, number] => [g.monsters.baseTile[20], g.s.hull, g.s.members[0].hp];
+    expect(after(shot('modern', 0x10))).toEqual([0x10, 40, 100]);
+    expect(after(shot('modern', 0x10, 5))).toEqual([0x10, 1, 100]);
+    expect(after(shot('modern', 0x10, 1))).toEqual([0x10, 1, 100]);
+    expect(after(shot('modern', 0x10, 50, false))).toEqual([0x10, 50, 100]); // another ship: the shot stops, no hull
+    expect(after(shot('story', 0x10))).toEqual([0x10, 50, 100]);
+    for (const rules of ['story', 'modern'] as const) expect(after(shot(rules, 0x14))).toEqual([0x14, 50, 100]); // a horse
+    expect(after(shot('classic', 0x10))).toEqual([0, 50, 100]); // 1985: the thing struck cleared
+    // The party's own cannon stops at a parked craft too in Story and Modern; Classic's clears it.
+    for (const rules of ['story', 'modern', 'classic'] as const) {
+      const { g } = game(sea, SHIP_N);
+      g.options.rules = rules;
+      put(g, 9, 0x10, g.s.x + 2, g.s.y);
+      fire(g, 'E', () => {});
+      expect([rules, g.monsters.baseTile[9]]).toEqual([rules, rules === 'classic' ? 0 : 0x10]);
+    }
+  });
+
   it('fires the cannon by controller alone, from A’s menu aboard ship', async () => {
     const { g } = game(sea, SHIP_N);
     const p = g.p as FakePlatform;
     g.options.input = 'controller';
-    put(g, 9, 0x10, g.s.x + 2, g.s.y); // a ship two squares east
+    put(g, 9, 0x3c, g.s.x + 2, g.s.y); // a chest two squares east (a parked craft stands in Story and Modern)
     steps(g, p, [Pad.A, 'Fire (east)']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(g.monsters.baseTile[9]).toBe(0);
