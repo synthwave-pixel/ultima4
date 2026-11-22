@@ -1,4 +1,4 @@
-// Builds the release APK at the build's version (see ../desktop/version.cjs) into dist/Ultima-V-<version>-android.apk.
+// Builds the release APK at the build's version (see ../desktop/version.cjs) into dist/Ultima-IV-<version>-android.apk.
 // Run `npm run bundle` and `npx cap sync android` first.
 const { execFileSync } = require("node:child_process");
 const { copyFileSync, mkdirSync } = require("node:fs");
@@ -20,7 +20,7 @@ execFileSync(
 );
 const dist = join(__dirname, "dist");
 mkdirSync(dist, { recursive: true });
-const out = join(dist, `Ultima-V-${version}-android.apk`);
+const out = join(dist, `Ultima-IV-${version}-android.apk`);
 copyFileSync(
   join(android, "app", "build", "outputs", "apk", "release", "app-release.apk"),
   out,

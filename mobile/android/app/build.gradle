@@ -4,7 +4,7 @@ android {
     namespace "com.synthwavepixel.ultima5"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.synthwavepixel.ultima5"
+        applicationId "com.synthwavepixel.ultima4"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes -PversionCode (the workflow run number, so every build can update the last) and -PversionName.

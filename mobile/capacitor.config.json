@@ -1,6 +1,6 @@
 {
-  "appId": "com.synthwavepixel.ultima5",
-  "appName": "Ultima V",
+  "appId": "com.synthwavepixel.ultima4",
+  "appName": "Ultima IV",
   "webDir": "app",
   "android": {
     "backgroundColor": "#000000"
