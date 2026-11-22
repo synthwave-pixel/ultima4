@@ -93,7 +93,12 @@ describe('a single B at the prompt', () => {
       const pass = where === 'dungeon' ? g.data.exe.dungeon.lines.pass.trim() : 'Pass';
       const moves = g.s.moves;
       p.keys.push(Pad.B, Pad.B);
+      // Each B read where B held passes again: the prompt itself waiting (play.ts, dungeonPlay.ts awaitingCommand).
+      const asked: boolean[] = [];
+      const wait = g.p.waitKey.bind(g.p);
+      g.p.waitKey = (idle) => (asked.push(g.passRepeats), wait(idle));
       await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+      expect(asked.slice(0, 2)).toEqual([true, true]);
       expect(p.log.split(pass).length - 1).toBe(2);
       expect(g.s.moves).toBeGreaterThan(moves);
     });

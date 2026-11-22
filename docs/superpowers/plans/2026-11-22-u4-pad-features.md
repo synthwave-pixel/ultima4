@@ -35,8 +35,8 @@ others reasonable, every mode, pad-only tests, docs/fixing-1985.md.
 - A pair begun in a town or below ground (the dungeon's left/right are turns): one way only - pinned in Task 4.
 - W/A/S/D in Classic input are 1985's letters (W is Wear, A Attack, D Descend): never read as ways - pinned in Task 2
   and Task 4 (Classic input: the letter comes through unchanged).
-- The bridge's accessors written by shared code (an assignment to `commandPrompt` would throw): U4 runs no code that
-  writes them - pinned by a whole-game run (the fuzz, the play tests) with the bridge installed in Task 4's harness.
+- The bridge's accessors written by shared code (a write is ignored, the getters the answer): U4 runs no code that
+  writes them (getCommandKey and run.ts are Ultima V's alone) - checked by the review's trace of main.ts's imports.
 - Two Bs read in one go after a long foes' half, pressed far apart: not "twice" - pinned in Task 5.
 
 ---

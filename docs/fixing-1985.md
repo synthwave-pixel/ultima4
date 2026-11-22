@@ -981,8 +981,9 @@ holds a test in `web/tests/u4/pause.test.ts`.
 - **B held passes again (the port's, Ultima V's ultima5#40; every mode).** 1985's Space held repeated, a Pass each
   (KBD_SPACE w_Pass at Britannia's and a place's prompt, U4_MAIN.C, and below ground, U4_DNG.C); a controller's B held
   passed once. At those prompts, waiting for a command out of a fight, B held now passes again at Max input's pace
-  (ui/gamepad.ts, by U4Game.passRepeats, answered in padWiring.ts). Once in a fight - auto combat's B twice turns it
-  off, as Ultima V's - and at a menu or a question, where B backs out. `web/tests/u4/padFeatures.test.ts`.
+  (ui/gamepad.ts, by U4Game.passRepeats, answered in padWiring.ts). A single B in a fight - auto combat's B twice
+  turns it off, as Ultima V's - and while a menu or a question is up, where B backs out; held on past one backed out
+  of, it passes once the prompt is back, as Ultima V's. `web/tests/u4/padFeatures.test.ts`.
 - **Auto combat's B twice by the press (port bug, fixed: Ultima V's fa6b085; every mode).** Auto combat reads the keys
   at each member's turn it plays, a B pressed meanwhile waiting: timed by its reading, two Bs either side of the foes'
   half seemed seconds apart and went unheard, and two a second apart, read together, were taken for twice. Now timed by
