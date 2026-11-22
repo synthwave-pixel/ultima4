@@ -47,7 +47,7 @@ import {
   type MoveWorld,
 } from './move.ts';
 import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
-import { moveTownsfolk } from './townsfolk.ts';
+import { moveTownsfolk, passAside } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
 import { attackable, attackAt, costsKarma, takeFromMap, trollAt } from './attack.ts';
 import { startFight, type CombatView, type Ending } from './combat.ts';
@@ -56,8 +56,8 @@ import { chestUnder, openChest } from './chest.ts';
 import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
-import { useSpeaker } from '../../game/speech.ts';
-import { keepsEighth, lowers, showVirtues } from './virtue.ts';
+import { redrawBox, useSpeaker } from '../../game/speech.ts';
+import { easedKarma, keepsEighth, lowers, showVirtues } from './virtue.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
@@ -279,6 +279,8 @@ export class U4Play implements MoveWorld {
   private clockStill = false;
   /** The prompt stands on the screen still (A's menu backed out of): not printed again. */
   private prompted = false;
+  /** The command just done was a Pass (B, Space, or A's Pass): in a place, two in a row move someone aside (passAside). */
+  private passed = false;
   /** A creature's frame in the view below (C_AD6A's D_8CFA), rolled again as the view goes on. */
   private frame4 = 0;
 
@@ -301,6 +303,8 @@ export class U4Play implements MoveWorld {
     // (ui/screen.ts onTilesReady) - not under the Pause menu or another menu, which draw it again as they close.
     g.play = {
       ...g.play,
+      // Start or Select in a menu while in play (game/input.ts menuKey): the Pause menu over it (Ultima V's seam).
+      pause: () => this.pauseOverMenu(),
       animating: () => () => this.idle(),
       relayout: () => this.relayout(),
       settingChanged: () => {
@@ -762,7 +766,7 @@ export class U4Play implements MoveWorld {
     // The mirror (mirror.ts, plan 8g): Ultima IV's world has none to look at, so its place's own line - in a castle,
     // town or village, where Ultima V's hang - in Remastered; a look, no turn.
     if (town && mirrorOffered(this.g)) out.push({ label: 'Mirror', act: () => {}, run: () => this.look('Mirror', () => this.mirror()) });
-    out.push({ label: 'Pass', act: () => this.say('Pass') });
+    out.push({ label: 'Pass', act: () => this.pass() });
     return out;
   }
 
@@ -831,7 +835,7 @@ export class U4Play implements MoveWorld {
     // B (Space, X on a keyboard read as a controller) passes; Ultima V's X attacks - Fire aboard a ship, its guns the
     // attack there - and its Y casts.
     if (k === K.Space || k === Pad.B) {
-      this.say('Pass');
+      this.pass();
       return true;
     }
     if (k === Pad.X) {
@@ -1022,6 +1026,12 @@ export class U4Play implements MoveWorld {
     return how;
   }
 
+  /** A Pass (1985's w_Pass), noted for the place's people (passAside). */
+  private pass(): void {
+    this.say('Pass');
+    this.passed = true;
+  }
+
   /** The Pause menu (pause.ts) over the screen as it stands, the screen drawn again after. */
   private async pause(): Promise<'partyOrder' | void> {
     return pauseMenu(this.g, {
@@ -1031,6 +1041,38 @@ export class U4Play implements MoveWorld {
       },
       relayout: () => this.relayout(),
     });
+  }
+
+  /**
+   * The Pause menu over a menu in play (g.play.pause: Start or Select there), the menu as it was after - drawn again by
+   * the menu itself (game/menu.ts PAUSED) over the screen put back here, a townsman's words too (in a talk). A command
+   * is part done: its saving, Party order and Cheats grey (pause.ts overMenu). The menu's own watchers (a spell's card,
+   * Ztats' experience, a page's keys) put aside while the Pause menu is up, given back after.
+   */
+  private async pauseOverMenu(): Promise<void> {
+    const g = this.g;
+    const { choiceWatch, choiceKey, choiceSeen } = g;
+    g.choiceWatch = g.choiceKey = g.choiceSeen = null;
+    try {
+      await pauseMenu(
+        g,
+        {
+          redraw: () => {
+            // The view whole: the Pause menu's panel lay over all of it, the boxes' squares too (g.covers, which a
+            // talk's menu and the speech box set again as they are drawn over it: game/menu.ts restoreView's way).
+            g.covers.delete('menu');
+            g.covers.delete('speech');
+            this.refresh();
+            this.panel();
+            redrawBox(g);
+          },
+          relayout: () => this.relayout(),
+        },
+        { overMenu: true },
+      );
+    } finally {
+      Object.assign(g, { choiceWatch, choiceKey, choiceSeen });
+    }
   }
 
   /**
@@ -1093,6 +1135,7 @@ export class U4Play implements MoveWorld {
         // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
         g.awaitingCommand = true;
         const k = await promptKey(g, () => this.idle()).finally(() => (g.awaitingCommand = false));
+        this.passed = false;
         const done = await this.command(k);
         await this.sounded();
         if (done === false) this.say('Bad command!');
@@ -1102,6 +1145,7 @@ export class U4Play implements MoveWorld {
         // Into a dungeon (Enter, Lord British's ladder): no turn of Britannia's or the town's (C_3EE4 goes to DNG_main).
         turn = done === true && !g.inDungeon;
       } else {
+        this.passed = false;
         this.say('Zzzzz');
         await g.p.sleep(500);
         turn = true;
@@ -1128,8 +1172,12 @@ export class U4Play implements MoveWorld {
         }
         const town = this.g.town;
         if (town) {
+          // Story and Modern: at the second Pass in a row, someone beside the party both times steps aside, their move
+          // for the turn (Ultima V's 5f1dd61: townsfolk.ts passAside); Classic as 1985, the count never begun.
+          const passed = this.passed && easedKarma(g.options.rules);
+          const aside = passAside(town, this.npcs, this.p, passed, (count) => g.random(0, count - 1));
           // C_1C53: the place's people move after the party (C_5293), the doors shut (C_431D).
-          const { attacker } = moveTownsfolk(town.map, this.npcs, this.p, (m) => this.rand(m));
+          const { attacker } = moveTownsfolk(town.map, this.npcs, this.p, (m) => this.rand(m), aside);
           if (town.door?.turns === 1) void playEffect(g, 'doorClose');
           closeDoor(town);
           if (attacker !== null) {

@@ -13,6 +13,12 @@
  * title's), nor Load a save (play cannot take a save up where it stands: the title's Journey Onward does).
  * Saving is where 1985's Q saves - Britannia or below ground (saves.ts canAutosave) - never in a fight or a town, nor
  * in the Codex's chamber (its menus open this one: codex.ts), where the party is put aside.
+ *
+ * Start or Select in a menu while in play opens it over the menu (game/input.ts menuKey asks g.play.pause, which U4Play
+ * fills: Ultima V's PlayHooks seam), the menu as it was after. There a command is part done (a potion taken before it
+ * is given to anyone), so what would keep or change the game in the middle of it is grey, as Ultima V's midCommand:
+ * the saving, Party order (itself a command), and Cheats - Ultima IV's move the party in place, no Relocate thrown
+ * through the command as Ultima V's.
  */
 
 import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
@@ -44,16 +50,26 @@ export function opensPause(g: U4Game, key: number, inFight: boolean): boolean {
 /** A line of the menu: what it does; 'leave' closes the menu after, 'partyOrder' closes it for New Order. */
 type Line = Item & { act?: () => Promise<'leave' | 'partyOrder' | void> };
 
+/** Where the Pause menu was opened: `overMenu`, over a menu in play (Start or Select there), a command part done. */
+export interface PausedAt {
+  overMenu?: boolean;
+}
+
+/** Ultima V's words for what cannot be had inside a command. */
+const MID_COMMAND = 'Not in the middle of a command: finish it, then pause.';
+
 /** Why Party order cannot be had here (Ultima V's reasons), or null where it can. */
-function noPartyOrder(g: U4Game): string | null {
+function noPartyOrder(g: U4Game, at: PausedAt): string | null {
   if (g.battle) return 'Not in a fight.';
+  if (at.overMenu) return MID_COMMAND;
   return g.s.size >= 3 ? null : 'Needs two companions to swap: the Avatar always leads.';
 }
 
 /** Why the game cannot be saved here, or null where it can. */
-function noSave(g: U4Game): string | null {
+function noSave(g: U4Game, at: PausedAt): string | null {
   if (g.battle) return 'Not in a fight.';
   if (inChamber(g)) return "Not in the Codex's chamber: the game was saved on the Abyss's last level.";
+  if (at.overMenu) return MID_COMMAND;
   if (saveCodec().canAutosave(g)) return null;
   return 'Not in a town: the game is saved in Britannia or below ground, as 1985 saved it.';
 }
@@ -65,7 +81,7 @@ const screenOf = (g: U4Game): string => [g.options.tileSet, g.options.tiles, g.o
  * The Pause menu: the game held while it is up; no turn, nothing of the game's moved. 'partyOrder' where Party order
  * was chosen: the prompt's to ask (newOrder), as a command.
  */
-export async function pauseMenu(g: U4Game, view: PauseView): Promise<'partyOrder' | void> {
+export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): Promise<'partyOrder' | void> {
   /** A list of settings opened, the screen laid out again where it changed what the screen is. */
   const settings = (open: () => Promise<number>) => async (): Promise<void> => {
     const was = screenOf(g);
@@ -74,9 +90,9 @@ export async function pauseMenu(g: U4Game, view: PauseView): Promise<'partyOrder
   };
   g.pause(true);
   try {
-    let at = 0;
+    let bar = 0;
     for (;;) {
-      const why = noSave(g);
+      const why = noSave(g, at);
       // A saving line greyed says why, the bar resting on it (Item.rest).
       const saving: Partial<Item> = why ? { enabled: false, rest: true, note: why } : {};
       const auto = g.options.autoCombat;
@@ -91,7 +107,7 @@ export async function pauseMenu(g: U4Game, view: PauseView): Promise<'partyOrder
         {
           // Party order (Ultima V's line), greyed where it cannot be had, saying why, the bar resting on it.
           label: 'Party order',
-          ...(noPartyOrder(g) ? { enabled: false, rest: true, note: noPartyOrder(g)! } : {}),
+          ...(noPartyOrder(g, at) ? { enabled: false, rest: true, note: noPartyOrder(g, at)! } : {}),
           act: async () => 'partyOrder' as const,
         },
         { label: 'Audio', note: 'The soundtrack, the sound effects, and how loud each is.', act: settings(() => audioMenu(g)) },
@@ -103,7 +119,13 @@ export async function pauseMenu(g: U4Game, view: PauseView): Promise<'partyOrder
         },
         { label: 'Settings', act: settings(() => settingsMenu(g)) },
         // Ultima IV's Cheats page (cheats.ts): Ultima V's two tiers - the players', and the development cheats in red.
-        { label: 'Cheats', note: 'Help with the grind; with the development cheats on, shortcuts in red.', act: () => cheatsMenu(g) },
+        {
+          label: 'Cheats',
+          // Over a menu, grey (a cheat that moves the party would leave the command where it was).
+          ...(at.overMenu ? { enabled: false, rest: true } : {}),
+          note: at.overMenu ? MID_COMMAND : 'Help with the grind; with the development cheats on, shortcuts in red.',
+          act: () => cheatsMenu(g),
+        },
         {
           label: 'Save game',
           ...saving,
@@ -132,9 +154,9 @@ export async function pauseMenu(g: U4Game, view: PauseView): Promise<'partyOrder
           },
         },
       ];
-      at = await choose(g, 'Paused', lines, at);
-      if (at <= 0) break;
-      const done = await lines[at].act?.();
+      bar = await choose(g, 'Paused', lines, bar);
+      if (bar <= 0) break;
+      const done = await lines[bar].act?.();
       if (done === 'leave') return;
       if (done === 'partyOrder') {
         view.redraw();

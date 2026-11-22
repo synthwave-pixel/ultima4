@@ -28,8 +28,8 @@ export interface Pushed {
   held: boolean;
 }
 
-/** The standard mapping's d-pad buttons and A and B (gamepad.ts BUTTONS, DPAD). */
-export const PAD = { A: 0, B: 1, Up: 12, Down: 13, Left: 14, Right: 15 } as const;
+/** The standard mapping's d-pad buttons, A and B, Select and Start (gamepad.ts BUTTONS, DPAD). */
+export const PAD = { A: 0, B: 1, Select: 8, Start: 9, Up: 12, Down: 13, Left: 14, Right: 15 } as const;
 
 export interface PageRun {
   /** The screen the hooks were given: its holds, its two-at-a-time as the hooks (or a game's own) set it. */
@@ -40,6 +40,8 @@ export interface PageRun {
   frame(ms: number, down: number[]): void;
   /** `down` held from `from` to `to` ms, a refresh every 16 ms; the keys pushed meanwhile. */
   hold(down: number[], from: number, to: number): Pushed[];
+  /** Each button in turn pressed and let go (a tenth of a second each, then as long up); the keys pushed, as codes. */
+  press(...buttons: number[]): number[];
 }
 
 /**
@@ -92,14 +94,25 @@ export async function pageHarness(
     down = held;
     for (const f of frames.splice(0)) f(ms);
   };
+  const hold = (held: number[], from: number, to: number): Pushed[] => {
+    const at = pushed.length;
+    for (let ms = from; ms <= to; ms += 16) frame(ms, held);
+    return pushed.slice(at);
+  };
+  let pressAt = 0;
   return {
     screen,
     pushed,
     frame,
-    hold(held, from, to) {
-      const at = pushed.length;
-      for (let ms = from; ms <= to; ms += 16) frame(ms, held);
-      return pushed.slice(at);
+    hold,
+    press(...buttons) {
+      const out: number[] = [];
+      for (const b of buttons) {
+        out.push(...hold([b], pressAt, pressAt + 100).map((p) => p.code));
+        hold([], pressAt + 116, pressAt + 216);
+        pressAt += 232;
+      }
+      return out;
     },
   };
 }

@@ -17,7 +17,7 @@ import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { saveOptions, type AutoCombat } from '../../game/settings.ts';
 import type { Battle } from './battle.ts';
 import { notEvil } from './blows.ts';
-import { foeAt, memberAt } from './combat.ts';
+import { foeAt, memberAt, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { padKey } from './keyboardPad.ts';
 import { DIRS, walkable, type Dir } from './move.ts';
@@ -158,6 +158,22 @@ function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): 'off' | 'p
     w.backAt = now;
   }
   return null;
+}
+
+/**
+ * The player's keys heeded between turns (combat.ts fight after each member's, foes.ts foesTurn after each foe's: Ultima
+ * V's fa6b085 heedKeys), where auto combat plays every turn on the party's side - All, or Allies with the Avatar dead
+ * or off the field - so a Pause, or B twice, acts as soon as the turn in progress ends, not at the party's next turn, a
+ * field of foes later. With Allies and the Avatar standing (or Allies handed back) the keys are left waiting, for the
+ * Avatar's own turn.
+ */
+export async function heedKeys(g: U4Game, view: CombatView): Promise<void> {
+  const b = g.battle;
+  const mode = g.options.autoCombat;
+  if (!b || mode === 'off') return;
+  const standing = b.party[0] !== null && g.s.members[0].status !== 'D';
+  if (mode === 'allies' && (standing || watch(b).held)) return;
+  if (turnedOff(g, watch(b), (t) => view.say(t)) === 'pause') await view.pause?.();
 }
 
 /** The fight handed back: All off (saved so), Allies held for the rest of this fight. */

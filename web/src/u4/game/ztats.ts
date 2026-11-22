@@ -165,7 +165,9 @@ export function watchXp(g: U4Game, view: Pick<ZtatsView, 'panel'>, isZtats: (at:
     was?.(at, title);
     if (title !== 'Commands' || !enhanced(g)) return;
     const on = isZtats(at);
-    if (on === shown) return;
+    // On Ztats the experience is drawn each time the menu is: what drew the panel meanwhile (the Pause menu over the
+    // menu, pause.ts) drew it as play has it.
+    if (on === shown && !on) return;
     shown = on;
     view.panel(on ? xpMarks(g) : undefined);
     if (on) boxTitle(g, 'XP');

@@ -6,12 +6,22 @@
  * play. The start-up is every game's (appStart.ts, boot.ts, ui/pageHooks.ts); what is Ultima IV's is under u4/.
  *
  * The looks (ui/looks.ts, ui/periodLooks.ts): Remastered, Ultima V's art by plan 8c's map, in the Enhanced interface;
- * PC EGA, PC CGA and (where the Upgrade is installed) Upgrade VGA in either, Retro in 1985's frame and lettering. Until their plans: no boot screen (boot.jpg is Ultima V's box), the sound's frame only (its tunes and
- * map set, audio/; the effects and the music fill in by plans 11b and 11c), and no map (the cloth map's plan).
+ * PC EGA, PC CGA and (where the Upgrade is installed) Upgrade VGA in either, Retro in 1985's frame and lettering. The
+ * boot screen while it loads is Ultima IV's own (web/public/boot.jpg, step 13d), shown as Ultima V's start-up shows its
+ * (appStart.ts bootScreen). Until its plan, no map (the cloth map's).
  */
 
 import { u4Lexicon } from './game/u4Lexicon.ts';
-import { bootScreenShown, canvasNotice, capacitor, keepStorage, updateHook, useNoticeFont, watchForUpdates } from '../appStart.ts';
+import {
+  bootScreen,
+  bootScreenShown,
+  canvasNotice,
+  capacitor,
+  keepStorage,
+  updateHook,
+  useNoticeFont,
+  watchForUpdates,
+} from '../appStart.ts';
 import { chooseStore, gameFiles, steamNote } from '../boot.ts';
 import { currentCharacter } from '../game/storage.ts';
 import { useLexicon } from '../game/lexicon.ts';
@@ -45,6 +55,8 @@ watchForUpdates();
 async function start(): Promise<void> {
   const canvas = document.getElementById('screen') as HTMLCanvasElement;
   canvasNotice(canvas, 'Loading...');
+  // The boot screen over the notice, as soon as it comes (Ultima V's start-up's, web/src/main.ts).
+  const boot = bootScreen(canvas);
   const font = loadStandardFont();
   const notice = font.then((f) => {
     useNoticeFont(f);
@@ -73,6 +85,10 @@ async function start(): Promise<void> {
   const looks = new U4Looks(tiles, data.files, lettering, (r) => {
     if (g) g.remastered = r;
   });
+  // The boot screen stays as it is, and is not drawn again, until the game draws over it.
+  await (
+    await boot
+  )();
   const screen = new Screen(canvas, tiles, u4Fonts(data.files, baked), looks.effects);
   screen.makeTiles = (kind) => looks.make(kind);
   // Each period look's colours (its line view's ink, its frame's two), made when it is first chosen.

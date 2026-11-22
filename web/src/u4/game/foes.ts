@@ -14,12 +14,13 @@ import type { Rules } from '../../game/settings.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
-import { foeAt, hurtMember, memberAt, nextStep, strikeFoe, struck, type CombatView } from './combat.ts';
+import { ended, foeAt, hurtMember, memberAt, nextStep, strikeFoe, struck, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
 import { auraIs, auraTurn, setAura } from './aura.ts';
 import { soundAfter } from './sounding.ts';
+import { heedKeys } from './autocombat.ts';
 
 const MIMIC = 0xac;
 const REAPER = 0xb0;
@@ -303,6 +304,9 @@ export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
     view.draw();
     await g.sounding; // the foe's sounds, each after the last (sounding.ts)
     if (b.party.every((p) => p === null)) break;
+    // The keys pressed meanwhile, where auto combat plays every turn: heard after each foe's (autocombat.ts heedKeys),
+    // while the fight goes on.
+    if (!ended(b)) await heedKeys(g, view);
   }
   recoverMagic(g);
   auraTurn(g);

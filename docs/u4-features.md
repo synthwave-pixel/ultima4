@@ -75,6 +75,10 @@ The music and the effects each have their own level.
   B twice, quickly, stops it. It spares the innocent.
 - **Party order** (Pause menu), and **Solo** on a fight's menu: one member
   acts while the others pass.
+- **Pause from anywhere.** Start or Select opens the Pause menu at the
+  prompt or over any menu, which is as it was when the Pause menu closes;
+  over a menu, in the middle of a command, saving, Party order and Cheats
+  wait until it is done.
 - **What costs karma says so**: an attack on the innocent or a town's chest
   is marked on its menu line, and under the Story rules the game asks
   before an act would lose an Eighth.
@@ -116,6 +120,7 @@ the Apple II's.
 | The virtue farms (a beggar, a boast, a reagent seller, giving blood) | Once in a while | Once in a while | 1985's |
 | A victory over evil | Always valor | Always valor | 1985's |
 | Killing the innocent in a fight you began | 1985's | Costs compassion (and justice, for a townsman) | 1985's |
+| Someone wandering in your way in a town | Steps aside at your second Pass in a row | As Story | 1985's: wait them out |
 | Before an act that would lose an Eighth | The game asks | Marked on the menu | Marked on the menu |
 
 There is no armour bonus in any mode: armour protects as 1985 has it.

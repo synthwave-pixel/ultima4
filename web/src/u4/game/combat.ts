@@ -28,7 +28,7 @@ import { DIRS, slowGround, walkable, type Dir } from './move.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
 import { raised } from './death.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
-import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, PACE_MS, setAutoCombat } from './autocombat.ts';
+import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { opensPause } from './pause.ts';
 import { classMay, readyArm } from './arms.ts';
@@ -680,9 +680,14 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
       }
       if (afterTurn(g, view, i)) i--;
       await g.sounding; // the turn's sounds, each after the last (sounding.ts)
+      // The keys pressed meanwhile, where auto combat plays every turn: heard now (autocombat.ts heedKeys) - but not on
+      // a field the turn has won or lost, which no Pause or B twice is for.
+      if (!ended(b)) await heedKeys(g, view);
     }
     b.turn = -1; // the foes' half: no member's turn
     if (!ended(b)) await theirTurn(g, view);
+    // And after the foes' half, its last foe's turn (foes.ts heeds after each foe's).
+    if (!ended(b)) await heedKeys(g, view);
     view.draw();
     view.panel();
     // No one could act (all asleep): the round shown before the next, not run on unseen.

@@ -562,13 +562,16 @@ describe('the review (plan 9d)', () => {
     }
   });
 
-  it('gives the Pause menu back to play once the party is out: Start in Britannia’s menus backs out', async () => {
+  it('gives the Pause menu back to play once the party is out: Start in Britannia’s menus is play’s own', async () => {
     const { g, p } = atCodex();
     g.s.items &= ~(1 << KEY[0]);
     const seen = script(g, p, [Pad.A, 'Use stones', ...ALTAR, Pad.A, Pad.Start]);
     await ranOut(new U4Play(g).run());
     expect(g.s.location).toBe(0);
-    expect(seen.map((m) => m.title)).not.toContain('Paused');
+    // Play's Pause over a menu (pause.ts overMenu): its Cheats grey, where the chamber's offers them.
+    const paused = seen.filter((m) => m.title === 'Paused');
+    expect(paused.length).toBe(1);
+    expect(paused[0].enabled[paused[0].labels.indexOf('Cheats')]).toBe(false);
   });
 
   it('puts out any spell at work, lets go a place, and draws the panel again as it sends the party out', async () => {
