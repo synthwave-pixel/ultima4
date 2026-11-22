@@ -230,8 +230,7 @@ describe('how each dungeon is reached (journalHints.ts DUNGEON_WAYS), as the wor
     expect(hints[7]).toMatch(/balloon cannot land/);
     expect(hints[7]).toMatch(/pirate ships lie in wait/);
     expect(hints[7]).toMatch(/across the lagoon/);
-    expect(hints[7]).toMatch(/Dispel, Heal and Undead/);
-    for (const i of [1, 2, 3]) expect(hints[i]).toMatch(/^It lies [^.]*\.$/);
+    for (const i of [1, 2, 3]) expect(hints[i]).toMatch(/^It lies [^.]*\. Carry spells: /); // no way in to tell: the spells alone (dungeonSpells.test)
   });
 
   it('finds Cove on an isle of Lock Lake, which no sea reaches, and its hint says a whirlpool takes a ship there to stay', () => {

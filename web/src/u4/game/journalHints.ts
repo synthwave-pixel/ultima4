@@ -10,6 +10,7 @@
  */
 
 import { readTalk } from '../data/talk.ts';
+import { dungeonSpells, type CalledSpell } from './dungeonSpells.ts';
 import type { U4Game } from './game.ts';
 import { flow } from './journal.ts';
 import { PLACE_FILES } from './town.ts';
@@ -131,8 +132,8 @@ export function whereIs(g: U4Game, x: number, y: number, self = 0): string {
  * Covetous's a lone square of shore under the mountains; Shame's in a little land among the mountains the open sea
  * reaches by an inlet; Hythloth's in a valley no ship's water touches, entered from below Lord British's castle; the
  * Abyss's land, the sea at one square of it, with no grass, where alone a balloon lands. The Abyss's hint also tells of
- * its fleet (C_280A: eight pirate ships set about the inlet as a ship enters), best run past across the lagoon, and of
- * the spells the levels below ask for (the owner's, after 12e).
+ * its fleet (C_280A: eight pirate ships set about the inlet as a ship enters), best run past across the lagoon (the
+ * owner's, after 12e); the spells below are every dungeon's, from its files (spellsHint).
  */
 export const DUNGEON_WAYS: Readonly<Partial<Record<number, 'isle' | 'shore' | 'inlet' | 'valley' | 'abyss'>>> = {
   17: 'isle',
@@ -157,11 +158,35 @@ function wayIn(g: U4Game, place: number): string {
       return (
         ' Mountains wall its isle, but an inlet of the sea reaches in; no grass grows there, so a balloon cannot land.' +
         ' Bring a ship: pirate ships lie in wait in the inlet, so sail on across the lagoon to the landing rather than' +
-        ' lingering in the channel. Below, carry many spells of Dispel, Heal and Undead.'
+        ' lingering in the channel.'
       );
     default:
       return '';
   }
+}
+
+/** Why a dungeon calls for each spell (dungeonSpells.ts), in the port's words, and its spell's place in the book. */
+const CALLED: Record<CalledSpell, { spell: number; why: string }> = {
+  dispel: { spell: 3, why: 'for the energy fields that bar the way' },
+  negate: { spell: 13, why: 'for the foes there that cast sleep' },
+  tremor: { spell: 19, why: 'for the foes that stand in its rock, where no blow reaches' },
+  undead: { spell: 20, why: 'for the undead in its rooms' },
+};
+/** Heal, which the Abyss's long way down asks for many of (the owner's, after 12e). */
+const HEAL = 7;
+const ABYSS_PLACE = 24;
+
+/**
+ * The spells a dungeon calls for, read from its files (dungeonSpells.ts), by the files' names: a sentence for its
+ * hint. The Abyss's asks for many, and Heal besides.
+ */
+export function spellsHint(g: U4Game, place: number): string {
+  const names = g.data.exe.spellNames;
+  const parts = dungeonSpells(g.data.files, place).map((s) => `${names[CALLED[s].spell]}, ${CALLED[s].why}`);
+  if (place === ABYSS_PLACE) parts.push(`${names[HEAL]}, for the long way down`);
+  if (!parts.length) return '';
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join('; ')}; and ${parts.at(-1)}` : parts[0];
+  return place === ABYSS_PLACE ? ` Below, carry many spells: ${list}.` : ` Carry spells: ${list}.`;
 }
 
 /**
@@ -173,11 +198,15 @@ const COVE = 16;
 const COVE_WAY =
   ' No road leads there: it stands on an isle in a lake no sea reaches. A whirlpool at sea carries a ship to that lake, and the ship stays there; or come by balloon.';
 
-/** A place's (1-24) hint: where it lies; for a dungeon no road leads to, or Cove, how it is reached. */
+/**
+ * A place's (1-24) hint: where it lies; for a dungeon no road leads to, or Cove, how it is reached; for a dungeon, the
+ * spells it calls for (spellsHint).
+ */
 export function placeHint(g: U4Game, place: number): string {
   const [x, y] = g.data.exe.places[place - 1];
   const w = whereIs(g, x, y, place);
-  return `It lies ${w}.${place === COVE ? COVE_WAY : wayIn(g, place)}`;
+  const spells = place >= 17 ? spellsHint(g, place) : '';
+  return `It lies ${w}.${place === COVE ? COVE_WAY : wayIn(g, place)}${spells}`;
 }
 
 /** Spirituality's shrine has no square of its own (its place in AVATAR.EXE is Humility's: the full moons' gate leads there). */
