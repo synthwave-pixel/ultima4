@@ -145,7 +145,9 @@ function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): 'off' | 'p
       return 'pause';
     }
     if (padKey(g, key) !== Pad.B) continue; // B, or a keyboard's read as a controller's (Space, X)
-    const now = g.p.now?.() ?? 0;
+    // When it was pressed, not read (Platform.pressedAt, Ultima V's fa6b085): a B waiting through the foes' half is
+    // timed by its press, so two pressed together either side of it are twice, and two a second apart are not.
+    const now = g.p.pressedAt?.() ?? g.p.now?.() ?? 0;
     if (now - w.backAt < BACK_TWICE_MS) {
       w.backAt = -Infinity;
       setAutoCombat(g, 'off');

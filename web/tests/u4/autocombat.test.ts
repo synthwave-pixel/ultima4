@@ -183,6 +183,56 @@ describe('auto combat', () => {
     expect(said).toContain('Auto combat off');
   });
 
+  /**
+   * Ultima V's fa6b085 in Ultima IV: a B is timed by its press (Platform.pressedAt), not its reading. Read at the next
+   * member's auto turn, two Bs pressed together either side of the foes' half seemed seconds apart, and went unheard;
+   * two pressed a second apart, waiting through it, were read together and taken for twice.
+   */
+  describe('B twice, timed by the press', () => {
+    /** The fight's platform giving each key's press time (the screen's pressedAt) as it is read. */
+    const pressing = (p: { pollKey(): number }): { at: number[] } => {
+      const at: number[] = [];
+      let last = 0;
+      const poll = p.pollKey.bind(p);
+      Object.assign(p, {
+        pollKey: () => {
+          const k = poll();
+          if (k !== 0) last = at.shift() ?? last;
+          return k;
+        },
+        pressedAt: () => last,
+      });
+      return { at };
+    };
+
+    it('turns it off: two Bs pressed 100 ms apart, read 2 s apart', () => {
+      const { g, p, said } = field([[8, 8]]);
+      g.options.autoCombat = 'all';
+      let clock = 0;
+      p.now = () => clock;
+      const { at } = pressing(p);
+      p.keys.push(Pad.B);
+      at.push(0);
+      expect(autoKeys(g, 0)).not.toEqual([]);
+      clock = 2000; // the foes' half between
+      p.keys.push(Pad.B);
+      at.push(100);
+      expect(autoKeys(g, 0, (t) => said.push(t))).toEqual([]);
+      expect(g.options.autoCombat).toBe('off');
+    });
+
+    it('leaves it on: two Bs pressed a second apart, read together', () => {
+      const { g, p } = field([[8, 8]]);
+      g.options.autoCombat = 'all';
+      p.now = () => 5000;
+      const { at } = pressing(p);
+      p.keys.push(Pad.B, Pad.B);
+      at.push(3000, 4000);
+      expect(autoKeys(g, 0)).not.toEqual([]);
+      expect(g.options.autoCombat).toBe('all');
+    });
+  });
+
   it('ends Solo when set', () => {
     const { g, b } = field([[8, 8]], 2);
     b.solo = 1;
