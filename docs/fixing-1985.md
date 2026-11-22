@@ -6,12 +6,39 @@ a fault neither version meant - is fixed in every mode; a difference of design t
 players have known it is brought to the owner first, and becomes a Thine Adventure rules row or a fix by their word.
 (Ultima V's counterpart is `docs/fixing-1988.md` in ultima5.)
 
+## Britannia (plan 2)
+
+The world above ground, from the PC's U4_EXPLO.C, U4_ANIM.C and U4_MAIN.C, played a turn at a time (the spec's clock
+tied to turns). Each holds a test in `web/tests/u4/` (world, moongates, wanderers, play).
+
+- **The moons and the wind by turns (design: the port's, the spec's).** The PC stepped Trammel and Felucca, and rolled
+  the wind's turn (C_35C7: one time in 64), on its clock's calls (t_callback), so the moons went round and the wind
+  turned while it waited for a key; the Apple's moons go by moves. Here both step once a turn (moons.ts, move.ts
+  windTurn), the PC's counters at its fastest machine's pace: a moongate is waited for by Pass or a camp, at the food
+  and moves that cost, and the same gates open at any frame rate. The moons stand still in a town (C_3B83) and below
+  ground, as 1985's. A save keeps the phases (PARTY.SAV) and the wind starts north after a load (the PC's U4_INIT.C).
+- **The whirlpool to Lock Lake (kept as 1985: the owner's, after 12d).** A whirlpool on the party carries it, aboard a
+  ship, to Lock Lake by Cove (C_7918, every mode): water of its own, 200 squares no sea reaches, the great land of Britain
+  its shore. The party walks home; the ship stays on the lake. Cove's hint in the journal says so (The journal, below);
+  Summon a ship serves a party with no other (Cheats). Ships and the lake as a whole - the whirlpool's carrying, ships
+  left on the lake, more than one ship, the pirates the only source, the hull - are kept for the owner's later look
+  (`docs/u4-walkthrough-audit.md`, After 12d).
+
 ## Towns (plan 3)
 
 - **Open and Jimmy east and west only (PC), any way (Apple II).** The PC's CMD_Open and CMD_Jimmy (U4_EXPLO.C) refuse
   a door north or south ("Not Here!"); the Apple's `cmd_open_door` and `cmd_jimmy_lock` (ULT4.s) take any of the four.
   Every one of the 57 doors in the sixteen places' maps is reached from the east or the west, so the two never differ
   in play. Kept as the PC has it. (Checked 2026-11-18, against GOG's .ULT files.)
+- **A horse left in a town took a townsman's place (both versions' bug, fixed: the remaster's "dismounting horse in
+  certain townes").** C_4164 (the Apple's `@find_empty_slot` too) looks for a free slot from 31 down to 8, Britannia's
+  things', in a town as well; with 8-31 all taken - Minoc, Jhelom, Paws, Vesper, Magincia, the Lycaeum, Empath Abbey,
+  Serpent's Hold, Buccaneer's Den and Lord British's upper floor - it rolls one of 16-31, and the townsman there is gone.
+  In a town the port looks through all 32, and Board takes the horse back from any of them, as the remaster does;
+  Britannia's 8-31 are unchanged. Every mode (move.ts leave, take; slots.test).
+- **The library's lettering (the remaster's, not taken).** The Apple's remaster relabels the Lycaeum's shelves for Lord
+  Terence's "look under T" (its shelves are lettered A, E, I, N, R, V, so T falls on R's); the port reads the PC's
+  LYCAEUM.ULT as it is: the puzzle as 1985 set it.
 
 ## Talk (plan 3)
 
@@ -39,6 +66,36 @@ players have known it is brought to the owner first, and becomes a Thine Adventu
   `matches`, the shared Lexicon.says of ultima5 PR #38): BEG is offered once "beg" is heard, as "beg"; a long topic by
   its first four ("heal" is Lord British's health, as typed). Every mode; of plan 6a's note (Virtue, below), "behind" is
   no longer learnt for BEH, "summon" still is for SUMM (four letters, as typed), and "lumber" is LUMB's, a keyword.
+- **A keyword the health topic masked (both versions' slip, fixed).** C_A4B4 tries name, look, job and health before
+  a townsman's two keywords, each on four letters, so Calabrini's (Moonglow's inn) and Michelle's (Serpent's Hold) HEAL,
+  health's own four, was never answered typed (the remasters rename it: the Apple's "masking HEALTH", the C64's
+  "conflict with health"). The controller's menu always offered it on a line of its own. Typed (Keyboard input), a
+  keyword a standard topic would mask is answered to anything that says it but the topic's word whole: "heal" and
+  "healing" are the keyword, "health" the health; to anyone else "heal" is the health, as before (talk.ts interest;
+  words.test). Every mode. No other keyword of the sixteen places meets a standard topic.
+- **Estro's keyword (both versions' slip, fixed).** Estro of the Lycaeum calls his work "Research" but listens for REAS,
+  which nothing anyone says begins: his first answer was had only by a guess. RESE, as both remasters mend it
+  ("misspelled keyword"), two letters of LYCAEUM.TLK at the PC's offset, every mode, a mod's file left as it is
+  (data/patches.ts TALK_FIXES; words.test).
+- **The C64 remaster's talk repairs, the PC's already.** Water's, Alkerion's, Shamino's and Charm's questions, the Yew
+  prisoner's SINN and Serpent's Hold's gate guards (their conversation number, not Baron Sentri's) are Origin's v1.01
+  (GOG's copy; Steam's v1.00 patched to it, data/patches.ts V101). Thevel's question follows his first keyword in both
+  PC versions: his "regular Joe" is the Apple's data alone. Nothing to do.
+- **LOOK and Katrina, the Apple's own.** The Apple prints "YOU SEE A" before a description that has its own "A" (the
+  remaster's "redundant word"); the PC's TLK_look says "You see " (D_2AC5), as the port. The Apple's join prints both
+  excuses where Katrina's virtue is short ("humbleexperienced"); the PC's TLK_join returns after the first, as the
+  port's join (talk.ts).
+- **The remasters' spelling and grammar of the talk (not taken).** Both rewrite many lines' spelling, punctuation and
+  case; the port reads the PC's TLKs as they are (the text fixes are B3's alone, Creation).
+- **Four questions the Apple's remaster makes humility's (not taken: the owner's).** Its `fixed` branch's talk data
+  flags Browning's (Moonglow), Aristotle's (Trinsic), Santayana's (Skara Brae) and Slysam's (Buccaneer's Den)
+  questions as humility tests ("NPC questions worded as humility tests were not flagged"); both 1985 versions and the PC's v1.01 flag the same
+  21 records (`docs/u4-virtue-audit.md` section 1), and the port reads the PC's flags. Four more askers would be four
+  more boasts to lose an Eighth by and, in Classic, four more farms: a change of play, kept for the owner.
+- **Britain's child's song (the port's, plan 12b: the pilot's find).** A keyword with a space in it - the PC's TLKs have
+  one, the child's HO E, the first four characters of his song as typed - was never offered by controller: its words
+  one at a time are no word of the game's. Heard, the phrase it begins is kept as one word ("ho eyo", as said) and the
+  menu offers it (u4Lexicon.ts spacedKeywords, learnSpaced; words.test).
 
 ## Lord British (plan 3)
 
@@ -62,6 +119,11 @@ players have known it is brought to the owner first, and becomes a Thine Adventu
   and the rule `moves < 1000` holds once. Kept as the PC.
 - **Moonglow's island.** The Apple II's Lord British puts Moonglow on the wrong island (the remaster's `fixed` list);
   the PC's text, which the port reads, has it on Verity Isle. Nothing to do.
+- **The gallop ends at his raising (port bug, fixed: the pilot's find, plan 12a).** C_0EB1 clears D_95C6, the gallop,
+  as it raises the party, and U4_END.C as the Codex's door takes the party in; the port kept its gallop on the play
+  screen, so the next horse mounted after a raising set off at a gallop unbidden. Now the game's (U4Game.gallop),
+  cleared at the raising, at the Codex's door and with a horse a cheat leaves, as X-it clears it (death.ts, codex.ts,
+  cheats.ts). Every mode.
 
 ## Combat (plan 4)
 
@@ -148,8 +210,30 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   the dungeon's; the port holds no files.
 - **The remaster's fixes for combat.** Bridge trolls never come at the balloon aloft (landed on a bridge with the
   party aboard, they come as on foot: the owner's); a chest is never attacked, nor talked
-  to (C_7DFE clears the slot's talk with it); townsfolk's strength (above). Its stack overflows are the Apple's own.
-  The skull in a fight is magic's plan.
+  to (C_7DFE clears the slot's talk with it); townsfolk's strength (above). Its stack overflows - attacked by
+  wandering creatures or bridge trolls, the whole party killed, a moongate's jump, Ztats in a fight - are the Apple's own (6502 frames left by a JSR, JMP or
+  BRUN); the port's are calls that return. The skull in a fight is Items' (plan 5c).
+- **Combat's erratic figures (the remaster's, the Apple's own).** The remasters give a townsman fought as a foe a
+  figure that animates sanely (a prone body, a horse, the walking figure, Yew's campfire, an ankh). The PC flips bit 0
+  of any foe's tile under 0x90 each frame (C_3D35: a horse turning about, an ankh a chest); the port draws a foe's tile
+  as it came, flipping none (battle.ts, play.ts).
+- **Names for the "phantoms" and a campfire that spits fire (the remaster's, not taken).** A townsman fought whose tile
+  has no creature's name - a horse, an ankh, a campfire - is "Phantom" (names[20]) in the PC's lines, and the port's
+  (data/avatarExe.ts creatureName); Yew's campfire, attacked, walks and strikes as any townsman (C_98E4). The Apple's
+  remaster's own names and a stationary fire are enhancements, a change of play: kept for the owner.
+- **One member alone in a fight (the remasters' "select an active character", the port's Solo).** Ultima V's Solo on
+  a fight's menu by controller, for a party of more than one, till that member leaves the field or is hurt
+  (combat.ts); 1985 had none.
+- **Auto combat spares the innocent (the owner's, after 12c; every mode).** In a fight the party began - its own Attack
+  on a townsman or a creature not evil - auto combat never strikes one, and where only they are left it hands the fight
+  back ("Auto combat spares the innocent"): theirs is the player's choice, at the karma it costs (autocombat.ts
+  spared). The pilot lost Compassion's Eighth to seahorses that came with nixies.
+- **Kept as 1985 (the pilot's, plans 12d and 12e).** A pirate's ship chases in a straight line alone (C_5443, C_5500),
+  land between leaving it turning where it is. A beaten pirate's ship on a landing's one square: X-it at sea, step onto
+  it, Board (a new hull, 50), or walk over the ships to the shore. A room whose foes no blow reaches - a ghost or zorn in
+  rock, a Reaper or Balron behind fields, a chest in a ring of energy - is answered by 1985's spells (Tremor, Undead,
+  Dispel, Negate) or by leaving it, which costs no virtue; the journal's Tips tell it (The journal, below).
+
 - **The owner's for the controller and the eased rules.** Y casts in a fight, as C. The last dagger or flask of oil
   kept in Story and Modern (Ultima V's): struck at arm's length, never thrown away. A round in which no member can act
   (all asleep) is shown before the next. A member burned to death is Killed!, as from a blow. What costs karma says
@@ -231,8 +315,8 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
   pack, to be readied after with R or worn with W. The weaponsmith and the armourer now ask "Ready it?" after a sale:
   Keep it packed (the bar on it, and B: 1985's outcome), or a member, beside what they have readied (the file's name,
   Hands or Skin for none); greyed where the member is dead or their class may not (D_2334, as CMD_Ready reads it), and
-  not asked where no one may. Readied, the one put away goes back in the pack (to 99, as Ready's), the ware out of
-  it. Every mode and both inputs (the member's digit with letters), as Ultima V's port offers it in all.
+  not asked where no one may. Readied, the one put away goes back in the pack (to its cap, as Ready's: Shops, "Stocks to 999"), the ware
+  out of it. Every mode and both inputs (the member's digit with letters), as Ultima V's port offers it in all.
 - **Serpent's Hold's healer could not be reached (both versions' bug, fixed).** The counters' table (D_2CD4, the
   Apple's SHPS file, byte for byte the same) puts the castle's healer on row 0x0C; his counter is on row 0x12, the only
   way to him, so both 1985 games answered "Funny, no response!". The remaster patches SHPS (0x0C to 0x12); the port
@@ -368,7 +452,7 @@ has a Story and Modern difference: a spell refused for its place. Each holds a t
 - **The balloon (design: the Apple II's).** Blink and Gate from the balloon, Dispel aloft, and Open anywhere outdoors in
   it, are cast on the Apple; the PC refused each ("Failed!").
 - **View in a fight (design: the Apple II's).** The Apple refuses it (`spell_view`: "Failed!", paid); the PC let it be
-  cast. View's map is Peer's (C_C403): plan 5c. Until then View is cast and paid for and says "Not yet!".
+  cast. View's map is Peer's (C_C403), done in plan 5c (Items, Peer).
 - **Tremor (design: the Apple II's).** One roll a foe under 192 hit points: half struck for 255, a quarter frightened
   (`spell_tremor`); Lord British spared (the PC struck him for nothing).
 - **A foe frightened was healed (both versions' bug, fixed).** Tremor sets a frightened foe's hit points to 23 (fleeing),
@@ -379,9 +463,9 @@ has a Story and Modern difference: a spell refused for its place. Each holds a t
 - **Dispel and Energy beside the field's edge (PC bug, fixed).** SPL_Dispel and SPL_Energy test only `>= 11` of the
   square beside the caster, so a caster on the field's west or north edge read and wrote outside the field; the Apple
   checks the screen. The port checks all four edges.
-- **Energy in a dungeon (PC bug, for plan 7).** SPL_Energy says "Failed!" on a square not empty and lays the field
-  there anyway (no return after w_Failed); the Apple fails it (`bne @fail`). Dungeons are plan 7's (magic.ts
-  dungeonSpell).
+- **Energy in a dungeon (PC bug, fixed in plan 7a).** SPL_Energy says "Failed!" on a square not empty and lays the
+  field there anyway (no return after w_Failed); the Apple fails it (`bne @fail`): the Apple's (Dungeons, plan 7a;
+  magic.ts dungeonSpell).
 - **Dispel outdoors.** 1985 changed only the window of Britannia it held about the party (D_8742): the field came back
   when the window was read again. The game keeps its own WORLD.MAP (U4Game.world), the squares changed put back as the
   window scrolls past them or is read afresh (a leap, a town).
@@ -393,6 +477,11 @@ has a Story and Modern difference: a spell refused for its place. Each holds a t
   spell's card shows the recipe either way (the owner's).
 - **Resurrect.** Good, with the hit points death left, in both: kept, as the healer's raising (plan 5a).
 - **Mix in a fight.** Neither version has it ("Not Here!"): kept.
+- **Mixing by the keyboard at a full mixture (both versions' bug, fixed).** CMD_Mix takes the reagents and then caps
+  the count (U4_MIX.C: `> 99` back to 99), so a mixture at its cap mixed again lost its reagents for nothing - paid for
+  what the cap threw away, as the shops' row. The controller's dial already stopped at the cap; by the keyboard the
+  Spells list now greys a spell whose mixtures are at it (999 in Story and Modern, 99 in Classic, or over it), any
+  other offered as 1985 offered all (spellCard.ts chooseSpell; mix.test). Every mode.
 
 ## Items (plan 5c)
 
@@ -455,6 +544,10 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   map's creatures and never the fight's foes - its overlay knows no fight - so it only costs karma. Taken as an Apple
   oversight: the PC's. The PC's fight case also cleared all 32 of the map's things, the party's ship, horse or balloon
   among them (a bug); the port takes only Britannia's creatures (0-7), or a town's people, as out of a fight.
+- **The skull in a dungeon's rooms (the PC's; the Apple's refusal its own).** The Apple's underworld Use refuses the
+  skull in any fight below (`game_mode` negative: "no effect"), so no dungeon room took it; its remaster lets it work
+  there. The PC's C_05CE works in a room as in any fight, every foe but Lord British taken, and so does the port
+  (use.ts; combat.ts). The remaster also bars it everywhere in the Abyss (below, The Abyss).
 - **The skull cast into the Abyss (Apple bug, the PC's).** The Apple's `use_skull_at_abyss` loads Y with `#$ea` (its
   own comment: "BUG: should be $ea"), so its +10 is written past the virtues and the party gains nothing. The PC's +10
   to each virtue (karma_inc: an Eighth stays 0), and the skull is gone for good (ST_CAST_SKULL; never found again).
@@ -492,11 +585,10 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
 - **Search first where something lies (the port's, the owner's: Ultima V's).** The A menu puts Search at its head on a
   square where Search would find something now (search.ts somethingHere: the thing not yet had, at its moons, for the
   Avatar it needs; a rune not yet learnt; the telescope); elsewhere Search sits last but Pass. Every mode.
-- **Stubs for the plans to come.** In a dungeon: Search's orbs, fountains and altars' stones (C_B9B2, U4_SRCH2.C) say
-  "Nothing Here!" for now; Peer's level map (C_C23B) draws nothing; Hole up camps on CAMP.DNG (its redraw is plan 7's);
-  the stones at a dungeon's altar and in its altar room (C_0311, C_01E1: plan 7). The Abyss (plan 9): the stones at its
-  last altar (C_0311 at 0x18) and what the bell, book and candle open (the Abyss's door: Enter says "Not open yet").
-  Shrines (plan 6): nothing of this plan's is used at one (their runes are asked for at the door).
+- **What this plan left to the plans after (all done).** Below ground Search's orbs, fountains and altars' stones
+  (C_B9B2, U4_SRCH2.C), Peer's level map (C_C23B), the camp's redraw and the stones at an altar and in its altar room
+  (C_0311, C_01E1): plan 7a (Dungeons). The Abyss's altars (C_0311 at 0x18) and what the bell, book and candle open:
+  plan 9c (The Abyss). The shrines' runes, asked for at the door: plan 6a (Virtue).
 
 ## Virtue (plan 6a)
 
@@ -580,6 +672,9 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   and 99) in the port's words - Astray, Wavering, Seeking, Steadfast, and Ready at 99 - or Ultima IV's own ankh
   (CHARSET's 0) for an Eighth. No numbers: 1985 showed none but its debug readout (the PC's Alt-Z Ctrl-S, the Apple's
   Ctrl-S), and Ultima IV has no dev cheats page yet to show them on (plan 6b's).
+- **The ankh not redrawn (the Apple's own).** The Apple's status line draws an ankh for each virtue at an Eighth and
+  was not redrawn after an attack on townsfolk cost one (the remaster adds the redraw). The PC shows no virtues in play
+  (dspl_Stats); the port's Virtues are read afresh each time they are shown (virtue.ts), so nothing can stand stale.
 - **The shrine as menus (the port's, the spec's word menus).** The virtue a list of the eight the party knows (all
   eight from the start: the gypsy's reading named them); the cycles a list 0-3 by their digits (1985's 0 kept, "unable
   to focus"); each mantra a list of those the party has heard, whole (the mantras are words the game answers to now,
@@ -607,7 +702,9 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   at every load (U4_ANIM.C D_1665, D_1666), so gate 4 always opened onto gate 4 at the full moons. The port began each
   counter at its saved phase, and a game saved late in Trammel's phase came back with the offset moved: gate 4 opened
   onto 6, 7 and 0 only, and the Shrine of Spirituality never came round. Now Felucca's counter is three times Trammel's,
-  Trammel's set as far into its phase as the saved phases need (moons.ts), every mode (world.test).
+  Trammel's set as far into its phase as the saved phases need (moons.ts), every mode (world.test). (The review's fix:
+  the search steps Trammel's counter by two, as the clock does - one step of one left a third of saved phases with it
+  odd, and that gate never moved again; world.test asks for every gate in turn and gate 4 at the full moons.)
 - **The elevation's vision.** C_E6DF draws RUNE_n (the PC's EGA; CGA and the Upgrade's VGA with their looks) with
   Gra_16 at 0, 0: each picture lies within the view, so the port draws the view's part, cleared first (Gra_10).
   Meditating at an elevated virtue's shrine again gives the vision and the spirituality, the Eighth kept (both).
@@ -621,10 +718,46 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
 - **"Thou hast lost an Eighth!" read from the player's file.** karma_dec's line (U4_UTIL.C:77) was written into the
   port; it is read from AVATAR.EXE at D_04D0 (the decompile names no D_; "\n Thou hast lost\n  an Eighth!\n", the
   audit's D_04D2 its "Thou"), its status-area breaks one space in the log (shrineText.test).
-- **Not this plan's.** A dungeon room's victory judged on a stale tile (A8): plan 7. The journal's virtues, visions and
-  notes: plan 6b (a mantra counts as heard there only whole, `forStub(m, true)`: the vocabulary also keeps words that
-  begin with a three-letter mantra - behind, summon, lumber - as plan 3's stub rule keeps any). The dungeons' altars
-  and stones (C_0311, C_01E1): plan 7. The Abyss's altars and the Codex (U4_USE.C:80-140, U4_END.C): plan 9.
+- **What this plan left to the plans after (all done).** A dungeon room's victory judged on a stale tile (A8), and the
+  dungeons' altars and stones (C_0311, C_01E1): plan 7a (Dungeons; Karma in rooms). The journal's virtues, visions and
+  notes: plan 6b (The journal, below; a mantra counts as heard there only whole, `forStub(m, true)`, and since plan
+  "loose ends" a word is learnt for a mantra only as typed it would say it: Talk, "The words heard"). The Abyss's altars and the
+  Codex (U4_USE.C:80-140, U4_END.C): plans 9c and 9d.
+
+## The journal (plan 6b, and the pilot's after it)
+
+The port's (`docs/u4-virtue-audit.md` section 6): 1985 left it to the player's own notebook. Ultima V's journal made
+Ultima IV's (`journal.ts`, `journalPages.ts`, `journalHints.ts`, `journalScreen.ts`), a look from A's menu or its key,
+no turn; kept in the save beside PARTY.SAV, never in it. Each holds a test in `web/tests/u4/` (journal, journalPages,
+journalScreen, journalHints).
+
+- **What it keeps (the port's, every mode).** The places entered, the shrines come to, the visions seen, the Word's
+  syllables heard, the virtues, runes, stones, the key's parts and the companions had, those who would not join; the
+  townsfolk's clues as they were said, with who, where and the move. Only what was heard or seen: a mantra as it was
+  heard (Humility's turned about, Virtue), never a square or an answer the party has not had.
+- **The hints (the port's).** Y on a line: where to go and whom to ask, never the thing itself - no mantra, syllable,
+  square, the stones a key's part takes, the moons' rule or Hawkwind's numbers; who tells of each thing is a fact of the
+  player's files (a place and its record, pinned by a test that the record says it), the hints' words the port's.
+- **A boast is no clue (the owner's, after 12b).** A place's clues never count a humility question's Yes, which costs
+  karma: a humble player can hear them all (journalPages.ts placeCount). The Yes is still taken down when said. Lord
+  British's prisoner ("Are you a pirate?") was the case the pilot found.
+- **Locked doors and fields (the owner's, after 12c and 12d).** Valor's rune (a locked door and energy fields), Jhelom's
+  fighter, the Lycaeum's book and Empath Abbey's mystic armour (locked doors), and the places' line (some wait behind
+  locked doors), pinned by a walk of the places' maps (journalHints.ts THINGS_BARRED).
+- **How four dungeons are reached (the owner's, after 12d).** Pinned by a walk of WORLD.MAP from each mouth: Deceit's on
+  a small isle, Covetous's a lone patch of shore walled in by mountains, Shame's in a hollow an inlet of the sea reaches -
+  each "bring a ship"; Hythloth's in a valley no ship reaches, entered from below Lord British's castle; the Abyss's isle
+  by an inlet, no grass for a balloon (journalHints.ts DUNGEON_WAYS). Cove's: a lake no sea reaches, where a whirlpool
+  carries a ship and the ship stays, or come by balloon (Britannia, Lock Lake).
+- **The Abyss's way in and each dungeon's spells (the owner's, after 12e).** The Abyss's hint tells of the inlet's fleet
+  (C_280A: eight pirate ships as a ship enters, pinned against `exe.pirateFleet` and WORLD.MAP), best run past across the
+  lagoon to the landing, and of the many Dispel, Heal and Undead below. Each dungeon's names the spells it calls for,
+  read from its files at run time: Dispel where an energy field bars the way to a goal, Negate for its Reapers and
+  Balrons, Tremor for its ghosts and zorns in rock, Undead for its undead (dungeonSpells.ts, dungeonReach.ts).
+- **Tips (the owner's, after 12e).** A line on the first page from the start: Tremor reaches foes in rock, Undead puts
+  the undead to flight, Dispel opens fields, Negate stills the Reaper's and the Balron's sleep, a poisoned member is not
+  slept by a foe (a sleep field still takes one), leaving a room costs no virtue, the gremlin by the rules in play, the
+  Abyss's fleet - each pinned by a test of the code it tells of (journalHints.ts tips).
 
 ## Dungeons (plan 7a)
 
@@ -696,7 +829,13 @@ dungeonMagic, dungeonView, dungeonPlay).
   the Apple fails it, nothing laid (plan 5b's row, now done).
 - **The Apple's own (O1), not the port's.** Z-down at the bottom overflowing its stack, a second exit from a room
   underflowing it, its Peer's stack too small for Wrong's fifth level, Wrong's ladders and Covetous's room 11 wrong in
-  its data: the PC's are right, and the port is the PC's.
+  its data: the PC's are right, and the port is the PC's. Boarding a ladder up spawning a frigate: on the Apple the
+  ladder's tile is the first ship's, and B below boarded it; the PC's DNG_main answers B "Not Here!", as the port
+  (dungeonPlay.ts). The remaster's own regressions of 1.2.7 (ghosts and zorns kept off swamp, a dungeon creature
+  refusing to step south) were never 1985's: the port's ghosts and zorns cross swamp, slowed as 1985 (townsfolk.ts,
+  foes.ts), and a creature below refuses only the square it came from, one time in eight allowed (dungeon.ts mayStep).
+  The C64's wind after loading a save below: the PC saves no wind and starts it north (U4_INIT.C), and so does the
+  port's play screen; it does not turn below ground.
 - **The view (the PC's U4_3D.C, in PC EGA).** Four cells and the wall beyond, the faces ahead and beside in ink 1 or 2 by
   the facing's parity, doors, ladders and holes in ink 3: EGA.DRV's table at 0x1F3 makes them green, blue and light grey
   (its Gra_18 blacks a column where its second colour is set, else ORs the first, the same table). Its faces are stepped
@@ -721,11 +860,9 @@ dungeonMagic, dungeonView, dungeonPlay).
 - **Turning, the moons, a room's turns (both, the audit's calls).** Turning is free; the moons stand still below; a
   room's rounds eat no food and count no moves (the owner's fight rule); the whole party on one square kept (O4);
   creatures never hunt (O7); secret doors walked through without finding (O5).
-- **For plan 7b (hooks, 1985's until then; done - below).** `roomFoes` and `roomLeft` (decisions 5 and 6: rooms left cleared, Modern's
-  valor), `seen` (decision 7: the map and the fog - Peer's and View's flood call it; the view does not yet, 7b wires the
-  cells the view shows to it). "Who opens?" is read from AVATAR.EXE now (D_2298), in Britannia too.
-  **Plan 9:** the Abyss - its entrance ("Not open yet"), its altars (the stones on a corridor's altar say "Hmm...No
-  effect!" for now), its rooms (their index is there).
+- **What this plan left to the plans after (all done).** Decisions 5, 6 and 7 (rooms left cleared, Modern's valor for
+  a room, the map and the fog): plan 7b (below). The Abyss's entrance, altars and rooms: plan 9c (The Abyss). "Who
+  opens?" is read from AVATAR.EXE (D_2298), in Britannia too.
 
 ## Dungeons (plan 7b)
 
@@ -791,6 +928,12 @@ V's layout with Ultima IV's content; the pages and their order are 1985's, the k
   99, in line. Nothing reaches the frame's column in either look (ztats.test; the browser's screenshots
   `screenshots/u4-999-*.png`, out of git). The menus that show a count (Ready's "Dagger (999)", Mix's "Blink x999",
   the spell card's "Mixed 999", a shop's dial) are wide enough as they are.
+- **Four figures (display only).** Enhanced's arms count the readied with the stock, so 999 daggers packed and eight
+  readied are 1007: the name a letter shorter again, every line inside the box's 13 cells (ztats.test). Retro shows the
+  stock alone, as 1985.
+- **The key's line (the Apple's own).** The Apple's Ztats ran the bell's and book's letters into the key's line where the
+  candle was not held (a branch past its heading); the PC's U4_Z.C prints each line apart, as the port (ztatsRetro.ts
+  itemLines). Its stack overflow in a fight is the Apple's too (Combat).
 
 ## The Pause menu (plan "loose ends")
 
@@ -812,6 +955,13 @@ holds a test in `web/tests/u4/pause.test.ts`.
   below).
 
 
+## Input (plan 12a)
+
+- **The keyboard read as a controller (the owner's, 2026-11-20; every mode).** In Controller input a keyboard is a pad
+  everywhere, Ultima IV's own prompts too - the arrows the d-pad, Z A, X B, Escape Start - as Ultima V reads it; Classic
+  input keeps 1985's letters (keyboardPad.ts). X's attack backed out of keeps a fight's turn and holds the clock above
+  ground; the gypsy's dilemma takes the letters it names in either input (the review's, plan 12a).
+
 ## Ready, Wear and New Order (plan "loose ends")
 
 1985's R, W and N (CMD_Ready C_7631, CMD_Wear C_7732, CMD_NewOrder C_7034; the Apple's `cmd_ready_weapon`,
@@ -820,7 +970,7 @@ AVATAR.EXE (`armsText.ts`). Each holds a test in `web/tests/u4/ready.test.ts`.
 
 - **By menus (the port's).** Who from a menu of the party (a party of one straight to the Avatar, as AskChara's "1"),
   then what from the party's stock by the file's names, each line keyed by its 1985 letter; New Order - the Pause
-  menu's Party order, as Ultima V's port has it, and N with letters - its two from menus of the companions alone. 1985's answers are the same: the ware readied, the one put away back in the pack (to 99),
+  menu's Party order, as Ultima V's port has it, and N with letters - its two from menus of the companions alone. 1985's answers are the same: the ware readied, the one put away back in the pack (to its cap: Shops, "Stocks to 999"),
   the ware's name said; the records exchanged whole.
 - **What cannot be refused is never offered (the port's).** A ware the member's class may not ready (D_2334) is grey,
   1985's "A <class> may NOT use a <ware>" its note, and cannot be chosen; nothing not in stock is listed ("None left!"
@@ -860,6 +1010,8 @@ story, the gypsy's reading, the farewell - every word read from the player's TIT
 picture from its LZW pictures (`storyPages.ts`, `gypsyCards.ts`, `storyPicture.ts`). Each holds a test in
 `web/tests/u4/story.test.ts`, `gypsyCards.test.ts`, `storyPicture.test.ts`, `newGame.test.ts` or `titleExe.test.ts`.
 
+- **Lady or Sir (the remaster's neutral choice not taken).** The Apple's remaster adds a neutral symbol to the gender
+  question; the port asks 1985's two, Lady or Sir (the shared creation's questions: an upstream file).
 - **"Honestly claim" (PC text slip, fixed: B3, the spec's small text fixes).** The dilemma of Honesty and Valor
   (STR(0x02)) reads "thou may Honesty claim obedience" on the PC; the Apple II prints "Honestly" (NEWGAME.s). The
   port fixes the string as it reads it (`data/patches.ts TEXT_FIXES`, applied only where the words are 1985's). Every
@@ -919,6 +1071,9 @@ dungeonPlay).
   with no spell that reaches every foe (Tremor, Undead, Sleep, Jinx) could be held in a room's pocket by one (the reach
   pilot met it in a room of level 7). A blow or missile now goes into a secret door with a foe or member in it; an
   empty one still stops it, as the wall it looks (`game/combat.ts` nextStep; any dungeon's rooms, the Abyss's too).
+- **The skull in the Abyss (the PC's; the remaster's ban not taken).** The Apple's remaster refuses the skull anywhere
+  in the Abyss; the PC's C_05CE works there as anywhere but the mouth, where the skull is cast in (+10 each virtue), and
+  so does the port (use.ts). A change of play: kept for the owner.
 - **Fixed for the Codex (B2, both versions' slip; read in 9c, used in 9d).** The square a party failing Humility's
   question is sent to is the new game's start beside Magincia (0xBA, 0xAB), grass, not 1985's (0xBA, 0xAC), the sea
   (`data/endText.ts` returns).
@@ -963,13 +1118,33 @@ endText, pause).
   last level, so Journey Onward goes back below and the ending can be seen again.
 - **The chamber's lists in a box low in the view (the port's)**, as Ultima V's shrines' choices, so the key and the
   symbol stay in sight as they are answered.
+- **Thrown out of the Codex (the Apple's stack, its own).** The Apple left two BRUN frames on its stack when the Codex
+  threw the party out (the remaster's "stack overflow if kicked out of Codex"); the port's every failure returns
+  through one way out to the Abyss's mouth (codex.ts sendOut).
 
-## Cheats (plan 9d)
+## Cheats (plans 9d and 12a)
 
-Ultima IV's own page on its Pause menu, after Settings, as Ultima V's port has its Cheats: Add word alone (Ultima V's
-letter picker and answers). A word Ultima IV answers to, made known as if heard; the Word of Passage whole marks its
-three syllables heard (the journal shows them), "infinity" is then offered whole at the Codex. Both are answered whole
-only: no "veranda" or "infinite" heard says them. 1985 had none.
+Ultima IV's own page on its Pause menu, after Settings, as Ultima V's port has its Cheats; 1985 had none (`cheats.ts`;
+`cheats.test.ts`).
+
+- **Add word (plan 9d).** Ultima V's letter picker and answers. A word Ultima IV answers to, made known as if heard; the
+  Word of Passage whole marks its three syllables heard (the journal shows them), "infinity" is then offered whole at
+  the Codex. Both are answered whole only: no "veranda" or "infinite" heard says them.
+- **Ultima V's two tiers (the owner's, plan 12a).** The players' tier, always offered, helps with the grind: Full
+  restore, Return to castle, Summon a ship, Gold +500, Food +100, gems, keys and torches, the six bought reagents, Add
+  word - none of it costing karma (Ultima V charges its Modern Deeds pool; Ultima IV has only the eight virtues the quest
+  is made of). The development tier, in red, offered only with the development cheats on (the dev server, `?dev`, the
+  desktop's `--dev`, the Konami code), may break a game: Raise every level, Exit dungeon, Auto kill, Slay every foe (no
+  experience, no valor), Mix 10 of every spell, nightshade and mandrake, the quest's items, the mystic arms, the
+  companions, Raise a virtue (Ultima V's Renew virtue: to 99, then elevated), Go to... Ultima IV's places. None moves the
+  party or brings companions in the Codex's chamber.
+- **Summon a ship (the owner's, after 12d; the players' tier, every mode).** Offered where the party has no ship to sail
+  the sea with - none aboard, none left but on Lock Lake - and not in a fight: a ship left on the open sea's water
+  nearest the gate of Lord British's castle (just south of it, as WORLD.MAP has it; the next nearest where something
+  stands there), among Britannia's things wherever the party is, its hull the boarding's 50. A ship is otherwise had only
+  from a pirate beaten (Britannia, below: Lock Lake).
+- **The remasters' trainers (not taken).** Steering the balloon, avoiding combat, rapid travel, no idle pass, a question
+  before leaving a town: none is offered; the balloon drifts by the wind alone (move.ts drift), as 1985's.
 
 ## Period looks (plan 10a)
 
@@ -980,6 +1155,22 @@ The looks drawn from the player's PC files (PC CGA, the Upgrade's VGA; `docs/u4-
   CGA's palette 1 at high intensity (light cyan, light magenta, white). Both of 1985's drivers set mode 4 with the
   intensity bit clear (AVATAR.EXE's CGA.DRV, `CGA_DRV.ASM:1234-1245`; TITLE.EXE's, `SRC-TITLE/GRAPH.ASM:1383-1395`):
   black, cyan, magenta and light grey, as Ultima V's CGA look has them. `u4/data/shapes.ts CGA_PALETTE`.
+
+## The looks and the sound (plans 8, 10 and 11)
+
+Checked for what changes the game as played (the walkthrough audit's 6.2): no rule, die or turn is a look's or a
+sound's - a look never spends the game's random, and the port keeps no real-time clock, so a sound waits out only its
+own time. Each look's and sound's fidelity is `docs/u4-looks-audit.md`'s and `docs/u4-sound-audit.md`'s.
+
+- **The spell at work by name and turns (the port's, Enhanced).** The band under the party names the aura - Jinx,
+  Negate, Protection, Quickness, or the horn ("Horn", the port's word) - with its turns left (enhanced.ts); 1985 showed
+  its letter alone, beside the food (Retro keeps that). The horn's ten turns are those that keep the Isle of Deeds'
+  daemons away (Items), now in sight.
+- **The Apple's own.** A packed picture corrupted where its header ends on a page boundary, the Mockingboard's
+  activation, the music's channels, the title demo's overrun, Ctrl+V's music, the IIgs's and the Echo+'s cards (the
+  remaster's fixes and additions): the Apple's own unpacker and sound cards. (Its 1.2.6, the gold given matching the
+  gold printed, mended a regression of its own.) The port decodes the PC's pictures (data/lzw.ts, rle.ts) and plays
+  its own score.
 
 ## The C64 look (plan 10c)
 
