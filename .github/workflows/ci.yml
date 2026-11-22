@@ -74,7 +74,11 @@ jobs:
       - run: if [ -f ../gamedata/ultima5/DATA.OVL ]; then npm test; else npm run test:nodata; fi
       # Ultima IV's own tests, where its files are here.
       - run: if [ -f ../gamedata/ultima4/AVATAR.EXE ]; then npm run test:u4; fi
+      # Ultima IV's files' fingerprints, taken before the files go, for the check of the build below.
+      - run: if [ -f ../gamedata/ultima4/AVATAR.EXE ]; then node --import ./tools/node-ts.mjs tools/u4-package-check.ts --prints="$RUNNER_TEMP/u4-prints.json"; fi
       # The game's files go before the build, as they do for the site.
       - run: find gamedata -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} +
         working-directory: ${{ github.workspace }}
       - run: npm run build
+      # The site carries none of Ultima IV's files (tools/u4-package-check.ts), where the fingerprints were taken.
+      - run: if [ -f "$RUNNER_TEMP/u4-prints.json" ]; then node --import ./tools/node-ts.mjs tools/u4-package-check.ts --against="$RUNNER_TEMP/u4-prints.json" dist; fi

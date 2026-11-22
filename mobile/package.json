@@ -1,7 +1,7 @@
 {
-  "name": "ultima5-mobile",
+  "name": "ultima4-mobile",
   "private": true,
-  "description": "Ultima V as a Capacitor app: the web build wrapped for Android handhelds.",
+  "description": "Ultima IV as a Capacitor app: the web build wrapped for Android handhelds.",
   "scripts": {
     "bundle": "node bundle.cjs",
     "sync": "cap sync android",

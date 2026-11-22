@@ -67,34 +67,37 @@ function brandOf(v) {
 
 module.exports = brandOf({
   /** The page's GAME_ID: its storage keys' prefix, which the app reads in a Steam launch's saves. */
-  id: 'ultima5',
+  id: 'ultima4',
   /** The game's name: the product, the app's data folder, and every message that names the game. */
-  name: 'Ultima V',
+  name: 'Ultima IV',
   /** Its full title: the package's description, the Linux menu entry's comment, the Flatpak's. */
-  title: 'Ultima V: Warriors of Destiny',
+  title: 'Ultima IV: Quest of the Avatar',
   /** The app id on every system: the Mac bundle, the Windows installer, the Flatpak. */
-  appId: 'com.synthwavepixel.ultima5',
+  appId: 'com.synthwavepixel.ultima4',
   /** The GitHub repository the releases (and updates) and issues are on, as the page's REPO. */
-  repo: 'synthwave-pixel/ultima5',
+  repo: 'synthwave-pixel/ultima4',
   /** The global a running game sets on the page (web/src/main.ts), which the smoke test waits for. */
-  global: 'u5',
+  global: 'u4',
   /** The Flatpak's description, a paragraph each, as Discover and GNOME Software show it. */
   about: [
-    "A new engine for the 1988 role-playing game Ultima V: Warriors of Destiny. It plays your own copy of the MS-DOS game, which it does not include: point it at a GOG installation, the game's folder or a .zip of its files.",
-    "Play it with a controller, a keyboard or a touch screen, in the original look or a modern one, with a map that fills in as you explore, a journal of the quest and the clues you have heard, and the 1988 game's bugs fixed.",
+    "A new engine for the 1985 role-playing game Ultima IV: Quest of the Avatar. It plays your own copy of the MS-DOS game, which it does not include: point it at a GOG or Steam installation, the game's folder or a .zip of its files.",
+    "Play it with a controller, a keyboard or a touch screen, in the look of the PC, the Apple II, the Commodore 64 or the Upgrade, or a modern one, with a journal of the quest and the clues you have heard, and the 1985 game's bugs fixed.",
   ],
   steam: {
     /** The game's app id in Steam. */
-    appId: '3067520',
+    appId: '3067510',
     /** Its folder in a library's steamapps/common (the app manifest's installdir). */
-    installDir: 'Ultima V',
+    installDir: 'Ultima IV',
     /** The one name every save file of a Steam launch has, which the game's cloud rule syncs (steamSaves.cjs). */
-    saveFile: 'SAVED.GAM',
+    saveFile: 'GAME.SAV',
   },
   scan: {
-    /** A folder named like the game: u5, ultima5, Ultima 5, Ultima V, with a trademark sign, an extension or more after. */
-    folder: /^(u5|ultima[\s_-]*(5|v))(?![a-z0-9])/i,
+    /**
+     * A folder named like the game: u4, ultima4, Ultima 4, Ultima IV (Steam's), with a trademark or registered sign
+     * after Ultima or after the number (Ultima™ IV, Ultima IV™.app), an extension or more after; never Ultima V's or VI's.
+     */
+    folder: /^(u4|ultima[\u2122\u00ae]?[\s_-]*(4|iv))(?![a-z0-9])/i,
     /** The file a copy of the game is known by. */
-    marker: 'DATA.OVL',
+    marker: 'AVATAR.EXE',
   },
 });

@@ -1,8 +1,8 @@
 {
-  "name": "ultima5-desktop",
-  "productName": "Ultima V",
-  "version": "1.1.0",
-  "description": "Ultima V: Warriors of Destiny, a new engine for the DOS game's files, as a desktop app",
+  "name": "ultima4-desktop",
+  "productName": "Ultima IV",
+  "version": "1.0.0",
+  "description": "Ultima IV: Quest of the Avatar, a new engine for the DOS game's files, as a desktop app",
   "author": "synthwave-pixel",
   "license": "MIT",
   "private": true,
@@ -125,7 +125,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/synthwave-pixel/ultima5.git"
+    "url": "https://github.com/synthwave-pixel/ultima4.git"
   },
   "dependencies": {
     "@particle/dbus-next": "0.11.4",

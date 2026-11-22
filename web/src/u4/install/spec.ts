@@ -167,4 +167,7 @@ export const ULTIMA4: GameSpec = {
   mustBeKnown: ['AVATAR.EXE'],
   known: KNOWN_U4,
   keep: (path, base) => (UPGRADE_FILE.test(path) ? `UPGRADE/${base}` : null),
+  // The Upgrade's files the app's scans read beside the names: the desktop's a folder down from the copy, Android's
+  // picker deeper, so the folder named upgrade may be at the path's start or after a folder.
+  extra: UPGRADE_FILE.source,
 };

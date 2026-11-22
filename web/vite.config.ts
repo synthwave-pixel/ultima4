@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { configDefaults } from 'vitest/config';
 
 /** The developer's own copy of the DOS files, for the tests and the dev server (gamedata/README.md). */
 const GAMEDATA = fileURLToPath(new URL('../gamedata/ultima5', import.meta.url));
@@ -73,10 +74,13 @@ function devGameData(): Plugin {
  */
 function tests(mode: string): string[] {
   const dir = fileURLToPath(new URL('tests', import.meta.url));
-  if (mode === 'nodata')
-    return readdirSync(dir)
-      .filter((f) => f.endsWith('.test.ts') && !/helpers|gamedata/i.test(readFileSync(join(dir, f), 'utf8')))
-      .map((f) => `tests/${f}`);
+  const noData = (sub: string) =>
+    readdirSync(join(dir, sub))
+      .filter((f) => f.endsWith('.test.ts') && !/helpers|gamedata/i.test(readFileSync(join(dir, sub, f), 'utf8')))
+      .map((f) => `tests/${sub ? `${sub}/` : ''}${f}`);
+  // And Ultima IV's release pins (its desktop and Android ids, the package check), which need no game files, so that a
+  // checkout without them (a fork's pull request) still sees an id moved back.
+  if (mode === 'nodata') return [...noData(''), ...noData('u4').filter((f) => /^tests\/u4\/(desktop|packageCheck)/.test(f))];
   if (mode === 'u4') {
     if (process.env.VITEST && !existsSync(join(GAMEDATA_U4, 'AVATAR.EXE'))) {
       console.error(
@@ -109,6 +113,12 @@ function tests(mode: string): string[] {
 
 /** Ultima V's brand, for Ultima V's tests (tests/brand.ultima5.ts). */
 const BRAND_U5 = fileURLToPath(new URL('tests/brand.ultima5.ts', import.meta.url));
+
+/**
+ * Ultima V's tests that pin what this repository changes on purpose, left out of its runs: the desktop app's names and
+ * ids (desktop/brand.cjs) are Ultima IV's here, which tests/u4/desktopBrand.test.ts pins; ultima5 runs them.
+ */
+const NOT_HERE = ['tests/desktopBrand.ultima5.test.ts'];
 
 /** The tests by game: Ultima V's (all but tests/u4) and Ultima IV's; a game with none is left out. */
 function split(globs: string[]): [string, string[]][] {
@@ -246,7 +256,7 @@ export default defineConfig(({ mode }) => ({
     projects: [
       ...split(tests(mode)).map(([name, include]) => ({
         extends: true as const,
-        test: { name, include },
+        test: { name, include, ...(name === 'ultima5' ? { exclude: [...configDefaults.exclude, ...NOT_HERE] } : {}) },
         ...(name === 'ultima5' ? { resolve: { alias: [{ find: /^(?:\.{1,2}\/)+(?:src\/)?brand\.ts$/, replacement: BRAND_U5 }] } } : {}),
       })),
     ],
