@@ -129,3 +129,12 @@ Test `web/tests/u4/autocombat.test.ts`.
   B twice's timing; the seam's collapse at the merge (`override` on the three getters; padWiring's bridge and InTwos
   removed, main.ts's call with them).
 - [ ] All checks green (counts recorded); fresh opus whole-branch review; Critical/Important fixed by TDD; commit.
+
+## After the merge (ultima5#47 in Ultima IV's main)
+
+The stopgap is collapsed: `web/src/u4/ui/padWiring.ts` and u4/main.ts's `wirePad` call are gone, the shared page's
+hooks asking U4Game's three `override` getters themselves, W, A, S and D read as ways by the page's own InTwos
+(game/input.ts asPad, which keyboardPad.ts padKey is in Controller input). Nothing shims the instance's
+`lastCommandPrompt` or `commandPrompt` now: no shared code Ultima IV runs reads them. `web/tests/u4/pageHarness.ts` is
+a thin wrapper over upstream's `web/tests/pageHarness.ts` (Start, Select and `press`, which upstream's lacks), and
+padFeatures, inTwos, pauseOverMenu and autoKeysBetween run through the page's hooks alone.

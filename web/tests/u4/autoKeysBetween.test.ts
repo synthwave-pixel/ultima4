@@ -15,7 +15,6 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { wirePad } from '../../src/u4/ui/padWiring.ts';
 import { field } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
 import { PAD, pageHarness } from './pageHarness.ts';
@@ -42,11 +41,7 @@ afterEach(() => {
 
 /** `button` pressed on the pad through the page's own hooks: the key the game is given for it. */
 async function pressed(g: U4Game, button: number, code: number): Promise<number> {
-  const run = await pageHarness(
-    g,
-    (screen) => wirePad(g, screen),
-    () => true,
-  );
+  const run = await pageHarness(g);
   const codes = run.press(button);
   expect(codes).toEqual([code]);
   return codes[0];
