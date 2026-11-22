@@ -963,6 +963,14 @@ holds a test in `web/tests/u4/pause.test.ts`.
   everywhere, Ultima IV's own prompts too - the arrows the d-pad, Z A, X B, Escape Start - as Ultima V reads it; Classic
   input keeps 1985's letters (keyboardPad.ts). X's attack backed out of keeps a fight's turn and holds the clock above
   ground; the gypsy's dilemma takes the letters it names in either input (the review's, plan 12a).
+- **Two ways held aboard ship (port bug, fixed: Ultima V's rule, ultima5#40; every mode).** A ship's turn spends the
+  move (CMDDIR_Up and its fellows' "Turn North!", move.ts), as 1985's; and 1985's keyboard repeated only the last key
+  held. The port's Max input repeats each key held on its own (ui/holds.ts), so two arrow keys held went in turn -
+  "Turn North!", "Turn East!" - and the ship never sailed. Aboard ship at Britannia's prompt a held way now goes two at
+  a time, turn then sail (Ultima V's ui/inTwos.ts, by U4Game.sailsInTwos, set in u4/main.ts: the page's own asks for
+  Ultima V's world-map prompt, which Ultima IV's play does not name). Presses go as pressed; on foot, a horse, the
+  balloon, a town or a fight nothing changes. The arrow keys only: W, A, S and D, the d-pad in Controller input, are
+  read as ways after the rule (keyboardPad.ts), as in Ultima V - its upstream's to take. `web/tests/u4/inTwos.test.ts`.
 
 ## Ready, Wear and New Order (plan "loose ends")
 

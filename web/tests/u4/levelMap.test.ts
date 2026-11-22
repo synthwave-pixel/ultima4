@@ -21,6 +21,9 @@ import { atDungeon } from './dungeonHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 import { FakePlatform } from '../helpers.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
+import type { ViewDrawn } from '../../src/game/io.ts';
+import { EGA_RGBA, Framebuffer, HI, HI_HEIGHT, HI_WIDTH, TILE_X, TILE_Y } from '../../src/ui/framebuffer.ts';
+import { ViewGlide } from '../../src/ui/viewGlide.ts';
 
 beforeEach(memoryStore);
 afterEach(() => useStore());
@@ -364,5 +367,50 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     steps(g, p, [Pad.A, 'Change View']);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
     expect(g.options.dungeonView).toBe('mini');
+  });
+});
+
+/**
+ * Ultima V's issue #44: Smooth motion over the whole-level map kept the squares slid out of view by their place on the
+ * level - but an 8-square level shown 11 wide has a place in the view twice, and the edge sliding away showed squares
+ * from across the view, black on the map. Ultima IV's level is the shared map's (game/dungeonMap.ts), handed to the
+ * glide (ui/viewGlide.ts) as a level that wraps within the view, where nothing slid out is kept.
+ */
+describe('Smooth motion over the whole-level map below', () => {
+  const fonts = [{ rows: new Uint8Array(128 * 8) }, { rows: new Uint8Array(128 * 8) }];
+  const WALKER = 2;
+  const tiles = new Uint8Array(512 * 128);
+  tiles.fill(0x44, WALKER * 128, WALKER * 128 + 128);
+  const CELL = 16 * HI;
+
+  it('hands the glide the level as one that wraps within the view, and the edge sliding away goes black', () => {
+    const { g, p, play } = onScreen('standard');
+    const views: ViewDrawn[] = [];
+    p.draw.viewDrawn = (v) => void (v && views.push(v));
+    g.options.dungeonView = 'full';
+    markCells(g, [[0, 3, 3], [0, 4, 3]], SEEN); // prettier-ignore
+    const refresh = (): void => (play as unknown as { refresh(): void }).refresh();
+    refresh();
+    g.s.x = 4; // a step east along the corridor
+    refresh();
+    const [was, now] = views.slice(-2);
+    expect([was.scene === now.scene, was.wrap, now.wrap]).toEqual([true, 8, 8]);
+    expect(now.origin!.x - was.origin!.x).toBe(1);
+    // The two views on a screen of their own: black but a square seen at view column 8, a step later 7.
+    const fb = new Framebuffer(tiles, fonts);
+    const paint = (seen: number): void => {
+      for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) fb.tile(x === seen ? WALKER : 0, TILE_X + x * 16, TILE_Y + y * 16);
+    };
+    const vg = new ViewGlide(fb, () => 150);
+    paint(8);
+    vg.drawn(was, 0);
+    vg.moving(0);
+    paint(7);
+    vg.drawn(now, 0);
+    expect(vg.moving(1000)).toBe(true);
+    // Halfway, the half-square at the left edge, sliding away: black, not the square seen from across the view.
+    const out = new Uint32Array(HI_WIDTH * HI_HEIGHT);
+    vg.paint(1085, out);
+    expect(out[(TILE_Y * HI + 3 * CELL) * HI_WIDTH + TILE_X * HI + 2]).toBe(EGA_RGBA[0]);
   });
 });

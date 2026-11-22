@@ -22,6 +22,7 @@ import { newVirtueState, type VirtueState } from './virtue.ts';
 import { newJournalState, type JournalState } from './journal.ts';
 import type { MappedState } from './levelMap.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
+import { isShip } from './move.ts';
 
 /** An empty table of 32 creatures or things. */
 const noOne = (): Npcs => readNpcs(new Uint8Array(256));
@@ -115,6 +116,18 @@ export class U4Game extends GameCore {
   }
   get inCombat(): boolean {
     return this.battle !== null;
+  }
+  /** A ship in Britannia, any facing, out of a fight: its turn spends the move (move.ts, "Turn East!"). */
+  override get aboardShip(): boolean {
+    return this.s.location === 0 && this.battle === null && isShip(this.s.transport);
+  }
+  /**
+   * Whether two ways held go two at a time now - turn, then sail (ui/inTwos.ts, Ultima V's issue #40): a ship at
+   * Britannia's prompt. Held in turn, two arrow keys (each repeating at Max input's pace, holds.ts) only turned it, and
+   * it never sailed; 1985's keyboard repeated the last key held alone.
+   */
+  get sailsInTwos(): boolean {
+    return this.inPlay && this.awaitingCommand && this.aboardShip;
   }
 
   /** Where the party is, by the game's own names (AVATAR.EXE's). */

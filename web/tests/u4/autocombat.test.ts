@@ -45,6 +45,25 @@ describe('auto combat', () => {
     expect(autoKeys(g, 0)).toEqual([0x41, K.Right]);
   });
 
+  // Ultima V's issue #40: its auto combat loosed where the aim began - the nearest foe, or the one last struck -
+  // though rocks stood between. Ultima IV's aims by the way the shot flies (snap.ts, combat.ts reachFoe): never so.
+  it('shoots the foe in the open, not the nearer, weaker one behind the rocks', () => {
+    const { g, b } = field(
+      [
+        [5, 5],
+        [2, 9],
+      ],
+      1,
+      BOW,
+    );
+    g.options.autoCombat = 'all';
+    b.field[5 * 11 + 4] = WALL; // the mountains between the archer and the foe east, three squares off
+    b.foes[0]!.hp = 1;
+    b.foes[1]!.hp = 30;
+    b.snap = 0; // struck last, too
+    expect(autoKeys(g, 0)).toEqual([0x41, K.Down]);
+  });
+
   it('steps the shortest way round a wall to the nearest foe', () => {
     const { g, b } = field([[5, 5]]);
     g.options.autoCombat = 'all';
