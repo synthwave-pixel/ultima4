@@ -137,6 +137,10 @@ export function* packageFiles(path: string): Generator<{ path: string; bytes: Ui
     yield { path: rel, bytes: new Uint8Array(readFileSync(full)) };
     if (/\.asar$/i.test(rel)) for (const f of asarFiles(full)) yield { path: `${rel}/${f.path}`, bytes: f.bytes };
   }
+  // An archive given alone: the files it keeps unpacked lie beside it, where a folder's walk would have read them.
+  const unpacked = `${path}.unpacked`;
+  if (!statSync(path).isDirectory() && existsSync(unpacked))
+    for (const [rel, full] of walk(unpacked)) yield { path: `${basename(unpacked)}/${rel}`, bytes: new Uint8Array(readFileSync(full)) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -152,34 +156,39 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!existsSync(join(gamedata, 'ultima4', 'AVATAR.EXE'))) stop(`no fingerprints given, and no game files in ${gamedata}`);
     return gamePrints(await gameFiles(gamedata));
   };
-  const out = arg('prints');
-  if (out) {
-    const prints = await fromGame();
-    writeFileSync(out, JSON.stringify(prints));
-    console.log(`u4-package-check: ${Object.keys(prints.bytes).length} fingerprints and ${prints.names.length} names in ${out}`);
-    if (targets.length === 0) process.exit(0);
+  try {
+    const out = arg('prints');
+    if (out) {
+      const prints = await fromGame();
+      writeFileSync(out, JSON.stringify(prints));
+      console.log(`u4-package-check: ${Object.keys(prints.bytes).length} fingerprints and ${prints.names.length} names in ${out}`);
+      if (targets.length === 0) process.exit(0);
+    }
+    const against = arg('against');
+    if (targets.length === 0) stop('nothing to check: name a folder or an .asar');
+    const prints = against ? (JSON.parse(readFileSync(against, 'utf8')) as Prints) : await fromGame();
+    let found = 0;
+    for (const t of targets) {
+      if (!existsSync(t)) stop(`${t} is not there`);
+      let count = 0;
+      const finds = checkPackage(
+        (function* () {
+          for (const f of packageFiles(t)) {
+            count++;
+            yield f;
+          }
+        })(),
+        prints,
+      );
+      for (const f of finds) console.log(`${t}: ${f.path} is ${f.why === 'bytes' ? 'the game’s' : 'named as the game’s'} ${f.game}`);
+      console.log(
+        `u4-package-check: ${t}: ${count} files, ${finds.length === 0 ? 'none of them the game’s' : `${finds.length} of the game’s`}`,
+      );
+      found += finds.length;
+    }
+    process.exit(found > 0 ? 1 : 0);
+  } catch (e) {
+    // Fingerprints or a package that will not read: no check was made, which is not a find.
+    stop(e instanceof Error ? e.message : String(e));
   }
-  const against = arg('against');
-  if (targets.length === 0) stop('nothing to check: name a folder or an .asar');
-  const prints = against ? (JSON.parse(readFileSync(against, 'utf8')) as Prints) : await fromGame();
-  let found = 0;
-  for (const t of targets) {
-    if (!existsSync(t)) stop(`${t} is not there`);
-    let count = 0;
-    const finds = checkPackage(
-      (function* () {
-        for (const f of packageFiles(t)) {
-          count++;
-          yield f;
-        }
-      })(),
-      prints,
-    );
-    for (const f of finds) console.log(`${t}: ${f.path} is ${f.why === 'bytes' ? 'the game’s' : 'named as the game’s'} ${f.game}`);
-    console.log(
-      `u4-package-check: ${t}: ${count} files, ${finds.length === 0 ? 'none of them the game’s' : `${finds.length} of the game’s`}`,
-    );
-    found += finds.length;
-  }
-  process.exit(found > 0 ? 1 : 0);
 }

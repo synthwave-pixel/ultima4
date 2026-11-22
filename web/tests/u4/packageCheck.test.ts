@@ -86,6 +86,19 @@ describe('the package check', () => {
     ).toEqual(['app.asar/b.bin', 'app/b.bin']);
   });
 
+  it('reads an archive given alone with the files kept unpacked beside it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'u4-pkg-'));
+    temps.push(dir);
+    mkdirSync(join(dir, 'app'));
+    writeFileSync(join(dir, 'app', 'a.txt'), 'a');
+    writeFileSync(join(dir, 'app', 'b.bin'), 'a made-up map of a made-up world');
+    const asarCli = fileURLToPath(new URL('../../../desktop/node_modules/@electron/asar/bin/asar.js', import.meta.url));
+    execFileSync(process.execPath, [asarCli, 'pack', join(dir, 'app'), join(dir, 'app.asar'), '--unpack', '*.bin']);
+    const paths = [...packageFiles(join(dir, 'app.asar'))].map((f) => f.path).sort();
+    expect(paths).toEqual(['app.asar', 'app.asar.unpacked/b.bin', 'app.asar/a.txt']);
+    expect(checkPackage(packageFiles(join(dir, 'app.asar')), prints).map((f) => f.path)).toEqual(['app.asar.unpacked/b.bin']);
+  });
+
   it('keeps its fingerprints in a file, checked against later without the game, and exits 1 on a find', () => {
     const dir = mkdtempSync(join(tmpdir(), 'u4-pkg-'));
     temps.push(dir);
@@ -105,5 +118,16 @@ describe('the package check', () => {
     expect(dirty.status).toBe(1);
     expect(dirty.stdout).toContain('WORLD.MAP is the game’s ultima4/WORLD.MAP');
     expect(run(join(dir, 'nowhere')).status).toBe(2);
+    // Fingerprints it cannot read are no check at all: it cannot run, which is not a find.
+    writeFileSync(join(dir, 'broken.json'), '{ not json');
+    const broken = spawnSync(
+      process.execPath,
+      ['--import', './tools/node-ts.mjs', tool, `--against=${join(dir, 'broken.json')}`, join(dir, 'clean')],
+      {
+        cwd: web,
+        encoding: 'utf8',
+      },
+    );
+    expect(broken.status).toBe(2);
   });
 });

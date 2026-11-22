@@ -82,7 +82,10 @@ describe("finding the player's copies", () => {
 
   const scan = () =>
     findCopies(
-      roots({ platform: 'darwin', home, env: {}, appDir: join(home, 'apps'), drives: [], steamLibraries: [join(home, 'lib')] }),
+      // The Mac's roots, but those outside this made-up home (/Applications, where a real copy may be installed).
+      roots({ platform: 'darwin', home, env: {}, appDir: join(home, 'apps'), drives: [], steamLibraries: [join(home, 'lib')] }).filter(
+        (r) => r.startsWith(home),
+      ),
       [...ULTIMA4.required],
       {
         platform: 'darwin',
