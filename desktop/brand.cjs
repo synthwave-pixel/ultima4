@@ -80,8 +80,8 @@ module.exports = brandOf({
   global: 'u4',
   /** The Flatpak's description, a paragraph each, as Discover and GNOME Software show it. */
   about: [
-    "A new engine for the 1985 role-playing game Ultima IV: Quest of the Avatar. It plays your own copy of the MS-DOS game, which it does not include: point it at a GOG or Steam installation, the game's folder or a .zip of its files.",
-    "Play it with a controller, a keyboard or a touch screen, in the look of the PC, the Apple II, the Commodore 64 or the Upgrade, or a modern one, with a journal of the quest and the clues you have heard, and the 1985 game's bugs fixed.",
+    "A new engine for the 1985 role-playing game Ultima IV: Quest of the Avatar, in which the quest is to live by the eight virtues and become the Avatar. It plays your own copy of the MS-DOS game, which it does not include: it finds a Steam installation by itself, or takes GOG's, the game's folder or a .zip of its files.",
+    "Play it with a controller, a keyboard or a touch screen, in a remastered look or as the PC, the Apple II, the Commodore 64 and the Ultima IV Upgrade drew it, with the Upgrade's music, a journal of the quest and the clues you have heard, talk by the words you have learned, and the 1985 game's bugs fixed.",
   ],
   steam: {
     /** The game's app id in Steam. */

@@ -1,0 +1,165 @@
+# What is new in Ultima IV, in full
+
+Everything the engine adds to the 1985 game, and what it changes. Each
+change to the rules is an option, with 1985's as one of the choices;
+[Fixing 1985](fixing-1985.md) has every rule in detail, how each was
+checked against the PC and Apple II originals, and why each choice was
+made. Back to the [README](../README.md).
+
+## The interfaces and the looks
+
+Two interfaces (Gameplay → Interface):
+
+- **Enhanced**, the default: the screen drawn at four times the EGA's
+  size, the party's panel for all eight members, the moons and the wind
+  in the frame, smooth motion, and the port's conveniences.
+- **Retro**: the 1985 screen, in its own frame and lettering, recoloured to
+  the look's colours.
+
+Eight looks (Appearance → Look), each its own tiles and dungeon:
+
+| Look | Where its art comes from | Interfaces |
+|---|---|---|
+| Remastered | Ultima V's tiles, toned as the Ultima V port draws them, and the port's new ones for what Ultima V lacks; Ultima V's corridors below ground | Enhanced |
+| PC EGA | Your files: 1985's own | Both |
+| PC CGA | Your files: 1985's CGA tiles | Both |
+| Upgrade VGA | Your files: the Ultima IV Upgrade's, where your copy has it (GOG's) | Both |
+| Apple Color | The Apple II version's tiles, in colour | Both |
+| Apple //e | The same on a green monitor | Both |
+| Apple //c | The same on a white one | Both |
+| C64 | The Commodore 64 version's tiles | Both |
+
+Every period look draws its own machine's dungeon in lines, as that
+machine did. The story's pictures, the gypsy's cards, the visions and the
+ending are 1985's EGA pictures in every look. Switching to Retro while in
+Remastered asks first, then changes to PC EGA.
+
+Appearance also sets the status letters, the font (SixtyFour, a legible
+one, one for dyslexia, or the DOS lettering), scanlines, smooth motion and
+the dungeon map.
+
+**Your own Avatar.** In the Remastered look a new character chooses a
+figure, skin, hair and clothes before a mirror, and Mirror on the command
+menu changes them again in any town.
+
+## Sound and music
+
+The DOS game had the PC speaker and no music. The engine plays the
+Ultima IV Upgrade's music where the Upgrade played it, rendered by the
+port, in a soundtrack chosen under Pause → Audio:
+
+- **Classical**, **Electronic** or **Ambient**, each with the effects
+  made in the same instruments;
+- **Upgrade (2001)**: its MIDI, with 1985's PC speaker for the effects.
+
+The music and the effects each have their own level.
+
+## Commands, talk and fights
+
+- **A menu of what you can do here.** A (or Enter) offers what makes sense
+  where you stand: Enter at a town's gate, Board beside a ship, Open or
+  Jimmy beside a door, Talk beside someone, Get chest on a chest, Klimb or
+  Descend on a ladder, and always Cast, Peer at a gem (greyed without one),
+  Mix, Search, Use, Ready, Wear, Ztats, Virtues, Journal and Pass.
+- **Talk by the words you have heard.** Instead of typing a keyword, you
+  choose from the words you have heard in the game, so a controller is
+  enough. Cheats can add a word you know from elsewhere; Classic input
+  lets you type anything, as in 1985.
+- **Classic input** (Gameplay, offered with a keyboard): every command a
+  letter again, as in 1985.
+- **Snap attacks.** In a fight, X strikes the foe marked for the member
+  whose turn it is, without aiming; LB and RB mark another, and the mark
+  stays on that foe while it stands.
+- **Auto combat** (Pause menu): All fights the battle for the whole party,
+  Allies for everyone but the Avatar while you play the Avatar yourself;
+  B twice, quickly, stops it. It spares the innocent.
+- **Party order** (Pause menu), and **Solo** on a fight's menu: one member
+  acts while the others pass.
+- **What costs karma says so**: an attack on the innocent or a town's chest
+  is marked on its menu line, and under the Story rules the game asks
+  before an act would lose an Eighth.
+
+## The journal and the virtues
+
+- **The journal** (A → Journal; no turn) fills in as you play and is kept
+  with the save: the virtues, the runes, the stones, the bell, book and
+  candle, the key's three parts, the word of passage and the other things
+  of the quest; the places and dungeons you have been to; the companions
+  you have met; and the clues you have heard, each with who said it, where
+  and when. A line shows nothing until you have found or heard it. Y on a
+  line gives a hint: where to go and whom to ask, never the mantra or the
+  word itself. Its last line, Tips, is for a new player.
+- **Virtues** (A → Virtues; no turn): the eight, each with how far you
+  have come in it in a word, and an ankh for an Eighth won. Never a number.
+
+## The rules
+
+One setting (Gameplay → Rules, first asked as Thine Adventure when you
+make a character): **Modern**, the default and recommended; **Classic**,
+1985's game as the Apple II plays it, with its bugs fixed; and **Story**,
+the gentlest. Where the PC and the Apple II differ in design, Classic takes
+the Apple II's.
+
+| | Story | Modern | Classic |
+|---|---|---|---|
+| A kill's experience | The Avatar the whole, the companions alive share it | Shared among the living | The killer's |
+| Poison on the march | Stops at 1 hit point | Stops at 1 hit point | Can kill |
+| Hunger | Never hurts | Stops at half a member's hit points | Can kill |
+| Death | Lord British tops gold and food up to 200 and keeps your arms | As Story | 1985's: 200 gold and food, unreadied arms lost |
+| At sea | The hull takes the blow; nothing kills at sea | The hull takes most of the blow; the ship never sinks | 1985's |
+| The last dagger or flask of oil | Kept, struck at arm's length | Kept | Thrown |
+| A gremlin | Steals only when its blow lands, a little | Steals only when its blow lands | Steals every turn beside you |
+| A craft you left | Never swept away or shot away | Never swept away or shot away | 1985's |
+| Fleeing foes no one can reach | Costs nothing | Costs nothing | 1985's cost |
+| Reagents, torches, gems, keys, thrown arms | Up to 999 | Up to 999 | Up to 99 |
+| A night's rest | The PC's healing | The PC's healing | The Apple II's |
+| The virtue farms (a beggar, a boast, a reagent seller, giving blood) | Once in a while | Once in a while | 1985's |
+| A victory over evil | Always valor | Always valor | 1985's |
+| Killing the innocent in a fight you began | 1985's | Costs compassion (and justice, for a townsman) | 1985's |
+| Before an act that would lose an Eighth | The game asks | Marked on the menu | Marked on the menu |
+
+There is no armour bonus in any mode: armour protects as 1985 has it.
+
+## The 1985 game's bugs, fixed
+
+In every mode: karma that could wrap round to nothing, totals that wrapped
+at 65,536, the shop that charged for what the cap threw away, Serpent's
+Hold's healer who could not be reached, a horse left in a town that took a
+townsman's place, a foe's hit points and a creature's blow misread, a
+sleep field that took the strong, the mystic arms found again, the
+reagents' and the vision's cycles, and more. Steam's copy of the game is
+its first release; the engine brings it to the later one GOG sells (the
+handful of conversations and the guard that release mended) as it reads
+the files,
+without changing them, and mends a few dungeon rooms and conversations in
+every copy. [Fixing 1985](fixing-1985.md) lists each, with how it was
+found.
+
+## Saving and characters
+
+- The game saves itself when you enter or leave a place, and when you come
+  out of a dungeon or climb a level; Save game in the Pause menu saves in
+  Britannia or below ground, not in a town or a fight.
+- The seven saves before the last are kept, to go back to.
+- Up to eight characters, each with their own saves and settings.
+- Export and Import carry a game between browsers, devices and the apps.
+
+## Cheats
+
+Pause → Cheats, for those who would rather skip the grind, and none of
+them costs karma: Full restore, Return to castle, Summon a ship, gold,
+food, gems, keys, torches and reagents, and Add word (a word for talk you
+know from elsewhere). The development cheats (`?dev` on the address, or
+the `--dev` option on the desktop) add more, shown in red; they can break
+your game.
+
+## Installing your copy
+
+The engine plays the MS-DOS game from GOG's Ultima 4+5+6 or Steam. It asks
+for the game's folder, its files or a `.zip`; each file is checked against
+the known copies (its size and checksum, kept as fingerprints, not the
+game), and the files stay on your device. With GOG's copy it keeps the
+Ultima IV Upgrade's files too (the `upgrade` folder), for the Upgrade VGA
+look. The desktop app's Scan for game files... looks beside the app, in
+your home folder and where GOG installs games, and finds Steam's copy by
+itself ([Steam](u4-steam.md)).
