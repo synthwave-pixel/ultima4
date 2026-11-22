@@ -967,10 +967,29 @@ holds a test in `web/tests/u4/pause.test.ts`.
   move (CMDDIR_Up and its fellows' "Turn North!", move.ts), as 1985's; and 1985's keyboard repeated only the last key
   held. The port's Max input repeats each key held on its own (ui/holds.ts), so two arrow keys held went in turn -
   "Turn North!", "Turn East!" - and the ship never sailed. Aboard ship at Britannia's prompt a held way now goes two at
-  a time, turn then sail (Ultima V's ui/inTwos.ts, by U4Game.sailsInTwos, set in u4/main.ts: the page's own asks for
-  Ultima V's world-map prompt, which Ultima IV's play does not name). Presses go as pressed; on foot, a horse, the
-  balloon, a town or a fight nothing changes. The arrow keys only: W, A, S and D, the d-pad in Controller input, are
-  read as ways after the rule (keyboardPad.ts), as in Ultima V - its upstream's to take. `web/tests/u4/inTwos.test.ts`.
+  a time, turn then sail (Ultima V's ui/inTwos.ts, by U4Game.sailsInTwos, set in u4/ui/padWiring.ts: the page's own
+  asks for Ultima V's world-map prompt, which Ultima IV's play does not name). Presses go as pressed; on foot, a horse,
+  the balloon, a town or a fight nothing changes. W, A, S and D held, the d-pad in Controller input, go so too: each key
+  is read as the way it stands for before the rule (padWiring.ts, keyboardPad.ts padKey) - read only after it, two held
+  only turned the ship, in Ultima V too (its fix upstream, ultima5 #47); a letter typed is a letter still, and in
+  Classic input they are 1985's W, A, S and D. `web/tests/u4/inTwos.test.ts`, `padFeatures.test.ts`.
+- **The d-pad's two ways held (port bug, fixed: Ultima V's ultima5#40; every mode).** Up and right held on the d-pad
+  went right alone, and the player rocked the d-pad for a diagonal; two arrow keys held on a keyboard go in turn
+  (ui/holds.ts). On Britannia's map, out of a fight, they now go in turn at Max input's pace, as Ultima V's on its world
+  map (ui/gamepad.ts, by U4Game.pairsWays, answered in padWiring.ts: the page asks Ultima V's prompt by name). Not in a
+  town (Ultima V's neither), nor below ground, where left and right turn the party. `web/tests/u4/padFeatures.test.ts`.
+- **B held passes again (the port's, Ultima V's ultima5#40; every mode).** 1985's Space held repeated, a Pass each
+  (KBD_SPACE w_Pass at Britannia's and a place's prompt, U4_MAIN.C, and below ground, U4_DNG.C); a controller's B held
+  passed once. At those prompts, waiting for a command out of a fight, B held now passes again at Max input's pace
+  (ui/gamepad.ts, by U4Game.passRepeats, answered in padWiring.ts). Once in a fight - auto combat's B twice turns it
+  off, as Ultima V's - and at a menu or a question, where B backs out. `web/tests/u4/padFeatures.test.ts`.
+- **Auto combat's B twice by the press (port bug, fixed: Ultima V's fa6b085; every mode).** Auto combat reads the keys
+  at each member's turn it plays, a B pressed meanwhile waiting: timed by its reading, two Bs either side of the foes'
+  half seemed seconds apart and went unheard, and two a second apart, read together, were taken for twice. Now timed by
+  the press (Platform.pressedAt; autocombat.ts). `web/tests/u4/autocombat.test.ts`.
+- **Ultima V's seams, to come (ultima5 #47).** Once merged here, the page asks GameCore.pairsWays, passRepeats and
+  sailsInTwos itself and reads W, A, S and D as ways: U4Game's three getters take `override`, and padWiring.ts and
+  main.ts's call of it go (its tests' harness, `web/tests/u4/pageHarness.ts`, then upstream's).
 
 ## Ready, Wear and New Order (plan "loose ends")
 
