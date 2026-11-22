@@ -454,3 +454,16 @@ repository can do; "owner" is what only the owner can.
 - No Ultima IV file, text or picture in any package or document; the packages compared against the game's files in
   13b, every release.
 - Nothing published, pushed, tagged or triggered by a session: the owner's runs and pushes only, as in this audit.
+
+## 10. The owner's answers (2026-11-22)
+
+- **Section 8's eight recommendations taken**, with one change to decision 1: the repository stays private until the
+  owner has tested the builds; 13a's check is done (`docs/u4-publish-check.md`) and its rulings wait for that.
+- **13b done** (`com.synthwavepixel.ultima4`, the 1.0 series, Steam's 3067510 and `GAME.SAV`, the scan by
+  `AVATAR.EXE` with the Upgrade's files): an unsigned Mac build found and installed Steam's copy and played, Ultima V's
+  data folder and Steam's files untouched.
+- **Later: Steam on a real client (13c, the owner's).** Not tested yet, and to examine later: Play from Steam against
+  3067510 (the appmanifest and cache patch, the Ultima IV launcher, Play starting the engine), Cloud saves (a save
+  landing as `ultima4-sp/<account>/.../GAME.SAV` and syncing under EA's `*.SAV` rule), macOS Sync, Windows's launch
+  line and a Steam Deck's compatibility tool; then `docs/u4-steam.md`. Each edits the player's Steam, so it waits for
+  the owner's leave. Until then decision 8's Play options stay off by default, as Ultima V's are.
