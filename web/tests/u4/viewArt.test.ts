@@ -166,6 +166,19 @@ describe('a town in Remastered', () => {
     expect(s.at(5, 3)).toMatchObject({ tile: art(0x3c), ground: art(0x3e) });
   });
 
+  // Ultima V's issue #44: a fence at the view's edge chose its ground from the view's squares alone, and with none a
+  // ground stood on a towne's cobbles, in the grass. Ultima IV's view reads the squares beyond it from the town's map.
+  it('stands a thing at the view’s edge on the ground beyond the view, not the town’s floor', async () => {
+    const s = town(16); // the view's left edge the map's column 11
+    const map = s.g.town!.map;
+    for (let y = 15; y <= 17; y++) {
+      map[y * 32 + 10] = 0x04; // grass, beyond the view
+      map[y * 32 + 11] = map[y * 32 + 12] = 0x3c; // in it, chests round the one at (11, 16): no ground
+    }
+    await drawOnce(s);
+    expect(s.at(0, 5)).toMatchObject({ tile: art(0x3c), ground: art(0x04) });
+  });
+
   it('draws grass beyond the town’s edge, and gives the place round the edge grass too', async () => {
     const s = town(1);
     await drawOnce(s);
