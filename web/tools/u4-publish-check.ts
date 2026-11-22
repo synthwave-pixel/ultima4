@@ -2,28 +2,33 @@
  * u4-publish-check.ts (run by hand, before the repository is made public)
  *
  * Ultima IV's publication check (docs/u4-release-audit.md, step 13a): over the tree and every commit of the history
- * (`git rev-list --all`), what making the repository public would publish that it should not.
+ * (`git rev-list --all`, every blob at every path it was ever at), what making the repository public would publish
+ * that it should not.
  *
- * - **The game's files.** Every blob, by its git id, against every file in gamedata/ultima4 and gamedata/steam-ultima4
- *   and inside every zip under gamedata; any path named as one of the game's files; any binary blob over a size that
- *   is not in the allow-list of the repository's own art and media.
+ * - **The game's files.** Every blob, by its git id, against every file in gamedata/ultima4, gamedata/steam-ultima4
+ *   and gamedata/other and inside every zip under gamedata; any path named as one of the game's files; any binary blob
+ *   over a size that is not in the allow-list of the repository's own art and media.
  * - **Personal details.** Home-folder paths (/Users/<name>/, /home/<name>/, C:\Users\<name>\) and the owner's name,
- *   surname, email and account name, and every other address the commits carry, in the files and in the commit
- *   messages; the commits' own author and committer addresses, counted. The strings come from the local git config and the environment at run time (and
- *   `--personal=<string>`, or U4_PUBLISH_PERSONAL, comma-separated), and the report never says them: only their kind
- *   and where.
- * - **Ultima IV's text.** Quotes of three words or more in docs/, web/tests/u4 and web/src/u4 that are the game's own
- *   words (its .TLK and .EXE files, the unpacked AVATAR.EXE; six words or more where only the copies' .DOC and .TXT
- *   have them; a file's name not counted), and any run of ten of the game's words even unquoted, by file:line, the
- *   file it comes from and whether in code's literals: for the owner's ruling. The report gives the places, never the
- *   words.
- * - **The walkthroughs.** No file of gamedata/walkthroughs, and no ten words in a row of one (unless the game's own
- *   words, which the guides quote, or what two guides both say), anywhere in the tree or the history.
+ *   surname, email and account name, and every other address the commits carry, in the files (binaries read too),
+ *   the paths themselves and the commit messages; the commits' own author and committer addresses, counted. In a
+ *   shared file, a line upstream's version has too is upstream's. The strings come from the local git config and the
+ *   environment at run time (and `--personal=<string>`, or U4_PUBLISH_PERSONAL, comma-separated), and the report never
+ *   says them: only their kind and where; a path that holds one is told without the path.
+ * - **Ultima IV's text.** In Ultima IV's documents, tests, engine and tools, each quote ("...", “...”, a code span in
+ *   prose, every literal in code) that is the game's own words (its .TLK and .EXE files, an EXEPACKed one unpacked
+ *   too) of three words or more, or holds a run of four or more of them; six words where only the copies' .DOC and
+ *   .TXT have them; and any run of ten of the game's words even unquoted; by file:line, the file it comes from and
+ *   whether in code's literals; and the commit messages that quote it: for the owner's ruling. The report gives the
+ *   places, never the words.
+ * - **The walkthroughs.** No file of gamedata/walkthroughs, and no ten words in a row of one (but the game's own
+ *   words, which the guides quote, and lists of names), anywhere in the tree, the history or the commit messages; the
+ *   guides told by number, never by name.
  *
- * It exits 1 when the game's bytes, a guide, or a personal detail in Ultima IV's own files (not ultima5's, which change
- * upstream first) is in the tree; what is only in the history, and the quotes, are for the owner's ruling. Run from web/:
+ * It exits 1 when the game's bytes, a guide, or a personal detail of Ultima IV's own (not ultima5's, which changes
+ * upstream first) is in the tree; what is only in the history, and the quotes, are for the owner's ruling; 2 when it
+ * cannot run (no game files, no owner in the git config, a damaged zip). Run from web/:
  *
- *   node --import ./tools/node-ts.mjs tools/u4-publish-check.ts [--out=../docs/file.md] [--personal=<string>]...
+ *   node --import ./tools/node-ts.mjs tools/u4-publish-check.ts [--out=<file>] [--tree=<ref>] [--personal=<string>]...
  */
 
 import { execFileSync } from 'node:child_process';
@@ -203,17 +208,22 @@ interface Span {
   body: string;
 }
 
-/** The quoted spans of a text: "...", “...” within a paragraph; in code, every literal too, and where they are. */
+/**
+ * The quoted spans of a text: "...", “...” within a paragraph, and in prose a code span (`...`); in code, every
+ * literal too, and where they are.
+ */
 function quoted(path: string, text: string): { spans: Span[]; literals: Span[] } {
   const spans: Span[] = [];
   const literals: Span[] = [];
+  const code = /\.[cm]?[jt]s$/.test(path);
+  const marks = code ? /"([^"]+)"|“([^”]+)”/g : /"([^"]+)"|“([^”]+)”|`([^`]+)`/g;
   const paragraphs = /(?:[^\n]|\n(?![ \t]*\n))+/g;
   for (const p of text.matchAll(paragraphs))
-    for (const m of p[0].matchAll(/"([^"]+)"|“([^”]+)”/g)) {
+    for (const m of p[0].matchAll(marks)) {
       const at = p.index + m.index;
-      spans.push({ at, end: at + m[0].length, body: m[1] ?? m[2] });
+      spans.push({ at, end: at + m[0].length, body: m[1] ?? m[2] ?? m[3] });
     }
-  if (/\.[cm]?[jt]s$/.test(path)) {
+  if (code) {
     const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false);
     const visit = (node: ts.Node): void => {
       if (
@@ -238,9 +248,16 @@ function quoted(path: string, text: string): { spans: Span[]; literals: Span[] }
   return { spans: [...spans, ...literals], literals };
 }
 
+/** Words, not letters standing alone (a picture drawn in a string, the bytes of a table): half of them, two at least. */
+const wordy = (ws: string[]): boolean => ws.filter((w) => w.length > 1).length >= Math.max(2, ws.length / 2);
+
+/** Inside a longer quote, this many of the game's words in a row at least: three there are any phrase. */
+const PART_WORDS = 4;
+
 /**
- * The game's words in a file: each quote of `minWords` or more that is one of the game's strings (or a stretch of
- * one), and each run of `passageWords` or more outside the quotes; by line, in order.
+ * The game's words in a file: each quote that is one of the game's strings (or a stretch of one) of `minWords` or
+ * more, or holds a run of PART_WORDS or more of them (the longest is told); and each run of `passageWords` or more
+ * that no longer quote already tells; by line, in order.
  */
 export function findQuotes(path: string, text: string, corpus: Corpus, minWords = 3, passageWords = 10): QuoteHit[] {
   const clean = text.replace(/\\[nrt]/g, '  ');
@@ -248,67 +265,88 @@ export function findQuotes(path: string, text: string, corpus: Corpus, minWords 
   const sources = (ws: string[]): string[] => [
     ...new Set(corpus.files.filter((f) => f.text.includes(` ${ws.join(' ')} `)).map((f) => f.name)),
   ];
-  const hits: (QuoteHit & { at: number })[] = [];
+  const whole = (ws: string[]): boolean => corpus.all.includes(` ${ws.join(' ')} `);
+  const tri = (ws: string[], i: number): boolean => corpus.trigrams.has(`${ws[i]} ${ws[i + 1]} ${ws[i + 2]}`);
+  /** The stretches of `ws` the game has whole, `least` words or more, as [from, to) - the longest first at each start. */
+  const runs = (ws: string[], least: number): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let i = 0; i + 2 < ws.length; ) {
+      if (!tri(ws, i)) {
+        i++;
+        continue;
+      }
+      let j = i + 3;
+      while (j < ws.length && tri(ws, j - 2)) j++;
+      for (let k = i; j - k >= least; ) {
+        let m = k + 3;
+        while (m < j && whole(ws.slice(k, m + 1))) m++;
+        if (m - k >= least && whole(ws.slice(k, m))) {
+          out.push([k, m]);
+          k = m;
+        } else k++;
+      }
+      i = j;
+    }
+    return out;
+  };
+  const hits: (QuoteHit & { at: number; end: number })[] = [];
   const seen = new Set<string>();
-  const quotes: { at: number; end: number }[] = [];
   const { spans, literals } = quoted(path, clean);
   const literal = (at: number): boolean => literals.some((l) => l.at <= at && at < l.end);
   for (const q of spans) {
-    const ws = words(q.body).map((x) => x.w);
+    let ws = words(q.body).map((x) => x.w);
     // A file's name (LCB_1.ULT), which the game keeps among its strings too, is not its words.
-    if (ws.length < minWords || FILE_NAME.test(q.body.trim()) || !inCorpus(ws, corpus)) continue;
+    if (ws.length < minWords || FILE_NAME.test(q.body.trim())) continue;
+    if (!inCorpus(ws, corpus)) {
+      // Inside a longer quote, a run with two words of four letters or more, not small words any sentence has.
+      const best = runs(ws, PART_WORDS)
+        .filter(([k, m]) => ws.slice(k, m).filter((w) => w.length >= 4).length >= 2)
+        .sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
+      if (!best) continue;
+      ws = ws.slice(best[0], best[1]);
+    }
     // Only in the manuals' prose (a .DOC or .TXT), three words are any common phrase: six are asked there.
+    if (!wordy(ws)) continue;
     const from = sources(ws);
     if (ws.length < PROSE_WORDS && from.every((f) => PROSE.test(f))) continue;
-    quotes.push(q);
     const key = `${line(q.at)} ${ws.join(' ')}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    hits.push({ at: q.at, line: line(q.at), words: ws.length, sources: from, passage: false, literal: literal(q.at) });
+    hits.push({ at: q.at, end: q.end, line: line(q.at), words: ws.length, sources: from, passage: false, literal: literal(q.at) });
   }
-  // Runs of the game's words: every three in a row one of the game's, then the longest stretches the game has whole.
+  // Runs of the game's words anywhere, told where no quote as long already tells them.
   const all = words(clean);
   const ws = all.map((x) => x.w);
-  const tri = (i: number): boolean => corpus.trigrams.has(`${ws[i]} ${ws[i + 1]} ${ws[i + 2]}`);
-  for (let i = 0; i + 2 < ws.length; ) {
-    if (!tri(i)) {
-      i++;
-      continue;
-    }
-    let j = i + 3;
-    while (j < ws.length && tri(j - 2)) j++;
-    for (let k = i; j - k >= passageWords; ) {
-      let m = k + 3;
-      while (m < j && corpus.all.includes(` ${ws.slice(k, m + 1).join(' ')} `)) m++;
-      const from = all[k].at;
-      const to = all[m - 1].at;
-      if (m - k >= passageWords && corpus.all.includes(` ${ws.slice(k, m).join(' ')} `)) {
-        if (!quotes.some((q) => q.at <= to && from < q.end))
-          hits.push({
-            at: from,
-            line: line(from),
-            words: m - k,
-            sources: sources(ws.slice(k, m)),
-            passage: true,
-            literal: literal(from),
-          });
-        k = m;
-      } else k++;
-    }
-    i = j;
+  const quotes = [...hits];
+  for (const [k, m] of runs(ws, passageWords)) {
+    const from = all[k].at;
+    const to = all[m - 1].at;
+    if (!wordy(ws.slice(k, m)) || quotes.some((q) => q.at <= to && from < q.end && q.words >= m - k)) continue;
+    hits.push({
+      at: from,
+      end: to,
+      line: line(from),
+      words: m - k,
+      sources: sources(ws.slice(k, m)),
+      passage: true,
+      literal: literal(from),
+    });
   }
-  return hits.sort((a, b) => a.at - b.at).map(({ at: _, ...h }) => h);
+  return hits.sort((a, b) => a.at - b.at).map(({ at: _, end: __, ...h }) => h);
 }
 
 // ---- The walkthroughs ----
 
 const GUIDE_RUN = 10;
+/** The small words of English prose: ten words in a row with one of these at most are a list (names, places, items). */
+const SMALL = new Set('the of and to a an in is it that for on with as at by be this from or are you your will then there if not he she they his her when can go get i we all one'.split(' ')); // prettier-ignore
 
 /**
- * Every ten words in a row of the guides, but those that are the game's own words (which the guides quote) and those
- * two guides both give (a list everyone writes the same, as the virtues in order, is no one guide's writing).
+ * Every ten words in a row of the guides, but those that are the game's own words (which the guides quote) and lists
+ * (one small word in ten at most: the virtues in order, a row of names, which any guide writes the same). `counts`, if
+ * given, is told how many each guide keeps, so a guide left with none is seen.
  */
-export function walkthroughGrams(texts: string[], corpus: Corpus): Set<string> {
+export function walkthroughGrams(texts: string[], corpus: Corpus, counts?: number[]): Set<string> {
   const game = new Set<string>();
   for (const f of corpus.files)
     for (const seg of f.text.split('|')) {
@@ -316,18 +354,18 @@ export function walkthroughGrams(texts: string[], corpus: Corpus): Set<string> {
       for (let i = 0; i + GUIDE_RUN <= ws.length; i++) game.add(ws.slice(i, i + GUIDE_RUN).join(' '));
     }
   const grams = new Set<string>();
-  const common = new Set<string>();
   for (const t of texts) {
     const ws = words(t).map((x) => x.w);
     const own = new Set<string>();
-    for (let i = 0; i + GUIDE_RUN <= ws.length; i++) own.add(ws.slice(i, i + GUIDE_RUN).join(' '));
-    for (const g of own) {
-      if (game.has(g)) continue;
-      if (grams.has(g)) common.add(g);
-      grams.add(g);
+    for (let i = 0; i + GUIDE_RUN <= ws.length; i++) {
+      const run = ws.slice(i, i + GUIDE_RUN);
+      if (run.filter((w) => SMALL.has(w)).length <= 1) continue;
+      const g = run.join(' ');
+      if (!game.has(g)) own.add(g);
     }
+    for (const g of own) grams.add(g);
+    counts?.push(own.size);
   }
-  for (const g of common) grams.delete(g);
   return grams;
 }
 
@@ -349,7 +387,9 @@ export function findWalkthrough(text: string, grams: Set<string>): number[] {
 
 export interface CheckOptions {
   repo: string;
-  /** ultima5's tree: a path in it is a shared file. */
+  /** The tree to be published (HEAD if not given). */
+  tree?: string;
+  /** ultima5's tree: a file the same there is shared, and in a file changed here, a line upstream's has too. */
   upstream: string;
   gameDirs: string[];
   zips: string[];
@@ -357,6 +397,7 @@ export interface CheckOptions {
   textFiles: { name: string; bytes: Uint8Array }[];
   walkthroughs: string;
   owner: Owner;
+  /** Path prefixes whose files are read for Ultima IV's text. */
   quoteRoots: string[];
   binaryLimit: number;
   /** Path prefixes of the repository's own art and media. */
@@ -368,18 +409,26 @@ export interface CheckOptions {
 }
 
 export interface CheckResult {
+  head: string;
   commits: number;
   blobs: number;
   gameBytes: { path: string; game: string; inTree: boolean; shared: boolean; allowed?: string }[];
   gameNames: { path: string; inTree: boolean }[];
   binaries: { path: string; size: number; inTree: boolean }[];
+  /** Line 0: in a binary. */
   personalTree: { path: string; line: number; kind: string; shared: boolean }[];
   personalHistory: { path: string; kinds: string[]; versions: number }[];
+  /** Paths that themselves hold a personal detail, told without the path. */
+  personalPaths: { path: string; inTree: boolean }[];
   messages: { commit: string; kinds: string[] }[];
+  /** Commit messages quoting Ultima IV: the longest quote's words. */
+  messageText: { commit: string; words: number }[];
   identities: { kind: string; commits: number }[];
   quotes: (QuoteHit & { path: string; shared: boolean })[];
   walkthroughFiles: { path: string; guide: string; inTree: boolean }[];
   walkthroughText: { path: string; line: number; lines: number; inTree: boolean }[];
+  /** Each guide's runs looked for. */
+  guideRuns: number[];
   limit: number;
 }
 
@@ -414,28 +463,47 @@ function* blobContents(repo: string, ids: string[]): Generator<[string, Uint8Arr
 const sortBy = <T extends { path: string }>(xs: T[], line?: (x: T) => number): T[] =>
   xs.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : (line?.(a) ?? 0) - (line?.(b) ?? 0)));
 
+/** A blob's path and id pairs from `ls-tree -r -z`. */
+function lsTree(out: string): [string, string][] {
+  const pairs: [string, string][] = [];
+  for (const e of out.split('\0')) {
+    const tab = e.indexOf('\t');
+    if (tab < 0) continue;
+    const [, type, id] = e.slice(0, tab).split(' ');
+    if (type === 'blob') pairs.push([e.slice(tab + 1), id]);
+  }
+  return pairs;
+}
+
 export async function check(o: CheckOptions): Promise<CheckResult> {
   const git = (...args: string[]): string => execFileSync('git', args, { cwd: o.repo, encoding: 'utf8', maxBuffer: 1 << 30 });
   const refs = ['--exclude=refs/stash', '--all'];
+  const treeRef = o.tree ?? 'HEAD';
+  const head = git('rev-parse', '--short=10', treeRef).trim();
   const commits = git('rev-list', ...refs)
     .split('\n')
     .filter(Boolean).length;
 
-  // Every blob of the history, with the path it was first seen at, and its size.
-  const paths = new Map<string, string>();
-  const everyPath = new Set<string>();
+  // Every blob of the history at every path it was ever at: the path rev-list first saw it at, and each commit's own
+  // changes (merges against each parent).
+  const pathsOf = new Map<string, Set<string>>();
+  const seenAt = (id: string, path: string): void => {
+    const s = pathsOf.get(id) ?? new Set<string>();
+    s.add(path);
+    pathsOf.set(id, s);
+  };
   for (const l of git('rev-list', '--objects', ...refs).split('\n')) {
     const sp = l.indexOf(' ');
-    if (sp < 0) continue;
-    const id = l.slice(0, sp);
-    const path = l.slice(sp + 1);
-    if (!paths.has(id)) paths.set(id, path);
-    everyPath.add(path);
+    if (sp >= 0) seenAt(l.slice(0, sp), l.slice(sp + 1));
+  }
+  for (const l of git('log', ...refs, '--raw', '-m', '--root', '--no-renames', '--no-abbrev', '--format=').split('\n')) {
+    const m = /^:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) \w+\t(.*)$/.exec(l);
+    if (m && !/^0+$/.test(m[1])) seenAt(m[1], m[2]);
   }
   const sizes = new Map<string, number>();
   const types = execFileSync('git', ['cat-file', '--batch-check=%(objecttype) %(objectname) %(objectsize)'], {
     cwd: o.repo,
-    input: [...paths.keys()].join('\n') + '\n',
+    input: [...pathsOf.keys()].join('\n') + '\n',
     encoding: 'utf8',
     maxBuffer: 1 << 30,
   });
@@ -443,29 +511,37 @@ export async function check(o: CheckOptions): Promise<CheckResult> {
     const [type, id, size] = l.split(' ');
     if (type === 'blob') sizes.set(id, Number(size));
   }
+  const everyPath = new Set<string>();
+  for (const [id, ps] of pathsOf) if (sizes.has(id)) for (const p of ps) everyPath.add(p);
 
-  // The tree, and upstream's paths.
+  // The tree, and upstream's files.
   const tree = new Map<string, string[]>();
   const treePaths = new Set<string>();
-  for (const e of git('ls-tree', '-r', '-z', 'HEAD').split('\0')) {
-    const tab = e.indexOf('\t');
-    if (tab < 0) continue;
-    const [, type, id] = e.slice(0, tab).split(' ');
-    if (type !== 'blob') continue;
-    const path = e.slice(tab + 1);
+  for (const [path, id] of lsTree(git('ls-tree', '-r', '-z', treeRef))) {
     tree.set(id, [...(tree.get(id) ?? []), path]);
     treePaths.add(path);
   }
-  let upstream = new Set<string>();
+  let upstream = new Map<string, string>();
   try {
-    upstream = new Set(git('ls-tree', '-r', '-z', '--name-only', o.upstream).split('\0').filter(Boolean));
+    upstream = new Map(lsTree(git('ls-tree', '-r', '-z', o.upstream)));
   } catch {
     // No upstream here: nothing is called shared.
   }
+  const upstreamLines = new Map<string, Set<string>>();
+  /** Shared: upstream's file, the same; or in a file changed here, a line upstream's version has too. */
+  const shared = (path: string, id: string, text?: string, line?: number): boolean => {
+    const up = upstream.get(path);
+    if (!up) return false;
+    if (up === id) return true;
+    if (text === undefined || !line) return false;
+    if (!upstreamLines.has(path)) upstreamLines.set(path, new Set(git('cat-file', 'blob', up).split('\n')));
+    return upstreamLines.get(path)?.has(text.split('\n')[line - 1]) ?? false;
+  };
 
-  // The game's files, by blob id: the folders' files, each zip, and each file in it.
+  // The game's files, by blob id: the folders' files, each zip, and each file in it (an empty file is no one's).
   const game = new Map<string, string>();
   const add = (bytes: Uint8Array, label: string): void => {
+    if (bytes.length === 0) return;
     const id = blobId(bytes);
     if (!game.has(id)) game.set(id, label);
   };
@@ -473,14 +549,20 @@ export async function check(o: CheckOptions): Promise<CheckResult> {
   for (const z of o.zips) {
     const bytes = new Uint8Array(readFileSync(z));
     add(bytes, basename(z));
-    for (const e of await readZip(bytes)) add(e.data, `${basename(z)}:${e.path}`);
+    for (const e of await readZip(bytes)) {
+      if (e.damaged) throw new Error(`${basename(z)}: ${e.path} does not read whole`);
+      add(e.data, `${basename(z)}:${e.path}`);
+    }
   }
+  // The guides by number, never by name: their names are private too.
   const guides = walk(o.walkthroughs);
-  const guideIds = new Map(guides.map(([rel, full]) => [blobId(readFileSync(full)), rel]));
+  const guideIds = new Map(guides.map(([, full], i) => [blobId(readFileSync(full)), `guide ${i + 1}`]));
   const corpus = gameCorpus(o.textFiles);
+  const guideRuns: number[] = [];
   const grams = walkthroughGrams(
     guides.map(([, full]) => readFileSync(full, 'utf8')),
     corpus,
+    guideRuns,
   );
 
   // The commits' own names and addresses; every address that is neither the owner's nor a noreply one is looked for too.
@@ -508,7 +590,19 @@ export async function check(o: CheckOptions): Promise<CheckResult> {
     ],
   };
 
+  // A path that itself names the owner is told without the path, here and everywhere it would be printed.
+  const personalPaths: CheckResult['personalPaths'] = [];
+  const hidden = new Map<string, string>();
+  for (const path of everyPath) {
+    const kinds = [...new Set(findPersonal(path, owner).map((h) => h.kind))];
+    if (kinds.length === 0) continue;
+    hidden.set(path, `(a path holding ${kinds.join(', ')})`);
+    personalPaths.push({ path: hidden.get(path) ?? '', inTree: treePaths.has(path) });
+  }
+  const shown = (path: string): string => hidden.get(path) ?? path;
+
   const r: CheckResult = {
+    head,
     commits,
     blobs: sizes.size,
     gameBytes: [],
@@ -516,49 +610,63 @@ export async function check(o: CheckOptions): Promise<CheckResult> {
     binaries: [],
     personalTree: [],
     personalHistory: [],
+    personalPaths,
     messages: [],
+    messageText: [],
     identities,
     quotes: [],
     walkthroughFiles: [],
     walkthroughText: [],
+    guideRuns,
     limit: o.binaryLimit,
   };
   const history = new Map<string, { kinds: Set<string>; versions: number }>();
   const guideText = new Map<string, { line: number; lines: number; inTree: boolean }>();
   const decoder = new TextDecoder();
-  const inQuoteRoots = (p: string): boolean => o.quoteRoots.some((root) => p === root || p.startsWith(`${root}/`));
+  const inQuoteRoots = (p: string): boolean => o.quoteRoots.some((root) => p.startsWith(root));
 
   for (const [id, bytes] of blobContents(o.repo, [...sizes.keys()])) {
-    const at = tree.get(id) ?? [paths.get(id) ?? id];
-    const inTree = tree.has(id);
+    // Where the tree has it, and every other path it was ever at (only in the history there).
+    const treeAt = tree.get(id) ?? [];
+    const pastAt = [...(pathsOf.get(id) ?? [])].filter((p) => !treeAt.includes(p));
+    const everywhere: [string, boolean][] = [
+      ...treeAt.map((p): [string, boolean] => [p, true]),
+      ...pastAt.map((p): [string, boolean] => [p, false]),
+    ];
     const gameFile = game.get(id);
     if (gameFile)
-      for (const path of at) {
+      for (const [path, inTree] of everywhere) {
         const allowed = o.allowGame[path];
-        r.gameBytes.push({ path, game: gameFile, inTree, shared: upstream.has(path), ...(allowed ? { allowed } : {}) });
+        r.gameBytes.push({ path: shown(path), game: gameFile, inTree, shared: shared(path, id), ...(allowed ? { allowed } : {}) });
       }
     const guide = guideIds.get(id);
-    if (guide) for (const path of at) r.walkthroughFiles.push({ path, guide, inTree });
-    if (isBinary(bytes)) {
-      if (!gameFile && bytes.length > o.binaryLimit)
-        for (const path of at) if (!o.allowBinary.some((a) => path.startsWith(a))) r.binaries.push({ path, size: bytes.length, inTree });
-      continue;
-    }
-    const text = decoder.decode(bytes);
-    const personal = findPersonal(text, owner);
-    const guideLines = findWalkthrough(text, grams);
-    for (const path of at) {
+    if (guide) for (const [path, inTree] of everywhere) r.walkthroughFiles.push({ path: shown(path), guide, inTree });
+    const binary = isBinary(bytes);
+    if (binary && !gameFile && bytes.length > o.binaryLimit)
+      for (const [path, inTree] of everywhere)
+        if (!o.allowBinary.some((a) => path.startsWith(a))) r.binaries.push({ path: shown(path), size: bytes.length, inTree });
+    // A binary is read for personal details too (its metadata, a text chunk), as Latin-1, with no line to tell.
+    const text = binary ? Buffer.from(bytes).toString('latin1') : decoder.decode(bytes);
+    const personal = binary
+      ? [...new Set(findPersonal(text, owner).map((h) => h.kind))].map((kind) => ({ line: 0, kind }))
+      : findPersonal(text, owner);
+    const guideLines = binary ? [] : findWalkthrough(text, grams);
+    // What the bytes say is told once: at the tree's paths if the tree has them, else at each path of the history.
+    const inTree = treeAt.length > 0;
+    for (const path of inTree ? treeAt : pastAt) {
       if (inTree) {
-        for (const h of personal) r.personalTree.push({ path, ...h, shared: upstream.has(path) });
-        if (inQuoteRoots(path)) for (const q of findQuotes(path, text, corpus)) r.quotes.push({ path, ...q, shared: upstream.has(path) });
+        for (const h of personal) r.personalTree.push({ path: shown(path), ...h, shared: shared(path, id, text, h.line) });
+        if (!binary && inQuoteRoots(path))
+          for (const q of findQuotes(path, text, corpus))
+            r.quotes.push({ path: shown(path), ...q, shared: shared(path, id, text, q.line) });
       } else if (personal.length > 0) {
-        const h = history.get(path) ?? { kinds: new Set<string>(), versions: 0 };
+        const h = history.get(shown(path)) ?? { kinds: new Set<string>(), versions: 0 };
         for (const p of personal) h.kinds.add(p.kind);
         h.versions++;
-        history.set(path, h);
+        history.set(shown(path), h);
       }
       if (guideLines.length > 0) {
-        const key = `${inTree ? 'tree' : 'history'}\0${path}`;
+        const key = `${inTree ? 'tree' : 'history'}\0${shown(path)}`;
         if (!guideText.has(key)) guideText.set(key, { line: guideLines[0], lines: guideLines.length, inTree });
       }
     }
@@ -570,20 +678,27 @@ export async function check(o: CheckOptions): Promise<CheckResult> {
   const names = new Set(o.gameNames.map((n) => n.toUpperCase()));
   const bytesAt = new Set(r.gameBytes.map((g) => g.path));
   for (const path of everyPath)
-    if (names.has(basename(path).toUpperCase()) && !bytesAt.has(path)) r.gameNames.push({ path, inTree: treePaths.has(path) });
+    if (names.has(basename(path).toUpperCase()) && !bytesAt.has(shown(path)))
+      r.gameNames.push({ path: shown(path), inTree: treePaths.has(path) });
 
-  // The commit messages.
+  // The commit messages: personal details, the game's words, a guide's.
   for (const c of git('log', ...refs, '--format=%H%x1f%B%x1e').split('\x1e')) {
-    const [hash, body] = c.trim().split('\x1f');
+    const [hash, body = ''] = c.trim().split('\x1f');
     if (!hash) continue;
-    const kinds = [...new Set(findPersonal(body ?? '', owner).map((h) => h.kind))];
-    if (kinds.length > 0) r.messages.push({ commit: hash.slice(0, 10), kinds });
+    const commit = hash.slice(0, 10);
+    const kinds = [...new Set(findPersonal(body, owner).map((h) => h.kind))];
+    if (kinds.length > 0) r.messages.push({ commit, kinds });
+    const quotes = findQuotes('message.md', body, corpus);
+    if (quotes.length > 0) r.messageText.push({ commit, words: Math.max(...quotes.map((q) => q.words)) });
+    const lines = findWalkthrough(body, grams);
+    if (lines.length > 0) r.walkthroughText.push({ path: `commit ${commit}`, line: lines[0], lines: lines.length, inTree: false });
   }
   sortBy(r.gameBytes);
   sortBy(r.gameNames);
   sortBy(r.binaries);
   sortBy(r.personalTree, (x) => x.line);
   sortBy(r.personalHistory);
+  sortBy(r.personalPaths);
   sortBy(r.quotes, (x) => x.line);
   sortBy(r.walkthroughFiles);
   sortBy(r.walkthroughText);
@@ -591,15 +706,16 @@ export async function check(o: CheckOptions): Promise<CheckResult> {
 }
 
 /**
- * What must change before the repository is public: the game's bytes, a guide, or a personal detail in Ultima IV's own
- * tree. ultima5's files (shared) change upstream first, so they are listed and not counted.
+ * What must change before the repository is public: the game's bytes, a guide, or a personal detail (in a file or a
+ * path) in Ultima IV's own tree. Upstream's own lines and files change upstream first, so they are listed, not counted.
  */
 export function failures(r: CheckResult): number {
   return (
     r.gameBytes.filter((g) => g.inTree && !g.allowed && !g.shared).length +
     r.walkthroughFiles.filter((w) => w.inTree).length +
     r.walkthroughText.filter((w) => w.inTree).length +
-    r.personalTree.filter((p) => !p.shared).length
+    r.personalTree.filter((p) => !p.shared).length +
+    r.personalPaths.filter((p) => p.inTree).length
   );
 }
 
@@ -609,11 +725,12 @@ const LONG = 10;
 /** The report: counts and places, never the strings looked for nor the game's words. */
 export function report(r: CheckResult): string {
   const where = (inTree: boolean): string => (inTree ? 'in the tree' : 'only in the history');
+  const place = (p: { path: string; line: number }): string => (p.line === 0 ? `\`${p.path}\` (a binary)` : `\`${p.path}:${p.line}\``);
   const out: string[] = [];
   const section = (title: string, lines: string[], none = 'None.'): void => {
     out.push('', `### ${title}`, '', ...(lines.length > 0 ? lines : [none]));
   };
-  out.push(`${r.commits} commits, ${r.blobs} blobs. ${failures(r)} to fix before publishing.`);
+  out.push(`The tree at \`${r.head}\`; ${r.commits} commits, ${r.blobs} blobs. ${failures(r)} to fix before publishing.`);
   section(
     `The game's files, byte for byte (${r.gameBytes.length})`,
     r.gameBytes.map(
@@ -632,16 +749,20 @@ export function report(r: CheckResult): string {
   const own = r.personalTree.filter((p) => !p.shared);
   const shared = r.personalTree.filter((p) => p.shared);
   section(
-    `Personal details in Ultima IV's own files (${own.length})`,
-    own.map((p) => `- \`${p.path}:${p.line}\`: ${p.kind}`),
+    `Personal details in Ultima IV's own lines (${own.length})`,
+    own.map((p) => `- ${place(p)}: ${p.kind}`),
   );
   section(
-    `Personal details in shared files, from ultima5 (${shared.length})`,
-    shared.map((p) => `- \`${p.path}:${p.line}\`: ${p.kind}`),
+    `Personal details in upstream's own lines, from ultima5 (${shared.length})`,
+    shared.map((p) => `- ${place(p)}: ${p.kind}`),
   );
   section(
     `Personal details only in the history (${r.personalHistory.length} paths)`,
     r.personalHistory.map((p) => `- \`${p.path}\`: ${p.kinds.join(', ')}, in ${p.versions} version${p.versions === 1 ? '' : 's'}`),
+  );
+  section(
+    `Paths that hold a personal detail themselves (${r.personalPaths.length})`,
+    r.personalPaths.map((p) => `- ${p.path}, ${where(p.inTree)}`),
   );
   const byKind = new Map<string, string[]>();
   for (const m of r.messages) for (const k of m.kinds) byKind.set(k, [...(byKind.get(k) ?? []), m.commit]);
@@ -657,15 +778,16 @@ export function report(r: CheckResult): string {
   const byFile = new Map<string, CheckResult['quotes']>();
   for (const x of q) byFile.set(x.path, [...(byFile.get(x.path) ?? []), x]);
   section(
-    `Ultima IV's text in docs/, web/tests/u4 and web/src/u4, by file (${q.length}: ${q.filter((x) => !x.passage).length} quotes, ${q.filter((x) => x.passage).length} unquoted runs; ${q.filter((x) => x.literal).length} in code's literals)`,
+    `Ultima IV's text in its documents, tests, engine and tools, by file (${q.length}: ${q.filter((x) => !x.passage).length} quotes, ${q.filter((x) => x.passage).length} unquoted runs; ${q.filter((x) => x.literal).length} in code's literals)`,
     [...byFile].map(([path, xs]) => {
       const lines = [...new Set(xs.map((x) => x.line))];
       const sources = [...new Set(xs.flatMap((x) => x.sources))].sort();
       const literals = xs.filter((x) => x.literal).length;
+      const sharedLines = xs.filter((x) => x.shared).length;
       return (
         `- \`${path}\`: ${xs.length}, at line${lines.length === 1 ? '' : 's'} ${lines.join(', ')}; ` +
         `the longest ${Math.max(...xs.map((x) => x.words))} words; from ${sources.join(', ')}` +
-        `${literals > 0 ? `; ${literals} in literals` : ''}${xs[0].shared ? '; a shared file' : ''}`
+        `${literals > 0 ? `; ${literals} in literals` : ''}${sharedLines > 0 ? `; ${sharedLines} upstream's` : ''}`
       );
     }),
   );
@@ -680,11 +802,15 @@ export function report(r: CheckResult): string {
       ),
   );
   section(
-    `The walkthroughs' files (${r.walkthroughFiles.length})`,
-    r.walkthroughFiles.map((w) => `- \`${w.path}\` = \`${w.guide}\`, ${where(w.inTree)}`),
+    `Commit messages quoting Ultima IV (${r.messageText.length})`,
+    r.messageText.map((m) => `- \`${m.commit}\`: the longest ${m.words} words`),
   );
   section(
-    `The walkthroughs' words, ten in a row (${r.walkthroughText.length})`,
+    `The walkthroughs' files (${r.walkthroughFiles.length})`,
+    r.walkthroughFiles.map((w) => `- \`${w.path}\` = ${w.guide}, ${where(w.inTree)}`),
+  );
+  section(
+    `The walkthroughs' words, ten in a row (${r.walkthroughText.length}; runs looked for, by guide: ${r.guideRuns.join(', ')})`,
     r.walkthroughText.map((w) => `- \`${w.path}:${w.line}\` (${w.lines} line${w.lines === 1 ? '' : 's'}), ${where(w.inTree)}`),
   );
   return out.join('\n') + '\n';
@@ -704,13 +830,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       return undefined;
     }
   };
+  const stop = (message: string): never => {
+    console.error(message);
+    process.exit(2);
+  };
   const gamedata = join(repo, 'gamedata');
   const u4 = join(gamedata, 'ultima4');
   const steam = join(gamedata, 'steam-ultima4');
-  if (!existsSync(join(u4, 'AVATAR.EXE'))) {
-    console.error(`The check needs Ultima IV's files in ${u4} (gamedata/README.md).`);
-    process.exit(2);
-  }
+  if (!existsSync(join(u4, 'AVATAR.EXE'))) stop(`The check needs Ultima IV's files in ${u4} (gamedata/README.md).`);
+  const name = config('user.name');
+  const email = config('user.email');
+  // Without them the check would look for no one and pass: it stops (and never says them).
+  if (!name || !email) stop('The check needs git config user.name and user.email, the owner’s, to look for.');
   const zips = walk(gamedata)
     .filter(([rel]) => /\.zip$/i.test(rel) && !rel.startsWith('walkthroughs/'))
     .map(([, full]) => full);
@@ -722,41 +853,57 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   );
   const gameNames = [...top(u4), ...top(steam), ...top(join(u4, 'upgrade'))].filter((n) => !/^(readme|run)\./i.test(n));
   const extra = [...arg('personal'), ...(process.env.U4_PUBLISH_PERSONAL ?? '').split(',')];
-  const r = await check({
-    repo,
-    upstream: 'ultima5/main',
-    gameDirs: [u4, steam],
-    zips,
-    textFiles,
-    walkthroughs: join(gamedata, 'walkthroughs'),
-    owner: ownerStrings({ name: config('user.name'), email: config('user.email'), user: userInfo().username, extra }),
-    quoteRoots: ['docs', 'web/tests/u4', 'web/src/u4'],
-    binaryLimit: 32 * 1024,
-    allowBinary: [
-      'web/public/',
-      'web/art/',
-      'art/',
-      'promo/',
-      'screenshots/',
-      'showcase/',
-      'docs/art/',
-      'docs/screens/',
-      'docs/banner.',
-      'docs/controller.png',
-      'docs/macos-open-anyway.png',
-      'desktop/build/',
-      'mobile/android/app/src/main/res/',
-      'mobile/android/gradle/wrapper/',
-    ],
-    allowGame: {
-      'web/public/u4music/LARGE.XMI':
-        'the Ultima 4 Upgrade’s music, freeware by its readme, with its credits in web/public/u4music/README.txt',
-    },
-    gameNames,
-  });
-  const text = report(r);
-  const out = arg('out')[0];
-  if (out) writeFileSync(out, text);
-  process.stdout.write(text);
-  process.exit(failures(r) > 0 ? 1 : 0);
+  try {
+    const r = await check({
+      repo,
+      ...(arg('tree')[0] ? { tree: arg('tree')[0] } : {}),
+      upstream: 'ultima5/main',
+      // The two copies, and the other editions the art tools read (the Apple II's, the C64's, the SMS's, the Upgrade).
+      gameDirs: [u4, steam, join(gamedata, 'other')],
+      zips,
+      textFiles,
+      walkthroughs: join(gamedata, 'walkthroughs'),
+      owner: ownerStrings({ name, email, user: userInfo().username, extra }),
+      quoteRoots: [
+        'docs/',
+        'web/tests/u4/',
+        'web/src/u4/',
+        'web/tools/sim/',
+        'web/tools/pilot/u4/',
+        'web/tools/art/u4',
+        'web/tools/dev/u4',
+        'web/tools/music/u4',
+        'web/tools/install/known4',
+      ],
+      binaryLimit: 32 * 1024,
+      allowBinary: [
+        'web/public/',
+        'web/art/',
+        'art/',
+        'promo/',
+        'screenshots/',
+        'showcase/',
+        'docs/art/',
+        'docs/screens/',
+        'docs/banner.',
+        'docs/controller.png',
+        'docs/macos-open-anyway.png',
+        'desktop/build/',
+        'mobile/android/app/src/main/res/',
+        'mobile/android/gradle/wrapper/',
+      ],
+      allowGame: {
+        'web/public/u4music/LARGE.XMI':
+          'the Ultima 4 Upgrade’s music, freeware by its readme, with its credits in web/public/u4music/README.txt',
+      },
+      gameNames,
+    });
+    const text = report(r);
+    const out = arg('out')[0];
+    if (out) writeFileSync(out, text);
+    process.stdout.write(text);
+    process.exit(failures(r) > 0 ? 1 : 0);
+  } catch (e) {
+    stop(`The check could not run: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }

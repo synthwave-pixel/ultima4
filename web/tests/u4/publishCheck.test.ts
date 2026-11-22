@@ -143,6 +143,37 @@ describe('Ultima IV’s text quoted', () => {
     expect(findQuotes('src/u4/a.ts', "const f = 'TOWN_1.ULT'; // reads TOWN_1.ULT", corpus)).toEqual([]);
   });
 
+  it('finds four or more of the game’s words inside a longer quote or literal, the longest run', () => {
+    const ts = 'const s = \'Weaver: I spin for the folk of the vale\'; // "He hums: the lantern hums a soft low tune, he says"';
+    expect(findQuotes('src/u4/a.ts', ts, corpus)).toEqual([
+      { line: 1, words: 8, sources: ['TOWN.TLK'], passage: false, literal: true },
+      { line: 1, words: 7, sources: ['AVATAR.EXE'], passage: false, literal: false },
+    ]);
+    // Three words of a string inside a longer quote are any phrase.
+    expect(findQuotes('docs/a.md', '"so the folk of a north"', corpus)).toEqual([]);
+    // Nor four, if no more than one is a word of four letters or more: small words any sentence has.
+    expect(findQuotes('docs/a.md', '"and so the folk of the north"', corpus)).toEqual([]);
+  });
+
+  it('passes over letters standing alone, as a picture drawn in a string, though the game’s bytes have them too', () => {
+    const junk = gameCorpus([{ name: 'X.EXE', bytes: enc('qp p p p p p p p p p p p p q') }]);
+    expect(findQuotes('tools/a.ts', "const row = '..p...p..p....p.p.p.p.p..p.p.p.p.p.';", junk)).toEqual([]);
+  });
+
+  it('reads a markdown code span as a quote', () => {
+    expect(findQuotes('docs/a.md', 'the weaver: `I spin for the folk`', corpus)).toEqual([
+      { line: 1, words: 5, sources: ['TOWN.TLK'], passage: false, literal: false },
+    ]);
+  });
+
+  it('keeps a passage longer than the quote inside it', () => {
+    const long = gameCorpus([{ name: 'X.EXE', bytes: enc('one two three four five six seven eight nine ten eleven twelve') }]);
+    expect(findQuotes('docs/a.md', 'one two "three four five" six seven eight nine ten eleven twelve', long)).toEqual([
+      { line: 1, words: 12, sources: ['X.EXE'], passage: true, literal: false },
+      { line: 1, words: 3, sources: ['X.EXE'], passage: false, literal: false },
+    ]);
+  });
+
   it('does not join two of the game’s strings into one', () => {
     expect(findQuotes('docs/a.md', '"soft low tune Farewell"', corpus)).toEqual([]);
   });
@@ -162,12 +193,19 @@ describe('the walkthroughs', () => {
     expect(findWalkthrough('long ago the nine rivers were kept by the nine bridges of the plain', quoting)).toEqual([]);
   });
 
-  it('leaves out what two guides both say: a list everyone gives, not one guide’s writing', () => {
+  it('leaves out a list of names (one small word in ten at most), which any guide writes the same', () => {
     const list = 'Amber Birch Cedar Dusk Ember Fern Grove Heath';
-    const one = walkthroughGrams([`The virtues: ${list}.`], corpus);
-    const two = walkthroughGrams([`The virtues: ${list}.`, `Remember the virtues: ${list}, always.`], corpus);
-    expect(findWalkthrough(`The virtues: ${list}`, one)).toEqual([1]);
-    expect(findWalkthrough(`The virtues: ${list}`, two)).toEqual([]);
+    const counts: number[] = [];
+    const listed = walkthroughGrams([`The virtues: ${list}.`], corpus, counts);
+    expect(findWalkthrough(`The virtues: ${list}`, listed)).toEqual([]);
+    expect(counts).toEqual([0]);
+  });
+
+  it('keeps what two editions of one guide both say, and counts each guide’s runs', () => {
+    const counts: number[] = [];
+    const both = walkthroughGrams([guide, guide], corpus, counts);
+    expect(findWalkthrough('dig beside the third crooked tree for the hidden key', both)).toEqual([1]);
+    expect(counts).toEqual([11, 11]);
   });
 });
 
@@ -204,8 +242,10 @@ describe('the check over a repository and its history', () => {
     const zipped = enc('a file only in the zip\0\x01');
     const tune = enc('MThd an upstream tune\0');
     const guide = 'First walk to the far northern hills and dig beside the third crooked tree for the hidden key.';
+    const pic = new Uint8Array(40000).fill(5, 1);
     put(gamedata, 'ultima4/AVATAR.EXE', exe);
     put(gamedata, 'ultima4/TOWN.TLK', GAME[1].bytes);
+    put(gamedata, 'ultima4/EMPTY.SAV', '');
     put(gamedata, 'steam-ultima4/AVATAR.EXE', exe);
     put(gamedata, 'Ultima_IV.zip', zip({ 'ULTIMA4/ZIPPED.BIN': zipped }));
     put(gamedata, 'Ultima_V.zip', zip({ 'ultima5/upgrade/TUNE.XMI': tune }));
@@ -238,22 +278,40 @@ describe('the check over a repository and its history', () => {
     put(repo, 'data/AVATAR.BIN', exe);
     put(repo, 'notes/guide-copy.txt', guide);
     put(repo, 'docs/old.md', `was at ${M}ada/src/old\n`);
+    put(repo, 'web/public/pic.bin', pic);
     git('add', '.');
     git('commit', '-q', '-m', `Add things from ${M}ada/Desktop`);
     git('rm', '-q', 'data/AVATAR.BIN', 'notes/guide-copy.txt', 'docs/old.md');
+    // The allowed picture copied where it is not allowed, for one commit; upstream's file changed with a line of ours.
+    put(repo, 'docs/pic.bin', pic);
+    put(repo, 'shared.md', `from upstream, by ${M}ada/upstream\nand ours, by ${M}ada/u4\n`);
+    put(repo, 'web/tests/u4/empty.txt', '');
+    put(repo, 'notes/Lovelace-todo.md', 'a name in the path only\n');
     put(repo, 'z.bin', zipped);
     put(repo, 'stray.bin', new Uint8Array(40000).fill(7, 1));
-    put(repo, 'web/public/own-art.png', new Uint8Array(40000).fill(9, 1));
+    put(repo, 'web/public/own-art.png', new Uint8Array([...new Uint8Array(40000).fill(9, 1), ...enc('ada@example.org')]));
     put(repo, 'docs/u4-notes.md', `one\nThe game: "The lantern hums a soft low tune." See ${M}ada/src/u4/x.\n`);
     put(repo, 'docs/route.md', 'dig beside the third crooked tree for the hidden key\n');
     put(repo, 'web/tests/u4/PARTY.SAV', 'not the game’s, only its name\n');
     git('add', '.');
-    git('commit', '-q', '-m', 'More');
+    git('commit', '-q', '-m', 'Says "The lantern hums a soft low tune."');
     // A commit under another address, which a file then gives.
     who = ['A Studio', 'ann@other.example'];
     put(repo, 'docs/contact.md', 'write to ann@other.example\n');
+    git('rm', '-q', 'docs/pic.bin');
     git('add', '.');
     git('commit', '-q', '-m', 'Contact');
+    // A noreply address's commit; then a side branch, never merged, with the game's file.
+    who = ['A Bot', '1+bot@users.noreply.github.com'];
+    put(repo, 'docs/bot.md', 'plain\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'Bot');
+    who = ['Ada Lovelace', 'ada@example.org'];
+    git('checkout', '-q', '-b', 'side');
+    put(repo, 'side/town.tlk', GAME[1].bytes);
+    git('add', '.');
+    git('commit', '-q', '-m', 'Side');
+    git('checkout', '-q', 'main');
 
     const r = await check({
       repo,
@@ -263,49 +321,69 @@ describe('the check over a repository and its history', () => {
       textFiles: GAME,
       walkthroughs: join(gamedata, 'walkthroughs'),
       owner: OWNER,
-      quoteRoots: ['docs', 'web/tests/u4'],
+      quoteRoots: ['docs/', 'web/tests/u4/'],
       binaryLimit: 32 * 1024,
       allowBinary: ['web/public/'],
       allowGame: {},
       gameNames: ['AVATAR.EXE', 'TOWN.TLK', 'PARTY.SAV'],
     });
 
-    expect(r.commits).toBe(4);
+    expect(r.commits).toBe(6);
+    expect(r.head).toMatch(/^[0-9a-f]{10}$/);
+    // The side branch's file is found too, though no commit of main's has it; the empty file is no one's.
     expect(r.gameBytes).toEqual([
       { path: 'data/AVATAR.BIN', game: 'ultima4/AVATAR.EXE', inTree: false, shared: false },
       { path: 'music/TUNE.XMI', game: 'Ultima_V.zip:ultima5/upgrade/TUNE.XMI', inTree: true, shared: true },
+      { path: 'side/town.tlk', game: 'ultima4/TOWN.TLK', inTree: false, shared: false },
       { path: 'z.bin', game: 'Ultima_IV.zip:ULTIMA4/ZIPPED.BIN', inTree: true, shared: false },
     ]);
     expect(r.gameNames).toEqual([{ path: 'web/tests/u4/PARTY.SAV', inTree: true }]);
-    expect(r.binaries).toEqual([{ path: 'stray.bin', size: 40000, inTree: true }]);
+    // The picture at its second path, though first seen at an allowed one.
+    expect(r.binaries).toEqual([
+      { path: 'docs/pic.bin', size: 40000, inTree: false },
+      { path: 'stray.bin', size: 40000, inTree: true },
+    ]);
+    // Upstream's line is upstream's; the line added here is ours, though in a shared file. A binary is read too (no line).
     expect(r.personalTree).toEqual([
       { path: 'docs/contact.md', line: 1, kind: 'another address from the history', shared: false },
       { path: 'docs/u4-notes.md', line: 2, kind: 'the owner’s home folder', shared: false },
       { path: 'shared.md', line: 1, kind: 'the owner’s home folder', shared: true },
+      { path: 'shared.md', line: 2, kind: 'the owner’s home folder', shared: false },
+      { path: 'web/public/own-art.png', line: 0, kind: 'the owner’s email', shared: false },
     ]);
-    expect(r.personalHistory).toEqual([{ path: 'docs/old.md', kinds: ['the owner’s home folder'], versions: 1 }]);
+    // A path that names the owner, told without the path.
+    expect(r.personalPaths).toEqual([{ path: '(a path holding the owner’s surname)', inTree: true }]);
+    expect(r.personalHistory).toEqual([
+      { path: 'docs/old.md', kinds: ['the owner’s home folder'], versions: 1 },
+      { path: 'shared.md', kinds: ['the owner’s home folder'], versions: 1 },
+    ]);
     expect(r.messages.map((m) => m.kinds)).toEqual([['the owner’s home folder']]);
     expect(r.messages[0].commit).toMatch(/^[0-9a-f]{10}$/);
+    expect(r.messageText.map((m) => m.words)).toEqual([7]);
     expect(r.identities).toEqual([
-      { kind: 'the owner’s name and email', commits: 3 },
+      { kind: 'the owner’s name and email', commits: 4 },
       { kind: 'another address', commits: 1 },
+      { kind: 'a noreply address', commits: 1 },
     ]);
     expect(r.quotes).toEqual([
       { path: 'docs/u4-notes.md', line: 2, words: 7, sources: ['AVATAR.EXE'], passage: false, literal: false, shared: false },
     ]);
-    expect(r.walkthroughFiles).toEqual([{ path: 'notes/guide-copy.txt', guide: 'guide.txt', inTree: false }]);
+    expect(r.walkthroughFiles).toEqual([{ path: 'notes/guide-copy.txt', guide: 'guide 1', inTree: false }]);
+    expect(r.guideRuns).toEqual([9]);
     expect(r.walkthroughText).toEqual([
       { path: 'docs/route.md', line: 1, lines: 1, inTree: true },
       { path: 'notes/guide-copy.txt', line: 1, lines: 1, inTree: false },
     ]);
 
-    // To fix: the zip's file, the home folder and the other address in U4's own tree, and the guide's words; upstream's are listed only.
-    expect(failures(r)).toBe(4);
+    // To fix: the zip's file, the guide's words, and in U4's own lines the two home folders, the other address, the
+    // binary's email and the path's name; upstream's are listed only.
+    expect(failures(r)).toBe(7);
 
     // The report gives counts and places, never the strings it looked for.
     const text = report(r);
     expect(text).toContain('- `docs/u4-notes.md`: 1, at line 2; the longest 7 words; from AVATAR.EXE');
     expect(text).toContain('- `docs/contact.md:1`: another address from the history');
-    for (const secret of ['Lovelace', 'ada@example.org', 'ann@other', `${M}ada`, 'lantern hums']) expect(text).not.toContain(secret);
+    for (const secret of ['Lovelace', 'ada@example.org', 'ann@other', `${M}ada`, 'lantern hums', 'guide.txt'])
+      expect(text).not.toContain(secret);
   });
 });
