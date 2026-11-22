@@ -8,16 +8,17 @@
  *   and inside every zip under gamedata; any path named as one of the game's files; any binary blob over a size that
  *   is not in the allow-list of the repository's own art and media.
  * - **Personal details.** Home-folder paths (/Users/<name>/, /home/<name>/, C:\Users\<name>\) and the owner's name,
- *   surname, email and account name, in the files and in the commit messages; the commits' own author and committer
- *   addresses, counted. The strings come from the local git config and the environment at run time (and
+ *   surname, email and account name, and every other address the commits carry, in the files and in the commit
+ *   messages; the commits' own author and committer addresses, counted. The strings come from the local git config and the environment at run time (and
  *   `--personal=<string>`, or U4_PUBLISH_PERSONAL, comma-separated), and the report never says them: only their kind
  *   and where.
  * - **Ultima IV's text.** Quotes of three words or more in docs/, web/tests/u4 and web/src/u4 that are the game's own
- *   words (its .TLK and .EXE files, the unpacked AVATAR.EXE, and the copies' .DOC and .TXT), and any longer run of the
- *   game's words even unquoted, by file:line and the file it comes from: for the owner's ruling. The report gives the
- *   places, never the words.
+ *   words (its .TLK and .EXE files, the unpacked AVATAR.EXE; six words or more where only the copies' .DOC and .TXT
+ *   have them; a file's name not counted), and any run of ten of the game's words even unquoted, by file:line, the
+ *   file it comes from and whether in code's literals: for the owner's ruling. The report gives the places, never the
+ *   words.
  * - **The walkthroughs.** No file of gamedata/walkthroughs, and no ten words in a row of one (unless the game's own
- *   words, which the guides quote), anywhere in the tree or the history.
+ *   words, which the guides quote, or what two guides both say), anywhere in the tree or the history.
  *
  * It exits 1 when the game's bytes, a guide, or a personal detail in Ultima IV's own files (not ultima5's, which change
  * upstream first) is in the tree; what is only in the history, and the quotes, are for the owner's ruling. Run from web/:
@@ -165,6 +166,11 @@ function inCorpus(ws: string[], corpus: Corpus): boolean {
   return corpus.all.includes(` ${ws.join(' ')} `);
 }
 
+const FILE_NAME = /^[\w-]+\.[A-Za-z0-9]{1,3}$/;
+/** The manuals and notes beside the game: prose, where a short quote is as likely a common phrase. */
+const PROSE = /\.(DOC|TXT)$/i;
+const PROSE_WORDS = 6;
+
 export interface QuoteHit {
   line: number;
   words: number;
@@ -249,12 +255,16 @@ export function findQuotes(path: string, text: string, corpus: Corpus, minWords 
   const literal = (at: number): boolean => literals.some((l) => l.at <= at && at < l.end);
   for (const q of spans) {
     const ws = words(q.body).map((x) => x.w);
-    if (ws.length < minWords || !inCorpus(ws, corpus)) continue;
+    // A file's name (LCB_1.ULT), which the game keeps among its strings too, is not its words.
+    if (ws.length < minWords || FILE_NAME.test(q.body.trim()) || !inCorpus(ws, corpus)) continue;
+    // Only in the manuals' prose (a .DOC or .TXT), three words are any common phrase: six are asked there.
+    const from = sources(ws);
+    if (ws.length < PROSE_WORDS && from.every((f) => PROSE.test(f))) continue;
     quotes.push(q);
     const key = `${line(q.at)} ${ws.join(' ')}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    hits.push({ at: q.at, line: line(q.at), words: ws.length, sources: sources(ws), passage: false, literal: literal(q.at) });
+    hits.push({ at: q.at, line: line(q.at), words: ws.length, sources: from, passage: false, literal: literal(q.at) });
   }
   // Runs of the game's words: every three in a row one of the game's, then the longest stretches the game has whole.
   const all = words(clean);

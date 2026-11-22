@@ -32,7 +32,7 @@ const OWNER = ownerStrings({ name: 'Ada Lovelace', email: 'ada@example.org', use
 
 /** A made-up game: one "EXE" with two messages, one "TLK" with a line spread over two lines as the game keeps them. */
 const GAME = [
-  { name: 'AVATAR.EXE', bytes: enc('MZ\0\0The lantern hums a soft low\ntune.\0Farewell\0\x01\x02') },
+  { name: 'AVATAR.EXE', bytes: enc('MZ\0\0The lantern hums a soft low\ntune.\0Farewell\0TOWN_1.ULT\0\x01\x02') },
   { name: 'TOWN.TLK', bytes: enc('Weary weaver\0I spin for\nthe folk of the vale.\0') },
   {
     name: 'BOOK.TXT',
@@ -130,6 +130,17 @@ describe('Ultima IV’s text quoted', () => {
   it('finds a long passage of the game’s text even without quotes', () => {
     const md = 'Intro.\nAs the manual has it, long ago the nine rivers were kept by the nine bridges, more.';
     expect(findQuotes('docs/a.md', md, corpus)).toEqual([{ line: 2, words: 11, sources: ['BOOK.TXT'], passage: true, literal: false }]);
+  });
+
+  it('asks six words of a quote found only in the manuals’ prose, where three are any common phrase', () => {
+    expect(findQuotes('docs/a.md', 'the "nine rivers were" and "the nine rivers"', corpus)).toEqual([]);
+    expect(findQuotes('docs/a.md', '"the nine rivers were kept by"', corpus)).toEqual([
+      { line: 1, words: 6, sources: ['BOOK.TXT'], passage: false, literal: false },
+    ]);
+  });
+
+  it('passes over a file’s name, which the game keeps as a string too', () => {
+    expect(findQuotes('src/u4/a.ts', "const f = 'TOWN_1.ULT'; // reads TOWN_1.ULT", corpus)).toEqual([]);
   });
 
   it('does not join two of the game’s strings into one', () => {
