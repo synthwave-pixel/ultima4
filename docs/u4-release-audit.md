@@ -467,3 +467,5 @@ repository can do; "owner" is what only the owner can.
   landing as `ultima4-sp/<account>/.../GAME.SAV` and syncing under EA's `*.SAV` rule), macOS Sync, Windows's launch
   line and a Steam Deck's compatibility tool; then `docs/u4-steam.md`. Each edits the player's Steam, so it waits for
   the owner's leave. Until then decision 8's Play options stay off by default, as Ultima V's are.
+- **13d's art approved (2026-11-22)** as built: the ankh icon in Ultima IV's colours, and the Steam library art, link
+  card, banner and promo from the port's Remastered screens with the title in the port's own lettering.
