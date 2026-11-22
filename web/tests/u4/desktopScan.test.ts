@@ -87,7 +87,7 @@ describe("finding the player's copies", () => {
       {
         platform: 'darwin',
         home,
-        extra: ULTIMA4.extra,
+        extra: ULTIMA4.extra!,
       },
     );
 

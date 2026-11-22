@@ -100,7 +100,7 @@ describe("Ultima IV's desktop brand (desktop/brand.cjs)", () => {
     expect(c.flatpak.files).toEqual([
       ['build-meta/com.synthwavepixel.ultima4.metainfo.xml', '/share/metainfo/com.synthwavepixel.ultima4.metainfo.xml'],
     ]);
-    const info = c.mac.extendInfo as Record<string, string>;
+    const info = c.mac.extendInfo;
     for (const k of ['NSMicrophoneUsageDescription', 'NSAudioCaptureUsageDescription', 'NSCameraUsageDescription'])
       expect(info[k].startsWith('Ultima IV never '), k).toBe(true);
     expect(info.NSAppleEventsUsageDescription.endsWith("Steam's settings for Ultima IV.")).toBe(true);
