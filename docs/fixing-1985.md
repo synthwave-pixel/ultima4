@@ -100,10 +100,17 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   crew's alone: the Apple strikes with the party's transport set to the twister, so the hull is never touched
   (`enter_twister`, A2:5485-5497); the PC took 10 of the hull four times and spared the crew. A ship that sinks raises
   the party at once (C_0EB1 does not return), and nothing more of that turn is played.
-- **Harm to ship and crew by mode (the owner's).** Classic: the Apple's, above. Modern: a broadside or a serpent's
-  fire the same; a whirlpool hurts the hull but never sinks her, and the crew never killed; a twister or a chest's bomb
-  hurts, never kills (each member left 1). Story: as Modern, but never the hull - broadsides and fire hurt the crew
-  alone (they may still kill: the party can sail away) (wanderers.ts harmFor).
+- **Harm to ship and crew by mode (the owner's).** Classic: the Apple's, above. Story and Modern aboard ship (the
+  owner's, after 12e): the hull is the party's armour - every blow on the whole party, a broadside, a sea creature's
+  fire, the whirlpool or the twister's four, is rolled as above and then scaled by (100 - hull) / 100, rounded down,
+  from the hull as it stood before the blow (the wheel's 99 lets 1% through, a hull of 1 lets 99%), and takes 10 of the
+  hull, never below 1: the ship never sinks. The hull keeps its 50 on boarding another ship, its mending to 50 and the
+  wheel's 99. Modern's broadsides and fire may still kill, the whirlpool and twister never; Story's blows never kill at
+  sea (each member left 1), so its ship is lost only with a fight. A party dead aboard ship - Modern's blows, or a
+  fight lost at sea in either - hears "The ship goes down with all hands!" (the port's) before the raising, which
+  leaves it on foot at the castle and the ship gone, as 1985's. Off a ship, Story and Modern: a broadside or fire as
+  1985; a whirlpool, a twister or a chest's bomb hurts, never kills (each member left 1) (wanderers.ts harmFor,
+  death.ts SHIP_LOST; wanderers.test, death.test). A hull a Classic save left at 0 takes the whole blow and stays 0.
 - **Every creature beside the party attacks (the owner's).** Both versions let one attack a turn (C_5712 returns at
   the first); the next waited a turn. Each now attacks in its turn: a fight won, the creatures after it go on from
   where the turn left off; a fight fled or lost ends the turn (wanderers.ts creaturesTurn).

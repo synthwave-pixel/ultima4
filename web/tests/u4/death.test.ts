@@ -6,7 +6,8 @@ import { useSaves } from '../../src/game/saveCodec.ts';
 import { readAvatarExe } from '../../src/u4/data/avatarExe.ts';
 import { endFight, fight, startFight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
-import { partyDead, raised } from '../../src/u4/game/death.ts';
+import { partyDead, raised, SHIP_LOST } from '../../src/u4/game/death.ts';
+import { harmFor, partyHit } from '../../src/u4/game/wanderers.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -201,6 +202,46 @@ describe('death and Lord British (C_10FD, C_0EB1)', () => {
     ]);
     expect([s.weapons[6], s.armours[2], s.members[0].weapon, s.food, s.gold]).toEqual([0, 0, 6, 20099, 200]);
     expect(f.said.join('')).toMatch(/I have pulled thy spirit/);
+  });
+
+  it('tells of the ship lost when the party dies aboard in Story and Modern - a fight lost at sea, or the blows - before the raising (the owner’s, after 12e)', async () => {
+    const atSea = async (rules: 'story' | 'modern' | 'classic', transport: number): Promise<string[]> => {
+      const f = field([], 2);
+      f.g.battle = null;
+      f.g.options.rules = rules;
+      f.g.s.transport = transport;
+      [f.g.s.x, f.g.s.y] = [30, 40];
+      f.p.keys.push(K.Space, K.Space);
+      const end = await startFight(f.g, f.view, 0x84, { slot: 1, x: 31, y: 40, ground: 0x00 }, async (g) => {
+        for (let i = 0; i < 2; i++) {
+          g.s.members[i].status = 'D';
+          g.battle!.party[i] = null;
+        }
+      });
+      expect(end).toBe('lost');
+      expect([f.g.s.location, f.g.s.transport]).toEqual([1, 0x1f]); // the ship gone: on foot in the castle
+      return f.said;
+    };
+    for (const rules of ['story', 'modern'] as const) {
+      const said = (await atSea(rules, SHIP)).join('\n');
+      expect(said, rules).toContain(SHIP_LOST);
+      expect(said.indexOf(SHIP_LOST), rules).toBeLessThan(said.indexOf('All is Dark'));
+    }
+    expect((await atSea('classic', SHIP)).join('\n')).not.toContain(SHIP_LOST);
+    expect((await atSea('modern', 0x1f)).join('\n')).not.toContain(SHIP_LOST);
+    // Modern's broadside kills where it may: the party raised, the ship lost.
+    const { g } = field([], 1);
+    g.battle = null;
+    g.options.rules = 'modern';
+    g.s.transport = SHIP;
+    g.s.hull = 50;
+    g.s.members[0].hp = 5;
+    g.random = () => 24;
+    partyHit(g, () => {}, harmFor(g, 'broadside'));
+    expect(partyDead(g.s)).toBe(true);
+    const said: string[] = [];
+    raised(g, (t) => said.push(t));
+    expect(said[0]).toBe(SHIP_LOST);
   });
 
   it('raises a party killed by poison on the march', async () => {

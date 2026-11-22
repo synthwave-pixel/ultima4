@@ -128,39 +128,52 @@ function wander(g: U4Game, w: Window, i: number, dx: number, dy: number): void {
   }
 }
 
-/** What a blow to the whole party may do: hurt the hull, sink the ship, kill a member. */
+/** What a blow to the whole party may do: hurt the hull, sink the ship, kill a member; take the hull as armour. */
 export interface Harm {
   hull: boolean;
   sink: boolean;
   kill: boolean;
+  /** The hull as the party's armour (Story and Modern aboard ship): each blow scaled by what the hull lets through. */
+  armour?: boolean;
 }
 
 const ALL: Harm = { hull: true, sink: true, kill: true };
 
+/** C_1584's ship check: not in a fight, the party aboard a ship. */
+const aboard = (g: U4Game): boolean => !g.battle && g.s.transport >= SHIP_W && g.s.transport <= SHIP_S;
+
 /**
  * The owner's rules for each harm to the whole party. Classic is the Apple II's (a twister never the hull: the Apple's
- * twister strikes with the party's transport set to it, so its ship check fails). Modern: a broadside or a sea
- * serpent's fire as 1985; a whirlpool hurts the hull but never sinks her, and the crew never killed; a twister or a
- * chest's bomb hurts, never kills. Story: the same but never the hull, broadsides and fire included.
+ * twister strikes with the party's transport set to it, so its ship check fails). Story and Modern aboard ship (the
+ * owner's, after 12e): every blow - a broadside, a sea creature's fire, the whirlpool, the twister - comes through the
+ * hull as through armour and takes 10 of it, never below 1, so the ship never sinks; Modern's broadsides and fire may
+ * still kill, nothing else; Story's never kill at sea. Off a ship, Modern and Story: a broadside or fire as 1985 (but
+ * the hull); a whirlpool, a twister or a chest's bomb hurts, never kills.
  */
 export function harmFor(g: U4Game, source: 'broadside' | 'whirlpool' | 'twister' | 'bomb'): Harm {
   const rules = g.options.rules;
+  if (rules !== 'classic' && aboard(g))
+    return { hull: true, sink: false, kill: rules === 'modern' && source === 'broadside', armour: true };
   if (source === 'twister') return { hull: false, sink: false, kill: rules === 'classic' };
   if (rules === 'classic') return ALL;
-  if (source === 'broadside') return { hull: rules === 'modern', sink: true, kill: true };
-  if (source === 'whirlpool') return { hull: rules === 'modern', sink: false, kill: false };
+  if (source === 'broadside') return { hull: false, sink: true, kill: true };
   return { hull: false, sink: false, kill: false };
 }
 
 /**
  * C_1584, the Apple II's damage_party (the owner's): aboard ship the hull takes 10 - none left, "Thy Ship Sinks!" and
  * the party is dead (C_0EB1) - and each member alive, half the time, 0-24; by `harm`, the hull spared, the ship kept
- * afloat at 0, or each member left 1. True if the ship sank and the party was raised (C_0EB1 does not return: its
- * caller stops).
+ * afloat at 0, or each member left 1. With `armour` each blow is scaled by (100 - hull) / 100, rounded down, from the
+ * hull as it stood before the blow, and the hull lowered to no less than 1 (one a Classic save left at 0 stays 0).
+ * True if the ship sank and the party was raised (C_0EB1 does not return: its caller stops).
  */
 export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = ALL): boolean {
   const s = g.s;
-  if (harm.hull && !g.battle && s.transport >= SHIP_W && s.transport <= SHIP_S) {
+  let through = 100;
+  if (harm.hull && aboard(g) && harm.armour) {
+    through = 100 - Math.min(Math.max(s.hull, 0), 100);
+    if (s.hull > 1) s.hull = Math.max(s.hull - 10, 1);
+  } else if (harm.hull && aboard(g)) {
     s.hull -= 10;
     if (s.hull < 0) {
       s.hull = 0;
@@ -176,7 +189,7 @@ export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = AL
   for (let i = s.size - 1; i >= 0; i--) {
     const m = s.members[i];
     if (rnd(g) & 0x80 || m.status === 'D') continue;
-    const n = partyBlow(() => rnd(g));
+    const n = Math.floor((partyBlow(() => rnd(g)) * through) / 100);
     if (!harm.kill) m.hp = Math.max(m.hp - n, 1);
     else if (m.hp >= n) m.hp -= n;
     else [m.hp, m.status] = [0, 'D'];
