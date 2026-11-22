@@ -102,7 +102,9 @@ export function drawSpellCard(g: U4Game, spell: number, caster: number): void {
  * The spell list ("Spell:", "For Spell:"): the 26 by their letters, each with its mixtures; the bar's spell shown as
  * its card (drawSpellCard). Casting (`caster` 0 up), greyed where none is mixed or the caster's magic is short - the
  * bar may rest there, the card saying why - so no mixture is lost to "M.P. too low!"; mixing (`caster` -1) by
- * controller, greyed where the reagents make none. The spell, or -1 for none (B).
+ * controller, greyed where the reagents make none; by the keyboard, any as 1985's but one whose mixtures are at the cap
+ * (1985 spent the reagents and capped the count: paid for what the cap threw away, as the shops' row). The spell, or -1
+ * for none (B).
  */
 export async function chooseSpell(g: U4Game, view: MagicView, caster: number, start = -1): Promise<number> {
   const s = g.s;
@@ -112,7 +114,11 @@ export async function chooseSpell(g: U4Game, view: MagicView, caster: number, st
   const items: Item[] = exe.spellNames.map((name, i) => ({
     label: `${name} x${s.mixtures[i]}`,
     key: 0x41 + i,
-    enabled: mixing ? !byPad || makeable(g, i) > 0 : s.mixtures[i] > 0 && s.members[caster].mp >= exe.spellMp[i],
+    enabled: mixing
+      ? byPad
+        ? makeable(g, i) > 0
+        : room(s.mixtures[i], stockCap(g.options.rules, 'consumable')) > 0
+      : s.mixtures[i] > 0 && s.members[caster].mp >= exe.spellMp[i],
     rest: true,
   }));
   const first = items.findIndex((it) => it.enabled);
