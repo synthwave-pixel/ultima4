@@ -168,7 +168,13 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   to the player for that turn: the party's stock theirs to throw. Thirty turns, or twelve rounds, with no foe hurt hand the fight
   back. The line is the fight's, and the Pause menu's too (plan "loose ends").
 - **The same in both (checked).** Magic points back each round; sacrifice up 1 when a member is killed; a gremlin
-  takes 25 rations; a town's own chest costs honesty, justice and honor 1 each.
+  takes 25 rations (Classic keeps it; Story and Modern below); a town's own chest costs honesty, justice and honor 1
+  each.
+- **The gremlin (the owner's, after 12e; Story and Modern).** C_9CBC takes 25 rations each turn a gremlin stands beside
+  a member (one step, not fleeing), with no roll and before its blow, which is then struck as any other: a gremlin
+  could empty the packs while its blows were all turned. In Story and Modern it steals only when its blow lands - past
+  Protection and the member's armour (C_9BE5), whatever the blow's damage - and takes 15 rations in Modern, 5 in
+  Story, after the blow; its 'stolen' sound with the theft. Classic is 1985's (foes.ts gremlinTakes; foes.test).
 - **A thing left never erases the party's craft (a bug, fixed in every mode; the owner's ruling after 12d).** With
   Britannia's things' slots 8-31 all taken, C_8228 puts a fight's chest or a pirate's ship in `8 + random % 24`,
   which may be a ship (0x10-0x13), a horse (0x14-0x15) or the balloon (0x18) the party left - gone. X-it's C_4164

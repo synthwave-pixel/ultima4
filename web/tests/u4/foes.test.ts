@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
-import { fieldOnFoe, foesTurn } from '../../src/u4/game/foes.ts';
+import { fieldOnFoe, foesTurn, gremlinTakes } from '../../src/u4/game/foes.ts';
+import type { Rules } from '../../src/game/settings.ts';
 import { setAura } from '../../src/u4/game/aura.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { field, rolls } from './fightHelpers.ts';
@@ -82,12 +83,32 @@ describe('the foes’ turns (C_9F7B, C_9CBC)', () => {
     expect([g.s.karma[COMPASSION], g.s.karma[JUSTICE]]).toEqual([51, 51]);
   });
 
-  it('steals food (the gremlin) and gold (the rogue), never more gold than there is', async () => {
-    const gremlin = field([[3, 5]], 1, 6, 0xa8);
-    gremlin.b.foes[0]!.hp = 80;
-    gremlin.g.s.food = 3000;
-    await foesTurn(gremlin.g, gremlin.view);
-    expect(gremlin.g.s.food).toBe(500);
+  it('steals food: Classic’s gremlin 25 rations each turn beside a member, blow or no blow; Modern’s 15 and Story’s 5, only with a blow that lands (the owner’s, after 12e)', async () => {
+    /** A gremlin beside the member, 30 rations: its turn, the member's armour or Protection turning the blow or not. */
+    const gremlin = async (rules: Rules, turned: 'no' | 'armour' | 'protection'): Promise<[number, boolean]> => {
+      const f = field([[3, 5]], 1, 6, 0xa8);
+      f.g.options.rules = rules;
+      f.b.foes[0]!.hp = 80;
+      f.g.s.food = 3000;
+      if (turned === 'armour') f.g.s.members[0].armour = 7; // the mystic robe's 248 turns a roll of 100
+      if (turned === 'protection') setAura(f.g, 'P', 3);
+      rolls(f.g, [], turned === 'protection' ? 101 : 100); // no missile, no spell; 101 & 1: Protection turns it
+      const calls: string[] = [];
+      f.p.sound.named = (name) => (calls.push(name), Promise.resolve());
+      await foesTurn(f.g, f.view);
+      await f.g.sounding;
+      return [f.g.s.food, calls.includes('stolen')];
+    };
+    for (const turned of ['no', 'armour', 'protection'] as const) expect(await gremlin('classic', turned), turned).toEqual([500, true]);
+    expect(await gremlin('modern', 'no')).toEqual([1500, true]);
+    expect(await gremlin('story', 'no')).toEqual([2500, true]);
+    for (const rules of ['modern', 'story'] as const)
+      for (const turned of ['armour', 'protection'] as const)
+        expect(await gremlin(rules, turned), `${rules} ${turned}`).toEqual([3000, false]);
+    expect([gremlinTakes('classic'), gremlinTakes('modern'), gremlinTakes('story')]).toEqual([2500, 1500, 500]);
+  });
+
+  it('steals gold (the rogue), never more gold than there is', async () => {
     const rogue = field([[3, 5]], 1, 6, 0xc8);
     rogue.b.foes[0]!.hp = 80;
     rogue.g.s.gold = 5;
