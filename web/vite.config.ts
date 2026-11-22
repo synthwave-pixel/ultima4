@@ -78,9 +78,9 @@ function tests(mode: string): string[] {
     readdirSync(join(dir, sub))
       .filter((f) => f.endsWith('.test.ts') && !/helpers|gamedata/i.test(readFileSync(join(dir, sub, f), 'utf8')))
       .map((f) => `tests/${sub ? `${sub}/` : ''}${f}`);
-  // And Ultima IV's release pins (its desktop and Android ids, the package check), which need no game files, so that a
-  // checkout without them (a fork's pull request) still sees an id moved back.
-  if (mode === 'nodata') return [...noData(''), ...noData('u4').filter((f) => /^tests\/u4\/(desktop|packageCheck)/.test(f))];
+  // And Ultima IV's release pins (its desktop and Android ids, the package check, its pictures and its README's links),
+  // which need no game files, so that a checkout without them (a fork's pull request) still sees one moved back.
+  if (mode === 'nodata') return [...noData(''), ...noData('u4').filter((f) => /^tests\/u4\/(desktop|packageCheck|release)/.test(f))];
   if (mode === 'u4') {
     if (process.env.VITEST && !existsSync(join(GAMEDATA_U4, 'AVATAR.EXE'))) {
       console.error(

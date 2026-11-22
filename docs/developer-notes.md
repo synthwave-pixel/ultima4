@@ -150,6 +150,8 @@ Run in `web/` unless the path says otherwise.
 | `node tools/icons.mjs` | Redraws the icons. |
 | `node tools/key-art.mjs` | Draws the key art from the box's painting: Steam's library artwork, the boot screen, the README's banner, and each at its native size in `art/`. |
 | `node tools/promo.mjs` | Puts together the README's sheets of screenshots (`promo/`) from the dev server's screenshots in `screenshots/` (the script lists the scenes). |
+| `node tools/u4-icons.mjs` | Ultima IV's icons: the same ankh in Ultima IV's colours, to every size `icons.mjs` writes (run this one here, not `icons.mjs`). |
+| `node tools/u4-key-art.mjs` | Ultima IV's key art from the Remastered screens in `art/screens/`: Steam's library artwork, the boot screen, the link card, the README's banner and `promo/features.jpg`, and each in `art/` (its README; run this one here, not `key-art.mjs` or `promo.mjs`). |
 | `sips -s format jpeg -s formatOptions 82 -Z 1280` | Makes `docs/screens/`, the pictures in [What is new, in full](features.md), from the same screenshots: JPEGs 1280 wide, one to a section. |
 
 **The pilot** (`web/tools/pilot/`) is a bot that plays the development
@@ -282,6 +284,18 @@ The workflows in `.github/workflows/`:
 | A push to `release` (`git push origin main:release`) | One release to every platform, in one run: the checks, then every app and the web game built, then the GitHub release published and the site deployed. A failure anywhere stops it before anything is published, and the web game changes only with a release. |
 | Redeploy the latest release, run by hand from the Actions tab | Puts the newest full release back on GitHub Pages (`pages.yml`), for when a release's deploy failed. It builds that release's tag and nothing else. |
 | Desktop and Android builds, run by hand from the Actions tab | Runs the checks, then builds by "kind": `dev-builds` (the default) keeps the builds as artifacts, with nothing published and the Mac app not notarized; `prerelease` publishes a pre-release for testers, without the site; `release` is a release, site included. "Android only" builds just the APK. |
+
+### Merging from Ultima V
+
+Ultima IV's README and the pictures its tools draw (`.gitattributes` lists
+them) are kept as ours when `git merge ultima5/main` finds both sides
+changed them, so Ultima V's never come back over them. The `ours` merge
+driver this needs is not in the repository; each clone sets it once:
+
+    git config merge.ours.driver true
+
+Without it, git reports those files as conflicts instead, to be resolved
+by keeping ours (`git checkout --ours <file>`).
 
 ## More reading
 

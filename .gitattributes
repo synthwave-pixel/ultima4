@@ -1,0 +1,18 @@
+# Ultima IV's own, kept as ours when a merge of Ultima V's port (git merge ultima5/main) finds both sides changed them:
+# the README, and the pictures tools/u4-icons.mjs and tools/u4-key-art.mjs draw where Ultima V's were. The driver is
+# set once in each clone: `git config merge.ours.driver true` (docs/developer-notes.md, "Merging from Ultima V").
+README.md merge=ours
+art/** merge=ours
+docs/banner.png merge=ours
+promo/features.jpg merge=ours
+desktop/build/icon.png merge=ours
+desktop/build/icons/** merge=ours
+desktop/build/steam/** merge=ours
+web/public/icon.svg merge=ours
+web/public/pwa-*.png merge=ours
+web/public/apple-touch-icon.png merge=ours
+web/public/boot.jpg merge=ours
+web/public/share.jpg merge=ours
+mobile/android/app/src/main/res/mipmap-*/** merge=ours
+mobile/android/app/src/main/res/drawable*/splash.png merge=ours
+mobile/android/app/src/main/res/values/ic_launcher_background.xml merge=ours
