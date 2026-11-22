@@ -203,8 +203,8 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   that clears a parked craft: the pirate fleet (C_280A), Verity's daemons (C_27D9), the skull held aloft (C_05CE) and
   the window letting go (C_5712) touch only slots 0-7, where no craft is ever put (X-it and a fight's leavings take
   8-31); a fight's chest or ship and X-it already go round craft (slots.ts, after 12d); the whirlpool and twister
-  already pass over them in Story and Modern (after 12d). Not saved, as before: after a load no parked ship is the
-  party's until it next leaves one.
+  already pass over them in Story and Modern (after 12d). Not saved, as before: after a load or a new game no parked
+  ship is the party's until it next leaves one (saves.ts restoreU4, newGame.ts).
 - **No Eighth lost to foes beyond reach (the owner's, Story and Modern; after 12d).** COM_CheckHitable lets no blow,
   missile or spell into ground none may stand on, nor strike one standing there: a zorn (or a ghost) that walks onto a
   mountain cannot be struck, and the fight is a stalemate the party can only flee - at valor and sacrifice 2 each for a

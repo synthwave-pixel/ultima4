@@ -139,7 +139,9 @@ describe('a new game, by controller alone', () => {
       return keys[n++];
     };
     const drawn: string[] = [];
+    [g.shipX, g.shipY] = [40, 50]; // a ship left by an earlier game this session: not this one's
     expect(await newGame(g, t, { clearBox: () => drawn.push('box'), redraw: () => drawn.push('title') })).toBe(true);
+    expect([g.shipX, g.shipY]).toEqual([0, 0]);
     expect(adventure).toContain(`Classic (as in ${CLASSIC_YEAR})`);
     expect(virtues).toEqual(['Honesty', 'Compassion', 'Valor', 'Justice', 'Sacrifice', 'Honor', 'Spirituality', 'Humility']);
     expect(g.options.rules).toBe('modern');

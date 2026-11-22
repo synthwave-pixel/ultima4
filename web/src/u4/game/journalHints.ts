@@ -316,15 +316,15 @@ export function tips(g: U4Game): Tip[] {
       note: 'Reaches every foe on the field, even one in rock.',
       detail:
         `${tremor} shakes every foe on the field wherever it stands - even a ${foe(0x9c)} or a ${foe(0xec)} that has ` +
-        'walked into rock, where no blow, missile or other spell can reach it. About half of those it shakes fall, and ' +
-        'some of the rest flee; the mightiest foes are not shaken at all.',
+        'walked into rock, where no blow or missile can reach it. About half of those it shakes fall, and ' +
+        'some of the rest turn to flee; the mightiest foes are not shaken at all.',
     },
     {
       title: undead,
-      note: 'Frightens the undead, so they flee.',
+      note: 'Frightens the undead into flight.',
       detail:
         `${undead} frightens the undead - the ${foe(0xc4)}, ${foe(0x9c)}, ${foe(0xbc)} and ${foe(0xe4)} - about half of ` +
-        'them each time it is cast, and a frightened foe flees the field. It reaches them in the walls as well.',
+        'them each time it is cast, and a frightened foe turns to flee. It reaches them in the walls as well.',
     },
     {
       title: dispel,

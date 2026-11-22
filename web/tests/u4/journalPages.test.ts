@@ -355,7 +355,9 @@ describe("the journal's pages (journalPages.ts)", () => {
         .join(' ');
     expect(tip(n[19])).toContain(creatureName(exe, 0xec)); // the zorn in rock
     expect(tip(n[19])).toMatch(/rock/);
-    expect(tip(n[20])).toMatch(/flee/);
+    expect(tip(n[19])).not.toMatch(/spell/); // Sleep and Undead reach a foe in rock as well (magic.ts)
+    expect(tip(n[20])).toMatch(/turns to flee/); // frightened, it makes for the edge (foes.ts foeTurn), not gone at once
+    expect(tip(n[20])).not.toMatch(/flees the field/);
     expect(tip(n[3])).toMatch(/Dungeons page/);
     expect(tip(n[13])).toContain(creatureName(exe, 0xb0));
     expect(tip(n[13])).toContain(creatureName(exe, 0xfc));
