@@ -40,6 +40,52 @@ log to `screenshots/u4-pilot/<name>.json` (out of git), the run's save chain;
 `bot.fetchKept(name)` reads one back. An edit under `src/` still reloads the
 page: save first (`bot.save()`), then `bot.journeyOnward()`.
 
+## A run, start to end
+
+1. **Serve.** In `web/`, `npm run dev` (or `npx vite --port 5191` beside
+   another dev server), and from anywhere `node web/tools/pilot/u4/serve.mjs`.
+   Open the game at `/?autoscan=true` in a browser the session drives
+   (Playwright's own; a fresh isolated context for a run that should start
+   with no save), then evaluate the bot from serve.mjs (above).
+2. **A leg.** Each leg starts from a save kept by the one before it:
+   `await bot.restore(name)` from the title (Save and quit first if in play),
+   then the leg's call -
+   - 12a, the title to Britannia: `bot.newGame({ rules: /^Modern/ })`;
+   - 12b, Britannia and the places: `bot.tour([1, 2, ...])` (locations 1-16),
+     `bot.revisitAll()`, `bot.wordsNeeded()`;
+   - 12c, virtue: `bot.runes()`, `bot.joinAll()`, `bot.raise()`,
+     `bot.shrineTour()`;
+   - 12d, things and below: `bot.below()`;
+   - 12e, the end: `bot.end()`.
+
+   Each takes `{ keep }`, the prefix of the saves it keeps after each step
+   (`bot.below({ keep: 'b' })` keeps `b-candle`, `b-eight-stones`...).
+
+3. **The full run.** `await bot.fullRun()` from the title: a new game in
+   Modern with no cheats and every leg in turn, each step skipped once its end
+   is had - so after a reload, or from a kept save (`bot.restore('f-join2')`),
+   `bot.fullRun()` again goes on from where the run stands. `bot.log.run`
+   has its numbers, `bot.status()` where it is.
+4. **What is kept.** serve.mjs writes to `screenshots/u4-pilot/` at the
+   repository's root (out of git): `save-<name>.json` for each kept save
+   (`bot.keep(name)`; a leg's are `<keep>-<step>`, the full run's `f-...`),
+   `<name>-log.json` for a log (`bot.keepLog(name)`; each leg keeps its own,
+   `f-log.json` the full run's), and `status.json` every half minute - the
+   step running (`bot.task`), the moves, keys, fights and the party - for a
+   watcher outside the page (`bot.statusName` names another, for a second
+   run in another tab). The log holds the newest 500 events only; the saves
+   are the run's record before them.
+5. **Resuming.** A reload (an edit under `src/`, a crash) loses only the
+   page: `bot.save()` first where it can be, then evaluate the bot again and
+   `bot.journeyOnward()`, or from the title `bot.restore(name)` for any kept
+   save. A save kept in a town or a fight is the last one made outside it.
+
+The legs' run records - what each played, how long, what it found - are in
+their plans (`docs/superpowers/plans/2026-11-20-u4-pilot-*.md`,
+`2026-11-21-u4-pilot-*.md`); the bugs found are rows of
+`docs/fixing-1985.md`, the design questions the owner's
+(`docs/u4-walkthrough-audit.md`, sections 12 on).
+
 ## The keys
 
 The bot needs Controller input (Settings, Gameplay; the default): there a

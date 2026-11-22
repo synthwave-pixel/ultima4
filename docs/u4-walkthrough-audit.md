@@ -225,6 +225,30 @@ branch, whose list says some were unflagged).
 - The talk items of 6.1 as the PC's data has them: the pilot's talk log shows whether each answers.
 - Saves restored at every milestone; no prompt the pad cannot answer; B never strands the party.
 
+**What the runs confirmed (12f, from the run records of plans 12b-12e).**
+- *Every word heard, Add word never:* confirmed. 12b's full run (Modern, no cheats) heard the eight mantras, Humility's
+  turned about, and the Word's three syllables (`bot.wordsNeeded` against the shrine's and the Codex's own lists); 12e's
+  last descent was taught the principles at the altars and spelt "infinity" from the runes' letters in the chamber; the
+  full run from the title heard every word again in all fifteen places.
+- *Each virtue to 99, and the moves:* Modern's measured (12c: Honesty 59 and Justice 57 to 99 in 1246 moves by 21 visits
+  across a counter, Sacrifice 5280 by blood, Spirituality 4951, Compassion 7105, Honor 3483 of the runes' tour; Valor and
+  Humility by 12b's fights and answers). Since then the reagents' honesty is once a visit to the town (After 12c), and
+  under it the full run's recipe stopped at Honesty 54 and Justice 74 (the bot's: below, After 12f): today's climb for
+  those two is unmeasured. Story and Classic: spot checks of each throttle (12b, 12c), not a climb.
+- *The fixes on the way:* Hythloth crossed (12d: the white stone by the balloon, 1197 s), the mystic arms found once
+  (12d: eight of each, readied by all), the Abyss come back whole on each entry (O6: twenty altars answered over 12e's
+  four descents, each afresh) and its level 7 crossed by a party of eight (12e's fourth descent) - confirmed. Not met in
+  a run, so pinned by the headless tests alone: Serpent's Hold's healer (shops.test), the reagents' cooldown after a
+  find (search.test), the secret-door strike (no run recorded a foe in one), Britannia after a failed Codex (B1) and
+  Humility's square (B2) - the Codex was answered at the first try.
+- *The talk items of 6.1:* checked against the files rather than the talk log (12f, `fixing-1985.md` Talk): the PC's
+  v1.01 already has the C64 remaster's repairs; Calabrini's HEAL, which 12b's run heard and the controller's menu
+  offered, was masked only when typed; Estro's REAS was never offered (now RESE).
+- *Saves, the pad, B:* every leg began from the last leg's kept save restored (12c from 12b's, 12d from `v-join-12`,
+  12e from `b-skull-cast`, the chamber's replay from `e-level-8`) and journeyed onward after each reload; every prompt
+  of the whole game was answered by pad, the one that could not be (Britain's child's HO E, 12b) fixed; B backed out of
+  every menu the bot met without stranding it.
+
 ### 6.4 Not the sweep's: kept for the owner's later review
 
 From `docs/u4-looks-audit.md` section 8: each look's own pictures; each look's own Retro frame and lettering; the
@@ -469,3 +493,36 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
   a test of the code it tells of (`journalHints.ts` tips). Each dungeon's hint names the spells it calls for, read from
   its files at run time: Dispel where an energy field bars the way to a goal, Negate for its Reapers and Balrons, Tremor
   for its ghosts and zorns, Undead for its undead - the Abyss's with Heal, Tremor among them (`dungeonSpells.ts`).
+
+### After 12f (2026-11-21)
+
+- **The sweep.** Every item of 6.1's three lists has a line in `docs/fixing-1985.md`, in its system's section: the
+  decided ones already there; the audit-only and the unfound ones checked against the code, the PC's files and the
+  Apple's remaster's `fixed` branch (its talk data and sources read from its git pack). 6.2's stale lines are rewritten
+  as done, and new sections hold what had no row: Britannia (the moons and the wind by turns, Lock Lake), the journal,
+  input, Cheats' two tiers, the looks and the sound (none changes a rule).
+- **Bugs found and fixed, every mode, each with a test.** A horse left in a town took a townsman's slot where slots
+  8-31 are full (both versions; the Apple's remaster's "dismounting horse"; `move.ts`). Calabrini's and Michelle's HEAL,
+  health's four letters, never answered typed (both versions; `talk.ts`). Estro listened for REAS, never said (both
+  versions; `data/patches.ts` TALK_FIXES). Mixing by the keyboard at a full mixture spent the reagents (both versions;
+  `spellCard.ts`). And of the minors left from the legs: the ship's figures one range (`move.ts` isShip), the balloon's
+  move out of Hythloth pinned, Enhanced Ztats' four figures pinned inside the box, the put-back's comments.
+- **Already right on the PC's data, or the Apple's own.** Thevel, Water, Alkerion, Shamino, Charm, the Yew prisoner and
+  Serpent's Hold's gate guards (v1.01's); LOOK and Katrina's excuse; the frigate up a ladder, the ankh, Ztats' key line,
+  the stacks, the pictures and the sound cards, the remaster's own regressions, the C64's wind below.
+- **The full run's stops: the bot's, all three** (from `f-log.json`, the saves and `bot.js`; not run again). Valor's
+  rune: its only way in is Jhelom's locked door and three fields, and the run carried no key (`provision` asked none).
+  Honesty and Justice: the recipe's forty counter visits were one visit to the town, which pays once (After 12c). The
+  Abyss's isle: the skull's trip went before the stones and left the ship on the landing beside the fleet - shot away by
+  1985's broadside, as the rule stood then (the after-12e ruling, built since, keeps it: checked headless from the
+  run's save) - and the hunt for a pirate's ship found no spot on the isle's swampy shore.
+- **For the owner (design, not built).** Four questions the Apple's remaster makes humility tests (Browning, Aristotle,
+  Santayana, Slysam): four more boasts, and four more farms in Classic. The skull barred anywhere in the Abyss (the
+  remaster's; the PC's works there). The remasters' enhancements: a neutral gender, names for the "phantoms" fought, a
+  campfire that stands and spits fire, the library's lettering, the trainers (balloon steering among them).
+- **Still open from before.** Deaths in Modern and Story's raising (After 12b); the Dark Avatar (After 12b); ships and
+  Lock Lake as a whole (After 12d); the Settings text, the Thine Adventure and Rules notes' "XP shared" (After 12c); Load
+  on the Pause menu; where the ship was left not saved (`fixing-1985.md`, Combat); 6.4's later reviews of the looks and
+  the sound.
+- **The record.** `docs/developer-notes.md` "The pilot" for Ultima IV, `web/tools/pilot/u4/README.md` made whole (serving,
+  each leg, the full run, the saves and status files, resuming), the spec's testing line read by decision 4.
