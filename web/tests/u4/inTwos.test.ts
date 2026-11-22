@@ -7,6 +7,7 @@ import { worldTile } from '../../src/u4/data/maps.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
+import { wirePad } from '../../src/u4/ui/padWiring.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { FakePlatform } from '../helpers.ts';
 import { MockRandom } from '../mockRandom.ts';
@@ -50,8 +51,8 @@ function openSea(): [number, number] {
  * two at a time - turn, then sail.
  */
 describe('two ways held aboard ship, in Ultima IV', () => {
-  /** A ship facing north on open sea, Up and Right pressed and then held, `n` repeats; the log said. */
-  async function sail(n: number): Promise<string> {
+  /** A ship facing north on open sea, `up` and `right` pressed and then held, `n` repeats; the log said. */
+  async function sail(n: number, [up, right]: [number, number] = [K.Up, K.Right]): Promise<string> {
     const p = new FakePlatform();
     const g = new U4Game(data, p);
     g.options.input = 'controller';
@@ -60,15 +61,14 @@ describe('two ways held aboard ship, in Ultima IV', () => {
     Object.assign(g.s, { x, y, size: 1, transport: SHIP_N, location: 0 });
     g.monsters.tile.fill(0);
     g.monsters.baseTile.fill(0);
-    // The keys as the screen gives them (ui/screen.ts push), through Ultima IV's two-at-a-time, read as they come.
-    const twos = new InTwos(
-      () => g.sailsInTwos,
-      () => PACE,
-    );
+    // The keys as the screen gives them (ui/screen.ts push), through the two-at-a-time u4/main.ts sets (padWiring.ts).
+    const screen: { inTwos: InTwos | null; holds: { pace: number } } = { inTwos: null, holds: { pace: PACE } };
+    wirePad(g, screen);
+    const twos = screen.inTwos!;
     const keys: [number, boolean][] = [
-      [K.Up, false],
-      [K.Right, false],
-      ...Array.from({ length: n }, (_, i) => [i % 2 ? K.Right : K.Up, true] as [number, boolean]),
+      [up, false],
+      [right, false],
+      ...Array.from({ length: n }, (_, i) => [i % 2 ? right : up, true] as [number, boolean]),
     ];
     let at = 0;
     p.next = () => {
@@ -88,6 +88,11 @@ describe('two ways held aboard ship, in Ultima IV', () => {
       ...['Sail East!', 'Turn North!', 'Sail North!', 'Turn East!'],
       ...['Sail East!', 'Turn North!', 'Sail North!', 'Turn East!'],
     ]);
+  });
+
+  it('turns, then sails: W and D held, the keyboard read as a controller', async () => {
+    expect((await sail(8, [0x77, 0x64])).match(/(Sail|Turn) (North|East)!/g)).toEqual((await sail(8)).match(/(Sail|Turn) (North|East)!/g));
+    expect((await sail(8, [0x77, 0x64])).match(/(Sail|Turn) (North|East)!/g)).toHaveLength(10);
   });
 
   it('is a ship in Britannia at its prompt: not on foot, not in a fight', async () => {

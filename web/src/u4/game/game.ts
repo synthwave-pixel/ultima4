@@ -129,6 +129,24 @@ export class U4Game extends GameCore {
   get sailsInTwos(): boolean {
     return this.inPlay && this.awaitingCommand && this.aboardShip;
   }
+  /**
+   * Whether two neighbouring ways held on the d-pad go in turn now, as two arrow keys held do (ui/gamepad.ts, Ultima
+   * V's #40): on Britannia's map, out of a fight, as Ultima V's on its world map - asked as a pair begins, so a pair
+   * under way goes on through the step it took. Not in a town (Ultima V's neither), nor below ground, where left and
+   * right turn the party.
+   */
+  get pairsWays(): boolean {
+    return this.inPlay && this.outdoors && this.battle === null;
+  }
+  /**
+   * Whether B held passes again now, as Space held did in 1985 (ui/gamepad.ts, Ultima V's #40): a prompt waiting for
+   * its command out of a fight - Britannia's, a place's, below ground - each of which passes on one B (KBD_SPACE w_Pass:
+   * U4_MAIN.C, U4_DNG.C). Not in a fight (Ultima V's neither: B twice turns auto combat off), nor at a menu or a
+   * question, where B backs out.
+   */
+  get passRepeats(): boolean {
+    return this.inPlay && this.awaitingCommand && this.battle === null;
+  }
 
   /** Where the party is, by the game's own names (AVATAR.EXE's). */
   placeName(): string {
