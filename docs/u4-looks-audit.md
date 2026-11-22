@@ -21,7 +21,7 @@ decisions.
 - Port: `web/src/...:line` as of `a954944`. **[shared]** marks a change to a file Ultima V also has (ultima5 first, as
   a PR); **[new, shared folder]** a new Ultima IV-only file in a shared folder.
 
-Reference sources found under `/Users/will/src`: `ultima4/reference/` holds `u4-decompiled`, `u4remasteredA2` (all
+Reference sources found in the checkout: `reference/` (ignored by git) holds `u4-decompiled`, `u4remasteredA2` (all
 three branches; the checkout is `main`, `documented` and `fixed` are remote branches), `u4remastered` (C64), `xu4`,
 `jtauber-ultima4`, `u4talk`, `UltimaTileEditor`. No C64 disassembly of 1985's own code is in hand (see 6).
 
