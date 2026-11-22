@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Pad } from '../../src/game/io.ts';
+import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import type { TextTarget } from '../../src/ui/text.ts';
@@ -137,6 +137,16 @@ describe("Ultima IV's log folds below ground", () => {
     await held(g, p, [PAD.Left], 3);
     await play(g);
     expect(log(p).filter((r) => r.includes(left))).toEqual([`${PROMPT}${left} (x3)`]);
+  });
+
+  it("folds a Pass chosen from A's menu as B's: one run of passes", async () => {
+    const { g, p } = inDungeon();
+    const pass = g.data.exe.dungeon.lines.pass.trim();
+    g.s.flying = 200; // a torch's light left: no dark said between the passes
+    // B; A's menu, up from its first line round to its last (Pass), A; B.
+    p.keys.push(Pad.B, Pad.A, K.Up, Pad.A, Pad.B);
+    await play(g);
+    expect(log(p).filter((r) => r.includes(pass))).toEqual([`${PROMPT}${pass} (x3)`]);
   });
 });
 

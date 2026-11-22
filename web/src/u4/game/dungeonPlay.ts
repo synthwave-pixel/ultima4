@@ -192,7 +192,8 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: plainName(g, 'Ztats'), run: () => ztatsCommand(g, screen.ztats) });
   out.push({ label: 'Virtues', run: async () => (await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (await journalScreen(g, screen.journal), 'held') });
-  out.push({ label: 'Pass', run: async () => (say(g.data.exe.dungeon.lines.pass), true) });
+  // A move, as B's Pass (command): passed again, it folds with a count.
+  out.push({ label: 'Pass', run: async () => ((g.text.moving = true), say(g.data.exe.dungeon.lines.pass), true) });
   return out;
 }
 
