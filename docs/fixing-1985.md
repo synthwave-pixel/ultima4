@@ -1021,6 +1021,28 @@ holds a test in `web/tests/u4/pause.test.ts`.
   nothing of the pad's after the page's hooks: the stopgap that answered the page's Ultima V prompt names
   (u4/ui/padWiring.ts) is gone. Its tests run on the shared harness (`web/tests/pageHarness.ts`), through
   `web/tests/u4/pageHarness.ts`, a thin wrapper adding Start, Select and a press.
+- **The controller played last is read (port bug, fixed upstream: Ultima V's ed5c8c7, #40; every mode).** Every pad
+  the browser listed was read as one, so a pad it kept listing after it stopped answering - a Bluetooth pad dropped
+  and listed again in a new place, its old place frozen with a way held - walked the party on in Britannia after the
+  player let go. The shared page (ui/pads.ts Played, ui/gamepad.ts) now reads only the pad whose buttons or sticks
+  changed last; Ultima IV has no pad reading of its own, so it has the fix as it is. Pinned at Ultima IV's prompt
+  through the page's hooks: `web/tests/u4/padPlayedLast.test.ts`. The controller page among the debug pages (Ultima
+  V's cc64cf8, `web/controllers.html`) is the shared build's and game-neutral: the browser's list, no game loaded.
+- **Poison's hit at a turn's end (Ultima V's 64c9e25, #40: not Ultima IV's fault).** Ultima V's port waited each
+  poisoned turn's flash and hit out, so a poisoned party paused every step. Ultima IV's turn's end never did: poison's
+  hurt is dealt at once (move.ts endTurn), its sound started and not waited for (play.ts, dungeon.ts dungeonTurn), and
+  no row is flashed - nor are there falls from a mountain climbed. The blows 1985 shook the screen for (C_1584: the
+  whirlpool's, the traps', a chest's bomb) are waited out as 1985 waited them, as Ultima V keeps its other blows.
+  Pinned with the hit's sound never ending, in Britannia and below ground, every mode:
+  `web/tests/u4/poisonTurn.test.ts`.
+- **The log does not fold a walk (open: a seam upstream first).** Ultima V's log counts a move made again on the line
+  already there - "North (x3)" - and since its 0725237 folds a diagonal walk, two ways in turn, into a line for each
+  (ui/text.ts). Ultima IV's play never tells the log where a turn begins (Text.endTurn) or that it is a move
+  (Text.moving), so every step, straight or diagonal - the d-pad's pairs, two keys held - is a line of its own. Wiring
+  it is Ultima IV's to do (U4Play's prompt and the dungeon's, each move and Pass), but a fold taken back - a turn
+  that begins like the last and then says more (a step, then the way found blocked) - is drawn again in the first font, and
+  Ultima IV's prompt (0x10) is in its own (u4/ui/fonts.ts U4_OWN), so it would come back as Ultima V's symbol. The
+  seam: Text's lines taken back (unfold, setRow) drawn again in the fonts their cells were drawn in.
 
 ## Ready, Wear and New Order (plan "loose ends")
 
