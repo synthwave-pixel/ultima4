@@ -21,7 +21,6 @@ import { TitleMenu } from '../game/titleMenu.ts';
 import { useGameSpec } from '../install/gameFiles.ts';
 import { installCrashHandler, reportCrash } from '../ui/crash.ts';
 import { loadStandardFont } from '../ui/loadArt.ts';
-import { InTwos } from '../ui/inTwos.ts';
 import { installPageHooks } from '../ui/pageHooks.ts';
 import { appQuit, appVersion } from '../ui/platform.ts';
 import { Screen } from '../ui/screen.ts';
@@ -38,6 +37,7 @@ import { u4Fonts, type BakedFonts } from './ui/fonts.ts';
 import { loadLettering, U4Looks } from './ui/looks.ts';
 import { U4_LOOKS, u4LookNotes, u4LooksOffered } from './ui/periodLooks.ts';
 import { u4Tiles } from './ui/tiles.ts';
+import { wirePad } from './ui/padWiring.ts';
 
 installCrashHandler();
 watchForUpdates();
@@ -93,12 +93,9 @@ async function start(): Promise<void> {
   window.addEventListener('pointerdown', () => sound.unlock());
   await keepStorage();
   installPageHooks(g, screen, canvas, sound);
-  // Two ways held aboard ship go two at a time - turn, then sail (U4Game.sailsInTwos): the page's own asks for Ultima
-  // V's world map prompt, which Ultima IV's play does not name (GameCore.lastCommandPrompt).
-  screen.inTwos = new InTwos(
-    () => game.sailsInTwos,
-    () => screen.holds.pace,
-  );
+  // Ultima V's controller features by Ultima IV's rules (ui/padWiring.ts): the d-pad's pairs in Britannia, B held
+  // passing again, two ways held aboard ship two at a time - the page's own asks Ultima V's prompts by name.
+  wirePad(game, screen);
   g.hooks.update = updateHook(capacitor);
   const version = await appVersion(capacitor);
   g.hooks.version = () => version;
