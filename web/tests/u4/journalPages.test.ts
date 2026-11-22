@@ -24,6 +24,8 @@ import {
 } from '../../src/u4/game/journalHints.ts';
 import { journalTop, MYSTERY, type JournalLine } from '../../src/u4/game/journalPages.ts';
 import { says } from '../../src/u4/game/talk.ts';
+import { creatureName } from '../../src/u4/data/avatarExe.ts';
+import { wrap } from '../../src/game/menu.ts';
 import { walkable } from '../../src/u4/game/move.ts';
 import { U4Game as Game } from '../../src/u4/game/game.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -321,8 +323,57 @@ describe("the journal's pages (journalPages.ts)", () => {
       'Dungeons          0/8',
       'Companions        0/7',
       'Clues heard         0',
+      'Tips                8',
     ]);
     expect(journalTop(g).every((l) => l.label.length === 21)).toBe(true);
+  });
+
+  it('gives Tips from the start, each a title, a short note and its page; the gremlin’s by the rules (the owner’s, after 12e)', () => {
+    const { g } = party(1);
+    const tips = page(g, 'Tips');
+    const n = exe.spellNames;
+    expect(tips.map((t) => t.label.trim())).toEqual([
+      n[19],
+      n[20],
+      n[3],
+      n[13],
+      'Poison and sleep',
+      'Leaving a room',
+      'Gremlins',
+      'The Abyss',
+    ]);
+    for (const t of tips) {
+      expect(t.label.length, t.label).toBeLessThanOrEqual(21);
+      expect(t.enabled ?? true, t.label).toBe(true);
+      expect(wrap(t.note ?? '').length, t.label).toBeLessThanOrEqual(4); // the list's foot (menu.ts NOTE_ROWS)
+      expect(t.read?.map((r) => r.text).join(' ').length, t.label).toBeGreaterThan(40);
+    }
+    const tip = (title: string): string =>
+      tips
+        .find((t) => t.label.trim() === title)!
+        .read!.map((r) => r.text)
+        .join(' ');
+    expect(tip(n[19])).toContain(creatureName(exe, 0xec)); // the zorn in rock
+    expect(tip(n[19])).toMatch(/rock/);
+    expect(tip(n[20])).toMatch(/flee/);
+    expect(tip(n[3])).toMatch(/Dungeons page/);
+    expect(tip(n[13])).toContain(creatureName(exe, 0xb0));
+    expect(tip(n[13])).toContain(creatureName(exe, 0xfc));
+    expect(tip('Poison and sleep')).toMatch(/poisoned/i);
+    expect(tip('Leaving a room')).toMatch(/no virtue/);
+    expect(tip('The Abyss')).toMatch(/pirate ships/i);
+    const gremlins = (rules: 'story' | 'modern' | 'classic'): string => {
+      g.options.rules = rules;
+      return page(g, 'Tips')
+        .find((t) => t.label.trim() === 'Gremlins')!
+        .read!.map((r) => r.text)
+        .join(' ');
+    };
+    expect(gremlins('classic')).toMatch(/25 rations each turn/);
+    expect(gremlins('modern')).toMatch(/15 rations/);
+    expect(gremlins('modern')).toMatch(/lands/);
+    expect(gremlins('story')).toMatch(/5 rations/);
+    for (const rules of ['story', 'modern', 'classic'] as const) expect(gremlins(rules)).toContain(creatureName(exe, 0xa8));
   });
 
   it('keeps a virtue’s shrine, rune, mantra, visions and rune letter till they are earned', () => {

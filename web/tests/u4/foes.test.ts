@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { K } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { fight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { fieldOnFoe, foesTurn, gremlinTakes } from '../../src/u4/game/foes.ts';
 import type { Rules } from '../../src/game/settings.ts';
@@ -73,6 +75,37 @@ describe('the foes’ turns (C_9F7B, C_9CBC)', () => {
     rolls(negated.g, [101, 100, 101]);
     await foesTurn(negated.g, negated.view);
     expect(negated.g.s.members[0].status).toBe('G');
+  });
+
+  it('never puts a poisoned member to sleep by a foe’s spell or missile, but a sleep field does; Negate stills the Reaper too (the journal’s Tips)', async () => {
+    for (const tile of [0xfc, 0xb0]) {
+      const f = field([[8, 5]], 1, 6, tile);
+      f.b.foes[0]!.hp = 200;
+      f.g.s.members[0].status = 'P';
+      rolls(f.g, [101, 100, 101]); // no missile; the spell; would sleep (101 & 1)
+      await foesTurn(f.g, f.view);
+      expect(f.g.s.members[0].status).toBe('P');
+      const negated = field([[8, 5]], 1, 6, tile);
+      negated.b.foes[0]!.hp = 200;
+      setAura(negated.g, 'N', 2);
+      rolls(negated.g, [101, 100, 101]);
+      await foesTurn(negated.g, negated.view);
+      expect(negated.g.s.members[0].status).toBe('G');
+    }
+    const gazer = field([[6, 5]], 1, 6, 0xb8);
+    gazer.b.foes[0]!.hp = 80;
+    gazer.g.s.members[0].status = 'P';
+    rolls(gazer.g, [100, 100]); // a missile; the sleep would take (100 & 1 = 0)
+    await foesTurn(gazer.g, gazer.view);
+    expect(gazer.g.s.members[0].status).toBe('P');
+    // A sleep field in a fight takes one poisoned (combat.ts afterTurn).
+    const fieldSleep = field([[9, 9]]);
+    fieldSleep.g.s.members[0].status = 'P';
+    fieldSleep.b.field[5 * 11 + 2] = 0x47;
+    fieldSleep.p.keys.push(K.Space); // the member passes, on the field
+    const round = fight(fieldSleep.g, fieldSleep.view, () => Promise.reject(new Error('the foes’ half')));
+    await expect(round).rejects.toThrow(/the foes’ half/);
+    expect(fieldSleep.g.s.members[0].status).toBe('S');
   });
 
   it('flees under 24 hit points, off the field: compassion and justice up for a non-evil one', async () => {

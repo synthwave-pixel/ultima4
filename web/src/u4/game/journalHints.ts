@@ -9,8 +9,10 @@
  * words are the port's.
  */
 
+import { creatureName } from '../data/avatarExe.ts';
 import { readTalk } from '../data/talk.ts';
 import { dungeonSpells, type CalledSpell } from './dungeonSpells.ts';
+import { gremlinTakes } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { flow } from './journal.ts';
 import { PLACE_FILES } from './town.ts';
@@ -287,6 +289,85 @@ export function hints(
     dungeons: `The eight dungeons, and ${placeCalled(g, 24)}.`,
     companions: 'Each waits in their own town, and joins one of enough virtue and experience.',
   };
+}
+
+/** A tip of the journal's Tips: its title (the line), a short note (the list's foot) and its page. */
+export interface Tip {
+  title: string;
+  note: string;
+  detail: string;
+}
+
+/**
+ * The journal's Tips (the owner's, after 12e), in the port's words, the spells' and creatures' names from the files;
+ * each true of the code (pinned: fightMagic.test, foes.test, rooms.test, dungeonSpells.test). The gremlin's by the
+ * rules now in play.
+ */
+export function tips(g: U4Game): Tip[] {
+  const exe = g.data.exe;
+  const spell = (i: number): string => exe.spellNames[i];
+  const foe = (tile: number): string => creatureName(exe, tile);
+  const [tremor, undead, dispel, negate, protection] = [19, 20, 3, 13, 15].map(spell);
+  const rules = g.options.rules;
+  const rations = gremlinTakes(rules) / 100;
+  return [
+    {
+      title: tremor,
+      note: 'Reaches every foe on the field, even one in rock.',
+      detail:
+        `${tremor} shakes every foe on the field wherever it stands - even a ${foe(0x9c)} or a ${foe(0xec)} that has ` +
+        'walked into rock, where no blow, missile or other spell can reach it. About half of those it shakes fall, and ' +
+        'some of the rest flee; the mightiest foes are not shaken at all.',
+    },
+    {
+      title: undead,
+      note: 'Frightens the undead, so they flee.',
+      detail:
+        `${undead} frightens the undead - the ${foe(0xc4)}, ${foe(0x9c)}, ${foe(0xbc)} and ${foe(0xe4)} - about half of ` +
+        'them each time it is cast, and a frightened foe flees the field. It reaches them in the walls as well.',
+    },
+    {
+      title: dispel,
+      note: 'Opens a field that bars the way.',
+      detail:
+        `${dispel} opens a field that bars the way, in a dungeon's passage or in one of its rooms. Some dungeons cannot be ` +
+        'crossed without it: each dungeon’s hint on the Dungeons page says which spells it calls for.',
+    },
+    {
+      title: negate,
+      note: `Stops the ${foe(0xb0)} and the ${foe(0xfc)} putting the party to sleep.`,
+      detail:
+        `While ${negate} lasts, a ${foe(0xb0)} or a ${foe(0xfc)} cannot cast sleep over the party, and no foe’s magic ` +
+        'sphere flies; their other missiles still do. The party’s own spells fail while it lasts, too.',
+    },
+    {
+      title: 'Poison and sleep',
+      note: 'A poisoned member is not put to sleep by a foe.',
+      detail:
+        'A poisoned member cannot be put to sleep by a foe’s spell or missile. A field of sleep underfoot still takes ' +
+        'them, poisoned or not.',
+    },
+    {
+      title: 'Leaving a room',
+      note: 'Costs no virtue.',
+      detail:
+        'Leaving a dungeon room before its foes are beaten costs no virtue: a room too hard for now can be left, and fought again later.',
+    },
+    {
+      title: 'Gremlins',
+      note: `They steal food: ${rations} rations at a time.`,
+      detail:
+        rules === 'classic'
+          ? `A ${foe(0xa8)} beside a member takes ${rations} rations each turn, whether its blow lands or not: strike it first.`
+          : `A ${foe(0xa8)} takes ${rations} rations each time its blow lands; a blow turned by armour or ${protection} ` +
+            'takes nothing.',
+    },
+    {
+      title: 'The Abyss',
+      note: 'Pirate ships wait in its inlet.',
+      detail: `Pirate ships lie in wait in the inlet to ${placeCalled(g, 24)}: its hint on the Dungeons page tells how to pass them.`,
+    },
+  ];
 }
 
 /** A companion's hint: their calling, town and virtue. */

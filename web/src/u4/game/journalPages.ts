@@ -27,6 +27,8 @@ import {
   THING_TELLERS,
   thingHint,
   THINGS_BARRED,
+  tips,
+  type Tip,
   virtueHint,
 } from './journalHints.ts';
 import { ITEM } from './search.ts';
@@ -407,6 +409,13 @@ function clueLines(g: U4Game): JournalLine[] {
   return out;
 }
 
+// --- The tips ---------------------------------------------------------------------------------------------------
+
+/** The Tips (journalHints.ts tips): each a line by its title, its note at the foot, A its page. */
+function tipLines(advice: Tip[]): JournalLine[] {
+  return advice.map((t) => ({ ...row(t.title, ''), note: t.note, hint: '', read: [{ text: t.detail, dim: false }] }));
+}
+
 // --- The top ---------------------------------------------------------------------------------------------------
 
 /** The journal's first page: the quest's parts, each with its count, opening onto its own lines. */
@@ -419,6 +428,7 @@ export function journalTop(g: U4Game): JournalLine[] {
   const dungeons = Array.from({ length: 8 }, (_, i) => 17 + i);
   const held = things(g).filter((t) => t.held > 0).length;
   const page = (title: string, lines: JournalLine[]): NonNullable<JournalLine['open']> => ({ title, lines });
+  const advice = tips(g);
   return [
     {
       ...row('Virtues', `${EIGHT.filter((v) => s.karma[v] === 0).length}/8`),
@@ -462,5 +472,6 @@ export function journalTop(g: U4Game): JournalLine[] {
     },
     { ...row('Companions', `${s.size - 1}/7`), hint: h.companions, open: page('Companions', companionLines(g)) },
     { ...row('Clues heard', `${j.notes.length}`), hint: '', open: page('Clues heard', clueLines(g)) },
+    { ...row('Tips', `${advice.length}`), note: 'Advice for the way: no clue given away.', hint: '', open: page('Tips', tipLines(advice)) },
   ];
 }
