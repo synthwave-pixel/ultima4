@@ -107,6 +107,16 @@ export const ROOM_FIXES: readonly Patch[] = [
 ];
 
 /**
+ * Estro of the Lycaeum names his work "Research", but listens for REAS: no word he or anyone says begins so, so his first
+ * answer was had in neither 1985 version but by a guess (both versions' slip; the C64's and the Apple II's remasters
+ * make it RESE, "misspelled keyword"). Every mode, as the broken rooms; the two letters at the PC's offset.
+ */
+export const TALK_FIXES: readonly Patch[] = [
+  { file: 'LYCAEUM.TLK', offset: 2256, from: 0x41, to: 0x53, why: 'Estro answers to RESE (the research he names), not REAS' },
+  { file: 'LYCAEUM.TLK', offset: 2257, from: 0x53, to: 0x45, why: 'Estro answers to RESE (the research he names), not REAS' },
+];
+
+/**
  * A fix to one of a file's strings as the port reads it (the spec's small text fixes, each in docs/fixing-1985.md):
  * the string by its number in the file's own table (TITLE.EXE's STR(i), from 1), the words `from` replaced by `to`.
  * A string without `from` (a mod's own words) is left as it is.
