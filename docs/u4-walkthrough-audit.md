@@ -447,15 +447,25 @@ playing as it comes, with a failing stretch kept as a save; the chain plays in M
   ships set about the inlet as a ship enters, pinned by journalPages.test against `exe.pirateFleet` and WORLD.MAP),
   best run past across the lagoon to the landing rather than waited out in the channel, and of the spells the levels
   below ask for: many Dispel, Heal and Undead (`journalHints.ts` wayIn).
-- **Awaiting the owner's word: ships at sea.** The owner's idea: in Story and Modern a ship sinks only with the party
-  aboard and every member dead ("ship sunk" then, a defeat at sea), and a ship no one is aboard is never sunk nor shot
-  away (C_5569's missile clears a parked ship today). To settle: whether the hull's count stays (shown, mended by the
-  wheel) or goes.
+- **Ships at sea: the hull the party's armour (the owner's; Story and Modern).** Every blow on the party aboard - a
+  broadside, a sea creature's fire, the whirlpool, the twister's four - is scaled by (100 - hull) / 100 from the hull
+  before it, and takes 10 of the hull, never below 1: the ship never sinks. The hull keeps its 50 on boarding another
+  ship, its mending and the wheel's 99. Modern's broadsides and fire may still kill; Story's blows at sea never do. A
+  party dead aboard (Modern's blows, or a fight lost at sea) hears "The ship goes down with all hands!" before the
+  raising, the ship gone (`wanderers.ts` harmFor, `death.ts` SHIP_LOST; `fixing-1985.md`, Combat).
+- **No parked craft shot away (the owner's; Story and Modern).** A creature's missile (C_5569) and the party's cannon
+  stop at a parked ship or horse; in Modern a shot at the ship the party last left takes 10 off the hull, never below
+  1. Nothing else clears a parked craft: the fleet, the daemons, the skull and the window touch slots 0-7 only
+  (`wanderers.ts` shootAt, fire; `fixing-1985.md`, Combat).
 - **A beaten pirate's ship blocking a landing.** 1985 already answers it: X-it at sea, step onto the other ship, Board
   (a new hull, 50), or walk over the ships to the shore. Kept.
-- **The gremlin.** Each foe turn beside a member (one step, not fleeing) it takes 25 rations, no roll, then strikes
-  (C_9CBC; every mode). Awaiting the owner's word.
-- **Rooms with no blow to strike.** 1985's answers: Tremor strikes every foe on the field (no reach asked), Undead
-  frightens the undead (ghosts in the walls) off; Dispel opens the fields; Negate stills the Balron's and the Reaper's
-  sleep; a member poisoned cannot be put to sleep. Leaving a room costs no virtue. Awaiting the owner's word on easing
-  these, and on adding Tremor to the Abyss's hint.
+- **The gremlin (the owner's; Story and Modern).** It steals only when its blow lands - past Protection and the
+  armour - 15 rations in Modern, 5 in Story; Classic's 25 each turn beside a member as 1985 (`foes.ts` gremlinTakes;
+  `fixing-1985.md`, Combat).
+- **Rooms with no blow to strike: the journal tells (the owner's).** 1985's answers kept, and told: a Tips line on the
+  journal's first page, from the start - Tremor reaches foes in rock, Undead puts the undead to flight, Dispel opens
+  fields, Negate stills the Reaper's and the Balron's sleep, a poisoned member is not slept by a foe (a sleep field
+  still takes one), leaving a room costs no virtue, the gremlin by the rules in play, the Abyss's fleet - each pinned by
+  a test of the code it tells of (`journalHints.ts` tips). Each dungeon's hint names the spells it calls for, read from
+  its files at run time: Dispel where an energy field bars the way to a goal, Negate for its Reapers and Balrons, Tremor
+  for its ghosts and zorns, Undead for its undead - the Abyss's with Heal, Tremor among them (`dungeonSpells.ts`).
