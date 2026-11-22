@@ -392,11 +392,42 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     expect(across.said).toContain('Broadsides Only!');
   });
 
+  it('never shoots away a parked craft in Story and Modern: the shot stops there, Modern’s docking the hull of the ship the party left, never below 1 (the owner’s, after 12e)', () => {
+    /** A pirate due north, broadside on, a craft between it and the party (on foot), the ship left at (shipX, shipY) or not. */
+    const shot = (rules: Rules, craft: number, hull = 50, left = true): U4Game => {
+      const { g } = game(sea);
+      g.options.rules = rules;
+      g.s.hull = hull;
+      put(g, 0, 0x80, g.s.x, g.s.y - 2, 0x82);
+      put(g, 20, craft, g.s.x, g.s.y - 1);
+      [g.shipX, g.shipY] = left ? [g.s.x, g.s.y - 1] : [g.s.x + 5, g.s.y];
+      g.random = () => 1;
+      wanderersTurn(g, windowAt(g.s.x, g.s.y), () => {}, 0, 0);
+      return g;
+    };
+    const after = (g: U4Game): [number, number, number] => [g.monsters.baseTile[20], g.s.hull, g.s.members[0].hp];
+    expect(after(shot('modern', 0x10))).toEqual([0x10, 40, 100]);
+    expect(after(shot('modern', 0x10, 5))).toEqual([0x10, 1, 100]);
+    expect(after(shot('modern', 0x10, 1))).toEqual([0x10, 1, 100]);
+    expect(after(shot('modern', 0x10, 50, false))).toEqual([0x10, 50, 100]); // another ship: the shot stops, no hull
+    expect(after(shot('story', 0x10))).toEqual([0x10, 50, 100]);
+    for (const rules of ['story', 'modern'] as const) expect(after(shot(rules, 0x14))).toEqual([0x14, 50, 100]); // a horse
+    expect(after(shot('classic', 0x10))).toEqual([0, 50, 100]); // 1985: the thing struck cleared
+    // The party's own cannon stops at a parked craft too in Story and Modern; Classic's clears it.
+    for (const rules of ['story', 'modern', 'classic'] as const) {
+      const { g } = game(sea, SHIP_N);
+      g.options.rules = rules;
+      put(g, 9, 0x10, g.s.x + 2, g.s.y);
+      fire(g, 'E', () => {});
+      expect([rules, g.monsters.baseTile[9]]).toEqual([rules, rules === 'classic' ? 0 : 0x10]);
+    }
+  });
+
   it('fires the cannon by controller alone, from A’s menu aboard ship', async () => {
     const { g } = game(sea, SHIP_N);
     const p = g.p as FakePlatform;
     g.options.input = 'controller';
-    put(g, 9, 0x10, g.s.x + 2, g.s.y); // a ship two squares east
+    put(g, 9, 0x3c, g.s.x + 2, g.s.y); // a chest two squares east (a parked craft stands in Story and Modern)
     steps(g, p, [Pad.A, 'Fire (east)']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(g.monsters.baseTile[9]).toBe(0);

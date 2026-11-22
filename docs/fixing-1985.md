@@ -186,6 +186,19 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   (wanderers.ts swallow). The party is unchanged: a whirlpool on it still carries it, aboard a ship, to Lock Lake in
   every mode - and where the party stood on foot on the ship it had left (X-it at sea), that ship is the one carried, so
   no second ship is made (wanderers.test).
+- **A parked craft is never shot away (the owner's, after 12e; Story and Modern).** C_5569's missile - a pirate's
+  broadside, a sea creature's fire - clears the first thing it meets (slots 8-31) and a creature one time in four, so a
+  ship or horse the party had left was gone; the party's own cannon (CMD_Fire) clears a thing likewise. In Story and
+  Modern a craft (slots.ts isCraft) stops the shot and stands. A parked ship has no hull of its own in 1985 - the one
+  hull is the party's, the ship left at ship_x, ship_y, and boarding any other makes it 50 - so in Modern a missile
+  meeting the ship the party last left (the party not aboard) takes 10 off that hull, never below 1; any other craft,
+  and every craft in Story, takes nothing. Nothing unoccupied ever sinks. Classic is 1985's. (wanderers.ts shootAt,
+  fire; where the ship was left now kept on the game, U4Game.shipX, shipY; wanderers.test.) Checked for anything else
+  that clears a parked craft: the pirate fleet (C_280A), Verity's daemons (C_27D9), the skull held aloft (C_05CE) and
+  the window letting go (C_5712) touch only slots 0-7, where no craft is ever put (X-it and a fight's leavings take
+  8-31); a fight's chest or ship and X-it already go round craft (slots.ts, after 12d); the whirlpool and twister
+  already pass over them in Story and Modern (after 12d). Not saved, as before: after a load no parked ship is the
+  party's until it next leaves one.
 - **No Eighth lost to foes beyond reach (the owner's, Story and Modern; after 12d).** COM_CheckHitable lets no blow,
   missile or spell into ground none may stand on, nor strike one standing there: a zorn (or a ghost) that walks onto a
   mountain cannot be struck, and the fight is a stalemate the party can only flee - at valor and sacrifice 2 each for a

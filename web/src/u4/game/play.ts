@@ -143,8 +143,19 @@ export class U4Play implements MoveWorld {
   set gallop(on: boolean) {
     this.g.gallop = on;
   }
-  shipX = 0;
-  shipY = 0;
+  /** Where the ship was left (move.ts MoveWorld): the game's (U4Game.shipX, shipY). */
+  get shipX(): number {
+    return this.g.shipX;
+  }
+  set shipX(x: number) {
+    this.g.shipX = x;
+  }
+  get shipY(): number {
+    return this.g.shipY;
+  }
+  set shipY(y: number) {
+    this.g.shipY = y;
+  }
   /** 1985's frame (START.EGA) as Retro draws it, as it is and recoloured for a look's own two colours (retroFrame.ts). */
   private readonly frames: { own: Uint8Array; recoloured: Uint8Array };
   private view: Uint8Array = new Uint8Array(121);

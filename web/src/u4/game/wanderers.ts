@@ -197,7 +197,23 @@ export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = AL
   return false;
 }
 
-/** C_5569: a missile from creature `i` three squares (dx, dy) - the party struck (true), or another (a thing always, a creature one time in four) destroyed. */
+/**
+ * Story and Modern (the owner's, after 12e): a missile met a parked craft at (x, y), which stands - no hull of its own
+ * in 1985, but in Modern the ship the party last left (at ship_x, ship_y, the party not aboard) takes 10 off the
+ * party's hull, never below 1. Nothing unoccupied ever sinks.
+ */
+function parkedShipStruck(g: U4Game, x: number, y: number, tile: number): void {
+  const s = g.s;
+  const ship = (t: number): boolean => t >= SHIP_W && t <= SHIP_S;
+  if (g.options.rules !== 'modern' || !ship(tile) || ship(s.transport)) return;
+  if (x !== g.shipX || y !== g.shipY || s.hull <= 1) return;
+  s.hull = Math.max(s.hull - 10, 1);
+}
+
+/**
+ * C_5569: a missile from creature `i` three squares (dx, dy) - the party struck (true), or another (a thing always, a
+ * creature one time in four) destroyed; in Story and Modern a parked craft never (parkedShipStruck).
+ */
 function shootAt(g: U4Game, i: number, dx: number, dy: number): boolean {
   const n = g.monsters;
   let [x, y] = [byte(n.x[i] + dx), byte(n.y[i] + dy)];
@@ -207,7 +223,8 @@ function shootAt(g: U4Game, i: number, dx: number, dy: number): boolean {
     const hit = slotAt(g, x, y);
     if (hit >= 0) {
       void playEffect(g, 'shotHit');
-      if (hit >= 8 || (rnd(g) & 3) === 0) clear(g, hit);
+      if (g.options.rules !== 'classic' && isCraft(n.baseTile[hit])) parkedShipStruck(g, x, y, n.baseTile[hit]);
+      else if (hit >= 8 || (rnd(g) & 3) === 0) clear(g, hit);
       return false;
     }
   }
@@ -377,7 +394,8 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
 
 /**
  * CMD_Fire: the ship's cannon `d`, broadsides only (across the way she faces): three squares, through a whirlpool and
- * the balloon (the PC's), the first thing struck destroyed - a creature one time in four, never Lord British.
+ * the balloon (the PC's), the first thing struck destroyed - a creature one time in four, never Lord British, and in
+ * Story and Modern never a parked ship or horse (the owner's, after 12e: nothing unoccupied is shot away).
  */
 export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
   const s = g.s;
@@ -402,6 +420,8 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
     if (hit < 0 || n.baseTile[hit] === WHIRLPOOL || n.baseTile[hit] === BALLOON) continue;
     void playEffect(g, 'shotHit');
     if ((hit < 8 && rnd(g) & 3) || n.baseTile[hit] === LORD_BRITISH) return;
+    // Story and Modern (the owner's, after 12e): a parked ship or horse is never shot away - the shot stops there.
+    if (g.options.rules !== 'classic' && isCraft(n.baseTile[hit])) return;
     clear(g, hit);
     return;
   }
