@@ -75,6 +75,10 @@ The music and the effects each have their own level.
   B twice, quickly, stops it. It spares the innocent.
 - **Party order** (Pause menu), and **Solo** on a fight's menu: one member
   acts while the others pass.
+- **Pause from anywhere.** Start or Select opens the Pause menu at the
+  prompt or over any menu, which is as it was when the Pause menu closes;
+  over a menu, in the middle of a command, saving, Party order and Cheats
+  wait until it is done.
 - **What costs karma says so**: an attack on the innocent or a town's chest
   is marked on its menu line, and under the Story rules the game asks
   before an act would lose an Eighth.

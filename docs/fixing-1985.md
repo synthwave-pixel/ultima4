@@ -998,6 +998,17 @@ holds a test in `web/tests/u4/pause.test.ts`.
   at each member's turn it plays, a B pressed meanwhile waiting: timed by its reading, two Bs either side of the foes'
   half seemed seconds apart and went unheard, and two a second apart, read together, were taken for twice. Now timed by
   the press (Platform.pressedAt; autocombat.ts). `web/tests/u4/autocombat.test.ts`.
+- **Start or Select in a menu opens Pause over it (the port's, Ultima V's PlayHooks.pause, ultima5 c9cfddd; every
+  mode).** In play, Start or Select at any of the menus - A's, a fight's, Ready's, a shop's, a talk's, a spell's -
+  backed out of it; now, as Ultima V's, it opens the Pause menu over the menu (game/input.ts menuKey asks
+  g.play.pause, which U4Play fills), and closing it gives the same menu back, its bar where it was, the command going
+  on. A command there is part done, so what would keep or change the game in the middle of it is grey, saying "Not in
+  the middle of a command: finish it, then pause." (Ultima V's words): Save game, Save and quit, Party order (itself a
+  command) - and Cheats, Ultima V's being open there: Ultima IV's that move the party set the place and return, no
+  Relocate thrown through the command as Ultima V's, so the command would go on in a place it was not begun in. At the
+  prompt itself the Pause menu is as before. The menu's own watchers (a spell's card, Ztats' experience) are put aside
+  while it is up; a townsman's words are drawn again after. The Codex's chamber keeps its own (codex.ts).
+  `web/tests/u4/pauseOverMenu.test.ts`.
 - **Ultima V's seams, to come (ultima5 #47).** Once merged here, the page asks GameCore.pairsWays, passRepeats and
   sailsInTwos itself and reads W, A, S and D as ways: U4Game's three getters take `override`, and padWiring.ts and
   main.ts's call of it go (its tests' harness, `web/tests/u4/pageHarness.ts`, then upstream's).

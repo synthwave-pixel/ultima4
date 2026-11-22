@@ -56,7 +56,7 @@ import { chestUnder, openChest } from './chest.ts';
 import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
-import { useSpeaker } from '../../game/speech.ts';
+import { redrawBox, useSpeaker } from '../../game/speech.ts';
 import { easedKarma, keepsEighth, lowers, showVirtues } from './virtue.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
@@ -303,6 +303,8 @@ export class U4Play implements MoveWorld {
     // (ui/screen.ts onTilesReady) - not under the Pause menu or another menu, which draw it again as they close.
     g.play = {
       ...g.play,
+      // Start or Select in a menu while in play (game/input.ts menuKey): the Pause menu over it (Ultima V's seam).
+      pause: () => this.pauseOverMenu(),
       animating: () => () => this.idle(),
       relayout: () => this.relayout(),
       settingChanged: () => {
@@ -1039,6 +1041,34 @@ export class U4Play implements MoveWorld {
       },
       relayout: () => this.relayout(),
     });
+  }
+
+  /**
+   * The Pause menu over a menu in play (g.play.pause: Start or Select there), the menu as it was after - drawn again by
+   * the menu itself (game/menu.ts PAUSED) over the screen put back here, a townsman's words too (in a talk). A command
+   * is part done: its saving, Party order and Cheats grey (pause.ts overMenu). The menu's own watchers (a spell's card,
+   * Ztats' experience, a page's keys) put aside while the Pause menu is up, given back after.
+   */
+  private async pauseOverMenu(): Promise<void> {
+    const g = this.g;
+    const { choiceWatch, choiceKey, choiceSeen } = g;
+    g.choiceWatch = g.choiceKey = g.choiceSeen = null;
+    try {
+      await pauseMenu(
+        g,
+        {
+          redraw: () => {
+            this.refresh();
+            this.panel();
+            redrawBox(g);
+          },
+          relayout: () => this.relayout(),
+        },
+        { overMenu: true },
+      );
+    } finally {
+      Object.assign(g, { choiceWatch, choiceKey, choiceSeen });
+    }
   }
 
   /**
