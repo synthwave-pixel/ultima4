@@ -39,8 +39,8 @@ one, one for dyslexia, or the DOS lettering), scanlines, smooth motion and
 the dungeon map.
 
 **Your own Avatar.** In the Remastered look a new character chooses a
-figure, skin, hair and clothes before a mirror, and any mirror in a town
-changes them again.
+figure, skin, hair and clothes before a mirror, and Mirror on the command
+menu changes them again in any town.
 
 ## Sound and music
 
@@ -59,7 +59,7 @@ The music and the effects each have their own level.
 - **A menu of what you can do here.** A (or Enter) offers what makes sense
   where you stand: Enter at a town's gate, Board beside a ship, Open or
   Jimmy beside a door, Talk beside someone, Get chest on a chest, Klimb or
-  Descend on a ladder, Peer at a gem when you have one, and always Cast,
+  Descend on a ladder, and always Cast, Peer at a gem (greyed without one),
   Mix, Search, Use, Ready, Wear, Ztats, Virtues, Journal and Pass.
 - **Talk by the words you have heard.** Instead of typing a keyword, you
   choose from the words you have heard in the game, so a controller is
@@ -72,7 +72,7 @@ The music and the effects each have their own level.
   stays on that foe while it stands.
 - **Auto combat** (Pause menu): All fights the battle for the whole party,
   Allies for everyone but the Avatar while you play the Avatar yourself;
-  Pass twice stops it. It spares the innocent.
+  B twice, quickly, stops it. It spares the innocent.
 - **Party order** (Pause menu), and **Solo** on a fight's menu: one member
   acts while the others pass.
 - **What costs karma says so**: an attack on the innocent or a town's chest
@@ -129,7 +129,8 @@ townsman's place, a foe's hit points and a creature's blow misread, a
 sleep field that took the strong, the mystic arms found again, the
 reagents' and the vision's cycles, and more. Steam's copy of the game is
 its first release; the engine brings it to the later one GOG sells (the
-handful of conversations that release mended) as it reads the files,
+handful of conversations and the guard that release mended) as it reads
+the files,
 without changing them, and mends a few dungeon rooms and conversations in
 every copy. [Fixing 1985](fixing-1985.md) lists each, with how it was
 found.

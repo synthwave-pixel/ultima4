@@ -288,14 +288,29 @@ The workflows in `.github/workflows/`:
 ### Merging from Ultima V
 
 Ultima IV's README and the pictures its tools draw (`.gitattributes` lists
-them) are kept as ours when `git merge ultima5/main` finds both sides
-changed them, so Ultima V's never come back over them. The `ours` merge
-driver this needs is not in the repository; each clone sets it once:
+them) are kept as ours when a merge of Ultima V's port (`git merge
+ultima5/main`, or `git pull ultima5 main`) finds both sides changed them,
+so Ultima V's never come back over them. Any other merge of them, this
+repository's own branches', is git's usual one. The merge driver,
+`.gitmerge/keep-u4.sh`, tells the two apart by the other side's name; git
+runs it only once a clone has set it, once:
 
-    git config merge.ours.driver true
+    git config merge.keep-u4.driver 'sh .gitmerge/keep-u4.sh %O %A %B %L %Y'
 
-Without it, git reports those files as conflicts instead, to be resolved
-by keeping ours (`git checkout --ours <file>`).
+Without it, git merges those files as any other: the README's text from
+both sides where the lines differ apart, a conflict where they meet, and a
+conflict for each picture (keep ours: `git checkout --ours <file>`). Look
+over the README after such a merge. A rebase onto `ultima5/main` is not
+covered: merge instead.
+
+### The release's notes
+
+A release's notes are the README's section headed with its version
+(`desktop/release-notes.cjs`), and the version's last number is the
+workflow's run number, which dev builds and pre-releases use up too. Before
+`git push origin main:release`, retitle the README's newest `### v1.0.<n>`
+section to the version the run will have (the next run's number, under
+Actions), or the release goes out with GitHub's generated notes alone.
 
 ## More reading
 

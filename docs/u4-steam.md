@@ -18,11 +18,13 @@ The web game and the Android app have no Steam support.
 ## Steam's copy of the game
 
 Every desktop build (Windows, macOS, the AppImage and the Flatpak) looks
-for Ultima IV in Steam's libraries, wherever Steam has installed it
-(`steamapps/common/Ultima IV`), and when the app has no game files yet it
-takes them from there, once. Steam's copy is the game's first release
+for Ultima IV in Steam's libraries (`steamapps/common/Ultima IV`), and when
+the app has no game files yet it takes them from there, once. The Flatpak
+sees only the libraries in your home folder, not one on a Steam Deck's SD
+card; the AppImage sees them all. Steam's copy is the game's first release
 (1.00); the engine reads it as the later release GOG sells (1.01), mending
-the few conversations that release mended, without changing Steam's files.
+what that release mended (a few conversations and a guard), without
+changing Steam's files.
 It never reads or writes the DOS game's own saves beside them (`PARTY.SAV`
 and the others).
 
@@ -92,7 +94,8 @@ note at the foot says what the line under the bar does and how it stands.
 
 While a Play from Steam option is on, the title expects the game to be
 started from Steam: run outside Steam, it shows Launch From Steam, greyed,
-in place of Journey Onward, so there is one place to play from. Manage
+in place of the lines that start or go on with a game, so there is one
+place to play from. Manage
 Saves and Steam (beta) stay, so the option can be turned off there.
 
 The app names itself **Ultima IV Enhanced Edition** in its window title,

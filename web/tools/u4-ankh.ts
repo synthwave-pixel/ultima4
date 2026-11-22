@@ -2,15 +2,15 @@
  * u4-ankh.ts
  *
  * Ultima IV's colours for the port's drawings (tools/u4-icons.mjs, tools/u4-key-art.mjs): the ankh and the lettering
- * that tools/ankh.mjs draws in the chrome of Ultima V's box, drawn instead in the colours of the EGA palette Ultima
+ * that tools/ankh.mjs draws in the chrome of Ultima V's box, drawn instead in colours after the EGA palette Ultima
  * IV's PC version draws in - its yellow running down to its brown, on its blue taken nearly to black. The drawing is
  * ankh.mjs's, the port's own (no Ultima IV release's ankh or lettering); only its colours change, by `recolour` over
  * the SVG it writes, so Ultima V's tools stay as ultima5 has them.
  */
 
-/** The ankh's and the lettering's gold: the chrome's bright band, by EGA's yellow. */
+/** The ankh's and the lettering's gold: the chrome's bright band, after EGA's yellow. */
 export const U4_GOLD = '#FFD84A';
-/** The ground: EGA's blue, nearly black (the icon's tile, Android's adaptive background and launch screen). */
+/** The ground: after EGA's blue, nearly black (the icon's tile, Android's adaptive background and launch screen). */
 export const U4_GROUND = '#00062A';
 
 /** Ultima V's colour in ankh.mjs (its name there) -> Ultima IV's. */

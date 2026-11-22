@@ -37,8 +37,8 @@ A `.gitattributes` merge driver keeps Ultima IV's README and pictures on merges 
   Android's densities): the art test reads every PNG's header.
 - The metainfo invalid where `appstreamcli` is absent: a test checks its shape (ids, one `<p>` a paragraph, no markup in
   the words, a screenshot URL, a release).
-- A merge from ultima5 bringing Ultima V's README back: `.gitattributes` names it `merge=ours`, and the developer notes
-  say the one-time `git config merge.ours.driver true`.
+- A merge from ultima5 bringing Ultima V's README back: `.gitattributes` names it `merge=keep-u4`, and the developer notes
+  say the one-time `git config merge.keep-u4.driver ...` (a driver that keeps ours only in a merge of ultima5).
 
 ---
 

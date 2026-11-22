@@ -190,9 +190,7 @@ lays them (Z is A, X is B):
 A name is typed. Classic input (Gameplay, with a keyboard) makes every
 command a letter again, as in 1985.
 
-![The keyboard as a controller](docs/controls.svg)
-
-**Starting out.** Choose Create New Character. You give your name and how
+**Starting out.** Start a new game from the title. You give your name and how
 you are addressed, and in the Remastered look choose how your Avatar looks,
 before a mirror. Then Thine Adventure asks how hard a game you want -
 Modern is the recommended one - and a gypsy's questions about virtue shape
@@ -216,11 +214,11 @@ you can also save from the Pause menu, in Britannia or below ground (not
 in a town or a fight). It keeps the seven saves before the
 last, and when all is lost you can go back to any of them.
 
-**More than one character.** Create New Character adds a character
-beside any you have; it never replaces one. With two or more, Journey
-Onward asks whose journey it is, the one played last first, and that list
-can also delete a character; so can Delete Character under Manage Saves on
-the title menu. Up to eight characters are kept. Each has their own saves
+**More than one character.** A new game adds a character beside any you
+have; it never replaces one. With two or more, going on with a game asks
+whose journey it is, the one played last first, and that list can also
+delete a character; so can Delete Character under Manage Saves on the
+title menu. Up to eight characters are kept. Each has their own saves
 and their own settings, so people sharing a device each play their own
 game their own way.
 
@@ -254,7 +252,7 @@ the highlights:
   shares experience, lets poison and hunger wound rather than kill, keeps
   your last dagger, and eases harm at sea; Story eases it all further. [The rules side by side](docs/u4-features.md#the-rules).
 - **Your own Avatar** (Remastered): your choice of figure, skin, hair and
-  clothes, changed at any mirror in a town.
+  clothes, changed again from Mirror on the command menu in any town.
 - **The 1985 game's bugs fixed**, in every mode: karma that could wrap
   round to nothing, totals that wrapped, a healer that could not be
   reached, a horse left in a town that took a townsman's place, and many

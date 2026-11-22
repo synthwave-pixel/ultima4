@@ -2,9 +2,9 @@
 
 Ultima IV's key art for the first release: Britannia and the places of the
 game in the port's Remastered look, as the game draws them, under the title
-in the port's own lettering, gold on Ultima IV's EGA blue. No word of
-Ultima IV's own is in any picture - no title screen, no talk, no sign's
-lettering, no message panel - and nothing of Ultima IV's box. Drawn by
+in the port's own lettering, gold on a blue after Ultima IV's EGA palette.
+No word of Ultima IV's own is in any picture - no title screen, no talk, no
+sign's lettering, no message panel - and nothing of Ultima IV's box. Drawn by
 `web/tools/u4-key-art.mjs` (`node tools/u4-key-art.mjs` in `web/`), which
 also writes the copies the game uses; the icon, the port's ankh in the same
 colours, is `web/tools/u4-icons.mjs`'s. Original key art is a piece of its

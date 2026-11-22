@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -45,11 +45,28 @@ const anchor = (heading: string): string =>
     .replace(/ /g, '-');
 const anchors = (markdown: string): Set<string> => new Set([...markdown.matchAll(/^#{1,6} (.+)$/gm)].map((m) => anchor(m[1])));
 
-/** Ultima IV's own pages, and the shared ones that name no game. */
-const U4_PAGE = /^docs\/(u4-[a-z0-9-]+|fixing-1985)\.md$/;
-const NEUTRAL_PAGES = ['docs/advanced.md'];
+/** Ultima IV's own pages for players, and the shared ones that name no game. */
+const U4_PAGES = ['README.md', 'docs/u4-features.md', 'docs/u4-steam.md', 'docs/fixing-1985.md'];
+const NEUTRAL_PAGES = ['docs/advanced.md', 'docs/install.md'];
 /** The files the README shows or points at that are not pages: Ultima IV's pictures, its music's notes, the licence. */
-const FILES = ['docs/banner.png', 'promo/features.jpg', 'docs/controls.svg', 'web/public/u4music/README.txt', 'LICENSE'];
+const FILES = ['docs/banner.png', 'promo/features.jpg', 'web/public/u4music/README.txt', 'LICENSE'];
+/**
+ * The pages for developers the neutral pages point at, which are Ultima V's and Ultima IV's alike: the developer notes,
+ * the Flatpak's updates, and the README of the folder the developer's own copy of the game goes in (a folder's README:
+ * this file names no such folder, so that `npm run test:nodata` keeps it).
+ */
+const DEVELOPER_PAGES = /^(docs\/(developer-notes|flatpak-updates)\.md|[a-z]+\/README\.md)$/;
+
+/** Where `link` leads from the page at `from`, from the repository's root, with its anchor. */
+function resolve(from: string, link: string): [string, string | undefined] {
+  const [path, hash] = link.split('#');
+  if (!path) return [from, hash];
+  const parts = from.split('/').slice(0, -1);
+  for (const part of path.split('/'))
+    if (part === '..') parts.pop();
+    else if (part !== '.') parts.push(part);
+  return [parts.join('/'), hash];
+}
 
 describe("Ultima IV's README", () => {
   const all = links(README);
@@ -58,21 +75,20 @@ describe("Ultima IV's README", () => {
     expect(all.length).toBeGreaterThan(30);
   });
 
-  it("leads to Ultima IV's pages and files, and every anchor is there", () => {
-    const own = anchors(README);
-    for (const link of all.filter((l) => !/^[a-z]+:/.test(l))) {
-      const [path, hash] = link.split('#');
-      if (!path) {
-        expect(own.has(hash), link).toBe(true);
-        continue;
+  it("leads to Ultima IV's pages and files, and every anchor is there; so do its pages' own links", () => {
+    for (const from of ['README.md', 'docs/u4-features.md', 'docs/u4-steam.md', ...NEUTRAL_PAGES]) {
+      for (const link of links(read(from)).filter((l) => !/^[a-z]+:/.test(l))) {
+        const [path, hash] = resolve(from, link);
+        const where = `${from}: ${link}`;
+        expect(existsSync(join(ROOT, path)) && statSync(join(ROOT, path)).isFile(), where).toBe(true);
+        if (path.endsWith('.md')) {
+          const developer = NEUTRAL_PAGES.includes(from) && DEVELOPER_PAGES.test(path);
+          expect(developer || [...U4_PAGES, ...NEUTRAL_PAGES].includes(path), `${where}: not one of Ultima IV's pages`).toBe(true);
+          const page = read(path);
+          if (NEUTRAL_PAGES.includes(path)) expect(page, `${path} names a game`).not.toMatch(/Ultima|ultima[0-9]/);
+          if (hash) expect(anchors(page).has(hash), where).toBe(true);
+        } else if (from === 'README.md') expect(FILES, `${where}: not one of Ultima IV's files`).toContain(path);
       }
-      expect(existsSync(join(ROOT, path)), link).toBe(true);
-      if (path.endsWith('.md')) {
-        expect(U4_PAGE.test(path) || NEUTRAL_PAGES.includes(path), `${link}: not one of Ultima IV's pages`).toBe(true);
-        const page = read(path);
-        if (NEUTRAL_PAGES.includes(path)) expect(page, `${link} names a game`).not.toMatch(/Ultima|ultima[0-9]/);
-        if (hash) expect(anchors(page).has(hash), link).toBe(true);
-      } else expect(FILES, `${link}: not one of Ultima IV's files`).toContain(path);
     }
   });
 
@@ -116,8 +132,13 @@ describe("Ultima IV's README", () => {
   it('is kept as ours when Ultima V is merged in, with the pictures drawn over its own', () => {
     const attributes = read('.gitattributes');
     for (const path of ['README.md', 'art/**', 'docs/banner.png', 'promo/features.jpg', 'desktop/build/steam/**', 'web/public/boot.jpg'])
-      expect(attributes).toMatch(new RegExp(`^${path.replace(/[.*]/g, (c) => `\\${c}`)} merge=ours$`, 'm'));
-    expect(read('docs/developer-notes.md')).toContain('git config merge.ours.driver true');
+      expect(attributes).toMatch(new RegExp(`^${path.replace(/[.*]/g, (c) => `\\${c}`)} merge=keep-u4$`, 'm'));
+    // Not git's own "ours", which would keep ours in every merge, this repository's own branches' too.
+    expect(attributes).not.toMatch(/merge=ours/);
+    const driver = read('.gitmerge/keep-u4.sh');
+    expect(driver).toMatch(/\*ultima5\*\) exit 0/);
+    expect(driver).toContain('git merge-file');
+    expect(read('docs/developer-notes.md')).toContain("git config merge.keep-u4.driver 'sh .gitmerge/keep-u4.sh %O %A %B %L %Y'");
   });
 });
 

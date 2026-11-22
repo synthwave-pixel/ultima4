@@ -36,8 +36,10 @@ const WORLD = { x: 59, y: 91, square: 64 };
 /** Where the Avatar stands, at the gate of Lord British's castle. */
 const AVATAR = { x: 86, y: 108 };
 
-/** `img`'s pixels within (x, y, w, h). */
+/** `img`'s pixels within (x, y, w, h), which must lie inside it. */
 function crop(img, x, y, w, h) {
+  if (x < 0 || y < 0 || x + w > img.width || y + h > img.height)
+    throw new Error(`u4-key-art: (${x}, ${y}, ${w}, ${h}) is outside the ${img.width} by ${img.height} screen`);
   const out = newImage(w, h);
   for (let r = 0; r < h; r++) out.data.set(img.data.subarray(((y + r) * img.width + x) * 4, ((y + r) * img.width + x + w) * 4), r * w * 4);
   return out;
