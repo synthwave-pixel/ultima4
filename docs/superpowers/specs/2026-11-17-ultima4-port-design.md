@@ -266,8 +266,11 @@ fixed topics, and the shrine and Abyss flows as menus.
 - Data tests against `gamedata/ultima4/` (as U5's against
   `gamedata/ultima5/`); the 64 no-data tests carry over.
 - Pad-only tests for every new prompt (`tests/padplay.test.ts`).
-- The pilot bot plays a GameFAQs Apple II walkthrough, start to Codex, using
-  only the controller's keys, as U5's pilot played its walkthrough.
+- The pilot bot plays start to Codex in a walkthrough's order, using only
+  the controller's keys, as U5's pilot played its walkthrough: its route the
+  port's own facts read from the player's files, the guides private reading
+  aids, nothing of them in the repository (the owner's decision 4,
+  `docs/u4-walkthrough-audit.md` section 11; `web/tools/pilot/u4/README.md`).
 - The fight simulator adapted to U4's combat.
 - CI's game files from the private `synthwave-pixel/ultima4-gamedata`
   (created 2026-11-17: `ultima4/` GOG with `upgrade/`, the GOG zip, and

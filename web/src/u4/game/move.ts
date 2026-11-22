@@ -23,6 +23,8 @@ import { craftSlot } from './slots.ts';
 export const ON_FOOT = 0x1f;
 export const SHIP_W = 0x10;
 export const SHIP_S = 0x13;
+/** A ship, any facing (the one range of its four figures). */
+export const isShip = (t: number): boolean => t >= SHIP_W && t <= SHIP_S;
 export const HORSE_W = 0x14;
 export const HORSE_E = 0x15;
 export const BALLOON = 0x18;
@@ -161,7 +163,7 @@ export function move(w: MoveWorld, d: Dir): Moved {
     w.say('Drift Only!');
     return 'stayed';
   }
-  if (p.transport >= SHIP_W && p.transport <= SHIP_S) {
+  if (isShip(p.transport)) {
     if (p.transport !== SHIP_W + n) {
       p.transport = SHIP_W + n;
       w.say(`Turn ${DIR_NAME[d]}!`);
@@ -218,14 +220,22 @@ function daemons(n: Npcs, y: number): void {
 }
 
 /**
- * C_4164: the horse, ship or balloon left where the party stands, in the first free place of the things' 24; all full,
- * one of 16-31 at random - never over another craft (slots.ts craftSlot, the owner's ruling after 12d).
+ * The lowest slot a craft is left in or taken from: Britannia's things' 8-31 (0-7 are its creatures), a town's 0-31.
+ * C_4164 searched 31 down to 8 in a town too, so with 8-31 full (Minoc's, Jhelom's and eight more places' people) a
+ * horse left there took a townsman's slot - he was gone (both versions' bug, the Apple's remaster's "dismounting horse
+ * in certain townes"): a town's free slots are all its 32, every mode.
+ */
+const lowest = (w: MoveWorld): number => (w.inTown ? 0 : 8);
+
+/**
+ * C_4164: the horse, ship or balloon left where the party stands, in the first free place of the things' 24 (a town's
+ * 32); all full, one of 16-31 at random - never over another craft (slots.ts craftSlot, the owner's ruling after 12d).
  */
 function leave(w: MoveWorld): void {
   const n = w.npcs;
   let i = 31;
-  while (i >= 8 && n.baseTile[i] !== 0) i--;
-  if (i === 7) i = craftSlot(n, w.rand(15) | 0x10);
+  while (i >= lowest(w) && n.baseTile[i] !== 0) i--;
+  if (i < lowest(w)) i = craftSlot(n, w.rand(15) | 0x10);
   n.tile[i] = n.baseTile[i] = w.p.transport;
   n.x[i] = w.p.x;
   n.y[i] = w.p.y;
@@ -249,12 +259,12 @@ export function xit(w: MoveWorld): boolean {
   return true;
 }
 
-/** C_4206: the thing boarded taken off the map (among the things' 24, at the party's square, of its kind). */
+/** C_4206: the thing boarded taken off the map (among the things' 24, a town's 32: at the party's square, of its kind). */
 function take(w: MoveWorld, kind: number, here: number): void {
   const n = w.npcs;
   let i = 31;
-  while (i >= 8 && !(n.x[i] === w.p.x && n.y[i] === w.p.y && kind === (n.baseTile[i] & ~3))) i--;
-  if (i !== 7) n.tile[i] = n.baseTile[i] = 0;
+  while (i >= lowest(w) && !(n.x[i] === w.p.x && n.y[i] === w.p.y && kind === (n.baseTile[i] & ~3))) i--;
+  if (i >= lowest(w)) n.tile[i] = n.baseTile[i] = 0;
   w.p.transport = here;
 }
 
@@ -274,7 +284,7 @@ export function board(w: MoveWorld): void {
     take(w, BALLOON, here);
     w.say('Board Balloon!');
     p.flying = 0;
-  } else if (here >= SHIP_W && here <= SHIP_S) {
+  } else if (isShip(here)) {
     take(w, SHIP_W, here);
     w.say('Board Frigate!');
     if (w.shipX !== p.x || w.shipY !== p.y) p.hull = 50;

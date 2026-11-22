@@ -391,7 +391,7 @@ async function ready(g: U4Game, view: CombatView, i: number): Promise<boolean> {
   const at = await choose(g, 'Ready Weapon', lines, 0);
   if (at < 0) return false;
   const w = lines[at].w;
-  readyArm(g, 'weapon', i, w); // the one put away back in the pack (to 99), as out of a fight
+  readyArm(g, 'weapon', i, w); // the one put away back in the pack (to its cap, stock.ts), as out of a fight
   view.say(t.weaponNames[w]);
   return true;
 }

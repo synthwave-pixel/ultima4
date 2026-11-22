@@ -34,7 +34,7 @@ import { inChamber } from './codex.ts';
 import { ABYSS, enterDungeon, FIRST_DUNGEON } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { levelUp, TOP_LEVEL } from './lordBritish.ts';
-import { manaCap, ON_FOOT, SHIP_W, walkable } from './move.ts';
+import { isShip, manaCap, ON_FOOT, SHIP_W, walkable } from './move.ts';
 import { ITEM } from './search.ts';
 import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
@@ -234,7 +234,6 @@ function shipSide(g: U4Game): { x: number; y: number; d: number } | null {
 
 /** Britannia's creatures and things: those on the map, or those kept while the party is in a place or below. */
 const britannia = (g: U4Game): U4Game['monsters'] => (g.outdoors ? g.monsters : g.outMonsters);
-const isShip = (t: number): boolean => t >= SHIP_W && t <= SHIP_W + 3;
 /** Where a whirlpool sets the party's ship down (wanderers.ts hazards, C_7918): on Lock Lake. */
 const LOCK_LAKE = 0x4e * 256 + 0x7f;
 const lakes = new WeakMap<Uint8Array, Uint8Array>();

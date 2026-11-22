@@ -12,7 +12,7 @@
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
-import { ON_FOOT } from './move.ts';
+import { isShip, ON_FOOT } from './move.ts';
 import { copyNpcs, load } from './town.ts';
 import { noAura } from './aura.ts';
 import { playEffect } from '../audio/effects.ts';
@@ -27,15 +27,13 @@ export function partyDead(p: Party): boolean {
  * ship there, so a defeat at sea - the blows or a fight lost aboard - is told as the ship's loss before the raising.
  */
 export const SHIP_LOST = 'The ship goes down with all hands!';
-const SHIP_W = 0x10;
-const SHIP_S = 0x13;
 
 /** C_0EB1: the party dead, and raised by Lord British (aboard ship in Story and Modern, the ship told lost first). */
 export function raised(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
   const t = g.data.exe;
   const line = (text: string): void => say(text.replace(/\n$/, ''));
-  if (g.options.rules !== 'classic' && s.location === 0 && s.transport >= SHIP_W && s.transport <= SHIP_S) say(SHIP_LOST);
+  if (g.options.rules !== 'classic' && s.location === 0 && isShip(s.transport)) say(SHIP_LOST);
   void playEffect(g, 'partyDeath');
   playSetPiece(g, 'death'); // silent till the prompt in his castle (music.ts)
   for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['D', 0];

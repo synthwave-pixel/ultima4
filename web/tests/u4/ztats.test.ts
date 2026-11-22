@@ -233,6 +233,21 @@ describe("1985's pages in Retro (ztatsRetro.ts)", () => {
     }
   });
 
+  it('fits four figures in Enhanced’s arms: 999 daggers packed and eight readied are 1007, inside the box', () => {
+    const { g, p } = make('standard');
+    const DAGGER = 2;
+    g.s.size = 8;
+    for (const m of g.s.members) m.weapon = DAGGER;
+    g.s.weapons.fill(999);
+    const lines = listLines(g, WEAPONS)!;
+    expect(lines.find((l) => l.startsWith('1007'))).toBe(`1007*${g.data.exe.weaponNames[DAGGER]}`);
+    for (const l of lines) expect(l.length, l).toBeLessThanOrEqual(13);
+    for (let top = 0; top < lines.length; top++) {
+      drawEnhancedPage(g, WEAPONS, top);
+      for (let r = 0; r <= 10; r++) expect(p.rows[r][39], `row ${r}`).toBe(' ');
+    }
+  });
+
   it('lays C_4649’s border back over the title when done, in its two colours', () => {
     const { g, cells, fills, lines } = make();
     drawRetroPage(g, 0);

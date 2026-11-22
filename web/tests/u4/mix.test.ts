@@ -95,6 +95,35 @@ describe('Mix (CMD_Mix)', () => {
     expect(g.s.reagents[ASH]).toBe(1);
   });
 
+  it('greys by the keyboard a spell whose mixtures are at the cap, so no reagent is spent for nothing (every mode)', async () => {
+    for (const [rules, held] of [
+      ['modern', 999],
+      ['story', 999],
+      ['classic', 99],
+      ['classic', 150], // over Classic's soft cap, as a switch of rules leaves it
+    ] as const) {
+      const { g, p, view } = party();
+      g.options.input = 'letters';
+      g.options.rules = rules;
+      g.s.reagents[ASH] = 2;
+      g.s.reagents[MOSS] = 2;
+      g.s.mixtures[SP.Open] = held;
+      let shown: boolean[] = [];
+      p.next = () => {
+        if (g.menuShown?.title === 'Spells') shown = g.menuShown.enabled;
+        return K.Escape;
+      };
+      await mixCommand(g, view);
+      expect(shown[SP.Open], `${rules} ${held}`).toBe(false);
+      expect(shown[SP.Awaken], rules).toBe(true); // under its cap: offered, as 1985 offered any
+      // Typed anyway (O), the letter is no choice: nothing spent.
+      p.next = undefined;
+      p.keys.push(0x4f, K.Escape, K.Escape);
+      await mixCommand(g, view);
+      expect([g.s.reagents[ASH], g.s.reagents[MOSS], g.s.mixtures[SP.Open]], rules).toEqual([2, 2, held]);
+    }
+  });
+
   it('says Nothing mixed! for none, and puts the reagents back on Escape', async () => {
     const { g, p, view, said } = party();
     g.options.input = 'letters';

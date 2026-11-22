@@ -298,7 +298,7 @@ async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: numbe
   }
   if (at <= 0) return;
   const m = at - 1;
-  // The one put away back in the pack (to 99, as CMD_Ready's), the ware taken out of it (arms.ts readyArm).
+  // The one put away back in the pack (to its cap, as CMD_Ready's: stock.ts), the ware taken out of it (arms.ts readyArm).
   readyArm(g, a.kind, m, ware);
   view?.panel();
   log(g, `${s.members[m].name} readies it.`);

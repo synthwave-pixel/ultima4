@@ -157,21 +157,31 @@ build using only the controller's keys. It played the game along the
 GameFAQs walkthrough, start to proclamation, to find what a controller
 could not do.
 
-**The pilot (Ultima IV)** (`web/tools/pilot/u4/`, plan 12a) is Ultima IV's
+**The pilot (Ultima IV)** (`web/tools/pilot/u4/`, step 12) is Ultima IV's
 own: a console bot evaluated in the dev server's page, on `window.u4`, that
 presses only the controller's keys (a keydown and keyup each: a keyboard read
 as a controller, so it needs Controller input) and reads the game, never
-writing it. It plays a new game from the title (the gypsy's
-cards by the d-pad, the rules by Thine Adventure's line), walks Britannia and
-the towns, fights by Auto combat, saves, quits and journeys onward, takes
-cheats through the Cheats page as a player does, and keeps a log of the run
-(keys, moves, fights, deaths, karma by virtue, words heard) in the page's
-storage. A session drives it through Playwright; its
-[README](../web/tools/pilot/u4/README.md) has the calls. Its route is the
-port's own facts, read from the player's files at run time; the guides in
-`gamedata/walkthroughs` are private reading aids, and nothing of them goes in
-the repository. Every bug it finds becomes a headless test in
-`web/tests/u4/`.
+writing it. It plays from the title to the Codex in legs, each from the last
+one's kept save: a new game and Britannia's places, every word the end needs
+heard (12b, `bot.tour`); the runes, the companions, the eight virtues to 99
+and their shrines (12c); the things, the balloon, the eight stones, the key's
+parts and the mystic arms, the dungeons in the first person (12d,
+`bot.below`); the Abyss, its altars and the Codex's chamber to the ending
+(12e, `bot.end`) - or all of them chained, `bot.fullRun`, in Modern with no
+cheats. A spot run takes the Cheats page as a player does to reach a stretch
+quickly. Beside it `serve.mjs` (port 5199) serves the bot from disk, so an
+edit to it does not reload the game, and keeps the run: each save
+(`save-<name>.json`), the log (`<name>-log.json`) and the status a watcher
+reads (`status.json`), in `screenshots/u4-pilot/` (out of git);
+`bot.restore(name)` puts a kept save back from the title. Its
+[README](../web/tools/pilot/u4/README.md) has the calls; each leg's plan
+(`docs/superpowers/plans/2026-11-2*-u4-pilot-*.md`) its run record. Its route
+is the port's own facts, read from the player's files at run time; the guides
+in `gamedata/walkthroughs` are private reading aids, and nothing of them goes
+in the repository. A bug it finds becomes a headless test in `web/tests/u4/`
+and a row of `docs/fixing-1985.md`; a question of design goes to the owner
+(`docs/u4-walkthrough-audit.md`, sections 12 on). The dungeon walker it plays
+below with, `web/tests/u4/dungeonWalk.ts`, is the headless tests' own.
 
 **The fight simulator** (`web/tools/sim/`) plays fights headless:
 

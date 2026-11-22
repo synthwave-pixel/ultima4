@@ -1,7 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Pad } from '../../src/game/io.ts';
+import { GameFiles } from '../../src/data/files.ts';
+import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { useStore } from '../../src/game/keyStore.ts';
+import { applyPatches, TALK_FIXES } from '../../src/u4/data/patches.ts';
 import { readTalk } from '../../src/u4/data/talk.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
@@ -86,5 +88,75 @@ describe('words heard as C_A4B4 hears them', () => {
     const { g } = inPlace(data, BRITAIN);
     g.words.learn(g, 'Behind the summons.');
     expect([g.words.forStub('BEH', true), g.words.forStub('SUMM', true)]).toEqual([null, null]);
+  });
+});
+
+/** Where townsman `name` is: the place (1-16) and his record (talk.ts). */
+function whereIs(name: string): { loc: number; r: NonNullable<ReturnType<typeof readTalk>[number]> } {
+  for (const [i, base] of PLACE_FILES.entries()) {
+    const r = readTalk(data.files.get(`${base}.TLK`)).find((t) => t?.name === name);
+    if (r) return { loc: i + 1, r };
+  }
+  throw new Error(name);
+}
+
+/** Townsman `name` asked `word` in Keyboard input (typed; then N, to a question it brings, and an empty line): what was said. */
+async function typedTo(name: string, word: string): Promise<string> {
+  const { loc } = whereIs(name);
+  const { g, p } = inPlace(data, loc);
+  g.options.input = 'letters';
+  const at = g.town!.talk.findIndex((r) => r?.name === name);
+  const n = g.monsters;
+  const slot = [...n.talk].findIndex((t, i) => t === at + 1 && n.baseTile[i] !== 0);
+  [g.s.x, g.s.y] = [n.x[slot] - 1, n.y[slot]];
+  g.random = () => 0xfe;
+  for (const ch of word) p.keys.push(ch.charCodeAt(0));
+  p.keys.push(K.Enter, 'n'.charCodeAt(0), K.Enter, K.Enter);
+  const before = p.log.length;
+  await talkTo(g, 'E', fakeView(g));
+  return p.log.slice(before).replace(/\s+/g, ' ');
+}
+
+const said = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+describe('a keyword the health topic masked (C_A4B4 matches name, look, job and health first, on four letters)', () => {
+  // Calabrini's and Michelle's second keyword is HEAL - health's four letters - so typed in either 1985 version it
+  // was never answered (the remasters rename it: the Apple's "masking HEALTH", the C64's "conflict with health").
+  for (const name of ['Calabrini', 'Michelle']) {
+    it(`answers ${name}’s HEAL to heal and healing typed, the health to health`, async () => {
+      const { r } = whereIs(name);
+      expect(r.keyword2.trim()).toBe('HEAL');
+      for (const w of ['heal', 'healing']) expect(await typedTo(name, w), w).toContain(said(r.answer2));
+      for (const w of ['health', 'healthy', 'health?']) {
+        const health = await typedTo(name, w);
+        expect(health, w).toContain(said(r.health));
+        expect(health, w).not.toContain(said(r.answer2));
+      }
+    });
+  }
+
+  it('offers Calabrini’s HEAL by controller on a line of its own beside Health, once healing is heard', async () => {
+    const { loc, r } = whereIs('Calabrini');
+    const lines = await topics(loc, 'Calabrini', [r.question]);
+    expect(lines).toContain('Health');
+    expect(lines).toContain('healing');
+  });
+
+  it('hears Estro’s first keyword by the research he names (RESE: the PC’s REAS a slip, the remasters’ fix)', async () => {
+    const { loc, r } = whereIs('Estro');
+    expect(r.keyword1).toBe('RESE');
+    expect(await topics(loc, 'Estro', [r.job])).toContain('research');
+    expect(await typedTo('Estro', 'research')).toContain(said(r.answer1));
+    // A file with another byte there (a mod's) is left as it is, as every patch leaves one.
+    const tlk = u4Files().get('LYCAEUM.TLK').slice();
+    tlk[2256] = 0x58;
+    const mod = new GameFiles([['LYCAEUM.TLK', tlk]]);
+    expect(applyPatches(mod, TALK_FIXES)).toEqual([]);
+    expect(mod.get('LYCAEUM.TLK')[2257]).toBe(0x53);
+  });
+
+  it('still gives the health of anyone with no such keyword to heal typed', async () => {
+    const { r } = whereIs('Shawn');
+    expect(await typedTo('Shawn', 'heal')).toContain(said(r.health));
   });
 });

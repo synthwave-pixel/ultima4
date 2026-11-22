@@ -26,7 +26,7 @@ import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
 import { heard, refused, refusedNoMore } from './journal.ts';
-import { learnSpaced, learnTurned, matches } from './u4Lexicon.ts';
+import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
 
 /** The message log (play.ts's window 2). */
@@ -252,7 +252,15 @@ async function interest(g: U4Game, r: TalkRecord, slot: number): Promise<Said> {
       ['join', 'join'],
       ['give', 'give'],
     ];
-    return topics.find(([t]) => t && matches(t, typed))?.[1] ?? ('' as Said);
+    // A keyword that is a standard topic's four letters (Calabrini's and Michelle's HEAL, health's) was never answered
+    // typed in either 1985 version (both versions' slip, the remasters' "masking HEALTH": a keyword renamed there):
+    // here it is, to anything typed that says it but the topic's own word (its first word begun so: "health",
+    // "healthy", "health?" are the health still).
+    const word = typed.toLowerCase().match(/^[a-z]*/)![0];
+    const masked = topics.find(
+      ([t, said]) => t && /^keyword/.test(said) && matches(t, typed) && STANDARD_TOPICS.some((s) => matches(t, s) && !word.startsWith(s)),
+    );
+    return (masked ?? topics.find(([t]) => t && matches(t, typed)))?.[1] ?? ('' as Said);
   }
   const own = new Set(
     flow([r.name, r.look, r.job, r.health, r.answer1, r.answer2, r.question, r.yes, r.no].join(' '))
