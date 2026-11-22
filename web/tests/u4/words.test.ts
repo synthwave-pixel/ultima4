@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { GameFiles } from '../../src/data/files.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { useStore } from '../../src/game/keyStore.ts';
@@ -145,14 +146,11 @@ describe('a keyword the health topic masked (C_A4B4 matches name, look, job and 
     expect(await topics(loc, 'Estro', [r.job])).toContain('research');
     expect(await typedTo('Estro', 'research')).toContain(said(r.answer1));
     // A file with another byte there (a mod's) is left as it is, as every patch leaves one.
-    const mod = new Map([['LYCAEUM.TLK', u4Files().get('LYCAEUM.TLK').slice()]]);
-    mod.get('LYCAEUM.TLK')![2256] = 0x58;
-    expect(
-      applyPatches(
-        { has: (f: string) => mod.has(f), get: (f: string) => mod.get(f)!, set: (f: string, d: Uint8Array) => mod.set(f, d) } as never,
-        TALK_FIXES,
-      ),
-    ).toEqual([]);
+    const tlk = u4Files().get('LYCAEUM.TLK').slice();
+    tlk[2256] = 0x58;
+    const mod = new GameFiles([['LYCAEUM.TLK', tlk]]);
+    expect(applyPatches(mod, TALK_FIXES)).toEqual([]);
+    expect(mod.get('LYCAEUM.TLK')[2257]).toBe(0x53);
   });
 
   it('still gives the health of anyone with no such keyword to heal typed', async () => {

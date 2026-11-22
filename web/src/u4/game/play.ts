@@ -35,9 +35,9 @@ import {
   endTurn,
   HORSE_E,
   HORSE_W,
+  isShip,
   move,
   ON_FOOT,
-  SHIP_S,
   SHIP_W,
   WIND_NAMES,
   windTurn,
@@ -647,7 +647,7 @@ export class U4Play implements MoveWorld {
     const s = this.p;
     const here = this.near.here;
     const out: Offer[] = [];
-    const onShip = s.transport >= SHIP_W && s.transport <= SHIP_S;
+    const onShip = isShip(s.transport);
     const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
     if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
       out.push({ label: here === HORSE_W || here === HORSE_E ? 'Mount horse' : 'Board', act: () => board(this) });
@@ -835,7 +835,7 @@ export class U4Play implements MoveWorld {
       return true;
     }
     if (k === Pad.X) {
-      const ship = this.p.transport >= SHIP_W && this.p.transport <= SHIP_S;
+      const ship = isShip(this.p.transport);
       const d = await this.askDir(ship ? 'Fire Dir: ' : 'Attack: ');
       if (!d) {
         // Backed out of (B): nothing done, as Ultima V's - no turn, the clock held.

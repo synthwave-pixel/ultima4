@@ -54,7 +54,8 @@ export function fitName(name: string, width = SHORT): string {
 export function listLines(g: U4Game, page: number): string[] | null {
   const s = g.s;
   const exe = g.data.exe;
-  // (Three figures where the stock and the readied pass 99, as Ultima V's arrows do: the name a letter shorter.)
+  // (Three figures where the stock and the readied pass 99, as Ultima V's arrows do: the name a letter shorter; four
+  // where they pass 999 - 999 daggers packed and eight readied - a letter shorter again, inside the box.)
   const line = (n: number, worn: boolean, name: string): string => {
     const count = putl(n, 2, ' ');
     return `${count}${worn ? '*' : '-'}${fitName(name, INSIDE - count.length - 1)}`;

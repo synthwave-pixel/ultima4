@@ -20,7 +20,7 @@ import { notEvil, partyBlow } from './blows.ts';
 import type { Ending } from './combat.ts';
 import { partyDead, raised } from './death.ts';
 import type { U4Game } from './game.ts';
-import { ON_FOOT, slowGround, windLets, type Dir } from './move.ts';
+import { isShip, ON_FOOT, SHIP_W, slowGround, windLets, type Dir } from './move.ts';
 import { groundFor } from './townsfolk.ts';
 import { playEffect } from '../audio/effects.ts';
 import { soundAfter } from './sounding.ts';
@@ -39,8 +39,6 @@ const CHEST = 0x3c;
 const BALLOON = 0x18;
 const LORD_BRITISH = 0x5e;
 const DAEMON = 0xf0;
-const SHIP_W = 0x10;
-const SHIP_S = 0x13;
 /** C_5712's tries to step, the owner's: three, chasing or wandering. */
 const TRIES = 3;
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
@@ -140,7 +138,7 @@ export interface Harm {
 const ALL: Harm = { hull: true, sink: true, kill: true };
 
 /** C_1584's ship check: not in a fight, the party aboard a ship. */
-const aboard = (g: U4Game): boolean => !g.battle && g.s.transport >= SHIP_W && g.s.transport <= SHIP_S;
+const aboard = (g: U4Game): boolean => !g.battle && isShip(g.s.transport);
 
 /**
  * The owner's rules for each harm to the whole party. Classic is the Apple II's (a twister never the hull: the Apple's
@@ -204,8 +202,7 @@ export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = AL
  */
 function parkedShipStruck(g: U4Game, x: number, y: number, tile: number): void {
   const s = g.s;
-  const ship = (t: number): boolean => t >= SHIP_W && t <= SHIP_S;
-  if (g.options.rules !== 'modern' || !ship(tile) || ship(s.transport)) return;
+  if (g.options.rules !== 'modern' || !isShip(tile) || isShip(s.transport)) return;
   if (x !== g.shipX || y !== g.shipY || s.hull <= 1) return;
   s.hull = Math.max(s.hull - 10, 1);
 }
@@ -399,7 +396,7 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
  */
 export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
   const s = g.s;
-  if (s.transport < SHIP_W || s.transport > SHIP_S) {
+  if (!isShip(s.transport)) {
     say('Fire What?');
     return;
   }

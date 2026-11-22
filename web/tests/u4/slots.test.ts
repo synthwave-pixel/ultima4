@@ -171,4 +171,12 @@ describe('the balloon by Hythloth’s mouth (town.ts leave)', () => {
     out(crafts);
     expect(crafts.baseTile.slice(8).every((t) => t === SHIP)).toBe(true);
   });
+
+  it('moves the party’s balloon from slot 31 to the mouth, as 1985 - one balloon, never two', () => {
+    const n = full();
+    [n.baseTile[31], n.tile[31], n.x[31], n.y[31]] = [BALLOON, BALLOON, 0x40, 0x50];
+    out(n);
+    expect(n.baseTile.filter((t) => t === BALLOON)).toHaveLength(1);
+    expect([n.baseTile[31], n.x[31], n.y[31]]).toEqual([BALLOON, 0xe9, 0xf2]);
+  });
 });

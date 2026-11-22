@@ -23,6 +23,8 @@ import { craftSlot } from './slots.ts';
 export const ON_FOOT = 0x1f;
 export const SHIP_W = 0x10;
 export const SHIP_S = 0x13;
+/** A ship, any facing (the one range of its four figures). */
+export const isShip = (t: number): boolean => t >= SHIP_W && t <= SHIP_S;
 export const HORSE_W = 0x14;
 export const HORSE_E = 0x15;
 export const BALLOON = 0x18;
@@ -161,7 +163,7 @@ export function move(w: MoveWorld, d: Dir): Moved {
     w.say('Drift Only!');
     return 'stayed';
   }
-  if (p.transport >= SHIP_W && p.transport <= SHIP_S) {
+  if (isShip(p.transport)) {
     if (p.transport !== SHIP_W + n) {
       p.transport = SHIP_W + n;
       w.say(`Turn ${DIR_NAME[d]}!`);
@@ -282,7 +284,7 @@ export function board(w: MoveWorld): void {
     take(w, BALLOON, here);
     w.say('Board Balloon!');
     p.flying = 0;
-  } else if (here >= SHIP_W && here <= SHIP_S) {
+  } else if (isShip(here)) {
     take(w, SHIP_W, here);
     w.say('Board Frigate!');
     if (w.shipX !== p.x || w.shipY !== p.y) p.hull = 50;
