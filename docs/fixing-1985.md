@@ -998,6 +998,13 @@ holds a test in `web/tests/u4/pause.test.ts`.
   at each member's turn it plays, a B pressed meanwhile waiting: timed by its reading, two Bs either side of the foes'
   half seemed seconds apart and went unheard, and two a second apart, read together, were taken for twice. Now timed by
   the press (Platform.pressedAt; autocombat.ts). `web/tests/u4/autocombat.test.ts`.
+- **Auto combat hears Pause between the foes' turns (port bug, fixed: the rest of Ultima V's fa6b085; every mode).**
+  Auto combat read the keys at each member's turn it played, so a Pause - or B twice to stop it - pressed while the
+  foes moved waited a whole foes' half, many foes long, before it was heard. Where auto combat plays every turn on
+  the party's side - All, or Allies with the Avatar dead or off the field - the keys are now heeded after every turn,
+  each foe's in the foes' half too (combat.ts fight, foes.ts foesTurn, autocombat.ts heedKeys): the Pause menu opens,
+  or auto combat goes off, as soon as the turn in progress ends. With Allies and the Avatar standing the keys wait for
+  the Avatar's own turn, as Ultima V's. `web/tests/u4/autoKeysBetween.test.ts`.
 - **Start or Select in a menu opens Pause over it (the port's, Ultima V's PlayHooks.pause, ultima5 c9cfddd; every
   mode).** In play, Start or Select at any of the menus - A's, a fight's, Ready's, a shop's, a talk's, a spell's -
   backed out of it; now, as Ultima V's, it opens the Pause menu over the menu (game/input.ts menuKey asks
