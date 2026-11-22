@@ -370,6 +370,9 @@ describes how the Enhanced interface and the Remastered look are drawn.
   of the party has someone or something to act on.
   "Which way?" and "Aim" stand on the border while a direction or the
   crosshair is wanted.
+  On the world map, two neighbouring ways held on the d-pad (up and
+  right, say) go in turn at the Max input pace, as two arrow keys held
+  do on a keyboard: a near diagonal, with no rocking the d-pad.
 - **A harpsichord has a keyboard.** Play (beside one, on any side) or
   walking into it opens nine keys in a box over the map: left and right
   move along them, A plays the key, B gets up, and the number keys 1-9
@@ -387,7 +390,9 @@ describes how the Enhanced interface and the Remastered look are drawn.
 - **Each button means one thing everywhere.** A (or Tab) opens a command
   menu with what is at hand first, and chooses; B passes or backs out -
   the answer "none" to any question - and a command backed out of spends
-  no turn. X (Q or C on a keyboard; the keyboard's X is B) attacks: in a
+  no turn. Held at the command prompt (outside a fight), B passes again
+  and again at the Max input pace, as Space held does; nowhere else does
+  it repeat. X (Q or C on a keyboard; the keyboard's X is B) attacks: in a
   fight, with Snap attacks on, the foe marked in reach (LB and RB, or [
   and ], pick another); aboard
   a frigate it fires the broadside, and beside a castle's cannon, the
@@ -469,6 +474,14 @@ describes how the Enhanced interface and the Remastered look are drawn.
   passed again folds the same way, "Pass (x3)". A line too long to take
   its count is cut at its last whole word that fits ("Slow (x2)" for "Slow
   progress!"). Anything else said again is said again in full.
+- **Someone in the way steps aside.** In a settlement, one of its
+  people who wanders (not one posted, asleep, on the way somewhere,
+  keeping away or hostile, nor a creature, a horse or a daemon), standing
+  beside the party at two Passes in a row, takes one step at the second
+  to a square not beside the party - within their usual wandering where
+  they can, else just beyond it, and back of their own accord - or stays
+  where there is nowhere to go. Under every rules setting: it changes
+  nothing of the game but the waiting.
 - **In a fight**, walking into a foe strikes it with everything that
   strikes - a spiked helm and each hand's weapon - without asking where:
   at that foe while it stands, then at the nearest foe the blow reaches.
@@ -1167,6 +1180,12 @@ settled on the original Apple II disks - is told in
   paid for now leave no more than five of all held: enough for a prisoner
   taken to Yew's jail, keys gone, to open the cell, as he waits by its door
   each morning and evening. One who pays gets five each time.
+- **An arrest says where the party wakes.** Coming quietly, the party
+  is struck down and wakes in Yew's jail, as in 1988, which said no more
+  than "Thou dost awaken to..." - in a town across the sea from the one it
+  was taken in, its ship left there. The log now says "You are knocked out
+  and awaken in an unknown location..." the first time, and "You find
+  yourself in the Yew jail again..." every time after (kept with the save).
 - **A prisoner freed has a word of thanks.** Freed from the stocks or
   manacles ("I thank thee!", 2 karma), a prisoner loses their
   conversation and wanders the town, as in 1988, which then answered

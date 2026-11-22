@@ -19,7 +19,7 @@ import { HARPSICHORD_TILE, openTheWay, strike } from './harpsichord.ts';
 import { freedKey } from './items.ts';
 import * as modern from './modernKarma.ts';
 import { moongateTravel } from './moongate.ts';
-import { loadNpcs, moveNpcs, placeNpcs, putNpc, scheduleSlot } from './npc.ts';
+import { loadNpcs, moveNpcs, passAside, placeNpcs, putNpc, scheduleSlot } from './npc.ts';
 import { Status } from './save.ts';
 import { blackthornCapture, death } from './story.ts';
 import { counter, talkToNpc } from './talk.ts';
@@ -746,6 +746,7 @@ export async function enterTown(g: Game, fresh: boolean): Promise<void> {
   const s = g.s;
   g.sound.music(0);
   g.a9bc = g.viewDirty = 1;
+  g.passedBeside = null;
   if (fresh) {
     for (let i = 1; i < 0x20; i++) s.actors[i].tile = 0;
     s.drunk = 0;
@@ -776,6 +777,9 @@ function playTownMusic(g: Game): void {
   // A chunk that cannot be fetched (offline before it was cached, or a newer build's names) leaves the town silent.
   void import('./music.ts').then((m) => m.musicForMap(g)).catch(() => undefined);
 }
+
+/** Kept with the game (Fog.named, saved) once the party has woken in the Yew jail: the arrest's word after says so. */
+export const JAILED = 'jailed';
 
 /** TOWN_12ae: a guard's arrest, or Blackthorn's; true if the party chose to fight. */
 async function arrest(g: Game): Promise<boolean> {
@@ -810,6 +814,14 @@ async function arrest(g: Game): Promise<boolean> {
     while (s.hour !== 8) passTime(g, 0x14);
     s.level = s.keys = 0;
     await enterTown(g, true);
+    // The port's (issue #43): where the party has woken, said - for one who never read "awaken to..." as the jail
+    // across the sea, its ship left behind.
+    g.print(
+      g.fog.named.has(JAILED)
+        ? 'You find yourself in the Yew jail again...\n'
+        : 'You are knocked out and awaken in an unknown location...\n',
+    );
+    g.fog.named.add(JAILED);
     return false;
   }
   callGuards(g);
@@ -938,7 +950,9 @@ export async function townLoop(g: Game): Promise<void> {
       }
       if (peopleMove && s.icon !== 0x54) {
         horses(g);
-        if (result < 2) moveNpcs(g, s.hour);
+        // Two Passes in a row, someone beside the party both times steps aside (issue #40).
+        const aside = passAside(g, key === K.Space && result === 1);
+        if (result < 2) moveNpcs(g, s.hour, aside);
         if (s.d65bf !== 0 || result === 2) await npcActs(g, result - 1);
       }
     }
