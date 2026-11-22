@@ -156,8 +156,12 @@ const logText = (p: FakePlatform): string =>
     .map((r) => r.slice(24, 40).join(''))
     .join('|');
 
-/** Thirteen passes: the log filled, as a game played has it (its last line the last pass). */
-const FILL = Array<number>(13).fill(K.Space);
+/**
+ * Thirteen rounds of a pass, a move west and one east: the log filled, as a game played has it (its last line the last
+ * move). Each turn unlike the last and the one before it, none folds (ui/text.ts: a move made again would be counted on
+ * its line, a pass and a move in turn on theirs) - below ground the moves are turns.
+ */
+const FILL = Array.from({ length: 13 }, () => [K.Space, K.Left, K.Right]).flat();
 /** Pause, Gameplay, Interface: to Retro (Remastered asks first: Yes), out of both. */
 const TO_RETRO = [...FILL, Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B];
 

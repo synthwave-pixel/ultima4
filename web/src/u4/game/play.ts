@@ -784,6 +784,9 @@ export class U4Play implements MoveWorld {
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const d = dirs[raw];
     if (d) {
+      // A move - a step, a ship's turn or sail, the balloon's "Drift Only!": said again, it folds with a count (ui/text.ts),
+      // as Ultima V's outdoors.ts and town.ts move.
+      g.text.moving = true;
       const moved = move(this, d);
       await this.sounded();
       if (moved === 'moved') afterStep(g, d);
@@ -1028,6 +1031,7 @@ export class U4Play implements MoveWorld {
 
   /** A Pass (1985's w_Pass), noted for the place's people (passAside). */
   private pass(): void {
+    this.g.text.moving = true; // passed again, it folds with a count as a move does: "Pass (x3)" (Ultima V's commands.ts)
     this.say('Pass');
     this.passed = true;
   }
@@ -1128,6 +1132,9 @@ export class U4Play implements MoveWorld {
       if (awake(this.p)) {
         const t = this.g.text;
         t.select(MESSAGES);
+        // A turn begins at its prompt, as at Ultima V's (frame.ts commandPrompt): the last one's lines are those this
+        // one may fold into (ui/text.ts endTurn) - but for a prompt still standing, whose turn goes on.
+        if (!this.prompted) t.endTurn();
         t.font = U4_OWN;
         if (!this.prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
         t.font = 0;
@@ -1146,6 +1153,7 @@ export class U4Play implements MoveWorld {
         turn = done === true && !g.inDungeon;
       } else {
         this.passed = false;
+        this.g.text.endTurn(); // a turn of its own, as Ultima V's "Zzzzzz" after its prompt (town.ts)
         this.say('Zzzzz');
         await g.p.sleep(500);
         turn = true;

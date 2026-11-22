@@ -1035,14 +1035,19 @@ holds a test in `web/tests/u4/pause.test.ts`.
   whirlpool's, the traps', a chest's bomb) are waited out as 1985 waited them, as Ultima V keeps its other blows.
   Pinned with the hit's sound never ending, in Britannia and below ground, every mode:
   `web/tests/u4/poisonTurn.test.ts`.
-- **The log does not fold a walk (open: a seam upstream first).** Ultima V's log counts a move made again on the line
-  already there - "North (x3)" - and since its 0725237 folds a diagonal walk, two ways in turn, into a line for each
-  (ui/text.ts). Ultima IV's play never tells the log where a turn begins (Text.endTurn) or that it is a move
-  (Text.moving), so every step, straight or diagonal - the d-pad's pairs, two keys held - is a line of its own. Wiring
-  it is Ultima IV's to do (U4Play's prompt and the dungeon's, each move and Pass), but a fold taken back - a turn
-  that begins like the last and then says more (a step, then the way found blocked) - is drawn again in the first font, and
-  Ultima IV's prompt (0x10) is in its own (u4/ui/fonts.ts U4_OWN), so it would come back as Ultima V's symbol. The
-  seam: Text's lines taken back (unfold, setRow) drawn again in the fonts their cells were drawn in.
+- **The log folds a walk (the port's, as Ultima V's: its 0725237, and the seam ultima5#50; every mode).** A move made
+  again is counted on the line already there - "North (x3)", a Pass passed again "Pass (x3)" - and a diagonal walk,
+  two ways in turn (the d-pad's pair, two keys held), folds into a line for each (ui/text.ts); anything else said again
+  is said again in full. Ultima IV's play now tells the log where a turn begins (Text.endTurn) - at its prompt in
+  Britannia, the places and below ground, but for a prompt still standing (play.ts run, dungeonPlay.ts), and at each
+  member's command in a fight, once the member is named, as at Ultima V's prompt there (combat.ts memberTurn) - and
+  that it is a move (Text.moving): a step, a ship's turn or sail, the balloon's drift, an advance, a retreat or a turn
+  below ground, a step in a fight, a Pass. As in Ultima V, in every mode and in a fight too. A turn that begins like
+  the last and then says more - a step, then the way found blocked - is shown whole, the line it folded taken back and
+  printed again; Ultima V's Text drew that line again from its text alone, in the first font, so Ultima IV's prompt
+  (0x10, in its own lettering: u4/ui/fonts.ts U4_OWN) would have come back as Ultima V's symbol. Ultima V's seam
+  (ultima5#50) keeps each folded line's cells as drawn and draws it again from them - its font, colours and ink - the
+  count in the log's own look. `web/tests/u4/logFold.test.ts`.
 
 ## Ready, Wear and New Order (plan "loose ends")
 

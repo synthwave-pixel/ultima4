@@ -446,6 +446,10 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   // Story and Modern: at the field's edge, a flee that would cost karma is said (decision 5's marks).
   const b = g.battle!;
   if (marksCost(g) && fleeCosts(g, i) && DIRS.some((d) => offField(b, i, d))) view.say('Fleeing now costs valor and sacrifice!');
+  // The member's command a turn of the log's, begun after the member is named, as at Ultima V's prompt in a fight
+  // (combat.ts, frame.ts commandPrompt): the turn before, with this name under it, is the one it may fold into
+  // (ui/text.ts endTurn) - so a member's name folds with the move made again before it, as Ultima V's.
+  g.text.endTurn();
   view.draw();
   markSnap(g, i);
   // Auto combat's keys first (autocombat.ts), the player's after.
@@ -485,6 +489,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
   }
   const d = KEYS[raw];
   if (d) {
+    g.text.moving = true; // a move: said again, it folds with a count (ui/text.ts), as Ultima V's movePlayer
     view.say(NAMES[d]);
     return stepAsked(g, view, i, d);
   }
@@ -504,6 +509,7 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
     const line = lines[at];
     if (line.act === 'attack') await attackDir(g, view, i, line.d!);
     else if (line.act === 'flee') {
+      g.text.moving = true; // a step, as the d-pad's
       view.say(NAMES[line.d!]);
       return stepAsked(g, view, i, line.d!);
     } else if (line.act === 'ready') return ready(g, view, i);
@@ -521,10 +527,14 @@ async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boole
       b.solo = b.solo === i ? null : i;
       view.say(b.solo === null ? 'Solo over' : `${m.name} alone!`);
       return false;
-    } else view.say('Pass');
+    } else {
+      g.text.moving = true; // passed again, it folds with a count as a move does (Ultima V's combat.ts)
+      view.say('Pass');
+    }
     return true;
   }
   if (k === K.Space || k === Pad.B || k === K.Escape) {
+    g.text.moving = true;
     view.say('Pass');
     return true;
   }

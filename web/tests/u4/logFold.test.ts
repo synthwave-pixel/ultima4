@@ -1,0 +1,163 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import type { TextTarget } from '../../src/ui/text.ts';
+import { fight, type CombatView } from '../../src/u4/game/combat.ts';
+import type { U4Game } from '../../src/u4/game/game.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { U4_OWN } from '../../src/u4/ui/fonts.ts';
+import type { FakePlatform } from '../helpers.ts';
+import { inDungeon } from './dungeonHelpers.ts';
+import { field } from './fightHelpers.ts';
+import { party } from './magicHelpers.ts';
+import { PAD, pageHarness } from './pageHarness.ts';
+
+/**
+ * Ultima IV's log folds a walk as Ultima V's does (ui/text.ts, ultima5#50): its play says where a turn begins (the
+ * prompt: Text.endTurn) and that it is a move (Text.moving) - a step, a Pass, a ship's turn - so a move made again is
+ * counted on the line already there, a diagonal walk a line for each way; a fold taken back draws its prompt again in
+ * Ultima IV's own lettering (u4/ui/fonts.ts U4_OWN). Driven by the pad's buttons held, through the page's hooks.
+ */
+
+beforeEach(() => {
+  const m = new Map<string, string>();
+  useStore({
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  });
+  useSaves(ultima4Saves);
+});
+afterEach(() => {
+  useStore();
+  vi.unstubAllGlobals();
+});
+
+const PROMPT = '\x10';
+const GRASS = 0x04;
+const MOUNTAINS = 0x08;
+/** The message window's rows (0x0c-0x17, columns 0x18-0x27) as the screen shows them, those with anything on. */
+const log = (p: FakePlatform): string[] =>
+  p.rows
+    .slice(0x0c, 0x18)
+    .map((r) => r.slice(0x18, 0x28).join('').trimEnd())
+    .filter((r) => r !== '');
+/** The screen row (0x0c-0x17) of the log showing `text`, the last such. */
+const rowOf = (p: FakePlatform, text: string): number => {
+  for (let r = 0x17; r >= 0x0c; r--) if (p.rows[r].slice(0x18, 0x28).join('').trimEnd() === text) return r;
+  return -1;
+};
+
+/** The font each screen cell was last drawn in, kept by the text's target as it draws. */
+function fonts(g: U4Game): number[][] {
+  const drawn = Array.from({ length: 25 }, () => Array<number>(40).fill(-1));
+  const out = (g.text as unknown as { out: TextTarget }).out;
+  const glyph = out.glyph.bind(out);
+  out.glyph = (font, code, c, r, ...rest) => {
+    drawn[r][c] = font;
+    glyph(font, code, c, r, ...rest);
+  };
+  return drawn;
+}
+
+/** A party on Britannia's grass, at the first square where `fits` (the world's tiles about it) holds. */
+function onGrass(fits: (at: (dx: number, dy: number) => number) => boolean): ReturnType<typeof party> {
+  const it = party();
+  const w = it.g.data.world;
+  for (let y = 8; y < 248; y++)
+    for (let x = 8; x < 248; x++)
+      if (fits((dx, dy) => w[(y + dy) * 256 + x + dx])) {
+        [it.g.s.x, it.g.s.y] = [x, y];
+        return it;
+      }
+  throw new Error('no such square');
+}
+
+/** The keys the page sends for the pad's `buttons` held, the first `n`, given to the game's prompt to play. */
+async function held(g: U4Game, p: FakePlatform, buttons: number[], n: number): Promise<void> {
+  g.inPlay = g.awaitingCommand = true;
+  const run = await pageHarness(g);
+  p.keys.push(
+    ...run
+      .hold(buttons, 0, 2000)
+      .map((k) => k.code)
+      .slice(0, n),
+  );
+  g.awaitingCommand = false;
+}
+
+const play = async (g: U4Game): Promise<void> => expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+
+describe("Ultima IV's log folds a walk", () => {
+  it('folds a straight walk: the way with its count, on one line', async () => {
+    const { g, p } = onGrass((at) => [0, -1, -2, -3, -4].every((dy) => at(0, dy) === GRASS));
+    await held(g, p, [PAD.Up], 3);
+    await play(g);
+    expect(log(p)).toEqual([`${PROMPT}North (x3)`, PROMPT]);
+  });
+
+  it('folds a diagonal walk - the d-pad pair held, two ways in turn - into a line for each way', async () => {
+    const { g, p } = onGrass((at) => [0, 1, 2, 3].every((dx) => [0, -1, -2, -3].every((dy) => at(dx, dy) === GRASS)));
+    await held(g, p, [PAD.Up, PAD.Right], 6);
+    await play(g);
+    expect(log(p)).toEqual([`${PROMPT}North (x3)`, `${PROMPT}East (x3)`, PROMPT]);
+  });
+
+  it("takes a fold back for a step found blocked, the prompt drawn again in Ultima IV's own lettering", async () => {
+    const { g, p } = onGrass((at) => at(0, 0) === GRASS && at(0, -1) === GRASS && at(0, -2) === GRASS && at(0, -3) === MOUNTAINS);
+    const drawn = fonts(g);
+    await held(g, p, [PAD.Up], 3);
+    await play(g);
+    // North, North; then North begins as the last did and finds the way blocked: shown whole, its North printed again.
+    expect(log(p)).toEqual([`${PROMPT}North (x2)`, `${PROMPT}North`, 'Blocked!', PROMPT]);
+    const again = rowOf(p, `${PROMPT}North`);
+    expect(drawn[again][0x18]).toBe(U4_OWN);
+    expect(drawn[rowOf(p, `${PROMPT}North (x2)`)][0x18]).toBe(U4_OWN);
+  });
+
+  it('folds a pass made again, B held', async () => {
+    const { g, p } = onGrass((at) => at(0, 0) === GRASS);
+    await held(g, p, [PAD.B], 3);
+    await play(g);
+    expect(log(p)).toEqual([`${PROMPT}Pass (x3)`, PROMPT]);
+  });
+});
+
+describe("Ultima IV's log folds below ground", () => {
+  it('folds a turn made again: its words with their count', async () => {
+    const { g, p } = inDungeon();
+    const left = g.data.exe.dungeon.lines.turnLeft;
+    await held(g, p, [PAD.Left], 3);
+    await play(g);
+    expect(log(p).filter((r) => r.includes(left))).toEqual([`${PROMPT}${left} (x3)`]);
+  });
+});
+
+/** Ultima V's fight folds too (its combat.ts: a member's move and Pass are moves, each member's turn a turn). */
+describe("Ultima IV's fight log folds, as Ultima V's", () => {
+  it("folds a member's Pass made again, the member's line with it", async () => {
+    const f = field([[9, 9]]);
+    const g = f.g;
+    const view: CombatView = {
+      ...f.view,
+      say: (t) => {
+        g.text.select(2);
+        g.print(`${t}\n`);
+      },
+    };
+    g.text.setWindow(2, 0x18, 0xc, 0x27, 0x17);
+    g.text.select(2);
+    f.p.keys.push(Pad.B, Pad.B, Pad.B);
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    const rows = log(f.p);
+    expect(rows.filter((r) => r.startsWith('Pass'))).toEqual(['Pass (x3)']);
+    expect(rows.filter((r) => r.endsWith('(x3)'))).toHaveLength(2); // the member's line counted with it
+  });
+});
