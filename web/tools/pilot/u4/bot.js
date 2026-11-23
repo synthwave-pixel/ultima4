@@ -358,12 +358,40 @@
   /**
    * A new game from the title to the first prompt in Britannia, by pad: the name suggested, Lady or Sir, the mirror's
    * Done (Remastered), Thine Adventure's `rules` line, the story read through, The Reading (`reading`: 'cards' to
-   * consult the gypsy, else a virtue's name to choose), each card answered by `cards` ('left' or 'right'), the farewell,
-   * Journey Onward. In Retro the gypsy's dilemma is printed and A answers it: the left card.
+   * consult the gypsy, else a virtue's name to choose), each card answered by `cards` ('left' or 'right', or a virtue's
+   * name: its card taken wherever it lies on the table, the left card else - Classic has no Choose, so this is how a run
+   * there plays the virtue it wants), the farewell, Journey Onward. In Retro the gypsy's dilemma is printed and A
+   * answers it: the left card.
    */
   B.newGame = async ({ lady = false, rules = /^Modern/, reading = 'cards', cards = 'left' } = {}) => {
     await mods;
     const before = g.s;
+    // A virtue's card wanted: the table's two cards read from the page that names them (the look's prose, else the
+    // text rows), the virtues' names in the order the page names them.
+    const target = cards !== 'left' && cards !== 'right' ? String(cards).toLowerCase() : null;
+    const fx = g.p.fx;
+    const prose = fx.prose;
+    let table = null;
+    const readTable = (text) => {
+      const low = text.toLowerCase();
+      const at = virtueNames()
+        .map((v) => [v.toLowerCase(), low.indexOf(v.toLowerCase())])
+        .filter(([, i]) => i >= 0)
+        .sort((a, b) => a[1] - b[1]);
+      if (at.length === 2) table = [at[0][0], at[1][0]];
+    };
+    if (target && prose)
+      fx.prose = function (pages, ...rest) {
+        readTable((pages ?? []).join(' '));
+        return prose.call(this, pages, ...rest);
+      };
+    const cardSide = () => {
+      if (!target) return cards === 'right' ? 'right' : 'left';
+      if (!prose) readTable(B.screenText().join(' '));
+      const side = table && table[1] === target ? 'right' : 'left';
+      B.note('card', { table, side });
+      return side;
+    };
     for (let tries = 0; tries < 3 && !B.waiting(); tries++) {
       await titleMenu();
       if (await hasSave()) {
@@ -410,12 +438,13 @@
       if (++idle < 12) continue;
       idle = 0;
       if (g.s === before && answered < 7) {
-        B.key(cards === 'right' ? 'right' : 'left');
+        B.key(cardSide());
         await sleep(80);
         B.key('A');
         answered++;
       } else if (g.s !== before) B.key('A'); // Journey Onward, lit now, the bar on it
     }
+    if (target && prose) fx.prose = prose;
     seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false, at: null, karma: [...g.s.karma] };
     B.note('new game', {
       name: g.s.members[0].name,
@@ -2557,14 +2586,49 @@
     }
     // The healer and Hawkwind are on the first floor (a raising wakes the party on the second).
     await B.toFloor(1);
+    const classic = g.options.rules === 'classic';
     if (wants(4) && g.virtue.blood !== h) done.push(`blood ${await B.bloodAt()}`);
-    if (wants(6) && g.virtue.hawkwind !== h && g.options.rules !== 'classic')
-      done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
-    if (wants(6) && g.options.rules === 'classic' && g.s.lastMeditation !== h)
-      done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
+    // Classic asks blood at every goodbye (care.ts asksBlood): again while the Avatar has 400, Lord British's healing
+    // (free) between.
+    for (let i = 0; classic && i < 12 && wants(4) && alive(); i++) {
+      if (g.s.members[0].hp < 400) {
+        if (g.s.members[0].maxHp < 400) break;
+        await B.lordBritish();
+        await B.toFloor(1);
+      }
+      const r = await B.bloodAt();
+      done.push(`blood ${r}`);
+      if (r !== 'given') break;
+    }
+    if (wants(6) && g.virtue.hawkwind !== h && !classic) done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
+    // Classic's Hawkwind spends the shrine's hundred (f_1ea) for 3; three cycles at the shrine are 9 - his only where no
+    // shrine is played this round.
+    if (wants(6) && classic && !shrine && g.s.lastMeditation !== h) done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
     if (wants(1)) {
       await B.into(6);
       done.push(`alms ${(await B.almsAll()).join(',')}`);
+      // Classic's alms pay once in the sixteen-move tier (talk.ts almsPays): given again each tier while in Britain.
+      for (let i = 0; classic && i < 30 && wants(1) && alive() && g.s.gold >= 2; i++) {
+        const tier = g.s.moves >> 4;
+        await B.waitUntil(() => g.s.moves >> 4 !== tier, 40);
+        if (!g.town || g.s.location !== 6) await B.into(6);
+        await B.almsAll();
+      }
+    }
+    // Classic's humble answer: +10 once in the same sixteen-move tier as the alms (talk.ts humblePays) - Britain's
+    // askers of a humility question talked to, a tier each.
+    for (let i = 0; classic && i < 8 && wants(7) && alive(); i++) {
+      if (!g.town || g.s.location !== 6) await B.into(6);
+      const askers = B.people().filter(([, , , rec]) => g.town.talk[rec - 1]?.humility);
+      if (!askers.length) {
+        done.push('no humble asker');
+        break;
+      }
+      const tier = g.s.moves >> 4;
+      await B.waitUntil(() => g.s.moves >> 4 !== tier, 40);
+      const k = g.s.karma[7];
+      await B.talkTo(askers[i % askers.length][0]);
+      done.push(`humble ${g.s.karma[7] - k}`);
     }
     if (shrine && wants(6) && g.s.lastMeditation !== hundredNow() && g.s.karma[1] !== 99) {
       done.push(`shrine ${await B.shrine(1)}`);
@@ -2603,6 +2667,93 @@
     }
     return [...g.s.karma];
   };
+  // --- Classic's grind (1985's rules, Ruling-free: the port's own code read): valor is a coin a victory over an evil
+  // foe (virtue.ts DEEDS.victory), a room in a dungeon none (roomCleared), and experience goes to the killer alone
+  // (blows.ts giveXp), so the Avatar's own kills make the levels - 100 hit points a level, a level each doubling from
+  // 100 (lordBritish.ts levelFor), raised by Lord British - and the join gate is the Avatar's hit points against the
+  // party's size (talk.ts join: 100 * size + 100), so the eighth companion wants level 8 (6400). Blood is asked of an
+  // Avatar of 400 or more (care.ts BLOOD_AT).
+  /** The level the experience `xp` makes (lordBritish.ts levelFor: 100, 200, 400 ... to 8). */
+  const levelOf = (xp) => {
+    let level = 1;
+    for (let at = 100; at <= xp && level < 8; at <<= 1) level++;
+    return level;
+  };
+  /** Whether Lord British would raise the Avatar's level now (the experience is past the hit points' level). */
+  const levelDue = () => levelOf(g.s.members[0].xp) * 100 > g.s.members[0].maxHp;
+  /** Where Classic's full run ends its grind: valor 99 and the eighth companion's level (800 hit points). */
+  B.grindTarget = { valor: 99, maxHp: 800 };
+  /** A grassy square a few steps from Lord British's castle, on its land: where the grind waits for the creatures. */
+  const grindSpot = () => {
+    const [cx, cy] = B.square(1);
+    const region = B.region(cx, cy);
+    let best = null;
+    for (let dy = -6; dy <= 6; dy++)
+      for (let dx = -6; dx <= 6; dx++) {
+        const [x, y] = [(cx + dx) & 0xff, (cy + dy) & 0xff];
+        const d = Math.abs(dx) + Math.abs(dy);
+        if (d < 3 || B.worldTile(g.world, x, y) !== 0x04 || B.region(x, y) !== region) continue;
+        if (!best || d < best[2]) best = [x, y, d];
+      }
+    return best;
+  };
+  /**
+   * Fights sought in Britannia beside Lord British's castle till `until()` (or `max` turns): turns passed on the grass
+   * a few steps from its gate, the creatures that come fought (auto combat), their chests taken; Lord British seen
+   * whenever a level is due or the party is under half, a healer for the poisoned and the dead; food bought where short.
+   * A save kept every `every` turns. { turns, fights, valor, xp, maxHp }.
+   */
+  B.grind = async ({ until = () => false, max = 30000, keep = 'grind', every = 600 } = {}) => {
+    await mods;
+    const s = () => g.s;
+    const spot = grindSpot();
+    if (!spot) return 'no spot';
+    const [f0, t0] = [B.log.fights, s().moves];
+    let turns = 0;
+    let lastKeep = s().moves;
+    let noLevel = 0;
+    B.note('grind', { spot, valor: s().karma[2], xp: s().members[0].xp });
+    while (turns < max && alive() && !until()) {
+      await B.toPrompt();
+      const mem = s().members.slice(0, s().size);
+      if (levelDue() || mem.some((m) => m.status === 'D' || m.hp < m.maxHp * 0.5)) {
+        if (mem.some((m) => m.status === 'D' || m.status === 'P')) await B.mend();
+        const hp0 = s().members[0].maxHp;
+        await B.lordBritish();
+        if (g.town) await B.leave();
+        // A level due that his audience never gives: noted, and the grind goes on without it.
+        if (levelDue() && s().members[0].maxHp === hp0 && ++noLevel >= 3) {
+          B.note('no level', { xp: s().members[0].xp, maxHp: hp0 });
+          return 'no level';
+        }
+        continue;
+      }
+      if (mem.some((m) => m.status === 'P') || s().food < 3000) {
+        await B.mend({ below: 0.5 });
+        if (g.town) await B.leave();
+        continue;
+      }
+      if (g.town) {
+        await B.leave();
+        continue;
+      }
+      if (s().x !== spot[0] || s().y !== spot[1]) {
+        if (!(await B.walk(spot[0], spot[1], { budget: 60 }))) await B.pass(1);
+      } else await B.pass(1);
+      turns++;
+      if (s().moves - lastKeep >= every && !g.battle && !g.town) {
+        lastKeep = s().moves;
+        await B.save();
+        await B.keep(`${keep}`);
+        await B.keepLog(`${keep}-log`);
+        B.note('grinding', { fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp });
+      }
+    }
+    const out = { turns: s().moves - t0, fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp };
+    B.note('grind done', out);
+    return out;
+  };
+
   /**
    * Each virtue's climb from the run's karma log: its first change, the move it reached 99, the move it became an
    * Eighth, and the moves between the first two - the virtue audit's open line.
@@ -4397,6 +4548,10 @@
     const PLACES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
     const placesLeft = () => PLACES.filter((l) => !toured().includes(l) && (B.log.tourTries?.[l] ?? 0) < 2);
     const all = (f) => s().karma.every(f);
+    // Classic's humility by the raise's humble answers too (B.round), where 12b's places left it short.
+    const raiseWant = () => (g.options.rules === 'classic' ? [0, 1, 3, 4, 5, 6, 7] : [0, 1, 3, 4, 5, 6]);
+    const grindDone = () =>
+      (s().karma[2] >= B.grindTarget.valor || s().karma[2] === 0) && s().members[0].maxHp >= B.grindTarget.maxHp;
     const steps = [
       [
         'title',
@@ -4404,7 +4559,12 @@
         () => g.inPlay,
         async () =>
           // Honor's by default (12b's paladin): the virtue's name from the files (D_1E98[151 + 5]).
-          (await B.newGame({ rules, reading: reading ?? virtueNames()[5] }), { name: s().members[0].name, rules: g.options.rules }),
+          // Classic has no Choose: the same virtue's card taken wherever the gypsy lays it.
+          (await B.newGame({ rules, reading: reading ?? virtueNames()[5], cards: reading ?? virtueNames()[5] }), {
+            name: s().members[0].name,
+            rules: g.options.rules,
+            virtue: virtueNames()[s().members[0].cls],
+          }),
       ],
       [
         'places',
@@ -4432,12 +4592,18 @@
       ],
       ['lordBritish', () => B.log.run?.some((r) => r.step === 'lordBritish'), () => B.lordBritish()],
       ['runes', () => B.runeRows().every((r) => r.held), () => B.runes({ keep: `${keep}-runes` })],
+      [
+        // Classic alone: valor by victories (a coin each) and the Avatar's levels by its own kills (B.grind).
+        'grind',
+        () => g.options.rules !== 'classic' || grindDone(),
+        () => B.grind({ until: grindDone, keep: `${keep}-grind` }),
+      ],
       ['join', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
       [
         'raise',
         // Valor and humility come by the fights and the humble answers on the way (12b's); the rest by the hub's rounds.
-        () => [0, 1, 3, 4, 5, 6].every((v) => s().karma[v] >= 99 || s().karma[v] === 0),
-        () => B.raise({ want: [0, 1, 3, 4, 5, 6], rounds: 60, keep: `${keep}-raise` }),
+        () => raiseWant().every((v) => s().karma[v] >= 99 || s().karma[v] === 0),
+        () => B.raise({ want: raiseWant(), rounds: 60, keep: `${keep}-raise` }),
       ],
       ['shrines', () => all((k) => k === 0), () => B.shrineTour({ keep: `${keep}-shrine` })],
       ['join2', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
@@ -4454,6 +4620,15 @@
       if (!alive()) break;
       if (only && !only.includes(name)) continue;
       if (name !== 'title' && !g.inPlay) break;
+      // The rules the run began in kept to the end: a change (a save taken up under other settings) stops the run.
+      if (name !== 'title') {
+        B.log.runRules ??= g.options.rules;
+        if (g.options.rules !== B.log.runRules) {
+          B.note('rules changed', { was: B.log.runRules, now: g.options.rules });
+          out.push({ step: name, r: `rules changed: ${B.log.runRules} to ${g.options.rules}` });
+          break;
+        }
+      }
       if (done()) continue;
       B.task = `fullRun:${name}`;
       const [t0, m0, d0, k0, f0] = [performance.now(), g.s.moves, B.log.deaths, B.log.keys, B.log.fights];
@@ -4575,6 +4750,7 @@
     const b = g.battle;
     return {
       at: [s.location, s.z, s.x, s.y],
+      rules: g.options.rules,
       moves: s.moves,
       fight: b ? { room: !!b.room, foes: b.foes.filter(Boolean).length } : null,
       hp: s.members
@@ -4596,7 +4772,13 @@
   B.shot = async (name) => {
     const c = document.getElementById('screen');
     const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
-    await fetch('http://localhost:5198/?name=' + encodeURIComponent(name), { method: 'POST', body: blob });
+    // No shots.mjs listening: the picture is lost, never the run (the end's chamber takes pictures between presses).
+    try {
+      await fetch('http://localhost:5198/?name=' + encodeURIComponent(name), { method: 'POST', body: blob });
+    } catch {
+      B.note('no shot', { name });
+      return null;
+    }
     return name;
   };
   /** The run so far, for the console. */
