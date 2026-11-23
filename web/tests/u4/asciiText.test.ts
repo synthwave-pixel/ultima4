@@ -35,7 +35,8 @@ function nonAscii(file: string): string[] {
   const visit = (node: ts.Node): void => {
     if (STRINGS.has(node.kind) || (ts.isTemplateLiteralToken?.(node) ?? false)) {
       const raw = node.getText(sf);
-      if (/[^\x20-\x7e\n\t]/.test(raw)) out.push(`${file.slice(ROOT.length)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1} ${raw}`);
+      if (/[^\x20-\x7e\n\t]/.test(raw))
+        out.push(`${file.slice(ROOT.length)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1} ${raw}`);
     }
     ts.forEachChild(node, visit);
   };

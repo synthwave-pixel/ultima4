@@ -240,7 +240,10 @@ describe('Start on the Stats pages (Ztats)', () => {
         return PAD.A; // the first member's page
       }
       if (phase === 'page' && !s) {
-        pageScreen = p.rows.slice(0, 9).map((r) => r.slice(0x18).join('')).join('\n');
+        pageScreen = p.rows
+          .slice(0, 9)
+          .map((r) => r.slice(0x18).join(''))
+          .join('\n');
         phase = 'paused';
         return PAD.Start;
       }
@@ -250,7 +253,10 @@ describe('Start on the Stats pages (Ztats)', () => {
         return PAD.B;
       }
       if (phase === 'back') {
-        backScreen = p.rows.slice(0, 9).map((r) => r.slice(0x18).join('')).join('\n');
+        backScreen = p.rows
+          .slice(0, 9)
+          .map((r) => r.slice(0x18).join(''))
+          .join('\n');
         phase = 'done';
         return PAD.B;
       }

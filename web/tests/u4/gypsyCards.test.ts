@@ -214,7 +214,7 @@ function timed(s: ReturnType<typeof consult>, presses: [number, number][]): void
   let pressed = 0;
   let n = 0;
   s.p.now = () => clock;
-  s.p.pressedAt = () => pressed;
+  Object.assign(s.p, { pressedAt: () => pressed }); // (Platform.pressedAt: the fake has none of its own)
   const next = (): number => {
     if (n >= presses.length) throw new Error('spent');
     const [key, at] = presses[n++];
