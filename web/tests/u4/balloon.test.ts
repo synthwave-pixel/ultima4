@@ -43,7 +43,7 @@ describe('the balloon (CMD_Board, CMD_Klimb, CMD_Descend, C_3C08)', () => {
     p.keys.push(0x42, 0x4b, K.Space, K.Space);
     const moves = g.s.moves;
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect(p.log.replace(/\s+/g, ' ')).toMatch(/Board Balloon!.*Klimb altitude/);
+    expect(p.log.replace(/\s+/g, ' ')).toMatch(/Board Balloon!.*Climb altitude/);
     expect([g.s.transport, g.s.flying]).toEqual([BALLOON, 1]);
     expect([g.s.x, g.s.y]).toEqual([x, y + 3]);
     expect(g.s.moves).toBe(moves + 4 + 3);

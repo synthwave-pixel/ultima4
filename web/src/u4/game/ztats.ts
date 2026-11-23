@@ -25,6 +25,7 @@ import type { Mark } from './shops.ts';
 import { drawEnhancedPage, LIST_ROWS, listLines } from './ztatsEnhanced.ts';
 import { drawRetroPage, retroDone } from './ztatsRetro.ts';
 import { promptKey } from './keyboardPad.ts';
+import { plainWord } from './plainName.ts';
 
 /** D_19C0's pages after the members' (0-7). */
 export const WEAPONS = 8;
@@ -97,7 +98,7 @@ export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<'held'> 
   const s = g.s;
   const z = g.data.exe.ztats;
   if (g.battle) {
-    view.say(z.ztats);
+    view.say(plainWord(z.ztats));
     await showZtats(g, view, Math.max(0, g.battle.turn));
     return 'held';
   }
@@ -109,7 +110,7 @@ export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<'held'> 
     try {
       at = await choose(
         g,
-        z.ztatsFor.replace(/:$/, ''),
+        plainWord(z.ztatsFor).replace(/:$/, ''),
         s.members.slice(0, s.size).map((m, i) => ({ label: m.name, key: 0x31 + i })),
         0,
       );
@@ -121,7 +122,7 @@ export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<'held'> 
     else if (at < 0) return 'held';
     else first = at;
   }
-  view.say(`${z.ztatsFor} ${first === WEAPONS ? z.weapons : s.members[first].name}`);
+  view.say(`${plainWord(z.ztatsFor)} ${first === WEAPONS ? z.weapons : s.members[first].name}`);
   await showZtats(g, view, first);
   return 'held';
 }

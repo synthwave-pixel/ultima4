@@ -22,6 +22,7 @@ import { auraTurn } from './aura.ts';
 import { partyHit } from './wanderers.ts';
 import { FOUND, markCells, SEEN } from './levelMap.ts';
 import { playEffect } from '../audio/effects.ts';
+import { plainWord } from './plainName.ts';
 
 /** D_0894: the dungeons' files, by location 0x11-0x18. */
 export const DUNGEON_FILES = ['DECEIT', 'DESPISE', 'DESTARD', 'WRONG', 'COVETOUS', 'SHAME', 'HYTHLOTH', 'ABYSS'] as const;
@@ -162,14 +163,14 @@ export function turn(g: U4Game, by: -1 | 1, say: (text: string) => void): void {
 export const ladderUp = (c: number): boolean => (c & 0xf0) === 0x10 || (c & 0xf0) === 0x30;
 export const ladderDown = (c: number): boolean => (c & 0xf0) === 0x20 || (c & 0xf0) === 0x30;
 
-/** C_89DB: Klimb up a ladder - "To level n", or, from level 1, out (z -1: DNG_main leaves); else "What?". */
+/** C_89DB: Klimb up a ladder - "To level n", or, from level 1, out (z -1: DNG_main leaves); else "What?". Said as Climb. */
 export function klimb(g: U4Game, say: (text: string) => void): boolean {
   const w = words(g);
   if (!ladderUp(here(g))) {
-    say(`${w.klimb} ${g.data.exe.items.common.what}`);
+    say(`${plainWord(w.klimb)} ${g.data.exe.items.common.what}`);
     return false;
   }
-  say(`${w.klimb} ${w.up}`);
+  say(`${plainWord(w.klimb)} ${w.up}`);
   void playEffect(g, 'ladderUp');
   if (--g.s.z >= 0) say(`${w.toLevel} ${g.s.z + 1}`);
   return true;

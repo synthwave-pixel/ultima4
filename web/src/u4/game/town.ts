@@ -233,27 +233,30 @@ function floor(g: U4Game, n: 1 | 2): void {
   g.town = { ...g.town!, map: town.map, floor: n, door: null };
 }
 
-/** CMD_Klimb: in Britannia, the balloon up; in Lord British's castle, on foot up its ladder (0x1B) to the second floor. */
+/**
+ * CMD_Klimb: in Britannia, the balloon up; in Lord British's castle, on foot up its ladder (0x1B) to the second floor.
+ * Said as Climb, in every mode (the owner's ruling, 2026-11-22; plainName.ts).
+ */
 export function klimb(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
   if (s.location === 0) {
-    if (s.transport !== 0x18) say('Klimb What?');
+    if (s.transport !== 0x18) say('Climb What?');
     else {
       s.flying = 1;
-      say('Klimb altitude');
+      say('Climb altitude');
     }
     return;
   }
   if (s.location !== 1 || under(g) !== UP) {
-    say('Klimb What?');
+    say('Climb What?');
     return;
   }
   if (s.transport !== 0x1f) {
-    say('Klimb Only on foot!');
+    say('Climb Only on foot!');
     return;
   }
   floor(g, 2);
-  say('Klimb to second floor!');
+  say('Climb to second floor!');
   void playEffect(g, 'ladderUp');
 }
 
