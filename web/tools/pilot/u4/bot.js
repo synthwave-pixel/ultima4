@@ -638,7 +638,8 @@
         way = B.path(x, y, { near, avoid: [...walls].map((w) => w.split(',').map(Number)) }) ?? [];
       if (!way.length) {
         // Someone in the way, or nothing to be done: a turn passed for the townsfolk to move.
-        if (++stuck > 12) return false;
+        // Longer in Britannia: a creature in a pass a square wide (a dungeon's mouth in the hills) comes on in its time.
+        if (++stuck > (g.town ? 12 : 30)) return false;
         await B.pass(1);
         at = null;
         continue;
@@ -4057,7 +4058,8 @@
     // the castle; out by a way up on the castle's land.
     const here = B.region(...(g.town ? B.square(g.s.location) : [g.s.x, g.s.y]));
     const local = [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].find((l) => B.region(...B.square(l)) === here);
-    if (local ? !(await B.enterDungeon(local)) : !(await intoHythloth())) return 'not below';
+    // Below already (taken up there): on from where the party stands.
+    if (!g.inDungeon && (local ? !(await B.enterDungeon(local)) : !(await intoHythloth()))) return 'not below';
     const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true, locs: B.goodExits() }]);
     B.note('key parts', { r, items: g.s.items });
     return r;
