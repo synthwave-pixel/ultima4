@@ -1440,3 +1440,36 @@ The Modern full run's Reaper room, ruled by the owner: options (b) and (c) above
   (median 5, 95th percentile 19, the longest 34) - Classic's as before the change, its rolls untouched (the tool's
   own seeds and the room's own places: the Modern full run's 6.7 above was an earlier run's). Each round
   each sleeper wakes one time in eight, and one woken now always acts in the next.
+
+## A fight's feedback (2026-11-23)
+
+The owner's review set Ultima IV's fights beside Ultima V's: every result reached the player as a line of the log and a
+sound, and nothing on the field (`docs/superpowers/plans/2026-11-23-u4-combat-feedback.md`; `fightShow.test.ts`,
+`fightScreen.test.ts`, `fightLog.test.ts`). No rule, roll or turn changed: the drawing spends none of the game's dice
+(the fuzz's 2,000 fights roll the same numbers before and after), and it is drawn only on the play screen.
+
+- **1985's hit tiles, restored (every interface, look and rules).** 1985 laid its hit tile (hit_tile) on the field
+  square by square, the view drawn again each time (C_3C54, C_36C7); the port drew none. Now as 1985: a blow's
+  square in 0x4D before its hit or miss (C_61D1); a shot or a thrown weapon flown in 0x4D, the magic wand's 0x4E, and
+  the magic axe flying back (C_60F1, DrawBlow); the hit, 0x4F (the wand's 0x4E), on the foe while its sound plays
+  (TryDamage); a spell's bolt in its own tile - Magic Missile 0x4D, Fireball 0x4F, Iceball 0x4E, Kill 0x8C - square
+  by square and on the foe (C_6466); Tremor's and Jinx's 0x4F on each foe struck (SPL_Tremor, CheckJinx); a foe's
+  missile in its own tile to the member (C_978C); a foe's blow, 0x4D on the member (C_9BE5); and the member struck,
+  their row on the panel inverted about the hurt with the missile on them (C_96B9, C_9764's Gra_11). A field's burn
+  draws no tile (C_9F7B: its sound only). The view is drawn as it last stood with the tile on it, so one killed stays
+  in sight under its hit; the timings are kept short (a square 35 ms, a hit while its sounds play and 110 ms at least).
+- **Retro's active row (1985's).** COM_main inverts the row of the member whose turn it is (Gra_11(activeChara)); the
+  port showed nothing. Retro's panel now does, inside START's right border, as the hurt member's row flash.
+- **The foes' half paced (the port's).** A foe's turn was paced by its sounds alone, so with the effects off the half
+  was instant and with them on a band of foes moved as one: each foe that steps is now seen a beat (60 ms, less where a
+  half of many foes would pass half a second).
+- **Enhanced's, from Ultima V's.** The member whose turn it is marked round on the field in their bar's colour; the
+  fight's marks (that and the snap target's) drawn with every view, so the idle's redraw no longer wipes them (as
+  Ultima V's drawCombatMarks); a burst over a member a foe's blow harms, and over a foe or a member as they fall,
+  before they are gone; "Auto" on the map's top border in the moons' place while auto combat plays; a fight won cued
+  by the view pulsed and a new effect, `victory` (Ultima V's victory tune in the suites; 1985 silent, so Upgrade
+  (2001) is too); each foe the Sleep spell takes pulsed in turn.
+- **The log (the port's).** A member named after another's turn begins a turn of the log's of its own, so the second
+  of two members stepping North is no longer counted on the first's line ("North (x2)") till the next name prints;
+  one member's moves made again still fold with their name. Every attack in a fight reads "Attack: <way>" on one line -
+  the Commands menu's and the snap attack's said no way at all, and A's "Dir:" put its answer on a line of its own.
