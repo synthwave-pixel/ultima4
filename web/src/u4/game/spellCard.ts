@@ -18,6 +18,7 @@ import type { U4Game } from './game.ts';
 import { manaCap } from './move.ts';
 import type { Mark } from './shops.ts';
 import type { Window } from './wanderers.ts';
+import type { FightShow } from './fightShow.ts';
 import { room, stockCap } from './stock.ts';
 
 /** The play screen, as magic needs it (U4Play's, or a fight's). */
@@ -37,6 +38,8 @@ export interface MagicView {
   leapt?(): void;
   /** View's map (peer.ts vision: C_C403), till a key is pressed. */
   vision?(): Promise<void>;
+  /** In a fight, what the screen draws of a bolt (fightShow.ts): the fight's own (combat.ts castInFight). */
+  show?: FightShow | undefined;
 }
 
 /**

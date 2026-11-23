@@ -1,12 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { Pad } from '../../src/game/io.ts';
 import { attackDir, type CombatView } from '../../src/u4/game/combat.ts';
+import { castSpell } from '../../src/u4/game/magic.ts';
+import type { MagicView } from '../../src/u4/game/spellCard.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { FightShow } from '../../src/u4/game/fightShow.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { field, rolls, type Fight } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
+import { SP } from './magicHelpers.ts';
 
 /**
  * 1985's presentation of a fight (fightShow.ts): the hit tile drawn square by square along a shot, a blow and a spell's
@@ -146,5 +150,74 @@ describe("the party's blows and shots (1985's hit tiles)", () => {
     f.p.sleep = async (ms?: number) => void slept.push(ms ?? 0);
     await attackDir(f.g, f.view, 0, 'E');
     expect(slept).toEqual([]);
+  });
+});
+
+/** A spell's view in the fight `f` with a recording show (castInFight's), the first member with magic and mixtures. */
+function spellView(f: Fight): { mview: MagicView; drawn: string[] } {
+  const { show, drawn } = recorded();
+  f.g.s.members[0].mp = 99;
+  f.g.s.mixtures.fill(5);
+  return { mview: { say: (t) => f.view.say(t), panel: () => {}, draw: () => {}, idle: () => {}, show }, drawn };
+}
+
+describe("the spells' bolts (C_6466) and Tremor", () => {
+  it('flies each bolt in its own tile to the first foe and on it: Magic Missile, Fireball, Iceball, Kill', async () => {
+    for (const [sp, tile] of [
+      [SP.MagicMisl, '4d'],
+      [SP.Fireball, '4f'],
+      [SP.Iceball, '4e'],
+      [SP.Kill, '8c'],
+    ] as [number, string][]) {
+      const f = field([[5, 5]]);
+      f.b.foes[0]!.hp = 250;
+      const { mview, drawn } = spellView(f);
+      f.p.keys.push(Pad.A); // East, where the foe is
+      await castSpell(f.g, mview, 0, sp);
+      expect(drawn, String(sp)).toEqual([`tile 3,5 ${tile}`, `tile 4,5 ${tile}`, `tile 5,5 ${tile}`, `tile 5,5 ${tile}`, 'clear']);
+    }
+  });
+
+  it('flies a bolt with no foe in its line to the edge, and fails', async () => {
+    const f = field([[5, 8]]);
+    const { mview, drawn } = spellView(f);
+    f.p.keys.push(Pad.A); // the bar on a way with a foe: none east, so north first
+    f.g.s.members[0].mp = 99;
+    await castSpell(f.g, mview, 0, SP.MagicMisl);
+    expect(f.said).toContain('Failed!');
+    expect(drawn.at(-1)).toBe('clear');
+    expect(drawn.slice(0, -1).every((d) => d.endsWith(' 4d'))).toBe(true);
+  });
+
+  it('draws Tremor’s 0x4F on each foe it strikes', async () => {
+    const f = field([[5, 5], [7, 7]]); // prettier-ignore
+    f.b.foes.forEach((x) => x && (x.hp = 250));
+    f.b.foes[0]!.hp = 100;
+    f.b.foes[1]!.hp = 100;
+    f.g.random = () => 0x80; // struck, each
+    const { mview, drawn } = spellView(f);
+    await castSpell(f.g, mview, 0, SP.Tremor);
+    expect(drawn.filter((d) => d.startsWith('tile'))).toEqual(['tile 7,7 4f', 'tile 5,5 4f']);
+  });
+
+  it('spends the same rolls with a show as without', async () => {
+    const runs = await Promise.all(
+      [false, true].map(async (withShow) => {
+        const f = field([[5, 5], [5, 2], [8, 5]]); // prettier-ignore
+        f.b.foes.forEach((x) => x && (x.hp = 120));
+        let n = 3;
+        f.g.random = () => (n = (n * 75 + 74) % 65537) & 0xff;
+        const { mview } = spellView(f);
+        if (!withShow) delete mview.show;
+        const asked = await rollsOf(f.g, async () => {
+          for (const sp of [SP.MagicMisl, SP.Fireball, SP.Tremor, SP.Kill]) {
+            f.p.keys.push(Pad.A);
+            await castSpell(f.g, mview, 0, sp);
+          }
+        });
+        return { asked, said: f.said, foes: f.b.foes.map((x) => x?.hp ?? null) };
+      }),
+    );
+    expect(runs[1]).toEqual(runs[0]);
   });
 });

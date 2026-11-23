@@ -25,7 +25,8 @@ import { auraIs, setAura, type AuraKind } from './aura.ts';
 import type { Foe } from './battle.ts';
 import { FLEEING } from './blows.ts';
 import { chestInFight, openChest } from './chest.ts';
-import { foeAt, nextSquare, strikeFoe, wake, type CombatView } from './combat.ts';
+import { foeAt, nextSquare, strikeShown, wake, type CombatView } from './combat.ts';
+import { fly } from './fightShow.ts';
 import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
@@ -261,34 +262,49 @@ const fightView = (view: MagicView): CombatView => ({
   say: (t) => view.say(t),
   idle: () => view.idle?.(),
   panel: () => view.panel(),
+  show: view.show,
 });
 
-/** The foe a missile from member `caster` flies to, the way `d` (COM_CheckHitable, COM_GetFighterId), or -1. */
-function missileFoe(g: U4Game, caster: number, d: Dir): number {
+/**
+ * A missile's flight from member `caster` the way `d` (COM_CheckHitable, COM_GetFighterId): the squares it crosses,
+ * the foe's the last, and the foe (-1 where it meets none).
+ */
+function missilePath(g: U4Game, caster: number, d: Dir): { squares: [number, number][]; foe: number } {
   const b = g.battle!;
   let { x, y } = b.party[caster]!;
+  const squares: [number, number][] = [];
   for (;;) {
     const n = nextSquare(b, x, y, d);
-    if (!n) return -1;
+    if (!n) return { squares, foe: -1 };
     [x, y] = n;
+    squares.push(n);
     const f = foeAt(b, x, y);
-    if (f >= 0) return f;
+    if (f >= 0) return { squares, foe: f };
   }
 }
+
+/** The foe a missile from member `caster` flies to, the way `d`, or -1. */
+const missileFoe = (g: U4Game, caster: number, d: Dir): number => missilePath(g, caster, d).foe;
 
 /**
  * C_6466: Magic Missile, Fireball, Iceball, Kill - a missile from the caster the way asked, to the first foe in
  * its line ("Failed!" for none), struck for its damage: Magic Missile 16-31 and 48-63 (a roll under 64 with 16's bit),
  * Fireball under 128 with 24's bits, Iceball under 224 with 32's, Kill 232 (both versions alike). The bar starts on a
- * way with a foe in line.
+ * way with a foe in line. Its bolt (`tile`, C_6466's hit_tile: 0x4D, 0x4F, 0x4E, 0x8C) flown square by square and
+ * shown on the foe as it strikes.
  */
-const missile = (damage: (roll: number) => number): Handler => ({
+const missile = (tile: number, damage: (roll: number) => number): Handler => ({
   refuse: combatOnly,
   ask: (g, view, caster) => askWay(g, view, 'Dir', (['N', 'E', 'S', 'W'] as Dir[]).find((d) => missileFoe(g, caster, d) >= 0) ?? 'N'),
-  run: (g, view, caster, d) => {
-    const foe = missileFoe(g, caster, d as Dir);
-    if (foe < 0) return false;
-    strikeFoe(g, fightView(view), foe, caster, damage(g.random(0, 255)));
+  run: async (g, view, caster, d) => {
+    const { squares, foe } = missilePath(g, caster, d as Dir);
+    const fv = fightView(view);
+    await fly(g, fv, squares, tile);
+    if (foe < 0) {
+      fv.show?.clear();
+      return false;
+    }
+    await strikeShown(g, fv, foe, caster, damage(g.random(0, 255)), tile, true);
     view.draw();
     return true;
   },
@@ -309,13 +325,13 @@ function sleep(g: U4Game): boolean {
  * SPL_Tremor (the Apple's spell_tremor): each foe under 192 hit points, Lord British spared - half the time struck for
  * 255, a quarter of the time frightened.
  */
-function tremor(g: U4Game, view: MagicView, caster: number): boolean {
+async function tremor(g: U4Game, view: MagicView, caster: number): Promise<boolean> {
   const b = g.battle!;
   for (let i = 15; i >= 0; i--) {
     const f = b.foes[i];
     if (!f || f.base === LORD_BRITISH || f.hp >= 192) continue;
     const r = g.random(0, 255);
-    if (r & 0x80) strikeFoe(g, fightView(view), i, caster, 0xff);
+    if (r & 0x80) await strikeShown(g, fightView(view), i, caster, 0xff, 0x4f, true); // SPL_Tremor's 0x4F on each
     else if ((r & 1) === 0) frighten(f);
   }
   view.draw();
@@ -398,7 +414,7 @@ const HANDLERS: Handler[] = [
       return done;
     },
   },
-  /* F Fireball */ missile((r) => (r % 128) | 24),
+  /* F Fireball */ missile(0x4f, (r) => (r % 128) | 24),
   /* G Gate */ {
     refuse: (g) => (aboardShip(g) ? 'failed' : outdoorsOnly(g)),
     ask: askPhase,
@@ -417,11 +433,11 @@ const HANDLERS: Handler[] = [
       return true;
     },
   },
-  /* I Iceball */ missile((r) => (r % 224) | 32),
+  /* I Iceball */ missile(0x4e, (r) => (r % 224) | 32),
   /* J Jinx */ aura('J'),
-  /* K Kill */ missile(() => 232),
+  /* K Kill */ missile(0x8c, () => 232),
   /* L Light */ { refuse: dungeonOnly, run: (g) => (light(g), true) },
-  /* M Magic Missile */ missile((r) => (r % 64) | 16),
+  /* M Magic Missile */ missile(0x4d, (r) => (r % 64) | 16),
   /* N Negate */ aura('N'),
   /* O Open */ { run: open },
   /* P Protection */ aura('P'),
@@ -556,7 +572,13 @@ export async function castCommand(g: U4Game, view: MagicView): Promise<boolean> 
  * False where nothing was cast (B): the turn not spent.
  */
 export async function castInFight(g: U4Game, view: CombatView, i: number): Promise<boolean> {
-  const mview: MagicView = { say: (t) => view.say(t), panel: () => view.panel(), draw: () => view.draw(), idle: () => view.idle() };
+  const mview: MagicView = {
+    say: (t) => view.say(t),
+    panel: () => view.panel(),
+    draw: () => view.draw(),
+    idle: () => view.idle(),
+    show: view.show,
+  };
   mview.say(g.data.exe.magic.lines.castSpell);
   g.casting = true; // Y chooses in the spell's own lists (menu.ts), as the button that began it
   try {
