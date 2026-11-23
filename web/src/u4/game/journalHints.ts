@@ -70,12 +70,12 @@ export const SYLLABLE_KEEPERS: readonly Teller[] = [
 
 /** How each virtue rises and falls (the audit's section 1, its last table), in the port's words. */
 const RISES = [
-  'It rises as reagents are paid for in full; a town’s chest taken, a short payment and the skull lower it.',
+  "It rises as reagents are paid for in full; a town's chest taken, a short payment and the skull lower it.",
   'It rises with gold given to beggars and the innocent spared; harm to the innocent lowers it.',
   'It rises with victories over evil; fleeing it unhurt lowers it.',
-  'It rises as reagents are paid for in full and the innocent spared; a town’s chest and harm to the innocent lower it.',
-  'It rises with blood given at a healer’s and the last gold given to a beggar; blood refused and fleeing unhurt lower it.',
-  'It rises with each hidden thing found and reagents paid for; a town’s chest and harm to the innocent lower it.',
+  "It rises as reagents are paid for in full and the innocent spared; a town's chest and harm to the innocent lower it.",
+  "It rises with blood given at a healer's and the last gold given to a beggar; blood refused and fleeing unhurt lower it.",
+  "It rises with each hidden thing found and reagents paid for; a town's chest and harm to the innocent lower it.",
   'It rises with meditation at the shrines and a visit to the Seer; a wrong mantra lowers it.',
   'It rises with a humble answer to one who asks of pride; a boast lowers it.',
 ];
@@ -83,7 +83,7 @@ const RISES = [
 /** A place's name for a sentence ("the Lycaeum", Lord British's castle by his name; the Abyss without its "!"). */
 export function placeCalled(g: U4Game, place: number): string {
   const exe = g.data.exe;
-  if (place === 1) return `${exe.names[92]}’s castle`;
+  if (place === 1) return `${exe.names[92]}'s castle`;
   return exe.placeNames[place - 1].replace(/!+$/, '').replace(/^The /, 'the ');
 }
 
@@ -266,7 +266,7 @@ export const thingHint = (g: U4Game, t: Teller, barred?: Barred): string => `${a
 export const syllableHint = (g: U4Game, i: number): string => `${ask(g, SYLLABLE_KEEPERS[i])} knows it.`;
 
 /** A part of the key: where it is had - never the stones it takes. */
-export const keyHint = (principle: string): string => `Had at a dungeon’s altar room of ${principle}, with the stones it asks for.`;
+export const keyHint = (principle: string): string => `Had at a dungeon's altar room of ${principle}, with the stones it asks for.`;
 
 /** The principles, as names (D_161A's, "truth" as "Truth"). */
 export const principles = (g: U4Game): string[] => g.data.exe.codex.principles.map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}`);
@@ -279,11 +279,11 @@ export function hints(
   return {
     virtues:
       'Each virtue rises by its own deeds, and the Seer tells how far. At its height, meditate at its shrine: thou art an Avatar in it.',
-    runes: 'A rune lets its bearer into its virtue’s shrine. Each lies hidden in a town: search there.',
+    runes: "A rune lets its bearer into its virtue's shrine. Each lies hidden in a town: search there.",
     stones: 'Six lie on the altars of the dungeons; two are hidden in the land.',
     items: `Three things to be found, which the mouth of ${placeCalled(g, 24)} asks for.`,
-    key: `Its three parts are had at the dungeons’ altar rooms of ${truth}, ${love} and ${courage}.`,
-    word: 'Three syllables, each kept by the lord of one of the three principles’ castles.',
+    key: `Its three parts are had at the dungeons' altar rooms of ${truth}, ${love} and ${courage}.`,
+    word: "Three syllables, each kept by the lord of one of the three principles' castles.",
     things: 'Things to be found or bought that help on the way.',
     places: 'Every castle, towne and village, entered and all its clues heard. Talk to everyone: some wait behind locked doors.',
     dungeons: `The eight dungeons, and ${placeCalled(g, 24)}.`,
@@ -331,20 +331,20 @@ export function tips(g: U4Game): Tip[] {
       note: 'Opens a field that bars the way.',
       detail:
         `${dispel} opens a field that bars the way, in a dungeon's passage or in one of its rooms. Some dungeons cannot be ` +
-        'crossed without it: each dungeon’s hint on the Dungeons page says which spells it calls for.',
+        "crossed without it: each dungeon's hint on the Dungeons page says which spells it calls for.",
     },
     {
       title: negate,
       note: `Stops the ${foe(0xb0)} and the ${foe(0xfc)} putting the party to sleep.`,
       detail:
-        `While ${negate} lasts, a ${foe(0xb0)} or a ${foe(0xfc)} cannot cast sleep over the party, and no foe’s magic ` +
-        'sphere flies; their other missiles still do. The party’s own spells fail while it lasts, too.',
+        `While ${negate} lasts, a ${foe(0xb0)} or a ${foe(0xfc)} cannot cast sleep over the party, and no foe's magic ` +
+        "sphere flies; their other missiles still do. The party's own spells fail while it lasts, too.",
     },
     {
       title: 'Poison and sleep',
       note: 'A poisoned member is not put to sleep by a foe.',
       detail:
-        'A poisoned member cannot be put to sleep by a foe’s spell or missile. A field of sleep underfoot still takes ' +
+        "A poisoned member cannot be put to sleep by a foe's spell or missile. A field of sleep underfoot still takes " +
         'them, poisoned or not.',
     },
     {

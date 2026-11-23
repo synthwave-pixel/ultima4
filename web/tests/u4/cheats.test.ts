@@ -131,7 +131,7 @@ describe('the players’ cheats (Ultima V’s tier)', () => {
       const { g } = party(1);
       expect(worldTile(g.world, 86, 110)).toBeLessThan(0x02);
       expect(offered(g)).toBe(true);
-      expect(await cheat('Summon a ship').apply(g)).toBe('A ship waits on the water by Lord British’s castle.');
+      expect(await cheat('Summon a ship').apply(g)).toBe("A ship waits on the water by Lord British's castle.");
       expect(ships(g.monsters)).toEqual([[86, 110]]);
       expect(g.monsters.baseTile[g.monsters.x.findIndex((x, i) => x === 86 && g.monsters.y[i] === 110)]).toBe(SHIP);
       expect(g.s.transport).toBe(0x1f); // the party where it was, on foot

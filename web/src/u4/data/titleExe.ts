@@ -78,7 +78,7 @@ function script(exe: Uint8Array): number[] {
     if (b >= 0x90) return [...exe.subarray(at, at + i + 1)];
     i += b < 0x70 ? 2 : 1;
   }
-  throw new Error('TITLE.EXE: the view’s script runs on');
+  throw new Error("TITLE.EXE: the view's script runs on");
 }
 
 /** A NUL-ended string at DS:`at`. */

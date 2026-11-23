@@ -73,9 +73,9 @@ export const DEEDS = {
   /** C_A163: a Yes to a humility question (a boast). */
   boast: same([[HUMILITY, -5]], 'none'),
   /** C_A163: a No to it. */
-  humble: same([[HUMILITY, 10]], 'the 16-move tier (the Apple’s timer)', 'each asker once a game'),
+  humble: same([[HUMILITY, 10]], "the 16-move tier (the Apple's timer)", 'each asker once a game'),
   /** TLK_give: gold to a beggar. */
-  alms: same([[COMPASSION, 2]], 'the 16-move tier (the Apple’s timer)', 'each beggar once in a hundred moves'),
+  alms: same([[COMPASSION, 2]], "the 16-move tier (the Apple's timer)", 'each beggar once in a hundred moves'),
   /** TLK_give's last gold (both versions' bug, fixed: the vision's and HINTS.TXT's sacrifice; the Apple gave honor). */
   lastGold: same([[SACRIFICE, 3]], 'none'),
   /** CMD_Attack: anyone in a town, or a creature not evil (the Apple II's 5/3/3). */
@@ -90,7 +90,7 @@ export const DEEDS = {
   /** C_722F: a town's own chest. */
   townChest: same(each([HONESTY, JUSTICE, HONOR], -1), 'none'),
   /** C_7962: a member off the field at full hit points, the foe evil. */
-  fleeUnhurt: same(each([VALOR, SACRIFICE], -2), 'a wandering creature’s fight only (MOD_COMBAT)'),
+  fleeUnhurt: same(each([VALOR, SACRIFICE], -2), "a wandering creature's fight only (MOD_COMBAT)"),
   /** C_837A: all fled, the foe evil ("Battle is lost!"). */
   battleLost: same([[VALOR, -2]], 'none'),
   /** C_837A: all fled, the foe not evil. */
@@ -129,7 +129,7 @@ export const DEEDS = {
   /** C_DBF5: blood refused. */
   bloodRefused: same([[SACRIFICE, -5]], 'none (asked at every goodbye)', 'asked once in a hundred moves'),
   /** SHP_hawkwind's farewell. */
-  hawkwind: same([[SPIRITUALITY, 3]], 'the shrine’s hundred moves (f_1ea)', 'his own hundred moves'),
+  hawkwind: same([[SPIRITUALITY, 3]], "the shrine's hundred moves (f_1ea)", 'his own hundred moves'),
   /** C_8D4B: "You find...". */
   find: same([[HONOR, 5]], 'each thing once (a reagent once a tier)'),
   /** C_05CE: the skull held aloft. */
@@ -137,7 +137,7 @@ export const DEEDS = {
   /** C_05CE: the skull cast into the Abyss. */
   skullCast: same(each(ALL, 10), 'once'),
   /** C_E72C: a cycle meditated (3 a cycle). */
-  meditation: same([[SPIRITUALITY, 3]], 'the shrine’s hundred moves (f_1ea)'),
+  meditation: same([[SPIRITUALITY, 3]], "the shrine's hundred moves (f_1ea)"),
   /** C_E72C: a wrong mantra. */
   wrongMantra: same([[SPIRITUALITY, -3]], 'the hundred moves spent', 'the hundred moves given back'),
 } as const satisfies Record<string, Deed>;

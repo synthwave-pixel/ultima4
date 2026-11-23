@@ -136,7 +136,7 @@ export const TEXT_FIXES: readonly TextFix[] = [
     string: 0x02,
     from: 'Honesty claim',
     to: 'Honestly claim',
-    why: 'The gypsy’s dilemma of Honesty and Valor says "Honestly claim", as the Apple II does (a PC slip, B3)',
+    why: 'The gypsy\'s dilemma of Honesty and Valor says "Honestly claim", as the Apple II does (a PC slip, B3)',
   },
 ];
 
