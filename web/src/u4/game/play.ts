@@ -393,7 +393,28 @@ export class U4Play implements MoveWorld {
   }
   /** The effects a move or a command asked for, in order (sounding.ts moveSounds): a gate's about the view drawn anew. */
   private sounded(): Promise<void> {
-    return moveSounds(this.g, this.asked.splice(0), () => this.refresh());
+    return moveSounds(
+      this.g,
+      this.asked.splice(0),
+      () => this.refresh(),
+      () => this.onGate(),
+    );
+  }
+
+  /**
+   * The view drawn with the party standing on the gate it stepped into (Enhanced's moongate, sounding.ts moveSounds):
+   * the party is already at the far gate (move.ts C_2A91), so the view is drawn about the open gate's square (the
+   * moons' gate: the only one open) and the party's place put back at once. Drawing alone: no roll, no turn.
+   */
+  private onGate(): void {
+    const s = this.p;
+    const [x, y] = [s.x, s.y];
+    [s.x, s.y] = [this.moons.gateX, this.moons.gateY];
+    try {
+      this.refresh();
+    } finally {
+      [s.x, s.y] = [x, y];
+    }
   }
   say(text: string): void {
     const t = this.g.text;

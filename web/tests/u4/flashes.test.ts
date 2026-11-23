@@ -5,7 +5,7 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
-import { warble } from '../../src/u4/game/sounding.ts';
+import { moveSounds, warble } from '../../src/u4/game/sounding.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
 import { steps } from './helpers.ts';
@@ -68,6 +68,140 @@ describe('a warble (sounding.ts)', () => {
     end();
     await done;
     expect(drawn.slice(-2)).toEqual(['ended', 'after']);
+  });
+});
+
+describe('a moongate in Enhanced (sounding.ts moveSounds, as Ultima V’s moongate.ts)', () => {
+  /** What the gate drew, by kind: the reveal's steps counted, the sinking's frames and tiles in order. */
+  function gateDrawn(g: U4Game, p: FakePlatform): string[] {
+    const drawn = recorded(g, p);
+    let reveals = 0;
+    p.draw.revealStep = (tile, x, y, step) => {
+      if (step === 0) drawn.push(`reveal ${tile.toString(16)} at ${x},${y}`);
+      reveals++;
+      if (step === 255) drawn.push(`revealed ${reveals}`);
+    };
+    p.draw.moongate = (rows, floor, x, y) => void drawn.push(`gate ${rows} ${floor} ${x},${y}`);
+    p.draw.tile = (tile, x, y) => void drawn.push(`tile ${tile.toString(16)} ${x},${y}`);
+    return drawn;
+  }
+  const noSleeps = (drawn: string[]): string[] => drawn.filter((d) => !d.startsWith('sleep'));
+
+  it('PC EGA: the party drawn on the gate, the gate revealed over it, sinking through its own frames, then the far gate', async () => {
+    const { g, p } = party();
+    const drawn = gateDrawn(g, p);
+    await moveSounds(
+      g,
+      ['footstep', 'moongate'],
+      () => void drawn.push('redraw'),
+      () => void drawn.push('on the gate'),
+    );
+    expect(noSleeps(drawn)).toEqual([
+      'sound footstep',
+      'sound moongate',
+      'on the gate',
+      'reveal 43 at 5,5',
+      'revealed 256',
+      'tile 42 5,5',
+      'tile 41 5,5',
+      'tile 40 5,5',
+      'tile 4 5,5',
+      'redraw',
+      'sound moongate',
+      'pulse null',
+      'unpulse',
+    ]);
+    expect(drawn).not.toContain('invert');
+  });
+
+  it('Remastered: the art’s gate revealed, then sinking a row at a time (draw.moongate 15 to 1), then grass', async () => {
+    const { g, p } = party();
+    g.options.tiles = 'modern-pc';
+    const tileOf = new Uint16Array(256).map((_, i) => i + 0x100);
+    [tileOf[0x43], tileOf[0x04]] = [0xdc, 0x05];
+    g.remastered = { tileOf } as unknown as U4Game['remastered'];
+    const drawn = gateDrawn(g, p);
+    await moveSounds(
+      g,
+      ['moongate'],
+      () => void drawn.push('redraw'),
+      () => void drawn.push('on the gate'),
+    );
+    const gates = Array.from({ length: 15 }, (_, i) => `gate ${15 - i} grass 5,5`);
+    expect(noSleeps(drawn)).toEqual([
+      'sound moongate',
+      'on the gate',
+      'reveal dc at 5,5',
+      'revealed 256',
+      ...gates,
+      'tile 5 5,5',
+      'redraw',
+      'sound moongate',
+      'pulse null',
+      'unpulse',
+    ]);
+  });
+
+  it('waits the first sound out before the far gate, whichever is longer', async () => {
+    const { g, p } = party();
+    const drawn = gateDrawn(g, p);
+    let end!: () => void;
+    let first = true;
+    p.sound.named = (name) => {
+      drawn.push(`sound ${name}`);
+      if (!first) return Promise.resolve();
+      first = false;
+      return new Promise<void>((r) => (end = r));
+    };
+    const done = moveSounds(
+      g,
+      ['moongate'],
+      () => void drawn.push('redraw'),
+      () => {},
+    );
+    for (let i = 0; i < 50; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(drawn).not.toContain('redraw');
+    end();
+    await done;
+    expect(drawn).toContain('redraw');
+  });
+
+  it('Retro, or no gate view: 1985’s two inversions, unchanged', async () => {
+    const { g, p } = party();
+    g.options.tileSet = 'original';
+    const drawn = gateDrawn(g, p);
+    await moveSounds(
+      g,
+      ['moongate'],
+      () => void drawn.push('redraw'),
+      () => void drawn.push('on the gate'),
+    );
+    expect(drawn).toEqual(['invert', 'sound moongate', 'invert', 'redraw', 'invert', 'sound moongate', 'invert']);
+  });
+
+  it('a gate stepped into: the same far gate, the same rolls in Enhanced as in Retro, the party seen on the gate', async () => {
+    const trip = async (look: 'standard' | 'original'): Promise<{ at: number[]; rolls: number; drawn: string[] }> => {
+      const { g, p } = atShrine();
+      g.options.tileSet = look;
+      const s = g.s;
+      [s.trammel, s.felucca] = [0, 1];
+      const [gx, gy] = data.exe.moongates[0];
+      [s.x, s.y] = [gx - 1, gy];
+      g.inPlay = true;
+      let rolls = 0;
+      g.random = (_lo, hi) => (rolls++, hi === 255 ? 0x11 : 1); // no creature, the wind still
+      const drawn = gateDrawn(g, p);
+      steps(g, p, [K.Space, K.Space, K.Right]);
+      await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+      return { at: [s.x, s.y], rolls, drawn };
+    };
+    const enhanced = await trip('standard');
+    const retro = await trip('original');
+    expect(enhanced.at).toEqual([...data.exe.moongates[1]]);
+    expect(retro.at).toEqual(enhanced.at);
+    expect(enhanced.rolls).toBe(retro.rolls);
+    expect(enhanced.drawn.filter((d) => d === 'revealed 256')).toHaveLength(1);
+    expect(retro.drawn.filter((d) => d === 'revealed 256')).toHaveLength(0);
   });
 });
 
