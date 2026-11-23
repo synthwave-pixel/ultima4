@@ -380,6 +380,10 @@ export class U4Play implements MoveWorld {
   get gates(): readonly [number, number][] {
     return this.g.data.exe.moongates;
   }
+  /** Enhanced's move words, which fold whole with a count (move.ts MoveWorld.foldWords); Retro's 1985's. */
+  get foldWords(): boolean {
+    return enhanced(this.g);
+  }
   rand(mask: number): number {
     return this.g.random(0, 255) & mask;
   }

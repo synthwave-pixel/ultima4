@@ -194,3 +194,37 @@ describe("Ultima IV's fight log folds, as Ultima V's", () => {
     expect(rows.filter((r) => r.endsWith('(x3)'))).toHaveLength(2); // the member's line counted with it
   });
 });
+
+/**
+ * Batch 3, item 6: a ship's lines fold with their meaning. The log is fifteen columns: "Sail South!" and "Slow
+ * progress!" cut to their first word before a count ("Sail (x3)", "Slow (x3)"). Enhanced says a sail's way alone, as a
+ * step does and as Ultima V's ship does, and "Slowed!" for the wind's hold - both whole with a count of ten; Retro
+ * keeps 1985's words.
+ */
+describe("a ship's lines fold whole (Enhanced)", () => {
+  /** A ship on the sea facing south, open sea for five squares south, the wind from the south (its 1985 number 3). */
+  function atSea(tileSet: 'standard' | 'original'): ReturnType<typeof party> & { play: U4Play } {
+    const it = onGrass((at) => [0, 1, 2, 3, 4, 5].every((dy) => at(0, dy) === 0x00));
+    it.g.options.tileSet = tileSet;
+    it.g.s.transport = 0x13; // SHIP_S
+    it.g.s.moves = 1; // three moves of four held by the wind (move.ts windLets), from the next
+    it.g.random = (_lo, hi) => (hi === 255 ? 0x11 : 1); // no creature, the wind still
+    const play = new U4Play(it.g);
+    play.wind = 3;
+    return { ...it, play };
+  }
+
+  it('Enhanced: "South" and "Slowed!", each counted whole', async () => {
+    const { p, play } = atSea('standard');
+    p.keys.push(K.Down, K.Down, K.Down);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect(log(p).slice(-3)).toEqual([`${PROMPT}South (x3)`, 'Slowed! (x3)', PROMPT]);
+  });
+
+  it('Retro: 1985’s words', async () => {
+    const { p, play } = atSea('original');
+    p.keys.push(K.Down);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect(log(p).slice(-3)).toEqual(['\x10Sail South!', 'Slow progress!', '\x10']);
+  });
+});

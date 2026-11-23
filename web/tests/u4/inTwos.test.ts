@@ -58,6 +58,7 @@ describe('two ways held aboard ship, in Ultima IV', () => {
     const p = new FakePlatform();
     const g = new U4Game(data, p);
     g.options.input = 'controller';
+    g.options.tileSet = 'original'; // 1985's words, each sail named (Enhanced says its way alone: logFold.test.ts)
     g.rng = new MockRandom(1);
     const [x, y] = openSea();
     Object.assign(g.s, { x, y, size: 1, transport: SHIP_N, location: 0 });
