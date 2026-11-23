@@ -667,7 +667,8 @@
         way = B.path(x, y, { near, avoid: [...walls].map((w) => w.split(',').map(Number)) }) ?? [];
       if (!way.length) {
         // Someone in the way, or nothing to be done: a turn passed for the townsfolk to move.
-        if (++stuck > 12) return false;
+        // Longer in Britannia: a creature in a pass a square wide (a dungeon's mouth in the hills) comes on in its time.
+        if (++stuck > (g.town ? 12 : 30)) return false;
         await B.pass(1);
         at = null;
         continue;
@@ -2020,6 +2021,26 @@
       await B.save();
       await B.keep(`${keep}-${l}`);
     }
+    // A mantra still unheard: the townsfolk whose records say it whole (the TLKs, read now) - one who turned away twice
+    // on the tour is never a revisit (their keywords are offered), so seen again here, up to three visits each.
+    const mantras = g.data.exe.shrine.mantras;
+    for (let v = 0; v < mantras.length && alive(); v++) {
+      if (B.wordsNeeded().missing.every((m) => m !== `mantra of ${virtueNames()[v]}`)) continue;
+      const said = new RegExp(`(^|[^a-z])${mantras[v]}([^a-z]|$)`, 'i');
+      for (let loc = 1; loc <= 16 && alive(); loc++) {
+        const talk = readTalkOf(loc);
+        const recs = talk
+          .map((r, i) => (r && Object.values(r).some((f) => typeof f === 'string' && said.test(f)) ? i + 1 : 0))
+          .filter(Boolean);
+        for (let k = 0; k < 3 && recs.length && g.words.forStub(mantras[v], true) === null && alive(); k++) {
+          if (g.s.location !== loc) {
+            if (g.town) await B.leave();
+            if (!(await B.travel(...B.square(loc)))) continue;
+          }
+          out.push({ mantra: v, loc, ...(await B.doPlace({ records: recs })) });
+        }
+      }
+    }
     await B.keepLog();
     return out;
   };
@@ -2177,12 +2198,14 @@
     if (row.held) return true;
     if (!(await B.into(loc))) return false;
     if (loc === 1) await B.toFloor(1);
-    // No way at all, fields or none (Jhelom's locked door: B.path opens one only with a key held): keys bought at the
-    // guild first (the full run's stop after 12f: provision asked none), then in again.
+    // No way at all, fields or none (Jhelom's locked door: its rune's only way in is a locked door and three fields;
+    // B.path opens one only with a key held): keys bought at the guild first, then in again. Twice: a walk to the guild
+    // given up on the way (a fight's) leaves the purse as it was.
     if (!B.path(row.x, row.y, { fields: true, ghosts: true }) && g.s.keys < 2) {
-      await B.provision({ food: 0, torches: 0, keys: 3, reserve: 20 });
+      for (let k = 0; k < 2 && g.s.keys < 2 && alive(); k++) await B.provision({ food: 0, torches: 0, keys: 3, reserve: 20 });
       B.note('keys for a rune', { keys: g.s.keys });
       if (!(await B.into(loc))) return false;
+      if (loc === 1) await B.toFloor(1);
     }
     // A field in the way (Jhelom's rune room): Dispel made ready first, and cast at each field met.
     if (!B.path(row.x, row.y, { ghosts: true }) && B.path(row.x, row.y, { fields: true, ghosts: true })) {
@@ -2563,7 +2586,14 @@
    */
   B.reagentVisits = async ({ until = () => false, max = 40 } = {}) => {
     let n = 0;
+    const loc = g.s.location;
     for (; n < max && alive() && !until() && g.s.gold >= 10; n++) {
+      // Story's and Modern's karma is once a visit to the town (town.ts enter's g.virtue.reagents): out and in again
+      // before each purchase after the first, or forty purchases pay as one.
+      if (n > 0 && g.virtue.reagents && g.options.rules !== 'classic') {
+        if (g.town) await B.leave();
+        if (!(await B.into(loc))) break;
+      }
       const r = await B.shop('reagents', { cheapest: true });
       if (typeof r !== 'object') break;
       // Off the counter's square and back: one visit ended before the next.
@@ -2661,18 +2691,24 @@
    * reagents (Paws, the nearest shop on the mainland: Ruling 2), then the rounds. `rounds` at most. The karma after.
    */
   B.raise = async ({ want = [0, 1, 3, 4, 5, 6], rounds = 30, keep = 'raise' } = {}) => {
-    if ([0, 3, 5].some((v) => want.includes(v) && wants(v))) {
+    const reagentsWanted = () => [0, 3, 5].some((v) => want.includes(v) && wants(v));
+    // Tried again where the way there or a visit was given up (a fight on the road, a raising): the rounds below never
+    // raise honesty or justice.
+    for (let t = 0; t < 4 && alive() && reagentsWanted(); t++) {
       // The nearest reagent shop (Moonglow, Skara Brae, Paws; Buccaneer's Den only by ship).
       const shops = [5, 11, 13].sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
-      if (await B.into(shops[0])) await B.reagentVisits({ until: () => ![0, 3, 5].some((v) => want.includes(v) && wants(v)) });
+      await B.mend();
+      if (await B.into(shops[t % 2 === 0 ? 0 : 1])) await B.reagentVisits({ until: () => !reagentsWanted() });
       if (g.town) await B.leave();
       await B.save();
       await B.keep(`${keep}-reagents`);
     }
-    for (let r = 0; r < rounds && alive() && want.some(wants); r++) {
+    // The hub's rounds raise compassion, sacrifice and spirituality alone: not played for honesty, justice or honor.
+    const roundWanted = () => [1, 4, 6].some((v) => want.includes(v) && wants(v));
+    for (let r = 0; r < rounds && alive() && roundWanted(); r++) {
       await B.round();
       if (g.town && g.s.location !== 1) await B.into(1);
-      if (want.some(wants)) await B.toNextHundred();
+      if (roundWanted()) await B.toNextHundred();
       if (r % 3 === 2) {
         if (g.town) await B.leave();
         await B.save();
@@ -3099,6 +3135,13 @@
    */
   B.castSkull = async () => {
     if (!holds(ITEMS.skull)) return holds(ITEMS.castSkull);
+    // By the inlet's fleet's run, as bot.openAbyss (a plain voyage into the inlet meets the fleet's broadsides and is
+    // given up), then on to the mouth.
+    if (g.town) await B.leave();
+    if (B.region(g.s.x, g.s.y) !== B.region(...MOUTH)) {
+      await endReady;
+      if (!(await B.runFleet())) return false;
+    }
     if (!(await B.travel(...MOUTH))) return false;
     await B.toPrompt();
     if (g.s.location !== 0 || g.s.x !== MOUTH[0] || g.s.y !== MOUTH[1]) return false;
@@ -3299,10 +3342,13 @@
     const D = dmods.dungeon;
     if (f >= 0)
       // Its energy fields a way only for a party that can Dispel them (plan 12e: the Abyss's rooms used up the mixtures).
-      return dmods.walk.roomExits(dungeonFiles(), loc, z, x, y, f, g.s.size, canDispel()).map(([to, side]) => {
-        const [nx, ny] = D.stepFrom(x, y, side);
-        return [side, dLand(to, z, nx, ny, side)];
-      });
+      return dmods.walk
+        .roomExits(dungeonFiles(), loc, z, x, y, f, g.s.size, canDispel())
+        .filter(([, side]) => !roomBarred.has(`${loc},${z},${x},${y},${side}`))
+        .map(([to, side]) => {
+          const [nx, ny] = D.stepFrom(x, y, side);
+          return [side, dLand(to, z, nx, ny, side)];
+        });
     const out = [];
     const c = dLevel(loc, z)[y * 8 + x];
     for (let d = 0; d < 4; d++) {
@@ -3316,6 +3362,11 @@
     if (D.ladderDown(c) && z < 7) out.push(['down', [loc, z + 1, x, y, -1]]);
     return out;
   };
+  /**
+   * A room's sides the party could not get out by as the field stood (a stalled room left by another: bot.roomFight),
+   * `loc,z,x,y,side`: no way in the walk's plans after.
+   */
+  const roomBarred = new Set();
   /** Whether Dispel can be cast now: a mixture held and a member awake with its magic. */
   const canDispel = () => {
     const sp = B.spellIndex('Dispel');
@@ -3520,7 +3571,26 @@
           }
         }
       }
-      await fieldTake(fieldSide(at));
+      // Out by the plan's side; where nothing on the field changes for six rounds (that side barred: a trigger behind
+      // an energy field and no Dispel to clear it, the members bumping the wall), by any side open as the field is.
+      // The members' magic in it too: one at the front of a row of fields with too little for the next waits for it to
+      // come back (a point a round), and that is no stall.
+      const sig = JSON.stringify([b.party, b.foes.map((f) => f && [f.x, f.y, f.hp]), [...b.field], s.members.map((m) => m.mp)]);
+      stall = sig === stallSig ? stall + 1 : 0;
+      stallSig = sig;
+      // Twelve rounds: a caster's magic comes back a point a round, and the room's way may want it again.
+      if (stall > 12 * s.size && !leaving) {
+        leaving = true;
+        const side = roomSidesNow()[0];
+        roomBarred.add(`${s.location},${s.z},${s.x},${s.y},${side}`);
+        B.note('room: stalled, out by any side', { barred: side });
+      }
+      const anySide = () => [0, 1, 2, 3].map((side) => fieldStep(at, side)).find((st) => st !== null) ?? null;
+      if (leaving && !(b.room.exitX || b.room.exitY)) await fieldTake(anySide());
+      // The foes gone: out round the members, the one who can Dispel first where a field bars the way (as the Abyss's
+      // walk out: a member with no magic stood before the field with the mage behind, bumping it in Wrong's eighth level).
+      else if (!foes) await abyssWalkOut(at);
+      else await fieldTake(fieldSide(at));
     }
     B.observe();
     return 'room left';
@@ -3766,7 +3836,7 @@
       (t) => t.tile && B.walkable(t.tile) && [t.to1, t.to2].some(([px, py]) => px | py && !B.walkable(b.field[py * 11 + px])),
     );
     /** The first step toward `side` (or onto (tx, ty)), round what stands, through fields: [facing, a field first]. */
-    const toward = (side, tx = -1, ty = -1, round = true) => {
+    const toward = (side, tx = -1, ty = -1, round = true, fields = true) => {
       const seen = new Map([[at.y * 11 + at.x, -1]]);
       const queue = [at.y * 11 + at.x];
       for (let h = 0; h < queue.length; h++) {
@@ -3786,7 +3856,8 @@
           }
           const j = ny * 11 + nx;
           if (nx === tx && ny === ty) return first;
-          if (seen.has(j) || (round && taken.has(j)) || closerAt(nx, ny) || !(B.walkable(b.field[j]) || isField(b.field[j]))) continue;
+          if (seen.has(j) || (round && taken.has(j)) || closerAt(nx, ny) || !(B.walkable(b.field[j]) || (fields && isField(b.field[j]))))
+            continue;
           seen.set(j, first);
           queue.push(j);
         }
@@ -3794,16 +3865,25 @@
       return null;
     };
     const ways = (round) => {
-      let f = toward(sides[0], -1, -1, round);
-      for (const t of openers) if (f === null && !(t.at[0] === at.x && t.at[1] === at.y)) f = toward(-1, t.at[0], t.at[1], round);
+      // A way with no field to cross first (Wrong's second level: a lone bard with no magic passed eleven thousand turns
+      // before two energy fields straight ahead, a clear way round them beside him), then through fields.
+      let f = null;
+      for (const fields of [false, true]) {
+        if (f === null) f = toward(sides[0], -1, -1, round, fields);
+        for (const t of openers) if (f === null && !(t.at[0] === at.x && t.at[1] === at.y)) f = toward(-1, t.at[0], t.at[1], round, fields);
+      }
       return f;
     };
     // Where the way needs an energy field dispelled, the member who can cast Dispel goes, and the rest stand off its
     // path (the 12e run: two members with no magic stood in the one square before the field, and the mage behind them).
     const sp0 = B.spellIndex('Dispel');
     const canDispel = (i) => s.mixtures[sp0] > 0 && s.members[i].mp >= g.data.exe.spellMp[sp0] && s.members[i].status !== 'S';
-    const caster = b.party.findIndex((p, i) => p && canDispel(i));
-    if (caster >= 0 && caster !== b.turn) {
+    // The one with the most magic (Despise's eighth level: three fields in a row a square wide, and the first caster
+    // found had magic for one - stood in the row with no more, the room stalled and the way was given up).
+    const caster = b.party.reduce((best, p, i) => (p && canDispel(i) && (best < 0 || s.members[i].mp > s.members[best].mp) ? i : best), -1);
+    // A member who can cast it goes on its own way (the one with the most magic stood behind one who had spent his
+    // before the last field, in the same row).
+    if (caster >= 0 && caster !== b.turn && !canDispel(b.turn)) {
       const c = b.party[caster];
       const path = pathFrom(c, sides[0], openers);
       if (path && path.some((i) => isField(b.field[i]) && !B.walkable(b.field[i]))) {
@@ -3813,7 +3893,18 @@
           const j = ny * 11 + nx;
           return nx >= 0 && ny >= 0 && nx <= 10 && ny <= 10 && !taken.has(j) && !path.includes(j) && B.walkable(b.field[j]);
         });
-        return off === undefined ? press('B') : press(FACING_KEY[off]);
+        if (off !== undefined) return press(FACING_KEY[off]);
+        // No square off the path beside: on along it toward the field (the path runs from the way out back to the
+        // caster), to step off further on - Despise's eighth level: a fighter in a corridor a square wide ahead of the
+        // mage, every member passing for good.
+        const me = path.indexOf(at.y * 11 + at.x);
+        const on = [0, 1, 2, 3].find((d) => {
+          const [nx, ny] = [at.x + [-1, 0, 1, 0][d], at.y + [0, -1, 0, 1][d]];
+          const j = ny * 11 + nx;
+          const k = path.indexOf(j);
+          return k >= 0 && k < me && !taken.has(j) && B.walkable(b.field[j]) && !isField(b.field[j]);
+        });
+        return on === undefined ? press('B') : press(FACING_KEY[on]);
       }
     }
     let f = ways(true);
@@ -4186,7 +4277,8 @@
     // the castle; out by a way up on the castle's land.
     const here = B.region(...(g.town ? B.square(g.s.location) : [g.s.x, g.s.y]));
     const local = [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].find((l) => B.region(...B.square(l)) === here);
-    if (local ? !(await B.enterDungeon(local)) : !(await intoHythloth())) return 'not below';
+    // Below already (taken up there): on from where the party stands.
+    if (!g.inDungeon && (local ? !(await B.enterDungeon(local)) : !(await intoHythloth()))) return 'not below';
     const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true, locs: B.goodExits() }]);
     B.note('key parts', { r, items: g.s.items });
     return r;
@@ -4226,6 +4318,11 @@
     if (B.onHorse()) await B.cmd(/^Dismount$/);
     await B.toPrompt();
     if (!A.atMouth(g)) return false;
+    // The skull cast in while the party stands here (every virtue up 10, gone for good).
+    if (holds(ITEMS.skull)) {
+      await B.use(/^Skull$/i);
+      B.note(holds(ITEMS.castSkull) ? 'skull cast' : 'skull not cast');
+    }
     for (const what of ['bell', 'book', 'candle']) {
       if (g.s.items & (1 << A.USED[what])) continue;
       await B.use(useLine(what));
@@ -4250,11 +4347,13 @@
     // The lagoon's east shore on the inlet's row: the first land east of the inlet.
     let shore = ix + 1;
     while (shore < ix + 20 && W[iy * 256 + shore] < 0x02) shore++;
-    if (!(await B.sailTo(ix - 1, iy))) return false;
-    await B.mountWheel();
+    // Aboard in the lagoon already (a run before given up there, boxed in by the ships left): on from where she lies.
+    const inside = !!B.ship() && g.s.x >= ix && g.s.x < shore && Math.abs(g.s.y - iy) <= 8;
+    if (!inside && !(await B.sailTo(ix - 1, iy))) return false;
+    if (!inside) await B.mountWheel();
     const deaths = B.log.deaths;
     // A wind that blows from the east (U.play.wind 2: toward the west) holds the ship back: waited out here.
-    await B.waitUntil(() => U.play?.wind !== 2 || !B.ship(), windWait);
+    if (!inside) await B.waitUntil(() => U.play?.wind !== 2 || !B.ship(), windWait);
     B.note('fleet', { hull: g.s.hull, wind: U.play?.wind });
     // East, a press at a time (a ship turns before she sails another way; the wind may hold her): to the square before
     // the shore, then X-it and ashore.
@@ -4297,9 +4396,9 @@
     // Each press planned afresh over the lagoon's water round whatever stands on it (a pirate, or a ship a beaten one
     // left - the run's fourth sinking was a ship pressed east against one for twenty turns under the fleet's fire); a
     // pirate in the way and beside, attacked (boarded).
-    const lagoonStep = (goals) => {
-      const seen = new Map([[`${g.s.x},${g.s.y}`, null]]);
-      const queue = [[g.s.x, g.s.y]];
+    const lagoonStep = (goals, from = [g.s.x, g.s.y]) => {
+      const seen = new Map([[from.join(','), null]]);
+      const queue = [from];
       for (let h = 0; h < queue.length; h++) {
         const [x, y] = queue[h];
         for (const [name, nx, ny] of near(x, y)) {
@@ -4312,12 +4411,43 @@
       }
       return null;
     };
+    /** The steps on foot over the ships joined to the party's to one from which open water leads to a stop, or null. */
+    const shipHop = () => {
+      const seen = new Map([[`${g.s.x},${g.s.y}`, []]]);
+      const queue = [[g.s.x, g.s.y]];
+      for (let h = 0; h < queue.length; h++) {
+        const [x, y] = queue[h];
+        for (const [name, nx, ny] of near(x, y)) {
+          const k = `${nx},${ny}`;
+          if (seen.has(k) || !inLagoon(nx, ny) || !craftAt(nx, ny)) continue;
+          const steps = [...seen.get(`${x},${y}`), name];
+          seen.set(k, steps);
+          if (lagoonStep(stops(), [nx, ny]) || stops().has(k)) return steps;
+          queue.push([nx, ny]);
+        }
+      }
+      return null;
+    };
     for (let k = 0; k < 160 && alive() && B.ship() && !stops().has(`${g.s.x},${g.s.y}`); k++) {
       if (B.log.deaths !== deaths) return false;
       await B.toPrompt();
       const d = lagoonStep(stops());
       if (d) {
         await B.step(d);
+        continue;
+      }
+      // Boxed in by the ships beaten pirates left (and mountains): out on foot across them to one with open water to
+      // the landing, and aboard her.
+      const hop = shipHop();
+      if (hop) {
+        await B.cmd(/^(X-it|Disembark)$/);
+        for (const step of hop) {
+          await B.toPrompt();
+          await B.step(step);
+        }
+        await B.toPrompt();
+        await B.cmd(/^Board$/);
+        B.note('fleet hop', { at: [g.s.x, g.s.y], aboard: !!B.ship() });
         continue;
       }
       const beside = DIRS.find(([, dx, dy]) =>
@@ -4685,7 +4815,7 @@
       ['join2', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
       [
         'below',
-        () => s().stones === 0xff && [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(holds) && holds(ITEMS.castSkull),
+        () => s().stones === 0xff && [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(holds) && (holds(ITEMS.castSkull) || holds(ITEMS.skull)),
         () => B.below({ keep: `${keep}-b` }),
       ],
       [
@@ -4749,6 +4879,8 @@
       out.push(row);
       B.note('run', row);
       if (ended) break;
+      // The end without the stones and the key's parts is a voyage to the isle for nothing: stopped here.
+      if (name === 'below' && !row.done) break;
       if (g.inPlay && !g.battle && !g.inDungeon) {
         await B.save();
         await B.keep(`${keep}-${name}`);
@@ -4788,7 +4920,8 @@
       ['book', () => has(ITEMS.book), () => B.searchAt('book')],
       ['telescope', () => (B.log.found ?? []).some((f) => f.startsWith('telescope')), () => B.searchAt('telescope')],
       ['skull', () => has(ITEMS.skull) || has(ITEMS.castSkull), () => B.searchAt('skull')],
-      ['cast', () => has(ITEMS.castSkull) || !has(ITEMS.skull), () => B.castSkull()],
+      // The skull is cast at the mouth on the way into the Abyss (bot.openAbyss): a trip to the isle now, before the
+      // stones, left the party there with no ship (a beaten pirate's broadside clears the one left at the landing).
       ['nightshade', () => (B.log.found ?? []).some((f) => f.startsWith('nightshade')), () => B.searchAt('nightshade')],
       ['mandrake', () => (B.log.found ?? []).some((f) => f.startsWith('mandrake')), () => B.searchAt('mandrake')],
       ...[0x11, 0x12, 0x13, 0x14, 0x15, 0x16].map((loc) => [
@@ -4803,6 +4936,8 @@
     ];
     const out = [];
     B.log.leg ??= [];
+    // Taken up below ground (a reload mid-dungeon, its goal had): out by any way up first, every step after being above.
+    if (g.inDungeon && g.s.location !== 0x18) await B.dungeon([{ out: true }]);
     for (const [name, done, run] of steps) {
       if (!alive()) break;
       if (only && !only.includes(name)) continue;
