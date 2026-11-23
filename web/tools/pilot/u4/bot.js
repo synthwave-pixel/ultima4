@@ -3125,10 +3125,13 @@
     const D = dmods.dungeon;
     if (f >= 0)
       // Its energy fields a way only for a party that can Dispel them (plan 12e: the Abyss's rooms used up the mixtures).
-      return dmods.walk.roomExits(dungeonFiles(), loc, z, x, y, f, g.s.size, canDispel()).map(([to, side]) => {
-        const [nx, ny] = D.stepFrom(x, y, side);
-        return [side, dLand(to, z, nx, ny, side)];
-      });
+      return dmods.walk
+        .roomExits(dungeonFiles(), loc, z, x, y, f, g.s.size, canDispel())
+        .filter(([, side]) => !roomBarred.has(`${loc},${z},${x},${y},${side}`))
+        .map(([to, side]) => {
+          const [nx, ny] = D.stepFrom(x, y, side);
+          return [side, dLand(to, z, nx, ny, side)];
+        });
     const out = [];
     const c = dLevel(loc, z)[y * 8 + x];
     for (let d = 0; d < 4; d++) {
@@ -3142,6 +3145,11 @@
     if (D.ladderDown(c) && z < 7) out.push(['down', [loc, z + 1, x, y, -1]]);
     return out;
   };
+  /**
+   * A room's sides the party could not get out by as the field stood (a stalled room left by another: bot.roomFight),
+   * `loc,z,x,y,side`: no way in the walk's plans after.
+   */
+  const roomBarred = new Set();
   /** Whether Dispel can be cast now: a mixture held and a member awake with its magic. */
   const canDispel = () => {
     const sp = B.spellIndex('Dispel');
@@ -3346,7 +3354,23 @@
           }
         }
       }
-      await fieldTake(fieldSide(at));
+      // Out by the plan's side; where nothing on the field changes for six rounds (that side barred: a trigger behind
+      // an energy field and no Dispel to clear it, the members bumping the wall), by any side open as the field is.
+      const sig = JSON.stringify([b.party, b.foes.map((f) => f && [f.x, f.y, f.hp]), [...b.field]]);
+      stall = sig === stallSig ? stall + 1 : 0;
+      stallSig = sig;
+      if (stall > 6 * s.size && !leaving) {
+        leaving = true;
+        const side = roomSidesNow()[0];
+        roomBarred.add(`${s.location},${s.z},${s.x},${s.y},${side}`);
+        B.note('room: stalled, out by any side', { barred: side });
+      }
+      const anySide = () => [0, 1, 2, 3].map((side) => fieldStep(at, side)).find((st) => st !== null) ?? null;
+      if (leaving && !(b.room.exitX || b.room.exitY)) await fieldTake(anySide());
+      // The foes gone: out round the members, the one who can Dispel first where a field bars the way (as the Abyss's
+      // walk out: a member with no magic stood before the field with the mage behind, bumping it in Wrong's eighth level).
+      else if (!foes) await abyssWalkOut(at);
+      else await fieldTake(fieldSide(at));
     }
     B.observe();
     return 'room left';
