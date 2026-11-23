@@ -43,12 +43,15 @@ afterEach(() => {
 const PROMPT = '\x10';
 const GRASS = 0x04;
 const MOUNTAINS = 0x08;
-/** The message window's rows (0x0c-0x17, columns 0x18-0x27) as the screen shows them, those with anything on. */
+/**
+ * The message window's rows (0x0c-0x17, columns 0x18-0x27) as the screen shows them, those with anything on - but the
+ * save's note as play begins, which the log, growing up from its foot (play.ts run), keeps in sight above the walk.
+ */
 const log = (p: FakePlatform): string[] =>
   p.rows
     .slice(0x0c, 0x18)
     .map((r) => r.slice(0x18, 0x28).join('').trimEnd())
-    .filter((r) => r !== '');
+    .filter((r) => r !== '' && r !== '(saved)');
 /** The screen row (0x0c-0x17) of the log showing `text`, the last such. */
 const rowOf = (p: FakePlatform, text: string): number => {
   for (let r = 0x17; r >= 0x0c; r--) if (p.rows[r].slice(0x18, 0x28).join('').trimEnd() === text) return r;
@@ -63,6 +66,13 @@ function fonts(g: U4Game): number[][] {
   out.glyph = (font, code, c, r, ...rest) => {
     drawn[r][c] = font;
     glyph(font, code, c, r, ...rest);
+  };
+  // A scroll carries the cells' fonts up with them (the log grows up from its foot: play.ts run).
+  const scroll = out.scrollCells.bind(out);
+  out.scrollCells = (c1, r1, c2, r2, ...rest) => {
+    for (let r = r1; r < r2; r++) for (let c = c1; c <= c2; c++) drawn[r][c] = drawn[r + 1][c];
+    for (let c = c1; c <= c2; c++) drawn[r2][c] = -1;
+    scroll(c1, r1, c2, r2, ...rest);
   };
   return drawn;
 }

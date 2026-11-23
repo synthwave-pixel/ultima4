@@ -195,7 +195,7 @@ describe('the guild (SHP_guild)', () => {
       return [Pad.A, Pad.B, Pad.B][k++];
     };
     await talkTo(unheard.g, unheard.dir, fakeView());
-    expect(menus[1]).toEqual(['Torches 50gp', 'Magic Gems 60gp', 'Magic Keys 60gp']);
+    expect(menus[1]).toEqual(['Torches    50gp', 'Magic Gems 60gp', 'Magic Keys 60gp']); // the prices in a column
   });
 
   it('grumbles at a No and shows more; says Buzz off swine! to the poor', async () => {

@@ -30,7 +30,7 @@ describe('the menus put the view back (g.play.restore)', () => {
     const { g, p } = party(2);
     new U4Play(g);
     g.inPlay = true;
-    expect(g.play.restore).toBeDefined();
+    expect(typeof g.play.restore).toBe('function');
     const t = g.text;
     t.select(0);
     t.moveTo(5, 15);

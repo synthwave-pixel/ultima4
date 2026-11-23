@@ -74,7 +74,7 @@ describe('Ready and Wear out of a fight, by pad', () => {
     g.s.weapons[SWORD] = 2;
     const seen = script(g, p, [Pad.A, 'Ready weapon']);
     await ranOut(new U4Play(g).run());
-    const what = seen.find((m) => m.title === 'Ready Weapon');
+    const what = seen.find((m) => m.title === 'Ready weapon');
     expect(what?.labels).toEqual([g.data.exe.weaponNames[0], `${g.data.exe.weaponNames[SWORD]} (2)`]);
     expect(what?.enabled).toEqual([true, false]);
     expect(seen.map((m) => m.title)).not.toContain('Who');
@@ -142,7 +142,7 @@ describe('the ware under the bar as a card on the panel (Ultima V’s readyCard)
 
   it('a sword for a fighter with a staff: better, by how much; for a mage, the class’s refusal', async () => {
     const sword = `${data().weaponNames[SWORD]} (1)`;
-    const it = cardAt([Pad.A, 'Ready weapon', 'M1', sword], 'Ready Weapon', sword, (g) => {
+    const it = cardAt([Pad.A, 'Ready weapon', 'M1', sword], 'Ready weapon', sword, (g) => {
       g.s.members[1].weapon = STAFF;
       g.s.weapons[SWORD] = 1;
     });
@@ -150,7 +150,7 @@ describe('the ware under the bar as a card on the panel (Ultima V’s readyCard)
     const v = data().weaponValues;
     expect(it.card()).toContain(`Now: ${data().weaponNames[STAFF]}`);
     expect(it.card()).toContain(`+${v[SWORD] - v[STAFF]}`);
-    const mage = cardAt([Pad.A, 'Ready weapon', 'M0', sword], 'Ready Weapon', sword, (g) => {
+    const mage = cardAt([Pad.A, 'Ready weapon', 'M0', sword], 'Ready weapon', sword, (g) => {
       g.s.weapons[SWORD] = 1;
     });
     await ranOut(mage.run());
@@ -247,18 +247,18 @@ describe('readying and the order, beneath the menus', () => {
     expect(view.calls.slice(-2)).toEqual(['draw:M2', `panel:M2:${g.s.members[1].weapon}`]);
   });
 
-  it('draws the panel again once a ware is readied, the menus’ titles the file’s', async () => {
+  it('draws the panel again once a ware is readied, the lists titled as the Commands lines that open them', async () => {
     const { g, p } = party(2);
     g.s.weapons[SWORD] = 1;
     const view = recording(g);
     const seen = script(g, p, ['M1', `${g.data.exe.weaponNames[SWORD]} (1)`]);
     expect(await readyCommand(g, view, 'weapon')).toBe(true);
     expect(view.calls).toContain(`panel:M1:${SWORD}`);
-    expect(seen.map((m) => m.title)).toContain(g.data.exe.arms.readyWeaponFight.replace(/!$/, ''));
+    expect(seen.map((m) => m.title)).toContain('Ready weapon');
     const wear = party(2);
     const worn = script(wear.g, wear.p, ['M1', Pad.B, Pad.B]); // B on the wares: the member again (B one level back)
     await readyCommand(wear.g, recording(wear.g), 'armour');
-    expect(worn.map((m) => m.title)).toContain(wear.g.data.exe.arms.wearArmour);
+    expect(worn.map((m) => m.title)).toContain('Wear armour');
   });
 });
 

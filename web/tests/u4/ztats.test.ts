@@ -484,7 +484,8 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     expect(seen.slice(-6)).toEqual(['M1', 'M2', 'Weapons', 'Armour', 'Weapons', '']);
     expect(p.rows[9].slice(24, 26).join('')).toBe('F:');
     expect(g.s.moves - moves).toBe(0); // no turn (the owner's: not 1985's)
-    expect(p.log).toContain('Stats for: M1');
+    // Named as Ultima V's: the command, then whose, a line each ("Stats for: M1" ran past the log's width).
+    expect(p.log.replace(/\s+/g, ' ')).toContain('Stats Player: M1');
     expect(p.log).not.toContain('Ztats');
   });
 
@@ -635,8 +636,8 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     p.keys.push(0x5a, 0x30, K.Escape);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     const log = p.log.replace(/\s+/g, ' ');
-    expect(log).toContain(`Stats for: ${data.exe.ztats.weapons}`);
-    expect(log).not.toContain('Stats for: 0');
+    expect(log).toContain(`Stats ${data.exe.ztats.weapons}`);
+    expect(log).not.toContain('Player: 0');
   });
 });
 

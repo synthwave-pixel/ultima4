@@ -20,6 +20,23 @@ const OIL = 9;
 const LEATHER = 2;
 
 describe('the weaponsmith (SHP_weapon)', () => {
+  it('lists its wares with their prices in a column, right-aligned', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    g.s.gold = 100;
+    steps(g, p, ['Buy', Pad.B, 'No']);
+    let wares: string[] = [];
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.title === 'Wares' && !wares.length) wares = [...g.menuShown.labels];
+      return next();
+    };
+    await talkTo(g, dir, fakeView()).catch(() => {});
+    expect(wares.length).toBeGreaterThan(1);
+    expect(new Set(wares.map((w) => w.length)).size).toBe(1);
+    expect(new Set(wares.map((w) => w.search(/\S+gp$/) + w.match(/\S+gp$/)![0].length)).size).toBe(1);
+    expect(wares.some((w) => /\S  +\d/.test(w))).toBe(true);
+  });
+
   it('sells two daggers for 4gp, and never charges for what 99 will not hold (Classic; stock.test for 999)', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
     g.s.gold = 100;

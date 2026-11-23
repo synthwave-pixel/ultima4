@@ -114,7 +114,10 @@ export async function ztatsCommand(g: U4Game, view: ZtatsView, fromMenu = false)
       return fromMenu ? BACK : 'held'; // B: a Commands menu it was asked from again (playList.ts)
     else first = at;
   }
-  view.say(`${plainWord(z.ztatsFor)} ${first === WEAPONS ? z.weapons : s.members[first].name}`);
+  // Named as Ultima V's: the command, then whose ("Player: Iolo", Cast's own word), a line each - "Stats for: Iolo" ran
+  // past the log's fifteen columns, the name wrapped under it.
+  view.say(plainWord(z.ztats));
+  view.say(first === WEAPONS ? z.weapons : `${g.data.exe.magic.lines.player} ${s.members[first].name}`);
   await showZtats(g, view, first);
   return 'held';
 }

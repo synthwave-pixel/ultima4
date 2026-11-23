@@ -76,8 +76,21 @@ function g4(g: U4Game): void {
   g.random = () => 0xfe;
 }
 
+describe('the log grows up from its foot (Ultima V’s journeyOnward)', () => {
+  it('starts on its last row, in either interface', async () => {
+    for (const tileSet of ['standard', 'original'] as const) {
+      const { g, p } = inBritain();
+      g.options.tileSet = tileSet;
+      p.keys.push(Pad.A); // the first prompt, then A's menu
+      await play(g);
+      const w = g.text.windows[2];
+      expect(w.y, tileSet).toBe(w.bottom - w.top);
+    }
+  });
+});
+
 describe("A's menu's commands name themselves", () => {
-  it('Talk: "Talk Dir:" and the way, then the topics asked on lines of their own', async () => {
+  it('Talk: "Talk-" and the way on one line (Ultima V’s Talk-North), then the topics asked on lines of their own', async () => {
     const { g, p } = inBritain();
     const n = g.monsters;
     const julio = n.talk.indexOf(14);
@@ -85,7 +98,7 @@ describe("A's menu's commands name themselves", () => {
     script(g, p, ['Talk (east)', 'Name', Pad.B]);
     await play(g);
     const rows = log(p);
-    expect(rows).toContain(`${PROMPT}Talk Dir: East`);
+    expect(rows).toContain(`${PROMPT}Talk-East`);
     expect(rows).toContain('Name');
     expect(rows.filter((r) => r.startsWith(PROMPT) && r !== PROMPT && !r.startsWith(`${PROMPT}Talk`))).toEqual([]);
   });

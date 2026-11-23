@@ -26,7 +26,7 @@ describe('B one level back, out of a fight', () => {
     const moves = g.s.moves;
     const seen = script(g, p, [Pad.A, 'Ready weapon', 'M1', Pad.B, Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
-    expect(titles(seen)).toEqual(['Commands', 'Who', 'Ready Weapon', 'Who', 'Commands']);
+    expect(titles(seen)).toEqual(['Commands', 'Who', 'Ready weapon', 'Who', 'Commands']);
     expect(g.s.moves).toBe(moves);
     const again = party(2);
     script(again.g, again.p, [Pad.A, 'Ready weapon', 'M1', Pad.B, Pad.B, Pad.B, Pad.B]);
@@ -80,7 +80,7 @@ describe('B one level back, in a fight', () => {
     g.s.weapons[6] = 1;
     const seen = script(g, p, [Pad.A, 'Ready weapon', Pad.B]);
     await ranOut(fight(g, view));
-    expect(titles(seen)).toEqual(['Commands', 'Ready Weapon', 'Commands']);
+    expect(titles(seen)).toEqual(['Commands', 'Ready weapon', 'Commands']);
     expect(said).not.toContain('Pass');
   });
 

@@ -10,7 +10,7 @@
 import type { Item } from '../../game/menu.ts';
 import { key } from '../../game/words.ts';
 import type { U4Game } from './game.ts';
-import { ask, dial, dialStart, letter, MOST, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
+import { ask, dial, dialStart, letter, MOST, pay, priced, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log, readLine } from './talk.ts';
 import { deed, easedKarma, keepsEighth, lowers } from './virtue.ts';
 import { addStock, room, stockCap } from './stock.ts';
@@ -197,8 +197,13 @@ export const reagents: Shop = async (g, view) => {
   if ((await yesNo(g)) === true) {
     await say(g, l.veryWell);
     for (;;) {
-      const items: Item[] = prices.map((price, i) => ({
-        label: `${names[i]} ${price}gp`,
+      const labels = priced(
+        g,
+        prices.map((price, i) => [names[i], price]),
+        true,
+      ); // prices in a column (shops.ts priced)
+      const items: Item[] = prices.map((_, i) => ({
+        label: labels[i],
         key: letter('A') + i,
         enabled: s.reagents[i] < stockCap(g.options.rules, 'consumable'),
       }));
@@ -273,8 +278,13 @@ export const guild: Shop = async (g, view) => {
     await say(g, `${keeper}${l.goodMate.split('\n')[0]}`);
     const goods = [...t.goods];
     if (g.words.forStub(stub(sextant)) !== null) goods.push(sextant);
-    const items: Item[] = goods.map((name, i) => ({
-      label: `${name} ${t.prices[i]}gp`,
+    const labels = priced(
+      g,
+      goods.map((name, i) => [name, t.prices[i]]),
+      true,
+    ); // prices in a column (shops.ts priced)
+    const items: Item[] = goods.map((_, i) => ({
+      label: labels[i],
       key: letter('A') + i,
       enabled: held()[i] < caps[i],
     }));

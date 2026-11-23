@@ -72,7 +72,7 @@ describe("the journal's screen (journalScreen.ts)", () => {
     expect(rune.hint).toBeTruthy();
     expect(card).toContain(nameOf(rune).slice(0, 15));
     expect(card).toContain('Y: Hint');
-    expect(card.replace(/[|\s]+/g, ' ')).not.toContain(rune.hint!.slice(0, 20));
+    expect(card.replace(/[|\s]+/g, ' ')).not.toContain(rune.hint.slice(0, 20));
   });
 
   it('reads a page: a virtue’s visions', async () => {

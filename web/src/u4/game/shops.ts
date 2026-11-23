@@ -27,6 +27,7 @@ import { food, guild, pub, reagents } from './provisions.ts';
 import { classMay, readyArm, type ArmKind } from './arms.ts';
 import { log, says } from './talk.ts';
 import { addStock, room, stockCap, weaponKind } from './stock.ts';
+import { listWidth } from './playList.ts';
 
 /** What a member's row of the party panel shows in place of the hit points while a ware is weighed. */
 export interface Mark {
@@ -86,6 +87,18 @@ export async function ask(g: U4Game, title: string, items: Item[], start = 0): P
   await restoreView(g);
   if (i >= 0) log(g, items[i].label);
   return i;
+}
+
+/**
+ * A shop's wares with their prices in a column (the port's, as Ultima V's lists): each name padded to the longest, each
+ * price right-aligned after it ("Daggers      2gp"). Where the column would not fit the menu's box (playList.ts
+ * listWidth), each line as before, its price after a space.
+ */
+export function priced(g: U4Game, rows: [name: string, price: number][], lettered: boolean): string[] {
+  const nameW = Math.max(...rows.map(([n]) => n.length));
+  const priceW = Math.max(...rows.map(([, p]) => String(p).length));
+  const column = rows.map(([n, p]) => `${n.padEnd(nameW)} ${String(p).padStart(priceW)}gp`);
+  return column.every((l) => l.length <= listWidth(g, lettered)) ? column : rows.map(([n, p]) => `${n} ${p}gp`);
 }
 
 /** AskY_N: Yes or No (Y, N), true or false; null for no answer (B). */
@@ -226,8 +239,13 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
   for (;;) {
     await say(g, l.wares);
     const wares = a.shop.wares[shop].filter((w) => w !== 0);
-    const items: Item[] = wares.map((w) => ({
-      label: `${a.plural(a.names[w])} ${a.shop.prices[w]}gp`,
+    const labels = priced(
+      g,
+      wares.map((w) => [a.plural(a.names[w]), a.shop.prices[w]]),
+      true,
+    );
+    const items: Item[] = wares.map((w, i) => ({
+      label: labels[i],
       key: letter('A') + w,
       enabled: a.held[w] < cap(g, a, w),
     }));

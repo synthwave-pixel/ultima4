@@ -186,7 +186,7 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
       enhanced: true,
     });
     const said: { q: string; a: string; b: string; lit: number }[] = [];
-    const choice = s.p.fx.choice!;
+    const choice = s.p.fx.choice!.bind(s.p.fx);
     s.p.fx.choice = (q, a, b, lit, layout) => (said.push({ q, a, b, lit }), choice(q, a, b, lit, layout));
     const { reading } = await s.run();
     expect(reading.asked[0].won).toBe(reading.asked[0].a);

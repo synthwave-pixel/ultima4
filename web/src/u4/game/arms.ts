@@ -105,10 +105,10 @@ export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fro
     if (who === null) return out;
     m = who;
     const lines = wareLines(g, kind, m);
-    // The list's title the file's: "Ready Weapon" (C_7631's in a fight), "Wear Armour".
     // A box low in the view (playList.ts); the bar's ware a card on the panel, weighed against what the member holds
     // (wareCard.ts) - or, where their class may not ready it, why.
-    const title = kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour;
+    // Titled as the Commands line that opens it, in Ultima V's sentence case (1985's own words stay in the log).
+    const title = kind === 'weapon' ? 'Ready weapon' : 'Wear armour';
     const unwatch = watchWares(
       g,
       kind,

@@ -925,8 +925,9 @@ export class U4Play implements MoveWorld {
     if (magic === 'cast') return this.cast(true);
     if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
     if (talk) {
-      // Named as T names it (askDir: "Talk Dir: East"), so the topics asked follow on lines of their own.
-      this.say(`Talk Dir: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[talk]}`);
+      // Named as T names it (askDir: "Talk-East", Ultima V's shape: one line in the log, not "Talk Dir:" and the way
+      // wrapped under it), so the topics asked follow on lines of their own.
+      this.say(`Talk-${{ N: 'North', E: 'East', S: 'South', W: 'West' }[talk]}`);
       await talkTo(g, talk, this.shopView);
     } else if (attack) {
       // Named as the key's Attack names it (askDir: "Attack: East").
@@ -991,7 +992,7 @@ export class U4Play implements MoveWorld {
       return true;
     }
     if (k === 0x54) {
-      const d = await this.askDir('Talk Dir: ');
+      const d = await this.askDir('Talk-');
       if (d) await talkTo(g, d, this.shopView);
       return d !== null;
     }
@@ -1212,6 +1213,10 @@ export class U4Play implements MoveWorld {
     // The Avatar in the game's look (a save taken up, a new game made), as Ultima V's restore draws it.
     g.draw.avatar?.(g.appearance, avatarLady(g));
     this.layout();
+    // The log grows up from its foot, as Ultima V's (playScreen.ts journeyOnward): its first line on its last row.
+    const log = g.text.windows[MESSAGES];
+    g.text.select(MESSAGES);
+    g.text.moveTo(0, log.bottom - log.top);
     this.tick();
     autosave(g);
     for (;;) {

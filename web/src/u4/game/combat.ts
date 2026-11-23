@@ -468,13 +468,13 @@ async function ready(g: U4Game, view: CombatView, i: number, fromMenu = false): 
     g,
     'weapon',
     i,
-    'Ready Weapon',
+    'Ready weapon',
     lines.map((l) => l.w),
     () => view.panel(),
   );
   let at: number;
   try {
-    at = await chooseInPlay(g, 'Ready Weapon', lines, 0);
+    at = await chooseInPlay(g, 'Ready weapon', lines, 0);
   } finally {
     unwatch();
   }
