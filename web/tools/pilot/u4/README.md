@@ -350,7 +350,22 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   a new game (Modern, The Reading's Choose of Honor), 12b's places, words and
   Lord British, 12c's runes, companions, virtues and shrines, 12d's
   `bot.below`, 12e's `bot.end` - each step skipped once its end is had, so it
-  resumes after a reload; a save after each, `bot.log.run` its numbers.
+  resumes after a reload; a save after each, `bot.log.run` its numbers. The
+  places only a ship reaches are toured again after `bot.below` where 12b's
+  tour gave up on them (`shipPlaces`). The run stops where the rules change
+  under it (a save taken up under other settings: `bot.log.runRules`).
+- **Classic.** `bot.fullRun({ rules: /^Classic/ })`: Classic has no Choose at
+  The Reading, so `newGame`'s `cards` may be a virtue's name - its card taken
+  wherever the gypsy lays it (the run's Honor). Valor is a coin a victory and
+  experience the killer's alone, so a `grind` step after the runes -
+  `bot.grind({ until })` - waits by Lord British's castle for the creatures,
+  walks to and attacks an evil one that never comes, moves between two spots
+  so Britannia's slots clear, and sees Lord British for each level, till valor
+  is 99 and the Avatar has 800 hit points (`bot.grindTarget`: the eighth
+  companion's join). `bot.round` gives blood at every goodbye, alms and a
+  humble answer once each sixteen-move tier, and Hawkwind where no shrine is
+  played (his farewell spends the shrine's hundred). The first full Classic run
+  took 10,939 moves and 179 fights to grind (an hour), the raise 3,849 more.
 - **Watching.** The bot posts `bot.status()` with `bot.task` to serve.mjs every
   half minute (`screenshots/u4-pilot/status.json`), for a watcher outside the
   page.
