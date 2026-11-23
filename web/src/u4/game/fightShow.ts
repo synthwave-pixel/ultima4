@@ -47,6 +47,9 @@ export const BURST_MS = 60;
 /** A foe's step seen before the next foe's turn; the foes' half's steps at most this in all. */
 export const FOE_STEP_MS = 60;
 export const FOES_STEPS_MS = 480;
+/** A foe falling asleep pulsed (Enhanced); the spell's pulses at most this in all. */
+export const SLEPT_MS = 80;
+export const SLEEPS_MS = 640;
 /** Victory's cue (Enhanced). */
 export const VICTORY_MS = 500;
 
@@ -133,5 +136,20 @@ export async function victoryCue(g: U4Game, view: Shows): Promise<void> {
     await Promise.all([playEffect(g, 'victory'), g.p.sleep(VICTORY_MS)]);
   } finally {
     g.draw.unpulse?.();
+  }
+}
+
+/** Enhanced: each foe the Sleep spell takes (at `squares`) pulsed in turn (Ultima V's spell pulse), a little at a time. */
+export async function sleptShown(g: U4Game, view: Shows, squares: readonly [number, number][]): Promise<void> {
+  const d = g.draw;
+  if (!view.show || !enhanced(g) || !d.pulse || squares.length === 0) return;
+  const each = Math.min(SLEPT_MS, Math.floor(SLEEPS_MS / squares.length));
+  for (const at of squares) {
+    d.pulse(at);
+    try {
+      await g.p.sleep(each);
+    } finally {
+      d.unpulse?.();
+    }
   }
 }

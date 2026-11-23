@@ -431,3 +431,29 @@ describe("victory's cue (Enhanced; Ultima V's victoryTune)", () => {
     expect((await won('standard', false)).filter((t) => /pulse|victory/.test(t))).toEqual([]);
   });
 });
+
+describe('Sleep shown (Enhanced)', () => {
+  /** Sleep cast on foes at `at`, in `tileSet`; what it pulsed. */
+  async function slept(tileSet: 'standard' | 'original'): Promise<string[]> {
+    const f = field([[5, 5], [7, 3], [8, 8]]); // prettier-ignore
+    f.g.options.tileSet = tileSet;
+    f.b.foes.forEach((x) => x && (x.hp = 50));
+    f.b.foes[2]!.hp = 250; // too strong for the roll
+    f.g.random = () => 100;
+    const { mview } = spellView(f);
+    const seen: string[] = [];
+    f.p.draw.pulse = (square) => void seen.push(`pulse ${square?.join() ?? 'view'}`);
+    f.p.draw.unpulse = () => void seen.push('unpulse');
+    await castSpell(f.g, mview, 0, SP.Sleep);
+    expect(f.b.foes.slice(0, 3).map((x) => x!.asleep)).toEqual([true, true, false]);
+    return seen;
+  }
+
+  it('pulses each foe that falls asleep, one after another', async () => {
+    expect(await slept('standard')).toEqual(['pulse 5,5', 'unpulse', 'pulse 7,3', 'unpulse']);
+  });
+
+  it('shows nothing in Retro', async () => {
+    expect(await slept('original')).toEqual([]);
+  });
+});

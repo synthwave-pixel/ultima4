@@ -26,7 +26,7 @@ import type { Foe } from './battle.ts';
 import { FLEEING } from './blows.ts';
 import { chestInFight, openChest } from './chest.ts';
 import { foeAt, nextSquare, strikeShown, wake, type CombatView } from './combat.ts';
-import { fly } from './fightShow.ts';
+import { fly, sleptShown } from './fightShow.ts';
 import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
@@ -315,9 +315,18 @@ function frighten(f: Foe): void {
   f.hp = Math.min(f.hp, FLEEING - 1);
 }
 
-/** SPL_Sleep: every foe but the undead and the Balron asleep where the roll is its hit points or more (the Apple's). */
-function sleep(g: U4Game): boolean {
-  for (const f of g.battle!.foes) if (f && !UNDEAD.has(f.base) && f.base !== BALRON && g.random(0, 255) >= f.hp) f.asleep = true;
+/**
+ * SPL_Sleep: every foe but the undead and the Balron asleep where the roll is its hit points or more (the Apple's); in
+ * Enhanced each pulsed as it falls asleep (fightShow.ts).
+ */
+async function sleep(g: U4Game, view: MagicView): Promise<boolean> {
+  const slept: [number, number][] = [];
+  for (const f of g.battle!.foes)
+    if (f && !UNDEAD.has(f.base) && f.base !== BALRON && g.random(0, 255) >= f.hp) {
+      f.asleep = true;
+      slept.push([f.x, f.y]);
+    }
+  await sleptShown(g, view, slept);
   return true;
 }
 
