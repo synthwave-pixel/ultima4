@@ -192,7 +192,8 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: plainName(g, 'Ztats'), run: () => ztatsCommand(g, screen.ztats) });
   out.push({ label: 'Virtues', run: async () => (await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (await journalScreen(g, screen.journal), 'held') });
-  out.push({ label: 'Pass', run: async () => (say(g.data.exe.dungeon.lines.pass), true) });
+  // A move, as B's Pass (command): passed again, it folds with a count.
+  out.push({ label: 'Pass', run: async () => ((g.text.moving = true), say(g.data.exe.dungeon.lines.pass), true) });
   return out;
 }
 
@@ -230,8 +231,12 @@ function compassStep(g: U4Game, raw: number, say: (text: string) => void): Done 
 /** DNG_main's switch: the key's command. */
 async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<Done> {
   const say = (t: string): void => screen.say(t);
+  const way = raw === K.Up || raw === K.Down || raw === K.Left || raw === K.Right;
+  // A move - an advance, a retreat, a turn, a step by the compass: said again, it folds with a count (ui/text.ts), as
+  // Ultima V's dungeon.ts move.
+  if (way) g.text.moving = true;
   // The whole map up: the d-pad by the compass (compassStep).
-  if ((raw === K.Up || raw === K.Down || raw === K.Left || raw === K.Right) && byCompass(g)) return compassStep(g, raw, say);
+  if (way && byCompass(g)) return compassStep(g, raw, say);
   if (raw === K.Up) return advance(g, say) || true; // blocked, a turn all the same
   if (raw === K.Down) return retreat(g, say) || true;
   if (raw === K.Left || raw === K.Right) {
@@ -255,6 +260,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   // B (Space, X on a keyboard read as a controller) passes; Ultima V's Y casts. (X, its attack, has none to make here:
   // a fight below begins as the party meets its foes - nothing done, nothing said.)
   if (k === K.Space || k === Pad.B) {
+    g.text.moving = true; // passed again, it folds with a count as a move does (Ultima V's commands.ts)
     say(g.data.exe.dungeon.lines.pass);
     return true;
   }
@@ -343,6 +349,8 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
     if (awake(g.s)) {
       const t = g.text;
       t.select(MESSAGES);
+      // A turn begins at its prompt, as at Ultima V's (frame.ts commandPrompt; play.ts run): but for one still standing.
+      if (!prompted) t.endTurn();
       t.font = U4_OWN;
       if (!prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
       t.font = 0;
@@ -357,6 +365,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
       prompted = done === 'held' && logCursor(g) === prompt;
     } else {
+      g.text.endTurn(); // a turn of its own (play.ts run)
       say(g.data.exe.dungeon.lines.zzzzz);
       await g.p.sleep(ASLEEP_MS);
       done = true;
