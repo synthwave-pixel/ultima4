@@ -1473,3 +1473,34 @@ sound, and nothing on the field (`docs/superpowers/plans/2026-11-23-u4-combat-fe
   of two members stepping North is no longer counted on the first's line ("North (x2)") till the next name prints;
   one member's moves made again still fold with their name. Every attack in a fight reads "Attack: <way>" on one line -
   the Commands menu's and the snap attack's said no way at all, and A's "Dir:" put its answer on a line of its own.
+
+## Menus and lists (2026-11-23)
+
+The owner's review set Ultima IV's menus beside Ultima V's (`docs/superpowers/plans/2026-11-23-u4-menus.md`;
+`restoreView.test.ts`, `playList.test.ts`, `memberPick.test.ts`, `stepBack.test.ts`). No rule, roll or turn changed:
+the fuzz's 2,000 fights roll the same numbers before and after.
+
+- **A port bug, fixed in every mode: letters left beside a talk's Yes and No.** The shared menus put the view back
+  through the play screen's `restore` hook (game/menu.ts restoreView; Ultima V's playHooks.ts); Ultima IV's play screen
+  gave none, and its talk menus put nothing back as they closed, so a Yes and No box was drawn beside the letters and
+  frame of the longer topics list before it. Ultima IV's screen now has the hook - the view's text cells cleared, the
+  view, a townsman's words and the panel drawn again - and the talk's, the shops', the healers' and Lord British's
+  menus put the view back as they close.
+- **Lists as boxes (the port's, as Ultima V's playRows).** Ultima IV's own `playRows` (Ultima V's reads Ultima V's
+  fight): low in the view, or at its top in a fight where the member whose turn it is stands in the field's lower
+  half. Such a box draws no note at its foot, so a line's note (Auto combat's, Change View's, a class's refusal) is a
+  card on the party panel while the bar is on it.
+- **Member picks on the panel** (Ultima V's selectMember): Ready's and Wear's, Stats', Cast's (each member's magic
+  shown), a spell's, Who opens?, New Order's. Told to the tests and the pilot as a menu of the members' names.
+- **B one level back.** Ultima V does not do this (checked on its own build: B on Ready's items says Done and returns
+  to the prompt); the owner asked for it. From a letter's command (Classic R, C, U, Z) B at its first question is the
+  prompt, as before. Mix still spends its turn as 1985's, so it does not step back. At the bare prompt B passes, as
+  Ultima V's, but a B within 250 ms of one that backed out of a menu is that press come twice.
+- **Wording (Ultima IV's own strings only).** "Talk-North" and "Player: Iolo" on one line where "Talk Dir:" and
+  "Stats for:" wrapped their answer; the lists titled in Ultima V's sentence case (Ready weapon, Wear armour; 1985's
+  own words in the log kept); the greyed Save game's note in a town shortened to fit its four rows; Ready it? in a
+  titled box; the shops' prices in a column; a town's name centred in capitals; the log growing up from its foot.
+- **Not done here (shared code).** The new character's boxes (How art thou addressed?, Thine Adventure) are the
+  shared characterQuestions.ts and menu.ts framedBox, Ultima V's too; the merchants' words are not yet put in
+  quotes, which wants each shop line sorted into narration and speech.
+
