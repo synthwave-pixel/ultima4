@@ -1,0 +1,83 @@
+/**
+ * fightShow.ts
+ *
+ * What a fight shows of what happens in it, beyond the view drawn again and the log (the owner's, 2026-11-23: the
+ * fights drew almost nothing). 1985's presentation, in every interface and look: the hit tile (hit_tile) laid on the
+ * view square by square along a shot, a blow and a spell's bolt, and on the one struck, each frame the view as it last
+ * stood with the tile on it (C_3C54, C_36C7: U4_COMBA.C C_61D1, C_60F1, TryDamage, DrawBlow; U4_AI.C C_978C, C_9BE5,
+ * C_96B9, C_9764, CheckJinx; U4_SPELL.C C_6466, SPL_Tremor); the hurt member's row on the panel inverted about the
+ * hurt (Gra_11). Enhanced adds Ultima V's on top (its combat.ts hitFlash, victoryTune): a burst on a member hurt and
+ * on one who falls.
+ *
+ * Drawn only where the fight's screen gives a show (play.ts): the rules' code calls these at 1985's drawing points
+ * and they do nothing without one - the sims and the tests run as ever. Nothing here spends the game's dice or draws
+ * the view by the screen's `draw` (the fuzz's spends its own dice on it).
+ */
+
+import { enhanced } from './enhanced.ts';
+import type { U4Game } from './game.ts';
+
+/** What the fight's screen draws for a show (play.ts). */
+export interface FightShow {
+  /** The view as it was last drawn, with Ultima IV's `tile` on field square (x, y) in place of what stands there. */
+  tile(x: number, y: number, tile: number): void;
+  /** The view as it was last drawn, nothing laid on it. */
+  view(): void;
+  /** The view drawn afresh from the fight as it stands now (C_3C54 with hit_tile 0). */
+  clear(): void;
+  /** Member `i`'s row on the party panel inverted; again, put back (Gra_11). */
+  row(i: number): void;
+}
+
+/** Whatever carries a show: a fight's screen (combat.ts CombatView), a spell's (spellCard.ts MagicView). */
+export interface Shows {
+  show?: FightShow | undefined;
+}
+
+/** A square of a missile's or a bolt's flight, in ms. */
+export const SQUARE_MS = 35;
+/** A blow's square (0x4D) before the hit or the miss. */
+export const BLOW_MS = 70;
+/** The least a hit tile is shown: its sounds play while it is. */
+export const HIT_MS = 110;
+/** A burst's frame (Ultima V's HIT_FRAME_MS): three, growing. */
+export const BURST_MS = 60;
+/** A foe's step seen before the next foe's turn; the foes' half's steps at most this in all. */
+export const FOE_STEP_MS = 60;
+export const FOES_STEPS_MS = 480;
+/** Victory's cue (Enhanced). */
+export const VICTORY_MS = 500;
+
+/** The tile flown along `squares` (field squares, in order), a square at a time. */
+export async function fly(g: U4Game, view: Shows, squares: readonly (readonly [number, number])[], tile: number): Promise<void> {
+  const show = view.show;
+  if (!show) return;
+  for (const [x, y] of squares) {
+    show.tile(x, y, tile);
+    await g.p.sleep(SQUARE_MS);
+  }
+}
+
+/** What is shown held: till the sounds started so far have played (sounding.ts), and for `ms` at the least. */
+export async function shownFor(g: U4Game, view: Shows, ms: number): Promise<void> {
+  if (!view.show) return;
+  await Promise.all([g.sounding, g.p.sleep(ms)]);
+}
+
+/** Enhanced: Ultima V's burst over field square (x, y), growing over three frames, then taken away - red, or blue for magic. */
+export async function burst(g: U4Game, view: Shows, x: number, y: number, magic: boolean): Promise<void> {
+  const d = g.draw;
+  if (!view.show || !enhanced(g) || !d.burst) return;
+  for (let frame = 1; frame <= 3; frame++) {
+    d.burst(x, y, frame, magic);
+    await g.p.sleep(BURST_MS);
+  }
+  d.burst(x, y, 0, magic);
+}
+
+/** One who falls at (x, y), still in sight: Enhanced's burst over them, then the view afresh - gone (1985 leaves no corpse). */
+export async function fall(g: U4Game, view: Shows, x: number, y: number, magic: boolean): Promise<void> {
+  if (!view.show) return;
+  await burst(g, view, x, y, magic);
+  view.show.clear();
+}

@@ -45,6 +45,7 @@ import type { Mark } from './shops.ts';
 import { soundAfter } from './sounding.ts';
 import { spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
+import { BLOW_MS, fall, fly, HIT_MS, shownFor, type FightShow } from './fightShow.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -55,6 +56,8 @@ export interface CombatView {
   panel(weigh?: (member: number) => Mark | null): void;
   /** The Pause menu (pause.ts), where the screen has one (its Party order grey in a fight). */
   pause?(): Promise<unknown>;
+  /** What the screen draws of a blow, a shot or a spell (fightShow.ts): play.ts's; none in the sims and most tests. */
+  show?: FightShow | undefined;
 }
 
 export type Ending = 'won' | 'fled' | 'lost';
@@ -70,6 +73,11 @@ const OIL = 9;
 const ROUND_PAUSE = 250;
 const HALBERD = 10;
 const MAGIC_AXE = 11;
+const MAGIC_WAND = 14;
+/** The hit tiles (C_3C54's hit_tile): a blow's or a missile's square, a magic flash, a hit. */
+const BLOW_TILE = 0x4d;
+const MAGIC_TILE = 0x4e;
+const HIT_TILE = 0x4f;
 const LORD_BRITISH = 0x5e;
 const FIRE = 0x46;
 const ABYSS = 0x18;
@@ -202,15 +210,42 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   view.say(`${name} ${woundWord(f.hp, g.data.exe.monsterHp[creatureIndex(f.base)])}`);
 }
 
-/** w_missed: "Missed!" - and oil sets the ground where it fell alight. */
+/**
+ * strikeFoe as the screen shows it (fightShow.ts): `tile` laid on the foe while the blow's sounds play (TryDamage's
+ * hit_tile, C_6466's bolt, CheckJinx's and Tremor's 0x4F; 0 none, as a field's burn), the view afresh - and one killed,
+ * in sight under its hit till then, falls (Enhanced's burst, blue for `magic`).
+ */
+export async function strikeShown(
+  g: U4Game,
+  view: CombatView,
+  foe: number,
+  killer: number,
+  damage: number,
+  tile: number,
+  magic: boolean,
+): Promise<void> {
+  const b = g.battle!;
+  const { x, y } = b.foes[foe]!;
+  const show = view.show;
+  if (tile) show?.tile(x, y, tile);
+  strikeFoe(g, view, foe, killer, damage);
+  if (!show) return;
+  await shownFor(g, view, HIT_MS);
+  if (b.foes[foe]) return show.clear();
+  show.view();
+  await fall(g, view, x, y, magic);
+}
+
+/** w_missed: "Missed!" - and oil sets the ground where it fell alight; what was flown taken off the view. */
 function missed(g: U4Game, view: CombatView, i: number, x: number, y: number): void {
   view.say('Missed!');
   const b = g.battle!;
   if (g.s.members[i].weapon === OIL && b.field[y * 11 + x] >= 0x03) b.field[y * 11 + x] = FIRE;
+  view.show?.clear();
 }
 
 /** TryDamage: member `i`'s blow on `foe` - missed (the Abyss's lesser weapons always), or struck for its damage. */
-function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): void {
+async function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): Promise<void> {
   const m = g.s.members[i];
   const b = g.battle!;
   const f = b.foes[foe]!;
@@ -218,8 +253,25 @@ function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): void {
   if (!memberHits(m.dex, g.random(0, 255))) return missed(g, view, i, f.x, f.y);
   if (m.weapon === OIL && b.field[f.y * 11 + f.x] >= 0x03) b.field[f.y * 11 + f.x] = FIRE;
   const damage = memberDamage(m.str, g.data.exe.weaponValues[m.weapon], () => g.random(0, 255));
-  strikeFoe(g, view, foe, i, damage);
+  await strikeShown(g, view, foe, i, damage, m.weapon === MAGIC_WAND ? MAGIC_TILE : HIT_TILE, false);
   if (b.foes[foe]) b.snap = foe; // kept as the snap target while it stands (snap.ts)
+}
+
+/**
+ * DrawBlow: the magic axe thrown two squares or more comes back - 0x4D drawn from (x, y), where it ended, `flown`
+ * squares toward member `i` (the last on their own square), then taken off the view.
+ */
+async function axeBack(g: U4Game, view: CombatView, i: number, x: number, y: number, flown: number): Promise<void> {
+  const at = g.battle!.party[i];
+  if (!view.show || !at || g.s.members[i].weapon !== MAGIC_AXE || flown < 2) return;
+  const [dx, dy] = [Math.sign(at.x - x), Math.sign(at.y - y)];
+  const back: [number, number][] = [];
+  for (let k = 0; k < flown; k++) {
+    [x, y] = nextStep(g.battle!, x, y, dx, dy) ?? [x, y];
+    back.push([x, y]);
+  }
+  await fly(g, view, back, BLOW_TILE);
+  view.show.clear();
 }
 
 /** C_60F1: a missile or a thrown weapon from (x, y) down `d` - oil as far as the range asked; a dagger or oil spent. */
@@ -238,14 +290,23 @@ async function shoot(g: U4Game, view: CombatView, i: number, x: number, y: numbe
     } else g.s.weapons[m.weapon]--;
   }
   const b = g.battle!;
+  // Flown square by square in 0x4D, the magic wand's 0x4E (C_60F1's hit_tile), the axe coming back after (DrawBlow).
+  const tile = m.weapon === MAGIC_WAND ? MAGIC_TILE : BLOW_TILE;
+  let flown = 0;
   for (; range > 0; range--) {
     const n = nextSquare(b, x, y, d);
-    if (!n) return missed(g, view, i, x, y);
+    if (!n) break;
     [x, y] = n;
+    flown++;
+    await fly(g, view, [n], tile);
     const f = foeAt(b, x, y);
-    if (f >= 0) return tryDamage(g, view, i, f);
+    if (f >= 0) {
+      await tryDamage(g, view, i, f);
+      return axeBack(g, view, i, x, y, flown);
+    }
   }
   missed(g, view, i, x, y);
+  await axeBack(g, view, i, x, y, flown);
 }
 
 /** C_61D1: member `i` attacks `d` (the last dagger or oil kept, keepsLast: at arm's length alone). */
@@ -261,6 +322,9 @@ export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir):
   if (w === HALBERD) [x, y] = [x + STEP[d][0], y + STEP[d][1]];
   const n = nextSquare(b, x, y, d);
   if (n) {
+    // C_61D1: the blow's square drawn (0x4D) before the hit or the miss.
+    view.show?.tile(n[0], n[1], BLOW_TILE);
+    if (view.show) await g.p.sleep(BLOW_MS);
     const f = foeAt(b, n[0], n[1]);
     if (f >= 0) return tryDamage(g, view, i, f);
     if (w === DAGGER && kept) view.say(`Last ${g.data.exe.weaponNames[w]} kept`);
