@@ -3616,7 +3616,7 @@
       (t) => t.tile && B.walkable(t.tile) && [t.to1, t.to2].some(([px, py]) => px | py && !B.walkable(b.field[py * 11 + px])),
     );
     /** The first step toward `side` (or onto (tx, ty)), round what stands, through fields: [facing, a field first]. */
-    const toward = (side, tx = -1, ty = -1, round = true) => {
+    const toward = (side, tx = -1, ty = -1, round = true, fields = true) => {
       const seen = new Map([[at.y * 11 + at.x, -1]]);
       const queue = [at.y * 11 + at.x];
       for (let h = 0; h < queue.length; h++) {
@@ -3636,7 +3636,8 @@
           }
           const j = ny * 11 + nx;
           if (nx === tx && ny === ty) return first;
-          if (seen.has(j) || (round && taken.has(j)) || closerAt(nx, ny) || !(B.walkable(b.field[j]) || isField(b.field[j]))) continue;
+          if (seen.has(j) || (round && taken.has(j)) || closerAt(nx, ny) || !(B.walkable(b.field[j]) || (fields && isField(b.field[j]))))
+            continue;
           seen.set(j, first);
           queue.push(j);
         }
@@ -3644,8 +3645,13 @@
       return null;
     };
     const ways = (round) => {
-      let f = toward(sides[0], -1, -1, round);
-      for (const t of openers) if (f === null && !(t.at[0] === at.x && t.at[1] === at.y)) f = toward(-1, t.at[0], t.at[1], round);
+      // A way with no field to cross first (Wrong's second level: a lone bard with no magic passed eleven thousand turns
+      // before two energy fields straight ahead, a clear way round them beside him), then through fields.
+      let f = null;
+      for (const fields of [false, true]) {
+        if (f === null) f = toward(sides[0], -1, -1, round, fields);
+        for (const t of openers) if (f === null && !(t.at[0] === at.x && t.at[1] === at.y)) f = toward(-1, t.at[0], t.at[1], round, fields);
+      }
       return f;
     };
     // Where the way needs an energy field dispelled, the member who can cast Dispel goes, and the rest stand off its
@@ -4650,6 +4656,8 @@
     ];
     const out = [];
     B.log.leg ??= [];
+    // Taken up below ground (a reload mid-dungeon, its goal had): out by any way up first, every step after being above.
+    if (g.inDungeon && g.s.location !== 0x18) await B.dungeon([{ out: true }]);
     for (const [name, done, run] of steps) {
       if (!alive()) break;
       if (only && !only.includes(name)) continue;
