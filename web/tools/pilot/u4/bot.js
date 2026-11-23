@@ -2918,6 +2918,13 @@
    */
   B.castSkull = async () => {
     if (!holds(ITEMS.skull)) return holds(ITEMS.castSkull);
+    // By the inlet's fleet's run, as bot.openAbyss (a plain voyage into the inlet meets the fleet's broadsides and is
+    // given up), then on to the mouth.
+    if (g.town) await B.leave();
+    if (B.region(g.s.x, g.s.y) !== B.region(...MOUTH)) {
+      await endReady;
+      if (!(await B.runFleet())) return false;
+    }
     if (!(await B.travel(...MOUTH))) return false;
     await B.toPrompt();
     if (g.s.location !== 0 || g.s.x !== MOUTH[0] || g.s.y !== MOUTH[1]) return false;
@@ -4066,11 +4073,13 @@
     // The lagoon's east shore on the inlet's row: the first land east of the inlet.
     let shore = ix + 1;
     while (shore < ix + 20 && W[iy * 256 + shore] < 0x02) shore++;
-    if (!(await B.sailTo(ix - 1, iy))) return false;
-    await B.mountWheel();
+    // Aboard in the lagoon already (a run before given up there, boxed in by the ships left): on from where she lies.
+    const inside = !!B.ship() && g.s.x >= ix && g.s.x < shore && Math.abs(g.s.y - iy) <= 8;
+    if (!inside && !(await B.sailTo(ix - 1, iy))) return false;
+    if (!inside) await B.mountWheel();
     const deaths = B.log.deaths;
     // A wind that blows from the east (U.play.wind 2: toward the west) holds the ship back: waited out here.
-    await B.waitUntil(() => U.play?.wind !== 2 || !B.ship(), windWait);
+    if (!inside) await B.waitUntil(() => U.play?.wind !== 2 || !B.ship(), windWait);
     B.note('fleet', { hull: g.s.hull, wind: U.play?.wind });
     // East, a press at a time (a ship turns before she sails another way; the wind may hold her): to the square before
     // the shore, then X-it and ashore.
@@ -4113,9 +4122,9 @@
     // Each press planned afresh over the lagoon's water round whatever stands on it (a pirate, or a ship a beaten one
     // left - the run's fourth sinking was a ship pressed east against one for twenty turns under the fleet's fire); a
     // pirate in the way and beside, attacked (boarded).
-    const lagoonStep = (goals) => {
-      const seen = new Map([[`${g.s.x},${g.s.y}`, null]]);
-      const queue = [[g.s.x, g.s.y]];
+    const lagoonStep = (goals, from = [g.s.x, g.s.y]) => {
+      const seen = new Map([[from.join(','), null]]);
+      const queue = [from];
       for (let h = 0; h < queue.length; h++) {
         const [x, y] = queue[h];
         for (const [name, nx, ny] of near(x, y)) {
@@ -4128,12 +4137,43 @@
       }
       return null;
     };
+    /** The steps on foot over the ships joined to the party's to one from which open water leads to a stop, or null. */
+    const shipHop = () => {
+      const seen = new Map([[`${g.s.x},${g.s.y}`, []]]);
+      const queue = [[g.s.x, g.s.y]];
+      for (let h = 0; h < queue.length; h++) {
+        const [x, y] = queue[h];
+        for (const [name, nx, ny] of near(x, y)) {
+          const k = `${nx},${ny}`;
+          if (seen.has(k) || !inLagoon(nx, ny) || !craftAt(nx, ny)) continue;
+          const steps = [...seen.get(`${x},${y}`), name];
+          seen.set(k, steps);
+          if (lagoonStep(stops(), [nx, ny]) || stops().has(k)) return steps;
+          queue.push([nx, ny]);
+        }
+      }
+      return null;
+    };
     for (let k = 0; k < 160 && alive() && B.ship() && !stops().has(`${g.s.x},${g.s.y}`); k++) {
       if (B.log.deaths !== deaths) return false;
       await B.toPrompt();
       const d = lagoonStep(stops());
       if (d) {
         await B.step(d);
+        continue;
+      }
+      // Boxed in by the ships beaten pirates left (and mountains): out on foot across them to one with open water to
+      // the landing, and aboard her.
+      const hop = shipHop();
+      if (hop) {
+        await B.cmd(/^(X-it|Disembark)$/);
+        for (const step of hop) {
+          await B.toPrompt();
+          await B.step(step);
+        }
+        await B.toPrompt();
+        await B.cmd(/^Board$/);
+        B.note('fleet hop', { at: [g.s.x, g.s.y], aboard: !!B.ship() });
         continue;
       }
       const beside = DIRS.find(([, dx, dy]) =>
