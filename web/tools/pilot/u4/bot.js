@@ -630,7 +630,8 @@
       const [x, y] = [g.s.x + dx, g.s.y + dy];
       const t = beyond(x, y) ? -1 : town.map[y * 32 + x];
       if (t === DOOR && dx) await B.cmd(`Open (${DIR_WORD[dir]})`);
-      else if (t === LOCKED && dx) await B.cmd(new RegExp(`^(Jimmy|Pick lock) \\(${DIR_WORD[dir]}\\)$`));
+      // (Its way in brackets, or bare where the keys' count fitted the line to the box: playList.ts fitLine.)
+      else if (t === LOCKED && dx) await B.cmd(new RegExp(`^(Jimmy|Pick lock) \\(?${DIR_WORD[dir]}\\)?( \\(?x\\d+\\)?)?$`));
       await B.toPrompt();
     }
     B.key(dir);
@@ -4150,7 +4151,7 @@
       }
       // Light where it is dark and torches are held.
       if (s.flying === 0 && s.torches > 0) {
-        await dCmd(/^Ignite torch$/);
+        await dCmd(/^Ignite torch( \(?x\d+\)?)?$/); // (the torches held on its line: playList.ts counted)
         continue;
       }
       const way = dPlan([s.location, s.z, s.x, s.y, -1], reachedOf(goal));

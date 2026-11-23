@@ -43,13 +43,14 @@ export function listWidth(g: U4Game, lettered: boolean): number {
 
 /**
  * A line fitted to `width`: as it is; else its count without brackets ("Peer at a gem x12"), then its way ("Pick lock
- * east x2"), "Auto" alone for Auto combat; else cut.
+ * east x2"), "Auto" alone for Auto combat, then without its count; else cut.
  */
 export function fitLine(label: string, width: number): string {
   const steps = [
     (l: string) => l.replace(/ \(x(\d+)\)$/, ' x$1'),
     (l: string) => l.replace(/ \((north|east|south|west)\)/, ' $1'),
     (l: string) => l.replace(/^Auto combat: /, 'Auto: '),
+    (l: string) => l.replace(/ x\d+$/, ''), // the count, before the words are cut
   ];
   let l = label;
   for (const step of steps) {

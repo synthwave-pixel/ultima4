@@ -181,5 +181,6 @@ describe('the Commands lines that spend something say how many are held (Ultima 
 
   it('fitLine: a way in brackets loses them before the line is cut', () => {
     expect(fitLine('Pick lock (east) (x2)', 18)).toBe('Pick lock east x2');
+    expect(fitLine('Pick lock (east) (x12)', 16)).toBe('Pick lock east'); // the count gone before the words are cut
   });
 });
