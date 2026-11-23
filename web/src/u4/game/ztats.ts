@@ -64,7 +64,7 @@ export async function showZtats(g: U4Game, view: ZtatsView, first: number): Prom
     const lines = enhanced(g) ? listLines(g, page) : null;
     if (enhanced(g)) drawEnhancedPage(g, page, top);
     else drawRetroPage(g, page);
-    const k = await promptKey(g, () => view.idle?.());
+    const k = await promptKey(g, () => view.idle?.(), false); // a page: no cursor
     // Start or Select: the Pause menu over the page, as over any menu in play (game/input.ts menuKey asks g.play.pause,
     // U4Play's pauseOverMenu: saving grey, a command part done); the page drawn again after.
     if ((k === Pad.Start || k === Pad.Select) && g.inPlay && !g.paused && g.play.pause) {

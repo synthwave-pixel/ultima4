@@ -19,6 +19,7 @@ import type { AuraKind } from './aura.ts';
 import type { U4Game } from './game.ts';
 import { HORSE_W } from './move.ts';
 import type { Mark } from './shops.ts';
+import { U4_OWN } from '../ui/fonts.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
 
 /** Whether the Enhanced interface is chosen (Gameplay's Interface; settings.ts tileSet 'standard'). */
@@ -147,6 +148,18 @@ function cap(g: U4Game, side: number): void {
   [w.fg, w.bg] = [Colour.blue, 0];
   g.text.printCap(side);
   [w.fg, w.bg] = [fg, bg];
+}
+
+/**
+ * The command prompt where the log's cursor stands: in Enhanced Ultima V's (frame.ts commandPrompt, leftArrow) - the
+ * border's cap in its blue, joined to the frame beside the log - and in Retro 1985's white arrow (Ultima IV's own 0x10).
+ */
+export function printPrompt(g: U4Game): void {
+  if (enhanced(g)) return cap(g, 2);
+  const t = g.text;
+  t.font = U4_OWN;
+  g.printChar(0x10);
+  t.font = 0;
 }
 
 /** A state's colour (Ultima V's frame.ts stateColour, as the ultima3 port's): poisoned green, asleep lavender, dead grey. */

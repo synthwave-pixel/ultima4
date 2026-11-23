@@ -405,12 +405,14 @@ function printed(p: FakePlatform): () => string {
   let raw = '';
   const print = p.text.printChar.bind(p.text);
   p.text.printChar = (ch: number) => {
-    raw += String.fromCharCode(ch);
+    // The borders' caps (the panel's, the moons') are no prompt: the prompt is the log's.
+    if (ch !== 0x02 || p.text.current === 2) raw += String.fromCharCode(ch);
     print(ch);
   };
   return () => raw;
 }
-const PROMPT = String.fromCharCode(0x10);
+/** The prompt as Enhanced draws it: the border's cap (enhanced.ts printPrompt). */
+const PROMPT = String.fromCharCode(0x02);
 /** Two prompts with nothing between on one line of the log. */
 const doubled = (raw: string): boolean => raw.split('\n').some((line) => line.split(PROMPT).length > 2);
 

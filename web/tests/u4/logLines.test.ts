@@ -29,7 +29,8 @@ afterEach(() => {
   setDevMode(false);
 });
 
-const PROMPT = '\x10';
+/** The prompt as Enhanced draws it: the border's cap (enhanced.ts printPrompt), 1985's arrow (0x10) in Retro. */
+const PROMPT = '\x02';
 /** The log's rows (0x0b-0x17, columns 0x18-0x27) with anything on, as the screen shows them. */
 const log = (p: FakePlatform): string[] =>
   p.rows
@@ -152,6 +153,8 @@ describe("A's menu's commands name themselves", () => {
 });
 
 describe('one prompt at a time', () => {
+  // Retro's prompt: 1985's arrow.
+  const PROMPT = '\x10';
   // In Retro, where the log is whole below as above (Enhanced's small map covers its top rows there: logInSight).
   it('a cheat that goes from Britannia into a dungeon leaves one prompt, not two (Retro)', async () => {
     setDevMode(true);

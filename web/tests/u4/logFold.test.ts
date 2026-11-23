@@ -40,7 +40,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const PROMPT = '\x10';
+/** The prompt as Enhanced draws it: the border's cap (enhanced.ts printPrompt), 1985's arrow (0x10) in Retro. */
+const PROMPT = '\x02';
 const GRASS = 0x04;
 const MOUNTAINS = 0x08;
 /**
@@ -120,16 +121,28 @@ describe("Ultima IV's log folds a walk", () => {
     expect(log(p)).toEqual([`${PROMPT}North (x3)`, `${PROMPT}East (x3)`, PROMPT]);
   });
 
-  it("takes a fold back for a step found blocked, the prompt drawn again in Ultima IV's own lettering", async () => {
+  it("takes a fold back for a step found blocked, the prompt drawn again in Ultima IV's own lettering (Retro)", async () => {
     const { g, p } = onGrass((at) => at(0, 0) === GRASS && at(0, -1) === GRASS && at(0, -2) === GRASS && at(0, -3) === MOUNTAINS);
+    g.options.tileSet = 'original';
     const drawn = fonts(g);
     await held(g, p, [PAD.Up], 3);
     await play(g);
     // North, North; then North begins as the last did and finds the way blocked: shown whole, its North printed again.
-    expect(log(p)).toEqual([`${PROMPT}North (x2)`, `${PROMPT}North`, 'Blocked!', PROMPT]);
-    const again = rowOf(p, `${PROMPT}North`);
+    const arrow = '\x10';
+    expect(log(p)).toEqual([`${arrow}North (x2)`, `${arrow}North`, 'Blocked!', arrow]);
+    const again = rowOf(p, `${arrow}North`);
     expect(drawn[again][0x18]).toBe(U4_OWN);
-    expect(drawn[rowOf(p, `${PROMPT}North (x2)`)][0x18]).toBe(U4_OWN);
+    expect(drawn[rowOf(p, `${arrow}North (x2)`)][0x18]).toBe(U4_OWN);
+  });
+
+  it('takes a fold back for a step found blocked, the prompt drawn again as the border’s cap (Enhanced)', async () => {
+    const { g, p } = onGrass((at) => at(0, 0) === GRASS && at(0, -1) === GRASS && at(0, -2) === GRASS && at(0, -3) === MOUNTAINS);
+    await held(g, p, [PAD.Up], 3);
+    await play(g);
+    expect(log(p)).toEqual([`${PROMPT}North (x2)`, `${PROMPT}North`, 'Blocked!', PROMPT]);
+    const cells = (g.text as unknown as { cells: { cap: number }[][] }).cells;
+    expect(cells[rowOf(p, `${PROMPT}North`)][0x18].cap).toBe(2);
+    expect(cells[rowOf(p, `${PROMPT}North (x2)`)][0x18].cap).toBe(2);
   });
 
   it('folds a pass made again, B held', async () => {

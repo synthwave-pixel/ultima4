@@ -79,7 +79,7 @@ import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
-import { logCursor, logInSight, mirrorOffered, remastered } from './enhanced.ts';
+import { logCursor, logInSight, mirrorOffered, printPrompt, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawChamber, inChamber } from './codex.ts';
 import { drawDungeon } from './dungeonView.ts';
@@ -1275,9 +1275,8 @@ export class U4Play implements MoveWorld {
         // A turn begins at its prompt, as at Ultima V's (frame.ts commandPrompt): the last one's lines are those this
         // one may fold into (ui/text.ts endTurn) - but for a prompt still standing, whose turn goes on.
         if (!this.prompted) t.endTurn();
-        t.font = U4_OWN;
-        if (!this.prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
         t.font = 0;
+        if (!this.prompted) printPrompt(g); // the prompt (still standing after a menu backed out of): enhanced.ts
         const prompt = logCursor(g);
         // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
         g.awaitingCommand = true;

@@ -8,6 +8,7 @@
  */
 
 import { asPad } from '../../game/input.ts';
+import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 
 /**
@@ -19,10 +20,40 @@ export function padKey(g: U4Game, raw: number): number {
   return g.options.input === 'controller' ? asPad(g, raw) : raw;
 }
 
-/** The next key at a prompt (waitKey, `idle` meanwhile), read by padKey: never a letter that is no button. */
-export async function promptKey(g: U4Game, idle: () => void): Promise<number> {
-  for (;;) {
-    const k = padKey(g, await g.p.waitKey(idle));
-    if (k !== 0) return k;
+/** Ultima V's turning cursor (game/input.ts rawKey): its four frames, from 5, in the font's symbols. */
+const CURSOR_FIRST = 5;
+const CURSOR_FRAMES = 4;
+
+/**
+ * The next key at a prompt (waitKey, `idle` meanwhile), read by padKey: never a letter that is no button. In Enhanced,
+ * where `cursor` asks it (not Ztats' pages), Ultima V's cursor turns where the text's cursor stands, a frame each idle,
+ * and the key rubs it out (input.ts rawKey); never drawn, nothing is rubbed out. Retro shows none, as 1985.
+ */
+export async function promptKey(g: U4Game, idle: () => void, cursor = true): Promise<number> {
+  const t = g.text;
+  let frame = 0;
+  let drawn = false;
+  const put = (c: number): void => {
+    const was = t.advance;
+    t.advance = false;
+    t.printChar(c);
+    t.advance = was;
+  };
+  const turning = cursor && enhanced(g);
+  const wait = turning
+    ? (): void => {
+        put(CURSOR_FIRST + frame);
+        frame = (frame + 1) % CURSOR_FRAMES;
+        drawn = true;
+        idle();
+      }
+    : idle;
+  try {
+    for (;;) {
+      const k = padKey(g, await g.p.waitKey(wait));
+      if (k !== 0) return k;
+    }
+  } finally {
+    if (drawn) put(0x20);
   }
 }
