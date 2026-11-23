@@ -16,7 +16,8 @@
  *
  * To change one piece of new art:
  *   1. Edit its grid or shape in u4newTiles.ts (a tile) or u4newCorridor.ts (a corridor piece). A tile Ultima V has art
- *      for is not drawn here: move its row in artMap.ts instead (and `npm run u4bake`, tools/art/u4bake.ts).
+ *      for is not drawn here, but by a ruling (the shallows, `new at 03`): move its row in artMap.ts instead (and
+ *      `npm run u4bake`, tools/art/u4bake.ts).
  *   2. Run this tool (`npm run u4art`). To draw a tile that is not yet new, change its row in artMap.ts to `new` first and draw it.
  *   3. Look at it on the preview page (`npm run dev`, then /u4newart.html): Ultima IV's own tile, the stand-in it
  *      replaces and the new art side by side; the corridor's pieces at each depth beside 8e's scaled stand-ins.

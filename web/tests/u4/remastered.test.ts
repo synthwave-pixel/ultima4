@@ -125,9 +125,11 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
 
   it("draws an Ultima V row as Ultima V's tile, and Ultima IV's own in cells past the Standard sheet's", () => {
     for (const row of ART_MAP) if (row.source.kind === 'u5' || row.source.kind === 'sheet') expect(r.tileOf[row.u4]).toBe(row.source.tile);
-    const own = ART_MAP.filter((row) => row.source.kind === 'own' || row.source.kind === 'new' || row.source.kind === 'plate').map(
-      (row) => row.u4,
-    );
+    // New art in an Ultima V tile's place (the shallows) is drawn as that tile.
+    for (const row of ART_MAP) if (row.source.kind === 'new' && row.source.at !== undefined) expect(r.tileOf[row.u4]).toBe(row.source.at);
+    const own = ART_MAP.filter(
+      (row) => row.source.kind === 'own' || (row.source.kind === 'new' && row.source.at === undefined) || row.source.kind === 'plate',
+    ).map((row) => row.u4);
     const cells = own.map((t) => r.tileOf[t]);
     expect(new Set(cells).size).toBe(cells.length);
     expect(Math.min(...cells)).toBe(640 + (own[0] & 3)); // past the sheet's 20 rows of 32
@@ -254,7 +256,8 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     const shapes = u4Files().get('SHAPES.EGA');
     for (const r of [makeArt(true, ART_MAP, false), makeArt(true, standIns())])
       for (const row of ART_MAP) {
-        if (row.source.kind !== 'new') continue;
+        // A `new at` row's stand-in is Ultima V's tile (shallows.test.ts).
+        if (row.source.kind !== 'new' || row.source.at !== undefined) continue;
         const cell = r.tileOf[row.u4];
         expect(r.tiles.subarray(cell * 128, cell * 128 + 128), `0x${row.u4.toString(16)}`).toEqual(
           shapes.subarray(row.u4 * 128, row.u4 * 128 + 128),

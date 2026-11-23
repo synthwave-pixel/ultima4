@@ -36,6 +36,8 @@ const edge = (t: number): number[] => Array.from({ length: 16 }, (_, i) => [at(t
 const differ = (a: number, b: number): boolean => tile(a).some((v, i) => v !== tile(b)[i]);
 /** Furniture and opaque pieces: the castle, the rails, the hull, the boards - every other new tile a figure or a thing lifted whole. */
 const HULL_SIDE = 0x48;
+/** The shallows: water, drawn whole as Ultima V's water is (originals.ts OUTDOORS), opaque to every edge. */
+const SHALLOWS = 0x02;
 
 describe('the new tiles drawn', () => {
   it('draws every `new` row of the map, and nothing the map does not call new', () => {
@@ -67,7 +69,7 @@ describe('the new tiles drawn', () => {
         tile(t).some((v) => v !== 0),
         hex(t),
       ).toBe(true);
-      if (t !== HULL_SIDE && !(t >= 0x7a && t <= 0x7d)) expect(edge(t), hex(t)).toContain(0);
+      if (t !== HULL_SIDE && t !== SHALLOWS && !(t >= 0x7a && t <= 0x7d)) expect(edge(t), hex(t)).toContain(0);
     }
   });
 

@@ -100,17 +100,20 @@ describe('the Ultima IV-to-art map', () => {
     // Plan 8c's rulings: the bridge's two rails and the hull side (no Ultima V piece draws them), the phantom (Ultima V's
     // other ghost is the trapped souls', in raw colours). Plan 8f's: Lord British's castle (Ultima V's is three by two,
     // its lower row the towers cut), the board (the signs' blank squares, the tables, the throne: 8d review's ruling).
-    const ruled = [0x19, 0x1a, 0x48, ...range(0xbc, 0xbf), 0x0d, 0x0e, 0x0f, ...range(0x7a, 0x7d)];
+    // The owner's (2026-11-22): the shallows, which no ship sails, lighter than Ultima V's (its 0x03 is its water's waves
+    // on black but for a few light cyan specks), drawn in that tile's place.
+    const ruled = [0x19, 0x1a, 0x48, ...range(0xbc, 0xbf), 0x0d, 0x0e, 0x0f, ...range(0x7a, 0x7d), 0x02];
     for (const r of ART_MAP)
       if (r.source.kind === 'own' || r.source.kind === 'new')
         expect([...noArt, ...ruled], `0x${r.u4.toString(16)} ${r.name}`).toContain(r.u4);
   });
 
-  it("gives back the stand-ins the new art replaced: each `new` row the player's own, the rest as they are", () => {
+  it("gives back the stand-ins the new art replaced: each `new` row the player's own, or the Ultima V tile it is drawn in place of, the rest as they are", () => {
     const old = standIns();
     expect(old).toHaveLength(256);
     old.forEach((r, i) => {
-      if (ART_MAP[i].source.kind === 'new') expect(r).toEqual({ ...ART_MAP[i], source: { kind: 'own' } });
+      const s = ART_MAP[i].source;
+      if (s.kind === 'new') expect(r).toEqual({ ...ART_MAP[i], source: s.at === undefined ? { kind: 'own' } : { kind: 'u5', tile: s.at } });
       else expect(r).toBe(ART_MAP[i]);
     });
   });
@@ -143,6 +146,7 @@ describe('the map read from its text', () => {
         line(3, 'balloon  own  none'),
         line(4, 'hydra  new  to draw'),
         line(5, 'sign  plate []  both ends'),
+        line(6, 'shallows  new at 03  in its place'),
       ].join('\n'),
     );
     expect(rows.map((r) => r.source)).toEqual([
@@ -152,6 +156,7 @@ describe('the map read from its text', () => {
       { kind: 'own' },
       { kind: 'new' },
       { kind: 'plate', glyph: '', left: true, right: true },
+      { kind: 'new', at: 3 },
     ]);
     expect(rows[0]).toMatchObject({ u4: 0, name: 'deep water', note: 'the same', check: false });
   });

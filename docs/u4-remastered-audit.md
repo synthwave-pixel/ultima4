@@ -144,7 +144,7 @@ tile; where Ultima V has four frames and Ultima IV two, two of the four are chos
 
 | U4 | What | Remastered from |
 |---|---|---|
-| 00, 01, 02 | deep water, water, shallows | U5 0x01, 0x02, 0x03 (shores painted from the map) |
+| 00, 01, 02 | deep water, water, shallows | U5 0x01, 0x02, 0x03 (shores painted from the map); *as built (the owner, 2026-11-22):* 02 new art in 0x03's place |
 | 03, 04 | swamp, grass | U5 0x04, 0x05 |
 | 05 | brush | U5 0x08 brush (0x06 scrub the alternative) |
 | 06, 07, 08 | forest, hills, mountains | U5 0x0A, 0x0B, 0x0C |
@@ -153,6 +153,15 @@ tile; where Ultima V has four frames and Ultima IV two, two of the four are chos
 | 0D, 0E, 0F | Lord British's castle, west, gate, east | U5 0x3D, 0x3E, 0x3F: the lower row of Ultima V's 3x2 castle (`standardArt.ts CASTLE`); Ultima IV's castle is one row, so its towers' tops are cut (*check*) |
 
 16 from Ultima V.
+
+*The shallows (the owner's ruling, 2026-11-22):* no ship sails Ultima IV's shallows (`move.ts sailable`, `t < 0x02`),
+but Ultima V's 0x03 is its water's blue waves on black but for a few light cyan specks, so they looked sailable. 02 is
+new art (`tools/art/u4newTiles.ts` SHALLOWS: light blue water, a blue shadow under each ripple, light cyan on its
+crest) drawn *in Ultima V's 0x03's place* - the map's `new at 03` source, `remasteredArt` laying it over 0x03's bytes
+before `useOriginals` - so with no shared change Ultima V's animator rolls it (`animate.ts shiftDown(t, 0x0180)`),
+`original()` tones it as its shallows (`WATERS`) and the shore painter blends it as the sea's shallow depth
+(`shore.ts wet(3, ...)`). An own cell would not do: `aroundOf` gives the painters an own cell's ground, not water,
+and Ultima V's animator rolls only its own numbers. Without the new sheet, Ultima V's 0x03 as before.
 
 ### 2.2 Transport and the world's furniture, 0x10-0x1F (16)
 
@@ -302,7 +311,8 @@ sit beside Remastered's originals, but in brighter flat colours: they would be t
 *As built (plans 8c-8f):* the classes went to Ultima V's figures dressed (decision 2(a)); the u3 atlases were not
 used; plan 8f drew new art (`tools/art/u4newTiles.ts`) for the 53 rows 8c left as stand-ins, Lord British's castle
 (0x0D-0x0F) and the board (0x7A-0x7D) - 60 tiles - and the corridor's orb, altar and seven creatures
-(`tools/art/u4newCorridor.ts`), the owner's later answer to decision 1 (section 8).
+(`tools/art/u4newCorridor.ts`), the owner's later answer to decision 1 (section 8); and the shallows (0x02, 61 tiles),
+the owner's ruling of 2026-11-22 (2.1).
 
 **A stand-in that needs no art** (decision 1): every one of the 54 u3 and new tiles has the player's own Ultima IV
 tile, and Remastered *is* original EGA tiles lifted off their ground and toned (`original()`); fed Ultima IV's tile,
