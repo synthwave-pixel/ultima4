@@ -94,7 +94,7 @@ describe('Hole up (CMD_HoleUp)', () => {
     pad.g.s.gems = 1; // (the bar steps over a grey line: none on the way)
     steps(pad.g, pad.p, [Pad.A, 'Hole up']);
     await expect(new U4Play(pad.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(pad.p.log.replace(/\s+/g, ' ')).toMatch(/Hole up & Camp .*Resting\.\.\. Players Healed!/);
+    expect(pad.p.log.replace(/\s+/g, ' ')).toMatch(/Hole up & Camp ?.*Resting\.\.\. Players Healed!/); // (fourteen letters and a space: the log's width)
     expect(pad.g.s.moves).toBe(1235);
     // And by the keyboard's H.
     const kb = worn();
@@ -103,7 +103,7 @@ describe('Hole up (CMD_HoleUp)', () => {
     kb.g.random = (_lo, hi) => (hi === 255 ? 0x11 : 1);
     kb.p.keys.push(0x48);
     await expect(new U4Play(kb.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(kb.p.log.replace(/\s+/g, ' ')).toMatch(/Hole up & Camp .*Resting\.\.\. Players Healed!/);
+    expect(kb.p.log.replace(/\s+/g, ' ')).toMatch(/Hole up & Camp ?.*Resting\.\.\. Players Healed!/); // (fourteen letters and a space: the log's width)
   });
 
   it('heals the PC’s 99 and 0-119 in Story and Modern (the owner’s)', async () => {

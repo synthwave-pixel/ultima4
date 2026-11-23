@@ -80,27 +80,27 @@ describe('attacking (CMD_Attack)', () => {
     const pad = outdoors();
     steps(pad.g, pad.p, [Pad.A, 'Attack (east)']);
     await expect(new U4Play(pad.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(pad.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect(pad.p.log).toMatch(/\*\*\* Combat \*\*\*/);
     expect(pad.g.monsters.baseTile[0]).toBe(0); // C_7DFE: taken off the map
     const keys = outdoors();
     keys.g.options.input = 'letters';
     keys.p.keys.push(0x41, K.Right);
     await expect(new U4Play(keys.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(keys.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect(keys.p.log).toMatch(/\*\*\* Combat \*\*\*/);
   });
 
   it('names an attack that costs karma Attack!, never a plain Attack', async () => {
     const town = inBritain(14);
     steps(town.g, town.p, [Pad.A, 'Attack! (east)']);
     await expect(new U4Play(town.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(town.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect(town.p.log).toMatch(/\*\*\* Combat \*\*\*/);
     const rat = outdoors();
     const RAT = 0x90;
     expect(notEvil(RAT)).toBe(true);
     rat.g.monsters.tile[0] = rat.g.monsters.baseTile[0] = RAT; // not evil: attacked at a cost
     steps(rat.g, rat.p, [Pad.A, 'Attack! (east)']);
     await expect(new U4Play(rat.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(rat.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect(rat.p.log).toMatch(/\*\*\* Combat \*\*\*/);
   });
 
   it('says Nothing to Attack! where nothing stands, and Drift only aloft', () => {
@@ -143,7 +143,7 @@ describe('attacking (CMD_Attack)', () => {
     p.keys.push(K.Space);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.log).toMatch(/Attacked by\s+Guard/);
-    expect(p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect(p.log).toMatch(/\*\*\* Combat \*\*\*/);
     expect(n.baseTile[3]).toBe(0);
   });
 

@@ -882,7 +882,7 @@ export async function startFight(
   camp?: string,
   provoked = false,
 ): Promise<Ending> {
-  view.say('\n**** Combat ****\n');
+  view.say('\n*** Combat ***\n'); // C_7DBC's sixteen letters, a star fewer each side to fit the log (LOG_RIGHT)
   void playEffect(g, 'combatStart');
   beginBattle(g, foeTile, from, camp).provoked = provoked;
   musicForPlace(g); // the fight's tune (music.ts)
