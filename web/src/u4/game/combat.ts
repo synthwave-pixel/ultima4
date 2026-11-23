@@ -58,6 +58,8 @@ export interface CombatView {
   pause?(): Promise<unknown>;
   /** What the screen draws of a blow, a shot or a spell (fightShow.ts): play.ts's; none in the sims and most tests. */
   show?: FightShow | undefined;
+  /** Text said with no line's end after it, a question's answer to follow on its line (else `say`, a line of its own). */
+  write?(text: string): void;
 }
 
 export type Ending = 'won' | 'fled' | 'lost';
@@ -511,7 +513,12 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
 interface Named {
   at: string | null;
   said: boolean;
+  /** The member named last, or -1. */
+  who: number;
 }
+
+/** `text` with its answer to follow on the same line, where the screen can (CombatView.write). */
+const ask = (view: CombatView, text: string): void => (view.write ? view.write(text) : view.say(text));
 
 /**
  * COM_main's member half: member `i`'s turn. False for a key that is no command (the same member again). `named`, where
@@ -522,19 +529,25 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   // What the turn says noted, for the next time round (a log of the screen's own may not move: the tests').
   const view: CombatView = Object.create(shown, {
     say: { value: (text: string) => ((named.said = true), shown.say(text)) },
+    write: { value: shown.write && ((text: string) => ((named.said = true), shown.write!(text))) },
   }) as CombatView;
   const m = g.s.members[i];
   const b = g.battle!;
   if (named.at === null || named.said || logCursor(g) !== named.at) {
+    // Another member than the one named last: their name a turn of the log's of its own (ui/text.ts endTurn), so that
+    // nothing of theirs folds into the move of the member before (two members stepping North: "North (x2)" on the
+    // first's line, the second's name under it, till the next name came).
+    if (named.who !== i) g.text.endTurn();
     view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
     // Story and Modern: at the field's edge, a flee that would cost karma is said (decision 5's marks).
     if (marksCost(g) && fleeCosts(g, i) && DIRS.some((d) => offField(b, i, d))) view.say('Fleeing now costs valor and sacrifice!');
     // The member's command a turn of the log's, begun after the member is named, as at Ultima V's prompt in a fight
-    // (combat.ts, frame.ts commandPrompt): the turn before, with this name under it, is the one it may fold into
-    // (ui/text.ts endTurn) - so a member's name folds with the move made again before it, as Ultima V's.
+    // (combat.ts, frame.ts commandPrompt): the same member named again, the turn before - with this name under it -
+    // is the one it may fold into, so their name folds with the move made again before it, as Ultima V's.
     g.text.endTurn();
     named.at = logCursor(g);
     named.said = false;
+    named.who = i;
   }
   view.draw();
   markSnap(g, i);
@@ -564,6 +577,7 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
       view.say('Out of reach!');
       return false;
     }
+    view.say(`Attack: ${NAMES[t.d]}`); // the way struck said, as Britannia's Attack says it
     await attackDir(g, view, i, t.d);
     return true;
   }
@@ -593,8 +607,10 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
     }
     if (at < 0) return false;
     const line = lines[at];
-    if (line.act === 'attack') await attackDir(g, view, i, line.d!);
-    else if (line.act === 'flee') {
+    if (line.act === 'attack') {
+      view.say(`Attack: ${NAMES[line.d!]}`);
+      await attackDir(g, view, i, line.d!);
+    } else if (line.act === 'flee') {
       g.text.moving = true; // a step, as the d-pad's
       view.say(NAMES[line.d!]);
       return stepAsked(g, view, i, line.d!);
@@ -625,10 +641,14 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
     return true;
   }
   if (k === 0x41) {
-    view.say('Dir: ');
+    // "Attack: " and the way on one line, as Britannia's (play.ts askDir); backed out of, the line ends there.
+    ask(view, 'Attack: ');
     const dir = await askDir(key);
     // Backed out of: 1985's A spent the turn; X's attack keeps it, as Ultima V's (g.cancelled).
-    if (!dir) return raw !== Pad.X;
+    if (!dir) {
+      view.say('');
+      return raw !== Pad.X;
+    }
     view.say(NAMES[dir]);
     await attackDir(g, view, i, dir);
     return true;
@@ -783,7 +803,7 @@ export function slayFoes(g: U4Game): number {
 /** COM_main: round after round - each member able, then the foes - till the fight is over. */
 export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = async () => {}): Promise<Ending> {
   const b = g.battle!;
-  const named: Named = { at: null, said: false };
+  const named: Named = { at: null, said: false, who: -1 };
   while (!ended(b)) {
     let acted = false;
     for (let i = 0; i < g.s.size && !ended(b); i++) {

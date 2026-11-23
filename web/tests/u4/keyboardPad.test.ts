@@ -233,7 +233,7 @@ describe('a member’s turn in a fight, the keyboard read as a controller', () =
       g.options.autoAim = false;
       p.keys.push(key, D);
       await expect(fight(g, view)).resolves.toBe('won');
-      expect(said, String(key)).toContain('Dir: ');
+      expect(said, String(key)).toContain('Attack: '); // its answer on the same line (fightLog.test.ts)
       expect(said, String(key)).toContain('East');
       expect(b.foes[0], String(key)).toBeNull();
     }

@@ -203,6 +203,13 @@ export class U4Play implements MoveWorld {
     panel: (weigh) => this.panel(weigh),
     pause: () => this.pause(),
     show: this.fightShow,
+    write: (t) => {
+      const text = this.g.text;
+      const was = text.current;
+      text.select(MESSAGES);
+      this.g.print(t);
+      text.select(was);
+    },
   };
 
   /** Magic's part of the screen (spellCard.ts): the log, the panel, the view, Britannia's window and wind. */
