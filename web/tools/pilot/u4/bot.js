@@ -2172,6 +2172,13 @@
     if (row.held) return true;
     if (!(await B.into(loc))) return false;
     if (loc === 1) await B.toFloor(1);
+    // No way at all, fields or none (Jhelom's locked door: B.path opens one only with a key held): keys bought at the
+    // guild first (the full run's stop after 12f: provision asked none), then in again.
+    if (!B.path(row.x, row.y, { fields: true, ghosts: true }) && g.s.keys < 2) {
+      await B.provision({ food: 0, torches: 0, keys: 3, reserve: 20 });
+      B.note('keys for a rune', { keys: g.s.keys });
+      if (!(await B.into(loc))) return false;
+    }
     // A field in the way (Jhelom's rune room): Dispel made ready first, and cast at each field met.
     if (!B.path(row.x, row.y, { ghosts: true }) && B.path(row.x, row.y, { fields: true, ghosts: true })) {
       if (!(await B.readySpell('Dispel', 4))) return false;
@@ -2603,7 +2610,9 @@
     if (wants(6) && g.virtue.hawkwind !== h && !classic) done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
     // Classic's Hawkwind spends the shrine's hundred (f_1ea) for 3; three cycles at the shrine are 9 - his only where no
     // shrine is played this round.
-    if (wants(6) && classic && !shrine && g.s.lastMeditation !== h) done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
+    // (Compassion's shrine is played below only while compassion is short of 99.)
+    const shrineNow = shrine && g.s.karma[1] !== 99;
+    if (wants(6) && classic && !shrineNow && g.s.lastMeditation !== h) done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
     if (wants(1)) {
       await B.into(6);
       done.push(`alms ${(await B.almsAll()).join(',')}`);
@@ -2684,15 +2693,15 @@
   /** Where Classic's full run ends its grind: valor 99 and the eighth companion's level (800 hit points). */
   B.grindTarget = { valor: 99, maxHp: 800 };
   /** A grassy square a few steps from Lord British's castle, on its land: where the grind waits for the creatures. */
-  const grindSpot = () => {
+  const grindSpot = (near = 3, far = 6) => {
     const [cx, cy] = B.square(1);
     const region = B.region(cx, cy);
     let best = null;
-    for (let dy = -6; dy <= 6; dy++)
-      for (let dx = -6; dx <= 6; dx++) {
+    for (let dy = -far; dy <= far; dy++)
+      for (let dx = -far; dx <= far; dx++) {
         const [x, y] = [(cx + dx) & 0xff, (cy + dy) & 0xff];
         const d = Math.abs(dx) + Math.abs(dy);
-        if (d < 3 || B.worldTile(g.world, x, y) !== 0x04 || B.region(x, y) !== region) continue;
+        if (d < near || d > far || B.worldTile(g.world, x, y) !== 0x04 || B.region(x, y) !== region) continue;
         if (!best || d < best[2]) best = [x, y, d];
       }
     return best;
@@ -2706,12 +2715,29 @@
   B.grind = async ({ until = () => false, max = 30000, keep = 'grind', every = 600 } = {}) => {
     await mods;
     const s = () => g.s;
-    const spot = grindSpot();
+    // Two spots: beside the gate, and a score of squares off - gone to by turns where the creatures leave the party be
+    // (Britannia's four slots held by ones that never come; the window moved on clears them, wanderers.ts).
+    const spots = [grindSpot(), grindSpot(18, 26)].filter(Boolean);
+    let spot = spots[0];
     if (!spot) return 'no spot';
     const [f0, t0] = [B.log.fights, s().moves];
     let turns = 0;
     let lastKeep = s().moves;
     let noLevel = 0;
+    let [lastFights, idle, hunted] = [B.log.fights, 0, 0];
+    const home = B.region(spot[0], spot[1]);
+    /** The nearest evil land creature in Britannia's slots on the castle's land, within 16 squares: [x, y] or null. */
+    const prey = () => {
+      const n = g.monsters;
+      let best = null;
+      for (let i = 0; i < 8; i++) {
+        const t = n.baseTile[i];
+        if (t < 0x90 || notEvilFoe(t) || B.region(n.x[i], n.y[i]) !== home) continue;
+        const d = wrapFar(n.x[i], n.y[i], s().x, s().y);
+        if (d <= 16 && (!best || d < best[2])) best = [n.x[i], n.y[i], d];
+      }
+      return best;
+    };
     B.note('grind', { spot, valor: s().karma[2], xp: s().members[0].xp });
     while (turns < max && alive() && !until()) {
       await B.toPrompt();
@@ -2737,16 +2763,36 @@
         await B.leave();
         continue;
       }
-      if (s().x !== spot[0] || s().y !== spot[1]) {
+      // Creatures that never come (slots held by ones wandering, or walled off): the nearest evil one on this land
+      // gone to and attacked (an evil foe costs no virtue), once the creatures have let the party be a while.
+      if (B.log.fights !== lastFights) [lastFights, idle] = [B.log.fights, 0];
+      const foe = idle > 12 ? prey() : null;
+      if (!foe && idle > 60 && spots.length > 1) {
+        spot = spot === spots[0] ? spots[1] : spots[0];
+        idle = 0;
+        B.note('grind moved', { spot });
+      }
+      if (foe) {
+        const d = DIRS.find(([, dx, dy]) => ((s().x + dx) & 0xff) === foe[0] && ((s().y + dy) & 0xff) === foe[1]);
+        if (d && (await B.cmd(new RegExp(`^Attack \\(${DIR_WORD[d[0]]}\\)$`)))) await B.toPrompt(20000);
+        else {
+          await B.closeMenus();
+          const way = B.path(foe[0], foe[1], { near: true });
+          if (way?.length) await B.step(way[0]);
+          else await B.pass(1);
+        }
+        hunted++;
+      } else if (s().x !== spot[0] || s().y !== spot[1]) {
         if (!(await B.walk(spot[0], spot[1], { budget: 60 }))) await B.pass(1);
       } else await B.pass(1);
+      idle++;
       turns++;
       if (s().moves - lastKeep >= every && !g.battle && !g.town) {
         lastKeep = s().moves;
         await B.save();
         await B.keep(`${keep}`);
         await B.keepLog(`${keep}-log`);
-        B.note('grinding', { fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp });
+        B.note("grinding", { hunted, fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp });
       }
     }
     const out = { turns: s().moves - t0, fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp };
