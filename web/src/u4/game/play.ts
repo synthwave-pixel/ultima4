@@ -88,6 +88,7 @@ import { u4DungeonMap } from './levelMap.ts';
 import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
+import { chooseInPlay } from './playList.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -872,7 +873,8 @@ export class U4Play implements MoveWorld {
       const unwatch = watchXp(g, this.ztatsView, (at) => items[at]?.label === plainName(g, 'Ztats'));
       let i: number;
       try {
-        i = await choose(g, 'Commands', items, 0);
+        // A box low in the view, the map going on round it (playList.ts, Ultima V's playRows).
+        i = await chooseInPlay(g, 'Commands', items, 0, () => this.panel());
       } finally {
         unwatch();
       }

@@ -71,6 +71,7 @@ import { plainName } from './plainName.ts';
 import { opensPause } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
 import { playEffect } from '../audio/effects.ts';
+import { chooseInPlay } from './playList.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -251,7 +252,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
     const unwatch = watchXp(g, screen.ztats, (at) => items[at]?.label === plainName(g, 'Ztats'));
     let i: number;
     try {
-      i = await choose(g, 'Commands', items, 0);
+      i = await chooseInPlay(g, 'Commands', items, 0, () => screen.panel()); // a box low in the view (playList.ts)
     } finally {
       unwatch();
     }

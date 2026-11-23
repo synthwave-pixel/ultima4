@@ -21,7 +21,8 @@
  * shares them (hawkwind.ts).
  */
 
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
+import { chooseInPlay } from './playList.ts';
 import { readShrineMap } from '../data/combatMaps.ts';
 import { readPicture } from '../data/pictures.ts';
 import type { U4Game } from './game.ts';
@@ -72,7 +73,7 @@ async function virtueAsked(g: U4Game): Promise<number | null> {
     return typed ? names.findIndex((n) => matches(n, typed)) : OTHER;
   }
   const known = names.map((name, v) => ({ name, v })).filter(({ name }) => g.words.forStub(name, true) !== null);
-  const i = await choose(
+  const i = await chooseInPlay(
     g,
     'Virtue',
     known.map(({ name }) => ({ label: name })),
@@ -85,7 +86,7 @@ async function virtueAsked(g: U4Game): Promise<number | null> {
 /** "Cycles (0-3)?": a list of the four, by their digits (AskLetter's '0'-'3'); null for none (Escape, B). */
 async function cyclesAsked(g: U4Game, prompt: string): Promise<number | null> {
   const items: Item[] = [0, 1, 2, 3].map((n) => ({ label: String(n), key: 0x30 + n }));
-  const i = await choose(g, prompt.replace(/\?$/, ''), items);
+  const i = await chooseInPlay(g, prompt.replace(/\?$/, ''), items);
   if (i < 0) return null;
   log(g, `${prompt} ${i}`);
   return i;
@@ -121,7 +122,7 @@ async function mantraAsked(g: U4Game, prompt: string, last: number): Promise<num
     return typed ? mantras.findIndex((m) => matches(m, typed)) : OTHER;
   }
   const heard = heardMantras(g);
-  const i = await choose(
+  const i = await chooseInPlay(
     g,
     prompt.replace(/:$/, ''),
     heard.map(({ word }) => ({ label: word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() })),

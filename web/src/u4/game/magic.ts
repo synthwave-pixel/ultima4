@@ -33,6 +33,7 @@ import { manaCap, walkable, type Dir } from './move.ts';
 import { inWindow, windowAt } from './wanderers.ts';
 import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
+import { chooseInPlay } from './playList.ts';
 import { ABYSS, ahead, cell, light, setCell, stepFrom } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
@@ -92,7 +93,7 @@ export async function askWay(g: U4Game, view: MagicView, title: string, start: D
     ['W', ways[3]],
   ];
   if (g.options.input === 'controller') {
-    const at = await choose(
+    const at = await chooseInPlay(
       g,
       title,
       order.map(([, label]) => ({ label })),
@@ -204,7 +205,7 @@ function blink(g: U4Game, view: MagicView, d: Dir): boolean {
 /** "To Phase:": the moongate of a phase, 1-8 (the 0 1985 took for none is B). */
 async function askPhase(g: U4Game, view: MagicView): Promise<number | null> {
   const items: Item[] = g.data.exe.moongates.map((_, i) => ({ label: `Phase ${i + 1}`, key: 0x31 + i }));
-  const at = await choose(g, g.data.exe.magic.lines.toPhase.replace(/:$/, ''), items, 0);
+  const at = await chooseInPlay(g, g.data.exe.magic.lines.toPhase.replace(/:$/, ''), items, 0);
   view.draw();
   return at < 0 ? null : at;
 }
@@ -357,7 +358,7 @@ function undead(g: U4Game): boolean {
 /** "Energy type?": poison, lightning, fire or sleep (P, L, F, S), the field's tile. */
 async function askField(g: U4Game, view: MagicView): Promise<number | null> {
   const items: Item[] = ['Poison', 'Lightning', 'Fire', 'Sleep'].map((label) => ({ label, key: label.charCodeAt(0) }));
-  const at = await choose(g, g.data.exe.magic.lines.energyType.replace(/\?$/, ''), items, 0);
+  const at = await chooseInPlay(g, g.data.exe.magic.lines.energyType.replace(/\?$/, ''), items, 0);
   view.draw();
   return at < 0 ? null : 0x44 + at;
 }

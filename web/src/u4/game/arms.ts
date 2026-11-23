@@ -14,6 +14,7 @@
  */
 
 import { choose, type Item } from '../../game/menu.ts';
+import { chooseInPlay } from './playList.ts';
 import type { U4Game } from './game.ts';
 import { addStock, stockCap, weaponKind } from './stock.ts';
 
@@ -100,7 +101,8 @@ export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Pr
   if (m === null) return 'held';
   const lines = wareLines(g, kind, m);
   // The list's title the file's: "Ready Weapon" (C_7631's in a fight), "Wear Armour".
-  const at = await choose(g, kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour, lines, 0);
+  // A box low in the view (playList.ts); a class's refusal of the bar's ware a card on the panel.
+  const at = await chooseInPlay(g, kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour, lines, 0, () => view.panel());
   view.draw();
   if (at < 0) return 'held';
   const w = lines[at].w;

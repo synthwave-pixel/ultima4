@@ -18,7 +18,7 @@ import { devMode } from '../../devMode.ts';
 import { K, Pad } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
-import { amount, choose, type Item } from '../../game/menu.ts';
+import { amount, type Item } from '../../game/menu.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
@@ -46,6 +46,7 @@ import { soundAfter } from './sounding.ts';
 import { spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
 import { BLOW_MS, fall, fly, HIT_MS, shownFor, victoryCue, type FightShow } from './fightShow.ts';
+import { chooseInPlay } from './playList.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -455,7 +456,7 @@ async function ready(g: U4Game, view: CombatView, i: number): Promise<boolean> {
     const allowed = classMay(g, 'weapon', i, w);
     lines.push({ label: w === 0 ? t.weaponNames[0] : `${t.weaponNames[w]} (${s.weapons[w]})`, enabled: allowed, w });
   }
-  const at = await choose(g, 'Ready Weapon', lines, 0);
+  const at = await chooseInPlay(g, 'Ready Weapon', lines, 0, () => view.panel());
   if (at < 0) return false;
   const w = lines[at].w;
   readyArm(g, 'weapon', i, w); // the one put away back in the pack (to its cap, stock.ts), as out of a fight
@@ -601,7 +602,7 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
     const unwatch = watchXp(g, ztatsView(view), (bar) => lines[bar]?.act === 'ztats');
     let at: number;
     try {
-      at = await choose(g, 'Commands', lines, 0);
+      at = await chooseInPlay(g, 'Commands', lines, 0, () => view.panel()); // a box, clear of the member (playList.ts)
     } finally {
       unwatch();
     }

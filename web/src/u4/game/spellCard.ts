@@ -11,7 +11,8 @@
  * The list itself (chooseSpell) is the 26 spells by their letters, as 1985's "Spell:" and "For Spell:" asked.
  */
 
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
+import { chooseInPlay } from './playList.ts';
 import { Colour } from '../../ui/colours.ts';
 import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
@@ -131,7 +132,7 @@ export async function chooseSpell(g: U4Game, view: MagicView, caster: number, st
     if (title === 'Spells') drawSpellCard(g, bar, caster);
   };
   try {
-    return await choose(g, 'Spells', items, at);
+    return await chooseInPlay(g, 'Spells', items, at); // a box low in the view (playList.ts)
   } finally {
     g.choiceWatch = watch;
     view.draw();

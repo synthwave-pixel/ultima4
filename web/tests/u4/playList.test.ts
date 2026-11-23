@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { fight } from '../../src/u4/game/combat.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { chooseInPlay, fitLine, listWidth, playRows } from '../../src/u4/game/playList.ts';
+import { DECEIT, inDungeon } from './dungeonHelpers.ts';
+import { field } from './fightHelpers.ts';
+import { memoryStore, party } from './magicHelpers.ts';
+
+/**
+ * The lists of play as boxes low in the view (the port's, as Ultima V's offers.ts playRows): framed as a talk's menu
+ * is, the map going on round them; in a fight at the top where the member whose turn it is stands in the field's
+ * lower half.
+ */
+
+beforeEach(memoryStore);
+afterEach(() => useStore());
+
+const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
+
+describe('where the lists go (playRows)', () => {
+  it('low in the view out of a fight', () => {
+    const { g } = party(2);
+    expect(playRows(g)).toEqual({ first: 14, last: 21 });
+  });
+
+  it('in a fight, low while the member whose turn it is stands in the upper half, at the top below it', () => {
+    const { g, b } = field([[8, 2]], 2);
+    b.turn = 0;
+    b.party[0] = { x: 2, y: 5, prevX: 2, prevY: 5 };
+    expect(playRows(g)).toEqual({ first: 14, last: 21 });
+    b.party[0] = { x: 2, y: 6, prevX: 2, prevY: 6 };
+    expect(playRows(g)).toEqual({ first: 2, last: 9 });
+  });
+});
+
+describe('a line fitted to the box (fitLine)', () => {
+  it('as it is where it fits; the count without brackets, Auto for Auto combat, else cut', () => {
+    expect(fitLine('Ready weapon', 18)).toBe('Ready weapon');
+    expect(fitLine('Peer at a gem (x12)', 18)).toBe('Peer at a gem x12');
+    expect(fitLine('Auto combat: Allies', 18)).toBe('Auto: Allies');
+    expect(fitLine('Abcdefghijklmnopqrstuvwxyz', 18)).toBe('Abcdefghijklmnopqr');
+  });
+
+  it('the width: the box less its scroll marks, and two more for Classic input’s letters', () => {
+    const { g } = party(1);
+    expect(listWidth(g, true)).toBe(18);
+    g.options.input = 'letters';
+    expect(listWidth(g, true)).toBe(16);
+    expect(listWidth(g, false)).toBe(18);
+  });
+});
+
+describe('the lists open as boxes, the map going on round them', () => {
+  /** Whether a box lay over the view (g.covers' 'menu', menu.ts talkBox) while the menu titled `title` was up. */
+  function boxed(g: { covers: Map<string, unknown>; menuShown: { title: string } | null }, seen: Map<string, boolean>): void {
+    const m = g.menuShown;
+    if (m && !seen.has(m.title)) seen.set(m.title, g.covers.has('menu'));
+  }
+
+  it("Britannia's Commands, then Ready weapon's wares", async () => {
+    const { g, p } = party(1);
+    g.s.weapons[6] = 1;
+    const seen = new Map<string, boolean>();
+    const keys = [Pad.A];
+    p.next = () => {
+      boxed(g, seen);
+      if (g.menuShown?.title === 'Commands' && !seen.has('walked')) {
+        const at = g.menuShown.labels.indexOf('Ready weapon');
+        if (g.menuShown.at < at) return K.Down;
+        seen.set('walked', true);
+        return Pad.A;
+      }
+      return keys.shift();
+    };
+    await ranOut(new U4Play(g).run());
+    expect(seen.get('Commands')).toBe(true);
+    expect([...seen.keys()].some((t) => /Ready/i.test(t) && seen.get(t))).toBe(true);
+  });
+
+  it("below ground, the dungeon's Commands", async () => {
+    const { g, p } = inDungeon(DECEIT, 1);
+    const seen = new Map<string, boolean>();
+    const keys = [Pad.A];
+    p.next = () => (boxed(g, seen), keys.shift());
+    await ranOut(new U4Play(g).run());
+    expect(seen.get('Commands')).toBe(true);
+  });
+
+  it("a fight's Commands", async () => {
+    const { g, p, view } = field([[8, 2]], 1);
+    g.inPlay = true;
+    const seen = new Map<string, boolean>();
+    const keys = [Pad.A];
+    p.next = () => (boxed(g, seen), keys.shift());
+    await ranOut(fight(g, view));
+    expect(seen.get('Commands')).toBe(true);
+  });
+
+  it("a line's note shown as a card on the panel while the bar is on it, the panel put back after", async () => {
+    const { g, p } = party(1);
+    new U4Play(g);
+    g.inPlay = true;
+    let panels = 0;
+    let card = '';
+    const keys = [K.Down, Pad.B]; // down onto the noted line, then B
+    p.next = () => {
+      if (g.menuShown?.at === 1)
+        card = p.rows
+          .slice(1, 9)
+          .map((r) => r.slice(24, 40).join(''))
+          .join('|');
+      return keys.shift();
+    };
+    const at = await chooseInPlay(g, 'Commands', [{ label: 'Plain' }, { label: 'Noted', note: 'What this line does.' }], 0, () => panels++);
+    expect(at).toBe(-1);
+    expect(card.replace(/[|\s]+/g, ' ')).toContain('What this line does.');
+    expect(panels).toBeGreaterThan(0);
+  });
+});
