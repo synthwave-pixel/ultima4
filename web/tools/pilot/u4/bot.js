@@ -2143,6 +2143,14 @@
     if (row.held) return true;
     if (!(await B.into(loc))) return false;
     if (loc === 1) await B.toFloor(1);
+    // A locked door in the way too (Jhelom's: its rune's only way in is a locked door and three fields) - keys bought
+    // at a guild first, where none are held and no way opens without one.
+    if (g.s.keys === 0 && !B.path(row.x, row.y, { fields: true, ghosts: true })) {
+      // Twice: a walk to the guild given up on the way (a fight's) leaves the purse as it was.
+      for (let k = 0; k < 2 && g.s.keys === 0 && alive(); k++) await B.provision({ food: 0, torches: 0, keys: 3 });
+      if (!(await B.into(loc))) return false;
+      if (loc === 1) await B.toFloor(1);
+    }
     // A field in the way (Jhelom's rune room): Dispel made ready first, and cast at each field met.
     if (!B.path(row.x, row.y, { ghosts: true }) && B.path(row.x, row.y, { fields: true, ghosts: true })) {
       if (!(await B.readySpell('Dispel', 4))) return false;
