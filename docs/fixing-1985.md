@@ -925,8 +925,8 @@ V's layout with Ultima IV's content; the pages and their order are 1985's, the k
   (`game/combat.ts` `again`). B at "Ztats for" spends nothing either.
 - **The keys (the port's, Ultima V's).** Right, Down and A turn on, Left and Up back, in 1985's order (after the last
   member the weapons, before the weapons the last member, round the end); B, Escape or Space leave; 1-8 a member, 0 the
-  weapons (1985's). By controller A's menu names it Stats (and Klimb Climb), as Ultima V's controller menu does;
-  Classic input keeps 1985's words. Any other key does nothing - 1985 left the pages on any. On an Enhanced list longer than its box
+  weapons (1985's). A's menu names it Stats (and Klimb Climb), as Ultima V's controller menu does - with Classic
+  input's letters too since the owner's ruling of 2026-11-22 (below), which says them so in the log as well. Any other key does nothing - 1985 left the pages on any. On an Enhanced list longer than its box
   Up and Down scroll it (Ultima V's listPage); 1985's pages never scrolled, so Retro's turn.
 - **What is shown (display only).** Retro cuts a title to the twelve letters C_45D6 measured it by (1985 printed a
   longer name whole, its closing bracket past the panel); its mixtures stop at X, three columns of eight, as 1985's did.
@@ -1108,7 +1108,8 @@ picture from its LZW pictures (`storyPages.ts`, `gypsyCards.ts`, `storyPicture.t
 - **The story as 1985's (C_2883).** Its 24 pages each under its picture as TITLE.EXE changes them once a page is
   printed, the moongate rising out of the ground on the fourth and sinking on the sixth (C_273E, C_27E0; the keys
   pressed meanwhile let go, as 1985's flush). A key a page; the port's own: Left back a page (its picture as it then
-  stood, the gate unmoved), B straight to the gypsy's table. The Apple's towne tune from the fair's page is plan 11's,
+  stood, the gate unmoved), B straight to the gypsy's table - once asked, since the owner's ruling of 2026-11-22
+  (below). The Apple's towne tune from the fair's page is plan 11's,
   played there (`music.ts` FAIR_PAGE).
 - **The reading by the rules (the owner's decision 1(b)).** Classic: her seven questions on the cards, always, as 1985
   (it never let the player choose). Story and Modern: at her table, "Consult the gypsy" (the cards) or "Choose thy
@@ -1308,6 +1309,32 @@ that goes nowhere - "Enter What?", the Abyss's "Can't!" - saves nothing now). Th
 - **A carried over into the gypsy's cards (the port's).** In Classic the story's pages run straight into the cards,
   and an A pressed on through them answered the first dilemma unread. A press made within 400 ms of a dilemma
   appearing is let go, and Enhanced's cards let go the keys held or waiting from before (`gypsyCards.test.ts`).
-- **The log's width (1985's, kept: the owner's to decide).** 1985 wraps at column 40 (U4_UTIL.C), sixteen columns to
-  the screen's edge, START having no border right of the log; "**** Combat ****" fills a line so in both
-  interfaces. Narrowing the log is a layout decision, left with the owner.
+- **The log's width (1985's, then the owner's to decide).** 1985 wraps at column 40 (U4_UTIL.C), sixteen columns to
+  the screen's edge, START having no border right of the log; "**** Combat ****" filled a line so in both
+  interfaces. The owner has ruled since: the log is narrowed (below).
+
+## Owner's rulings (2026-11-22)
+
+Three rulings, each the port's own, in every interface and every rules mode
+(`docs/superpowers/plans/2026-11-22-u4-owner-rulings.md`).
+
+- **The story asks before it is skipped.** B, Escape (Start on a keyboard), and a pad's Start or Select during the
+  opening story once left it at once for the gypsy's table. Now they ask "Skip the story?" in a box over the page, Yes
+  and No, the bar on No so a stray press cannot skip it. Yes leaves as before; No, or B (or Start again), puts the
+  page back as it was - its picture as last shown (a gate's page with the gate risen), its words, Enhanced's prose at
+  the same paragraph - and the story reads on (`storyScreen.ts`; `story.test.ts`). B asks too: it skipped the same
+  way, and the ruling's point is that no single press skips. The farewell and the cards never left by B, and still do
+  not.
+- **Stats and Climb, never Ztats and Klimb.** A wording, not a rule: A's menu said Stats and Climb by controller but
+  Ztats and Klimb with Classic input, and the log echoed 1985's words in every mode ("Klimb What?", "Ztats for:").
+  Every mode says Stats and Climb now, Classic too: the menus, "Climb What?", "Climb altitude", "Climb to second
+  floor!", "Climb Only on foot!", the dungeon's "Climb up!", "Stats" and "Stats for:" (AVATAR.EXE's words begun with
+  the owner's: `plainName.ts` plainWord). Classic input's K and Z still climb and show the pages. Jimmy and X-it keep
+  1985's names with Classic input, as before (`plainName.test.ts`, `ztats.test.ts`, `keyboardPad.test.ts`).
+- **The log inside the frame.** 1985's log ran to the screen's edge, its last column where START's right border
+  stands beside the party panel, so a long line in Retro ran past the border's column; the Enhanced screen's log ran
+  past its blue column the same way. The log's window ends a column short now (`enhanced.ts` LOG_RIGHT, 0x26):
+  fifteen columns in both interfaces, Ultima V's own panel width, every line word-wrapped to it, the log's fold and
+  the talk with it. The frame is left as START draws it: open right of and below the log, so a border down its side
+  would close nothing. "**** Combat ****", sixteen letters, is said in fourteen ("*** Combat ***") to keep to one line
+  (`logWidth.test.ts`).
