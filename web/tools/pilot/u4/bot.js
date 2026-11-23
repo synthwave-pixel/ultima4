@@ -4049,6 +4049,11 @@
     if (B.onHorse()) await B.cmd(/^Dismount$/);
     await B.toPrompt();
     if (!A.atMouth(g)) return false;
+    // The skull cast in while the party stands here (every virtue up 10, gone for good).
+    if (holds(ITEMS.skull)) {
+      await B.use(/^Skull$/i);
+      B.note(holds(ITEMS.castSkull) ? 'skull cast' : 'skull not cast');
+    }
     for (const what of ['bell', 'book', 'candle']) {
       if (g.s.items & (1 << A.USED[what])) continue;
       await B.use(useLine(what));
@@ -4524,7 +4529,7 @@
       ['join2', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
       [
         'below',
-        () => s().stones === 0xff && [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(holds) && holds(ITEMS.castSkull),
+        () => s().stones === 0xff && [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(holds) && (holds(ITEMS.castSkull) || holds(ITEMS.skull)),
         () => B.below({ keep: `${keep}-b` }),
       ],
       ['end', () => false, () => B.end({ keep: `${keep}-e` })],
@@ -4564,6 +4569,8 @@
       out.push(row);
       B.note('run', row);
       if (ended) break;
+      // The end without the stones and the key's parts is a voyage to the isle for nothing: stopped here.
+      if (name === 'below' && !row.done) break;
       if (g.inPlay && !g.battle && !g.inDungeon) {
         await B.save();
         await B.keep(`${keep}-${name}`);
@@ -4603,7 +4610,8 @@
       ['book', () => has(ITEMS.book), () => B.searchAt('book')],
       ['telescope', () => (B.log.found ?? []).some((f) => f.startsWith('telescope')), () => B.searchAt('telescope')],
       ['skull', () => has(ITEMS.skull) || has(ITEMS.castSkull), () => B.searchAt('skull')],
-      ['cast', () => has(ITEMS.castSkull) || !has(ITEMS.skull), () => B.castSkull()],
+      // The skull is cast at the mouth on the way into the Abyss (bot.openAbyss): a trip to the isle now, before the
+      // stones, left the party there with no ship (a beaten pirate's broadside clears the one left at the landing).
       ['nightshade', () => (B.log.found ?? []).some((f) => f.startsWith('nightshade')), () => B.searchAt('nightshade')],
       ['mandrake', () => (B.log.found ?? []).some((f) => f.startsWith('mandrake')), () => B.searchAt('mandrake')],
       ...[0x11, 0x12, 0x13, 0x14, 0x15, 0x16].map((loc) => [
