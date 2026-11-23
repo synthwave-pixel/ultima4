@@ -4679,6 +4679,21 @@
         () => s().stones === 0xff && [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(holds) && holds(ITEMS.castSkull),
         () => B.below({ keep: `${keep}-b` }),
       ],
+      [
+        // The places only a ship reaches (Serpent's Hold, Buccaneer's Den) that 12b's tour gave up on, played once the
+        // below leg has had a ship: the Word's syllables and the mantras the end needs may be there (Classic's run
+        // came to the end without the syllable of courage).
+        'shipPlaces',
+        () => B.wordsNeeded().missing.length === 0 || PLACES.every((l) => toured().includes(l)) || (B.log.shipPlaceTries ?? 0) >= 2,
+        async () => {
+          B.log.shipPlaceTries = (B.log.shipPlaceTries ?? 0) + 1;
+          const left = PLACES.filter((l) => !toured().includes(l));
+          const r = await B.tour(left, { keep: `${keep}-tour` });
+          r.forEach((x, i) => x?.place && x.place !== 'not reached' && x.place !== 'not entered' && toured().push(left[i]));
+          await B.revisitAll({ keep: `${keep}-revisit` });
+          return [r, B.wordsNeeded()];
+        },
+      ],
       ['end', () => false, () => B.end({ keep: `${keep}-e` })],
     ];
     const out = [];
