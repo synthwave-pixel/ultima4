@@ -1986,6 +1986,26 @@
       await B.save();
       await B.keep(`${keep}-${l}`);
     }
+    // A mantra still unheard: the townsfolk whose records say it whole (the TLKs, read now) - one who turned away twice
+    // on the tour is never a revisit (their keywords are offered), so seen again here, up to three visits each.
+    const mantras = g.data.exe.shrine.mantras;
+    for (let v = 0; v < mantras.length && alive(); v++) {
+      if (B.wordsNeeded().missing.every((m) => m !== `mantra of ${virtueNames()[v]}`)) continue;
+      const said = new RegExp(`(^|[^a-z])${mantras[v]}([^a-z]|$)`, 'i');
+      for (let loc = 1; loc <= 16 && alive(); loc++) {
+        const talk = readTalkOf(loc);
+        const recs = talk
+          .map((r, i) => (r && Object.values(r).some((f) => typeof f === 'string' && said.test(f)) ? i + 1 : 0))
+          .filter(Boolean);
+        for (let k = 0; k < 3 && recs.length && g.words.forStub(mantras[v], true) === null && alive(); k++) {
+          if (g.s.location !== loc) {
+            if (g.town) await B.leave();
+            if (!(await B.travel(...B.square(loc)))) continue;
+          }
+          out.push({ mantra: v, loc, ...(await B.doPlace({ records: recs })) });
+        }
+      }
+    }
     await B.keepLog();
     return out;
   };
