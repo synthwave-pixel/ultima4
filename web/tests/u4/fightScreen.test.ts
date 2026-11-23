@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useLexicon } from '../../src/game/lexicon.ts';
-import type { CombatView } from '../../src/u4/game/combat.ts';
+import { fight, type CombatView } from '../../src/u4/game/combat.ts';
+import { K } from '../../src/game/io.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { drawEnhancedFrame, enhancedBorders } from '../../src/u4/game/enhanced.ts';
@@ -81,6 +82,30 @@ describe("Retro's panel in a fight", () => {
     f.b.turn = -1;
     panel(play);
     expect([1, 2, 3].map(barred)).toEqual([false, false, false]);
+  });
+
+  it('takes the row back as the member’s turn ends, as 1985 (Gra_11 again after the command): none in the foes’ half', async () => {
+    for (const fled of [false, true]) {
+      const f = field([[8, 8]]);
+      const { view } = onScreen(f, 'original');
+      const bg = new Map<string, number>();
+      const out = (f.p.text as unknown as { out: { glyph: (...a: number[]) => void } }).out;
+      const glyph = out.glyph.bind(out);
+      out.glyph = (font, code, c, r, fg, back, ...rest) => {
+        bg.set(`${r},${c}`, back);
+        glyph(font, code, c, r, fg, back, ...rest);
+      };
+      const barred = (): boolean => (bg.get('1,24') ?? 0) !== 0;
+      const seen: boolean[] = [];
+      if (fled) f.b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
+      f.p.keys.push(fled ? K.Left : K.Space);
+      await fight(f.g, view, async () => {
+        seen.push(barred());
+        f.b.foes.fill(null);
+      }).catch(() => undefined);
+      if (!fled) expect(seen).toEqual([false]);
+      expect(barred(), String(fled)).toBe(false);
+    }
   });
 });
 

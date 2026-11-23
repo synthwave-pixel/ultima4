@@ -824,7 +824,11 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
           continue;
         }
         named.at = null;
+        // Their turn over (COM_main's Gra_11 again, and dspl_Stats): no member's row barred, nor marked on the field,
+        // while the square under them acts and the foes take theirs.
+        b.turn = -1;
         view.draw();
+        view.panel();
       }
       if (await afterTurn(g, view, i)) i--;
       await g.sounding; // the turn's sounds, each after the last (sounding.ts)
