@@ -181,6 +181,25 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
     expect(s.rows.every((r) => r === '')).toBe(true); // nothing printed: the look set it all
   });
 
+  it('lights no card first (no answer chosen for the player), the arrows saying how; A with none lit a hint', async () => {
+    const s = consult([Pad.A, 0, Pad.A, 0, K.Left, 0, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Left, Pad.A]).flat()], {
+      enhanced: true,
+    });
+    const said: { q: string; a: string; b: string; lit: number }[] = [];
+    const choice = s.p.fx.choice!.bind(s.p.fx);
+    s.p.fx.choice = (q, a, b, lit, layout) => (said.push({ q, a, b, lit }), choice(q, a, b, lit, layout));
+    const { reading } = await s.run();
+    expect(reading.asked[0].won).toBe(reading.asked[0].a);
+    const first = said[0]; // (it asks too whether the look sets the choice at all)
+    expect(first.lit).toBe(-1);
+    expect(first.a.startsWith('<')).toBe(true);
+    expect(first.b.endsWith('>')).toBe(true);
+    const hint = said.find((c) => /left or right/i.test(c.q));
+    expect(hint?.lit).toBe(-1);
+    const lit = said.find((c) => c.lit === 0)!;
+    expect([lit.a.startsWith('<'), lit.b.endsWith('>')]).toEqual([false, false]);
+  });
+
   it('does nothing with B at a card', async () => {
     const s = consult([Pad.A, Pad.B, Pad.A, K.Left, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Right, Pad.A]).flat()], {
       enhanced: true,

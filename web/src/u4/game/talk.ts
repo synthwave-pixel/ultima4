@@ -14,7 +14,7 @@
  * What is said is learnt from as it is shown.
  */
 
-import { choose, amount, type Item } from '../../game/menu.ts';
+import { choose, amount, restoreView, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import { K, Pad } from '../../game/io.ts';
 import type { Rules } from '../../game/settings.ts';
@@ -179,6 +179,7 @@ export async function yesNo(g: U4Game): Promise<boolean | null> {
     }
   }
   const i = await choose(g, 'You say', [{ label: 'Yes' }, { label: 'No' }], 0, false, speech.talkMenu(g));
+  await restoreView(g); // the view put back under it (play.ts restore)
   return i < 0 ? null : i === 0;
 }
 
@@ -288,6 +289,7 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
     lines.findIndex((l) => l.said === bar.said),
   );
   const i = await choose(g, 'Your Interest', lines, start, false, speech.talkMenu(g));
+  await restoreView(g); // the view put back under it (play.ts restore)
   const said = i < 0 ? 'none' : lines[i].said;
   if (i >= 0) bar.said = said;
   log(g, i < 0 ? 'Bye' : lines[i].label);

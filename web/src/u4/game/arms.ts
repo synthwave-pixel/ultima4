@@ -13,7 +13,10 @@
  * port's menus' rule, as Ztats' member menu).
  */
 
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
+import { pickMember } from './memberPick.ts';
+import { watchWares } from './wareCard.ts';
+import { BACK, chooseInPlay, type Back } from './playList.ts';
 import type { U4Game } from './game.ts';
 import { addStock, stockCap, weaponKind } from './stock.ts';
 
@@ -75,39 +78,62 @@ export function wareLines(g: U4Game, kind: ArmKind, m: number): (Item & { w: num
 }
 
 /** AskChara ("for:"): a member by menu - their digit the key - or the Avatar alone straight; null on B. */
-async function forWho(g: U4Game, view: ArmsView): Promise<number | null> {
+async function forWho(g: U4Game, view: ArmsView, start = 0): Promise<number | null> {
   const s = g.s;
   let m = 0;
   if (s.size > 1) {
-    m = await choose(
-      g,
-      'Who',
-      s.members.slice(0, s.size).map((c, i) => ({ label: c.name, key: 0x31 + i })),
-      0,
-    );
-    view.draw();
+    m = await pickMember(g, () => view.panel(), 'Who', { start }); // on the party panel (memberPick.ts)
     if (m < 0) return null;
   }
   view.say(`${g.data.exe.arms.forWho} ${s.members[m].name}`);
   return m;
 }
 
-/** CMD_Ready (C_7631) or CMD_Wear (C_7732) out of a fight: who, then what; true once readied, 'held' backed out of. */
-export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Promise<true | 'held'> {
+/**
+ * CMD_Ready (C_7631) or CMD_Wear (C_7732) out of a fight: who, then what; true once readied, 'held' backed out of - or,
+ * asked from a Commands menu (`fromMenu`), BACK: B one level back (playList.ts), from the wares to the member, from the
+ * member to that menu.
+ */
+export function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Promise<true | 'held'>;
+export function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fromMenu: boolean): Promise<true | 'held' | Back>;
+export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fromMenu = false): Promise<true | 'held' | Back> {
   const t = g.data.exe.arms;
   view.say(kind === 'weapon' ? t.readyWeapon : t.wearArmour);
-  const m = await forWho(g, view);
-  if (m === null) return 'held';
-  const lines = wareLines(g, kind, m);
-  // The list's title the file's: "Ready Weapon" (C_7631's in a fight), "Wear Armour".
-  const at = await choose(g, kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour, lines, 0);
-  view.draw();
-  if (at < 0) return 'held';
-  const w = lines[at].w;
-  readyArm(g, kind, m, w);
-  view.panel();
-  view.say(names(g, kind)[w]);
-  return true;
+  const out = fromMenu ? BACK : 'held';
+  for (let m = 0; ; ) {
+    const who = await forWho(g, view, m);
+    if (who === null) return out;
+    m = who;
+    const lines = wareLines(g, kind, m);
+    // A box low in the view (playList.ts); the bar's ware a card on the panel, weighed against what the member holds
+    // (wareCard.ts) - or, where their class may not ready it, why.
+    // Titled as the Commands line that opens it, in Ultima V's sentence case (1985's own words stay in the log).
+    const title = kind === 'weapon' ? 'Ready weapon' : 'Wear armour';
+    const unwatch = watchWares(
+      g,
+      kind,
+      m,
+      title,
+      lines.map((l) => l.w),
+      () => view.panel(),
+    );
+    let at: number;
+    try {
+      at = await chooseInPlay(g, title, lines, 0);
+    } finally {
+      unwatch();
+    }
+    view.draw();
+    if (at < 0) {
+      if (g.s.size > 1) continue; // back to the member
+      return out;
+    }
+    const w = lines[at].w;
+    readyArm(g, kind, m, w);
+    view.panel();
+    view.say(names(g, kind)[w]);
+    return true;
+  }
 }
 
 /**
@@ -124,14 +150,8 @@ export async function newOrder(g: U4Game, view: ArmsView): Promise<true | 'held'
   }
   const companions = Array.from({ length: s.size - 1 }, (_, i) => i + 1);
   const ask = async (title: string, among: number[]): Promise<number | null> => {
-    const at = await choose(
-      g,
-      title,
-      among.map((i) => ({ label: s.members[i].name, key: 0x31 + i })),
-      0,
-    );
-    view.draw();
-    return at < 0 ? null : among[at];
+    const at = await pickMember(g, () => view.panel(), title, { able: (i) => among.includes(i), start: among[0] });
+    return at < 0 ? null : at;
   };
   const a = await ask('Exchange', companions);
   if (a === null) return 'held';

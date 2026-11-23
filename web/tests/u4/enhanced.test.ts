@@ -405,7 +405,7 @@ describe('the Enhanced panel under what lies on it', () => {
     }
   });
 
-  it('shows the casters’ magic as a number alone, their state by its colour only', async () => {
+  it('shows the casters’ magic over the most they hold (Ultima V’s mana), their state by its colour only', async () => {
     const { g, p } = eight();
     const w = watched(g, p);
     g.s.members[1].status = 'P';
@@ -421,7 +421,7 @@ describe('the Enhanced panel under what lies on it', () => {
     };
     p.keys.push(Pad.B);
     await castCommand(g, view);
-    expect(shown[0]).toMatch(/^ABCDEFGH +\d+$/);
+    expect(shown[0]).toMatch(/^ABCDEFGH +(\d+\/\d+|-)$/);
     expect(w.marks).not.toContainEqual([2, 'right', 0x50]); // Status letters off
   });
 

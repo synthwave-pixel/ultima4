@@ -103,7 +103,7 @@ describe('Cast (CMD_Cast)', () => {
     const { g, p, view } = party();
     g.s.mixtures[SP.Heal] = 1;
     p.keys.push(Pad.B);
-    expect(await castSpell(g, view, 0, SP.Heal)).toBe('backed');
+    expect(await castSpell(g, view, 0, SP.Heal)).toBe('unasked'); // the spells offered again (castBy)
     expect([g.s.mixtures[SP.Heal], g.s.members[0].mp]).toEqual([1, 50]);
   });
 

@@ -18,7 +18,7 @@ import { devMode } from '../../devMode.ts';
 import { K, Pad } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
-import { amount, choose, type Item } from '../../game/menu.ts';
+import { amount, type Item } from '../../game/menu.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
@@ -34,7 +34,7 @@ import { opensPause } from './pause.ts';
 import { logCursor } from './enhanced.ts';
 import { classMay, readyArm } from './arms.ts';
 import { auraIs } from './aura.ts';
-import { castInFight } from './magic.ts';
+import { castInFight, watchMana } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { EAST, here, loadDungeon, NORTH, setCell, SOUTH, stepFrom, WEST } from './dungeon.ts';
 import { entered } from './journal.ts';
@@ -46,6 +46,8 @@ import { soundAfter } from './sounding.ts';
 import { spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
 import { BLOW_MS, fall, fly, HIT_MS, shownFor, victoryCue, type FightShow } from './fightShow.ts';
+import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
+import { watchWares } from './wareCard.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -445,18 +447,38 @@ function trigger(b: Battle, x: number, y: number): void {
   }
 }
 
-/** CMD_Ready in a fight: another weapon for member `i` - those the party has, a class's own allowed (D_2334, arms.ts). */
-async function ready(g: U4Game, view: CombatView, i: number): Promise<boolean> {
+/**
+ * CMD_Ready in a fight: another weapon for member `i` - those the party has, a class's own allowed (D_2334, arms.ts).
+ * False where B left the list - or, asked from the Commands menu (`fromMenu`), BACK: that menu again.
+ */
+async function ready(g: U4Game, view: CombatView, i: number): Promise<boolean>;
+async function ready(g: U4Game, view: CombatView, i: number, fromMenu: boolean): Promise<boolean | Back>;
+async function ready(g: U4Game, view: CombatView, i: number, fromMenu = false): Promise<boolean | Back> {
   const s = g.s;
   const t = g.data.exe;
   const lines: (Item & { w: number })[] = [];
   for (let w = 0; w < 16; w++) {
     if (w !== 0 && s.weapons[w] === 0) continue;
     const allowed = classMay(g, 'weapon', i, w);
-    lines.push({ label: w === 0 ? t.weaponNames[0] : `${t.weaponNames[w]} (${s.weapons[w]})`, enabled: allowed, w });
+    // (A ware the class may not ready greyed, the bar resting on it, its card saying why: wareCard.ts.)
+    lines.push({ label: w === 0 ? t.weaponNames[0] : `${t.weaponNames[w]} (${s.weapons[w]})`, enabled: allowed, rest: true, w });
   }
-  const at = await choose(g, 'Ready Weapon', lines, 0);
-  if (at < 0) return false;
+  // The bar's weapon a card on the panel, weighed against the one in hand (wareCard.ts).
+  const unwatch = watchWares(
+    g,
+    'weapon',
+    i,
+    'Ready weapon',
+    lines.map((l) => l.w),
+    () => view.panel(),
+  );
+  let at: number;
+  try {
+    at = await chooseInPlay(g, 'Ready weapon', lines, 0);
+  } finally {
+    unwatch();
+  }
+  if (at < 0) return fromMenu ? BACK : false;
   const w = lines[at].w;
   readyArm(g, 'weapon', i, w); // the one put away back in the pack (to its cap, stock.ts), as out of a fight
   view.say(t.weaponNames[w]);
@@ -596,50 +618,74 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   // Y: Cast (the owner's), as C; X without snap attacks: Attack, asking which way, as A (Ultima V's).
   const k = raw === Pad.Y ? 0x43 : raw === Pad.X ? 0x41 : upper(raw);
   if (k === Pad.A || k === K.Enter) {
-    const lines = offers(g, i);
-    // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
-    const unwatch = watchXp(g, ztatsView(view), (bar) => lines[bar]?.act === 'ztats');
-    let at: number;
-    try {
-      at = await choose(g, 'Commands', lines, 0);
-    } finally {
-      unwatch();
+    // B one level back (playList.ts BACK): a command's first question backed out of opens the menu again, its bar
+    // where it was.
+    for (let start = 0; ; ) {
+      const lines = offers(g, i);
+      // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
+      const unwatch = watchXp(g, ztatsView(view), (bar) => lines[bar]?.act === 'ztats');
+      // And on Cast, the party's magic (magic.ts watchMana).
+      const unmana = watchMana(
+        g,
+        (w) => view.panel(w),
+        (bar) => lines[bar]?.act === 'cast',
+      );
+      let at: number;
+      try {
+        at = await chooseInPlay(g, 'Commands', lines, start, () => view.panel()); // a box, clear of the member (playList.ts)
+      } finally {
+        unmana();
+        unwatch();
+      }
+      if (at < 0) return false;
+      const done = await commandLine(g, view, i, lines[at]);
+      if (done !== BACK) return done;
+      start = at;
     }
-    if (at < 0) return false;
-    const line = lines[at];
-    if (line.act === 'attack') {
-      view.say(`Attack: ${NAMES[line.d!]}`);
-      await attackDir(g, view, i, line.d!);
-    } else if (line.act === 'flee') {
-      g.text.moving = true; // a step, as the d-pad's
-      view.say(NAMES[line.d!]);
-      return stepAsked(g, view, i, line.d!);
-    } else if (line.act === 'ready') return ready(g, view, i);
-    else if (line.act === 'chest') getChest(g, view, i);
-    else if (line.act === 'cast') return castInFight(g, view, i);
-    else if (line.act === 'use') return useCommand(g, useView(view));
-    else if (line.act === 'ztats')
-      return (await ztatsCommand(g, ztatsView(view)), false); // a look: the turn kept
-    else if (line.act === 'auto') {
-      setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(g.options.autoCombat) + 1) % AUTO_COMBAT.length]);
-      view.say(`Auto combat: ${AUTO_COMBAT_NAMES[g.options.autoCombat]}`);
-      return false;
-    } else if (line.act === 'solo') {
-      const b = g.battle!;
-      b.solo = b.solo === i ? null : i;
-      view.say(b.solo === null ? 'Solo over' : `${m.name} alone!`);
-      return false;
-    } else {
-      g.text.moving = true; // passed again, it folds with a count as a move does (Ultima V's combat.ts)
-      view.say('Pass');
-    }
-    return true;
   }
+  if (bounced(g, k)) return false; // the B that just backed out of a menu, come twice (playList.ts): nothing
   if (k === K.Space || k === Pad.B || k === K.Escape) {
     g.text.moving = true;
     view.say('Pass');
     return true;
   }
+  return lettered(g, view, i, k, raw, key);
+}
+
+/** A line of the fight's Commands menu done for member `i`, as memberTurn answers - or BACK, that menu again. */
+async function commandLine(g: U4Game, view: CombatView, i: number, line: Item & { act: string; d?: Dir }): Promise<boolean | Back> {
+  const m = g.s.members[i];
+  if (line.act === 'attack') {
+    view.say(`Attack: ${NAMES[line.d!]}`);
+    await attackDir(g, view, i, line.d!);
+  } else if (line.act === 'flee') {
+    g.text.moving = true; // a step, as the d-pad's
+    view.say(NAMES[line.d!]);
+    return stepAsked(g, view, i, line.d!);
+  } else if (line.act === 'ready') return ready(g, view, i, true);
+  else if (line.act === 'chest') getChest(g, view, i);
+  else if (line.act === 'cast') return castInFight(g, view, i, true);
+  else if (line.act === 'use') return useCommand(g, useView(view), true);
+  else if (line.act === 'ztats')
+    return (await ztatsCommand(g, ztatsView(view)), false); // a look: the turn kept
+  else if (line.act === 'auto') {
+    setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(g.options.autoCombat) + 1) % AUTO_COMBAT.length]);
+    view.say(`Auto combat: ${AUTO_COMBAT_NAMES[g.options.autoCombat]}`);
+    return false;
+  } else if (line.act === 'solo') {
+    const b = g.battle!;
+    b.solo = b.solo === i ? null : i;
+    view.say(b.solo === null ? 'Solo over' : `${m.name} alone!`);
+    return false;
+  } else {
+    g.text.moving = true; // passed again, it folds with a count as a move does (Ultima V's combat.ts)
+    view.say('Pass');
+  }
+  return true;
+}
+
+/** The fight's other keys for member `i`: Classic input's letters (1985's), and X's and Y's (as A and C). */
+async function lettered(g: U4Game, view: CombatView, i: number, k: number, raw: number, key: () => Promise<number>): Promise<boolean> {
   if (k === 0x41) {
     // "Attack: " and the way on one line, as Britannia's (play.ts askDir); backed out of, the line ends there.
     ask(view, 'Attack: ');

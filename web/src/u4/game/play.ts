@@ -16,7 +16,7 @@ import { autosave } from '../../game/storage.ts';
 import { K, Pad, type Figure } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { U4_OWN } from '../ui/fonts.ts';
 import { asResource } from '../ui/titlePicture.ts';
@@ -65,7 +65,7 @@ import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
-import { castCommand } from './magic.ts';
+import { castCommand, watchMana } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
 import { search, somethingHere, type SearchView } from './search.ts';
 import { opensPause, pauseMenu } from './pause.ts';
@@ -88,6 +88,8 @@ import { u4DungeonMap } from './levelMap.ts';
 import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
+import { BACK, bounced, chooseInPlay, counted, type Back } from './playList.ts';
+import { pickMember } from './memberPick.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -96,8 +98,8 @@ type Offer = Item & {
   attack?: Dir;
   chest?: boolean;
   magic?: 'cast' | 'mix';
-  /** A command that answers as `command` does: true, the turn passes; 'held', backed out of. */
-  run?: () => Promise<boolean | 'held'>;
+  /** A command that answers as `command` does: true, the turn passes; 'held', backed out of; BACK, this menu again. */
+  run?: () => Promise<boolean | 'held' | Back>;
 };
 
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
@@ -339,6 +341,20 @@ export class U4Play implements MoveWorld {
       ...g.play,
       // Start or Select in a menu while in play (game/input.ts menuKey): the Pause menu over it (Ultima V's seam).
       pause: () => this.pauseOverMenu(),
+      // A menu closed (game/menu.ts restoreView, as Ultima V's playHooks.ts restore): the view put back as it was - its
+      // letters off the view's text cells first, the screen's record of them too, so that the next menu, a smaller
+      // box, is not drawn beside what is left of this one (the talk's Yes and No after its topics) - a townsman's
+      // words over it again, and the panel.
+      restore: async () => {
+        const t = g.text;
+        const was = t.current;
+        t.select(0);
+        t.clearArea(1, 1, 22, 22);
+        t.select(was);
+        this.refresh();
+        redrawBox(g);
+        this.panel();
+      },
       animating: () => () => this.idle(),
       relayout: () => this.relayout(),
       settingChanged: () => {
@@ -575,7 +591,8 @@ export class U4Play implements MoveWorld {
     for (let i = 0; i < s.size; i++) {
       const m = s.members[i];
       // In a fight the member whose turn it is, their row inverted (COM_main's Gra_11(activeChara)).
-      const turn = g.battle?.turn === i;
+      // (Or the member a pick rests on, memberPick.ts, the turn's row left as it is meanwhile.)
+      const turn = g.picked >= 0 ? g.picked === i : g.battle?.turn === i;
       if (turn) g.print(Ctl.inverse);
       t.moveTo(0x18, 1 + i);
       g.print(`${i + 1}-${m.name.slice(0, 8)}`.padEnd(turn ? 11 : 0));
@@ -726,7 +743,7 @@ export class U4Play implements MoveWorld {
         out.unshift({ label: `Open (${d === 'W' ? 'west' : 'east'})`, act: () => (say(`Open: ${way}`), open(this.g, d, say)) });
       if (t === 0x3a)
         out.unshift({
-          label: `${plainName(this.g, 'Jimmy')} (${d === 'W' ? 'west' : 'east'})`,
+          label: counted(`${plainName(this.g, 'Jimmy')} (${d === 'W' ? 'west' : 'east'})`, s.keys), // the keys held
           enabled: s.keys > 0,
           act: () => (say(`Jimmy lock! Dir: ${way}`), jimmy(this.g, d, say)),
         });
@@ -788,7 +805,7 @@ export class U4Play implements MoveWorld {
     // Use (CMD_Use): the list of what is held, where anything is.
     // First at the Abyss's mouth while one of the bell, book and candle is still to use there (abyss.ts).
     if (held(this.g).length) {
-      const use: Offer = { label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView)) || 'held' };
+      const use: Offer = { label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView, true)) || 'held' };
       if (stillToUse(this.g)) out.unshift(use);
       else out.push(use);
     }
@@ -796,16 +813,16 @@ export class U4Play implements MoveWorld {
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
     // A gem's map (CMD_Peer): grey with none.
-    out.push({ label: 'Peer at a gem', enabled: s.gems > 0, act: () => {}, run: () => this.peer() });
+    out.push({ label: counted('Peer at a gem', s.gems), enabled: s.gems > 0, act: () => {}, run: () => this.peer() });
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     if (!hint) out.push(searchLine);
     // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock. (New Order is the Pause menu's
     // Party order, and N.)
-    out.push({ label: 'Ready weapon', act: () => {}, run: () => readyCommand(this.g, this.useView, 'weapon') });
-    out.push({ label: 'Wear armour', act: () => {}, run: () => readyCommand(this.g, this.useView, 'armour') });
+    out.push({ label: 'Ready weapon', act: () => {}, run: () => readyCommand(this.g, this.useView, 'weapon', true) });
+    out.push({ label: 'Wear armour', act: () => {}, run: () => readyCommand(this.g, this.useView, 'armour', true) });
     // Ztats (CMD_Ztats, ztats.ts): the party's pages - no turn, the clock still (the owner's).
-    out.push({ label: plainName(this.g, 'Ztats'), act: () => {}, run: () => this.ztats() });
+    out.push({ label: plainName(this.g, 'Ztats'), act: () => {}, run: () => this.ztats(true) });
     // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
     out.push({ label: 'Virtues', act: () => {}, run: () => this.look('Virtues', () => showVirtues(this.g, this.visionView)) });
     // The journal (journalScreen.ts, the port's): a look, no turn.
@@ -819,7 +836,7 @@ export class U4Play implements MoveWorld {
 
   /** A key: whether it was a command (the turn passes) or not. */
   /** A command: true, the turn passes; false, no such command ("Bad command!"); 'held', backed out of, nothing said. */
-  private async command(raw: number): Promise<boolean | 'held'> {
+  private async command(raw: number): Promise<boolean | 'held' | Back> {
     const g = this.g;
     // Start, Select, Escape, a lost focus: the Pause menu (pause.ts) - no turn, the clock held, the prompt standing.
     if (opensPause(g, raw, false)) {
@@ -853,44 +870,77 @@ export class U4Play implements MoveWorld {
     }
     const k = upper(raw);
     if (k === Pad.A || k === K.Enter) {
-      const items = this.offers();
-      // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
-      const unwatch = watchXp(g, this.ztatsView, (at) => items[at]?.label === plainName(g, 'Ztats'));
-      let i: number;
-      try {
-        i = await choose(g, 'Commands', items, 0);
-      } finally {
-        unwatch();
+      // B one level back (playList.ts BACK): a command's first question backed out of opens the menu again, its bar
+      // where it was.
+      for (let at = 0; ; ) {
+        const items = this.offers();
+        // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
+        const unwatch = watchXp(g, this.ztatsView, (bar) => items[bar]?.label === plainName(g, 'Ztats'));
+        // And on Cast or Mix, the party's magic (magic.ts watchMana).
+        const unmana = watchMana(
+          g,
+          (w) => this.panel(w),
+          (bar) => items[bar]?.magic !== undefined,
+        );
+        let i: number;
+        try {
+          // A box low in the view, the map going on round it (playList.ts, Ultima V's playRows).
+          i = await chooseInPlay(g, 'Commands', items, at, () => this.panel());
+        } finally {
+          unmana();
+          unwatch();
+        }
+        this.refresh();
+        // B out of the menu: no command, as Ultima V's (input.ts commandKey: none chosen, the prompt waits on) -
+        // nothing said, no turn, the clock held, the prompt standing.
+        if (i < 0) {
+          this.clockStill = true;
+          return 'held';
+        }
+        const done = await this.offered(items[i]);
+        if (done !== BACK) return done;
+        this.clockStill = false; // (a look backed out of held it: the command chosen next decides)
+        at = i;
       }
-      this.refresh();
-      // B out of the menu: no command, as Ultima V's (input.ts commandKey: none chosen, the prompt waits on) - nothing
-      // said, no turn, the clock held, the prompt standing.
-      if (i < 0) {
-        this.clockStill = true;
-        return 'held';
-      }
-      const { talk, attack, chest, magic, run } = items[i];
-      if (run) return run();
-      if (magic === 'cast') return this.cast();
-      if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
-      if (talk) {
-        // Named as T names it (askDir: "Talk Dir: East"), so the topics asked follow on lines of their own.
-        this.say(`Talk Dir: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[talk]}`);
-        await talkTo(g, talk, this.shopView);
-      } else if (attack) {
-        // Named as the key's Attack names it (askDir: "Attack: East").
-        this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[attack]}`);
-        return this.attack(attack);
-      } else if (chest) return this.getChest();
-      else items[i].act();
-      return true;
     }
-    // B (Space, X on a keyboard read as a controller) passes; Ultima V's X attacks - Fire aboard a ship, its guns the
-    // attack there - and its Y casts.
+    // B (Space, X on a keyboard read as a controller) passes - but for the B that just backed out of a menu, come
+    // twice (playList.ts bounced, Ultima V's): nothing. Ultima V's X attacks - Fire aboard a ship, its guns the attack
+    // there - and its Y casts.
+    if (bounced(g, k)) {
+      this.clockStill = true;
+      return 'held';
+    }
     if (k === K.Space || k === Pad.B) {
       this.pass();
       return true;
     }
+    return this.lettered(k);
+  }
+
+  /** A line of A's menu done, as `command` answers - or BACK, B at its first question: the menu again. */
+  private async offered(item: Offer): Promise<boolean | 'held' | Back> {
+    const g = this.g;
+    const { talk, attack, chest, magic, run } = item;
+    if (run) return run();
+    if (magic === 'cast') return this.cast(true);
+    if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
+    if (talk) {
+      // Named as T names it (askDir: "Talk-East", Ultima V's shape: one line in the log, not "Talk Dir:" and the way
+      // wrapped under it), so the topics asked follow on lines of their own.
+      this.say(`Talk-${{ N: 'North', E: 'East', S: 'South', W: 'West' }[talk]}`);
+      await talkTo(g, talk, this.shopView);
+    } else if (attack) {
+      // Named as the key's Attack names it (askDir: "Attack: East").
+      this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[attack]}`);
+      return this.attack(attack);
+    } else if (chest) return this.getChest(true);
+    else item.act();
+    return true;
+  }
+
+  /** The other keys at the prompt: X, Y, and Classic input's letters (1985's commands). */
+  private async lettered(k: number): Promise<boolean | 'held'> {
+    const g = this.g;
     if (k === Pad.X) {
       const ship = isShip(this.p.transport);
       const d = await this.askDir(ship ? 'Fire Dir: ' : 'Attack: ');
@@ -942,7 +992,7 @@ export class U4Play implements MoveWorld {
       return true;
     }
     if (k === 0x54) {
-      const d = await this.askDir('Talk Dir: ');
+      const d = await this.askDir('Talk-');
       if (d) await talkTo(g, d, this.shopView);
       return d !== null;
     }
@@ -969,14 +1019,18 @@ export class U4Play implements MoveWorld {
    * CMD_Ztats (ztats.ts): a look that costs no turn (the owner's) - nor the clock's tick before the next prompt: the
    * wind, the moons and the creatures' frames as they were.
    */
-  private async ztats(): Promise<'held'> {
+  private async ztats(): Promise<'held'>;
+  private async ztats(fromMenu: boolean): Promise<'held' | Back>;
+  private async ztats(fromMenu = false): Promise<'held' | Back> {
     this.clockStill = true;
-    return ztatsCommand(this.g, this.ztatsView);
+    return ztatsCommand(this.g, this.ztatsView, fromMenu);
   }
 
   /** CMD_Cast (magic.ts), and the view as the spell left it: backed out of or refused before it was paid, 'held'. */
-  private async cast(): Promise<boolean | 'held'> {
-    const cast = await castCommand(this.g, this.magicView);
+  private async cast(): Promise<boolean | 'held'>;
+  private async cast(fromMenu: boolean): Promise<boolean | 'held' | Back>;
+  private async cast(fromMenu = false): Promise<boolean | 'held' | Back> {
+    const cast = await castCommand(this.g, this.magicView, fromMenu);
     this.refresh();
     this.panel();
     return cast || 'held';
@@ -1022,7 +1076,9 @@ export class U4Play implements MoveWorld {
    * CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to. False if none is picked;
    * 'held' where Story's question was answered No.
    */
-  private async getChest(): Promise<boolean | 'held'> {
+  private async getChest(): Promise<boolean | 'held'>;
+  private async getChest(fromMenu: boolean): Promise<boolean | 'held' | Back>;
+  private async getChest(fromMenu = false): Promise<boolean | 'held' | Back> {
     const g = this.g;
     const s = this.p;
     const say = (t: string): void => this.say(t);
@@ -1040,10 +1096,8 @@ export class U4Play implements MoveWorld {
     const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
     let who = 0;
     if (s.size > 1) {
-      const lines = s.members.slice(0, s.size).map((m, i) => ({ label: m.name, enabled: able(i) }));
-      who = await choose(g, g.data.exe.dungeon.lines.whoOpens, lines, 0);
-      this.refresh();
-      if (who < 0) return false;
+      who = await pickMember(g, () => this.panel(), g.data.exe.dungeon.lines.whoOpens, { able }); // on the panel
+      if (who < 0) return fromMenu ? BACK : false;
     }
     if (!able(who)) {
       say('Disabled!');
@@ -1159,6 +1213,10 @@ export class U4Play implements MoveWorld {
     // The Avatar in the game's look (a save taken up, a new game made), as Ultima V's restore draws it.
     g.draw.avatar?.(g.appearance, avatarLady(g));
     this.layout();
+    // The log grows up from its foot, as Ultima V's (playScreen.ts journeyOnward): its first line on its last row.
+    const log = g.text.windows[MESSAGES];
+    g.text.select(MESSAGES);
+    g.text.moveTo(0, log.bottom - log.top);
     this.tick();
     autosave(g);
     for (;;) {
@@ -1203,7 +1261,8 @@ export class U4Play implements MoveWorld {
         g.awaitingCommand = true;
         const k = await promptKey(g, () => this.idle()).finally(() => (g.awaitingCommand = false));
         this.passed = false;
-        const done = await this.command(k);
+        const got = await this.command(k);
+        const done = got === BACK ? 'held' : got; // (no command asked from the prompt backs to a menu)
         await this.sounded();
         if (done === false) this.say('Bad command!');
         if (done === false) void playEffect(g, 'badCommand');

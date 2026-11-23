@@ -11,7 +11,8 @@
  * Apple had no way out but Enter). Either way the spell's card (spellCard.ts) shows its recipe and the stock of each.
  */
 
-import { amount, choose, type Item } from '../../game/menu.ts';
+import { amount, type Item } from '../../game/menu.ts';
+import { chooseInPlay } from './playList.ts';
 import { Colour } from '../../ui/colours.ts';
 import type { U4Game } from './game.ts';
 import { chooseSpell, drawSpellCard, makeable, recipe, type MagicView } from './spellCard.ts';
@@ -50,7 +51,7 @@ async function byHand(g: U4Game, view: MagicView, spell: number): Promise<boolea
         colour: mask & (0x80 >> r) ? Colour.brightGreen : undefined,
       }));
       items.push({ label: 'Mix' });
-      const i = await choose(g, title, items, items.length - 1);
+      const i = await chooseInPlay(g, title, items, items.length - 1);
       if (i < 0) {
         kept.forEach((n, r) => (s.reagents[r] = n));
         return false;

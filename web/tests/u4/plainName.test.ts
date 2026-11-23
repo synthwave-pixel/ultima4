@@ -34,7 +34,7 @@ describe('the plain names a controller is given (Ultima V’s offers.ts plainNam
   it('names Jimmy Pick lock and X-it Disembark by controller, 1985’s names with letters', async () => {
     for (const input of ['controller', 'letters'] as const) {
       const plain = input === 'controller';
-      expect(await labels(input, besideLockedDoor)).toContain(plain ? 'Pick lock (east)' : 'Jimmy (east)');
+      expect(await labels(input, besideLockedDoor)).toContain(plain ? 'Pick lock east x2' : 'Jimmy (east) (x2)'); // the keys held on its line, fitted to the box
       // Aboard ship, and on a balloon landed.
       expect(await labels(input, (g) => void (g.s.transport = 0x10))).toContain(plain ? 'Disembark' : 'X-it');
       expect(await labels(input, (g) => void Object.assign(g.s, { transport: 0x18, flying: 0 }))).toContain(plain ? 'Disembark' : 'X-it');
@@ -44,7 +44,7 @@ describe('the plain names a controller is given (Ultima V’s offers.ts plainNam
   it('picks the lock by pad: the door unlocked, a key spent', async () => {
     const { g, p } = party(1);
     besideLockedDoor(g);
-    steps(g, p, [Pad.A, 'Pick lock (east)']);
+    steps(g, p, [Pad.A, 'Pick lock east x2']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect([g.town!.map[10 * 32 + 11], g.s.keys]).toEqual([0x3b, 1]);
   });

@@ -18,6 +18,8 @@ beforeEach(memoryStore);
 afterEach(() => useStore());
 
 const STAFF = 1;
+/** AVATAR.EXE's tables (magicHelpers' game data). */
+const data = () => party(1).g.data.exe;
 const SWORD = 6;
 const LEATHER = 2;
 const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
@@ -72,7 +74,7 @@ describe('Ready and Wear out of a fight, by pad', () => {
     g.s.weapons[SWORD] = 2;
     const seen = script(g, p, [Pad.A, 'Ready weapon']);
     await ranOut(new U4Play(g).run());
-    const what = seen.find((m) => m.title === 'Ready Weapon');
+    const what = seen.find((m) => m.title === 'Ready weapon');
     expect(what?.labels).toEqual([g.data.exe.weaponNames[0], `${g.data.exe.weaponNames[SWORD]} (2)`]);
     expect(what?.enabled).toEqual([true, false]);
     expect(seen.map((m) => m.title)).not.toContain('Who');
@@ -112,6 +114,50 @@ describe('Ready and Wear out of a fight, by pad', () => {
   });
 });
 
+describe('the ware under the bar as a card on the panel (Ultima V’s readyCard): how it weighs against what is held', () => {
+  /** The panel's rows 0-8 (the box's border too) while the bar is on line `at` of the ware list titled `title`. */
+  function cardAt(
+    keys: (string | number)[],
+    title: string,
+    label: string,
+    setup: (g: ReturnType<typeof party>['g']) => void,
+    fightToo = false,
+  ) {
+    const { g, p } = party(2);
+    setup(g);
+    let card = '';
+    const seen = script(g, p, keys);
+    const next = p.next!;
+    p.next = () => {
+      const m = g.menuShown;
+      if (m?.title === title && m.labels[m.at] === label && !card)
+        card = p.rows
+          .slice(0, 9)
+          .map((r) => r.slice(24, 40).join(''))
+          .join('|');
+      return next();
+    };
+    return { g, p, seen, run: () => new U4Play(g).run(), card: () => card, fightToo };
+  }
+
+  it('a sword for a fighter with a staff: better, by how much; for a mage, the class’s refusal', async () => {
+    const sword = `${data().weaponNames[SWORD]} (1)`;
+    const it = cardAt([Pad.A, 'Ready weapon', 'M1', sword], 'Ready weapon', sword, (g) => {
+      g.s.members[1].weapon = STAFF;
+      g.s.weapons[SWORD] = 1;
+    });
+    await ranOut(it.run());
+    const v = data().weaponValues;
+    expect(it.card()).toContain(`Now: ${data().weaponNames[STAFF]}`);
+    expect(it.card()).toContain(`+${v[SWORD] - v[STAFF]}`);
+    const mage = cardAt([Pad.A, 'Ready weapon', 'M0', sword], 'Ready weapon', sword, (g) => {
+      g.s.weapons[SWORD] = 1;
+    });
+    await ranOut(mage.run());
+    expect(mage.card().replace(/[|\s]+/g, ' ')).toContain('may NOT use');
+  });
+});
+
 describe('New Order out of a fight, by pad', () => {
   it('swaps two companions - their names, classes and so their looks with them - the Avatar not offered', async () => {
     const { g, p } = party(4);
@@ -120,8 +166,13 @@ describe('New Order out of a fight, by pad', () => {
     const moves = g.s.moves;
     const seen = script(g, p, [Pad.Start, 'Party order', 'M2', 'M3']);
     await ranOut(new U4Play(g).run());
-    expect(seen.find((m) => m.title === 'Exchange')?.labels).toEqual(['M1', 'M2', 'M3']);
-    expect(seen.find((m) => m.title === 'With')?.labels).toEqual(['M1', 'M3']);
+    // Picked on the party panel (memberPick.ts): the whole party there, the Avatar never to be chosen, nor the first again.
+    const pickable = (title: string) => {
+      const m = seen.find((s) => s.title === title)!;
+      return m.labels.filter((_, i) => m.enabled[i]);
+    };
+    expect(pickable('Exchange')).toEqual(['M1', 'M2', 'M3']);
+    expect(pickable('With')).toEqual(['M1', 'M3']);
     expect(g.s.members.slice(0, 4).map((m) => [m.name, m.cls])).toEqual([
       ['M0', 0],
       ['M1', 2],
@@ -196,18 +247,18 @@ describe('readying and the order, beneath the menus', () => {
     expect(view.calls.slice(-2)).toEqual(['draw:M2', `panel:M2:${g.s.members[1].weapon}`]);
   });
 
-  it('draws the panel again once a ware is readied, the menus’ titles the file’s', async () => {
+  it('draws the panel again once a ware is readied, the lists titled as the Commands lines that open them', async () => {
     const { g, p } = party(2);
     g.s.weapons[SWORD] = 1;
     const view = recording(g);
     const seen = script(g, p, ['M1', `${g.data.exe.weaponNames[SWORD]} (1)`]);
     expect(await readyCommand(g, view, 'weapon')).toBe(true);
     expect(view.calls).toContain(`panel:M1:${SWORD}`);
-    expect(seen.map((m) => m.title)).toContain(g.data.exe.arms.readyWeaponFight.replace(/!$/, ''));
+    expect(seen.map((m) => m.title)).toContain('Ready weapon');
     const wear = party(2);
-    const worn = script(wear.g, wear.p, ['M1', Pad.B]);
+    const worn = script(wear.g, wear.p, ['M1', Pad.B, Pad.B]); // B on the wares: the member again (B one level back)
     await readyCommand(wear.g, recording(wear.g), 'armour');
-    expect(worn.map((m) => m.title)).toContain(wear.g.data.exe.arms.wearArmour);
+    expect(worn.map((m) => m.title)).toContain('Wear armour');
   });
 });
 

@@ -92,6 +92,19 @@ The music and the effects each have their own level.
 - **What costs karma says so**: an attack on the innocent or a town's chest
   is marked on its menu line, and under the Story rules the game asks
   before an act would lose an Eighth.
+- **Menus and lists (2026-11-23).** The lists of play - the Commands
+  menu, the spells, Use, Ready and Wear, a shrine's questions - are boxes
+  low in the view, the map going on round them (in a fight at the top
+  when the member whose turn it is stands low), as Ultima V's. A member is
+  picked on the party panel itself ("Select:" on its border in Enhanced).
+  B goes back one level: from the wares to the member, from the member to
+  the Commands menu, from the spells to the caster; a B on the heels of
+  one is not taken for a Pass. Cards on the panel show the ware under the
+  bar against what the member holds, a journal line's state with "Y: Hint",
+  and the party's magic when the bar is on Cast or Mix; a line's note shows
+  there too. Peer, Ignite torch and Pick lock say how many gems, torches and
+  keys you hold. The gypsy's cards show which way to press, and A with no
+  card lit says how - no card is chosen for you.
 
 ## The journal and the virtues
 

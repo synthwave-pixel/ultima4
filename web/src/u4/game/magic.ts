@@ -18,7 +18,7 @@
  */
 
 import { K, Pad } from '../../game/io.ts';
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
 import { Colour } from '../../ui/colours.ts';
 import type { MagicLine } from '../data/magicText.ts';
 import { auraIs, setAura, type AuraKind } from './aura.ts';
@@ -27,12 +27,15 @@ import { FLEEING } from './blows.ts';
 import { chestInFight, openChest } from './chest.ts';
 import { foeAt, nextSquare, strikeShown, wake, type CombatView } from './combat.ts';
 import { fly, sleptShown } from './fightShow.ts';
-import { enhanced } from './enhanced.ts';
+import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
+import type { Mark } from './shops.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
 import { inWindow, windowAt } from './wanderers.ts';
 import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
+import { BACK, chooseInPlay, type Back } from './playList.ts';
+import { pickMember } from './memberPick.ts';
 import { ABYSS, ahead, cell, light, setCell, stepFrom } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
@@ -72,13 +75,11 @@ const dungeonOnly = (g: U4Game): MagicLine | null => (inDungeon(g) ? null : 'dun
 /** AskChara ("Who:"): a member by name or number; the bar on the first `likely` is true of. */
 async function askWho(g: U4Game, view: MagicView, likely: (i: number) => boolean): Promise<number | null> {
   const s = g.s;
-  const items: Item[] = s.members.slice(0, s.size).map((m, i) => ({ label: m.name, key: 0x31 + i }));
   const start = Math.max(
     0,
-    items.findIndex((_, i) => likely(i)),
+    s.members.slice(0, s.size).findIndex((_, i) => likely(i)),
   );
-  const at = await choose(g, 'Who', items, start);
-  view.draw();
+  const at = await pickMember(g, (w) => view.panel(w), 'Who', { start }); // on the party panel (memberPick.ts)
   return at < 0 ? null : at;
 }
 
@@ -92,7 +93,7 @@ export async function askWay(g: U4Game, view: MagicView, title: string, start: D
     ['W', ways[3]],
   ];
   if (g.options.input === 'controller') {
-    const at = await choose(
+    const at = await chooseInPlay(
       g,
       title,
       order.map(([, label]) => ({ label })),
@@ -204,7 +205,7 @@ function blink(g: U4Game, view: MagicView, d: Dir): boolean {
 /** "To Phase:": the moongate of a phase, 1-8 (the 0 1985 took for none is B). */
 async function askPhase(g: U4Game, view: MagicView): Promise<number | null> {
   const items: Item[] = g.data.exe.moongates.map((_, i) => ({ label: `Phase ${i + 1}`, key: 0x31 + i }));
-  const at = await choose(g, g.data.exe.magic.lines.toPhase.replace(/:$/, ''), items, 0);
+  const at = await chooseInPlay(g, g.data.exe.magic.lines.toPhase.replace(/:$/, ''), items, 0);
   view.draw();
   return at < 0 ? null : at;
 }
@@ -357,7 +358,7 @@ function undead(g: U4Game): boolean {
 /** "Energy type?": poison, lightning, fire or sleep (P, L, F, S), the field's tile. */
 async function askField(g: U4Game, view: MagicView): Promise<number | null> {
   const items: Item[] = ['Poison', 'Lightning', 'Fire', 'Sleep'].map((label) => ({ label, key: label.charCodeAt(0) }));
-  const at = await choose(g, g.data.exe.magic.lines.energyType.replace(/\?$/, ''), items, 0);
+  const at = await chooseInPlay(g, g.data.exe.magic.lines.energyType.replace(/\?$/, ''), items, 0);
   view.draw();
   return at < 0 ? null : 0x44 + at;
 }
@@ -481,9 +482,10 @@ const HANDLERS: Handler[] = [
  * CMD_Cast from the spell on, member `caster` casting `spell`: its name said; "None left!" with none mixed; the
  * mixture spent and "M.P. too low!" with too little magic; refused where it will not work, both paid in Classic (in
  * Story and Modern nothing spent, 'backed'); its question;
- * both paid (C_63B4), "Failed!" under Negate; its effect. 'backed' where a question was backed out of: nothing spent.
+ * both paid (C_63B4), "Failed!" under Negate; its effect. 'unasked' where its question was backed out of (B): nothing
+ * spent, the spells to be offered again (B one level back: castBy).
  */
-export async function castSpell(g: U4Game, view: MagicView, caster: number, spell: number): Promise<'cast' | 'backed'> {
+export async function castSpell(g: U4Game, view: MagicView, caster: number, spell: number): Promise<'cast' | 'backed' | 'unasked'> {
   const s = g.s;
   const m = s.members[caster];
   const exe = g.data.exe;
@@ -521,7 +523,7 @@ export async function castSpell(g: U4Game, view: MagicView, caster: number, spel
     return 'cast';
   }
   const answer = h.ask ? await h.ask(g, view, caster) : null;
-  if (h.ask && answer === null) return 'backed';
+  if (h.ask && answer === null) return 'unasked';
   pay();
   await playEffect(g, 'castNotes', cost); // C_63B4: sound(10, the cost), then the warble flashed
   await warble(g, 'warble', 0x60 + spell);
@@ -531,16 +533,49 @@ export async function castSpell(g: U4Game, view: MagicView, caster: number, spel
 }
 
 /**
- * What each member's row shows while the caster is chosen: their magic, grey for one whose class holds none - and in
- * 1985's panel their state's letter after it, as the hit points have it; the Enhanced panel shows the state by the
- * name's colour alone (enhanced.ts).
+ * What each member's row shows while the caster is chosen, or the Commands menu's bar is on Cast or Mix (watchMana): their
+ * magic in the hit points' place, as Ultima V's panel shows mana (frame.ts) - in Enhanced over the most their class and
+ * intelligence hold ("50/60"), in 1985's panel "M:50"; a dash, grey, for one whose class holds none.
  */
-function magicMarks(g: U4Game): (i: number) => { text: string; colour: number } | null {
+export function magicMarks(g: U4Game): (i: number) => { text: string; colour: number } | null {
   return (i) => {
     const m = g.s.members[i];
     if (i >= g.s.size) return null;
-    const mp = String(m.mp).padStart(3);
-    return { text: enhanced(g) ? mp.trim() : `${mp}${m.status}`, colour: manaCap(m.cls, m.int) ? Colour.mana : Colour.darkGray };
+    const cap = manaCap(m.cls, m.int);
+    if (!cap) return { text: enhanced(g) ? '-' : 'M: -', colour: Colour.darkGray };
+    return { text: enhanced(g) ? `${m.mp}/${cap}` : `M:${String(m.mp).padStart(2)}`, colour: Colour.mana };
+  };
+}
+
+/**
+ * While a Commands menu is up, its bar on the line `isMagic` names (Cast, Mix): the panel shows each member's magic
+ * (magicMarks) and, in Enhanced, the box's top border says Mana, as Ultima V's command menu does (offers.ts); off it,
+ * the hit points again. Chains the menu's earlier watcher; the function given back ends it, the panel put back. (As
+ * ztats.ts watchXp shows experience on Ztats.)
+ */
+export function watchMana(g: U4Game, panel: (weigh?: (m: number) => Mark | null) => void, isMagic: (at: number) => boolean): () => void {
+  const was = g.choiceWatch;
+  let shown = false;
+  g.choiceWatch = (at, title) => {
+    const on = title === 'Commands' && isMagic(at);
+    // Off it: the panel put back before the earlier watchers draw theirs (the XP on Ztats), and drawn after theirs on it.
+    if (shown && !on) {
+      shown = false;
+      panel();
+      if (enhanced(g)) clearBoxTitle(g);
+    }
+    was?.(at, title);
+    if (!on) return;
+    shown = true;
+    panel(magicMarks(g));
+    if (enhanced(g)) boxTitle(g, 'Mana');
+  };
+  return () => {
+    g.choiceWatch = was;
+    if (!shown) return;
+    shown = false;
+    panel();
+    if (enhanced(g)) clearBoxTitle(g);
   };
 }
 
@@ -553,35 +588,44 @@ function ready(g: U4Game, i: number): number {
 /**
  * CMD_Cast out of a fight: "Cast Spell!", who casts ("Player:" - their magic on the panel, the bar on the one with
  * the most they could cast; asked only of a party of more than one), "Disabled!" for one asleep, the spell, the cast.
- * False where nothing was cast (B).
+ * False where nothing was cast (B) - or, asked from a Commands menu (`fromMenu`), BACK where B was pressed at the
+ * caster (or, for a party of one, at the spells): that menu again. B at the spells goes back to the caster.
  */
-export async function castCommand(g: U4Game, view: MagicView): Promise<boolean> {
+export function castCommand(g: U4Game, view: MagicView): Promise<boolean>;
+export function castCommand(g: U4Game, view: MagicView, fromMenu: boolean): Promise<boolean | Back>;
+export async function castCommand(g: U4Game, view: MagicView, fromMenu = false): Promise<boolean | Back> {
   const s = g.s;
   const exe = g.data.exe;
   view.say(exe.magic.lines.castSpell);
-  let caster = 0;
-  if (s.size > 1) {
-    const items: Item[] = s.members.slice(0, s.size).map((m, i) => ({ label: m.name, key: 0x31 + i }));
-    let best = 0;
-    for (let i = 1; i < s.size; i++) if (conscious(g, i) && (!conscious(g, best) || ready(g, i) > ready(g, best))) best = i;
-    view.panel(magicMarks(g));
-    caster = await choose(g, exe.magic.lines.player.replace(/:$/, ''), items, best);
-    view.draw();
-    view.panel();
-    if (caster < 0) return false;
+  const out = fromMenu ? BACK : false;
+  let best = 0;
+  for (let i = 1; i < s.size; i++) if (conscious(g, i) && (!conscious(g, best) || ready(g, i) > ready(g, best))) best = i;
+  for (;;) {
+    let caster = 0;
+    if (s.size > 1) {
+      // On the party panel, each member's magic in their hit points' place (memberPick.ts).
+      caster = await pickMember(g, (w) => view.panel(w), exe.magic.lines.player.replace(/:$/, ''), { start: best, weigh: magicMarks(g) });
+      if (caster < 0) return out;
+    }
+    if (!conscious(g, caster)) {
+      view.say(exe.magic.lines.disabled);
+      return true;
+    }
+    const cast = await castBy(g, view, caster);
+    if (cast !== BACK) return cast;
+    if (s.size < 2) return out;
+    best = caster; // back to the caster, the bar where it was
   }
-  if (!conscious(g, caster)) {
-    view.say(exe.magic.lines.disabled);
-    return true;
-  }
-  return castBy(g, view, caster);
 }
 
 /**
  * CMD_Cast in a fight (COM_main's C, the Commands menu's Cast, and Y: the owner's): the member whose turn it is casts.
- * False where nothing was cast (B): the turn not spent.
+ * False where nothing was cast (B): the turn not spent - or, asked from the Commands menu (`fromMenu`), BACK where B
+ * left the spells: that menu again.
  */
-export async function castInFight(g: U4Game, view: CombatView, i: number): Promise<boolean> {
+export function castInFight(g: U4Game, view: CombatView, i: number): Promise<boolean>;
+export function castInFight(g: U4Game, view: CombatView, i: number, fromMenu: boolean): Promise<boolean | Back>;
+export async function castInFight(g: U4Game, view: CombatView, i: number, fromMenu = false): Promise<boolean | Back> {
   const mview: MagicView = {
     say: (t) => view.say(t),
     panel: () => view.panel(),
@@ -592,15 +636,25 @@ export async function castInFight(g: U4Game, view: CombatView, i: number): Promi
   mview.say(g.data.exe.magic.lines.castSpell);
   g.casting = true; // Y chooses in the spell's own lists (menu.ts), as the button that began it
   try {
-    return await castBy(g, mview, i);
+    const cast = await castBy(g, mview, i);
+    return cast === BACK && !fromMenu ? false : cast;
   } finally {
     g.casting = false;
   }
 }
 
-/** The spell chosen by `caster` (their last the bar's first place) and cast; false where nothing was (B). */
-export async function castBy(g: U4Game, view: MagicView, caster: number): Promise<boolean> {
-  const spell = await chooseSpell(g, view, caster, g.lastSpell.get(caster) ?? -1);
-  if (spell < 0) return false;
-  return (await castSpell(g, view, caster, spell)) === 'cast';
+/**
+ * The spell chosen by `caster` (their last the bar's first place) and cast: true where it was, false where it was not
+ * (refused, nothing spent), BACK where B left the spells. B at the spell's own question offers the spells again, the
+ * bar on that spell (B one level back).
+ */
+export async function castBy(g: U4Game, view: MagicView, caster: number): Promise<boolean | Back> {
+  let start = g.lastSpell.get(caster) ?? -1;
+  for (;;) {
+    const spell = await chooseSpell(g, view, caster, start);
+    if (spell < 0) return BACK;
+    const cast = await castSpell(g, view, caster, spell);
+    if (cast !== 'unasked') return cast === 'cast';
+    start = spell;
+  }
 }

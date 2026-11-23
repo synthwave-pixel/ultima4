@@ -74,7 +74,7 @@ describe('playing below (DNG_main)', () => {
     // Ignite with a torch, from the menu.
     const torch = below();
     [torch.g.s.torches, torch.g.s.flying] = [1, 0];
-    steps(torch.g, torch.p, [Pad.A, 'Ignite torch']);
+    steps(torch.g, torch.p, [Pad.A, 'Ignite torch (x1)']); // the torches held on its line
     await play(torch);
     expect([torch.g.s.torches, torch.g.s.flying]).toEqual([0, 99]); // lit 100, a turn down 1
   });

@@ -14,6 +14,7 @@ import { choose, LEFT_FOR_HOOK, showText, wrap } from '../../game/menu.ts';
 import { Colour } from '../../ui/colours.ts';
 import type { U4Game } from './game.ts';
 import { journalTop, type JournalLine } from './journalPages.ts';
+import { clearCard, drawCard } from './panelCard.ts';
 
 /** What the journal needs of the play screen: the log, the view and the panel drawn again after it. */
 export interface JournalView {
@@ -56,6 +57,23 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
   /** A list of the journal's lines, Y giving the hint of the one the bar is on. */
   const list = async (title: string, lines: JournalLine[], at: number): Promise<number> => {
     const key = g.choiceKey;
+    const watch = g.choiceWatch;
+    // The line under the bar that has a hint or a state: a card on the party panel (panelCard.ts, as Ultima V's
+    // journal's), headed with its name, its state under it, "Y: Hint" at its foot where Y gives one - the hint itself
+    // only asked for (Y), never shown by the card; on any other line, the party.
+    let carded = false;
+    g.choiceWatch = (i, shown) => {
+      watch?.(i, shown);
+      if (shown !== title) return;
+      const line = lines[i];
+      if (line?.hint || line?.note) {
+        drawCard(g, nameOf(line), [{ text: line.note ?? '' }], line.hint ? 'Y: Hint' : '');
+        carded = true;
+      } else if (carded) {
+        clearCard(g, () => view.panel());
+        carded = false;
+      }
+    };
     g.choiceKey = (k, i, shown) => {
       if (shown !== title || (k !== Pad.Y && k !== 0x59 && k !== 0x79)) return false;
       const line = lines[i];
@@ -84,6 +102,8 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
       }
     } finally {
       g.choiceKey = key;
+      g.choiceWatch = watch;
+      if (carded) clearCard(g, () => view.panel());
     }
   };
   /** A line chosen: its own lines opened, its page read, or its state said in the log. */

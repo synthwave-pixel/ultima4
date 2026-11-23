@@ -20,6 +20,31 @@ const OIL = 9;
 const LEATHER = 2;
 
 describe('the weaponsmith (SHP_weapon)', () => {
+  it('lists its wares with their prices in a column, right-aligned', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    g.s.gold = 100;
+    steps(g, p, ['Buy', Pad.B, 'No']);
+    let wares: string[] = [];
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.title === 'Wares' && !wares.length) wares = [...g.menuShown.labels];
+      return next();
+    };
+    await talkTo(g, dir, fakeView()).catch(() => {});
+    expect(wares.length).toBeGreaterThan(1);
+    expect(new Set(wares.map((w) => w.length)).size).toBe(1);
+    expect(new Set(wares.map((w) => w.search(/\S+gp$/) + w.match(/\S+gp$/)![0].length)).size).toBe(1);
+    expect(wares.some((w) => /\S  +\d/.test(w))).toBe(true);
+  });
+
+  it('echoes the ware chosen in the log as a line of words, not the column’s spaces', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    g.s.gold = 100;
+    steps(g, p, ['Buy', 'Daggers 2gp', K.Up, Pad.A, 'No']);
+    await talkTo(g, dir, fakeView());
+    expect(p.log).toContain('Daggers 2gp');
+  });
+
   it('sells two daggers for 4gp, and never charges for what 99 will not hold (Classic; stock.test for 999)', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
     g.s.gold = 100;
@@ -187,6 +212,23 @@ describe('a ware readied as it is bought (Ultima V’s shops.ts offerReady)', ()
     expect(shown.find((m) => m.title === 'Ready it?')?.labels).toEqual(['Keep it packed', 'Iolo (Staff)']);
     expect([g.s.members[0].weapon, g.s.weapons[DAGGER], g.s.weapons[STAFF], g.s.gold]).toEqual([DAGGER, 1, 1, 96]);
     expect(said(p)).toMatch(/Iolo readies it\./);
+  });
+
+  it('asks in a box titled Ready it? (Ultima V’s), not a talk’s untitled menu', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    crew(g, [[2, STAFF, 0, 'G']]);
+    g.s.gold = 100;
+    g.inPlay = true; // (out of play a talk's menu is a page, titled)
+    g.options.dialog = 'log'; // the merchant's words in the log, no pages to turn
+    steps(g, p, ['Buy', 'Daggers 2gp', K.Up, Pad.A, 'Keep it packed', 'No']);
+    let titled = false;
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.title === 'Ready it?') titled ||= p.rows.some((r) => r.join('').includes('Ready it?'));
+      return next();
+    };
+    await talkTo(g, dir, fakeView());
+    expect(titled).toBe(true);
   });
 
   it('greys a member whose class may not ready it, and a dead one: the bar steps to who may', async () => {

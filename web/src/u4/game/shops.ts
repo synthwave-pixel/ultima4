@@ -13,7 +13,7 @@
  * and hold.
  */
 
-import { amount, choose, type Item } from '../../game/menu.ts';
+import { amount, choose, restoreView, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import { Colour } from '../../ui/colours.ts';
 import type { ArmsShop, ShopKind } from '../data/shopText.ts';
@@ -27,6 +27,7 @@ import { food, guild, pub, reagents } from './provisions.ts';
 import { classMay, readyArm, type ArmKind } from './arms.ts';
 import { log, says } from './talk.ts';
 import { addStock, room, stockCap, weaponKind } from './stock.ts';
+import { listWidth } from './playList.ts';
 
 /** What a member's row of the party panel shows in place of the hit points while a ware is weighed. */
 export interface Mark {
@@ -82,8 +83,22 @@ export const say = (g: U4Game, text: string): Promise<void> => says(g, text);
 export async function ask(g: U4Game, title: string, items: Item[], start = 0): Promise<number> {
   await speech.listen(g);
   const i = await choose(g, title, items, start, false, speech.talkMenu(g));
-  if (i >= 0) log(g, items[i].label);
+  // The view put back under it (play.ts restore): the next menu, smaller, is not drawn beside what is left of this one.
+  await restoreView(g);
+  if (i >= 0) log(g, items[i].label.replace(/ {2,}/g, ' ')); // (a price column's spaces one: priced)
   return i;
+}
+
+/**
+ * A shop's wares with their prices in a column (the port's, as Ultima V's lists): each name padded to the longest, each
+ * price right-aligned after it ("Daggers      2gp"). Where the column would not fit the menu's box (playList.ts
+ * listWidth), each line as before, its price after a space.
+ */
+export function priced(g: U4Game, rows: [name: string, price: number][], lettered: boolean): string[] {
+  const nameW = Math.max(...rows.map(([n]) => n.length));
+  const priceW = Math.max(...rows.map(([, p]) => String(p).length));
+  const column = rows.map(([n, p]) => `${n.padEnd(nameW)} ${String(p).padStart(priceW)}gp`);
+  return column.every((l) => l.length <= listWidth(g, lettered)) ? column : rows.map(([n, p]) => `${n} ${p}gp`);
 }
 
 /** AskY_N: Yes or No (Y, N), true or false; null for no answer (B). */
@@ -154,7 +169,7 @@ export const MOST_GOLD = 9999;
 export const dialStart = (g: U4Game): number => (g.options.input === 'letters' ? 0 : 1);
 
 /** An armoury: the weaponsmith's or the armourer's tables, and what the party has of them. */
-interface Arms {
+export interface Arms {
   shop: ArmsShop;
   /** The wares' names (D_1E98[37...] or [53...]). */
   names: string[];
@@ -183,6 +198,9 @@ function weaponArms(g: U4Game): Arms {
     cantPayEnds: false,
   };
 }
+
+/** The weaponsmith's or the armourer's arms by their kind (Ready's card weighs a ware as the shop does: wareCard.ts). */
+export const armsOf = (g: U4Game, kind: ArmKind): Arms => (kind === 'weapon' ? weaponArms(g) : armourArms(g));
 
 function armourArms(g: U4Game): Arms {
   const t = g.data.exe;
@@ -221,8 +239,13 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
   for (;;) {
     await say(g, l.wares);
     const wares = a.shop.wares[shop].filter((w) => w !== 0);
-    const items: Item[] = wares.map((w) => ({
-      label: `${a.plural(a.names[w])} ${a.shop.prices[w]}gp`,
+    const labels = priced(
+      g,
+      wares.map((w) => [a.plural(a.names[w]), a.shop.prices[w]]),
+      true,
+    );
+    const items: Item[] = wares.map((w, i) => ({
+      label: labels[i],
       key: letter('A') + w,
       enabled: a.held[w] < cap(g, a, w),
     }));
@@ -291,7 +314,12 @@ async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: numbe
   g.choiceWatch = () => view?.panel(weigh(g, a, ware));
   let at: number;
   try {
-    at = await ask(g, 'Ready it?', items);
+    // A box titled as Ultima V's asks it (shops.ts offerReady), not the talk's untitled menu: the question is the
+    // port's, no line of the merchant's.
+    await speech.listen(g);
+    at = await choose(g, 'Ready it?', items, 0, true);
+    await restoreView(g);
+    if (at >= 0) log(g, items[at].label);
   } finally {
     g.choiceWatch = was;
     view?.panel();

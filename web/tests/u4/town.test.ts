@@ -50,7 +50,9 @@ describe('entering and leaving (C_3F4A, C_3E30, C_2747)', () => {
     expect(g.outMonsters.tile[5]).toBe(0x80);
     expect(g.monsters.talk.some((t) => t > 0)).toBe(true); // Britain's people, from BRITAIN.ULT
     expect(said.join('\n')).toContain('Enter towne!');
-    expect(said.join('\n')).toContain(placeNames[5]);
+    // The place's name centred in the log in capitals, as Ultima V's (its fifteen columns).
+    const name = placeNames[5].toUpperCase();
+    expect(said.join('\n')).toContain(`\n${' '.repeat((15 - name.length) >> 1)}${name}\n`);
   });
 
   it('enters Lord British’s castle at 15,30 on its first floor', () => {

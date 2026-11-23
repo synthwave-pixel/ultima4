@@ -55,7 +55,8 @@ export function steps(g: GameCore, p: FakePlatform, script: (string | number)[])
     }
     if (s === undefined) return undefined;
     const labels = g.menuShown?.labels ?? [];
-    const at = labels.indexOf(s);
+    // (A line's runs of spaces one: a shop's prices stand in a column, shops.ts priced.)
+    const at = labels.findIndex((l) => l === s || l.replace(/ {2,}/g, ' ') === s);
     if (at < 0) throw new Error(`no line ${s} in ${JSON.stringify(g.menuShown?.labels)}`);
     i++;
     // Down from where the bar stands (a menu may open on its last choice: the talk menus), round past the last line.

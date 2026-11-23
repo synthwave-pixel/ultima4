@@ -191,7 +191,8 @@ function memberLine(g: U4Game, i: number, weigh?: (member: number) => Mark | nul
     : [String(m.hp), `/${m.maxHp}`, dead ? Colour.lightGray : lowColour(m, fg)];
   const gap = Math.max(0, WIDTH - name.length - now.length - most.length);
   const b = g.battle;
-  const turn = b !== null && b.turn === i;
+  // The member a pick rests on (memberPick.ts), else the fight's turn's: one bar.
+  const turn = g.picked >= 0 ? g.picked === i : b !== null && b.turn === i;
   const bar = turn ? (state ?? lowColour(m, fg)) : undefined;
   if (turn) g.print(Ctl.inverse);
   t.win.fg = bar ?? state ?? fg;

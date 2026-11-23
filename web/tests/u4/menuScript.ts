@@ -41,7 +41,7 @@ export function script(g: U4Game, p: FakePlatform, keys: (string | number)[]): S
     const k = keys[i++];
     if (typeof k !== 'string') return k;
     if (!m) throw new Error(`no menu for ${k}`);
-    const to = m.labels.indexOf(k);
+    const to = m.labels.findIndex((l) => l === k || l.replace(/ {2,}/g, ' ') === k); // (a price column's spaces one: shops.ts priced)
     if (to < 0) throw new Error(`no line ${k} in ${JSON.stringify(m.labels)}`);
     if (to < m.at && !m.columns) throw new Error(`${k} above the bar`);
     if (to === m.at) return Pad.A;

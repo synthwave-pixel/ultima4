@@ -67,6 +67,9 @@ export function load(g: U4Game, file: string, floor: 1 | 2): void {
   g.town = { map: town.map, talk: readTalk(g.data.files.get(`${PLACE_FILES[g.s.location - 1]}.TLK`)), floor, door: null };
 }
 
+/** The log's width in either interface (play.ts, enhanced.ts LOG_RIGHT: columns 0x18 to 0x26). */
+const LOG_WIDTH = 15;
+
 /**
  * CMD_Enter: the place whose square the party stands on, by what stands there - a towne, a village or Magincia's ruin
  * entered on its west edge's middle (C_3F4A), a castle at the middle of its south edge, on its first floor. True if
@@ -110,7 +113,9 @@ export function enter(g: U4Game, say: (text: string) => void, before: () => void
     else say('Enter What?');
     return false;
   }
-  say(`Enter ${kind}!\n\n${name}\n`);
+  // The place's name centred in the log in capitals, as Ultima V names a town it enters (LOG_WIDTH: either interface's).
+  const shown = name.toUpperCase();
+  say(`Enter ${kind}!\n\n${' '.repeat(Math.max(0, (LOG_WIDTH - shown.length) >> 1))}${shown}\n`);
   before();
   s.location = loc;
   entered(g, loc);

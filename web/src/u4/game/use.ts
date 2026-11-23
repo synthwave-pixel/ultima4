@@ -17,7 +17,8 @@
  * dungeon's altars and in its altar rooms (C_0311, C_01E1: plan 7), on the Abyss's altars (abyss.ts abyssAltar, plan 9c).
  */
 
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
+import { BACK, chooseInPlay, type Back } from './playList.ts';
 import type { Usable } from '../data/itemText.ts';
 import { setAura } from './aura.ts';
 import type { U4Game } from './game.ts';
@@ -79,7 +80,9 @@ export function held(g: U4Game): { what: Usable; word: string; label: string }[]
  * CMD_Use: "Use which item:" and the list of what is held; the thing used. False where the list is left (B: nothing
  * used, no turn); true otherwise, "None owned!" where nothing is held.
  */
-export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
+export function useCommand(g: U4Game, view: UseView): Promise<boolean>;
+export function useCommand(g: U4Game, view: UseView, fromMenu: boolean): Promise<boolean | Back>;
+export async function useCommand(g: U4Game, view: UseView, fromMenu = false): Promise<boolean | Back> {
   const l = g.data.exe.items.use.lines;
   const things = held(g);
   if (things.length === 0) {
@@ -88,9 +91,10 @@ export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
     return true;
   }
   const lines: Item[] = things.map((t) => ({ label: t.label }));
-  const i = await choose(g, l.which.replace(/:$/, ''), lines, 0);
+  const i = await chooseInPlay(g, l.which.replace(/:$/, ''), lines, 0); // a box low in the view (playList.ts)
   view.draw();
-  if (i < 0) return false;
+  // B: nothing used - or, asked from a Commands menu, that menu again (B one level back: playList.ts).
+  if (i < 0) return fromMenu ? BACK : false;
   // Story asks before the skull held aloft would lose an Eighth (decision 5): No uses nothing, no turn.
   if (things[i].what === 'skull' && !atAbyss(g) && !(await keepsEighth(g, lowers(g, 'skullAloft')))) {
     view.draw();
@@ -208,7 +212,7 @@ async function altarRoomKey(g: U4Game, view: UseView): Promise<void> {
     const held = colours.map((label, i) => ({ label, i })).filter(({ i }) => s.stones & (1 << i) && !(put & (1 << i)));
     // The stones held all put in before the fourth: C_01E1's colour not held, "None owned!" (never an empty menu).
     if (held.length === 0) return view.say(l.noneOwned);
-    const k = await choose(
+    const k = await chooseInPlay(
       g,
       String.fromCharCode(0x41 + n),
       held.map(({ label }) => ({ label })),
