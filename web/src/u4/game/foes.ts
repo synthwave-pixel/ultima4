@@ -15,7 +15,19 @@ import type { Rules } from '../../game/settings.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
-import { ended, foeAt, hurtMember, memberAt, nextStep, sleepable, strikeFoe, strikeShown, struck, wake, type CombatView } from './combat.ts';
+import {
+  ended,
+  foeAt,
+  hurtMember,
+  memberAt,
+  nextStep,
+  sleepable,
+  strikeFoe,
+  strikeShown,
+  struck,
+  wake,
+  type CombatView,
+} from './combat.ts';
 import { BLOW_MS, fall, fly, hurtShown, shownFor, stepBeat } from './fightShow.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';

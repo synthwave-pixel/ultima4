@@ -331,7 +331,8 @@ async function tremor(g: U4Game, view: MagicView, caster: number): Promise<boole
     const f = b.foes[i];
     if (!f || f.base === LORD_BRITISH || f.hp >= 192) continue;
     const r = g.random(0, 255);
-    if (r & 0x80) await strikeShown(g, fightView(view), i, caster, 0xff, 0x4f, true); // SPL_Tremor's 0x4F on each
+    if (r & 0x80)
+      await strikeShown(g, fightView(view), i, caster, 0xff, 0x4f, true); // SPL_Tremor's 0x4F on each
     else if ((r & 1) === 0) frighten(f);
   }
   view.draw();

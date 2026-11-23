@@ -169,6 +169,7 @@ export const EFFECT_MAP = {
   doorClose: { what: 'A door swinging shut (1985: none)', speaker: null, suite: 'cue:DoorClose' },
   alarm: { what: 'The guards turned on the party (1985: none)', speaker: null, suite: 'cue:Alarm' },
   combatStart: { what: 'A fight begun (1985: none)', speaker: null, suite: 'cue:CombatStart' },
+  victory: { what: "A fight won, in Enhanced (1985: none; Ultima V's victory tune)", speaker: null, suite: 'victory1' },
   death: { what: 'A member killed (1985: none)', speaker: null, suite: deathBySex, args: [0x0b, 0x0c] },
   partyDeath: { what: 'The party dead (1985: none)', speaker: null, suite: 'cue:BigDeath' },
 } as const satisfies Record<string, EffectEntry>;

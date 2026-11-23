@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { Pad } from '../../src/game/io.ts';
-import { attackDir, fight, type CombatView } from '../../src/u4/game/combat.ts';
+import { attackDir, fight, slayFoes, startFight, type CombatView } from '../../src/u4/game/combat.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { setAura } from '../../src/u4/game/aura.ts';
@@ -401,5 +401,33 @@ describe("the foes' turns paced: each foe's step seen", () => {
     const slept = await paced(many, true);
     expect(slept.length).toBeGreaterThan(8);
     expect(new Set(slept)).toEqual(new Set([30]));
+  });
+});
+
+describe("victory's cue (Enhanced; Ultima V's victoryTune)", () => {
+  /** A fight begun with an orc that the foes' half slays, won; what it showed and played as it ended. */
+  async function won(tileSet: 'standard' | 'original', withShow = true): Promise<string[]> {
+    const f = field([]);
+    f.g.options.tileSet = tileSet;
+    const seen: string[] = [];
+    f.p.draw.pulse = (square) =>
+      void seen.push(`pulse ${square === null ? 'view' : square.join()} ${f.g.battle ? 'on the field' : 'gone'}`);
+    f.p.draw.unpulse = () => void seen.push('unpulse');
+    f.p.sound.named = (name) => (seen.push(`sound ${name}`), Promise.resolve());
+    f.p.sleep = async (ms?: number) => void seen.push(`sleep ${ms}`);
+    f.p.keys.push(Pad.B);
+    const view = withShow ? shown(f).view : f.view;
+    expect(await startFight(f.g, view, 0xc0, null, async (g) => void slayFoes(g))).toBe('won');
+    return seen;
+  }
+
+  it('pulses the view and plays the victory effect before the fight is put away', async () => {
+    const seen = await won('standard');
+    expect(seen.slice(-4)).toEqual(['pulse view on the field', 'sound victory', 'sleep 500', 'unpulse']);
+  });
+
+  it('gives no cue in Retro, nor without the play screen', async () => {
+    expect((await won('original')).filter((t) => /pulse|victory/.test(t))).toEqual([]);
+    expect((await won('standard', false)).filter((t) => /pulse|victory/.test(t))).toEqual([]);
   });
 });

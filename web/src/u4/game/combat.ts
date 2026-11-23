@@ -45,7 +45,7 @@ import type { Mark } from './shops.ts';
 import { soundAfter } from './sounding.ts';
 import { spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
-import { BLOW_MS, fall, fly, HIT_MS, shownFor, type FightShow } from './fightShow.ts';
+import { BLOW_MS, fall, fly, HIT_MS, shownFor, victoryCue, type FightShow } from './fightShow.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -994,6 +994,7 @@ export async function startFight(
   try {
     const how = await fight(g, view, theirTurn);
     endFight(g, view, how);
+    if (how === 'won') await victoryCue(g, view); // Enhanced's, on the field still (fightShow.ts)
     g.battle = null;
     if (how === 'lost') raised(g, (t) => view.say(t));
     musicForPlace(g); // the music back to the set piece or the place (music.ts)

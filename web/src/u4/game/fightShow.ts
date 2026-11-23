@@ -14,6 +14,7 @@
  * the view by the screen's `draw` (the fuzz's spends its own dice on it).
  */
 
+import { playEffect } from '../audio/effects.ts';
 import { enhanced, turnColour } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { markSnap } from './snap.ts';
@@ -118,5 +119,19 @@ export function fightMarks(g: U4Game): void {
     markSnap(g, b.turn);
   } finally {
     d.mask?.(null);
+  }
+}
+
+/**
+ * Enhanced: a fight won (Ultima V's victoryTune, its Standard look's pulse) - the view washed bright while the victory
+ * effect plays, before the screen cuts back to the map.
+ */
+export async function victoryCue(g: U4Game, view: Shows): Promise<void> {
+  if (!view.show || !enhanced(g)) return;
+  g.draw.pulse?.(null);
+  try {
+    await Promise.all([playEffect(g, 'victory'), g.p.sleep(VICTORY_MS)]);
+  } finally {
+    g.draw.unpulse?.();
   }
 }
