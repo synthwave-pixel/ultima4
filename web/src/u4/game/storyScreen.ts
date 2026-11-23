@@ -121,20 +121,28 @@ export class StoryScreen {
   private again(): void {
     const { pic, step } = this;
     if (!pic) return;
-    this.g.text.clearArea(0, 0, 0x27, LAST_ROW);
     this.page(pic, this.text);
     if (this.prose) for (let i = 0; i < step && this.g.p.fx.proseMore?.(); i++) this.next();
   }
 
-  /** "Skip the story?" in a box over the page, No the bar (the owner's ruling); whether Yes was chosen. */
+  /**
+   * "Skip the story?" in a box over the page, No the bar (the owner's ruling); whether Yes was chosen. The key that
+   * asked, held, does not repeat into the box or the page after (a held Escape with Classic input would ask again and
+   * again); the box gone after from the text's record and from the screen's frame (its framed box marks the screen as
+   * the game's, as newGame.ts lets go before the story), whichever was chosen.
+   */
   private async skip(): Promise<boolean> {
     const g = this.g;
     const items = [
       { label: 'Yes', key: 0x59 },
       { label: 'No', key: 0x4e },
     ];
+    g.p.breakHolds?.();
     const yes = (await choose(g, 'Skip the story?', items, 1, true)) === 0;
+    g.p.breakHolds?.();
     await restoreView(g);
+    g.draw.chrome?.(false);
+    g.text.clearArea(0, 0, 0x27, LAST_ROW);
     if (!yes) this.again();
     return yes;
   }

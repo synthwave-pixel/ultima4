@@ -128,7 +128,7 @@ describe('the command prompt in Britannia, the keyboard read as a controller', (
     expect(p.log).not.toContain('Attack');
   });
 
-  it('Classic input keeps 1985’s letters: Z Stats (the owner’s word, 2026-11-22), X X-it', async () => {
+  it('Classic input keeps 1985’s keys: Z the Stats (said so, the owner’s word of 2026-11-22), X X-it', async () => {
     const { g, p } = britannia('letters');
     p.keys.push(Z, K.Escape, X);
     await play(g);
@@ -191,7 +191,7 @@ describe('the command prompt below ground, the keyboard read as a controller', (
     expect(it.g.menuShown?.title).toBe('Spells');
   });
 
-  it('Classic input keeps 1985’s letters: Z Stats (the owner’s word, 2026-11-22), X "Not Here!"', async () => {
+  it('Classic input keeps 1985’s keys: Z the Stats (said so, the owner’s word of 2026-11-22), X "Not Here!"', async () => {
     const it = below('letters');
     it.p.keys.push(Z, K.Escape, X);
     await play(it.g);
@@ -249,7 +249,7 @@ describe('a member’s turn in a fight, the keyboard read as a controller', () =
     expect(said.filter((t) => / with /.test(t)).map((t) => t.split(' ')[0])).toEqual(['First', 'First']);
   });
 
-  it('Classic input keeps 1985’s letters: Z Stats (the owner’s word, 2026-11-22), X "Not Here!"', async () => {
+  it('Classic input keeps 1985’s keys: Z the Stats (said so, the owner’s word of 2026-11-22), X "Not Here!"', async () => {
     const { g, p, view, said } = field([[8, 8]]);
     g.options.input = 'letters';
     p.keys.push(Z, K.Escape, X);

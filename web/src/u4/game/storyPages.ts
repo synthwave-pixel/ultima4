@@ -4,9 +4,9 @@
  * The story TITLE.EXE tells a new Avatar (C_2883): its 24 pages (STR(0x1D)-STR(0x34)), each under its picture - the
  * willow (TREE), the moongate rising out of the ground on the fourth page and sinking on the sixth, the portal's
  * gifts (PORTAL), the willow again, the fair (OUTSIDE, INSIDE), the gypsy's wagon, the gypsy, her table (ABACUS) -
- * a key a page (a paragraph in Enhanced), Left back (the port's: 1985 only went on), B straight to the gypsy's table
- * (the port's). And the two farewell pages after the reading (C_271D: STR(0x42), STR(0x43)), over the abacus as the
- * reading left it.
+ * a key a page (a paragraph in Enhanced), Left back (the port's: 1985 only went on), B (or Start) to the gypsy's table
+ * once Yes is chosen at "Skip the story?" (the port's; the owner's ruling of 2026-11-22: storyScreen.ts). And the two
+ * farewell pages after the reading (C_271D: STR(0x42), STR(0x43)), over the abacus as the reading left it.
  *
  * The music (music.ts): silent, until the Apple II's towne tune once the fair's page (STR(0x2B)) is shown.
  */
@@ -37,7 +37,7 @@ async function moveGate(g: U4Game, s: StoryScreen, tree: Indexed, rising: boolea
   g.p.flushKeys();
 }
 
-/** The story to the gypsy's table: read through, or left by B (its picture then shown, the band empty). */
+/** The story to the gypsy's table: read through, or left by B or Start and Yes (its picture then shown, the band empty). */
 export async function tellStory(g: U4Game, t: TitleTables, s: StoryScreen): Promise<void> {
   const art = s.art;
   let i = 0;

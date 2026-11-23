@@ -98,6 +98,8 @@ describe('the story’s pages (C_2883), by controller alone', () => {
     expect(s.waits[4].menu).toBe('Skip the story?: Yes,No @Yes');
     expect(same(s.shown(), 23)).toBe(true);
     expect(s.p.rows[19].join('').trim()).toBe('');
+    // The question's box gone from the text too, not only from sight under the picture.
+    expect(s.p.rows.map((r) => r.join('')).join('')).not.toMatch(/Skip the story|Yes|No/);
   });
 
   it('leaves for the gypsy’s table with Escape (Start) too, once asked', async () => {
