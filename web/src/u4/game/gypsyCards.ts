@@ -53,6 +53,23 @@ const A = 0x41;
 const B = 0x42;
 
 /**
+ * A press made this soon after a dilemma appears is taken for one meant for the page before it - an A pressed on
+ * through the story's pages and the cards' own (the tester's report): let go, so the answer is a fresh press. As long
+ * as a held key's first repeat waits (ui/holds.ts HOLD_FIRST_MS).
+ */
+export const CARD_SETTLE_MS = 400;
+
+/** When the dilemma was shown, by the page's clock; null where nothing runs in time (the tests' platform, by default). */
+const shownAt = (g: U4Game): number | null => g.p.now?.() ?? null;
+
+/** Whether the key just read was pressed once the dilemma shown at `shown` had settled (CARD_SETTLE_MS). */
+function fresh(g: U4Game, shown: number | null): boolean {
+  if (shown === null) return true;
+  const at = g.p.pressedAt?.() ?? g.p.now?.() ?? shown;
+  return at - shown >= CARD_SETTLE_MS;
+}
+
+/**
  * The Enhanced look's answer: the d-pad lights a card (its answer white, its fire stirring), A (or Return, or Z) takes
  * the one lit; A or B typed with letters input takes that card at once. 0 the left, 1 the right.
  */
@@ -61,9 +78,13 @@ async function chooseCard(g: U4Game, question: string, left: string, right: stri
   const now = (): number => g.p.now?.() ?? performance.now();
   let lit = -1;
   let taken = false;
+  // The keys held or waiting from the pages before let go, and a press as the cards appear (fresh), as typeAnswer's.
+  g.p.breakHolds?.();
+  g.p.flushKeys();
+  const shown = shownAt(g);
   for (;;) {
     const raw = g.p.pollKey();
-    if (raw) {
+    if (raw && fresh(g, shown)) {
       const typed = upper(raw);
       if (g.options.input !== 'controller' && (typed === A || typed === B)) {
         lit = typed - A;
@@ -94,14 +115,17 @@ async function chooseCard(g: U4Game, question: string, left: string, right: stri
  * 1985's answer: the dilemma printed (or set as a page by the look), A or B taken - the letters the page names, typed,
  * in either input (as Ultima V's yes-or-no keeps Y and N on a keyboard read as a pad); a controller's A and B, and a
  * keyboard's read as one in Controller input (keyboardPad.ts: Z or Enter A, X or Space B); Z and X with Classic input
- * as ever. The keys pressed before the page are let go: a Space held past the cards is no answer.
+ * as ever. The keys pressed before the page are let go, and one pressed as it appears (fresh): a Space held past the
+ * cards is no answer, nor an A pressed on from the page before.
  */
 async function typeAnswer(g: U4Game, s: StoryScreen, pic: Indexed, dilemma: string): Promise<number> {
   s.page(pic, dilemma);
   g.p.breakHolds?.();
   g.p.flushKeys();
+  const shown = shownAt(g);
   for (;;) {
     const raw = await g.p.waitKey(() => {});
+    if (!fresh(g, shown)) continue;
     if (upper(raw) === A || upper(raw) === B) return upper(raw) - A;
     const k = upper(padKey(g, raw));
     if (k === Pad.A || k === 0x5a || (k === K.Enter && g.options.input === 'controller')) return 0;
