@@ -217,6 +217,25 @@ describe('auto combat', () => {
     const said: string[] = [];
     expect(autoKeys(g, 0, (t) => void said.push(t))).toEqual([]);
     expect(said).toContain('Auto combat off');
+    // Only an asleep member able to get there is no one able to: handed back all the same.
+    const asleep = field([[8, 5]], 2, SWORD, MIMIC);
+    asleep.g.options.autoCombat = 'all';
+    for (const [x, y] of [
+      [1, 5],
+      [2, 4],
+      [3, 5],
+    ])
+      asleep.b.field[y * 11 + x] = 0x7e; // the Avatar walled in, but south
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [0, -1],
+    ])
+      asleep.b.field[(5 + dy) * 11 + 8 + dx] = 0x7e; // the mimic, but west
+    asleep.g.s.members[1].status = 'S'; // (south, the second member, asleep)
+    const told: string[] = [];
+    expect(autoKeys(asleep.g, 0, (t) => void told.push(t))).toEqual([]);
+    expect(told).toContain('Auto combat off');
     // One the party can walk up to is closed in on, as before.
     const open = field([[8, 5]], 2, SWORD, MIMIC);
     open.g.options.autoCombat = 'all';

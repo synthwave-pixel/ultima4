@@ -141,6 +141,9 @@ function firstStep(g: U4Game, i: number, harm: boolean): Dir | null {
   return null;
 }
 
+/** Whether member `j` can act (not asleep, not dead): one who cannot is no hope of reaching a foe. */
+const awake = (g: U4Game, j: number): boolean => ['G', 'P'].includes(g.s.members[j].status);
+
 /** Whether member `j` has a way, over anything they may step onto, to a square they would strike a foe from. */
 const reaches = (g: U4Game, j: number): boolean => firstStep(g, j, true) !== null;
 
@@ -230,7 +233,7 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   // fight going nowhere, handed back now rather than thirty turns on.
   if (
     b.foes.every((f) => !f || spared(b, f) || ROOTED.has(f.base)) &&
-    !b.party.some((p, j) => p && (strikes(g, j).length || reaches(g, j)))
+    !b.party.some((p, j) => p && awake(g, j) && (strikes(g, j).length || reaches(g, j)))
   ) {
     [w.idle, w.progress] = [0, Infinity];
     handBack(g, w, say);

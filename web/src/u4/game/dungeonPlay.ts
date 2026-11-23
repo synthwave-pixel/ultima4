@@ -377,7 +377,9 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen, prompted = f
     }
     passed = done === true && below(g);
     if (passed) await afterTurn(g, screen);
-    if (!g.inDungeon) return false; // raised by Lord British
+    // Out of it at once: raised by Lord British (who says so), or a cheat over the prompt (Exit dungeon, Go to), whose
+    // prompt still stands.
+    if (!g.inDungeon) return prompted && logCursor(g) === prompt;
   }
   if (g.inDungeon) leaveDungeon(g, say);
   return prompted && logCursor(g) === prompt;

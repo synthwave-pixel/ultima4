@@ -162,6 +162,7 @@ describe('one prompt at a time', () => {
     await play(g);
     expect(g.inDungeon).toBe(false);
     const rows = log(p);
+    expect(rows.some((r) => r.startsWith(`${PROMPT}(saved)`))).toBe(false); // the save's note not after the prompt
     expect(rows.filter((r) => r.split(PROMPT).length > 2)).toEqual([]);
     expect(rows.filter((r) => r === PROMPT)).toEqual([PROMPT]);
     expect(rows.at(-1)).toBe(PROMPT);

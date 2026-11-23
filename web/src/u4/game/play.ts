@@ -1131,6 +1131,12 @@ export class U4Play implements MoveWorld {
         if (g.s.location === 0) {
           this.win = windowAt(this.p.x, this.p.y);
           g.restoreWorld();
+          // A prompt standing gives its row to the save's note, which is no command of the prompt's.
+          if (standing) {
+            const t = g.text;
+            t.select(MESSAGES);
+            t.moveTo(0, t.win.y);
+          }
           autosave(g);
         }
         this.prompted = standing && logCursor(g) === at;

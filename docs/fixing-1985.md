@@ -1290,9 +1290,11 @@ port's, fixed in every mode, with its test in `web/tests/u4/`.
   features doc said "beside a ship", and is corrected.
 - **The log's command lines (the port's).** Talk, Open and Jimmy chosen on A's menu named nothing, so an answer stood
   after the prompt ("Health", "Yes", "Opened!"): they say what their keys say ("Talk Dir: East"). Enter saved before it
-  said where ("(saved)" after the prompt): it saves once the place is named, the party still outside. The Pause
+  said where ("(saved)" after the prompt): it saves once the place is named, the party still outside (and an Enter
+that goes nowhere - "Enter What?", the Abyss's "Can't!" - saves nothing now). The Pause
   menu's Save game is named before its "(saved)". The dungeon's Virtues and Journal are named, as Britannia's are. A
-  prompt standing as a cheat moved the party between Britannia and a dungeon is carried with it, not drawn twice. A
+  prompt standing as a cheat moved the party between Britannia and a dungeon is carried with it, not drawn twice, and
+  gives its row to the save's note coming up. A
   fighter's line stands while nothing has been said since, not said again after a menu backed out of
   (`logLines.test.ts`). None came from the log's fold (ultima5#50).
 - **Retro's Stats strip in a look's own colours (the port's).** C_4649's border over the party panel was laid in

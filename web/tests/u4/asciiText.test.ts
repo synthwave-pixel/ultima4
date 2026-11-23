@@ -35,7 +35,9 @@ function nonAscii(file: string): string[] {
   const visit = (node: ts.Node): void => {
     if (STRINGS.has(node.kind) || (ts.isTemplateLiteralToken?.(node) ?? false)) {
       const raw = node.getText(sf);
-      if (/[^\x20-\x7e\n\t]/.test(raw))
+      // A character past the font's 256 written as an escape counts too ('’'); '\x10', '\xff' are the font's own.
+      const escaped = [...raw.matchAll(/\\u\{?([0-9a-fA-F]+)\}?/g)].some((m) => parseInt(m[1], 16) > 0xff);
+      if (escaped || /[^\x20-\x7e\n\t]/.test(raw))
         out.push(`${file.slice(ROOT.length)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1} ${raw}`);
     }
     ts.forEachChild(node, visit);
