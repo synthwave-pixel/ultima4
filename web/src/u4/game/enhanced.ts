@@ -44,7 +44,8 @@ export const mirrorOffered = (g: U4Game): boolean => remastered(g) !== null;
  */
 export function logCursor(g: GameCore): string {
   const w = g.text.windows[2];
-  return `${w.left + w.x},${w.top + w.y}`;
+  // Its rows written so far too: a line printed and scrolled away leaves the cursor where it was on the screen.
+  return `${w.left + w.x},${w.top + w.y},${w.started}`;
 }
 
 /** The rows the Standard look's small map lays over the log from its first (game/dungeonMap.ts SLOT_ROWS). */

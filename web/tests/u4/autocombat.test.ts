@@ -322,7 +322,8 @@ describe('auto combat', () => {
     view.pause = async () => void (g.options.autoCombat = 'off');
     p.keys.push(Pad.Start);
     await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
-    expect(said.filter((t) => / with /.test(t))).toHaveLength(2); // the turn shown again, then waited on
+    // The turn waited on, its line still standing in the log (nothing said since: not named again).
+    expect(said.filter((t) => / with /.test(t))).toHaveLength(1);
   });
 
   it('waits as on a command while an auto turn plays (Auto Pause’s lost focus)', async () => {

@@ -234,7 +234,8 @@ describe('an interface or look changed in play: the screen laid out again', () =
     expect(g.text.windows[2].top).toBe(0x0c);
     expect(p.rows[1].slice(24, 26).join('')).toBe('1-');
     expect(logText(p)).toMatch(/M0 with/);
-    expect(p.log.match(/M0 with/g)?.length).toBe(2); // the same member's turn after
+    // The same member's turn after, their line still standing in the log laid out again (not named twice).
+    expect(p.log.match(/M0 with/g)?.length).toBe(1);
   });
 
   it('a look changed: the view drawn in PC EGA’s own tiles, and Remastered’s again', async () => {
@@ -433,9 +434,11 @@ describe('the Pause menu, held: nothing of the game moves, the prompt as it stoo
     const raw = printed(p);
     script(g, p, [Pad.Start, 'Save game', K.Space]);
     await ranOut(new U4Play(g).run());
-    // The log's rows: "(saved)", then the prompt on the next and Pass after it.
+    // The log's rows: Save game named after the prompt, "(saved)" under it, then the prompt on the next and Pass
+    // after it (the tester's report, plan 2026-11-22: never "(saved)" after a prompt).
     const rows = p.rows.map((r) => r.slice(24, 40).join('').trimEnd());
-    const saved = rows.lastIndexOf(`${PROMPT}(saved)`);
+    const saved = rows.lastIndexOf('(saved)');
+    expect(rows[saved - 1], JSON.stringify(rows)).toBe(`${PROMPT}Save game`);
     expect(rows[saved + 1], JSON.stringify(rows)).toBe(`${PROMPT}Pass`);
     expect(raw()).toContain('(saved)');
   });

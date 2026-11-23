@@ -31,6 +31,7 @@ import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { opensPause } from './pause.ts';
+import { logCursor } from './enhanced.ts';
 import { classMay, readyArm } from './arms.ts';
 import { auraIs } from './aura.ts';
 import { castInFight } from './magic.ts';
@@ -439,17 +440,38 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   return out;
 }
 
-/** COM_main's member half: member `i`'s turn. False for a key that is no command (the same member again). */
-async function memberTurn(g: U4Game, view: CombatView, i: number): Promise<boolean> {
+/**
+ * The member's line standing in the log, while the same member's turn is taken again (memberTurn): where the log's
+ * cursor stood once they were named, and whether anything has been said since.
+ */
+interface Named {
+  at: string | null;
+  said: boolean;
+}
+
+/**
+ * COM_main's member half: member `i`'s turn. False for a key that is no command (the same member again). `named`, where
+ * the log's cursor stood once the member was named: their turn taken again with nothing said since (a menu backed out
+ * of, a Pause, a look) leaves that line standing rather than naming them again, as the prompt stands (play.ts).
+ */
+async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named): Promise<boolean> {
+  // What the turn says noted, for the next time round (a log of the screen's own may not move: the tests').
+  const view: CombatView = Object.create(shown, {
+    say: { value: (text: string) => ((named.said = true), shown.say(text)) },
+  }) as CombatView;
   const m = g.s.members[i];
-  view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
-  // Story and Modern: at the field's edge, a flee that would cost karma is said (decision 5's marks).
   const b = g.battle!;
-  if (marksCost(g) && fleeCosts(g, i) && DIRS.some((d) => offField(b, i, d))) view.say('Fleeing now costs valor and sacrifice!');
-  // The member's command a turn of the log's, begun after the member is named, as at Ultima V's prompt in a fight
-  // (combat.ts, frame.ts commandPrompt): the turn before, with this name under it, is the one it may fold into
-  // (ui/text.ts endTurn) - so a member's name folds with the move made again before it, as Ultima V's.
-  g.text.endTurn();
+  if (named.at === null || named.said || logCursor(g) !== named.at) {
+    view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
+    // Story and Modern: at the field's edge, a flee that would cost karma is said (decision 5's marks).
+    if (marksCost(g) && fleeCosts(g, i) && DIRS.some((d) => offField(b, i, d))) view.say('Fleeing now costs valor and sacrifice!');
+    // The member's command a turn of the log's, begun after the member is named, as at Ultima V's prompt in a fight
+    // (combat.ts, frame.ts commandPrompt): the turn before, with this name under it, is the one it may fold into
+    // (ui/text.ts endTurn) - so a member's name folds with the move made again before it, as Ultima V's.
+    g.text.endTurn();
+    named.at = logCursor(g);
+    named.said = false;
+  }
   view.draw();
   markSnap(g, i);
   // Auto combat's keys first (autocombat.ts), the player's after.
@@ -667,6 +689,7 @@ export function slayFoes(g: U4Game): number {
 /** COM_main: round after round - each member able, then the foes - till the fight is over. */
 export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = async () => {}): Promise<Ending> {
   const b = g.battle!;
+  const named: Named = { at: null, said: false };
   while (!ended(b)) {
     let acted = false;
     for (let i = 0; i < g.s.size && !ended(b); i++) {
@@ -682,10 +705,11 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
         b.turn = i;
         view.panel();
         acted = true;
-        if (!(await memberTurn(g, view, i))) {
+        if (!(await memberTurn(g, view, i, named))) {
           i--;
           continue;
         }
+        named.at = null;
         view.draw();
       }
       if (afterTurn(g, view, i)) i--;

@@ -190,8 +190,9 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
       },
     });
   out.push({ label: plainName(g, 'Ztats'), run: () => ztatsCommand(g, screen.ztats) });
-  out.push({ label: 'Virtues', run: async () => (await showVirtues(g, screen.vision), 'held') });
-  out.push({ label: 'Journal', run: async () => (await journalScreen(g, screen.journal), 'held') });
+  // Looks that spend no turn, named in the log as Britannia's are (play.ts look), so the next prompt has a line of its own.
+  out.push({ label: 'Virtues', run: async () => (say('Virtues'), await showVirtues(g, screen.vision), 'held') });
+  out.push({ label: 'Journal', run: async () => (say('Journal'), await journalScreen(g, screen.journal), 'held') });
   // A move, as B's Pass (command): passed again, it folds with a count.
   out.push({ label: 'Pass', run: async () => ((g.text.moving = true), say(g.data.exe.dungeon.lines.pass), true) });
   return out;
@@ -279,7 +280,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   if (k === 0x53) return (await search(g, screen.search)) || 'held';
   if (k === 0x55) return (await useCommand(g, screen.use)) || 'held';
   if (k === 0x5a) return ztatsCommand(g, screen.ztats);
-  if (k === JOURNAL_KEY) return (await journalScreen(g, screen.journal), 'held');
+  if (k === JOURNAL_KEY) return (say('Journal'), await journalScreen(g, screen.journal), 'held');
   if (NOT_HERE.has(k)) {
     say(g.data.exe.items.common.notHere);
     void playEffect(g, 'badCommand'); // U4_DNG.C:69: w_NotHere, sound(2)
@@ -320,14 +321,17 @@ async function afterTurn(g: U4Game, screen: DungeonScreen): Promise<void> {
   }
 }
 
-/** DNG_main: below ground till the party is out (C_2747) or raised. */
-export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<void> {
+/**
+ * DNG_main: below ground till the party is out (C_2747) or raised. `prompted`, a prompt left standing above (a cheat's
+ * Go to over it): not drawn again. Whether its own prompt still stands as the party comes out (Exit dungeon).
+ */
+export async function playDungeon(g: U4Game, screen: DungeonScreen, prompted = false): Promise<boolean> {
   const say = (t: string): void => screen.say(t);
   let passed = false;
   /** Where the party stood before the turn: a step onto a pit is a fall, a turn stood on it not. */
   let from = '';
-  /** The prompt still standing (play.ts's U4Play.prompted). */
-  let prompted = false;
+  /** Where the log's cursor stood after the prompt, while it stands (play.ts's U4Play.prompted). */
+  let prompt = prompted ? logCursor(g) : '';
   while (below(g)) {
     // C_9209, once a turn has passed (B3) - a pit stepped onto, the party seen to fall into it in the corridor (the
     // slide); its "Pit!" and harm 1985's, every turn stood on it.
@@ -335,7 +339,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       const pit = (here(g) & 0xf0) === 0x80 && here(g) >= 0x88 && from !== `${g.s.z},${g.s.x},${g.s.y}`;
       cellEffect(g, say);
       screen.panel();
-      if (died(g, screen)) return;
+      if (died(g, screen)) return false;
       if (pit && corridorOf(g)) {
         screen.draw();
         await slide(g);
@@ -354,7 +358,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       t.font = U4_OWN;
       if (!prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
       t.font = 0;
-      const prompt = logCursor(g);
+      prompt = logCursor(g);
       // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
       g.awaitingCommand = true;
       const k = await promptKey(g, () => screen.idle()).finally(() => (g.awaitingCommand = false));
@@ -365,6 +369,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
       // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
       prompted = done === 'held' && logCursor(g) === prompt;
     } else {
+      prompted = false;
       g.text.endTurn(); // a turn of its own (play.ts run)
       say(g.data.exe.dungeon.lines.zzzzz);
       await g.p.sleep(ASLEEP_MS);
@@ -372,7 +377,8 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen): Promise<voi
     }
     passed = done === true && below(g);
     if (passed) await afterTurn(g, screen);
-    if (!g.inDungeon) return; // raised by Lord British
+    if (!g.inDungeon) return false; // raised by Lord British
   }
   if (g.inDungeon) leaveDungeon(g, say);
+  return prompted && logCursor(g) === prompt;
 }
