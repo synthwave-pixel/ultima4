@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { Pad } from '../../src/game/io.ts';
-import { attackDir, type CombatView } from '../../src/u4/game/combat.ts';
+import { attackDir, fight, type CombatView } from '../../src/u4/game/combat.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { setAura } from '../../src/u4/game/aura.ts';
@@ -302,5 +302,78 @@ describe("the foes' blows and missiles, and the hurt member's row (C_9BE5, C_978
       }),
     );
     expect(runs[1]).toEqual(runs[0]);
+  });
+});
+
+describe("Enhanced's bursts (Ultima V's hitFlash): a member hurt, one who falls", () => {
+  /** The fight `f` shown, its bursts written down with the rest, in `tileSet`. */
+  function bursting(f: Fight, tileSet: 'standard' | 'original' = 'standard'): { view: CombatView; drawn: string[] } {
+    f.g.options.tileSet = tileSet;
+    const { view, drawn } = shown(f);
+    f.p.draw.burst = (x, y, frame, magic) => void drawn.push(`burst ${x},${y} ${frame}${magic ? ' magic' : ''}`);
+    return { view, drawn };
+  }
+  const BURST = (at: string, magic = ''): string[] => [1, 2, 3, 0].map((n) => `burst ${at} ${n}${magic}`);
+
+  it('bursts over a foe killed by a blow, in sight under its hit, then draws it gone', async () => {
+    const f = field([[3, 5]]);
+    const { view, drawn } = bursting(f);
+    await attackDir(f.g, view, 0, 'E');
+    expect(f.b.foes[0]).toBeNull();
+    expect(drawn).toEqual(['tile 3,5 4d', 'tile 3,5 4f', 'view', ...BURST('3,5'), 'clear']);
+  });
+
+  it('bursts blue over a foe a spell kills', async () => {
+    const f = field([[4, 5]]);
+    const { view, drawn } = bursting(f);
+    const { mview } = spellView(f);
+    mview.show = view.show;
+    f.p.keys.push(Pad.A);
+    await castSpell(f.g, mview, 0, SP.MagicMisl);
+    expect(drawn.slice(-5)).toEqual([...BURST('4,5', ' magic'), 'clear']);
+  });
+
+  it('bursts over a member a blow hurts, their row flashed meanwhile; and again as they fall', async () => {
+    const f = field([[3, 5]]);
+    f.b.foes[0]!.hp = 80;
+    f.g.options.rules = 'classic';
+    rolls(f.g, [100, 100, 100, 7]);
+    const { view, drawn } = bursting(f);
+    await foesTurn(f.g, view);
+    expect(drawn).toEqual(['tile 2,5 4d', 'clear', 'row 0', ...BURST('2,5'), 'row 0', 'clear']);
+    const k = field([[3, 5]]);
+    k.b.foes[0]!.hp = 80;
+    k.g.options.rules = 'classic';
+    k.g.s.members[0].hp = 1;
+    rolls(k.g, [100, 100, 100, 7]);
+    const killed = bursting(k);
+    await foesTurn(k.g, killed.view);
+    expect(k.g.s.members[0].status).toBe('D');
+    expect(killed.drawn.slice(-5)).toEqual([...BURST('2,5'), 'clear']);
+  });
+
+  it('bursts over a member burnt to death on fire, and a foe', async () => {
+    const f = field([[8, 8]]);
+    f.b.field[5 * 11 + 2] = 0x46;
+    f.g.s.members[0].hp = 1;
+    const { view, drawn } = bursting(f);
+    f.p.keys.push(Pad.B);
+    expect(await fight(f.g, view)).toBe('lost');
+    expect(drawn.slice(-5)).toEqual([...BURST('2,5'), 'clear']);
+    const o = field([[3, 5]]);
+    o.b.foes[0]!.hp = 30;
+    o.b.field[5 * 11 + 3] = 0x46;
+    rolls(o.g, [1, 1], 127); // no missile, no spell; its blow; then the fire's 127
+    const burnt = bursting(o);
+    await foesTurn(o.g, burnt.view);
+    expect(o.b.foes[0]).toBeNull();
+    expect(burnt.drawn).toEqual(expect.arrayContaining(BURST('3,5')));
+  });
+
+  it('bursts nothing in Retro', async () => {
+    const f = field([[3, 5]]);
+    const { view, drawn } = bursting(f, 'original');
+    await attackDir(f.g, view, 0, 'E');
+    expect(drawn.filter((d) => d.startsWith('burst'))).toEqual([]);
   });
 });

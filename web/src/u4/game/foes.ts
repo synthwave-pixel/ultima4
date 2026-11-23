@@ -16,7 +16,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
 import { ended, foeAt, hurtMember, memberAt, nextStep, sleepable, strikeFoe, strikeShown, struck, wake, type CombatView } from './combat.ts';
-import { BLOW_MS, fly, hurtShown, shownFor } from './fightShow.ts';
+import { BLOW_MS, fall, fly, hurtShown, shownFor } from './fightShow.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
@@ -113,10 +113,12 @@ async function blow(g: U4Game, view: CombatView, m: number, i: number, tile = 0)
   const damage = foeBlow(g.data.exe.monsterHp[creatureIndex(f.base)], () => g.random(0, 255));
   soundAfter(g, 'memberHurt'); // player_injured's sound(7)
   await hurtShown(g, view, m, tile, damage > 0);
+  const { x, y } = g.battle!.party[m]!;
   if (hurtMember(g, m, damage)) {
     view.say(`${g.s.members[m].name} is Killed!`);
     soundAfter(g, 'death', g.s.members[m].sex.charCodeAt(0));
     deed(g, 'memberKilled', (t) => view.say(t));
+    await fall(g, view, x, y, false);
   } else if (damage > 0 && g.s.members[m].status === 'S' && g.options.rules !== 'classic') wake(g, m);
   view.panel();
 }
@@ -324,7 +326,10 @@ export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
         if (near) await foeTurn(g, view, i, near[0], near[1]);
       }
     }
+    // Burnt to death where it stands (C_9F7B's fields): it falls (fightShow.ts), as one a blow kills.
+    const burning = b.foes[i];
     fieldOnFoe(g, view, i);
+    if (burning && !b.foes[i]) await fall(g, view, burning.x, burning.y, false);
     view.draw();
     await g.sounding; // the foe's sounds, each after the last (sounding.ts)
     if (b.party.every((p) => p === null)) break;

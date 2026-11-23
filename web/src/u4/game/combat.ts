@@ -710,7 +710,7 @@ export function sleepable(g: U4Game, i: number): boolean {
  * Good, sleep sleeps, fire and lava burn (the Apple II's 0-29); Quickness half the time another turn; a sleeper
  * waking one time in eight (`wake`). True for another turn. No food: the owner's rules.
  */
-function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
+async function afterTurn(g: U4Game, view: CombatView, i: number): Promise<boolean> {
   const b = g.battle!;
   const at = b.party[i];
   if (!at) return false;
@@ -734,6 +734,7 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
     ) {
       view.say(`${m.name} is Killed!`);
       soundAfter(g, 'death', m.sex.charCodeAt(0));
+      await fall(g, view, at.x, at.y, false); // burnt to death: they fall (fightShow.ts)
     }
     view.panel();
   }
@@ -805,7 +806,7 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
         named.at = null;
         view.draw();
       }
-      if (afterTurn(g, view, i)) i--;
+      if (await afterTurn(g, view, i)) i--;
       await g.sounding; // the turn's sounds, each after the last (sounding.ts)
       // The keys pressed meanwhile, where auto combat plays every turn: heard now (autocombat.ts heedKeys) - but not on
       // a field the turn has won or lost, which no Pause or B twice is for.
