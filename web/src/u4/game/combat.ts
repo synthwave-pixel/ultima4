@@ -45,6 +45,7 @@ import type { Mark } from './shops.ts';
 import { soundAfter } from './sounding.ts';
 import { spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
+import { BLOW_MS, fall, fly, HIT_MS, shownFor, victoryCue, type FightShow } from './fightShow.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -55,6 +56,10 @@ export interface CombatView {
   panel(weigh?: (member: number) => Mark | null): void;
   /** The Pause menu (pause.ts), where the screen has one (its Party order grey in a fight). */
   pause?(): Promise<unknown>;
+  /** What the screen draws of a blow, a shot or a spell (fightShow.ts): play.ts's; none in the sims and most tests. */
+  show?: FightShow | undefined;
+  /** Text said with no line's end after it, a question's answer to follow on its line (else `say`, a line of its own). */
+  write?(text: string): void;
 }
 
 export type Ending = 'won' | 'fled' | 'lost';
@@ -70,6 +75,11 @@ const OIL = 9;
 const ROUND_PAUSE = 250;
 const HALBERD = 10;
 const MAGIC_AXE = 11;
+const MAGIC_WAND = 14;
+/** The hit tiles (C_3C54's hit_tile): a blow's or a missile's square, a magic flash, a hit. */
+const BLOW_TILE = 0x4d;
+const MAGIC_TILE = 0x4e;
+const HIT_TILE = 0x4f;
 const LORD_BRITISH = 0x5e;
 const FIRE = 0x46;
 const ABYSS = 0x18;
@@ -202,15 +212,42 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   view.say(`${name} ${woundWord(f.hp, g.data.exe.monsterHp[creatureIndex(f.base)])}`);
 }
 
-/** w_missed: "Missed!" - and oil sets the ground where it fell alight. */
+/**
+ * strikeFoe as the screen shows it (fightShow.ts): `tile` laid on the foe while the blow's sounds play (TryDamage's
+ * hit_tile, C_6466's bolt, CheckJinx's and Tremor's 0x4F; 0 none, as a field's burn), the view afresh - and one killed,
+ * in sight under its hit till then, falls (Enhanced's burst, blue for `magic`).
+ */
+export async function strikeShown(
+  g: U4Game,
+  view: CombatView,
+  foe: number,
+  killer: number,
+  damage: number,
+  tile: number,
+  magic: boolean,
+): Promise<void> {
+  const b = g.battle!;
+  const { x, y } = b.foes[foe]!;
+  const show = view.show;
+  if (tile) show?.tile(x, y, tile);
+  strikeFoe(g, view, foe, killer, damage);
+  if (!show) return;
+  await shownFor(g, view, HIT_MS);
+  if (b.foes[foe]) return show.clear();
+  show.view();
+  await fall(g, view, x, y, magic);
+}
+
+/** w_missed: "Missed!" - and oil sets the ground where it fell alight; what was flown taken off the view. */
 function missed(g: U4Game, view: CombatView, i: number, x: number, y: number): void {
   view.say('Missed!');
   const b = g.battle!;
   if (g.s.members[i].weapon === OIL && b.field[y * 11 + x] >= 0x03) b.field[y * 11 + x] = FIRE;
+  view.show?.clear();
 }
 
 /** TryDamage: member `i`'s blow on `foe` - missed (the Abyss's lesser weapons always), or struck for its damage. */
-function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): void {
+async function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): Promise<void> {
   const m = g.s.members[i];
   const b = g.battle!;
   const f = b.foes[foe]!;
@@ -218,8 +255,25 @@ function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): void {
   if (!memberHits(m.dex, g.random(0, 255))) return missed(g, view, i, f.x, f.y);
   if (m.weapon === OIL && b.field[f.y * 11 + f.x] >= 0x03) b.field[f.y * 11 + f.x] = FIRE;
   const damage = memberDamage(m.str, g.data.exe.weaponValues[m.weapon], () => g.random(0, 255));
-  strikeFoe(g, view, foe, i, damage);
+  await strikeShown(g, view, foe, i, damage, m.weapon === MAGIC_WAND ? MAGIC_TILE : HIT_TILE, false);
   if (b.foes[foe]) b.snap = foe; // kept as the snap target while it stands (snap.ts)
+}
+
+/**
+ * DrawBlow: the magic axe thrown two squares or more comes back - 0x4D drawn from (x, y), where it ended, `flown`
+ * squares toward member `i` (the last on their own square), then taken off the view.
+ */
+async function axeBack(g: U4Game, view: CombatView, i: number, x: number, y: number, flown: number): Promise<void> {
+  const at = g.battle!.party[i];
+  if (!view.show || !at || g.s.members[i].weapon !== MAGIC_AXE || flown < 2) return;
+  const [dx, dy] = [Math.sign(at.x - x), Math.sign(at.y - y)];
+  const back: [number, number][] = [];
+  for (let k = 0; k < flown; k++) {
+    [x, y] = nextStep(g.battle!, x, y, dx, dy) ?? [x, y];
+    back.push([x, y]);
+  }
+  await fly(g, view, back, BLOW_TILE);
+  view.show.clear();
 }
 
 /** C_60F1: a missile or a thrown weapon from (x, y) down `d` - oil as far as the range asked; a dagger or oil spent. */
@@ -238,14 +292,23 @@ async function shoot(g: U4Game, view: CombatView, i: number, x: number, y: numbe
     } else g.s.weapons[m.weapon]--;
   }
   const b = g.battle!;
+  // Flown square by square in 0x4D, the magic wand's 0x4E (C_60F1's hit_tile), the axe coming back after (DrawBlow).
+  const tile = m.weapon === MAGIC_WAND ? MAGIC_TILE : BLOW_TILE;
+  let flown = 0;
   for (; range > 0; range--) {
     const n = nextSquare(b, x, y, d);
-    if (!n) return missed(g, view, i, x, y);
+    if (!n) break;
     [x, y] = n;
+    flown++;
+    await fly(g, view, [n], tile);
     const f = foeAt(b, x, y);
-    if (f >= 0) return tryDamage(g, view, i, f);
+    if (f >= 0) {
+      await tryDamage(g, view, i, f);
+      return axeBack(g, view, i, x, y, flown);
+    }
   }
   missed(g, view, i, x, y);
+  await axeBack(g, view, i, x, y, flown);
 }
 
 /** C_61D1: member `i` attacks `d` (the last dagger or oil kept, keepsLast: at arm's length alone). */
@@ -261,6 +324,9 @@ export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir):
   if (w === HALBERD) [x, y] = [x + STEP[d][0], y + STEP[d][1]];
   const n = nextSquare(b, x, y, d);
   if (n) {
+    // C_61D1: the blow's square drawn (0x4D) before the hit or the miss.
+    view.show?.tile(n[0], n[1], BLOW_TILE);
+    if (view.show) await g.p.sleep(BLOW_MS);
     const f = foeAt(b, n[0], n[1]);
     if (f >= 0) return tryDamage(g, view, i, f);
     if (w === DAGGER && kept) view.say(`Last ${g.data.exe.weaponNames[w]} kept`);
@@ -447,7 +513,12 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
 interface Named {
   at: string | null;
   said: boolean;
+  /** The member named last, or -1. */
+  who: number;
 }
+
+/** `text` with its answer to follow on the same line, where the screen can (CombatView.write). */
+const ask = (view: CombatView, text: string): void => (view.write ? view.write(text) : view.say(text));
 
 /**
  * COM_main's member half: member `i`'s turn. False for a key that is no command (the same member again). `named`, where
@@ -458,19 +529,25 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   // What the turn says noted, for the next time round (a log of the screen's own may not move: the tests').
   const view: CombatView = Object.create(shown, {
     say: { value: (text: string) => ((named.said = true), shown.say(text)) },
+    write: { value: shown.write && ((text: string) => ((named.said = true), shown.write!(text))) },
   }) as CombatView;
   const m = g.s.members[i];
   const b = g.battle!;
   if (named.at === null || named.said || logCursor(g) !== named.at) {
+    // Another member than the one named last: their name a turn of the log's of its own (ui/text.ts endTurn), so that
+    // nothing of theirs folds into the move of the member before (two members stepping North: "North (x2)" on the
+    // first's line, the second's name under it, till the next name came).
+    if (named.who !== i) g.text.endTurn();
     view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
     // Story and Modern: at the field's edge, a flee that would cost karma is said (decision 5's marks).
     if (marksCost(g) && fleeCosts(g, i) && DIRS.some((d) => offField(b, i, d))) view.say('Fleeing now costs valor and sacrifice!');
     // The member's command a turn of the log's, begun after the member is named, as at Ultima V's prompt in a fight
-    // (combat.ts, frame.ts commandPrompt): the turn before, with this name under it, is the one it may fold into
-    // (ui/text.ts endTurn) - so a member's name folds with the move made again before it, as Ultima V's.
+    // (combat.ts, frame.ts commandPrompt): the same member named again, the turn before - with this name under it -
+    // is the one it may fold into, so their name folds with the move made again before it, as Ultima V's.
     g.text.endTurn();
     named.at = logCursor(g);
     named.said = false;
+    named.who = i;
   }
   view.draw();
   markSnap(g, i);
@@ -500,6 +577,7 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
       view.say('Out of reach!');
       return false;
     }
+    view.say(`Attack: ${NAMES[t.d]}`); // the way struck said, as Britannia's Attack says it
     await attackDir(g, view, i, t.d);
     return true;
   }
@@ -529,8 +607,10 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
     }
     if (at < 0) return false;
     const line = lines[at];
-    if (line.act === 'attack') await attackDir(g, view, i, line.d!);
-    else if (line.act === 'flee') {
+    if (line.act === 'attack') {
+      view.say(`Attack: ${NAMES[line.d!]}`);
+      await attackDir(g, view, i, line.d!);
+    } else if (line.act === 'flee') {
       g.text.moving = true; // a step, as the d-pad's
       view.say(NAMES[line.d!]);
       return stepAsked(g, view, i, line.d!);
@@ -561,10 +641,14 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
     return true;
   }
   if (k === 0x41) {
-    view.say('Dir: ');
+    // "Attack: " and the way on one line, as Britannia's (play.ts askDir); backed out of, the line ends there.
+    ask(view, 'Attack: ');
     const dir = await askDir(key);
     // Backed out of: 1985's A spent the turn; X's attack keeps it, as Ultima V's (g.cancelled).
-    if (!dir) return raw !== Pad.X;
+    if (!dir) {
+      view.say('');
+      return raw !== Pad.X;
+    }
     view.say(NAMES[dir]);
     await attackDir(g, view, i, dir);
     return true;
@@ -646,7 +730,7 @@ export function sleepable(g: U4Game, i: number): boolean {
  * Good, sleep sleeps, fire and lava burn (the Apple II's 0-29); Quickness half the time another turn; a sleeper
  * waking one time in eight (`wake`). True for another turn. No food: the owner's rules.
  */
-function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
+async function afterTurn(g: U4Game, view: CombatView, i: number): Promise<boolean> {
   const b = g.battle!;
   const at = b.party[i];
   if (!at) return false;
@@ -670,6 +754,7 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
     ) {
       view.say(`${m.name} is Killed!`);
       soundAfter(g, 'death', m.sex.charCodeAt(0));
+      await fall(g, view, at.x, at.y, false); // burnt to death: they fall (fightShow.ts)
     }
     view.panel();
   }
@@ -718,7 +803,7 @@ export function slayFoes(g: U4Game): number {
 /** COM_main: round after round - each member able, then the foes - till the fight is over. */
 export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = async () => {}): Promise<Ending> {
   const b = g.battle!;
-  const named: Named = { at: null, said: false };
+  const named: Named = { at: null, said: false, who: -1 };
   while (!ended(b)) {
     let acted = false;
     for (let i = 0; i < g.s.size && !ended(b); i++) {
@@ -739,9 +824,13 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
           continue;
         }
         named.at = null;
+        // Their turn over (COM_main's Gra_11 again, and dspl_Stats): no member's row barred, nor marked on the field,
+        // while the square under them acts and the foes take theirs.
+        b.turn = -1;
         view.draw();
+        view.panel();
       }
-      if (afterTurn(g, view, i)) i--;
+      if (await afterTurn(g, view, i)) i--;
       await g.sounding; // the turn's sounds, each after the last (sounding.ts)
       // The keys pressed meanwhile, where auto combat plays every turn: heard now (autocombat.ts heedKeys) - but not on
       // a field the turn has won or lost, which no Pause or B twice is for.
@@ -929,6 +1018,7 @@ export async function startFight(
   try {
     const how = await fight(g, view, theirTurn);
     endFight(g, view, how);
+    if (how === 'won') await victoryCue(g, view); // Enhanced's, on the field still (fightShow.ts)
     g.battle = null;
     if (how === 'lost') raised(g, (t) => view.say(t));
     musicForPlace(g); // the music back to the set piece or the place (music.ts)

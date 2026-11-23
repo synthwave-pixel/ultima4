@@ -15,7 +15,20 @@ import type { Rules } from '../../game/settings.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
-import { ended, foeAt, hurtMember, memberAt, nextStep, sleepable, strikeFoe, struck, wake, type CombatView } from './combat.ts';
+import {
+  ended,
+  foeAt,
+  hurtMember,
+  memberAt,
+  nextStep,
+  sleepable,
+  strikeFoe,
+  strikeShown,
+  struck,
+  wake,
+  type CombatView,
+} from './combat.ts';
+import { BLOW_MS, fall, fly, hurtShown, shownFor, stepBeat } from './fightShow.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
@@ -32,6 +45,9 @@ const GREMLIN = 0xa8;
 const ROGUE = 0xc8;
 const LAVA_LIZARD = 0xe8;
 const CHEST = 0x3c;
+/** C_9BE5's hit tile: a foe's blow's square. CheckJinx's: a hit. */
+const BLOW_TILE = 0x4d;
+const HIT_TILE = 0x4f;
 /** C_98E4's flyers (over water or land) and those that pass through anything but the energy field. */
 const FLYERS = new Set([0xb4, 0x8e, 0x94, 0xf0, 0xf8, 0xfc]);
 const PHASERS = new Set([0x9c, 0xec]);
@@ -100,27 +116,38 @@ export function foeStep(g: U4Game, i: number, x: number, y: number): boolean {
 }
 
 /**
- * C_96B9: foe `i`'s blow lands on member `m`; killed, "<name> is Killed!" and sacrifice up one. In Story and Modern a
- * sleeper it hurts and leaves alive wakes (the owner's ruling, "Sleep in a fight"); 1985's hitChara never wakes one.
+ * C_96B9: foe `i`'s blow lands on member `m` - their row flashed about the hurt, with the missile's `tile` on them
+ * (fightShow.ts) - killed, "<name> is Killed!" and sacrifice up one. In Story and Modern a sleeper it hurts and leaves
+ * alive wakes (the owner's ruling, "Sleep in a fight"); 1985's hitChara never wakes one.
  */
-function blow(g: U4Game, view: CombatView, m: number, i: number): void {
+async function blow(g: U4Game, view: CombatView, m: number, i: number, tile = 0): Promise<void> {
   const f = g.battle!.foes[i]!;
   const damage = foeBlow(g.data.exe.monsterHp[creatureIndex(f.base)], () => g.random(0, 255));
   soundAfter(g, 'memberHurt'); // player_injured's sound(7)
+  await hurtShown(g, view, m, tile, damage > 0);
+  const { x, y } = g.battle!.party[m]!;
   if (hurtMember(g, m, damage)) {
     view.say(`${g.s.members[m].name} is Killed!`);
     soundAfter(g, 'death', g.s.members[m].sex.charCodeAt(0));
     deed(g, 'memberKilled', (t) => view.say(t));
+    await fall(g, view, x, y, false);
   } else if (damage > 0 && g.s.members[m].status === 'S' && g.options.rules !== 'classic') wake(g, m);
   view.panel();
 }
 
-/** C_9BE5: foe `i` strikes member `m` - turned by Protection one time in two, or by the member's armour. True if it landed. */
-function melee(g: U4Game, view: CombatView, i: number, m: number): boolean {
+/**
+ * C_9BE5: foe `i` strikes member `m` - its square drawn (0x4D) while the blow sounds - turned by Protection one time in
+ * two, or by the member's armour. True if it landed.
+ */
+async function melee(g: U4Game, view: CombatView, i: number, m: number): Promise<boolean> {
   soundAfter(g, 'foeBlow'); // do_foe_melee_attack's sound(5), whether or not the blow is turned
+  const at = g.battle!.party[m]!;
+  view.show?.tile(at.x, at.y, BLOW_TILE);
+  await shownFor(g, view, BLOW_MS);
+  view.show?.clear();
   if (auraIs(g, 'P') && g.random(0, 255) & 1) return false;
   if (armourTurns(g.data.exe.armourValues[g.s.members[m].armour], g.random(0, 255))) return false;
-  blow(g, view, m, i);
+  await blow(g, view, m, i);
   return true;
 }
 
@@ -139,22 +166,26 @@ function steal(g: U4Game): void {
   g.s.food = Math.max(g.s.food - gremlinTakes(g.options.rules), 0);
 }
 
-/** C_978C: foe `i`'s missile `kind` flies (dx, dy) till it is stopped or finds a member. */
-function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: number, dy: number): void {
+/** C_978C: foe `i`'s missile `kind` flies (dx, dy), drawn square by square, till it is stopped or finds a member. */
+async function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: number, dy: number): Promise<void> {
   const b = g.battle!;
   const f = b.foes[i]!;
   let [x, y] = [f.x, f.y];
   soundAfter(g, 'foeFire'); // do_foe_range_attack's sound(3)
   let hit = -1;
+  const flown: [number, number][] = [];
   for (;;) {
     const n = nextStep(b, x, y, dx, dy);
     if (!n) break;
     [x, y] = n;
+    flown.push(n);
     hit = memberAt(b, x, y);
     if (hit >= 0) break;
   }
+  await fly(g, view, flown, kind);
   if (hit < 0) {
     if (kind === 0x4c) b.field[y * 11 + x] = 0x4c; // lava where it fell
+    view.show?.clear();
     return;
   }
   const m = g.s.members[hit];
@@ -164,16 +195,18 @@ function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: numbe
   if (kind === 0x44 || kind === 0x47) soundAfter(g, 'memberStruck');
   if (kind === 0x44) {
     view.say(`${m.name} Poisoned!`);
+    await hurtShown(g, view, hit, kind, false); // C_9764: the row flashed, the field on them, whether it takes or not
     if (fails(() => m.status === 'G')) view.say('Failed.');
     else m.status = 'P';
   } else if (kind === 0x47) {
     view.say(`${m.name} Slept!`);
+    await hurtShown(g, view, hit, kind, false);
     if (fails(() => sleepable(g, hit))) view.say('Failed.');
     else m.status = 'S';
   } else {
     const what: Partial<Record<number, string>> = { 0x45: 'Electrified!', 0x46: 'Fiery Hit!', 0x4c: 'Lava Hit!', 0x4e: 'Magical Hit!' };
     view.say(`${m.name} ${what[kind] ?? 'Hit!'}`);
-    blow(g, view, hit, i);
+    await blow(g, view, hit, i, kind);
   }
   view.panel();
 }
@@ -189,18 +222,18 @@ function flees(g: U4Game, view: CombatView, i: number): void {
   b.foes[i] = null;
 }
 
-/** CheckJinx: under Jinx, a foe stepping onto another strikes it for 0-63 - and that is its turn. */
-function jinxed(g: U4Game, view: CombatView, x: number, y: number): boolean {
+/** CheckJinx: under Jinx, a foe stepping onto another strikes it for 0-63 (0x4F on it) - and that is its turn. */
+async function jinxed(g: U4Game, view: CombatView, x: number, y: number): Promise<boolean> {
   const b = g.battle!;
   if (!auraIs(g, 'J')) return false;
   const other = foeAt(b, x, y);
   if (other < 0) return false;
-  strikeFoe(g, view, other, -1, g.random(0, 255) & 0x3f);
+  await strikeShown(g, view, other, -1, g.random(0, 255) & 0x3f, HIT_TILE, false);
   return true;
 }
 
 /** C_9CBC: foe `i`'s turn against member `m`, `dist` squares off. */
-function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number): void {
+async function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number): Promise<void> {
   const b = g.battle!;
   const f = b.foes[i]!;
   const at = b.party[m]!;
@@ -234,7 +267,7 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
       soundAfter(g, 'stolen');
       g.s.gold = Math.max(g.s.gold - (rand() & 0x3f), 0);
     }
-    if (melee(g, view, i, m) && f.base === GREMLIN && !classic) steal(g);
+    if ((await melee(g, view, i, m)) && f.base === GREMLIN && !classic) steal(g);
     return;
   }
   if (f.base === MIMIC || f.base === REAPER) return;
@@ -245,7 +278,7 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
     if (dy) steps.push([f.x, f.y + dy]);
     if (dx) steps.push([f.x + dx, f.y]);
     for (const [x, y] of steps) {
-      if (jinxed(g, view, x, y)) return;
+      if (await jinxed(g, view, x, y)) return;
       if (foeStep(g, i, x, y)) {
         to = [x, y];
         break;
@@ -259,7 +292,7 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
     if (to[0] < 0 || to[1] < 0 || to[0] > 10 || to[1] > 10) flees(g, view, i);
     return;
   }
-  if (dist < 2) melee(g, view, i, m);
+  if (dist < 2) await melee(g, view, i, m);
 }
 
 /** C_9F7B's square: fire and lava burn a foe 0-127 (not the lava lizard, nor the great ones from 0xF0); poison too; sleep takes one weaker than a roll (the Apple II), never the undead. */
@@ -289,9 +322,13 @@ function nearest(g: U4Game, b: Battle, x: number, y: number): [number, number] |
 export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
   const b = g.battle!;
   const rand = (): number => g.random(0, 255);
+  // Each foe's step seen before the next's (with the screen's show): their sounds alone paced them, and none with the
+  // effects off.
+  const beat = stepBeat(b.foes.filter((f) => f !== null).length);
   for (let i = 15; i >= 0; i--) {
     const f = b.foes[i];
     if (!f) continue;
+    const [fromX, fromY] = [f.x, f.y];
     if (!f.asleep || (rand() & 7) === 0) {
       f.asleep = false;
       if (f.base === ZORN) setAura(g, 'N', 2);
@@ -302,12 +339,17 @@ export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
         [f.prevX, f.prevY, f.x, f.y] = [f.x, f.y, x, y];
       } else {
         const near = nearest(g, b, f.x, f.y);
-        if (near) foeTurn(g, view, i, near[0], near[1]);
+        if (near) await foeTurn(g, view, i, near[0], near[1]);
       }
     }
+    // Burnt to death where it stands (C_9F7B's fields): it falls (fightShow.ts), as one a blow kills.
+    const burning = b.foes[i];
     fieldOnFoe(g, view, i);
+    if (burning && !b.foes[i]) await fall(g, view, burning.x, burning.y, false);
     view.draw();
-    await g.sounding; // the foe's sounds, each after the last (sounding.ts)
+    const stepped = burning !== null && (burning.x !== fromX || burning.y !== fromY);
+    // The foe's sounds, each after the last (sounding.ts) - and its step, a beat at the least.
+    await Promise.all([g.sounding, view.show && stepped ? g.p.sleep(beat) : undefined]);
     if (b.party.every((p) => p === null)) break;
     // The keys pressed meanwhile, where auto combat plays every turn: heard after each foe's (autocombat.ts heedKeys),
     // while the fight goes on.

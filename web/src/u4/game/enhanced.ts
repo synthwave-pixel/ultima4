@@ -156,6 +156,12 @@ export const STATE_COLOUR: Record<string, number> = { P: Colour.brightGreen, S: 
 const lowColour = (m: Member, plain: number): number =>
   m.hp * 10 < m.maxHp ? Colour.brightRed : m.hp * 4 < m.maxHp ? Colour.brightYellow : plain;
 
+/** The colour of member `i`'s bar on the panel when it is their turn (memberLine): their state's, else their hit points'. */
+export const turnColour = (g: U4Game, i: number): number => {
+  const m = g.s.members[i];
+  return STATE_COLOUR[m.status] ?? lowColour(m, Colour.brightWhite);
+};
+
 /**
  * Member `i`'s line (Ultima V's frame.ts standardLine): the name in its state's colour and the hit points now over the
  * most at the line's end - now yellow when low and red when nearly gone, the most grey; dead, all grey - or a weighed
@@ -290,9 +296,10 @@ export const PHASE_GLYPH = (phase: number): number => 0x30 + (phase & 7);
 /**
  * The map's borders (Ultima V's frame.ts drawMoons, drawBottomLine; 1985's C_3A80 and C_353D): on the top, both moons'
  * phases side by side - no sky, Ultima IV has no hour - and on the bottom the wind's way, always (as 1985). Below
- * ground (`sky` null) the level on the top and the way faced on the bottom.
+ * ground (`sky` null) the level on the top and the way faced on the bottom. While auto combat plays (`auto`:
+ * autocombat.ts autoShown), "Auto" on the top in their place, as Ultima V's frame.ts autoTitle.
  */
-export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: number; wind: number } | null): void {
+export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: number; wind: number } | null, auto = false): void {
   const d = g.draw;
   const t = g.text;
   const was = t.current;
@@ -303,9 +310,13 @@ export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: numb
   d.fill(40, 0, 151, 6);
   d.pen = Colour.brightWhite;
   d.line(40, 7, 151, 7);
-  t.moveTo(10, 0);
+  t.moveTo(auto ? 9 : 10, 0);
   cap(g, 2);
-  if (sky) {
+  if (auto) {
+    t.win.fg = Colour.brightWhite;
+    g.print('Auto');
+    t.win.fg = fg;
+  } else if (sky) {
     t.font = 1;
     t.win.fg = Colour.lightGray;
     g.printChar(PHASE_GLYPH(sky.trammel));

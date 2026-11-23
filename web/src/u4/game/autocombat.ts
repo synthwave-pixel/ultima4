@@ -88,6 +88,17 @@ export function autoPlays(g: U4Game, i: number): boolean {
   return mode === 'all' || (i !== 0 && !watch(g.battle).held);
 }
 
+/**
+ * Whether "Auto" is on the frame (enhanced.ts enhancedBorders): auto combat plays the turn in hand - or, in the foes'
+ * half, plays any of the party on the field - as Ultima V's autoTitle shows it while it plays.
+ */
+export function autoShown(g: U4Game): boolean {
+  const b = g.battle;
+  if (!b) return false;
+  if (b.turn >= 0) return autoPlays(g, b.turn);
+  return b.party.some((at, i) => at !== null && autoPlays(g, i));
+}
+
 /** Whether auto combat leaves foe `f` alone: the innocent, in a fight the party began. */
 const spared = (b: Battle, f: { base: number }): boolean => b.provoked && notEvil(f.base);
 

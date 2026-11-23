@@ -271,7 +271,7 @@ function figuresOf(v: ViewScene, followers: Map<number, string>): Map<number, Fi
  * screen for Smooth motion (Ultima V's drawView: Draw.viewBegin, viewMarks, viewDrawn) - each creature's, foe's and
  * member's square by who stands there, the party's own, the line's, each with the square bare of them.
  */
-export function drawSquares(g: U4Game, v: ViewScene): void {
+export function drawSquares(g: U4Game, v: ViewScene, marks?: () => void): void {
   const d = g.draw;
   const r = remastered(g);
   const smooth = enhanced(g);
@@ -298,8 +298,10 @@ export function drawSquares(g: U4Game, v: ViewScene): void {
       else if (follower) cells[i] = { follower, bare: bare() };
       else if (mover) cells[i] = { mover, bare: bare() };
     }
-  if (!smooth) return;
+  // A fight's marks over the squares (`marks`: fightShow.ts fightMarks), kept off a glide's picture (Draw.viewMarks).
+  if (!smooth) return marks?.();
   d.viewMarks?.();
+  marks?.();
   d.viewDrawn?.({ scene: v.scene, origin: v.origin, wrap: v.wrap, cells, covered: g.covers.size > 0 });
 }
 

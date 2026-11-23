@@ -77,6 +77,11 @@ The music and the effects each have their own level.
   B twice, quickly, stops it. It spares the innocent.
 - **Party order** (Pause menu), and **Solo** on a fight's menu: one member
   acts while the others pass.
+- **A fight you can see.** 1985's hit tiles along every shot, blow and spell,
+  and the hurt member's row flashed, in every look; Retro's panel shows whose
+  turn it is. Enhanced marks the member whose turn it is on the field, bursts
+  over a member hurt and anyone who falls, says "Auto" on the frame while auto
+  combat plays, and cues a victory.
 - **Pause from anywhere.** Start or Select opens the Pause menu at the
   prompt or over any menu, which is as it was when the Pause menu closes;
   over a menu, in the middle of a command, saving, Party order and Cheats
