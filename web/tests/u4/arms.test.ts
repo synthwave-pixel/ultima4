@@ -37,6 +37,14 @@ describe('the weaponsmith (SHP_weapon)', () => {
     expect(wares.some((w) => /\S  +\d/.test(w))).toBe(true);
   });
 
+  it('echoes the ware chosen in the log as a line of words, not the column’s spaces', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    g.s.gold = 100;
+    steps(g, p, ['Buy', 'Daggers 2gp', K.Up, Pad.A, 'No']);
+    await talkTo(g, dir, fakeView());
+    expect(p.log).toContain('Daggers 2gp');
+  });
+
   it('sells two daggers for 4gp, and never charges for what 99 will not hold (Classic; stock.test for 999)', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
     g.s.gold = 100;
