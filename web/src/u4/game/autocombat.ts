@@ -201,7 +201,10 @@ export async function heedKeys(g: U4Game, view: CombatView): Promise<void> {
     for (let key = g.p.pollKey(); key !== 0; key = g.p.pollKey())
       if (opensPause(g, key, true)) {
         while (g.p.pollKey() !== 0); // the rest let go
+        // The menu's prompt ends as any does (no command waited for): the round's waiting as before, after it.
+        const waiting = g.awaitingCommand;
         await view.pause?.();
+        g.awaitingCommand = waiting;
         return;
       }
   }

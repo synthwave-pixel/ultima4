@@ -99,6 +99,23 @@ describe('every member on the field asleep', () => {
     expect(g.awaitingCommand).toBe(false);
   });
 
+  it('waits as on a command again after the Pause menu closes mid-round', async () => {
+    const { g, p, view, theirTurn } = asleep();
+    // The menu's own prompt ends as any prompt does: no command waited for (game/input.ts).
+    let opened = 0;
+    view.pause = async () => void (opened++, (g.awaitingCommand = false));
+    const waiting: boolean[] = [];
+    p.sleep = async () => void waiting.push(g.awaitingCommand);
+    // Start pressed as the foes' half begins: the menu opens between the foes' turns, the round's wait still to come.
+    const pressing = async (...a: Parameters<NonNullable<typeof theirTurn>>): Promise<void> => {
+      if (!opened) p.keys.push(Pad.Start);
+      await theirTurn!(...a);
+    };
+    expect(await fight(g, view, pressing)).toBe('won');
+    expect(opened).toBe(1);
+    expect(waiting.every((w) => w)).toBe(true);
+  });
+
   it('leaves the keys pressed while all slept unread as a woken member’s command', async () => {
     const { g, p, view, b } = asleep();
     let rounds = 0;
