@@ -1178,7 +1178,8 @@ endText, pause).
 
 - **The same in both (checked).** The party put aside and shown as one, the key in the view; the Key of Three Parts,
   the Word of Passage, the party of eight (the dead counted), every virtue at 0 - in that order, each failure out to
-  the Abyss's mouth. Eleven questions, the eight virtues' then Truth's, Love's and Courage's, each answer drawing one
+  the Abyss's mouth. Neither asks whether the Avatar is alive (C_31F4): a party whose Avatar fell below may finish
+  the game, in every mode (the owner's, 2026-11-23: left as 1985 has it). Eleven questions, the eight virtues' then Truth's, Love's and Courage's, each answer drawing one
   stroke of the Codex's symbol over the view, never cleared between; the floor rumbles and shakes, and the last
   question's answer is "infinity". A question failed sends the party to its own square; the Abyss must be gone down
   again. Then the ending's pages and pictures and the congratulations with the moves.
