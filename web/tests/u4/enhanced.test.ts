@@ -198,14 +198,33 @@ function eight(): { g: U4Game; p: FakePlatform } {
 }
 
 describe('the Enhanced panel for eight (enhanced.ts)', () => {
-  it('fits eight eight-letter names at 800/800 in fifteen cells each, the frame’s edge left clear', async () => {
+  it('fits eight eight-letter names at 800/800 in fifteen cells each, a space kept before the hit points (their most dropped), the frame’s edge left clear', async () => {
     const { g, p } = eight();
     const w = watched(g, p);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     for (let r = 1; r <= 8; r++) {
-      expect(w.row(r), `row ${r}`).toBe('ABCDEFGH800/800');
+      expect(w.row(r), `row ${r}`).toBe('ABCDEFGH    800');
       expect(p.rows[r][39]).toBe(' ');
     }
+  });
+
+  it('keeps at least a space between a name and the hit points: the most dropped only where it would not fit', () => {
+    const { g, p } = eight();
+    const w = watched(g, p);
+    const m = g.s.members;
+    Object.assign(m[0], { name: 'Geoffrey', hp: 600, maxHp: 600 });
+    Object.assign(m[1], { name: 'Iolo', hp: 600, maxHp: 600 });
+    Object.assign(m[2], { name: 'Jaana', hp: 95, maxHp: 600 });
+    Object.assign(m[3], { name: 'Geoffrey', hp: 95, maxHp: 99 });
+    drawEnhancedFrame(g);
+    enhancedPanel(g);
+    expect(w.row(1)).toBe('Geoffrey    600');
+    expect(w.row(2)).toBe('Iolo    600/600');
+    expect(w.row(3)).toBe('Jaana    95/600');
+    expect(w.row(4)).toBe('Geoffrey  95/99');
+    // A weighed mark in the numbers' place (a caster's magic over the most they hold) keeps its space too.
+    enhancedPanel(g, (i) => (i === 0 ? { text: '50/60', colour: Colour.mana } : null));
+    expect(w.row(1)).toBe('Geoffrey  50/60');
   });
 
   it('leaves the rows of the members a party has not empty', () => {
@@ -213,10 +232,10 @@ describe('the Enhanced panel for eight (enhanced.ts)', () => {
     const w = watched(g, p);
     drawEnhancedFrame(g);
     enhancedPanel(g);
-    expect(w.row(8)).toBe('ABCDEFGH800/800');
+    expect(w.row(8)).toBe('ABCDEFGH    800');
     g.s.size = 1; // the seven gone (as a dead party's raising leaves the Avatar alone)
     enhancedPanel(g);
-    expect(w.row(1)).toBe('ABCDEFGH800/800');
+    expect(w.row(1)).toBe('ABCDEFGH    800');
     for (let r = 2; r <= 8; r++) expect(w.row(r).trim(), `row ${r}`).toBe('');
   });
 
@@ -247,12 +266,12 @@ describe('the Enhanced panel for eight (enhanced.ts)', () => {
     g.s.food = 12345;
     g.s.gold = 42;
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect(w.row(9)).toBe('F:0123   G:0042');
+    expect(w.row(9)).toBe('F:123      G:42'); // plain numbers, the gold to the line's end (Ultima V's)
     setAura(g, 'P', 7);
     g.s.transport = 0x12;
     g.s.hull = 7;
     enhancedPanel(g);
-    expect(w.row(9)).toBe('F:0123   SHP:07');
+    expect(w.row(9)).toBe('F:123     SHP:7');
     const band = p.rows[10].slice(24, 40).join('');
     expect(band).toContain(`${g.data.exe.spellNames[15]} 7`);
     expect(w.fills.some(([x1, y1, x2, y2, c]) => x1 === 192 && y1 === 81 && x2 === 319 && y2 === 86 && c === Colour.blue)).toBe(true);

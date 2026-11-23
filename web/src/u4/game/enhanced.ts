@@ -199,10 +199,12 @@ function memberLine(g: U4Game, i: number, weigh?: (member: number) => Mark | nul
   const state = STATE_COLOUR[m.status];
   const name = m.name.slice(0, 8);
   const mark = weigh?.(i) ?? null;
-  const [now, most, nowColour] = mark
+  const [now, full, nowColour] = mark
     ? [mark.text, '', mark.colour]
     : [String(m.hp), `/${m.maxHp}`, dead ? Colour.lightGray : lowColour(m, fg)];
-  const gap = Math.max(0, WIDTH - name.length - now.length - most.length);
+  // A space at least between the name and the numbers: the most dropped where both would not fit ("Geoffrey 600").
+  const most = name.length + 1 + now.length + full.length <= WIDTH ? full : '';
+  const gap = Math.max(1, WIDTH - name.length - now.length - most.length);
   const b = g.battle;
   // The member a pick rests on (memberPick.ts), else the fight's turn's: one bar.
   const turn = g.picked >= 0 ? g.picked === i : b !== null && b.turn === i;
@@ -290,10 +292,11 @@ export function enhancedPanel(g: U4Game, weigh?: (member: number) => Mark | null
   const was = t.current;
   t.select(0);
   for (let i = 0; i < 8; i++) memberLine(g, i, weigh);
-  const four = (n: number): string => String(n).padStart(4, '0');
+  // Plain numbers, as Ultima V's panel (frame.ts drawVitals, drawGold): the food at the line's start, the gold - or
+  // the hull aboard ship - at its end (1985's padded them to four digits: Retro's panel, play.ts).
   t.moveTo(LEFT, 9);
-  const food = `F:${four(Math.floor(s.food / 100))}`.padEnd(9);
-  g.print(`${food}${s.transport < HORSE_W ? `SHP:${String(s.hull).padStart(2, '0')}` : `G:${four(s.gold)}`}`.padEnd(WIDTH));
+  const right = s.transport < HORSE_W ? `SHP:${s.hull}` : `G:${s.gold}`;
+  g.print(`F:${Math.floor(s.food / 100)}`.padEnd(WIDTH - right.length) + right);
   drawBand(g);
   t.select(was);
 }
