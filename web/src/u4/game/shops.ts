@@ -293,7 +293,12 @@ async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: numbe
   g.choiceWatch = () => view?.panel(weigh(g, a, ware));
   let at: number;
   try {
-    at = await ask(g, 'Ready it?', items);
+    // A box titled as Ultima V's asks it (shops.ts offerReady), not the talk's untitled menu: the question is the
+    // port's, no line of the merchant's.
+    await speech.listen(g);
+    at = await choose(g, 'Ready it?', items, 0, true);
+    await restoreView(g);
+    if (at >= 0) log(g, items[at].label);
   } finally {
     g.choiceWatch = was;
     view?.panel();

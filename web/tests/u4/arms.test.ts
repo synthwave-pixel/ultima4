@@ -189,6 +189,23 @@ describe('a ware readied as it is bought (Ultima V’s shops.ts offerReady)', ()
     expect(said(p)).toMatch(/Iolo readies it\./);
   });
 
+  it('asks in a box titled Ready it? (Ultima V’s), not a talk’s untitled menu', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    crew(g, [[2, STAFF, 0, 'G']]);
+    g.s.gold = 100;
+    g.inPlay = true; // (out of play a talk's menu is a page, titled)
+    g.options.dialog = 'log'; // the merchant's words in the log, no pages to turn
+    steps(g, p, ['Buy', 'Daggers 2gp', K.Up, Pad.A, 'Keep it packed', 'No']);
+    let titled = false;
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.title === 'Ready it?') titled ||= p.rows.some((r) => r.join('').includes('Ready it?'));
+      return next();
+    };
+    await talkTo(g, dir, fakeView());
+    expect(titled).toBe(true);
+  });
+
   it('greys a member whose class may not ready it, and a dead one: the bar steps to who may', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
     crew(g, [

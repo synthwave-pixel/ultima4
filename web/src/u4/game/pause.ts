@@ -71,7 +71,7 @@ function noSave(g: U4Game, at: PausedAt): string | null {
   if (inChamber(g)) return "Not in the Codex's chamber: the game was saved on the Abyss's last level.";
   if (at.overMenu) return MID_COMMAND;
   if (saveCodec().canAutosave(g)) return null;
-  return 'Not in a town: the game is saved in Britannia or below ground, as 1985 saved it.';
+  return 'Not in a town: saved in Britannia or below ground, as in 1985.'; // (four rows of 21 at most: menu.ts NOTE_ROWS)
 }
 
 /** `text` printed in the log (play.ts's MESSAGES), whatever window was being drawn in, as storage.ts autosave prints. */

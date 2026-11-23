@@ -92,6 +92,28 @@ describe('the Pause menu at Britannia’s prompt', () => {
     const m = paused(seen)[0];
     expect([m.enabled[8], m.enabled[9]]).toEqual([false, false]);
   });
+
+  it('says why in full: the note fits the four rows at the menu’s foot, nothing cut', async () => {
+    const { g, p } = party(1);
+    [g.s.x, g.s.y] = g.data.exe.places[5];
+    enter(g, () => {});
+    let note = '';
+    const seen = script(g, p, [Pad.Start, 'Save game']);
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.labels[g.menuShown.at] === 'Save game')
+        note = p.rows
+          .slice(19, 23)
+          .map((r) => r.slice(1, 22).join('').trim())
+          .join(' ')
+          .trim();
+      return next();
+    };
+    await ranOut(new U4Play(g).run());
+    expect(paused(seen).length).toBeGreaterThan(0);
+    expect(note).toMatch(/^Not in a town/);
+    expect(note).toMatch(/\.$/);
+  });
 });
 
 describe('the Pause menu below ground and in a fight', () => {
