@@ -1221,6 +1221,8 @@ export class U4Play implements MoveWorld {
     liftDungeonMap(g);
     const log = t.windows[MESSAGES];
     const row = log.top + log.y;
+    // The prompt standing (its command, the Pause menu, under way): drawn again in the new interface's style.
+    const standing = g.promptAt !== null && g.promptAt === logCursor(g);
     const putBack = t.keep(0x18, LOG_TOP, LOG_RIGHT, 0x17);
     t.clearArea(0, 0, 0x27, 0x18);
     this.layout();
@@ -1228,6 +1230,13 @@ export class U4Play implements MoveWorld {
     const now = t.windows[MESSAGES];
     now.y = Math.max(0, Math.min(now.bottom - now.top, row - now.top));
     t.select(MESSAGES);
+    if (standing) {
+      const x = now.x;
+      t.moveTo(0, now.y);
+      printPrompt(g);
+      t.moveTo(x, now.y);
+      g.promptAt = logCursor(g);
+    }
     this.refresh();
     this.panel();
   }
@@ -1282,11 +1291,12 @@ export class U4Play implements MoveWorld {
         t.font = 0;
         if (!this.prompted) printPrompt(g); // the prompt (still standing after a menu backed out of): enhanced.ts
         const prompt = logCursor(g);
+        g.promptAt = prompt; // (the screen laid out again meanwhile draws it again: relayout)
         // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
         g.awaitingCommand = true;
         const k = await promptKey(g, () => this.idle()).finally(() => (g.awaitingCommand = false));
         this.passed = false;
-        const got = await this.command(k);
+        const got = await this.command(k).finally(() => (g.promptAt = null));
         const done = got === BACK ? 'held' : got; // (no command asked from the prompt backs to a menu)
         await this.sounded();
         if (done === false) this.say('Bad command!');

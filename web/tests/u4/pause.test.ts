@@ -453,6 +453,19 @@ describe('the Pause menu, held: nothing of the game moves, the prompt as it stoo
     }
   });
 
+  it('leaves one prompt, in the new interface’s own, when the Interface is switched from the Pause menu (batch 3)', async () => {
+    for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
+      const { g, p } = make();
+      remasteredIn(g, p);
+      script(g, p, [Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B]);
+      await ranOut(new U4Play(g).run());
+      expect(g.options.tileSet).toBe('original');
+      const rows = p.rows.map((r) => r.slice(24, 40).join('').trimEnd());
+      const last = rows.findLastIndex((r) => r.includes('\x10') || r.includes('\x02'));
+      expect(rows[last], JSON.stringify(rows)).toBe('\x10'); // Retro's arrow alone, the Enhanced cap gone
+    }
+  });
+
   it('prompts on a row of its own after Save game (m2), the menu closed (Space then passes)', async () => {
     const { g, p } = party(1);
     const raw = printed(p);

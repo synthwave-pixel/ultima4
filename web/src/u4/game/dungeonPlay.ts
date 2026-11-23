@@ -371,11 +371,17 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen, prompted = f
       t.font = 0;
       if (!prompted) printPrompt(g); // the prompt (still standing after a menu backed out of): enhanced.ts
       prompt = logCursor(g);
+      g.promptAt = prompt; // (the screen laid out again meanwhile draws it again: play.ts relayout)
       // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
       g.awaitingCommand = true;
       const k = await promptKey(g, () => screen.idle()).finally(() => (g.awaitingCommand = false));
-      if (screen.pause && opensPause(g, k, false)) done = (await screen.pause()) === 'partyOrder' ? await newOrder(g, screen.use) : 'held';
-      else done = await command(g, screen, k);
+      try {
+        if (screen.pause && opensPause(g, k, false))
+          done = (await screen.pause()) === 'partyOrder' ? await newOrder(g, screen.use) : 'held';
+        else done = await command(g, screen, k);
+      } finally {
+        g.promptAt = null;
+      }
       if (done === false) say(g.data.exe.dungeon.lines.badCommand);
       if (done === false) void playEffect(g, 'badCommand');
       // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
