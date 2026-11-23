@@ -24,7 +24,7 @@ import { recolouredIn, retroFrame } from '../ui/retroFrame.ts';
 import { avatarLady, type U4Game } from './game.ts';
 import { playEffect } from '../audio/effects.ts';
 import type { EffectName } from '../audio/soundMap.ts';
-import { moveSounds } from './sounding.ts';
+import { flash, moveSounds } from './sounding.ts';
 import { musicAtPrompt } from './music.ts';
 import { Moons } from './moons.ts';
 import {
@@ -856,10 +856,11 @@ export class U4Play implements MoveWorld {
       if (moved === 'moved') afterStep(g, d);
       // C_2A91: both moons full, the gate is the Shrine of Spirituality's door (the screen flashed, Gra_09).
       if (moved === 'shrine') {
-        this.g.draw.invert(8, 8, 0xb7, 0xb7);
-        await playEffect(g, 'moongate');
-        await this.g.p.sleep(FLASH_MS);
-        this.g.draw.invert(8, 8, 0xb7, 0xb7);
+        // (sounding.ts flash: in Enhanced a moment's pulse, the sound going on, as Ultima V's)
+        await flash(g, async () => {
+          await playEffect(g, 'moongate');
+          await g.p.sleep(FLASH_MS);
+        });
         await shrine(g, this.shrineView, SPIRITUALITY_SHRINE);
       }
       if (moved === 'left') {

@@ -32,6 +32,7 @@ import { deed, easedKarma, hundred } from './virtue.ts';
 import { cameTo, visionSeen } from './journal.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
+import { flash } from './sounding.ts';
 
 /** What a shrine needs of the play screen: the log, the panel, SHRINE.CON shown on the view (null: the map), the view. */
 export interface ShrineView {
@@ -204,10 +205,11 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
   } else {
     // Partial Avatarhood: the screen flashed (Gra_09, twice), the virtue 0 (an Eighth: no spirituality for it).
     await tell(g, `${l.partial}\n${g.data.exe.names[NAMES + v]}`);
-    g.draw.invert(8, 8, 0xb7, 0xb7);
-    await playEffect(g, 'avatarhood'); // sound(9, 0xFF) while the view is flashed
-    await g.p.sleep(FLASH_MS);
-    g.draw.invert(8, 8, 0xb7, 0xb7);
+    // sound(9, 0xFF) while the view is flashed (sounding.ts flash: in Enhanced a moment's pulse, the sound going on)
+    await flash(g, async () => {
+      await playEffect(g, 'avatarhood');
+      await g.p.sleep(FLASH_MS);
+    });
     s.karma[v] = 0;
     view.panel();
     await aKey(g, () => view.idle?.());
