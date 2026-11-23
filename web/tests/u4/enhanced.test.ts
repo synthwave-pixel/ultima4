@@ -225,6 +225,10 @@ describe('the Enhanced panel for eight (enhanced.ts)', () => {
     // A weighed mark in the numbers' place (a caster's magic over the most they hold) keeps its space too.
     enhancedPanel(g, (i) => (i === 0 ? { text: '50/60', colour: Colour.mana } : null));
     expect(w.row(1)).toBe('Geoffrey  50/60');
+    // A mark too long for the name and the space: the name cut, never the line past its fifteen cells.
+    enhancedPanel(g, (i) => (i === 0 ? { text: '350/400', colour: Colour.brightWhite } : null));
+    expect(w.row(1)).toBe('Geoffre 350/400');
+    expect(p.rows[1][39]).toBe(' ');
   });
 
   it('leaves the rows of the members a party has not empty', () => {

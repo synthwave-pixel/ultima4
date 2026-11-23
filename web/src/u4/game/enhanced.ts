@@ -197,11 +197,13 @@ function memberLine(g: U4Game, i: number, weigh?: (member: number) => Mark | nul
   const fg = t.win.fg;
   const dead = m.status === 'D';
   const state = STATE_COLOUR[m.status];
-  const name = m.name.slice(0, 8);
+  let name = m.name.slice(0, 8);
   const mark = weigh?.(i) ?? null;
   const [now, full, nowColour] = mark
     ? [mark.text, '', mark.colour]
     : [String(m.hp), `/${m.maxHp}`, dead ? Colour.lightGray : lowColour(m, fg)];
+  // Never past the line's fifteen cells: a mark too long for the name and the space cuts the name.
+  name = name.slice(0, Math.max(0, WIDTH - 1 - now.length));
   // A space at least between the name and the numbers: the most dropped where both would not fit ("Geoffrey 600").
   const most = name.length + 1 + now.length + full.length <= WIDTH ? full : '';
   const gap = Math.max(1, WIDTH - name.length - now.length - most.length);
