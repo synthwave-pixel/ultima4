@@ -1386,7 +1386,8 @@ rest are 1985's or the bot's own, and no rule was changed.
   *Options for Story and Modern (the owner's call; Classic stays 1985's):* (a) leave it; (b) a member who wakes keeps
   their next turn - the foes' half that follows cannot sleep them again; (c) a member struck by a blow wakes; (d) the
   wake chance raised (one in four). *Recommended: (b)*, which ends exactly the complaint - woken, then slept before
-  acting - and leaves the Reapers' threat and 1985's odds of falling asleep as they are.
+  acting - and leaves the Reapers' threat and 1985's odds of falling asleep as they are. The owner chose (b) and (c),
+  for Story and Modern: "Owner's ruling: sleep in a fight", below.
 - **The Avatar dead to the end, faithful.** 1985 plays on while any member lives: the party's death is only when no
   one is alive (C_10FD, U4_UTIL.C:390), Lord British raises the Avatar at the next audience (U4_LB.C:245) and the
   Seer will not speak until he is (U4_SHOPS.C:72), so a dead Avatar with the others living is a state 1985 means to
@@ -1410,3 +1411,31 @@ rest are 1985's or the bot's own, and no rule was changed.
   in about four turns on average, and now and then some tens of turns (a step back where it came from is refused one
   time in four: U4_NPC.C:38-43). Hundreds of turns a purchase were the bot's own visits: twenty-four turns at a
   square before the next, and in Story and Modern out of the town and in again before each purchase.
+
+## Owner's ruling: sleep in a fight (2026-11-23)
+
+The Modern full run's Reaper room, ruled by the owner: options (b) and (c) above, for Story and Modern; Classic stays
+1985's (`docs/superpowers/plans/2026-11-23-u4-sleep-rulings.md`; `sleepRulings.test.ts`).
+
+- **A member who wakes keeps their next turn (b).** 1985 wakes a sleeper one time in eight after their slot (C_5D14,
+  U4_COMBA.C:167-169), then runs the foes' half (C_9F7B), where a Reaper's or a Balron's sleep (U4_AI.C:414-427) or a
+  sleep missile (C_978C, U4_AI.C:198-207) may take them again before they ever act. In Story and Modern a member who
+  wakes in a fight - by that roll, by a blow (below) or by Awaken - is passed over by every foe's sleep till their
+  slot has come, acted or passed (Solo's pass too); a sleep missile on them is "Failed.", as on one not Good. Then
+  they may be slept again as before (`combat.ts wake`, `sleepable`; `foes.ts`). A chest's sleep trap is the member's
+  own act, not a foe's, and still sleeps.
+- **The sleep field, unchanged (ruled).** The square under a member acts only after their own turn (C_5D14 calls
+  C_9209 only for one conscious, U4_COMBA.C:159-160), by which time their slot has come and the protection ended, so a
+  sleep field never meets a protected member: no immunity is needed, and it sleeps as 1985's in every mode.
+- **A blow wakes a sleeper (c).** In Story and Modern a foe's blow, missile or magic that does a sleeper harm (more
+  than 0) and leaves them alive wakes them, and they keep their next turn as any who wakes. A killing blow leaves them
+  dead. A blow of 0 wakes no one. 1985 never wakes one so: hitChara (C_1135, U4_UTIL.C:409-424) takes the hit points
+  and marks the dead, and C_96B9 (U4_AI.C:116-140) adds the sound and the death's words - neither touches a sleeper's
+  'S'. In a fight a sleeper wakes only by C_5D14's roll (outside one, also by the march's and the dungeon's rolls,
+  U4_MAIN.C:124, U4_DNG.C:134).
+- **The odds.** The Reaper room measured again (`tools/sim/u4sleep.ts`: the Abyss's room 34, its nine Reapers and its
+  first Gazer, three members of the Late stage on the field and all asleep, 200 runs): the first member's turn comes
+  after 3.3 rounds on average in Story and Modern (median 2, 95th percentile 9, the longest 14), against Classic's 6.8
+  (median 5, 95th percentile 19, the longest 34) - Classic's as before the change, its rolls untouched (the tool's
+  own seeds and the room's own places: the Modern full run's 6.7 above was an earlier run's). Each round
+  each sleeper wakes one time in eight, and one woken now always acts in the next.

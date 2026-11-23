@@ -7,14 +7,15 @@
  * points, closing in, the gremlin's and the rogue's thieving, and the blow (C_9BE5, C_96B9) - and then the square it
  * stands on acts on it. The owner's rules: the wisp's leap is its turn (the Apple II), a sleep field takes the weak
  * (the Apple II), the rogue takes no more gold than there is; in Story and Modern the gremlin steals only with a blow
- * that lands, and less (gremlinTakes).
+ * that lands, and less (gremlinTakes), and sleep in a fight is eased: no foe's sleep takes a member woken till their
+ * turn has come (combat.ts sleepable), and a blow that hurts a sleeper wakes them (blow).
  */
 
 import type { Rules } from '../../game/settings.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
-import { ended, foeAt, hurtMember, memberAt, nextStep, strikeFoe, struck, type CombatView } from './combat.ts';
+import { ended, foeAt, hurtMember, memberAt, nextStep, sleepable, strikeFoe, struck, wake, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
@@ -98,7 +99,10 @@ export function foeStep(g: U4Game, i: number, x: number, y: number): boolean {
   return walkable(t);
 }
 
-/** C_96B9: foe `i`'s blow lands on member `m`; killed, "<name> is Killed!" and sacrifice up one. */
+/**
+ * C_96B9: foe `i`'s blow lands on member `m`; killed, "<name> is Killed!" and sacrifice up one. In Story and Modern a
+ * sleeper it hurts and leaves alive wakes (the owner's ruling, "Sleep in a fight"); 1985's hitChara never wakes one.
+ */
 function blow(g: U4Game, view: CombatView, m: number, i: number): void {
   const f = g.battle!.foes[i]!;
   const damage = foeBlow(g.data.exe.monsterHp[creatureIndex(f.base)], () => g.random(0, 255));
@@ -107,7 +111,7 @@ function blow(g: U4Game, view: CombatView, m: number, i: number): void {
     view.say(`${g.s.members[m].name} is Killed!`);
     soundAfter(g, 'death', g.s.members[m].sex.charCodeAt(0));
     deed(g, 'memberKilled', (t) => view.say(t));
-  }
+  } else if (damage > 0 && g.s.members[m].status === 'S' && g.options.rules !== 'classic') wake(g, m);
   view.panel();
 }
 
@@ -154,16 +158,17 @@ function missile(g: U4Game, view: CombatView, i: number, kind: number, dx: numbe
     return;
   }
   const m = g.s.members[hit];
-  const fails = (): boolean => (g.random(0, 255) & 1) !== 0 || m.status !== 'G';
+  // Resisted one time in two, or not Good; the sleep too by one woken with their turn to come (sleepable).
+  const fails = (good: () => boolean): boolean => (g.random(0, 255) & 1) !== 0 || !good();
   struck(g);
   if (kind === 0x44 || kind === 0x47) soundAfter(g, 'memberStruck');
   if (kind === 0x44) {
     view.say(`${m.name} Poisoned!`);
-    if (fails()) view.say('Failed.');
+    if (fails(() => m.status === 'G')) view.say('Failed.');
     else m.status = 'P';
   } else if (kind === 0x47) {
     view.say(`${m.name} Slept!`);
-    if (fails()) view.say('Failed.');
+    if (fails(() => sleepable(g, hit))) view.say('Failed.');
     else m.status = 'S';
   } else {
     const what: Partial<Record<number, string>> = { 0x45: 'Electrified!', 0x46: 'Fiery Hit!', 0x4c: 'Lava Hit!', 0x4e: 'Magical Hit!' };
@@ -214,7 +219,7 @@ function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: number
   if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && !auraIs(g, 'N')) {
     soundAfter(g, 'foeSleep'); // no_range_attack's flash and sound(9, 0x80)
     for (let j = g.s.size - 1; j >= 0; j--)
-      if (b.party[j] && g.s.members[j].status === 'G' && rand() & 1) {
+      if (b.party[j] && sleepable(g, j) && rand() & 1) {
         g.s.members[j].status = 'S';
         struck(g);
       }

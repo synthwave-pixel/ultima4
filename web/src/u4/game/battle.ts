@@ -32,6 +32,8 @@ export interface Place {
   y: number;
   prevX: number;
   prevY: number;
+  /** Woken in this fight and their slot not yet come (Story and Modern: no foe's sleep takes them till it has; combat.ts wake). */
+  woke?: boolean;
 }
 
 /** Where the foe came from: its slot in the creatures' table, its square, the ground under it (D_946C). */
