@@ -70,14 +70,28 @@ function fresh(g: U4Game, shown: number | null): boolean {
 }
 
 /**
+ * The answers as the band shows them: while no card is lit, each with an arrow toward its card ("< left", "right >"),
+ * the d-pad's way to it (the port's) - no card lit for the player, which would lean the reading; plain once one is.
+ */
+export const cued = (left: string, right: string, lit: number): [string, string] => (lit < 0 ? [`< ${left}`, `${right} >`] : [left, right]);
+
+/** What the band says in the question's place for a while where A is pressed with no card lit (the port's). */
+export const CARD_HINT = 'Left or right to choose a card, then A.';
+/** How long it says it: frames of FRAME_MS (about a second and a half), the question again after. */
+const HINT_FRAMES = 45;
+
+/**
  * The Enhanced look's answer: the d-pad lights a card (its answer white, its fire stirring), A (or Return, or Z) takes
- * the one lit; A or B typed with letters input takes that card at once. 0 the left, 1 the right.
+ * the one lit - with none lit, a hint for a while in the question's place (CARD_HINT); A or B typed with letters input
+ * takes that card at once. 0 the left, 1 the right.
  */
 async function chooseCard(g: U4Game, question: string, left: string, right: string): Promise<number> {
   const fx = g.p.fx;
   const now = (): number => g.p.now?.() ?? performance.now();
   let lit = -1;
   let taken = false;
+  let hint = 0;
+  const show = (q: string): void => void fx.choice?.(q, ...cued(left, right, lit), lit, U4_CHOICE);
   // The keys held or waiting from the pages before let go, and a press as the cards appear (fresh), as typeAnswer's.
   g.p.breakHolds?.();
   g.p.flushKeys();
@@ -89,16 +103,24 @@ async function chooseCard(g: U4Game, question: string, left: string, right: stri
       if (g.options.input !== 'controller' && (typed === A || typed === B)) {
         lit = typed - A;
         taken = true;
-        fx.choice?.(question, left, right, lit, U4_CHOICE);
+        show(question);
       } else {
         const k = asPad(g, raw);
         const to = k === K.Left ? 0 : k === K.Right ? 1 : lit;
+        const a = k === Pad.A || k === K.Enter || upper(k) === 0x5a;
         if (to !== lit) {
           lit = to;
-          fx.choice?.(question, left, right, lit, U4_CHOICE);
-        } else if ((k === Pad.A || k === K.Enter || upper(k) === 0x5a) && lit >= 0) taken = true;
+          hint = 0;
+          show(question);
+        } else if (a && lit >= 0) taken = true;
+        else if (a) {
+          // A with no card lit: how to answer, for a while, in the question's place.
+          hint = HINT_FRAMES;
+          show(CARD_HINT);
+        }
       }
     }
+    if (hint > 0 && --hint === 0) show(question);
     fx.stage?.({ figure: null, fire: lit >= 0 ? CARD_RECTS[lit] : null, now: now() });
     if (taken) break;
     await g.p.sleep(FRAME_MS);
@@ -152,7 +174,7 @@ export async function consultGypsy(g: U4Game, t: TitleTables, s: StoryScreen): P
     let side: number;
     if (split) {
       s.page(pic, '');
-      side = g.p.fx.choice?.(split.question, split.a, split.b, -1, U4_CHOICE)
+      side = g.p.fx.choice?.(split.question, ...cued(split.a, split.b, -1), -1, U4_CHOICE)
         ? await chooseCard(g, split.question, split.a, split.b)
         : await typeAnswer(g, s, pic, dilemma);
     } else side = await typeAnswer(g, s, pic, dilemma);
