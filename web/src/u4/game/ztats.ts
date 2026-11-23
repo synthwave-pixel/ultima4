@@ -16,7 +16,7 @@
  */
 
 import { K, Pad } from '../../game/io.ts';
-import { choose, LEFT_FOR_HOOK } from '../../game/menu.ts';
+import { pickMember } from './memberPick.ts';
 import { Colour } from '../../ui/colours.ts';
 import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
 import { levelFor, TOP_LEVEL } from './lordBritish.ts';
@@ -104,21 +104,9 @@ export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<'held'> 
   }
   let first = 0;
   if (s.size > 1) {
-    const hook = g.choiceKey;
-    g.choiceKey = (k, at, title) => (k === 0x30 ? 'leave' : (hook?.(k, at, title) ?? false));
-    let at: number;
-    try {
-      at = await choose(
-        g,
-        plainWord(z.ztatsFor).replace(/:$/, ''),
-        s.members.slice(0, s.size).map((m, i) => ({ label: m.name, key: 0x31 + i })),
-        0,
-      );
-    } finally {
-      g.choiceKey = hook;
-    }
-    view.draw();
-    if (at === LEFT_FOR_HOOK) first = WEAPONS;
+    // On the party panel (memberPick.ts); 0 the party's weapons, as 1985's KBD_0.
+    const at = await pickMember(g, (w) => view.panel(w), plainWord(z.ztatsFor).replace(/:$/, ''), { zero: true });
+    if (at === -2) first = WEAPONS;
     else if (at < 0) return 'held';
     else first = at;
   }

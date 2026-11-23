@@ -13,7 +13,8 @@
  * port's menus' rule, as Ztats' member menu).
  */
 
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
+import { pickMember } from './memberPick.ts';
 import { chooseInPlay } from './playList.ts';
 import type { U4Game } from './game.ts';
 import { addStock, stockCap, weaponKind } from './stock.ts';
@@ -80,13 +81,7 @@ async function forWho(g: U4Game, view: ArmsView): Promise<number | null> {
   const s = g.s;
   let m = 0;
   if (s.size > 1) {
-    m = await choose(
-      g,
-      'Who',
-      s.members.slice(0, s.size).map((c, i) => ({ label: c.name, key: 0x31 + i })),
-      0,
-    );
-    view.draw();
+    m = await pickMember(g, () => view.panel(), 'Who'); // on the party panel (memberPick.ts)
     if (m < 0) return null;
   }
   view.say(`${g.data.exe.arms.forWho} ${s.members[m].name}`);
@@ -126,14 +121,8 @@ export async function newOrder(g: U4Game, view: ArmsView): Promise<true | 'held'
   }
   const companions = Array.from({ length: s.size - 1 }, (_, i) => i + 1);
   const ask = async (title: string, among: number[]): Promise<number | null> => {
-    const at = await choose(
-      g,
-      title,
-      among.map((i) => ({ label: s.members[i].name, key: 0x31 + i })),
-      0,
-    );
-    view.draw();
-    return at < 0 ? null : among[at];
+    const at = await pickMember(g, () => view.panel(), title, { able: (i) => among.includes(i), start: among[0] });
+    return at < 0 ? null : at;
   };
   const a = await ask('Exchange', companions);
   if (a === null) return 'held';

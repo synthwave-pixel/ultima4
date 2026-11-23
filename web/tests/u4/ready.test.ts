@@ -120,8 +120,13 @@ describe('New Order out of a fight, by pad', () => {
     const moves = g.s.moves;
     const seen = script(g, p, [Pad.Start, 'Party order', 'M2', 'M3']);
     await ranOut(new U4Play(g).run());
-    expect(seen.find((m) => m.title === 'Exchange')?.labels).toEqual(['M1', 'M2', 'M3']);
-    expect(seen.find((m) => m.title === 'With')?.labels).toEqual(['M1', 'M3']);
+    // Picked on the party panel (memberPick.ts): the whole party there, the Avatar never to be chosen, nor the first again.
+    const pickable = (title: string) => {
+      const m = seen.find((s) => s.title === title)!;
+      return m.labels.filter((_, i) => m.enabled[i]);
+    };
+    expect(pickable('Exchange')).toEqual(['M1', 'M2', 'M3']);
+    expect(pickable('With')).toEqual(['M1', 'M3']);
     expect(g.s.members.slice(0, 4).map((m) => [m.name, m.cls])).toEqual([
       ['M0', 0],
       ['M1', 2],

@@ -18,7 +18,7 @@
  */
 
 import { K, Pad } from '../../game/io.ts';
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
 import { Colour } from '../../ui/colours.ts';
 import type { MagicLine } from '../data/magicText.ts';
 import { auraIs, setAura, type AuraKind } from './aura.ts';
@@ -34,6 +34,7 @@ import { inWindow, windowAt } from './wanderers.ts';
 import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
 import { chooseInPlay } from './playList.ts';
+import { pickMember } from './memberPick.ts';
 import { ABYSS, ahead, cell, light, setCell, stepFrom } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
@@ -73,13 +74,11 @@ const dungeonOnly = (g: U4Game): MagicLine | null => (inDungeon(g) ? null : 'dun
 /** AskChara ("Who:"): a member by name or number; the bar on the first `likely` is true of. */
 async function askWho(g: U4Game, view: MagicView, likely: (i: number) => boolean): Promise<number | null> {
   const s = g.s;
-  const items: Item[] = s.members.slice(0, s.size).map((m, i) => ({ label: m.name, key: 0x31 + i }));
   const start = Math.max(
     0,
-    items.findIndex((_, i) => likely(i)),
+    s.members.slice(0, s.size).findIndex((_, i) => likely(i)),
   );
-  const at = await choose(g, 'Who', items, start);
-  view.draw();
+  const at = await pickMember(g, (w) => view.panel(w), 'Who', { start }); // on the party panel (memberPick.ts)
   return at < 0 ? null : at;
 }
 
@@ -562,13 +561,10 @@ export async function castCommand(g: U4Game, view: MagicView): Promise<boolean> 
   view.say(exe.magic.lines.castSpell);
   let caster = 0;
   if (s.size > 1) {
-    const items: Item[] = s.members.slice(0, s.size).map((m, i) => ({ label: m.name, key: 0x31 + i }));
     let best = 0;
     for (let i = 1; i < s.size; i++) if (conscious(g, i) && (!conscious(g, best) || ready(g, i) > ready(g, best))) best = i;
-    view.panel(magicMarks(g));
-    caster = await choose(g, exe.magic.lines.player.replace(/:$/, ''), items, best);
-    view.draw();
-    view.panel();
+    // On the party panel, each member's magic in their hit points' place (memberPick.ts).
+    caster = await pickMember(g, (w) => view.panel(w), exe.magic.lines.player.replace(/:$/, ''), { start: best, weigh: magicMarks(g) });
     if (caster < 0) return false;
   }
   if (!conscious(g, caster)) {

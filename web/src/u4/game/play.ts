@@ -16,7 +16,7 @@ import { autosave } from '../../game/storage.ts';
 import { K, Pad, type Figure } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { U4_OWN } from '../ui/fonts.ts';
 import { asResource } from '../ui/titlePicture.ts';
@@ -89,6 +89,7 @@ import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT 
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import { chooseInPlay } from './playList.ts';
+import { pickMember } from './memberPick.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
 type Offer = Item & {
@@ -590,7 +591,8 @@ export class U4Play implements MoveWorld {
     for (let i = 0; i < s.size; i++) {
       const m = s.members[i];
       // In a fight the member whose turn it is, their row inverted (COM_main's Gra_11(activeChara)).
-      const turn = g.battle?.turn === i;
+      // (Or the member a pick rests on, memberPick.ts, the turn's row left as it is meanwhile.)
+      const turn = g.picked >= 0 ? g.picked === i : g.battle?.turn === i;
       if (turn) g.print(Ctl.inverse);
       t.moveTo(0x18, 1 + i);
       g.print(`${i + 1}-${m.name.slice(0, 8)}`.padEnd(turn ? 11 : 0));
@@ -1056,9 +1058,7 @@ export class U4Play implements MoveWorld {
     const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
     let who = 0;
     if (s.size > 1) {
-      const lines = s.members.slice(0, s.size).map((m, i) => ({ label: m.name, enabled: able(i) }));
-      who = await choose(g, g.data.exe.dungeon.lines.whoOpens, lines, 0);
-      this.refresh();
+      who = await pickMember(g, () => this.panel(), g.data.exe.dungeon.lines.whoOpens, { able }); // on the panel
       if (who < 0) return false;
     }
     if (!able(who)) {

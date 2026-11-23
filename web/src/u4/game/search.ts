@@ -14,8 +14,8 @@
  * 1985 searches the cell's orb, fountain or altar (U4_SRCH2.C C_B9B2: dungeonSearch).
  */
 
-import { choose } from '../../game/menu.ts';
 import { chooseInPlay } from './playList.ts';
+import { pickMember } from './memberPick.ts';
 import { readTown } from '../data/maps.ts';
 import type { U4Game } from './game.ts';
 import { showVision, type VisionView } from './peer.ts';
@@ -293,13 +293,7 @@ function struck(g: U4Game, i: number, n: number): void {
 async function askMember(g: U4Game, view: SearchView, title: string): Promise<number | null> {
   const s = g.s;
   if (s.size < 2) return 0;
-  const at = await choose(
-    g,
-    title.replace(/\?$/, ''),
-    s.members.slice(0, s.size).map((m, i) => ({ label: m.name, key: 0x31 + i })),
-    0,
-  );
-  view.draw();
+  const at = await pickMember(g, () => view.panel(), title.replace(/\?$/, '')); // on the party panel (memberPick.ts)
   return at < 0 ? null : at;
 }
 

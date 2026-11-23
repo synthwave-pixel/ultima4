@@ -19,7 +19,7 @@ import { K, Pad } from '../../game/io.ts';
 import { autosave } from '../../game/storage.ts';
 import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
-import { choose, type Item } from '../../game/menu.ts';
+import type { Item } from '../../game/menu.ts';
 import { saveOptions } from '../../game/settings.ts';
 import { U4_OWN } from '../ui/fonts.ts';
 import { holeUp, type CampView } from './camp.ts';
@@ -72,6 +72,7 @@ import { opensPause } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
 import { playEffect } from '../audio/effects.ts';
 import { chooseInPlay } from './playList.ts';
+import { pickMember } from './memberPick.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -116,13 +117,7 @@ async function getChest(g: U4Game, screen: DungeonScreen): Promise<Done> {
   const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
   let who = 0;
   if (s.size > 1) {
-    who = await choose(
-      g,
-      g.data.exe.dungeon.lines.whoOpens,
-      s.members.slice(0, s.size).map((m, i) => ({ label: m.name, enabled: able(i) })),
-      0,
-    );
-    screen.draw();
+    who = await pickMember(g, () => screen.panel(), g.data.exe.dungeon.lines.whoOpens, { able }); // on the panel
     if (who < 0) return 'held';
   }
   if (!able(who)) say(g.data.exe.dungeon.lines.disabled);
