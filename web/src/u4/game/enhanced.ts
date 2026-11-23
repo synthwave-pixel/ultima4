@@ -327,9 +327,9 @@ export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: numb
   d.fill(40, 0, 151, 6);
   d.pen = Colour.brightWhite;
   d.line(40, 7, 151, 7);
-  // The moons spaced as Ultima V's sun and moons are (frame.ts drawMoons): eight cells from 8, centred on the view as
-  // "Auto" (9-14) and the level (10-13) are - cap, space, Trammel, two spaces, Felucca, space, cap.
-  t.moveTo(auto ? 9 : sky ? 8 : 10, 0);
+  // The moons spaced as Ultima V's sun and moons are (frame.ts drawMoons): cap, space, Trammel, space, Felucca, space,
+  // cap - cells 9-15, from the left cap of "Auto" (9-14).
+  t.moveTo(auto || sky ? 9 : 10, 0);
   cap(g, 2);
   if (auto) {
     t.win.fg = Colour.brightWhite;
@@ -340,7 +340,6 @@ export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: numb
     t.win.fg = Colour.lightGray;
     g.printChar(0x20);
     g.printChar(PHASE_GLYPH(sky.trammel));
-    g.printChar(0x20);
     g.printChar(0x20);
     g.printChar(PHASE_GLYPH(sky.felucca));
     g.printChar(0x20);

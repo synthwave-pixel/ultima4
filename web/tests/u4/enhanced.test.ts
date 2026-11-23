@@ -329,13 +329,13 @@ describe('the Enhanced borders', () => {
     [g.s.trammel, g.s.felucca] = [1, 5];
     const play = new U4Play(g);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
-    // Spaced as Ultima V's sky (batch 3): cap, space, Trammel, two spaces, Felucca, space, cap - cells 8-15, centred.
-    expect([w.at(0, 10), w.at(0, 13)].map((d) => [d?.font, d?.code])).toEqual([
+    // Spaced as Ultima V's sky (batch 3): cap, space, Trammel, space, Felucca, space, cap - cells 9-15.
+    expect([w.at(0, 11), w.at(0, 13)].map((d) => [d?.font, d?.code])).toEqual([
       [1, 0x31],
       [1, 0x35],
     ]);
-    expect([w.at(0, 8)?.code, w.at(0, 15)?.code]).toEqual([2, 1]); // the caps
-    expect([9, 11, 12, 14].map((c) => p.rows[0][c])).toEqual([' ', ' ', ' ', ' ']);
+    expect([w.at(0, 9)?.code, w.at(0, 15)?.code]).toEqual([2, 1]); // the caps
+    expect([10, 12, 14].map((c) => p.rows[0][c])).toEqual([' ', ' ', ' ']);
     expect(p.rows[23].join('')).toContain('Wind:');
   });
 
