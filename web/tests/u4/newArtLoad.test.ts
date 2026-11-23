@@ -47,8 +47,11 @@ function browser(missing: readonly string[] = []): void {
 }
 
 const shapes = (): Uint8Array => u4Files().get('SHAPES.EGA');
-/** A few of the rows the map calls new, its first, middle and last. */
-const newRows = ART_MAP.filter((r) => r.source.kind === 'new').map((r) => r.u4);
+/**
+ * A few of the rows the map calls new, its first, middle and last - drawn in cells of their own (a `new at` row, the
+ * shallows, falls back to Ultima V's tile, not the player's own: shallows.test.ts).
+ */
+const newRows = ART_MAP.filter((r) => r.source.kind === 'new' && r.source.at === undefined).map((r) => r.u4);
 const someNew = [newRows[0], newRows[newRows.length >> 1], newRows[newRows.length - 1]];
 const cellBytes = (r: U4Remastered, t: number): Uint8Array => r.tiles.slice(r.tileOf[t] * 128, r.tileOf[t] * 128 + 128);
 const sheet = decodePng(graphic(NEW_TILES_FILE));

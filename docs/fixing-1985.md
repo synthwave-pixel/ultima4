@@ -1311,3 +1311,13 @@ that goes nowhere - "Enter What?", the Abyss's "Can't!" - saves nothing now). Th
 - **The log's width (1985's, kept: the owner's to decide).** 1985 wraps at column 40 (U4_UTIL.C), sixteen columns to
   the screen's edge, START having no border right of the log; "**** Combat ****" fills a line so in both
   interfaces. Narrowing the log is a layout decision, left with the owner.
+
+## Owner's rulings (2026-11-22)
+
+- **The shallows their own lighter tile in Remastered (the owner's).** No ship sails the shallows (0x02: move.ts
+  `sailable` is `t < 0x02`), but Remastered drew them as Ultima V's shallows (its 0x03), which are its water's blue
+  waves on black but for a few light cyan specks, so a coast of them looked sailable. They are new art now
+  (`tools/art/u4newTiles.ts` SHALLOWS, the map's `new at 03`): the sea's own light blue for the water, a blue shadow
+  under each ripple and light cyan on its crest, drawn in Ultima V's shallows' place so its animator rolls them with
+  the water and its shores and sea paint them as theirs - about twice the water's mean luminance
+  (`shallows.test.ts`). Retro and the period looks are as they were.

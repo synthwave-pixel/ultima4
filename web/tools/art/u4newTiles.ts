@@ -755,6 +755,39 @@ function castle(): Tile[] {
   });
 }
 
+// --- The shallows -------------------------------------------------------------------------------------
+
+/**
+ * The shallows (the owner, 2026-11-22: no ship sails them, so they must not look like the water it sails): the sea's
+ * own colours lighter - its waves' light blue for the water, the blue its shadow under each ripple, the light cyan
+ * the sun on its crest. Drawn in Ultima V's shallows' place (artMap.ts `new at 03`), so it rolls down a row a tick
+ * as the water does and wraps at every edge: each ripple laid round the tile's edges, top to bottom, side to side.
+ */
+function shallows(): Tile {
+  const out = new Uint8Array(256).fill(9);
+  const set = (x: number, y: number, c: number): void => void (out[((y + 16) % 16) * 16 + ((x + 16) % 16)] = c);
+  // A ripple's crest at (x, y): its light along the top, its shadow under it, drooping at its ends.
+  const ripples = [
+    [1, 1],
+    [9, 3],
+    [5, 6],
+    [13, 8],
+    [2, 11],
+    [10, 13],
+  ];
+  for (const [x, y] of ripples) {
+    for (let k = 1; k <= 3; k++) set(x + k, y, 11);
+    for (let k = 1; k <= 3; k++) set(x + k, y + 1, 1);
+    set(x, y + 1, 1);
+    set(x + 4, y + 1, 1);
+    set(x - 1, y + 2, 1);
+    set(x + 5, y + 2, 1);
+  }
+  return out;
+}
+
+const SHALLOWS = shallows();
+
 // --- Frames -------------------------------------------------------------------------------------------
 
 /** A colour put out in a tile (its eyes shut): `from` made black. */
@@ -783,6 +816,7 @@ export function drawNewTiles(map: readonly ArtRow[] = ART_MAP): Map<number, Tile
 export function DRAWINGS(): Map<number, Tile> {
   const out = new Map<number, Tile>();
   const put = (from: number, tiles: readonly Tile[]): void => tiles.forEach((t, i) => out.set(from + i, t));
+  put(0x02, [SHALLOWS]);
   put(0x0d, castle());
   put(0x18, [BALLOON]);
   put(0x19, [rail(true), rail(false)]);

@@ -18,6 +18,9 @@
  *   new               new art (the owner, 2026-11-19: "new art for anything missing"), a sixteen by sixteen EGA tile
  *                     drawn in code (tools/art/u4newTiles.ts, written to u4-new-tiles.png by `npm run u4art`) and
  *                     drawn by Remastered as a stand-in is; where the sheet has none, as own (standIns below)
+ *   new at <tile>     new art drawn in Ultima V's tile's place (hex), not a cell of its own: the art takes it for that
+ *                     tile, so Ultima V's animator rolls it and the map's painters (the shores, the sea's depths) paint
+ *                     it as they paint Ultima V's; where the sheet has none, Ultima V's tile itself
  *   plate <glyph>     a sign's letter on its plate, drawn from the port's own lettering (standard-font.png); `-` the
  *                     plain plate, `[` `]` `[]` its left, right or both ends closed
  *
@@ -31,7 +34,7 @@ const MAP = `
 # Britannia's land and places
 00  deep water  u5 01  Ultima V's deep water; its shore is painted from the map
 01  water  u5 02  Ultima V's water
-02  shallows  u5 03  Ultima V's shallow water
+02  shallows  new at 03  lighter water of the port's own in Ultima V's shallows' place (the owner, 2026-11-22: no ship sails them, move.ts sailable; Ultima V's 03 is its water's blue waves on black but for a few light cyan specks), so the sea's flow and its shores take it as theirs
 03  swamp  u5 04  Ultima V's swamp
 04  grass  u5 05  Ultima V's grass
 05  brush  u5 08  Ultima V's brush (its scrub, 06, the other choice)
@@ -308,7 +311,7 @@ export type ArtSource =
   | { kind: 'u5'; tile: number; rows?: number }
   | { kind: 'sheet'; tile: number }
   | { kind: 'own' }
-  | { kind: 'new' }
+  | { kind: 'new'; at?: number }
   | { kind: 'plate'; glyph: string; left: boolean; right: boolean };
 
 /** A line of the table. */
@@ -321,10 +324,12 @@ export interface ArtRow {
   check: boolean;
 }
 
-const LINE = /^([0-9A-F]{2}) {2,}(\S(?:.*?\S)?) {2,}(u5 [0-9a-f]{1,3}(?: \/\d+)?|sheet [0-9a-f]{1,3}|own|new|plate \S+) {2,}(\S.*)$/;
+const LINE =
+  /^([0-9A-F]{2}) {2,}(\S(?:.*?\S)?) {2,}(u5 [0-9a-f]{1,3}(?: \/\d+)?|sheet [0-9a-f]{1,3}|own|new(?: at [0-9a-f]{1,3})?|plate \S+) {2,}(\S.*)$/;
 
 function source(text: string): ArtSource | null {
   const [kind, arg, rows] = text.split(' ');
+  if (kind === 'new' && arg === 'at') return { kind, at: parseInt(rows, 16) };
   if (kind === 'own' || kind === 'new') return { kind };
   if (kind === 'sheet') return { kind, tile: parseInt(arg, 16) };
   if (kind === 'u5') {
@@ -353,7 +358,13 @@ export function parseArtMap(text: string): ArtRow[] {
 
 export const ART_MAP: readonly ArtRow[] = parseArtMap(MAP);
 
-/** The map with every `new` row as `own`: the stand-ins the new art replaced (the dev pages' comparison, the fallback). */
+/**
+ * The map with every `new` row as its stand-in, the one the new art replaced (the dev pages' comparison, the fallback):
+ * `own`, or for new art in an Ultima V tile's place (`new at`), that tile.
+ */
 export function standIns(map: readonly ArtRow[] = ART_MAP): ArtRow[] {
-  return map.map((r) => (r.source.kind === 'new' ? { ...r, source: { kind: 'own' } } : r));
+  return map.map((r) => {
+    if (r.source.kind !== 'new') return r;
+    return { ...r, source: r.source.at === undefined ? { kind: 'own' } : { kind: 'u5', tile: r.source.at } };
+  });
 }

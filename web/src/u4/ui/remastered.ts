@@ -49,7 +49,11 @@ const ORIGINALS_UNDER: Readonly<Record<number, number>> = { 0x47: 0x02, 0x6a: 0x
  */
 export function shippedTiles(manifest: Manifest, map: readonly ArtRow[] = ART_MAP): number[] {
   const ship = new Set<number>([...READS, ...MIRROR_FIGURES]);
-  for (const r of map) if (r.source.kind === 'u5') ship.add(r.source.tile);
+  for (const r of map) {
+    if (r.source.kind === 'u5') ship.add(r.source.tile);
+    // New art in an Ultima V tile's place: that tile too, what it stands in for where the new sheet cannot be had.
+    if (r.source.kind === 'new' && r.source.at !== undefined) ship.add(r.source.at);
+  }
   const under = (t: number): number | undefined => ORIGINALS_UNDER[t] ?? manifest.under?.[String(t)];
   for (const t of [...ship]) for (let u = under(t); u !== undefined && !ship.has(u); u = under(u)) ship.add(u);
   return [...ship].sort((a, b) => a - b);
@@ -117,8 +121,15 @@ export interface U4Remastered {
 /** What the art is lettered with (loadStandardArt's): the font, the runes' English, the border's caps. */
 export type Lettering = Pick<StandardArt, 'font' | 'runes' | 'caps'>;
 
-/** Whether a row's art is drawn in a cell of its own: the player's own tile (or new art's stand-in), or a plate. */
-const ownCell = (r: ArtRow): boolean => r.source.kind === 'own' || r.source.kind === 'new' || r.source.kind === 'plate';
+/**
+ * Whether a row's art is drawn in a cell of its own: the player's own tile (or new art's stand-in), or a plate - not
+ * new art drawn in an Ultima V tile's place (`new at`).
+ */
+const ownCell = (r: ArtRow): boolean =>
+  r.source.kind === 'own' || (r.source.kind === 'new' && r.source.at === undefined) || r.source.kind === 'plate';
+
+/** Where a row's new art is drawn in an Ultima V tile's place (`new at`), that tile; else undefined. */
+const inPlace = (r: ArtRow): number | undefined => (r.source.kind === 'new' ? r.source.at : undefined);
 
 /**
  * The cells Ultima IV's own tiles and plates are drawn in, from `first`: each of Ultima IV's blocks of four with one
@@ -198,8 +209,9 @@ const BOARD = 0x7a;
  * originals from the baked tiles (`baked`, bakedTiles) by useOriginals, as Ultima V's are from its TILES.16; a `new`
  * row's new tile (`fresh`, newArt.ts: plan 8f) where its sheet has one, else - and for an `own` row - the player's own
  * tile (`shapes`, SHAPES.EGA), put in their cells of the same buffer and drawn by the same original(), lifted off
- * black; the signs' letters lettered as `lettering` is on the new board's square where the new sheet draws it, else on
- * 8c's opaque plate (plate()) - never on 1985's plain plate lifted off its black.
+ * black; a `new at` row's new tile over its Ultima V tile's bytes, drawn as that tile is (Ultima V's own where the
+ * sheet has none); the signs' letters lettered as `lettering` is on the new board's square where the new sheet draws
+ * it, else on 8c's opaque plate (plate()) - never on 1985's plain plate lifted off its black.
  */
 export function remasteredArt(
   sheet: Uint32Array,
@@ -221,9 +233,15 @@ export function remasteredArt(
   if (lettering) [art.font, art.runes, art.caps] = [lettering.font, lettering.runes, lettering.caps];
   const tiles = new Uint8Array((last + 1) * 128);
   tiles.set(baked.subarray(0, 512 * 128));
+  // New art in an Ultima V tile's place (the shallows: the owner, 2026-11-22) over that tile's bytes, so it is drawn,
+  // rolled and painted from as that tile is (Ultima V's own where the new sheet has none).
+  for (const r of map) {
+    const at = inPlace(r);
+    if (at !== undefined && fresh?.drawn.has(r.u4)) tiles.set(fresh.tiles.subarray(r.u4 * 128, r.u4 * 128 + 128), at * 128);
+  }
   const standIns: number[] = [];
   for (const r of map)
-    if (r.source.kind === 'own' || r.source.kind === 'new') {
+    if (ownCell(r) && r.source.kind !== 'plate') {
       const cell = own.get(r.u4)!;
       const from = r.source.kind === 'new' && fresh?.drawn.has(r.u4) ? fresh.tiles : shapes;
       tiles.set(from.subarray(r.u4 * 128, r.u4 * 128 + 128), cell * 128);
@@ -240,7 +258,9 @@ export function remasteredArt(
     return original(alone, t, tick);
   });
   for (const c of furnitureCells(first, map)) art.furniture.add(c);
-  const tileOf = Uint16Array.from(map, (r) => (r.source.kind === 'u5' || r.source.kind === 'sheet' ? r.source.tile : own.get(r.u4)!));
+  const tileOf = Uint16Array.from(map, (r) =>
+    r.source.kind === 'u5' || r.source.kind === 'sheet' ? r.source.tile : (inPlace(r) ?? own.get(r.u4)!),
+  );
   const board = map[BOARD]?.source.kind === 'new' && fresh?.drawn.has(BOARD) ? art.figure(tileOf[BOARD]) : null;
   for (const r of map)
     if (r.source.kind === 'plate') art.put(own.get(r.u4)!, board ? lettered(board, r.source.glyph, art.font) : plate(r.source, art.font));
