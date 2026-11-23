@@ -210,7 +210,7 @@ describe('readying and the order, beneath the menus', () => {
     expect(view.calls).toContain(`panel:M1:${SWORD}`);
     expect(seen.map((m) => m.title)).toContain(g.data.exe.arms.readyWeaponFight.replace(/!$/, ''));
     const wear = party(2);
-    const worn = script(wear.g, wear.p, ['M1', Pad.B]);
+    const worn = script(wear.g, wear.p, ['M1', Pad.B, Pad.B]); // B on the wares: the member again (B one level back)
     await readyCommand(wear.g, recording(wear.g), 'armour');
     expect(worn.map((m) => m.title)).toContain(wear.g.data.exe.arms.wearArmour);
   });

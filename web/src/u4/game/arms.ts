@@ -15,7 +15,7 @@
 
 import type { Item } from '../../game/menu.ts';
 import { pickMember } from './memberPick.ts';
-import { chooseInPlay } from './playList.ts';
+import { BACK, chooseInPlay, type Back } from './playList.ts';
 import type { U4Game } from './game.ts';
 import { addStock, stockCap, weaponKind } from './stock.ts';
 
@@ -77,34 +77,47 @@ export function wareLines(g: U4Game, kind: ArmKind, m: number): (Item & { w: num
 }
 
 /** AskChara ("for:"): a member by menu - their digit the key - or the Avatar alone straight; null on B. */
-async function forWho(g: U4Game, view: ArmsView): Promise<number | null> {
+async function forWho(g: U4Game, view: ArmsView, start = 0): Promise<number | null> {
   const s = g.s;
   let m = 0;
   if (s.size > 1) {
-    m = await pickMember(g, () => view.panel(), 'Who'); // on the party panel (memberPick.ts)
+    m = await pickMember(g, () => view.panel(), 'Who', { start }); // on the party panel (memberPick.ts)
     if (m < 0) return null;
   }
   view.say(`${g.data.exe.arms.forWho} ${s.members[m].name}`);
   return m;
 }
 
-/** CMD_Ready (C_7631) or CMD_Wear (C_7732) out of a fight: who, then what; true once readied, 'held' backed out of. */
-export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Promise<true | 'held'> {
+/**
+ * CMD_Ready (C_7631) or CMD_Wear (C_7732) out of a fight: who, then what; true once readied, 'held' backed out of - or,
+ * asked from a Commands menu (`fromMenu`), BACK: B one level back (playList.ts), from the wares to the member, from the
+ * member to that menu.
+ */
+export function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Promise<true | 'held'>;
+export function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fromMenu: boolean): Promise<true | 'held' | Back>;
+export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fromMenu = false): Promise<true | 'held' | Back> {
   const t = g.data.exe.arms;
   view.say(kind === 'weapon' ? t.readyWeapon : t.wearArmour);
-  const m = await forWho(g, view);
-  if (m === null) return 'held';
-  const lines = wareLines(g, kind, m);
-  // The list's title the file's: "Ready Weapon" (C_7631's in a fight), "Wear Armour".
-  // A box low in the view (playList.ts); a class's refusal of the bar's ware a card on the panel.
-  const at = await chooseInPlay(g, kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour, lines, 0, () => view.panel());
-  view.draw();
-  if (at < 0) return 'held';
-  const w = lines[at].w;
-  readyArm(g, kind, m, w);
-  view.panel();
-  view.say(names(g, kind)[w]);
-  return true;
+  const out = fromMenu ? BACK : 'held';
+  for (let m = 0; ; ) {
+    const who = await forWho(g, view, m);
+    if (who === null) return out;
+    m = who;
+    const lines = wareLines(g, kind, m);
+    // The list's title the file's: "Ready Weapon" (C_7631's in a fight), "Wear Armour".
+    // A box low in the view (playList.ts); a class's refusal of the bar's ware a card on the panel.
+    const at = await chooseInPlay(g, kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour, lines, 0, () => view.panel());
+    view.draw();
+    if (at < 0) {
+      if (g.s.size > 1) continue; // back to the member
+      return out;
+    }
+    const w = lines[at].w;
+    readyArm(g, kind, m, w);
+    view.panel();
+    view.say(names(g, kind)[w]);
+    return true;
+  }
 }
 
 /**

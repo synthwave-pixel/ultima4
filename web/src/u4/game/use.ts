@@ -18,7 +18,7 @@
  */
 
 import type { Item } from '../../game/menu.ts';
-import { chooseInPlay } from './playList.ts';
+import { BACK, chooseInPlay, type Back } from './playList.ts';
 import type { Usable } from '../data/itemText.ts';
 import { setAura } from './aura.ts';
 import type { U4Game } from './game.ts';
@@ -80,7 +80,9 @@ export function held(g: U4Game): { what: Usable; word: string; label: string }[]
  * CMD_Use: "Use which item:" and the list of what is held; the thing used. False where the list is left (B: nothing
  * used, no turn); true otherwise, "None owned!" where nothing is held.
  */
-export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
+export function useCommand(g: U4Game, view: UseView): Promise<boolean>;
+export function useCommand(g: U4Game, view: UseView, fromMenu: boolean): Promise<boolean | Back>;
+export async function useCommand(g: U4Game, view: UseView, fromMenu = false): Promise<boolean | Back> {
   const l = g.data.exe.items.use.lines;
   const things = held(g);
   if (things.length === 0) {
@@ -91,7 +93,8 @@ export async function useCommand(g: U4Game, view: UseView): Promise<boolean> {
   const lines: Item[] = things.map((t) => ({ label: t.label }));
   const i = await chooseInPlay(g, l.which.replace(/:$/, ''), lines, 0); // a box low in the view (playList.ts)
   view.draw();
-  if (i < 0) return false;
+  // B: nothing used - or, asked from a Commands menu, that menu again (B one level back: playList.ts).
+  if (i < 0) return fromMenu ? BACK : false;
   // Story asks before the skull held aloft would lose an Eighth (decision 5): No uses nothing, no turn.
   if (things[i].what === 'skull' && !atAbyss(g) && !(await keepsEighth(g, lowers(g, 'skullAloft')))) {
     view.draw();

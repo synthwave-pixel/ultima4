@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { fight } from '../../src/u4/game/combat.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { field } from './fightHelpers.ts';
+import { memoryStore, party, SP } from './magicHelpers.ts';
+import { script } from './menuScript.ts';
+
+/**
+ * B one level back (the port's): on Ready's wares to the member asked, on the member to the Commands menu it was
+ * asked from, on the Spells list to the caster or the Commands menu, on a spell's own question to the Spells list -
+ * and at the bare prompt, as Ultima V's, a pass, but for a B on the heels of one that backed out of a menu.
+ */
+
+beforeEach(memoryStore);
+afterEach(() => useStore());
+
+const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
+const titles = (seen: { title: string }[]): string[] => seen.map((m) => m.title);
+
+describe('B one level back, out of a fight', () => {
+  it('Ready weapon: the wares, the member, Commands, the prompt - then B passes', async () => {
+    const { g, p } = party(2);
+    g.s.weapons[6] = 1;
+    const moves = g.s.moves;
+    const seen = script(g, p, [Pad.A, 'Ready weapon', 'M1', Pad.B, Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(titles(seen)).toEqual(['Commands', 'Who', 'Ready Weapon', 'Who', 'Commands']);
+    expect(g.s.moves).toBe(moves);
+    const again = party(2);
+    script(again.g, again.p, [Pad.A, 'Ready weapon', 'M1', Pad.B, Pad.B, Pad.B, Pad.B]);
+    await ranOut(new U4Play(again.g).run());
+    expect(again.g.s.moves).toBe(moves + 1);
+  });
+
+  it('Cast: the Spells list to the caster, the caster to Commands; a party of one from the spells to Commands', async () => {
+    const { g, p } = party(2);
+    g.s.mixtures[SP.Light] = 1;
+    const seen = script(g, p, [Pad.A, 'Cast', Pad.A, Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(titles(seen)).toEqual(['Commands', 'Player', 'Spells', 'Player', 'Commands']);
+    const one = party(1);
+    one.g.s.mixtures[SP.Light] = 1;
+    const seenOne = script(one.g, one.p, [Pad.A, 'Cast', Pad.B]);
+    await ranOut(new U4Play(one.g).run());
+    expect(titles(seenOne)).toEqual(['Commands', 'Spells', 'Commands']);
+  });
+
+  it("a spell's own question to the Spells list, nothing spent", async () => {
+    const { g, p } = party(2);
+    g.s.mixtures[SP.Heal] = 1;
+    const seen = script(g, p, [Pad.A, 'Cast', Pad.A, `${g.data.exe.spellNames[SP.Heal]} x1`, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(titles(seen).slice(-2)).toEqual(['Who', 'Spells']);
+    expect([g.s.mixtures[SP.Heal], g.s.members[0].mp]).toEqual([1, 50]);
+  });
+
+  it('Stats: the member to Commands', async () => {
+    const { g, p } = party(2);
+    const seen = script(g, p, [Pad.A, 'Stats', Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(titles(seen)).toEqual(['Commands', 'Stats for', 'Commands']);
+  });
+
+  it('a letter (Classic R) asks the member, and B there is the prompt, as ever', async () => {
+    const { g, p } = party(2);
+    g.options.input = 'letters';
+    const moves = g.s.moves;
+    const seen = script(g, p, [0x52, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(titles(seen)).toEqual(['Who']);
+    expect(g.s.moves).toBe(moves);
+  });
+});
+
+describe('B one level back, in a fight', () => {
+  it('Ready weapon: the wares to Commands, no turn spent', async () => {
+    const { g, p, view, said } = field([[8, 2]], 1);
+    g.s.weapons[6] = 1;
+    const seen = script(g, p, [Pad.A, 'Ready weapon', Pad.B]);
+    await ranOut(fight(g, view));
+    expect(titles(seen)).toEqual(['Commands', 'Ready Weapon', 'Commands']);
+    expect(said).not.toContain('Pass');
+  });
+
+  it('Cast: the Spells list to Commands', async () => {
+    const { g, p, view } = field([[8, 2]], 1);
+    g.s.members[0].mp = 50;
+    g.s.mixtures[SP.Light] = 1;
+    const seen = script(g, p, [Pad.A, 'Cast', Pad.B]);
+    await ranOut(fight(g, view));
+    expect(titles(seen)).toEqual(['Commands', 'Spells', 'Commands']);
+  });
+});
+
+describe('B at the bare prompt (Ultima V’s)', () => {
+  it('a B hard on the heels of a menu’s B is that press bounced, ignored; later, it passes', async () => {
+    for (const [gap, passed] of [
+      [100, 0],
+      [300, 1],
+    ]) {
+      const { g, p } = party(2);
+      let now = 1000;
+      p.now = () => now;
+      const moves = g.s.moves;
+      const keys = [Pad.A, Pad.B, Pad.B];
+      p.next = () => {
+        const k = keys.shift();
+        if (keys.length === 0) now += gap; // the second B, `gap` ms after the first
+        return k;
+      };
+      await ranOut(new U4Play(g).run());
+      expect(g.s.moves, `${gap} ms`).toBe(moves + passed);
+    }
+  });
+});

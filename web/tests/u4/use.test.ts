@@ -222,10 +222,10 @@ describe('Use (CMD_Use)', () => {
     beginBattle(won.g, 0xc0, null);
     won.p.keys.push(0x55, Pad.A);
     expect(await fight(won.g, view, async () => {})).toBe('won');
-    // From the Commands menu by controller, B leaves the list: the member's turn not spent.
+    // From the Commands menu by controller, B leaves the list for the menu: the member's turn not spent.
     const pad = holding(bit(ST.skull));
     beginBattle(pad.g, 0xc0, null);
-    steps(pad.g, pad.p, [Pad.A, 'Use', Pad.B, Pad.A, 'Use', 'Skull!']);
+    steps(pad.g, pad.p, [Pad.A, 'Use', Pad.B, 'Use', 'Skull!']); // B on the list: the Commands menu again (playList.ts BACK)
     expect(await fight(pad.g, view, async () => {})).toBe('won');
     expect(pad.g.s.karma[0]).toBe(45);
   });

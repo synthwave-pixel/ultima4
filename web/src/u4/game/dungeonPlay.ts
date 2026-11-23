@@ -71,7 +71,7 @@ import { plainName } from './plainName.ts';
 import { opensPause } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
 import { playEffect } from '../audio/effects.ts';
-import { chooseInPlay } from './playList.ts';
+import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
 import { pickMember } from './memberPick.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
@@ -96,7 +96,7 @@ export interface DungeonScreen {
 /** A command's answer: true, a turn passes; false, no such command ("Bad command"); 'held', none passes (a turn, B). */
 type Done = boolean | 'held';
 /** A line of A's menu, and what it does. */
-type Offer = Item & { run: () => Promise<Done> };
+type Offer = Item & { run: () => Promise<Done | Back> };
 
 /** The text window of the messages (frame.ts Win). */
 const MESSAGES = 2;
@@ -106,7 +106,9 @@ const ASLEEP_MS = 500;
 const NOT_HERE = new Set('ABEFJLOTXY'.split('').map((c) => c.charCodeAt(0)));
 
 /** CMD_Get below (C_722F): "Get Chest!", the chest opened by the member picked ("Who opens?"), or "Not Here!". */
-async function getChest(g: U4Game, screen: DungeonScreen): Promise<Done> {
+async function getChest(g: U4Game, screen: DungeonScreen): Promise<Done>;
+async function getChest(g: U4Game, screen: DungeonScreen, fromMenu: boolean): Promise<Done | Back>;
+async function getChest(g: U4Game, screen: DungeonScreen, fromMenu = false): Promise<Done | Back> {
   const s = g.s;
   const say = (t: string): void => screen.say(t);
   say(g.data.exe.dungeon.lines.getChest);
@@ -118,7 +120,7 @@ async function getChest(g: U4Game, screen: DungeonScreen): Promise<Done> {
   let who = 0;
   if (s.size > 1) {
     who = await pickMember(g, () => screen.panel(), g.data.exe.dungeon.lines.whoOpens, { able }); // on the panel
-    if (who < 0) return 'held';
+    if (who < 0) return fromMenu ? BACK : 'held'; // B one level back (playList.ts)
   }
   if (!able(who)) say(g.data.exe.dungeon.lines.disabled);
   else openChest(g, who, say);
@@ -148,18 +150,18 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   if ((c & 0xf0) === 0x70 && g.options.rules !== 'classic') searchLine.note = orbCost(g);
   const hint = somethingHere(g);
   if (hint) out.push(searchLine);
-  if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen) });
+  if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen, true) });
   out.push({ label: 'Ignite torch', enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
-  if (held(g).length) out.push({ label: 'Use', run: async () => (await useCommand(g, screen.use)) || 'held' });
+  if (held(g).length) out.push({ label: 'Use', run: async () => (await useCommand(g, screen.use, true)) || 'held' });
   // On an altar of the Abyss with a stone held: the stones Used at once, first (abyss.ts).
   if (onAbyssAltar(g) && s.stones) out.unshift({ label: 'Use stones', run: async () => (await useStones(g, screen.use), true) });
-  out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic)) || 'held' });
+  out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic, true)) || 'held' });
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
   out.push({ label: 'Peer at a gem', enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
   out.push({ label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) });
   // Ready and Wear (U4_DNG.C's R and W: arms.ts), as above ground; New Order the Pause menu's Party order, and N.
-  out.push({ label: 'Ready weapon', run: () => readyCommand(g, screen.use, 'weapon') });
-  out.push({ label: 'Wear armour', run: () => readyCommand(g, screen.use, 'armour') });
+  out.push({ label: 'Ready weapon', run: () => readyCommand(g, screen.use, 'weapon', true) });
+  out.push({ label: 'Wear armour', run: () => readyCommand(g, screen.use, 'armour', true) });
   if (!hint) out.push(searchLine);
   // The Enhanced screen's Change View (Ultima V's offers.ts switchDungeonView): the line view large and the small map
   // beside it, or the whole level's map large and the view small beside it - kept, no turn.
@@ -185,7 +187,7 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
         return 'held';
       },
     });
-  out.push({ label: plainName(g, 'Ztats'), run: () => ztatsCommand(g, screen.ztats) });
+  out.push({ label: plainName(g, 'Ztats'), run: () => ztatsCommand(g, screen.ztats, true) });
   // Looks that spend no turn, named in the log as Britannia's are (play.ts look), so the next prompt has a line of its own.
   out.push({ label: 'Virtues', run: async () => (say('Virtues'), await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (say('Journal'), await journalScreen(g, screen.journal), 'held') });
@@ -242,20 +244,29 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   }
   const k = upper(raw);
   if (k === Pad.A || k === K.Enter) {
-    const items = dungeonOffers(g, screen);
-    // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
-    const unwatch = watchXp(g, screen.ztats, (at) => items[at]?.label === plainName(g, 'Ztats'));
-    let i: number;
-    try {
-      i = await chooseInPlay(g, 'Commands', items, 0, () => screen.panel()); // a box low in the view (playList.ts)
-    } finally {
-      unwatch();
+    // B one level back (playList.ts BACK): a command's first question backed out of opens the menu again, its bar
+    // where it was.
+    for (let at = 0; ; ) {
+      const items = dungeonOffers(g, screen);
+      // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
+      const unwatch = watchXp(g, screen.ztats, (bar) => items[bar]?.label === plainName(g, 'Ztats'));
+      let i: number;
+      try {
+        i = await chooseInPlay(g, 'Commands', items, at, () => screen.panel()); // a box low in the view (playList.ts)
+      } finally {
+        unwatch();
+      }
+      screen.draw();
+      if (i < 0) return 'held';
+      const done = await items[i].run();
+      if (done !== BACK) return done;
+      at = i;
     }
-    screen.draw();
-    return i < 0 ? 'held' : items[i].run();
   }
-  // B (Space, X on a keyboard read as a controller) passes; Ultima V's Y casts. (X, its attack, has none to make here:
-  // a fight below begins as the party meets its foes - nothing done, nothing said.)
+  // B (Space, X on a keyboard read as a controller) passes - but for the B that just backed out of a menu, come twice
+  // (playList.ts bounced): nothing. Ultima V's Y casts. (X, its attack, has none to make here: a fight below begins as
+  // the party meets its foes - nothing done, nothing said.)
+  if (bounced(g, k)) return 'held';
   if (k === K.Space || k === Pad.B) {
     g.text.moving = true; // passed again, it folds with a count as a move does (Ultima V's commands.ts)
     say(g.data.exe.dungeon.lines.pass);

@@ -17,6 +17,7 @@
 
 import { K, Pad } from '../../game/io.ts';
 import { pickMember } from './memberPick.ts';
+import { BACK, type Back } from './playList.ts';
 import { Colour } from '../../ui/colours.ts';
 import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
 import { levelFor, TOP_LEVEL } from './lordBritish.ts';
@@ -94,7 +95,9 @@ export async function showZtats(g: U4Game, view: ZtatsView, first: number): Prom
  * of more than one; the keyboard's 0 the party's weapons), and the pages. Always 'held': a look costs no turn, in a
  * fight or out (the owner's; 1985 spent one) - the member keeps theirs, as Ultima V's port's Ztats does.
  */
-export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<'held'> {
+export function ztatsCommand(g: U4Game, view: ZtatsView): Promise<'held'>;
+export function ztatsCommand(g: U4Game, view: ZtatsView, fromMenu: boolean): Promise<'held' | Back>;
+export async function ztatsCommand(g: U4Game, view: ZtatsView, fromMenu = false): Promise<'held' | Back> {
   const s = g.s;
   const z = g.data.exe.ztats;
   if (g.battle) {
@@ -107,7 +110,8 @@ export async function ztatsCommand(g: U4Game, view: ZtatsView): Promise<'held'> 
     // On the party panel (memberPick.ts); 0 the party's weapons, as 1985's KBD_0.
     const at = await pickMember(g, (w) => view.panel(w), plainWord(z.ztatsFor).replace(/:$/, ''), { zero: true });
     if (at === -2) first = WEAPONS;
-    else if (at < 0) return 'held';
+    else if (at < 0)
+      return fromMenu ? BACK : 'held'; // B: a Commands menu it was asked from again (playList.ts)
     else first = at;
   }
   view.say(`${plainWord(z.ztatsFor)} ${first === WEAPONS ? z.weapons : s.members[first].name}`);
