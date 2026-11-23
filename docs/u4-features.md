@@ -127,6 +127,7 @@ the Apple II's.
 | Killing the innocent in a fight you began | 1985's | Costs compassion (and justice, for a townsman) | 1985's |
 | Someone wandering in your way in a town | Steps aside at your second Pass in a row | As Story | 1985's: wait them out |
 | Before an act that would lose an Eighth | The game asks | Marked on the menu | Marked on the menu |
+| Sleep in a fight | A member who wakes keeps their next turn: no foe's sleep takes them before it; a foe's blow that hurts a sleeper wakes them | As Story | 1985's: woken, a member can be slept again before acting; a blow wakes no one |
 
 There is no armour bonus in any mode: armour protects as 1985 has it.
 
