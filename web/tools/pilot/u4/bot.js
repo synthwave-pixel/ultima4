@@ -2617,7 +2617,8 @@
     // shrine is played this round.
     // (Compassion's shrine is played below only while compassion is short of 99.)
     const shrineNow = shrine && g.s.karma[1] !== 99;
-    if (wants(6) && classic && !shrineNow && g.s.lastMeditation !== h) done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
+    if (wants(6) && classic && !shrineNow && g.s.lastMeditation !== h)
+      done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
     if (wants(1)) {
       await B.into(6);
       done.push(`alms ${(await B.almsAll()).join(',')}`);
@@ -2810,10 +2811,16 @@
         // A save each three thousand moves kept under its own name (a stall's save before it, to go back to).
         await B.keep(`${keep}-${Math.floor(s().moves / 3000)}`);
         await B.keepLog(`${keep}-log`);
-        B.note("grinding", { hunted, fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp });
+        B.note('grinding', { hunted, fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp });
       }
     }
-    const out = { turns: s().moves - t0, fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp };
+    const out = {
+      turns: s().moves - t0,
+      fights: B.log.fights - f0,
+      valor: s().karma[2],
+      xp: s().members[0].xp,
+      maxHp: s().members[0].maxHp,
+    };
     B.note('grind done', out);
     return out;
   };
@@ -4022,7 +4029,7 @@
       }
       const spot = `${s.location}.${s.z}.${s.x}.${s.y}.${s.facing}`;
       still = still[0] === spot ? [spot, still[1] + 1] : [spot, 0];
-      if (still[1] > (g.s.mixtures[B.spellIndex("Dispel")] > 0 && !canDispel() ? 120 : 40)) {
+      if (still[1] > (g.s.mixtures[B.spellIndex('Dispel')] > 0 && !canDispel() ? 120 : 40)) {
         B.note('below: going nowhere', { at: spot, goal: JSON.stringify(goal) });
         return 'stuck';
       }
@@ -4617,8 +4624,7 @@
     const all = (f) => s().karma.every(f);
     // Classic's humility by the raise's humble answers too (B.round), where 12b's places left it short.
     const raiseWant = () => (g.options.rules === 'classic' ? [0, 1, 3, 4, 5, 6, 7] : [0, 1, 3, 4, 5, 6]);
-    const grindDone = () =>
-      (s().karma[2] >= B.grindTarget.valor || s().karma[2] === 0) && s().members[0].maxHp >= B.grindTarget.maxHp;
+    const grindDone = () => (s().karma[2] >= B.grindTarget.valor || s().karma[2] === 0) && s().members[0].maxHp >= B.grindTarget.maxHp;
     const steps = [
       [
         'title',
@@ -4627,11 +4633,14 @@
         async () =>
           // Honor's by default (12b's paladin): the virtue's name from the files (D_1E98[151 + 5]).
           // Classic has no Choose: the same virtue's card taken wherever the gypsy lays it.
-          (await B.newGame({ rules, reading: reading ?? virtueNames()[5], cards: reading ?? virtueNames()[5] }), {
-            name: s().members[0].name,
-            rules: g.options.rules,
-            virtue: virtueNames()[s().members[0].cls],
-          }),
+          (
+            await B.newGame({ rules, reading: reading ?? virtueNames()[5], cards: reading ?? virtueNames()[5] }),
+            {
+              name: s().members[0].name,
+              rules: g.options.rules,
+              virtue: virtueNames()[s().members[0].cls],
+            }
+          ),
       ],
       [
         'places',
