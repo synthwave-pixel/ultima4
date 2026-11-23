@@ -377,3 +377,29 @@ describe("Enhanced's bursts (Ultima V's hitFlash): a member hurt, one who falls"
     expect(drawn.filter((d) => d.startsWith('burst'))).toEqual([]);
   });
 });
+
+describe("the foes' turns paced: each foe's step seen", () => {
+  /** The sleeps the foes' half asks for, with the show or without. */
+  async function paced(foes: [number, number][], withShow: boolean, asleep = false): Promise<number[]> {
+    const f = field(foes);
+    f.b.foes.forEach((x) => x && Object.assign(x, { hp: 80, asleep }));
+    rolls(f.g, [], 1); // no missile, no spell; a step
+    const slept: number[] = [];
+    f.p.sleep = async (ms?: number) => void slept.push(ms ?? 0);
+    await foesTurn(f.g, withShow ? shown(f).view : f.view);
+    return slept;
+  }
+
+  it('waits a beat after a foe steps, none for one asleep, none without a show', async () => {
+    expect(await paced([[8, 8]], true)).toEqual([60]);
+    expect(await paced([[8, 8]], true, true)).toEqual([]);
+    expect(await paced([[8, 8]], false)).toEqual([]);
+  });
+
+  it('shares the half’s beats among many foes: sixteen stepping wait 30 each', async () => {
+    const many = Array.from({ length: 16 }, (_, k): [number, number] => [6 + (k % 4), 1 + 2 * Math.floor(k / 4)]);
+    const slept = await paced(many, true);
+    expect(slept.length).toBeGreaterThan(8);
+    expect(new Set(slept)).toEqual(new Set([30]));
+  });
+});

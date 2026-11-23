@@ -16,7 +16,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
 import { ended, foeAt, hurtMember, memberAt, nextStep, sleepable, strikeFoe, strikeShown, struck, wake, type CombatView } from './combat.ts';
-import { BLOW_MS, fall, fly, hurtShown, shownFor } from './fightShow.ts';
+import { BLOW_MS, fall, fly, hurtShown, shownFor, stepBeat } from './fightShow.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
@@ -310,9 +310,13 @@ function nearest(g: U4Game, b: Battle, x: number, y: number): [number, number] |
 export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
   const b = g.battle!;
   const rand = (): number => g.random(0, 255);
+  // Each foe's step seen before the next's (with the screen's show): their sounds alone paced them, and none with the
+  // effects off.
+  const beat = stepBeat(b.foes.filter((f) => f !== null).length);
   for (let i = 15; i >= 0; i--) {
     const f = b.foes[i];
     if (!f) continue;
+    const [fromX, fromY] = [f.x, f.y];
     if (!f.asleep || (rand() & 7) === 0) {
       f.asleep = false;
       if (f.base === ZORN) setAura(g, 'N', 2);
@@ -331,7 +335,9 @@ export async function foesTurn(g: U4Game, view: CombatView): Promise<void> {
     fieldOnFoe(g, view, i);
     if (burning && !b.foes[i]) await fall(g, view, burning.x, burning.y, false);
     view.draw();
-    await g.sounding; // the foe's sounds, each after the last (sounding.ts)
+    const stepped = burning !== null && (burning.x !== fromX || burning.y !== fromY);
+    // The foe's sounds, each after the last (sounding.ts) - and its step, a beat at the least.
+    await Promise.all([g.sounding, view.show && stepped ? g.p.sleep(beat) : undefined]);
     if (b.party.every((p) => p === null)) break;
     // The keys pressed meanwhile, where auto combat plays every turn: heard after each foe's (autocombat.ts heedKeys),
     // while the fight goes on.

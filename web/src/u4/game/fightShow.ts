@@ -49,6 +49,9 @@ export const FOES_STEPS_MS = 480;
 /** Victory's cue (Enhanced). */
 export const VICTORY_MS = 500;
 
+/** A foe's step's beat in a half of `foes` foes: FOE_STEP_MS, less where so many would make the half drag. */
+export const stepBeat = (foes: number): number => Math.min(FOE_STEP_MS, Math.floor(FOES_STEPS_MS / Math.max(foes, 1)));
+
 /** The tile flown along `squares` (field squares, in order), a square at a time. */
 export async function fly(g: U4Game, view: Shows, squares: readonly (readonly [number, number])[], tile: number): Promise<void> {
   const show = view.show;
