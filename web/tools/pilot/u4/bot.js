@@ -2617,18 +2617,24 @@
    * reagents (Paws, the nearest shop on the mainland: Ruling 2), then the rounds. `rounds` at most. The karma after.
    */
   B.raise = async ({ want = [0, 1, 3, 4, 5, 6], rounds = 30, keep = 'raise' } = {}) => {
-    if ([0, 3, 5].some((v) => want.includes(v) && wants(v))) {
+    const reagentsWanted = () => [0, 3, 5].some((v) => want.includes(v) && wants(v));
+    // Tried again where the way there or a visit was given up (a fight on the road, a raising): the rounds below never
+    // raise honesty or justice.
+    for (let t = 0; t < 4 && alive() && reagentsWanted(); t++) {
       // The nearest reagent shop (Moonglow, Skara Brae, Paws; Buccaneer's Den only by ship).
       const shops = [5, 11, 13].sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
-      if (await B.into(shops[0])) await B.reagentVisits({ until: () => ![0, 3, 5].some((v) => want.includes(v) && wants(v)) });
+      await B.mend();
+      if (await B.into(shops[t % 2 === 0 ? 0 : 1])) await B.reagentVisits({ until: () => !reagentsWanted() });
       if (g.town) await B.leave();
       await B.save();
       await B.keep(`${keep}-reagents`);
     }
-    for (let r = 0; r < rounds && alive() && want.some(wants); r++) {
+    // The hub's rounds raise compassion, sacrifice and spirituality alone: not played for honesty, justice or honor.
+    const roundWanted = () => [1, 4, 6].some((v) => want.includes(v) && wants(v));
+    for (let r = 0; r < rounds && alive() && roundWanted(); r++) {
       await B.round();
       if (g.town && g.s.location !== 1) await B.into(1);
-      if (want.some(wants)) await B.toNextHundred();
+      if (roundWanted()) await B.toNextHundred();
       if (r % 3 === 2) {
         if (g.town) await B.leave();
         await B.save();
