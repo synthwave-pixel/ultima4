@@ -51,6 +51,8 @@ import { moveTownsfolk, passAside } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
 import { attackable, attackAt, costsKarma, takeFromMap, trollAt } from './attack.ts';
 import { startFight, type CombatView, type Ending } from './combat.ts';
+import type { FightShow } from './fightShow.ts';
+import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
 import { chestUnder, openChest } from './chest.ts';
 import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
@@ -169,13 +171,37 @@ export class U4Play implements MoveWorld {
   private idles = 0;
   /** What the view shows in place of the map while it is set (the camp: camp.ts). */
   private still: Uint8Array | null = null;
-  /** The fight's screen (combat.ts): the view, the log, the map going on, the panel. */
+  /**
+   * What the fight's screen draws of a blow, a shot or a spell (fightShow.ts): the view as it was last drawn - the fight
+   * as it stood before the blow - with a tile laid on a square (C_36C7's hit_tile), or bare; the view afresh; a member's
+   * row on the panel inverted (Gra_11).
+   */
+  private readonly fightShow: FightShow = {
+    tile: (x, y, tile) => {
+      const i = y * 11 + x;
+      const v = this.scene;
+      const shown = v.shown.slice();
+      shown[i] = tile;
+      // The square the tile's own: no figure drawn over it, no one gliding there.
+      const figures = new Map(v.figures ?? []);
+      figures.delete(i);
+      const movers = new Map(v.movers);
+      movers.delete(i);
+      drawSquares(this.g, { ...v, shown, figures, movers });
+    },
+    view: () => drawSquares(this.g, this.scene),
+    clear: () => this.refresh(),
+    // The panel's line: 1985's sixteen columns, the Enhanced panel's fifteen inside its frame (Ultima V's invertMember).
+    row: (i) => this.g.draw.invert(0xc0, i * 8 + 8, enhanced(this.g) ? 0x137 : 0x13f, i * 8 + 0xf),
+  };
+  /** The fight's screen (combat.ts): the view, the log, the map going on, the panel, and what a blow shows. */
   private readonly combatView: CombatView = {
     draw: () => this.refresh(),
     say: (t) => this.say(t),
     idle: () => this.idle(),
     panel: (weigh) => this.panel(weigh),
     pause: () => this.pause(),
+    show: this.fightShow,
   };
 
   /** Magic's part of the screen (spellCard.ts): the log, the panel, the view, Britannia's window and wind. */
@@ -538,8 +564,11 @@ export class U4Play implements MoveWorld {
     t.clearArea(0x18, 1, 0x27, 8);
     for (let i = 0; i < s.size; i++) {
       const m = s.members[i];
+      // In a fight the member whose turn it is, their row inverted (COM_main's Gra_11(activeChara)).
+      const turn = g.battle?.turn === i;
+      if (turn) g.print(Ctl.inverse);
       t.moveTo(0x18, 1 + i);
-      g.print(`${i + 1}-${m.name.slice(0, 8)}`);
+      g.print(`${i + 1}-${m.name.slice(0, 8)}`.padEnd(turn ? 11 : 0));
       t.moveTo(35, 1 + i);
       // A ware weighed (shops.ts): the member's mark, in its colour, where the hit points are.
       const mark = weigh?.(i);
@@ -549,6 +578,7 @@ export class U4Play implements MoveWorld {
         g.print(mark.text.padStart(4).slice(0, 4));
         t.win.fg = fg;
       } else g.print(`${String(m.hp).padStart(3)}${m.status}`);
+      if (turn) g.print(Ctl.inverse);
     }
     const four = (n: number): string => String(n).padStart(4, '0');
     t.moveTo(0x18, 10);
