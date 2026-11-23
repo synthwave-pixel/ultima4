@@ -19,9 +19,10 @@ import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { saveOptions, type AutoCombat } from '../../game/settings.ts';
 import type { Battle } from './battle.ts';
 import { notEvil } from './blows.ts';
-import { foeAt, memberAt, type CombatView } from './combat.ts';
+import { foeAt, memberAt, noneCanAct, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { padKey } from './keyboardPad.ts';
+import { opensPause } from './pause.ts';
 import { DIRS, walkable, type Dir } from './move.ts';
 import { snapTargets } from './snap.ts';
 
@@ -179,16 +180,31 @@ function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): 'off' | 'p
  * V's fa6b085 heedKeys), where auto combat plays every turn on the party's side - All, or Allies with the Avatar dead
  * or off the field - so a Pause, or B twice, acts as soon as the turn in progress ends, not at the party's next turn, a
  * field of foes later. With Allies and the Avatar standing (or Allies handed back) the keys are left waiting, for the
- * Avatar's own turn.
+ * Avatar's own turn - unless every member on the field sleeps, when no turn is the player's: then, in any setting,
+ * Start, Select, a lost focus (and Escape by controller) open the Pause menu, and other keys are let go.
  */
 export async function heedKeys(g: U4Game, view: CombatView): Promise<void> {
   const b = g.battle;
+  if (!b) return;
   const mode = g.options.autoCombat;
   // (A room cleared: every turn the player's, the keys theirs.)
-  if (!b || mode === 'off' || watch(b).cleared) return;
   const standing = b.party[0] !== null && g.s.members[0].status !== 'D';
-  if (mode === 'allies' && (standing || watch(b).held)) return;
-  if (turnedOff(g, watch(b), (t) => view.say(t)) === 'pause') await view.pause?.();
+  const plays = mode === 'all' || (mode === 'allies' && !standing && !watch(b).held);
+  if (plays && !watch(b).cleared) {
+    if (turnedOff(g, watch(b), (t) => view.say(t)) === 'pause') await view.pause?.();
+    return;
+  }
+  // Every member on the field asleep (the Modern full run's sleep lock): the fight runs on with no command asked, as
+  // 1985's COM_main, so the Pause menu is had here, between turns, whatever the setting. Any other key is let go:
+  // pressed while no one could act, it is no one's command.
+  if (noneCanAct(g, b)) {
+    for (let key = g.p.pollKey(); key !== 0; key = g.p.pollKey())
+      if (opensPause(g, key, true)) {
+        while (g.p.pollKey() !== 0); // the rest let go
+        await view.pause?.();
+        return;
+      }
+  }
 }
 
 /** The fight handed back: All off (saved so), Allies held for the rest of this fight. */

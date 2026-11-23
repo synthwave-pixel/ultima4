@@ -658,6 +658,14 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
   return false;
 }
 
+/**
+ * Whether no member on the field can act - every one there asleep (a sleeper is alive, not conscious: C_0E82): the
+ * fight then runs on with no command asked, as 1985's COM_main (the Modern full run's sleep lock).
+ */
+export function noneCanAct(g: U4Game, b: Battle): boolean {
+  return b.party.every((at, i) => !at || !conscious(g, i));
+}
+
 /** IsCombatEnded: no member left on the field, or no foe - but a room ends only when every member has left it. */
 export function ended(b: Battle): boolean {
   return b.party.every((p) => p === null) || (!b.room && b.foes.every((f) => f === null));
@@ -719,13 +727,23 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
       if (!ended(b)) await heedKeys(g, view);
     }
     b.turn = -1; // the foes' half: no member's turn
-    if (!ended(b)) await theirTurn(g, view);
-    // And after the foes' half, its last foe's turn (foes.ts heeds after each foe's).
-    if (!ended(b)) await heedKeys(g, view);
-    view.draw();
-    view.panel();
-    // No one could act (all asleep): the round shown before the next, not run on unseen.
-    if (!acted) await g.p.sleep(ROUND_PAUSE);
+    // No one could act (all asleep): the round is waited through as a command is, so a lost focus opens the Pause
+    // menu between its turns (Auto Pause: ui/pageHooks.ts; heedKeys), as it would at a member's prompt.
+    g.awaitingCommand = !acted;
+    try {
+      if (!ended(b)) await theirTurn(g, view);
+      // And after the foes' half, its last foe's turn (foes.ts heeds after each foe's).
+      if (!ended(b)) await heedKeys(g, view);
+      view.draw();
+      view.panel();
+      // The round shown before the next, not run on unseen - and its keys heeded after.
+      if (!acted) {
+        await g.p.sleep(ROUND_PAUSE);
+        if (!ended(b)) await heedKeys(g, view);
+      }
+    } finally {
+      g.awaitingCommand = false;
+    }
   }
   return ending(g, b);
 }
