@@ -1350,3 +1350,59 @@ Four rulings, each the port's own. The first three hold in every interface and e
   under each ripple and light cyan on its crest, drawn in Ultima V's shallows' place so its animator rolls them with
   the water and its shores and sea paint them as theirs - about twice the water's mean luminance
   (`shallows.test.ts`). Retro and the period looks are as they were.
+
+## The Modern full run (2026-11-22)
+
+A bot played a whole Modern game from the title to the ending and reported four things
+(`docs/superpowers/plans/2026-11-22-u4-modern-run-fixes.md`). One was the port's and is fixed in every mode; the
+rest are 1985's or the bot's own, and no rule was changed.
+
+- **Pause while every member on the field sleeps (fixed, every mode).** In a Reaper room on the Abyss's fifth level
+  (nine Reapers and a Gazer, five members walked out, three left asleep) the fight ran on for minutes with no command
+  asked, so no key was read: neither Start nor Auto Pause's lost focus could open the Pause menu. 1985 asks no key
+  either while no member is conscious (U4_COMBA.C:70-82: the key is read, after `u_delay(25, 1)`, only inside a
+  conscious member's turn) and runs the foes' half (C_9F7B, :147) at once again, with no pause of its own between
+  such rounds. The port keeps those rounds, but now, while no member on the field can act (`combat.ts noneCanAct`),
+  the keys are heeded between the foes' turns and after the round in every Auto combat setting: Start, Select, a lost
+  focus, and Escape by controller (with letters Escape is 1985's pass, as at a member's turn) open the Pause menu;
+  any other key pressed then is let go, no one's command. Such a round is waited through as a command is
+  (`g.awaitingCommand`), so Auto Pause opens the menu when the window loses focus, and again after the menu closes
+  mid-round (`autocombat.ts heedKeys`, `combat.ts fight`; `sleepPause.test.ts`; seen in the browser:
+  `screenshots/m1fix/`). Saving stays greyed, as in any fight.
+- **The sleep itself, faithful.** A Reaper or a Balron, its missile not taken, sleeps the party one turn in four:
+  each member on the field who is Good, one time in two (U4_AI.C:414-427) - the poisoned are never slept. A sleeper
+  wakes one time in eight after their slot in the round (C_5D14, U4_COMBA.C:167), so the foes' half comes before
+  their turn and may sleep them again: what the bot saw. The port's `foes.ts foeTurn` and `combat.ts afterTurn` match.
+  By the port's own fight code (200 trials, nine Reapers and a Gazer, three asleep), the first member's turn comes
+  after 6.7 rounds on average (median 5, 95th percentile 19, the longest 32); with all eight on the field, 3.4. It
+  cannot last for ever: each round each sleeper has at least 1/8 x (29/32)^9, about 5%, of a turn. The rounds are
+  1985's pace or quicker: about 3.5 s each by the port's waits (most of it the Reapers' sleep warble, 1.76 s, waited
+  out as 1985's busy loop did) against about 4.5 s for 1985's speaker sounds each waited in full; in the browser, 12
+  rounds in 49 s. The bot's minutes were many such rounds with a member acting now and then, not one unbroken lock.
+  *Options for Story and Modern (the owner's call; Classic stays 1985's):* (a) leave it; (b) a member who wakes keeps
+  their next turn - the foes' half that follows cannot sleep them again; (c) a member struck by a blow wakes; (d) the
+  wake chance raised (one in four). *Recommended: (b)*, which ends exactly the complaint - woken, then slept before
+  acting - and leaves the Reapers' threat and 1985's odds of falling asleep as they are.
+- **The Avatar dead to the end, faithful.** 1985 plays on while any member lives: the party's death is only when no
+  one is alive (C_10FD, U4_UTIL.C:390), Lord British raises the Avatar at the next audience (U4_LB.C:245) and the
+  Seer will not speak until he is (U4_SHOPS.C:72), so a dead Avatar with the others living is a state 1985 means to
+  allow. The Abyss's last altar calls the chamber (U4_USE.C:135) and the chamber (U4_END.C C_31F4, 163-249) asks the
+  Key, the Word, eight in the party (:190, the dead counted) and the virtues - never whether the Avatar lives - so he
+  stands alone at 0 hit points and answers, as the port did. *Options for Story and Modern:* (a) leave it; (b) at the
+  last altar the voice will not call a dead Avatar (the port's own words), the party left where it stands to raise him
+  (Resurrection, or Lord British); (c) the Avatar's death is the party's, as Ultima V's. *Recommended: (b)*: the
+  ending's Avatar alive, nothing spent and no way shut, 1985's play with a dead Avatar elsewhere kept.
+- **Lord British out of reach, the bot's.** His throne room on the castle's second floor (LCB_2.ULT) has one door,
+  (19,13), between two guards who stand (movement 0) at (18,13) and (20,13); Lord British stands at (19,7), and three
+  of the floor's people wander (C_5293, C_51A7), two of them in his hall. Run with `townsfolk.ts` for 200,000 turns,
+  the way to a square beside him is shut about 11% of turns, in spells of a turn or two mostly and now and then of
+  thirty to sixty. The bot's `talkTo` gives up as "unreached" at the first shut turn after its thirtieth try, which a
+  long walk from the ladder spends; the guards and the door are 1985's. Nothing the party leaves outlasts the floor (each
+  floor is read afresh from its file on entering or climbing: `town.ts load`), no ship is ever in a place, and a
+  fight's chest never stops a townsman.
+- **Skara Brae's reagents, the bot's.** Skara Brae's reagent counter is its row 4 (AVATAR.EXE's D_2CD4), its seller
+  (SKARA.ULT's slot 29, a merchant) wanders a five-square booth (5-9, 3) behind the counter's letters, and 1985 talks
+  across a letter to a merchant on its far side (U4_TALK.C:412-427). Across any of the five squares the seller comes
+  in about four turns on average, and now and then some tens of turns (a step back where it came from is refused one
+  time in four: U4_NPC.C:38-43). Hundreds of turns a purchase were the bot's own visits: twenty-four turns at a
+  square before the next, and in Story and Modern out of the town and in again before each purchase.
