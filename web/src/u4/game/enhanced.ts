@@ -156,6 +156,12 @@ export const STATE_COLOUR: Record<string, number> = { P: Colour.brightGreen, S: 
 const lowColour = (m: Member, plain: number): number =>
   m.hp * 10 < m.maxHp ? Colour.brightRed : m.hp * 4 < m.maxHp ? Colour.brightYellow : plain;
 
+/** The colour of member `i`'s bar on the panel when it is their turn (memberLine): their state's, else their hit points'. */
+export const turnColour = (g: U4Game, i: number): number => {
+  const m = g.s.members[i];
+  return STATE_COLOUR[m.status] ?? lowColour(m, Colour.brightWhite);
+};
+
 /**
  * Member `i`'s line (Ultima V's frame.ts standardLine): the name in its state's colour and the hit points now over the
  * most at the line's end - now yellow when low and red when nearly gone, the most grey; dead, all grey - or a weighed

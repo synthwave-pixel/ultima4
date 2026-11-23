@@ -81,3 +81,66 @@ describe("Retro's panel in a fight", () => {
     expect([1, 2, 3].map(barred)).toEqual([false, false, false]);
   });
 });
+
+describe("the fight's marks, drawn at the end of every view (Ultima V's drawCombatMarks)", () => {
+  /** A fight on the screen, its marks written down as each refresh draws them. */
+  function marked(tileSet: 'standard' | 'original'): { f: Fight; play: U4Play; marks: string[] } {
+    const f = field([[3, 5]], 2);
+    f.g.options.snapTargets = true;
+    f.g.options.autoAim = true;
+    const { play } = onScreen(f, tileSet);
+    const marks: string[] = [];
+    f.p.draw.marker = (x, y, colour) => void marks.push(`marker ${x},${y} ${colour}`);
+    f.p.draw.aim = (x, y, _mark, small) => void marks.push(`aim ${x},${y}${small ? ' small' : ''}`);
+    f.p.draw.mask = (boxes) => void marks.push(`mask ${boxes ? boxes.length : 'none'}`);
+    return { f, play, marks };
+  }
+
+  it('marks the member whose turn it is in their panel colour, and the snap target, on every refresh', () => {
+    const { f, play, marks } = marked('standard');
+    f.b.turn = 0;
+    refresh(play);
+    refresh(play); // the idle's: drawn again, not wiped
+    const once = ['mask none', 'marker 2,5 15', 'aim 3,5 small', 'mask none'];
+    expect(marks).toEqual([...once, ...once]);
+    marks.length = 0;
+    f.b.turn = 1;
+    f.g.s.members[1].hp = 5; // under a tenth: red, as their line
+    refresh(play);
+    expect(marks).toContain('marker 2,6 12');
+    marks.length = 0;
+    f.g.s.members[1].status = 'S';
+    refresh(play);
+    expect(marks).toContain('marker 2,6 29'); // lavender, asleep
+  });
+
+  it('marks nothing in the foes’ half', () => {
+    const { f, play, marks } = marked('standard');
+    f.b.turn = -1;
+    refresh(play);
+    expect(marks.filter((m) => !m.startsWith('mask'))).toEqual([]);
+  });
+
+  it('keeps the marks out of a menu over the view', () => {
+    const { f, play, marks } = marked('standard');
+    f.b.turn = 0;
+    f.g.covers.set('menu', [40, 40, 120, 120]);
+    refresh(play);
+    expect(marks.at(0)).toBe('mask 1');
+    expect(marks.at(-1)).toBe('mask none');
+  });
+
+  it('draws no turn marker in Retro, whose panel shows the turn; the snap target as ever', () => {
+    const { f, play, marks } = marked('original');
+    f.b.turn = 0;
+    refresh(play);
+    expect(marks.filter((m) => !m.startsWith('mask'))).toEqual(['aim 3,5 small']);
+  });
+
+  it('marks nothing out of a fight', () => {
+    const { f, play, marks } = marked('standard');
+    f.g.battle = null;
+    refresh(play);
+    expect(marks).toEqual([]);
+  });
+});

@@ -14,8 +14,9 @@
  * the view by the screen's `draw` (the fuzz's spends its own dice on it).
  */
 
-import { enhanced } from './enhanced.ts';
+import { enhanced, turnColour } from './enhanced.ts';
 import type { U4Game } from './game.ts';
+import { markSnap } from './snap.ts';
 
 /** What the fight's screen draws for a show (play.ts). */
 export interface FightShow {
@@ -95,4 +96,24 @@ export async function fall(g: U4Game, view: Shows, x: number, y: number, magic: 
   if (!view.show) return;
   await burst(g, view, x, y, magic);
   view.show.clear();
+}
+
+/**
+ * A fight's marks, drawn over every view of it (play.ts, as Ultima V's drawCombatMarks): in Enhanced the member whose
+ * turn it is marked round in their bar's colour (Ultima V's Standard outline; Retro's panel shows the turn as 1985's),
+ * and the foe a snap attack would strike (snap.ts). Kept out of a menu or a box over the view (g.covers).
+ */
+export function fightMarks(g: U4Game): void {
+  const b = g.battle;
+  if (!b) return;
+  const d = g.draw;
+  d.mask?.(g.covers.size > 0 ? [...g.covers.values()] : null);
+  try {
+    const at = b.turn >= 0 ? b.party[b.turn] : null;
+    if (!at) return;
+    if (enhanced(g)) d.marker?.(at.x, at.y, turnColour(g, b.turn));
+    markSnap(g, b.turn);
+  } finally {
+    d.mask?.(null);
+  }
 }

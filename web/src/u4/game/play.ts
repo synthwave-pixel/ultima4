@@ -51,7 +51,7 @@ import { moveTownsfolk, passAside } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
 import { attackable, attackAt, costsKarma, takeFromMap, trollAt } from './attack.ts';
 import { startFight, type CombatView, type Ending } from './combat.ts';
-import type { FightShow } from './fightShow.ts';
+import { fightMarks, type FightShow } from './fightShow.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
 import { chestUnder, openChest } from './chest.ts';
@@ -187,9 +187,9 @@ export class U4Play implements MoveWorld {
       figures.delete(i);
       const movers = new Map(v.movers);
       movers.delete(i);
-      drawSquares(this.g, { ...v, shown, figures, movers });
+      drawSquares(this.g, { ...v, shown, figures, movers }, () => fightMarks(this.g));
     },
-    view: () => drawSquares(this.g, this.scene),
+    view: () => drawSquares(this.g, this.scene, () => fightMarks(this.g)),
     clear: () => this.refresh(),
     // The panel's line, its fifteen columns inside the frame's right border (Ultima V's invertMember).
     row: (i) => this.g.draw.invert(0xc0, i * 8 + 8, 0x137, i * 8 + 0xf),
@@ -540,7 +540,8 @@ export class U4Play implements MoveWorld {
    * art (viewArt.ts).
    */
   private drawView(): void {
-    drawSquares(this.g, this.scene);
+    // A fight's marks with every view of it (Ultima V's drawCombatMarks): never wiped by the idle's.
+    drawSquares(this.g, this.scene, () => fightMarks(this.g));
   }
 
   /**
