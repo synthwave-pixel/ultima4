@@ -75,6 +75,21 @@ export async function burst(g: U4Game, view: Shows, x: number, y: number, magic:
   d.burst(x, y, 0, magic);
 }
 
+/**
+ * A member struck (C_96B9's, C_9764's): their row inverted on the panel, `tile` (0 none: a blow's hurt) on them, the
+ * hurt's sounds played - with Enhanced's burst where it does `harm` - then the row put back and the view afresh.
+ */
+export async function hurtShown(g: U4Game, view: Shows, m: number, tile: number, harm: boolean): Promise<void> {
+  const show = view.show;
+  const at = g.battle?.party[m];
+  if (!show || !at) return;
+  show.row(m);
+  if (tile) show.tile(at.x, at.y, tile);
+  await Promise.all([shownFor(g, view, HIT_MS), harm ? burst(g, view, at.x, at.y, false) : undefined]);
+  show.row(m);
+  show.clear();
+}
+
 /** One who falls at (x, y), still in sight: Enhanced's burst over them, then the view afresh - gone (1985 leaves no corpse). */
 export async function fall(g: U4Game, view: Shows, x: number, y: number, magic: boolean): Promise<void> {
   if (!view.show) return;

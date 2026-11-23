@@ -3,6 +3,8 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { Pad } from '../../src/game/io.ts';
 import { attackDir, type CombatView } from '../../src/u4/game/combat.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
+import { foesTurn } from '../../src/u4/game/foes.ts';
+import { setAura } from '../../src/u4/game/aura.ts';
 import type { MagicView } from '../../src/u4/game/spellCard.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { FightShow } from '../../src/u4/game/fightShow.ts';
@@ -216,6 +218,87 @@ describe("the spells' bolts (C_6466) and Tremor", () => {
           }
         });
         return { asked, said: f.said, foes: f.b.foes.map((x) => x?.hp ?? null) };
+      }),
+    );
+    expect(runs[1]).toEqual(runs[0]);
+  });
+});
+
+describe("the foes' blows and missiles, and the hurt member's row (C_9BE5, C_978C, C_96B9, C_9764)", () => {
+  it('draws a blow on the member, then their row flashed about the hurt', async () => {
+    const f = field([[3, 5]]);
+    f.b.foes[0]!.hp = 80;
+    f.g.options.rules = 'classic';
+    rolls(f.g, [100, 100, 100, 7]);
+    const { view, drawn } = shown(f);
+    await foesTurn(f.g, view);
+    expect(f.g.s.members[0].hp).toBeLessThan(100);
+    expect(drawn).toEqual(['tile 2,5 4d', 'clear', 'row 0', 'row 0', 'clear']);
+  });
+
+  it('draws the blow alone where the armour turns it', async () => {
+    const f = field([[3, 5]]);
+    f.b.foes[0]!.hp = 80;
+    rolls(f.g, [100, 100, 50, 7]);
+    const { view, drawn } = shown(f);
+    await foesTurn(f.g, view);
+    expect(drawn).toEqual(['tile 2,5 4d', 'clear']);
+  });
+
+  it('flies a missile square by square to the member, and flashes their row with it on them', async () => {
+    const f = field([[6, 5]], 1, 6, 0xa4);
+    f.b.foes[0]!.hp = 80;
+    rolls(f.g, [100]);
+    const { view, drawn } = shown(f);
+    await foesTurn(f.g, view);
+    expect(f.said.some((t) => t.endsWith(' Hit!'))).toBe(true);
+    expect(drawn).toEqual(['tile 5,5 4d', 'tile 4,5 4d', 'tile 3,5 4d', 'tile 2,5 4d', 'row 0', 'tile 2,5 4d', 'row 0', 'clear']);
+  });
+
+  it('flashes the row of one a poison missile strikes, as 1985, poisoned or not', async () => {
+    for (const roll of [100, 101]) {
+      const f = field([[6, 5]], 1, 6, 0x98);
+      f.b.foes[0]!.hp = 80;
+      rolls(f.g, [100, roll]);
+      const { view, drawn } = shown(f);
+      await foesTurn(f.g, view);
+      expect(f.g.s.members[0].status, String(roll)).toBe(roll & 1 ? 'G' : 'P');
+      expect(drawn.slice(-4), String(roll)).toEqual(['row 0', 'tile 2,5 44', 'row 0', 'clear']);
+    }
+  });
+
+  it('flies a missile a wall stops no further, and flashes no row', async () => {
+    const f = field([[6, 5]], 1, 6, 0xa4);
+    f.b.foes[0]!.hp = 80;
+    f.b.field[5 * 11 + 4] = 0x7f; // a wall
+    rolls(f.g, [100]);
+    const { view, drawn } = shown(f);
+    await foesTurn(f.g, view);
+    expect(drawn).toEqual(['tile 5,5 4d', 'clear']);
+  });
+
+  it('draws 0x4F on a foe a jinxed foe walks into (CheckJinx)', async () => {
+    const f = field([[4, 5], [5, 5]]); // prettier-ignore
+    f.b.foes.forEach((x) => x && (x.hp = 80));
+    setAura(f.g, 'J', 5);
+    rolls(f.g, [100, 100, 100, 9]);
+    const { view, drawn } = shown(f);
+    await foesTurn(f.g, view);
+    expect(drawn.slice(0, 2)).toEqual(['tile 4,5 4f', 'clear']);
+  });
+
+  it('spends the same rolls on the foes’ half with a show as without', async () => {
+    const runs = await Promise.all(
+      [false, true].map(async (withShow) => {
+        const f = field([[3, 5], [6, 5], [5, 8], [8, 2]], 2, 6, 0xa4); // prettier-ignore
+        f.b.foes.forEach((x) => x && (x.hp = 90));
+        let n = 11;
+        f.g.random = () => (n = (n * 75 + 74) % 65537) & 0xff;
+        const view = withShow ? shown(f).view : f.view;
+        const asked = await rollsOf(f.g, async () => {
+          for (let k = 0; k < 8 && f.b.party.some((p) => p); k++) await foesTurn(f.g, view);
+        });
+        return { asked, said: f.said, members: f.g.s.members.map((m) => [m.hp, m.status]) };
       }),
     );
     expect(runs[1]).toEqual(runs[0]);
