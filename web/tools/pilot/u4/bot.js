@@ -1643,10 +1643,15 @@
   };
   /** To floor `f` of Lord British's castle by its ladders (Klimb, Descend). */
   B.toFloor = async (f) => {
-    for (let tries = 0; tries < 3 && g.town && g.town.floor !== f && alive(); tries++) {
+    for (let tries = 0; tries < 8 && g.town && g.town.floor !== f && alive(); tries++) {
       const up = f > g.town.floor;
       const ls = ladders(up);
       for (const [x, y] of ls) if (await B.walk(x, y, { budget: 300 })) break;
+      // Not on a ladder (a townsman on its square, the way shut a while): turns passed for them to move, and again.
+      if (!ls.some(([x, y]) => g.s.x === x && g.s.y === y)) {
+        await B.pass(3);
+        continue;
+      }
       await B.cmd(up ? /^(Klimb|Climb)$/ : /^Descend$/);
       await B.toPrompt();
     }
@@ -2724,6 +2729,7 @@
     let turns = 0;
     let lastKeep = s().moves;
     let noLevel = 0;
+    let lbAfter = 0;
     let [lastFights, idle, hunted] = [B.log.fights, 0, 0];
     const home = B.region(spot[0], spot[1]);
     /** The nearest evil land creature in Britannia's slots on the castle's land, within 16 squares: [x, y] or null. */
@@ -2745,7 +2751,18 @@
       if (levelDue() || mem.some((m) => m.status === 'D' || m.hp < m.maxHp * 0.5)) {
         if (mem.some((m) => m.status === 'D' || m.status === 'P')) await B.mend();
         const hp0 = s().members[0].maxHp;
-        await B.lordBritish();
+        // Lord British not reached a while ago (his floor's way shut): the grind goes on, resting outside, a while.
+        if (s().moves < lbAfter && !mem.some((m) => m.status === 'D')) {
+          if (g.town) await B.leave();
+          if (!(await B.rest(0.5))) await B.pass(1);
+          turns++;
+          continue;
+        }
+        const met = await B.lordBritish();
+        if (met !== 'talked') {
+          lbAfter = s().moves + 150;
+          B.note('grind: no audience', { met });
+        }
         if (g.town) await B.leave();
         // A level due that his audience never gives: noted, and the grind goes on without it.
         if (levelDue() && s().members[0].maxHp === hp0 && ++noLevel >= 3) {
@@ -2790,7 +2807,8 @@
       if (s().moves - lastKeep >= every && !g.battle && !g.town) {
         lastKeep = s().moves;
         await B.save();
-        await B.keep(`${keep}`);
+        // A save each three thousand moves kept under its own name (a stall's save before it, to go back to).
+        await B.keep(`${keep}-${Math.floor(s().moves / 3000)}`);
         await B.keepLog(`${keep}-log`);
         B.note("grinding", { hunted, fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp });
       }
@@ -4004,7 +4022,7 @@
       }
       const spot = `${s.location}.${s.z}.${s.x}.${s.y}.${s.facing}`;
       still = still[0] === spot ? [spot, still[1] + 1] : [spot, 0];
-      if (still[1] > 40) {
+      if (still[1] > (g.s.mixtures[B.spellIndex("Dispel")] > 0 && !canDispel() ? 120 : 40)) {
         B.note('below: going nowhere', { at: spot, goal: JSON.stringify(goal) });
         return 'stuck';
       }
@@ -4039,7 +4057,10 @@
       }
       const way = dPlan([s.location, s.z, s.x, s.y, -1], reachedOf(goal));
       if (!way) {
-        if (++stuck > 3) {
+        // No way while no caster has the magic for Dispel (a field the only way on): turns passed for it to come back
+        // (Classic's lower levels have little magic), a while longer before giving up.
+        const waitMagic = g.s.mixtures[B.spellIndex('Dispel')] > 0 && !canDispel();
+        if (++stuck > (waitMagic ? 80 : 3)) {
           B.note('below: no way', { at: [s.location, s.z, s.x, s.y], goal: JSON.stringify(goal) });
           return 'stuck';
         }
