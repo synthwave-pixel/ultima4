@@ -9,6 +9,7 @@
  */
 
 import { Colour } from '../../ui/colours.ts';
+import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
 import { inWindow, windowAt, type Window } from './wanderers.ts';
@@ -70,15 +71,22 @@ export function drawVision(g: U4Game, map: Uint8Array): void {
 }
 
 /**
- * C_B9EF's wait: `map` shown till a key is pressed, the party's square (if shown) flashing a column of its cell at a
- * time, as Gra_dot_XOR flashed it; then the view again.
+ * C_B9EF's wait: `map` shown till a key is pressed, the party's square (if shown) flashing - in Retro a column of its
+ * cell at a time, as Gra_dot_XOR flashed it; in Enhanced the whole cell, as Ultima V's viewGem - then the view again.
  */
 export async function showVision(g: U4Game, view: VisionView, map: Uint8Array, party: [number, number] | null): Promise<void> {
   drawVision(g, map);
   let n = 0;
+  const whole = enhanced(g);
   const flash = (): void => {
     if (!party) return;
     const [x, y] = party;
+    // Enhanced: the whole cell, put back and shown again each fourth idle (Ultima V's look.ts viewGem) - 1985's
+    // one column at a time was a speck hard to find.
+    if (whole) {
+      if (n++ % 4 === 0) g.draw.invert(at(x, 0), at(y, 0), at(x, 3), at(y, 3));
+      return;
+    }
     const col = at(x, n++ & 3);
     g.draw.invert(col, at(y, 0), col, at(y, 3));
   };

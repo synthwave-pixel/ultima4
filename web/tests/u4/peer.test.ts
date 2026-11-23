@@ -6,11 +6,11 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
-import { drawVision, VISION_COLOURS } from '../../src/u4/game/peer.ts';
+import { drawVision, showVision, VISION_COLOURS } from '../../src/u4/game/peer.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { windowAt } from '../../src/u4/game/wanderers.ts';
-import type { FakePlatform } from '../helpers.ts';
+import { FakePlatform } from '../helpers.ts';
 import { U4_GAMEDATA, steps } from './helpers.ts';
 import { data, memoryStore, party, SP } from './magicHelpers.ts';
 
@@ -92,8 +92,29 @@ describe('the gem’s map (C_B9EF)', () => {
     const [px, py] = [g.s.x - w.x * 16, g.s.y - w.y * 16];
     expect(cell(c.dots, px, py).length).toBeGreaterThan(0); // grass below Castle Britannia
     expect(worldTile(g.world, w.x * 16, w.y * 16)).toBeDefined();
-    // The party's square flashed while the key was waited for: a column of its cell (Gra_dot_XOR).
-    expect(c.inverted[0]).toBe(`${(px + 8) * 4},${(py + 8) * 4},${(px + 8) * 4},${(py + 8) * 4 + 3}`);
+    // The party's square flashed while the key was waited for: in Enhanced its whole cell (Ultima V's viewGem).
+    expect(c.inverted[0]).toBe(`${(px + 8) * 4},${(py + 8) * 4},${(px + 8) * 4 + 3},${(py + 8) * 4 + 3}`);
+  });
+
+  it('flashes the party’s whole cell in Enhanced, every fourth idle (Ultima V’s viewGem); a column at a time in Retro (1985)', async () => {
+    const flashed = async (tileSet: 'standard' | 'original'): Promise<string[]> => {
+      const { g, p } = party();
+      g.options.tileSet = tileSet;
+      const c = canvas(p);
+      const wait = async (idle: () => void | Promise<void>): Promise<number> => {
+        for (let i = 0; i < 8; i++) await idle();
+        return Pad.B;
+      };
+      p.waitKey = wait as unknown as FakePlatform['waitKey'];
+      await showVision(g, { draw: () => {} }, new Uint8Array(1024), [2, 3]);
+      return c.inverted;
+    };
+    const [x, y] = [(2 + 8) * 4, (3 + 8) * 4];
+    const whole = `${x},${y},${x + 3},${y + 3}`;
+    // Shown at once, then put back and shown again each fourth idle: on, off at the 4th, on at the 8th.
+    expect(await flashed('standard')).toEqual([whole, whole, whole]);
+    const columns = [0, 1, 2, 3].map((n) => `${x + n},${y},${x + n},${y + 3}`);
+    expect(await flashed('original')).toEqual([...columns, ...columns, columns[0]]);
   });
 
   it('says What? with no gem, and spends one with', async () => {
@@ -158,7 +179,7 @@ describe('the gem’s map (C_B9EF)', () => {
       [31, 31],
     ])
       expect(cell(c.dots, x, y).length > 0).toBe(cls(x, y) !== 0);
-    expect(c.inverted[0]).toBe(`${(1 + 8) * 4},${(15 + 8) * 4},${(1 + 8) * 4},${(15 + 8) * 4 + 3}`);
+    expect(c.inverted[0]).toBe(`${(1 + 8) * 4},${(15 + 8) * 4},${(1 + 8) * 4 + 3},${(15 + 8) * 4 + 3}`);
   });
 
   it('casts View to the same map', async () => {
