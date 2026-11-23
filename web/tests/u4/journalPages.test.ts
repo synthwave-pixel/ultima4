@@ -227,7 +227,7 @@ describe('how each dungeon is reached (journalHints.ts DUNGEON_WAYS), as the wor
     expect(hints[4]).toMatch(/shore.*mountains/);
     expect(hints[5]).toMatch(/inlet of the sea/);
     expect(hints[6]).toMatch(/no ship/i);
-    expect(hints[6]).toMatch(new RegExp(`below ${exe.names[92]}’s castle`));
+    expect(hints[6]).toMatch(new RegExp(`below ${exe.names[92]}'s castle`));
     expect(hints[7]).toMatch(/inlet of the sea/);
     expect(hints[7]).toMatch(/balloon cannot land/);
     expect(hints[7]).toMatch(/pirate ships lie in wait/);

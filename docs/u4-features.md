@@ -57,10 +57,11 @@ The music and the effects each have their own level.
 ## Commands, talk and fights
 
 - **A menu of what you can do here.** A (or Enter) offers what makes sense
-  where you stand: Enter at a town's gate, Board beside a ship, Open or
-  Jimmy beside a door, Talk beside someone, Get chest on a chest, Klimb or
-  Descend on a ladder, and always Cast, Peer at a gem (greyed without one),
-  Mix, Search, Use, Ready, Wear, Ztats, Virtues, Journal and Pass.
+  where you stand: Enter at a town's gate, Board on a ship's square or the
+  balloon's (Mount horse on a horse's), Open or Jimmy beside a door, Talk
+  beside someone, Get chest on a chest, Klimb or Descend on a ladder, and
+  always Cast, Peer at a gem (greyed without one), Mix, Search, Use, Ready,
+  Wear, Ztats, Virtues, Journal and Pass.
 - **Talk by the words you have heard.** Instead of typing a keyword, you
   choose from the words you have heard in the game, so a controller is
   enough. Cheats can add a word you know from elsewhere; Classic input

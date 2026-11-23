@@ -233,7 +233,7 @@ export { matches };
  * "Your Interest:": the topic chosen from the menu, or typed in Keyboard input; 'bye' for Take leave or "bye" typed,
  * 'none' for nothing said (B, or an empty line: C_A4B4 leaves before its roll).
  */
-async function interest(g: U4Game, r: TalkRecord, slot: number): Promise<Said> {
+async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Said | null }): Promise<Said> {
   await speech.listen(g);
   log(g, '\nYour Interest:');
   const k1 = trimmed(r.keyword1);
@@ -282,8 +282,14 @@ async function interest(g: U4Game, r: TalkRecord, slot: number): Promise<Said> {
     if (label) lines.push({ label, said, dim: heard(said) });
   }
   lines.push({ label: 'Join', said: 'join' }, { label: 'Give', said: 'give' }, { label: 'Take leave', said: 'bye' });
-  const i = await choose(g, 'Your Interest', lines, 0, false, speech.talkMenu(g));
+  // The bar where the last answer was asked (the line may have moved, a word learnt since: found by what it says).
+  const start = Math.max(
+    0,
+    lines.findIndex((l) => l.said === bar.said),
+  );
+  const i = await choose(g, 'Your Interest', lines, start, false, speech.talkMenu(g));
   const said = i < 0 ? 'none' : lines[i].said;
+  if (i >= 0) bar.said = said;
   log(g, i < 0 ? 'Bye' : lines[i].label);
   return said;
 }
@@ -383,8 +389,10 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
   g.words.learn(g, r.look);
   speech.begin(g);
   if (g.random(0, 255) & 1) await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
+  /** The topic asked last: the menu opens on it again, not back on Name. */
+  const bar: { said: Said | null } = { said: null };
   for (;;) {
-    const said = await interest(g, r, slot);
+    const said = await interest(g, r, slot, bar);
     if (said === 'none') break;
     // Every answer first a chance the townsman will have none of it: turned away, or angered.
     const roll = g.random(0, 255);

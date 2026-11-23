@@ -204,6 +204,46 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
   });
 });
 
+/**
+ * A press carried from the story's pages into the cards (the tester's report: A pressed through the story answered the
+ * first dilemma): a press made as the dilemma appears, within CARD_SETTLE_MS, is let go - the page's A must be a fresh
+ * one. `timed`: each key with the time it was pressed, the clock standing at it as it is read.
+ */
+function timed(s: ReturnType<typeof consult>, presses: [number, number][]): void {
+  let clock = 0;
+  let pressed = 0;
+  let n = 0;
+  s.p.now = () => clock;
+  Object.assign(s.p, { pressedAt: () => pressed }); // (Platform.pressedAt: the fake has none of its own)
+  const next = (): number => {
+    if (n >= presses.length) throw new Error('spent');
+    const [key, at] = presses[n++];
+    [clock, pressed] = [Math.max(clock, at), at];
+    return key;
+  };
+  s.p.next = next;
+  s.p.pollKey = next;
+}
+
+describe('the first card takes a fresh press', () => {
+  it('lets go an A pressed as the dilemma appears (Retro), and answers the press after', async () => {
+    const s = consult([]);
+    // The cards' page read at 0; an A 100 ms after its dilemma appears; B a second on; then the rest, A, slowly.
+    const rest = Array.from({ length: 12 }, (_, i): [number, number] => [Pad.A, 2000 + i * 1000]);
+    timed(s, [[Pad.A, 0], [Pad.A, 100], [Pad.B, 1000], ...rest]); // prettier-ignore
+    const { reading } = await s.run();
+    expect(reading.asked[0].won).toBe(reading.asked[0].b);
+  });
+
+  it('lets go a letter A typed as the cards appear (Enhanced), and takes the press after', async () => {
+    const s = consult([], { enhanced: true, input: 'letters' });
+    const rest = Array.from({ length: 12 }, (_, i): [number, number] => [0x41, 2000 + i * 1000]);
+    timed(s, [[Pad.A, 0], [0x41, 100], [0x42, 1000], ...rest]); // prettier-ignore
+    const { reading } = await s.run();
+    expect(reading.asked[0].won).toBe(reading.asked[0].b);
+  });
+});
+
 describe('a reading made without the cards (Choose thy virtue)', () => {
   it('threads the abacus with the beads its questions give', () => {
     const reading = readingFor(t, 2, seeded(4));

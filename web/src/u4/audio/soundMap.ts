@@ -73,7 +73,7 @@ const deathBySex = (sex: number): string => (sex === 0x0c ? 'cue:DeathFemale' : 
 export const EFFECT_MAP = {
   // Steps and bumps (U4_MAP.C, U4_COMBB.C, U4_DNG.C).
   footstep: {
-    what: 'A step on foot (the command’s click and the step’s: 2; a gallop 4)',
+    what: "A step on foot (the command's click and the step's: 2; a gallop 4)",
     speaker: { routine: 0 },
     suite: 'step0',
     unducked: true,
@@ -89,20 +89,20 @@ export const EFFECT_MAP = {
   landHere: { what: 'The balloon cannot land here', speaker: { routine: 1 }, suite: 'blocked' },
 
   // The ship and the pirates (U4_GET.C cmd_fire, U4_NPC.C C_5569, U4_AI.C).
-  cannon: { what: 'The ship’s cannon fired', speaker: { routine: 3 }, suite: 'cannon', unducked: true },
+  cannon: { what: "The ship's cannon fired", speaker: { routine: 3 }, suite: 'cannon', unducked: true },
   broadsidesOnly: { what: 'Broadsides Only!', speaker: { routine: 2 }, suite: 'denylo' },
   shotHit: { what: 'A shot strikes a ship or creature', speaker: { routine: 6 }, suite: 'shiphit', unducked: true },
-  foeFire: { what: 'A pirate’s broadside, a foe’s missile', speaker: { routine: 3 }, suite: 'foefire', unducked: true },
+  foeFire: { what: "A pirate's broadside, a foe's missile", speaker: { routine: 3 }, suite: 'foefire', unducked: true },
 
   // Fights (U4_COMBA.C, U4_AI.C).
-  partyAttack: { what: 'The party’s blow or shot', speaker: { routine: 4 }, suite: 'attack', unducked: true },
+  partyAttack: { what: "The party's blow or shot", speaker: { routine: 4 }, suite: 'attack', unducked: true },
   foeHit: { what: 'A foe hit (a blow, a missile, a field, Jinx)', speaker: { routine: 6 }, suite: 'damage', unducked: true },
-  foeBlow: { what: 'A foe’s blow', speaker: { routine: 5 }, suite: 'cue:Attack', unducked: true },
+  foeBlow: { what: "A foe's blow", speaker: { routine: 5 }, suite: 'cue:Attack', unducked: true },
   memberHurt: { what: 'A member hurt by a foe', speaker: { routine: 7 }, suite: 'cue:Ouch', unducked: true },
   memberStruck: { what: 'A member poisoned or slept by a missile', speaker: { routine: 7 }, suite: 'status' },
   flees: { what: 'A foe flees, a member leaves the field', speaker: { routine: 8 }, suite: 'cue:Withdraw' },
   stolen: { what: 'Food or gold stolen', speaker: { routine: 8 }, suite: 'vanish' },
-  foeSleep: { what: 'A Balron’s or Reaper’s sleep', speaker: { routine: 9, arg: 0x80 }, suite: 'cue:MonsterSpell', timed: true },
+  foeSleep: { what: "A Balron's or Reaper's sleep", speaker: { routine: 9, arg: 0x80 }, suite: 'cue:MonsterSpell', timed: true },
 
   // Magic (U4_SPELL.C).
   castNotes: {
@@ -113,7 +113,7 @@ export const EFFECT_MAP = {
     args: COSTS,
   },
   warble: {
-    what: 'A spell’s warble (0x60 + the spell), the view flashed',
+    what: "A spell's warble (0x60 + the spell), the view flashed",
     speaker: { routine: 9 },
     suite: 'silent',
     timed: true,
@@ -125,20 +125,20 @@ export const EFFECT_MAP = {
   dispel: { what: 'A field dispelled (1985: none)', speaker: null, suite: 'cue:Dissolve' },
 
   // Hurt (U4_MAIN.C, U4_DNG.C, U4_EVT.C, U4_UTIL.C C_1584).
-  poisoned: { what: 'Poison’s hurt each turn', speaker: { routine: 6 }, suite: 'status' },
+  poisoned: { what: "Poison's hurt each turn", speaker: { routine: 6 }, suite: 'status' },
   starving: { what: 'Starving!', speaker: { routine: 6 }, suite: 'damage' },
   poisonField: { what: 'A poison or sleep field, a swamp: a member on it', speaker: { routine: 7 }, suite: 'status' },
   burning: { what: 'A member on fire or lava', speaker: { routine: 7 }, suite: 'cue:Immolate', unducked: true },
   partyHit: { what: 'Everyone struck (C_1584): its hiss', speaker: { routine: 6 }, suite: 'silent' },
   shakeClicks: { what: 'The screen shaken (C_1584, the candle, the Skull): its clicks', speaker: 'shake', suite: 'silent', timed: true },
-  quake: { what: 'The Codex’s chamber shaken', speaker: 'shake', suite: 'shake', timed: true },
-  fireTrap: { what: 'A fire field below ground (1985: C_1584’s)', speaker: null, suite: 'cue:Immolate' },
-  rockTrap: { what: 'Falling rocks or a pit (1985: C_1584’s)', speaker: null, suite: 'trapfall' },
-  chestTrap: { what: 'A chest’s trap sprung on a member', speaker: { routine: 7 }, suite: 'status' },
-  evaded: { what: 'A chest’s trap evaded', speaker: { routine: 8 }, suite: 'failure' },
+  quake: { what: "The Codex's chamber shaken", speaker: 'shake', suite: 'shake', timed: true },
+  fireTrap: { what: "A fire field below ground (1985: C_1584's)", speaker: null, suite: 'cue:Immolate' },
+  rockTrap: { what: "Falling rocks or a pit (1985: C_1584's)", speaker: null, suite: 'trapfall' },
+  chestTrap: { what: "A chest's trap sprung on a member", speaker: { routine: 7 }, suite: 'status' },
+  evaded: { what: "A chest's trap evaded", speaker: { routine: 8 }, suite: 'failure' },
 
   // The gates and the hurricanes (U4_MAP.C C_2A91, U4_COMBB.C).
-  moongate: { what: 'A moongate (leaving, arriving; the shrine’s)', speaker: { routine: 9, arg: 0xa0 }, suite: 'moongate', timed: true },
+  moongate: { what: "A moongate (leaving, arriving; the shrine's)", speaker: { routine: 9, arg: 0xa0 }, suite: 'moongate', timed: true },
   whirlpool: { what: 'A whirlpool takes the ship', speaker: { routine: 11 }, suite: 'whirl', timed: true },
   twister: { what: 'A twister strikes the party', speaker: { routine: 12 }, suite: 'air', timed: true },
   swallowedWhirl: { what: 'A whirlpool swallows a creature', speaker: { routine: 11 }, suite: 'whirl' },
@@ -147,15 +147,15 @@ export const EFFECT_MAP = {
   // Blessings (U4_LB.C, U4_SHOPS.C, U4_SHRIN.C).
   lbHeal: { what: 'Lord British heals: his notes', speaker: { routine: 10, arg: 10 }, suite: 'raise', timed: true },
   lbRaise: { what: 'Lord British raises the dead: his notes', speaker: { routine: 10, arg: 20 }, suite: 'revive', timed: true },
-  blessing: { what: 'Lord British’s blessing, after his notes', speaker: { routine: 9, arg: 0xc0 }, suite: 'silent', timed: true },
+  blessing: { what: "Lord British's blessing, after his notes", speaker: { routine: 9, arg: 0xc0 }, suite: 'silent', timed: true },
   levelUp: { what: 'A new level from Lord British', speaker: { routine: 9, arg: 0xc0 }, suite: 'revive', timed: true },
-  healed: { what: 'A healer’s cure, heal or raising', speaker: { routine: 9, arg: 0xc0 }, suite: 'raise', timed: true },
+  healed: { what: "A healer's cure, heal or raising", speaker: { routine: 9, arg: 0xc0 }, suite: 'raise', timed: true },
   avatarhood: { what: 'Partial Avatarhood', speaker: { routine: 9, arg: 0xff }, suite: 'shrine1', timed: true },
 
   // Below ground and the Codex (U4_SRCH2.C, U4_USE.C, U4_END.C).
   orb: { what: 'An orb touched', speaker: { routine: 7, arg: 3 }, suite: 'shock' },
-  foulWater: { what: 'A fountain’s foul water', speaker: { routine: 7, arg: 3 }, suite: 'status' },
-  codexVoice: { what: 'The Codex’s voice (1985: none)', speaker: null, suite: 'cue:Invocation' },
+  foulWater: { what: "A fountain's foul water", speaker: { routine: 7, arg: 3 }, suite: 'status' },
+  codexVoice: { what: "The Codex's voice (1985: none)", speaker: null, suite: 'cue:Invocation' },
 
   // The title (TITLE.EXE).
   dissolve: { what: 'Ultima IV dissolving in', speaker: 'dissolve', suite: null },
@@ -214,8 +214,8 @@ export const MUSIC_MAP = {
   shop: { what: 'A shop, the inn, the healer, the pub, the guild, the stables, Hawkwind', tune: U4Tune.Shops, holds: 'prompt' },
   shrine: { what: 'A shrine, once its rune seats the party', tune: U4Tune.Shrines, occasion: 'shrine', holds: 'prompt' },
   peer: { what: "A gem's map, by Peer or the View spell (the Apple II's do_view: the shrine tune)", tune: U4Tune.Shrines, holds: 'prompt' },
-  camp: { what: 'Hole up and camp: silent (an ambush has the fight’s tune, then silence again)', tune: U4Tune.None, holds: 'prompt' },
-  death: { what: 'The party dead: silent, till raised in Lord British’s castle', tune: U4Tune.None, holds: 'prompt' },
+  camp: { what: "Hole up and camp: silent (an ambush has the fight's tune, then silence again)", tune: U4Tune.None, holds: 'prompt' },
+  death: { what: "The party dead: silent, till raised in Lord British's castle", tune: U4Tune.None, holds: 'prompt' },
   chamber: { what: "The Codex's chamber, from its sudden darkness: silent (the Upgrade's)", tune: U4Tune.None, holds: 'prompt' },
   // The end.
   infinity: { what: 'The end: the Fanfare, played through once as the infinity is shown', tune: U4Tune.Fanfare, holds: 'end' },

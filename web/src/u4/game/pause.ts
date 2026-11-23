@@ -74,6 +74,18 @@ function noSave(g: U4Game, at: PausedAt): string | null {
   return 'Not in a town: the game is saved in Britannia or below ground, as 1985 saved it.';
 }
 
+/** `text` printed in the log (play.ts's MESSAGES), whatever window was being drawn in, as storage.ts autosave prints. */
+function say(g: U4Game, text: string): void {
+  const t = g.text;
+  const was = t.current;
+  t.select(LOG);
+  g.print(`${text}\n`);
+  t.select(was);
+}
+
+/** The log's window (play.ts's MESSAGES). */
+const LOG = 2;
+
 /** The settings that change how the screen is laid out or drawn: the interface, the look, the font. */
 const screenOf = (g: U4Game): string => [g.options.tileSet, g.options.tiles, g.options.font].join();
 
@@ -131,6 +143,8 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
           ...saving,
           act: async () => {
             view.redraw();
+            // Named in the log after the prompt, as a command is, the save's note under it (storage.ts autosave).
+            say(g, 'Save game');
             autosave(g);
             return 'leave';
           },

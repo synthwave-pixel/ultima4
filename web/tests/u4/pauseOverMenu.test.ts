@@ -16,6 +16,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { plainName } from '../../src/u4/game/plainName.ts';
 import type { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
 import { party } from './magicHelpers.ts';
@@ -214,6 +215,60 @@ describe("Start in a fight's menu", () => {
     for (const label of ['Save game', 'Party order', 'Cheats']) expect(greyed(paused, label), label).toBe(true);
     expect(seen[3]?.title).toBe('Paused');
     expect([seen[4]?.title, seen[4]?.at, seen[4]?.labels]).toEqual(['Commands', seen[2]?.at, seen[2]?.labels]);
+  });
+});
+
+describe('Start on the Stats pages (Ztats)', () => {
+  it('opens Pause over the page, saving grey; B back to the page as it was, B again to the prompt', async () => {
+    const { g, p } = party(2);
+    const run = await pageHarness(g);
+    const stats = plainName(g, 'Ztats');
+    /** Where the reads stand: 'menu' till Stats is chosen, 'page' once a member's page is up. */
+    let phase: 'menu' | 'member' | 'page' | 'paused' | 'back' | 'done' = 'menu';
+    let paused: Seen | null = null;
+    let pageScreen = '';
+    let backScreen = '';
+    drive(g, p, run, (s, i) => {
+      if (i === 0) return PAD.A; // the prompt: A's menu
+      if (phase === 'menu' && s?.title === 'Commands') {
+        if (s.labels[s.at] !== stats) return PAD.Down;
+        phase = 'member';
+        return PAD.A;
+      }
+      if (phase === 'member' && s) {
+        phase = 'page';
+        return PAD.A; // the first member's page
+      }
+      if (phase === 'page' && !s) {
+        pageScreen = p.rows
+          .slice(0, 9)
+          .map((r) => r.slice(0x18).join(''))
+          .join('\n');
+        phase = 'paused';
+        return PAD.Start;
+      }
+      if (phase === 'paused') {
+        paused = s;
+        phase = 'back';
+        return PAD.B;
+      }
+      if (phase === 'back') {
+        backScreen = p.rows
+          .slice(0, 9)
+          .map((r) => r.slice(0x18).join(''))
+          .join('\n');
+        phase = 'done';
+        return PAD.B;
+      }
+      return undefined;
+    });
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(paused).not.toBeNull();
+    expect(paused!.title).toBe('Paused');
+    for (const label of ['Save game', 'Party order', 'Cheats']) expect(greyed(paused!, label), label).toBe(true);
+    // B out of Pause: the page again, drawn as it was.
+    expect(backScreen).toBe(pageScreen);
+    expect(g.s.moves).toBe(0);
   });
 });
 

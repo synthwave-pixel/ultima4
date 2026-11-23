@@ -39,7 +39,7 @@ export const steamFiles = once(() => folder(STEAM));
 /** The Upgrade's files, each named UPGRADE/<NAME>, as the installer keeps them. */
 export const upgradeFiles = once(() => folder(UPGRADE, (f) => `UPGRADE/${f}`));
 
-/** Each step a menu line chosen by its label (the bar moved down to it from the top), or a key as it is. */
+/** Each step a menu line chosen by its label (the bar moved down to it from where it stands), or a key as it is. */
 export function steps(g: GameCore, p: FakePlatform, script: (string | number)[]): void {
   let downs = 0;
   let i = 0;
@@ -54,11 +54,14 @@ export function steps(g: GameCore, p: FakePlatform, script: (string | number)[])
       return s;
     }
     if (s === undefined) return undefined;
-    const at = (g.menuShown?.labels ?? []).indexOf(s);
+    const labels = g.menuShown?.labels ?? [];
+    const at = labels.indexOf(s);
     if (at < 0) throw new Error(`no line ${s} in ${JSON.stringify(g.menuShown?.labels)}`);
     i++;
-    if (at === 0) return Pad.A;
-    downs = at - 1;
+    // Down from where the bar stands (a menu may open on its last choice: the talk menus), round past the last line.
+    const by = (at - (g.menuShown?.at ?? 0) + labels.length) % labels.length;
+    if (by === 0) return Pad.A;
+    downs = by - 1;
     script.splice(i, 0, Pad.A);
     return K.Down;
   };

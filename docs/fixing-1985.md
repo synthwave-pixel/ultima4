@@ -1271,3 +1271,43 @@ own time. Each look's and sound's fidelity is `docs/u4-looks-audit.md`'s and `do
   have not been checked against it; should that side be found, check `dungeon.s` against its `dung` file (filemap
   offset 0x0CB00). The tiles' animation was checked against 1985's own SUBS (Program side): it is the remaster's.
   `web/tests/u4/c64Lines.test.ts`.
+
+## Played by pad (plan "explore fixes", 2026-11-22)
+
+An exploratory tester's run by controller (`docs/superpowers/plans/2026-11-22-u4-explore-fixes.md`). Each a bug of the
+port's, fixed in every mode, with its test in `web/tests/u4/`.
+
+- **A curly apostrophe printed as a down arrow (the port's).** The text layer draws a character's code as a glyph of
+  the game's font, so U+2019 in the journal's hints and the cheats' words came out as CP437 0x19. Ultima IV's string
+  literals are all ASCII now, a guard reading them with TypeScript's scanner (`asciiText.test.ts`).
+- **Start did nothing on the Stats pages (the port's).** Ztats read its keys without asking for the Pause menu; Start
+  and Select open it over the page now, as over any menu in play, saving grey (`pauseOverMenu.test.ts`).
+- **Auto combat passed thirty turns in a cleared room (the port's).** A room's fight goes on with its foes gone till
+  the party walks out (C_7FFD's), so auto combat passed ("Pass (x31)") and turned itself off. A room with no foe left
+  is handed back at once for the rest of its fight ("Room cleared"), the setting kept; and a fight left to foes that
+  never move (mimics, reapers: C_9CBC) that no member can strike or reach is handed back at once (`autocombat.test.ts`).
+- **Board is offered on a ship's square (1985's, kept).** CMD_Board reads the party's own square (`tile_cur`); the
+  features doc said "beside a ship", and is corrected.
+- **The log's command lines (the port's).** Talk, Open and Jimmy chosen on A's menu named nothing, so an answer stood
+  after the prompt ("Health", "Yes", "Opened!"): they say what their keys say ("Talk Dir: East"). Enter saved before it
+  said where ("(saved)" after the prompt): it saves once the place is named, the party still outside (and an Enter
+that goes nowhere - "Enter What?", the Abyss's "Can't!" - saves nothing now). The Pause
+  menu's Save game is named before its "(saved)". The dungeon's Virtues and Journal are named, as Britannia's are. A
+  prompt standing as a cheat moved the party between Britannia and a dungeon is carried with it, not drawn twice, and
+  gives its row to the save's note coming up. A
+  fighter's line stands while nothing has been said since, not said again after a menu backed out of
+  (`logLines.test.ts`). None came from the log's fold (ultima5#50).
+- **Retro's Stats strip in a look's own colours (the port's).** C_4649's border over the party panel was laid in
+  START's light blue and grey, which a look with frame colours of its own shows as a foreign band left on the panel's
+  top: it is laid in the EGA's blue and white there, as START is drawn (`ztats.test.ts`).
+- **The Virtues screen ran its columns together (the port's).** "Spirituality" and "Steadfast" are the view's whole
+  width; each band stands under its virtue now (`virtue.test.ts`).
+- **The talk menus kept no place (the port's).** Each answer opened the next menu on its first line; the bar stays on
+  the line last asked, found by what it asks, and Lord British's Help and Health dim once asked, as his other topics
+  and a townsman's do (`talkpad.test.ts`).
+- **A carried over into the gypsy's cards (the port's).** In Classic the story's pages run straight into the cards,
+  and an A pressed on through them answered the first dilemma unread. A press made within 400 ms of a dilemma
+  appearing is let go, and Enhanced's cards let go the keys held or waiting from before (`gypsyCards.test.ts`).
+- **The log's width (1985's, kept: the owner's to decide).** 1985 wraps at column 40 (U4_UTIL.C), sixteen columns to
+  the screen's edge, START having no border right of the log; "**** Combat ****" fills a line so in both
+  interfaces. Narrowing the log is a layout decision, left with the owner.

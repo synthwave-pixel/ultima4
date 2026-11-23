@@ -70,9 +70,9 @@ export function load(g: U4Game, file: string, floor: 1 | 2): void {
 /**
  * CMD_Enter: the place whose square the party stands on, by what stands there - a towne, a village or Magincia's ruin
  * entered on its west edge's middle (C_3F4A), a castle at the middle of its south edge, on its first floor. True if
- * the party went in.
+ * the party went in. `before`, once the place is named and before the party moves into it (play.ts saves there).
  */
-export function enter(g: U4Game, say: (text: string) => void): boolean {
+export function enter(g: U4Game, say: (text: string) => void, before: () => void = () => {}): boolean {
   const s = g.s;
   const loc = s.location === 0 && s.transport !== 0x18 ? placeAt(g.data.exe, s.x, s.y) : 0;
   if (loc === 0) {
@@ -90,16 +90,18 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
       say(`Enter ${g.data.exe.items.common.cant}`);
       return false;
     }
+    say(`Enter ${name}\n`);
+    before();
     s.location = loc;
     [s.outX, s.outY] = [s.x, s.y];
-    say(`Enter ${name}\n`);
     return enterDungeon(g, say);
   }
   // A dungeon (TIL_09): CMD_Enter's "dungeon!", its name, and C_3F03 (dungeon.ts).
   if (tile === 0x09 && loc > 16 && loc < ABYSS) {
+    say(`Enter ${g.data.exe.dungeon.lines.enterDungeon}\n\n${name}\n`);
+    before();
     s.location = loc;
     [s.outX, s.outY] = [s.x, s.y];
-    say(`Enter ${g.data.exe.dungeon.lines.enterDungeon}\n\n${name}\n`);
     return enterDungeon(g, say);
   }
   if (kind === null || loc > 16) {
@@ -108,13 +110,14 @@ export function enter(g: U4Game, say: (text: string) => void): boolean {
     else say('Enter What?');
     return false;
   }
+  say(`Enter ${kind}!\n\n${name}\n`);
+  before();
   s.location = loc;
   entered(g, loc);
   g.virtue.reagents = false; // a new visit to the town: its reagents may be paid for in karma again
   s.outX = s.x;
   s.outY = s.y;
   g.outMonsters = copyNpcs(g.monsters);
-  say(`Enter ${kind}!\n\n${name}\n`);
   if (kind === 'castle') {
     [s.x, s.y, s.z] = [15, 30, 0];
     load(g, loc === 1 ? 'LCB_1' : PLACE_FILES[loc - 1], 1);

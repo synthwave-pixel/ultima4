@@ -715,11 +715,17 @@ describe('the virtues shown (decision 4)', () => {
     const rows = p.rows.map((r) => r.slice(1, 23).join(''));
     const names = data.exe.names.slice(151, 159);
     const words = ['\0', 'Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready', 'Seeking', 'Steadfast'];
+    // Each band on the line under its virtue, a space clear of the frame: "Spirituality" and "Steadfast" side by side
+    // were the view's whole width, run together and onto its edge.
     names.forEach((name, v) => {
-      const row = rows.find((r) => r.trimStart().startsWith(name))!;
-      expect(row).toBeDefined();
-      expect(row.trimEnd().endsWith(words[v])).toBe(true);
-      expect(row).not.toMatch(/\d/);
+      const at = rows.findIndex((r) => r.trimStart().startsWith(name));
+      expect(at, name).toBeGreaterThan(0);
+      expect(rows[at].trim()).toBe(name);
+      expect(rows[at + 1].trim()).toBe(words[v]);
+      for (const r of [rows[at], rows[at + 1]]) {
+        expect(r).not.toMatch(/\d/);
+        expect([r[0], r[21]], name).toEqual([' ', ' ']); // nothing against the frame, left or right
+      }
     });
   });
 });

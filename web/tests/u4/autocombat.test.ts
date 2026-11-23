@@ -6,7 +6,11 @@ import { autoKeys, autoPlays, setAutoCombat } from '../../src/u4/game/autocombat
 import { fight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { field, ORC } from './fightHelpers.ts';
+import { beginRoom } from '../../src/u4/game/battle.ts';
+import { cell } from '../../src/u4/game/dungeon.ts';
+import type { U4Game } from '../../src/u4/game/game.ts';
+import { inDungeon } from './dungeonHelpers.ts';
+import { field, ORC, SWORD } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -31,6 +35,20 @@ const OIL = 9;
 const BOW = 7;
 const HALBERD = 10;
 const WALL = 0x08;
+const DESPISE = 0x12;
+const MIMIC = 0xac;
+
+/** The party on the first cell of its dungeon's levels that is room `n` (a room cell, 0xD0 + n), facing west. */
+function roomCell(g: U4Game, n: number): void {
+  for (let z = 0; z < 8; z++)
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 8; x++)
+        if (cell(g, z, x, y) === 0xd0 + n) {
+          [g.s.z, g.s.x, g.s.y, g.s.facing] = [z, x, y, 0];
+          return;
+        }
+  throw new Error(`no room ${n}`);
+}
 
 describe('auto combat', () => {
   it('strikes the foe beside', () => {
@@ -169,6 +187,61 @@ describe('auto combat', () => {
     expect(p.keys.length).toBe(0);
   });
 
+  // A dungeon room's fight goes on with its foes all gone, till the party walks out (combat.ts ended): auto combat
+  // passed thirty turns before handing it back ("Pass (x31)"). The way out is the player's: handed back at once.
+  it('hands a room with no foe left back at once, the setting kept, the turns the player’s for the rest of it', async () => {
+    const here = inDungeon(DESPISE, 2);
+    const g = here.g;
+    g.options.autoCombat = 'all';
+    roomCell(g, 0);
+    const b = beginRoom(g, () => {});
+    b.foes.fill(null);
+    const said: string[] = [];
+    expect(autoKeys(g, 0, (t) => void said.push(t))).toEqual([]);
+    expect(said).toEqual(['Room cleared']);
+    expect(g.options.autoCombat).toBe('all');
+    expect([autoPlays(g, 0), autoPlays(g, 1)]).toEqual([false, false]);
+    // Played through: the player's keys at once (one each: the members walk), no Pass.
+    const view = { draw: () => {}, say: (t: string) => void said.push(t), idle: () => {}, panel: () => {} };
+    here.p.keys.push(K.Up, K.Up);
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    expect(said).not.toContain('Pass');
+    expect(said.filter((t) => t === 'North')).toHaveLength(2); // neither key taken between the turns
+  });
+
+  // Mimics never move (foes.ts): walled in where no member can reach nor strike them, waiting is for nothing.
+  it('hands back at once a fight left to mimics no member can reach', () => {
+    const { g, b } = field([[8, 5]], 2, SWORD, MIMIC);
+    g.options.autoCombat = 'all';
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) b.field[(5 + dy) * 11 + 8 + dx] = 0x7e; // prettier-ignore
+    const said: string[] = [];
+    expect(autoKeys(g, 0, (t) => void said.push(t))).toEqual([]);
+    expect(said).toContain('Auto combat off');
+    // Only an asleep member able to get there is no one able to: handed back all the same.
+    const asleep = field([[8, 5]], 2, SWORD, MIMIC);
+    asleep.g.options.autoCombat = 'all';
+    for (const [x, y] of [
+      [1, 5],
+      [2, 4],
+      [3, 5],
+    ])
+      asleep.b.field[y * 11 + x] = 0x7e; // the Avatar walled in, but south
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [0, -1],
+    ])
+      asleep.b.field[(5 + dy) * 11 + 8 + dx] = 0x7e; // the mimic, but west
+    asleep.g.s.members[1].status = 'S'; // (south, the second member, asleep)
+    const told: string[] = [];
+    expect(autoKeys(asleep.g, 0, (t) => void told.push(t))).toEqual([]);
+    expect(told).toContain('Auto combat off');
+    // One the party can walk up to is closed in on, as before.
+    const open = field([[8, 5]], 2, SWORD, MIMIC);
+    open.g.options.autoCombat = 'all';
+    expect(autoKeys(open.g, 0)).toEqual([K.Right]);
+  });
+
   it('turns off with B twice, a single B let go', async () => {
     const { g, p, said } = field([[8, 8]]);
     g.options.autoCombat = 'all';
@@ -268,7 +341,8 @@ describe('auto combat', () => {
     view.pause = async () => void (g.options.autoCombat = 'off');
     p.keys.push(Pad.Start);
     await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
-    expect(said.filter((t) => / with /.test(t))).toHaveLength(2); // the turn shown again, then waited on
+    // The turn waited on, its line still standing in the log (nothing said since: not named again).
+    expect(said.filter((t) => / with /.test(t))).toHaveLength(1);
   });
 
   it('waits as on a command while an auto turn plays (Auto Pause’s lost focus)', async () => {

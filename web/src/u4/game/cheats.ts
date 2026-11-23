@@ -144,7 +144,7 @@ export const CHEATS: Cheat[] = [
     available: notInFight,
     apply(g) {
       toCastle(g);
-      return 'Lord British’s castle, by his throne.';
+      return "Lord British's castle, by his throne.";
     },
   },
   {
@@ -159,7 +159,7 @@ export const CHEATS: Cheat[] = [
       while (i >= 8 && n.baseTile[i] !== 0) i--;
       if (i === 7) i = craftSlot(n, (g.random(0, 255) & 15) | 0x10);
       [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [SHIP_W, SHIP_W, x, y, x, y, 0, 0];
-      return 'A ship waits on the water by Lord British’s castle.';
+      return "A ship waits on the water by Lord British's castle.";
     },
   },
   {

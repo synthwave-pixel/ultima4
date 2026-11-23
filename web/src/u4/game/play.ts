@@ -620,8 +620,12 @@ export class U4Play implements MoveWorld {
       return;
     }
     g.restoreWorld(); // the place's map in the window's place
-    autosave(g);
-    enter(g, (t) => this.say(t));
+    // Saved once the place is named (town.ts enter's `before`), the party still outside: "(saved)" under the command.
+    enter(
+      g,
+      (t) => this.say(t),
+      () => void autosave(g),
+    );
   }
 
   /** Which way (the arrows, the d-pad): the way said in the log after `prompt`; B or Escape is none (null). */
@@ -676,12 +680,15 @@ export class U4Play implements MoveWorld {
     ] as const) {
       const x = s.x + dx;
       const t = town && x >= 0 && x <= 0x1f ? town.map[s.y * 32 + x] : -1;
-      if (t === 0x3b) out.unshift({ label: `Open (${d === 'W' ? 'west' : 'east'})`, act: () => open(this.g, d, say) });
+      // Named as their keys name them (askDir: "Open: East", "Jimmy lock! Dir: West"), the answer on a line of its own.
+      const way = d === 'W' ? 'West' : 'East';
+      if (t === 0x3b)
+        out.unshift({ label: `Open (${d === 'W' ? 'west' : 'east'})`, act: () => (say(`Open: ${way}`), open(this.g, d, say)) });
       if (t === 0x3a)
         out.unshift({
           label: `${plainName(this.g, 'Jimmy')} (${d === 'W' ? 'west' : 'east'})`,
           enabled: s.keys > 0,
-          act: () => jimmy(this.g, d, say),
+          act: () => (say(`Jimmy lock! Dir: ${way}`), jimmy(this.g, d, say)),
         });
     }
     // A ladder underfoot in Lord British's castle; the balloon's height in Britannia.
@@ -826,8 +833,11 @@ export class U4Play implements MoveWorld {
       if (run) return run();
       if (magic === 'cast') return this.cast();
       if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
-      if (talk) await talkTo(g, talk, this.shopView);
-      else if (attack) {
+      if (talk) {
+        // Named as T names it (askDir: "Talk Dir: East"), so the topics asked follow on lines of their own.
+        this.say(`Talk Dir: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[talk]}`);
+        await talkTo(g, talk, this.shopView);
+      } else if (attack) {
         // Named as the key's Attack names it (askDir: "Attack: East").
         this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[attack]}`);
         return this.attack(attack);
@@ -1114,12 +1124,22 @@ export class U4Play implements MoveWorld {
     for (;;) {
       // Below ground (DNG_main, dungeonPlay.ts) till out - saved on the dungeon's square, as from a place - or raised.
       if (g.inDungeon) {
-        await playDungeon(g, this.dungeonScreen);
+        // A prompt standing goes below with the party, and comes back up with it (a cheat's Go to, Exit dungeon), so
+        // neither side draws a second one beside it.
+        const standing = await playDungeon(g, this.dungeonScreen, this.prompted);
+        const at = logCursor(g);
         if (g.s.location === 0) {
           this.win = windowAt(this.p.x, this.p.y);
           g.restoreWorld();
+          // A prompt standing gives its row to the save's note, which is no command of the prompt's.
+          if (standing) {
+            const t = g.text;
+            t.select(MESSAGES);
+            t.moveTo(0, t.win.y);
+          }
           autosave(g);
         }
+        this.prompted = standing && logCursor(g) === at;
         continue;
       }
       if (this.clockStill) {
@@ -1153,6 +1173,7 @@ export class U4Play implements MoveWorld {
         turn = done === true && !g.inDungeon;
       } else {
         this.passed = false;
+        this.prompted = false;
         this.g.text.endTurn(); // a turn of its own, as Ultima V's "Zzzzzz" after its prompt (town.ts)
         this.say('Zzzzz');
         await g.p.sleep(500);
