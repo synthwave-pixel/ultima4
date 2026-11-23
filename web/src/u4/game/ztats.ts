@@ -64,7 +64,7 @@ export async function showZtats(g: U4Game, view: ZtatsView, first: number): Prom
     const lines = enhanced(g) ? listLines(g, page) : null;
     if (enhanced(g)) drawEnhancedPage(g, page, top);
     else drawRetroPage(g, page);
-    const k = await promptKey(g, () => view.idle?.());
+    const k = await promptKey(g, () => view.idle?.(), false); // a page: no cursor
     // Start or Select: the Pause menu over the page, as over any menu in play (game/input.ts menuKey asks g.play.pause,
     // U4Play's pauseOverMenu: saving grey, a command part done); the page drawn again after.
     if ((k === Pad.Start || k === Pad.Select) && g.inPlay && !g.paused && g.play.pause) {
@@ -139,7 +139,8 @@ export function xpMarks(g: U4Game): (member: number) => Mark | null {
   return (i) => {
     const m = g.s.members[i];
     const level = Math.max(1, Math.floor(m.maxHp / 100));
-    const room = 15 - Math.min(8, m.name.length);
+    // The line's fifteen cells less the name and the space kept before the numbers (enhanced.ts memberLine).
+    const room = 14 - Math.min(8, m.name.length);
     const colour = m.status === 'D' ? Colour.lightGray : levelFor(m.xp) > level ? Colour.levelBlue : Colour.brightWhite;
     const fits = (s: string): boolean => s.length <= room;
     if (level >= TOP_LEVEL) {
@@ -148,9 +149,11 @@ export function xpMarks(g: U4Game): (member: number) => Mark | null {
     }
     const next = `/${thousands(100 << (level - 1))}`;
     // Under a thousand against a next level in thousands, in tenths of a thousand as the next is (".8/1.6k").
-    const tenth = m.xp < 1000 ? (Math.floor(m.xp / 100) / 10).toFixed(1).replace(/^0/, '') : '';
+    const tenth = m.xp < 1000 && next.endsWith('k') ? (Math.floor(m.xp / 100) / 10).toFixed(1).replace(/^0/, '') : '';
     const nows = [thousands(m.xp), thousands(m.xp).replace('k', ''), thousands(m.xp, false).replace('k', ''), tenth];
-    const now = nows.find((n) => n && fits(n + next)) ?? thousands(m.xp, false).replace('k', '');
+    const now = nows.find((n) => n && fits(n + next));
+    // Where none fits with the next level's, the experience alone (an eight-letter name under a level of hundreds).
+    if (now === undefined) return { text: [thousands(m.xp), thousands(m.xp, false)].find(fits) ?? thousands(m.xp, false), colour };
     return { text: now + next, colour };
   };
 }

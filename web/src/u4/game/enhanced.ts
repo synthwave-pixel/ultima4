@@ -19,6 +19,7 @@ import type { AuraKind } from './aura.ts';
 import type { U4Game } from './game.ts';
 import { HORSE_W } from './move.ts';
 import type { Mark } from './shops.ts';
+import { U4_OWN } from '../ui/fonts.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
 
 /** Whether the Enhanced interface is chosen (Gameplay's Interface; settings.ts tileSet 'standard'). */
@@ -149,6 +150,18 @@ function cap(g: U4Game, side: number): void {
   [w.fg, w.bg] = [fg, bg];
 }
 
+/**
+ * The command prompt where the log's cursor stands: in Enhanced Ultima V's (frame.ts commandPrompt, leftArrow) - the
+ * border's cap in its blue, joined to the frame beside the log - and in Retro 1985's white arrow (Ultima IV's own 0x10).
+ */
+export function printPrompt(g: U4Game): void {
+  if (enhanced(g)) return cap(g, 2);
+  const t = g.text;
+  t.font = U4_OWN;
+  g.printChar(0x10);
+  t.font = 0;
+}
+
 /** A state's colour (Ultima V's frame.ts stateColour, as the ultima3 port's): poisoned green, asleep lavender, dead grey. */
 export const STATE_COLOUR: Record<string, number> = { P: Colour.brightGreen, S: Colour.lavender, D: Colour.lightGray };
 
@@ -184,12 +197,16 @@ function memberLine(g: U4Game, i: number, weigh?: (member: number) => Mark | nul
   const fg = t.win.fg;
   const dead = m.status === 'D';
   const state = STATE_COLOUR[m.status];
-  const name = m.name.slice(0, 8);
+  let name = m.name.slice(0, 8);
   const mark = weigh?.(i) ?? null;
-  const [now, most, nowColour] = mark
+  const [now, full, nowColour] = mark
     ? [mark.text, '', mark.colour]
     : [String(m.hp), `/${m.maxHp}`, dead ? Colour.lightGray : lowColour(m, fg)];
-  const gap = Math.max(0, WIDTH - name.length - now.length - most.length);
+  // Never past the line's fifteen cells: a mark too long for the name and the space cuts the name.
+  name = name.slice(0, Math.max(0, WIDTH - 1 - now.length));
+  // A space at least between the name and the numbers: the most dropped where both would not fit ("Geoffrey 600").
+  const most = name.length + 1 + now.length + full.length <= WIDTH ? full : '';
+  const gap = Math.max(1, WIDTH - name.length - now.length - most.length);
   const b = g.battle;
   // The member a pick rests on (memberPick.ts), else the fight's turn's: one bar.
   const turn = g.picked >= 0 ? g.picked === i : b !== null && b.turn === i;
@@ -277,10 +294,11 @@ export function enhancedPanel(g: U4Game, weigh?: (member: number) => Mark | null
   const was = t.current;
   t.select(0);
   for (let i = 0; i < 8; i++) memberLine(g, i, weigh);
-  const four = (n: number): string => String(n).padStart(4, '0');
+  // Plain numbers, as Ultima V's panel (frame.ts drawVitals, drawGold): the food at the line's start, the gold - or
+  // the hull aboard ship - at its end (1985's padded them to four digits: Retro's panel, play.ts).
   t.moveTo(LEFT, 9);
-  const food = `F:${four(Math.floor(s.food / 100))}`.padEnd(9);
-  g.print(`${food}${s.transport < HORSE_W ? `SHP:${String(s.hull).padStart(2, '0')}` : `G:${four(s.gold)}`}`.padEnd(WIDTH));
+  const right = s.transport < HORSE_W ? `SHP:${s.hull}` : `G:${s.gold}`;
+  g.print(`F:${Math.floor(s.food / 100)}`.padEnd(WIDTH - right.length) + right);
   drawBand(g);
   t.select(was);
 }
@@ -296,7 +314,7 @@ export const PHASE_GLYPH = (phase: number): number => 0x30 + (phase & 7);
 
 /**
  * The map's borders (Ultima V's frame.ts drawMoons, drawBottomLine; 1985's C_3A80 and C_353D): on the top, both moons'
- * phases side by side - no sky, Ultima IV has no hour - and on the bottom the wind's way, always (as 1985). Below
+ * phases spaced apart - no sky, Ultima IV has no hour - and on the bottom the wind's way, always (as 1985). Below
  * ground (`sky` null) the level on the top and the way faced on the bottom. While auto combat plays (`auto`:
  * autocombat.ts autoShown), "Auto" on the top in their place, as Ultima V's frame.ts autoTitle.
  */
@@ -311,7 +329,9 @@ export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: numb
   d.fill(40, 0, 151, 6);
   d.pen = Colour.brightWhite;
   d.line(40, 7, 151, 7);
-  t.moveTo(auto ? 9 : 10, 0);
+  // The moons spaced as Ultima V's sun and moons are (frame.ts drawMoons): cap, space, Trammel, space, Felucca, space,
+  // cap - cells 9-15, from the left cap of "Auto" (9-14).
+  t.moveTo(auto || sky ? 9 : 10, 0);
   cap(g, 2);
   if (auto) {
     t.win.fg = Colour.brightWhite;
@@ -320,8 +340,11 @@ export function enhancedBorders(g: U4Game, sky: { trammel: number; felucca: numb
   } else if (sky) {
     t.font = 1;
     t.win.fg = Colour.lightGray;
+    g.printChar(0x20);
     g.printChar(PHASE_GLYPH(sky.trammel));
+    g.printChar(0x20);
     g.printChar(PHASE_GLYPH(sky.felucca));
+    g.printChar(0x20);
     t.font = 0;
     t.win.fg = fg;
   } else g.print(`L${g.s.z + 1}`);

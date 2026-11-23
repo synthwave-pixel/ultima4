@@ -24,7 +24,7 @@ import { recolouredIn, retroFrame } from '../ui/retroFrame.ts';
 import { avatarLady, type U4Game } from './game.ts';
 import { playEffect } from '../audio/effects.ts';
 import type { EffectName } from '../audio/soundMap.ts';
-import { moveSounds } from './sounding.ts';
+import { flash, moveSounds } from './sounding.ts';
 import { musicAtPrompt } from './music.ts';
 import { Moons } from './moons.ts';
 import {
@@ -79,7 +79,7 @@ import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
-import { logCursor, logInSight, mirrorOffered, remastered } from './enhanced.ts';
+import { logCursor, logInSight, mirrorOffered, printPrompt, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawChamber, inChamber } from './codex.ts';
 import { drawDungeon } from './dungeonView.ts';
@@ -380,6 +380,10 @@ export class U4Play implements MoveWorld {
   get gates(): readonly [number, number][] {
     return this.g.data.exe.moongates;
   }
+  /** Enhanced's move words, which fold whole with a count (move.ts MoveWorld.foldWords); Retro's 1985's. */
+  get foldWords(): boolean {
+    return enhanced(this.g);
+  }
   rand(mask: number): number {
     return this.g.random(0, 255) & mask;
   }
@@ -393,7 +397,28 @@ export class U4Play implements MoveWorld {
   }
   /** The effects a move or a command asked for, in order (sounding.ts moveSounds): a gate's about the view drawn anew. */
   private sounded(): Promise<void> {
-    return moveSounds(this.g, this.asked.splice(0), () => this.refresh());
+    return moveSounds(
+      this.g,
+      this.asked.splice(0),
+      () => this.refresh(),
+      () => this.onGate(),
+    );
+  }
+
+  /**
+   * The view drawn with the party standing on the gate it stepped into (Enhanced's moongate, sounding.ts moveSounds):
+   * the party is already at the far gate (move.ts C_2A91), so the view is drawn about the open gate's square (the
+   * moons' gate: the only one open) and the party's place put back at once. Drawing alone: no roll, no turn.
+   */
+  private onGate(): void {
+    const s = this.p;
+    const [x, y] = [s.x, s.y];
+    [s.x, s.y] = [this.moons.gateX, this.moons.gateY];
+    try {
+      this.refresh();
+    } finally {
+      [s.x, s.y] = [x, y];
+    }
   }
   say(text: string): void {
     const t = this.g.text;
@@ -856,10 +881,11 @@ export class U4Play implements MoveWorld {
       if (moved === 'moved') afterStep(g, d);
       // C_2A91: both moons full, the gate is the Shrine of Spirituality's door (the screen flashed, Gra_09).
       if (moved === 'shrine') {
-        this.g.draw.invert(8, 8, 0xb7, 0xb7);
-        await playEffect(g, 'moongate');
-        await this.g.p.sleep(FLASH_MS);
-        this.g.draw.invert(8, 8, 0xb7, 0xb7);
+        // (sounding.ts flash: in Enhanced a moment's pulse, the sound going on, as Ultima V's)
+        await flash(g, async () => {
+          await playEffect(g, 'moongate');
+          await g.p.sleep(FLASH_MS);
+        });
         await shrine(g, this.shrineView, SPIRITUALITY_SHRINE);
       }
       if (moved === 'left') {
@@ -1195,6 +1221,8 @@ export class U4Play implements MoveWorld {
     liftDungeonMap(g);
     const log = t.windows[MESSAGES];
     const row = log.top + log.y;
+    // The prompt standing (its command, the Pause menu, under way): drawn again in the new interface's style.
+    const standing = g.promptAt !== null && g.promptAt === logCursor(g);
     const putBack = t.keep(0x18, LOG_TOP, LOG_RIGHT, 0x17);
     t.clearArea(0, 0, 0x27, 0x18);
     this.layout();
@@ -1202,6 +1230,13 @@ export class U4Play implements MoveWorld {
     const now = t.windows[MESSAGES];
     now.y = Math.max(0, Math.min(now.bottom - now.top, row - now.top));
     t.select(MESSAGES);
+    if (standing) {
+      const x = now.x;
+      t.moveTo(0, now.y);
+      printPrompt(g);
+      t.moveTo(x, now.y);
+      g.promptAt = logCursor(g);
+    }
     this.refresh();
     this.panel();
   }
@@ -1253,15 +1288,15 @@ export class U4Play implements MoveWorld {
         // A turn begins at its prompt, as at Ultima V's (frame.ts commandPrompt): the last one's lines are those this
         // one may fold into (ui/text.ts endTurn) - but for a prompt still standing, whose turn goes on.
         if (!this.prompted) t.endTurn();
-        t.font = U4_OWN;
-        if (!this.prompted) g.printChar(0x10); // the prompt (still standing after a menu backed out of)
         t.font = 0;
+        if (!this.prompted) printPrompt(g); // the prompt (still standing after a menu backed out of): enhanced.ts
         const prompt = logCursor(g);
+        g.promptAt = prompt; // (the screen laid out again meanwhile draws it again: relayout)
         // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
         g.awaitingCommand = true;
         const k = await promptKey(g, () => this.idle()).finally(() => (g.awaitingCommand = false));
         this.passed = false;
-        const got = await this.command(k);
+        const got = await this.command(k).finally(() => (g.promptAt = null));
         const done = got === BACK ? 'held' : got; // (no command asked from the prompt backs to a menu)
         await this.sounded();
         if (done === false) this.say('Bad command!');

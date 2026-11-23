@@ -47,16 +47,20 @@ function inBritain(): Seen & { printed: () => string; play: U4Play; states: stri
   g.random = (lo: number, hi: number) => (draws++, random(lo, hi));
   const print = s.p.text.printChar.bind(s.p.text);
   s.p.text.printChar = (ch: number) => {
-    raw += String.fromCharCode(ch);
+    // The borders' caps (the panel's, the moons') are no prompt: the prompt is the log's.
+    const capElsewhere = ch === 0x02 && s.p.text.current !== 2;
+    if (!capElsewhere) raw += String.fromCharCode(ch);
     // At each prompt: the wind, the dice drawn, the creatures' frames.
-    if (ch === 0x10) states.push(JSON.stringify([(play as unknown as { wind: number }).wind, draws, [...g.monsters.tile]]));
+    if (ch === 0x02 && !capElsewhere)
+      states.push(JSON.stringify([(play as unknown as { wind: number }).wind, draws, [...g.monsters.tile]]));
     print(ch);
   };
   return { ...s, printed: () => raw, play, states };
 }
 const run = async (s: { play: U4Play }) => expect(s.play.run()).rejects.toThrow(/ran out of keys/);
 /** Two prompts with no line between them. */
-const PROMPT = String.fromCharCode(0x10);
+/** The prompt as Enhanced draws it: the border's cap (enhanced.ts printPrompt). */
+const PROMPT = String.fromCharCode(0x02);
 const doubled = (raw: string): boolean => raw.split('\n').some((line) => line.split(PROMPT).length > 2);
 
 describe('the prompt after a look that spends no turn', () => {

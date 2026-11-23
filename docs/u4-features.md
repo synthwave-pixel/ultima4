@@ -38,6 +38,18 @@ Appearance also sets the status letters, the font (SixtyFour, a legible
 one, one for dyslexia, or the DOS lettering), scanlines, smooth motion and
 the dungeon map.
 
+**Flashes, prompt and panel (2026-11-23).** In Enhanced, a spell, a
+healer, Lord British's blessings and the gates flash the view for a
+moment, as Ultima V does, where 1985 held it inverted for the whole sound;
+a moongate takes the party in and sinks into the grass before the trip,
+as Ultima V's. The prompt is the frame's blue cap with a turning cursor
+after it; the gem map flashes the party's whole square; the panel keeps a
+space before every member's hit points and shows food and gold as plain
+numbers; the moons stand apart on the top border; a ship's lines keep
+their meaning when the log counts them ("South (x3)", "Slowed! (x3)"); and
+"*** Combat ***" has no blank lines about it. Retro keeps 1985's flashes,
+arrow, padded numbers and words.
+
 **Your own Avatar.** In the Remastered look a new character chooses a
 figure, skin, hair and clothes before a mirror, and Mirror on the command
 menu changes them again in any town.

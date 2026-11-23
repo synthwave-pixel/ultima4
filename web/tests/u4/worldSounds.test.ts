@@ -107,15 +107,17 @@ describe('moveSounds (play.ts’s, after a move)', () => {
     ]);
   });
 
-  it('flashes the gate’s warble over the view as it stood, then over the far gate’s', async () => {
+  it('flashes the gate’s warble over the view as it stood, then over the far gate’s (Retro)', async () => {
     const { g, p } = party();
+    g.options.tileSet = 'original'; // Enhanced's gate: flashes.test.ts
     const { drawn } = heard(g, p);
     await moveSounds(g, ['footstep', 'footstep', 'moongate'], () => void drawn.push('redraw'));
     expect(drawn).toEqual(['sound footstep', 'invert', 'sound moongate', 'invert', 'redraw', 'invert', 'sound moongate', 'invert']);
   });
 
-  it('asks nothing with the effects off, and still flashes and redraws', async () => {
+  it('asks nothing with the effects off, and still flashes and redraws (Retro)', async () => {
     const { g, p } = party();
+    g.options.tileSet = 'original';
     const { calls, drawn } = heard(g, p);
     g.soundOff = true;
     await moveSounds(g, ['footstep', 'moongate'], () => void drawn.push('redraw'));

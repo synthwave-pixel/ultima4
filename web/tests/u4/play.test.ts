@@ -148,7 +148,7 @@ describe('play in Britannia, by controller alone', () => {
     expect(g.s.transport).toBe(ON_FOOT);
     expect([n.baseTile[31], n.x[31], n.y[31]]).toEqual([0x12, x + 2, y]); // the ship, left where it came to
     expect(p.log).toContain('Board Frigate!');
-    expect(p.log).toContain('Sail East!');
+    expect(p.log.match(/East\n/g)).toHaveLength(2); // the step's and the sail's: Enhanced's sail says its way alone (move.ts foldWords)
     expect(g.s.moves).toBe(4); // four turns: the step, Board, the sail, X-it
   });
 });

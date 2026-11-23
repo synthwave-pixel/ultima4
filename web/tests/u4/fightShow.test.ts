@@ -450,7 +450,7 @@ describe('Sleep shown (Enhanced)', () => {
   }
 
   it('pulses each foe that falls asleep, one after another', async () => {
-    expect(await slept('standard')).toEqual(['pulse 5,5', 'unpulse', 'pulse 7,3', 'unpulse']);
+    expect(await slept('standard')).toEqual(['pulse view', 'unpulse', 'pulse 5,5', 'unpulse', 'pulse 7,3', 'unpulse']);
   });
 
   it('shows nothing in Retro', async () => {

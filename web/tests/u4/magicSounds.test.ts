@@ -43,8 +43,9 @@ describe('a spell (magic.ts C_63B4)', () => {
     return it;
   }
 
-  it('plays its notes, one a point of its cost, then its warble with the view flashed', async () => {
+  it('plays its notes, one a point of its cost, then its warble with the view flashed (Retro: inverted throughout)', async () => {
     const { g, p, view } = caster(SP.Light);
+    g.options.tileSet = 'original'; // Enhanced pulses a moment instead (flashes.test.ts)
     const { calls, drawn } = heard(p);
     await castSpell(g, view, 0, SP.Light);
     expect(calls).toEqual([
@@ -64,10 +65,11 @@ describe('a spell (magic.ts C_63B4)', () => {
 });
 
 describe('the blessings (U4_LB.C, U4_SHOPS.C)', () => {
-  it('heals with Lord British’s notes, then his blessing flashed', async () => {
+  it('heals with Lord British’s notes, then his blessing flashed (Retro: inverted throughout)', async () => {
     const p = new FakePlatform();
     const g = new U4Game(data, p);
     g.options.input = 'controller';
+    g.options.tileSet = 'original'; // Enhanced pulses a moment instead (flashes.test.ts)
     [g.s.size, g.s.members[0].name, g.s.metLordBritish, g.s.moves] = [1, 'Avatar', 1, 5000];
     [g.s.members[0].hp, g.s.members[0].maxHp, g.s.members[0].xp] = [10, 200, 0];
     [g.s.x, g.s.y] = data.exe.places[0];

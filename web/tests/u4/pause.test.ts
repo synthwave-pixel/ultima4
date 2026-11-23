@@ -405,12 +405,14 @@ function printed(p: FakePlatform): () => string {
   let raw = '';
   const print = p.text.printChar.bind(p.text);
   p.text.printChar = (ch: number) => {
-    raw += String.fromCharCode(ch);
+    // The borders' caps (the panel's, the moons') are no prompt: the prompt is the log's.
+    if (ch !== 0x02 || p.text.current === 2) raw += String.fromCharCode(ch);
     print(ch);
   };
   return () => raw;
 }
-const PROMPT = String.fromCharCode(0x10);
+/** The prompt as Enhanced draws it: the border's cap (enhanced.ts printPrompt). */
+const PROMPT = String.fromCharCode(0x02);
 /** Two prompts with nothing between on one line of the log. */
 const doubled = (raw: string): boolean => raw.split('\n').some((line) => line.split(PROMPT).length > 2);
 
@@ -448,6 +450,19 @@ describe('the Pause menu, held: nothing of the game moves, the prompt as it stoo
       script(g, p, [Pad.Start, 'Resume', Pad.Start, 'Resume', Pad.A, Pad.B]);
       await ranOut(new U4Play(g).run());
       expect(doubled(raw()), JSON.stringify(raw())).toBe(false);
+    }
+  });
+
+  it('leaves one prompt, in the new interface’s own, when the Interface is switched from the Pause menu (batch 3)', async () => {
+    for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
+      const { g, p } = make();
+      remasteredIn(g, p);
+      script(g, p, [Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B]);
+      await ranOut(new U4Play(g).run());
+      expect(g.options.tileSet).toBe('original');
+      const rows = p.rows.map((r) => r.slice(24, 40).join('').trimEnd());
+      const last = rows.findLastIndex((r) => r.includes('\x10') || r.includes('\x02'));
+      expect(rows[last], JSON.stringify(rows)).toBe('\x10'); // Retro's arrow alone, the Enhanced cap gone
     }
   });
 

@@ -31,7 +31,7 @@ import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { opensPause } from './pause.ts';
-import { logCursor } from './enhanced.ts';
+import { enhanced, logCursor } from './enhanced.ts';
 import { classMay, readyArm } from './arms.ts';
 import { auraIs } from './aura.ts';
 import { castInFight, watchMana } from './magic.ts';
@@ -1056,7 +1056,10 @@ export async function startFight(
   camp?: string,
   provoked = false,
 ): Promise<Ending> {
-  view.say('\n*** Combat ***\n'); // C_7DBC's sixteen letters, a star fewer each side to fit the log (LOG_RIGHT)
+  // C_7DBC's sixteen letters, a star fewer each side to fit the log (LOG_RIGHT), between blank lines; Enhanced on a
+  // line of its own, none blank about it, as Ultima V's "*** CONFLICT ***" (combat.ts prepareCombat).
+  if (!enhanced(g)) view.say('\n*** Combat ***\n');
+  else view.say(`${g.text.windows[2].x !== 0 ? '\n' : ''}*** Combat ***`); // (window 2: the log)
   void playEffect(g, 'combatStart');
   beginBattle(g, foeTile, from, camp).provoked = provoked;
   musicForPlace(g); // the fight's tune (music.ts)

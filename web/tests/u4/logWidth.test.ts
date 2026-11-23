@@ -38,7 +38,9 @@ describe('the log wraps inside the frame', () => {
       expect(lines.every((l) => l.length <= 15)).toBe(true);
       // Its words whole and in order, a word to a line's end where the next would not fit.
       // (Said after the prompt, which stands before it: run's, the keys run out.)
-      const said = lines.slice(lines.findIndex((l) => l.includes('A long'))).map((l) => l.replace('\x10', ''));
+      const said = lines
+        .slice(lines.findIndex((l) => l.includes('A long')))
+        .map((l) => (l[0] === '\x02' || l[0] === '\x10' ? l.slice(1) : l)); // the prompt: Enhanced's cap, Retro's arrow
       expect(said.join(' ')).toBe(LINE);
       expect(said[0]).toBe('A long line');
     });

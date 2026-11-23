@@ -1504,3 +1504,36 @@ the fuzz's 2,000 fights roll the same numbers before and after.
   shared characterQuestions.ts and menu.ts framedBox, Ultima V's too; the merchants' words are not yet put in
   quotes, which wants each shop line sorted into narration and speech.
 
+## Flashes, prompt and panel (2026-11-23)
+
+The third batch of the review that set Ultima IV beside Ultima V (`docs/superpowers/plans/2026-11-23-u4-flashes-panel.md`;
+`flashes.test.ts`, `promptCap.test.ts`, and the panel, gem map, log and pause tests). Enhanced only: Retro keeps 1985's
+behaviour exactly. No rule, roll or turn changed: the fuzz's 2,000 fights print the same before and after, and a gate
+stepped into rolls the same dice in either interface.
+
+- **The long pale wash.** 1985 inverted the view for as long as a warble sounded (Gra_09): a gate washed the screen for
+  over two seconds at the gate left and again at the gate reached, the healer and Lord British's blessings and
+  level-ups as long. On the colour page that was a flat grey-white wash. Enhanced washes the view half white for 100 ms,
+  as Ultima V's castEffect does (a look without the pulse inverts it for that moment), the sound playing to its end and
+  waited out; partial Avatarhood and the full moons' gate to Spirituality likewise.
+- **The moongate (Ultima V's moongate.ts).** At the gate stepped into, the view is drawn with the party on it, the gate
+  drawn in over them a pixel at a time and sinking into the grass - in Remastered a row at a time as Ultima V's, in the
+  other looks through Ultima IV's own rising frames turned about - while the gate's sound plays; then the far gate, with
+  a moment's pulse. The trip and its moment are 1985's.
+- **The prompt.** 1985's white arrow flush against the border stacked into a jagged edge; Enhanced draws Ultima V's
+  frame-coloured cap joined to the border, and Ultima V's cursor turns after it while a key is waited for. Switching
+  the Interface in play draws a standing prompt again in the new style.
+- **The gem map** flashes the party's whole 4x4 square in Enhanced (Ultima V's viewGem), where 1985 flashed one column
+  of it at a time.
+- **The panel.** An eight-letter name ran into its hit points ("Geoffrey600/600"): a space is always kept, the most
+  dropped where both would not fit. Food and gold are plain numbers, the gold at the line's end, as Ultima V's. The food
+  line stays straight under an eighth member: the box is nine text rows, with no room for a gap.
+- **The moons** stand apart on the top border (cap, space, a moon, space, a moon, space, cap).
+- **A ship's lines.** The fifteen-column log cut "Sail South!" and "Slow progress!" to "Sail (x3)" and "Slow (x3)" when
+  it counted them. Enhanced says a sail's way alone, as a step does and as Ultima V's ship does, and "Slowed!" for the
+  wind's or the ground's hold, both whole with their count.
+- **The log's blank lines.** Ultima V says "*** CONFLICT ***" with no blank line about it; Enhanced's "*** Combat ***"
+  now does the same. The blank line before a place's name and the "(saved)" note stay: Ultima V prints both.
+- **Not done here.** A hard edge shows in Remastered where deep water meets shallower water (the shared painter,
+  ui/shore.ts); whether Ultima V shows the same was not checked, so it is left as found.
+

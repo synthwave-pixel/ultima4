@@ -75,6 +75,11 @@ export class U4Game extends GameCore {
   autoKill = false;
   /** The effects a rule that cannot wait has started, each after the last (sounding.ts soundAfter): done when all are. */
   sounding: Promise<void> = Promise.resolve();
+  /**
+   * Where the log's cursor stood right after the command prompt (enhanced.ts logCursor) while its command is under way,
+   * else null: the screen laid out again in the other interface (play.ts relayout) draws the prompt again in its style.
+   */
+  promptAt: string | null = null;
 
   constructor(
     readonly data: U4Data,

@@ -71,7 +71,16 @@ export interface MoveWorld {
   hornSounding?: boolean;
   /** An effect the move sounds (audio/soundMap.ts), played once it is made (play.ts, sounding.ts moveSounds). */
   effect?(name: EffectName): void;
+  /**
+   * Enhanced's words, which fold whole with a count in the fifteen-column log (ui/text.ts): a sail says its way alone, as
+   * a step does and as Ultima V's ship does, and the wind's or the ground's hold "Slowed!". Retro keeps 1985's ("Sail
+   * South!", "Slow progress!"), which a count cuts to their first word.
+   */
+  foldWords?: boolean;
 }
+
+/** The hold of the wind or the ground (C_2A5A, C_2B19's slowed), in either interface's words (MoveWorld.foldWords). */
+const slow = (w: MoveWorld): string => (w.foldWords ? 'Slowed!' : 'Slow progress!');
 
 /**
  * What came of a move: 'shrine' where both moons were full at the gate (the Shrine of Spirituality, plan to come);
@@ -144,7 +153,7 @@ function step(w: MoveWorld, d: Dir): Moved {
     return 'stayed';
   }
   if (slowed(w, t)) {
-    w.say('Slow progress!');
+    w.say(slow(w));
     return 'moved';
   }
   w.effect?.(click(w));
@@ -169,11 +178,11 @@ export function move(w: MoveWorld, d: Dir): Moved {
       w.say(`Turn ${DIR_NAME[d]}!`);
       return 'stayed';
     }
-    w.say(`Sail ${DIR_NAME[d]}!`);
+    w.say(w.foldWords ? DIR_NAME[d] : `Sail ${DIR_NAME[d]}!`);
     const a = w.around();
     const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
     if (!sailable(t)) blocked(w);
-    else if (!windAllows(w, n)) w.say('Slow progress!');
+    else if (!windAllows(w, n)) w.say(slow(w));
     else {
       go(w, d);
       if (d === 'E' && p.x === 0xdd && p.y === 0xe0) pirates(w.npcs);

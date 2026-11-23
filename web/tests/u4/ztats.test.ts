@@ -684,6 +684,24 @@ describe('XP on the Ztats line (Enhanced; Ultima V’s frame.ts xpNumbers)', () 
     expect(xpMarks(g)(0)?.colour).toBe(Colour.lightGray);
   });
 
+  it('leaves the space before the numbers (batch 3): fourteen cells less the name, never onto the frame', () => {
+    const { g, p } = make('standard');
+    const m = g.s.members[0];
+    // An eight-letter name leaves six: the experience alone where it and the next level's will not fit.
+    Object.assign(m, { name: 'Geoffrey', maxHp: 300, xp: 350, status: 'G' });
+    expect(xpMarks(g)(0)?.text).toBe('350');
+    Object.assign(m, { name: 'Shamino', maxHp: 500, xp: 1200 });
+    expect(xpMarks(g)(0)?.text).toBe('1/1.6k');
+    // Drawn: the line ends at column 38, the border's column 39 left clear.
+    g.s.size = 1;
+    m.name = 'Geoffrey';
+    m.maxHp = 300;
+    m.xp = 350;
+    drawEnhancedFrame(g);
+    enhancedPanel(g, xpMarks(g));
+    expect(p.rows[1].slice(24, 40).join('')).toBe('Geoffrey    350 ');
+  });
+
   it('shows XP on the panel while A’s bar rests on Ztats, and hit points again off it - by controller alone', async () => {
     for (const tileSet of ['standard', 'original'] as const) {
       const { g, p } = party(3);
