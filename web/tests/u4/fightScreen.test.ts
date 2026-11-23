@@ -46,9 +46,9 @@ describe("the play screen's show in a fight", () => {
       expect(squares.get('4,5')).toBe(0x04); // gone
     });
 
-  it('inverts a member’s row on the panel: the sixteen columns in Retro, the fifteen inside the frame in Enhanced', () => {
+  it('inverts a member’s row on the panel: its fifteen columns inside the frame, in either interface', () => {
     for (const [tileSet, right] of [
-      ['original', 319],
+      ['original', 311],
       ['standard', 311],
     ] as const) {
       const f = field([[4, 5]], 2);

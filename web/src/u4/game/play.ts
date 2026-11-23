@@ -191,8 +191,8 @@ export class U4Play implements MoveWorld {
     },
     view: () => drawSquares(this.g, this.scene),
     clear: () => this.refresh(),
-    // The panel's line: 1985's sixteen columns, the Enhanced panel's fifteen inside its frame (Ultima V's invertMember).
-    row: (i) => this.g.draw.invert(0xc0, i * 8 + 8, enhanced(this.g) ? 0x137 : 0x13f, i * 8 + 0xf),
+    // The panel's line, its fifteen columns inside the frame's right border (Ultima V's invertMember).
+    row: (i) => this.g.draw.invert(0xc0, i * 8 + 8, 0x137, i * 8 + 0xf),
   };
   /** The fight's screen (combat.ts): the view, the log, the map going on, the panel, and what a blow shows. */
   private readonly combatView: CombatView = {
