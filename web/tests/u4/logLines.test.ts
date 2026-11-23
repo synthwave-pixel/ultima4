@@ -10,7 +10,7 @@ import { setDevMode } from '../../src/devMode.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
-import { fight, type CombatView } from '../../src/u4/game/combat.ts';
+import { fight, slayFoes, startFight, type CombatView } from '../../src/u4/game/combat.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
@@ -183,6 +183,39 @@ describe('one prompt at a time', () => {
     expect(rows.filter((r) => r === PROMPT)).toEqual([PROMPT]);
     expect(rows.at(-1)).toBe(PROMPT);
   });
+});
+
+/**
+ * Batch 3, item 7: the log's blank lines beside Ultima V's. Ultima V says "*** CONFLICT ***" on a line of its own,
+ * none blank about it; Enhanced trims 1985's blank lines about "*** Combat ***" so. A place's name keeps its blank line
+ * and "(saved)" its line: Ultima V prints both too (outdoors.ts enterSettlement's "\n\n", storage.ts autosave).
+ */
+describe('a fight begun: "*** Combat ***"', () => {
+  for (const [look, want] of [
+    ['standard', ['Attack-North', '*** Combat ***', 'Mariah with']],
+    ['original', ['Attack-North', '', '*** Combat ***', '', 'Mariah with']],
+  ] as const)
+    it(`${look === 'standard' ? 'Enhanced: no blank line about it, as Ultima V' : 'Retro: 1985’s blank lines'}`, async () => {
+      const f = field([]);
+      const g = f.g;
+      g.options.tileSet = look;
+      g.text.setWindow(2, 0x18, 0xc, 0x26, 0x17); // the log as play.ts lays it (LOG_RIGHT)
+      g.text.select(2);
+      g.text.moveTo(0, 0);
+      const view: CombatView = {
+        ...f.view,
+        say: (t) => {
+          g.text.select(2);
+          g.print(`${t}\n`);
+        },
+      };
+      view.say('Attack-North');
+      f.p.keys.push(Pad.B);
+      expect(await startFight(g, view, 0xc0, null, async (gg) => void slayFoes(gg))).toBe('won');
+      const rows = f.p.rows.slice(0x0c, 0x18).map((r) => r.slice(0x18, 0x27).join('').trimEnd());
+      const from = rows.indexOf('Attack-North');
+      expect(rows.slice(from, from + want.length)).toEqual(want); // the first fighter's line next
+    });
 });
 
 describe("a fighter's line", () => {
