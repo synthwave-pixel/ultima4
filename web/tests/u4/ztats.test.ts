@@ -259,6 +259,22 @@ describe("1985's pages in Retro (ztatsRetro.ts)", () => {
     expect(fills).toContainEqual([192, 0, 311, 6, Colour.brightBlue]);
     expect(lines).toContainEqual([192, 7, 311, 7, Colour.lightGray]);
   });
+
+  // A look with frame colours of its own draws START in the EGA's blue and white, which the flat frame shows in its
+  // two (retroFrame.ts): the strip laid in 1985's light blue and grey stayed on the panel's top, a foreign band.
+  it('lays it in the EGA blue and white a look with frame colours of its own recolours, as START is drawn there', () => {
+    const { g, fills, lines, fonts } = make();
+    g.options.tiles = 'pc-cga';
+    drawRetroPage(g, 0);
+    expect(fills).toContainEqual([192, 0, 311, 6, Colour.blue]);
+    expect(fills).not.toContainEqual([192, 0, 311, 6, Colour.brightBlue]);
+    expect([...fonts.values()].filter(([font]) => font === U4_OWN).map(([, fg]) => fg)).not.toContain(Colour.brightBlue);
+    fills.length = 0;
+    lines.length = 0;
+    retroDone(g);
+    expect(fills).toContainEqual([192, 0, 311, 6, Colour.blue]);
+    expect(lines).toContainEqual([192, 7, 311, 7, Colour.brightWhite]);
+  });
 });
 
 describe("Ultima V's Enhanced layout, Ultima IV's content (ztatsEnhanced.ts)", () => {

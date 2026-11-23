@@ -9,6 +9,7 @@
 
 import { Colour } from '../../ui/colours.ts';
 import { U4_OWN } from '../ui/fonts.ts';
+import { recolouredIn } from '../ui/retroFrame.ts';
 import type { U4Game } from './game.ts';
 import { ITEM } from './search.ts';
 import { ARMOUR, EQUIPMENT, ITEMS, MIXTURES, REAGENTS, WEAPONS } from './ztats.ts';
@@ -50,9 +51,20 @@ function own(g: U4Game, x: number, y: number, code: number, colour?: number): vo
 }
 
 /**
+ * START's two colours as Retro draws the frame (retroFrame.ts): 1985's light blue and light grey, or - in a look with
+ * frame colours of its own - the EGA's blue and white, which the screen's flat frame shows in the look's two. The
+ * strip laid again over the panel is drawn in the same, or it stands on the frame as a band of another colour.
+ */
+function frameColours(g: U4Game): { blue: number; grey: number } {
+  return recolouredIn(g.options.tiles, g.data.files)
+    ? { blue: Colour.blue, grey: Colour.brightWhite }
+    : { blue: Colour.brightBlue, grey: Colour.lightGray };
+}
+
+/**
  * C_45D6: `s` centred on row `y` by its length (at most twelve, made even), `shift` columns over - on the top border
- * between CHARSET's brackets (bright blue: the port draws CHARSET's signs in one colour, as it does the prompt). 1985
- * printed a longer title whole, its closing bracket past the panel; it is cut to the twelve it was measured by.
+ * between CHARSET's brackets (the frame's blue: the port draws CHARSET's signs in one colour, as it does the prompt).
+ * 1985 printed a longer title whole, its closing bracket past the panel; it is cut to the twelve it was measured by.
  */
 function centred(g: U4Game, y: number, s: string, shift = 0): void {
   const text = s.slice(0, TITLE_MOST);
@@ -61,22 +73,23 @@ function centred(g: U4Game, y: number, s: string, shift = 0): void {
   let x = (di >= 8 ? 1 : 0) + ((TITLE_MOST - di) >> 1) + shift + 25;
   if (y === 0) {
     x--;
-    own(g, x++, 0, OPEN, Colour.brightBlue);
+    own(g, x++, 0, OPEN, frameColours(g).blue);
   }
   at(g, x, y, text);
-  if (y === 0) own(g, x + text.length, 0, CLOSE, Colour.brightBlue);
+  if (y === 0) own(g, x + text.length, 0, CLOSE, frameColours(g).blue);
 }
 
 /**
  * C_4649: the top border over the panel laid again - CHARSET's 0x0D across columns 24-38, drawn as its two rows of
- * pixels, bright blue and a light grey foot (the glyph's own colours).
+ * pixels, the frame's blue and a foot of its grey (the glyph's own colours, START's: frameColours).
  */
 function border(g: U4Game): void {
   const d = g.draw;
+  const { blue, grey } = frameColours(g);
   g.text.clearArea(LEFT, 0, RIGHT, 0);
-  d.pen = Colour.brightBlue;
+  d.pen = blue;
   d.fill(LEFT * 8, 0, RIGHT * 8 + 7, 6);
-  d.pen = Colour.lightGray;
+  d.pen = grey;
   d.line(LEFT * 8, 7, RIGHT * 8 + 7, 7);
 }
 
