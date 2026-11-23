@@ -52,6 +52,7 @@ import { partyDead, raised } from './death.ts';
 import { attackable, attackAt, costsKarma, takeFromMap, trollAt } from './attack.ts';
 import { startFight, type CombatView, type Ending } from './combat.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
+import { autoShown } from './autocombat.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
 import { chestUnder, openChest } from './chest.ts';
@@ -556,7 +557,8 @@ export class U4Play implements MoveWorld {
     if (enhanced(g)) {
       enhancedPanel(g, weigh);
       const m = this.moons;
-      enhancedBorders(g, g.inDungeon ? null : { trammel: m.trammelPhase, felucca: m.feluccaPhase, wind: this.wind });
+      // "Auto" in the moons' place while auto combat plays (autocombat.ts autoShown).
+      enhancedBorders(g, g.inDungeon ? null : { trammel: m.trammelPhase, felucca: m.feluccaPhase, wind: this.wind }, autoShown(g));
       return;
     }
     const was = t.current;

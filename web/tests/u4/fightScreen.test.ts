@@ -3,6 +3,8 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import type { CombatView } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
+import { drawEnhancedFrame, enhancedBorders } from '../../src/u4/game/enhanced.ts';
+import { autoShown } from '../../src/u4/game/autocombat.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { field, type Fight } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
@@ -79,6 +81,44 @@ describe("Retro's panel in a fight", () => {
     f.b.turn = -1;
     panel(play);
     expect([1, 2, 3].map(barred)).toEqual([false, false, false]);
+  });
+});
+
+describe('"Auto" on the frame while auto combat plays (Ultima V\'s autoTitle)', () => {
+  it('says Auto on the map’s top border in place of the moons', () => {
+    const f = field([[3, 5]]);
+    f.g.options.tileSet = 'standard';
+    drawEnhancedFrame(f.g);
+    enhancedBorders(f.g, { trammel: 4, felucca: 4, wind: 1 }, true);
+    expect(f.p.rows[0].slice(10, 14).join('')).toBe('Auto');
+    enhancedBorders(f.g, { trammel: 4, felucca: 4, wind: 1 });
+    expect(f.p.rows[0].slice(10, 14).join('')).not.toBe('Auto');
+  });
+
+  it('is shown while auto combat plays the turn in hand, or the foes’ half for the party', () => {
+    const f = field([[8, 8]], 2);
+    const at = (turn: number): boolean => ((f.b.turn = turn), autoShown(f.g));
+    f.g.options.autoCombat = 'all';
+    expect([at(0), at(1), at(-1)]).toEqual([true, true, true]);
+    f.g.options.autoCombat = 'allies';
+    expect([at(0), at(1), at(-1)]).toEqual([false, true, true]);
+    f.g.options.autoCombat = 'off';
+    expect([at(0), at(1), at(-1)]).toEqual([false, false, false]);
+    f.g.options.autoCombat = 'all';
+    f.g.battle = null;
+    expect(autoShown(f.g)).toBe(false);
+  });
+
+  it('is drawn by the Enhanced panel in a fight played by auto combat, never in Retro', () => {
+    for (const tileSet of ['standard', 'original'] as const) {
+      const f = field([[8, 8]]);
+      f.g.options.autoCombat = 'all';
+      const { play } = onScreen(f, tileSet);
+      if (tileSet === 'standard') drawEnhancedFrame(f.g);
+      f.b.turn = 0;
+      panel(play);
+      expect(f.p.rows[0].slice(10, 14).join('') === 'Auto', tileSet).toBe(tileSet === 'standard');
+    }
   });
 });
 
