@@ -8,7 +8,9 @@
  * at arm's length, and oil not at all (unless the last flask, kept): thrown, they are the party's stock spent, the
  * player's to choose - their turn is theirs, as is a halberd's with a foe beside (it reaches two squares, not one). All plays every
  * member; Allies every one but the Avatar (the first). B twice in quick succession turns it off; any other key pressed
- * meanwhile is let go. A fight going nowhere - thirty turns, or twelve rounds, with no foe hurt or down - is handed back.
+ * meanwhile is let go. A fight going nowhere - thirty turns, or twelve rounds, with no foe hurt or down - is handed back,
+ * at once where only foes that never move (a mimic, a reaper) are left and no member can reach one; a dungeon room
+ * with no foe left is handed back at once for the rest of its fight, the way out being the player's.
  * The innocent (a townsman, a creature not evil) are left alone in a fight the party began, in every mode (the
  * owner's): theirs is the player's choice, as killing one costs karma in Modern; with only they left, it is handed back.
  */
@@ -35,22 +37,28 @@ const MAX_IDLE_ROUNDS = 12;
 const BACK_TWICE_MS = 400;
 const DAGGER = 2;
 const OIL = 9;
+/** The foes that never move (foes.ts foeTurn): a mimic, a reaper. */
+const ROOTED = new Set([0xac, 0xb0]);
 /** What burns, poisons or sleeps whoever ends a turn on it (combat.ts afterTurn). */
 const HARMFUL = new Set([0x03, 0x44, 0x46, 0x47, 0x4c]);
 const DIR_KEY: Record<Dir, number> = { N: K.Up, E: K.Right, S: K.Down, W: K.Left };
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
 
-/** A fight's auto play: the foes' standing at the last turn that lowered it, the idle turns since, held for Allies. */
+/**
+ * A fight's auto play: the foes' standing at the last turn that lowered it, the idle turns since, held for Allies;
+ * `cleared`, a room left with no foe, whose way out is the player's for the rest of the fight.
+ */
 interface Watch {
   progress: number;
   idle: number;
   held: boolean;
   backAt: number;
+  cleared: boolean;
 }
 const watches = new WeakMap<Battle, Watch>();
 const watch = (b: Battle): Watch => {
   let w = watches.get(b);
-  if (!w) watches.set(b, (w = { progress: Infinity, idle: 0, held: false, backAt: -Infinity }));
+  if (!w) watches.set(b, (w = { progress: Infinity, idle: 0, held: false, backAt: -Infinity, cleared: false }));
   return w;
 };
 
@@ -75,7 +83,7 @@ export function setAutoCombat(g: U4Game, mode: AutoCombat): void {
 /** Whether member `i`'s turn is played for the player now. */
 export function autoPlays(g: U4Game, i: number): boolean {
   const mode = g.options.autoCombat;
-  if (mode === 'off' || !g.battle) return false;
+  if (mode === 'off' || !g.battle || watch(g.battle).cleared) return false;
   return mode === 'all' || (i !== 0 && !watch(g.battle).held);
 }
 
@@ -133,6 +141,9 @@ function firstStep(g: U4Game, i: number, harm: boolean): Dir | null {
   return null;
 }
 
+/** Whether member `j` has a way, over anything they may step onto, to a square they would strike a foe from. */
+const reaches = (g: U4Game, j: number): boolean => firstStep(g, j, true) !== null;
+
 /**
  * The keys pressed while auto combat played: B twice in quick succession turns it off ('off'); Start, Select, Escape or
  * a lost focus asks for the Pause menu there ('pause': Ultima V's autoTurnKey, in either input), where Auto combat can
@@ -170,7 +181,8 @@ function turnedOff(g: U4Game, w: Watch, say: (text: string) => void): 'off' | 'p
 export async function heedKeys(g: U4Game, view: CombatView): Promise<void> {
   const b = g.battle;
   const mode = g.options.autoCombat;
-  if (!b || mode === 'off') return;
+  // (A room cleared: every turn the player's, the keys theirs.)
+  if (!b || mode === 'off' || watch(b).cleared) return;
   const standing = b.party[0] !== null && g.s.members[0].status !== 'D';
   if (mode === 'allies' && (standing || watch(b).held)) return;
   if (turnedOff(g, watch(b), (t) => view.say(t)) === 'pause') await view.pause?.();
@@ -194,6 +206,13 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   if (pressed === 'off') return [];
   // The Pause menu asked for: Start, which the member's turn opens it on (combat.ts), the turn then asked again.
   if (pressed === 'pause') return [Pad.Start];
+  // A dungeon room with no foe left (its fight goes on till the party walks out: combat.ts ended): which side it
+  // leaves by is the player's, handed back at once for the rest of the fight - the setting kept, nothing to fight.
+  if (b.room && !b.foes.some(Boolean)) {
+    w.cleared = true;
+    say('Room cleared');
+    return [];
+  }
   // Only the innocent left, in a fight the party began: theirs is the player's choice.
   if (b.foes.some(Boolean) && b.foes.every((f) => !f || spared(b, f))) {
     say('Auto combat spares the innocent');
@@ -203,6 +222,16 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   const left = b.foes.reduce((n, f) => n + (f ? 1000 + f.hp : 0), 0);
   if (left < w.progress) [w.progress, w.idle] = [left, 0];
   else if (++w.idle > Math.max(MAX_IDLE, MAX_IDLE_ROUNDS * b.party.filter(Boolean).length)) {
+    [w.idle, w.progress] = [0, Infinity];
+    handBack(g, w, say);
+    return [];
+  }
+  // Only foes that never move left, and none of the party able to strike one or step towards one (walled in): a
+  // fight going nowhere, handed back now rather than thirty turns on.
+  if (
+    b.foes.every((f) => !f || spared(b, f) || ROOTED.has(f.base)) &&
+    !b.party.some((p, j) => p && (strikes(g, j).length || reaches(g, j)))
+  ) {
     [w.idle, w.progress] = [0, Infinity];
     handBack(g, w, say);
     return [];
