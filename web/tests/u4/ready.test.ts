@@ -18,6 +18,8 @@ beforeEach(memoryStore);
 afterEach(() => useStore());
 
 const STAFF = 1;
+/** AVATAR.EXE's tables (magicHelpers' game data). */
+const data = () => party(1).g.data.exe;
 const SWORD = 6;
 const LEATHER = 2;
 const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
@@ -109,6 +111,50 @@ describe('Ready and Wear out of a fight, by pad', () => {
     script(g, p, [Pad.A, 'Ready weapon', 'M1', `${g.data.exe.weaponNames[SWORD]} (1)`]);
     await ranOut(new U4Play(g).run());
     expect(g.s.members[1].weapon).toBe(SWORD);
+  });
+});
+
+describe('the ware under the bar as a card on the panel (Ultima V’s readyCard): how it weighs against what is held', () => {
+  /** The panel's rows 0-8 (the box's border too) while the bar is on line `at` of the ware list titled `title`. */
+  function cardAt(
+    keys: (string | number)[],
+    title: string,
+    label: string,
+    setup: (g: ReturnType<typeof party>['g']) => void,
+    fightToo = false,
+  ) {
+    const { g, p } = party(2);
+    setup(g);
+    let card = '';
+    const seen = script(g, p, keys);
+    const next = p.next!;
+    p.next = () => {
+      const m = g.menuShown;
+      if (m?.title === title && m.labels[m.at] === label && !card)
+        card = p.rows
+          .slice(0, 9)
+          .map((r) => r.slice(24, 40).join(''))
+          .join('|');
+      return next();
+    };
+    return { g, p, seen, run: () => new U4Play(g).run(), card: () => card, fightToo };
+  }
+
+  it('a sword for a fighter with a staff: better, by how much; for a mage, the class’s refusal', async () => {
+    const sword = `${data().weaponNames[SWORD]} (1)`;
+    const it = cardAt([Pad.A, 'Ready weapon', 'M1', sword], 'Ready Weapon', sword, (g) => {
+      g.s.members[1].weapon = STAFF;
+      g.s.weapons[SWORD] = 1;
+    });
+    await ranOut(it.run());
+    const v = data().weaponValues;
+    expect(it.card()).toContain(`Now: ${data().weaponNames[STAFF]}`);
+    expect(it.card()).toContain(`+${v[SWORD] - v[STAFF]}`);
+    const mage = cardAt([Pad.A, 'Ready weapon', 'M0', sword], 'Ready Weapon', sword, (g) => {
+      g.s.weapons[SWORD] = 1;
+    });
+    await ranOut(mage.run());
+    expect(mage.card().replace(/[|\s]+/g, ' ')).toContain('may NOT use');
   });
 });
 

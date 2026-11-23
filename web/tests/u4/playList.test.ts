@@ -7,6 +7,7 @@ import { chooseInPlay, fitLine, listWidth, playRows } from '../../src/u4/game/pl
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { field } from './fightHelpers.ts';
 import { memoryStore, party } from './magicHelpers.ts';
+import { script } from './menuScript.ts';
 
 /**
  * The lists of play as boxes low in the view (the port's, as Ultima V's offers.ts playRows): framed as a talk's menu
@@ -117,5 +118,37 @@ describe('the lists open as boxes, the map going on round them', () => {
     expect(at).toBe(-1);
     expect(card.replace(/[|\s]+/g, ' ')).toContain('What this line does.');
     expect(panels).toBeGreaterThan(0);
+  });
+});
+
+describe('mana in sight: the bar on Cast or Mix in the Commands menu (Ultima V’s offers.ts)', () => {
+  it('shows each member’s magic on the panel under Mana, a dash for one who casts none; off it, the hit points', async () => {
+    for (const tileSet of ['standard', 'original'] as const) {
+      const { g, p } = party(2);
+      g.options.tileSet = tileSet;
+      const panels: Record<string, string> = {};
+      const seen = script(g, p, [Pad.A, 'Pass']); // the bar walked down past Cast and Mix
+      const next = p.next!;
+      p.next = () => {
+        const m = g.menuShown;
+        const line = m?.title === 'Commands' ? m.labels[m.at] : '';
+        if (line && !(line in panels))
+          panels[line] = p.rows
+            .slice(0, 3)
+            .map((r) => r.slice(24, 40).join(''))
+            .join('|');
+        return next();
+      };
+      await ranOut(new U4Play(g).run());
+      expect(seen.length).toBeGreaterThan(0);
+      if (tileSet === 'standard') {
+        expect(panels.Cast).toContain('Mana');
+        expect(panels.Cast).toContain('50/60');
+        expect(panels.Mix).toContain('50/60');
+      } else expect(panels.Cast).toContain('M:50');
+      expect(panels.Cast, tileSet).toMatch(/M1 +(M: )?-/);
+      expect(panels.Search ?? panels.Pass).not.toContain('Mana');
+      expect(panels.Search ?? panels.Pass).toContain('100');
+    }
   });
 });

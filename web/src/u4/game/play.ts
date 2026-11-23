@@ -65,7 +65,7 @@ import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
-import { castCommand } from './magic.ts';
+import { castCommand, watchMana } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
 import { search, somethingHere, type SearchView } from './search.ts';
 import { opensPause, pauseMenu } from './pause.ts';
@@ -876,11 +876,18 @@ export class U4Play implements MoveWorld {
         const items = this.offers();
         // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
         const unwatch = watchXp(g, this.ztatsView, (bar) => items[bar]?.label === plainName(g, 'Ztats'));
+        // And on Cast or Mix, the party's magic (magic.ts watchMana).
+        const unmana = watchMana(
+          g,
+          (w) => this.panel(w),
+          (bar) => items[bar]?.magic !== undefined,
+        );
         let i: number;
         try {
           // A box low in the view, the map going on round it (playList.ts, Ultima V's playRows).
           i = await chooseInPlay(g, 'Commands', items, at, () => this.panel());
         } finally {
+          unmana();
           unwatch();
         }
         this.refresh();

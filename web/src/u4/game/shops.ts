@@ -156,7 +156,7 @@ export const MOST_GOLD = 9999;
 export const dialStart = (g: U4Game): number => (g.options.input === 'letters' ? 0 : 1);
 
 /** An armoury: the weaponsmith's or the armourer's tables, and what the party has of them. */
-interface Arms {
+export interface Arms {
   shop: ArmsShop;
   /** The wares' names (D_1E98[37...] or [53...]). */
   names: string[];
@@ -185,6 +185,9 @@ function weaponArms(g: U4Game): Arms {
     cantPayEnds: false,
   };
 }
+
+/** The weaponsmith's or the armourer's arms by their kind (Ready's card weighs a ware as the shop does: wareCard.ts). */
+export const armsOf = (g: U4Game, kind: ArmKind): Arms => (kind === 'weapon' ? weaponArms(g) : armourArms(g));
 
 function armourArms(g: U4Game): Arms {
   const t = g.data.exe;

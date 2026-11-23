@@ -27,7 +27,8 @@ import { FLEEING } from './blows.ts';
 import { chestInFight, openChest } from './chest.ts';
 import { foeAt, nextSquare, strikeShown, wake, type CombatView } from './combat.ts';
 import { fly, sleptShown } from './fightShow.ts';
-import { enhanced } from './enhanced.ts';
+import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
+import type { Mark } from './shops.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
 import { inWindow, windowAt } from './wanderers.ts';
@@ -532,16 +533,49 @@ export async function castSpell(g: U4Game, view: MagicView, caster: number, spel
 }
 
 /**
- * What each member's row shows while the caster is chosen: their magic, grey for one whose class holds none - and in
- * 1985's panel their state's letter after it, as the hit points have it; the Enhanced panel shows the state by the
- * name's colour alone (enhanced.ts).
+ * What each member's row shows while the caster is chosen, or the Commands menu's bar is on Cast or Mix (watchMana): their
+ * magic in the hit points' place, as Ultima V's panel shows mana (frame.ts) - in Enhanced over the most their class and
+ * intelligence hold ("50/60"), in 1985's panel "M:50"; a dash, grey, for one whose class holds none.
  */
-function magicMarks(g: U4Game): (i: number) => { text: string; colour: number } | null {
+export function magicMarks(g: U4Game): (i: number) => { text: string; colour: number } | null {
   return (i) => {
     const m = g.s.members[i];
     if (i >= g.s.size) return null;
-    const mp = String(m.mp).padStart(3);
-    return { text: enhanced(g) ? mp.trim() : `${mp}${m.status}`, colour: manaCap(m.cls, m.int) ? Colour.mana : Colour.darkGray };
+    const cap = manaCap(m.cls, m.int);
+    if (!cap) return { text: enhanced(g) ? '-' : 'M: -', colour: Colour.darkGray };
+    return { text: enhanced(g) ? `${m.mp}/${cap}` : `M:${String(m.mp).padStart(2)}`, colour: Colour.mana };
+  };
+}
+
+/**
+ * While a Commands menu is up, its bar on the line `isMagic` names (Cast, Mix): the panel shows each member's magic
+ * (magicMarks) and, in Enhanced, the box's top border says Mana, as Ultima V's command menu does (offers.ts); off it,
+ * the hit points again. Chains the menu's earlier watcher; the function given back ends it, the panel put back. (As
+ * ztats.ts watchXp shows experience on Ztats.)
+ */
+export function watchMana(g: U4Game, panel: (weigh?: (m: number) => Mark | null) => void, isMagic: (at: number) => boolean): () => void {
+  const was = g.choiceWatch;
+  let shown = false;
+  g.choiceWatch = (at, title) => {
+    const on = title === 'Commands' && isMagic(at);
+    // Off it: the panel put back before the earlier watchers draw theirs (the XP on Ztats), and drawn after theirs on it.
+    if (shown && !on) {
+      shown = false;
+      panel();
+      if (enhanced(g)) clearBoxTitle(g);
+    }
+    was?.(at, title);
+    if (!on) return;
+    shown = true;
+    panel(magicMarks(g));
+    if (enhanced(g)) boxTitle(g, 'Mana');
+  };
+  return () => {
+    g.choiceWatch = was;
+    if (!shown) return;
+    shown = false;
+    panel();
+    if (enhanced(g)) clearBoxTitle(g);
   };
 }
 

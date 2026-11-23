@@ -15,6 +15,7 @@
 
 import type { Item } from '../../game/menu.ts';
 import { pickMember } from './memberPick.ts';
+import { watchWares } from './wareCard.ts';
 import { BACK, chooseInPlay, type Back } from './playList.ts';
 import type { U4Game } from './game.ts';
 import { addStock, stockCap, weaponKind } from './stock.ts';
@@ -105,8 +106,23 @@ export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fro
     m = who;
     const lines = wareLines(g, kind, m);
     // The list's title the file's: "Ready Weapon" (C_7631's in a fight), "Wear Armour".
-    // A box low in the view (playList.ts); a class's refusal of the bar's ware a card on the panel.
-    const at = await chooseInPlay(g, kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour, lines, 0, () => view.panel());
+    // A box low in the view (playList.ts); the bar's ware a card on the panel, weighed against what the member holds
+    // (wareCard.ts) - or, where their class may not ready it, why.
+    const title = kind === 'weapon' ? t.readyWeaponFight.replace(/!$/, '') : t.wearArmour;
+    const unwatch = watchWares(
+      g,
+      kind,
+      m,
+      title,
+      lines.map((l) => l.w),
+      () => view.panel(),
+    );
+    let at: number;
+    try {
+      at = await chooseInPlay(g, title, lines, 0);
+    } finally {
+      unwatch();
+    }
     view.draw();
     if (at < 0) {
       if (g.s.size > 1) continue; // back to the member

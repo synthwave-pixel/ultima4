@@ -53,6 +53,28 @@ describe("the journal's screen (journalScreen.ts)", () => {
     expect(said(p)).toContain('A mystery...');
   });
 
+  it('shows the bar’s line as a card on the panel: its name, its state, and Y: Hint where Y has one - never the hint', async () => {
+    const { g, p } = inBritannia();
+    const runes = top(g, 'Runes');
+    const rune = journalTop(g)[1].open!.lines[0];
+    let card = '';
+    steps(g, p, [Pad.A, 'Journal', runes, Pad.B, Pad.B]);
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.title === 'Runes' && !card)
+        card = p.rows
+          .slice(0, 9)
+          .map((r) => r.slice(24, 40).join(''))
+          .join('|');
+      return next();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(rune.hint).toBeTruthy();
+    expect(card).toContain(nameOf(rune).slice(0, 15));
+    expect(card).toContain('Y: Hint');
+    expect(card.replace(/[|\s]+/g, ' ')).not.toContain(rune.hint!.slice(0, 20));
+  });
+
   it('reads a page: a virtue’s visions', async () => {
     const { g, p } = inBritannia();
     visionSeen(g, 0, 1);

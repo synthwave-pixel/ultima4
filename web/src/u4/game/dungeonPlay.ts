@@ -52,7 +52,7 @@ import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { musicAtPrompt } from './music.ts';
 import { journalScreen, JOURNAL_KEY, type JournalView } from './journalScreen.ts';
-import { castCommand } from './magic.ts';
+import { castCommand, watchMana } from './magic.ts';
 import { mixCommand } from './mix.ts';
 import { awake } from './move.ts';
 import { peer, type VisionView } from './peer.ts';
@@ -250,10 +250,17 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
       const items = dungeonOffers(g, screen);
       // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
       const unwatch = watchXp(g, screen.ztats, (bar) => items[bar]?.label === plainName(g, 'Ztats'));
+      // And on Cast or Mix, the party's magic (magic.ts watchMana).
+      const unmana = watchMana(
+        g,
+        (w) => screen.magic.panel(w),
+        (bar) => items[bar]?.label === 'Cast' || items[bar]?.label === 'Mix',
+      );
       let i: number;
       try {
         i = await chooseInPlay(g, 'Commands', items, at, () => screen.panel()); // a box low in the view (playList.ts)
       } finally {
+        unmana();
         unwatch();
       }
       screen.draw();

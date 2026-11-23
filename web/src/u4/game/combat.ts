@@ -34,7 +34,7 @@ import { opensPause } from './pause.ts';
 import { logCursor } from './enhanced.ts';
 import { classMay, readyArm } from './arms.ts';
 import { auraIs } from './aura.ts';
-import { castInFight } from './magic.ts';
+import { castInFight, watchMana } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { EAST, here, loadDungeon, NORTH, setCell, SOUTH, stepFrom, WEST } from './dungeon.ts';
 import { entered } from './journal.ts';
@@ -47,6 +47,7 @@ import { spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
 import { BLOW_MS, fall, fly, HIT_MS, shownFor, victoryCue, type FightShow } from './fightShow.ts';
 import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
+import { watchWares } from './wareCard.ts';
 
 /** What the fight's screen does for it (U4Play's): the view drawn again, a line said, the map going on, the panel. */
 export interface CombatView {
@@ -459,9 +460,24 @@ async function ready(g: U4Game, view: CombatView, i: number, fromMenu = false): 
   for (let w = 0; w < 16; w++) {
     if (w !== 0 && s.weapons[w] === 0) continue;
     const allowed = classMay(g, 'weapon', i, w);
-    lines.push({ label: w === 0 ? t.weaponNames[0] : `${t.weaponNames[w]} (${s.weapons[w]})`, enabled: allowed, w });
+    // (A ware the class may not ready greyed, the bar resting on it, its card saying why: wareCard.ts.)
+    lines.push({ label: w === 0 ? t.weaponNames[0] : `${t.weaponNames[w]} (${s.weapons[w]})`, enabled: allowed, rest: true, w });
   }
-  const at = await chooseInPlay(g, 'Ready Weapon', lines, 0, () => view.panel());
+  // The bar's weapon a card on the panel, weighed against the one in hand (wareCard.ts).
+  const unwatch = watchWares(
+    g,
+    'weapon',
+    i,
+    'Ready Weapon',
+    lines.map((l) => l.w),
+    () => view.panel(),
+  );
+  let at: number;
+  try {
+    at = await chooseInPlay(g, 'Ready Weapon', lines, 0);
+  } finally {
+    unwatch();
+  }
   if (at < 0) return fromMenu ? BACK : false;
   const w = lines[at].w;
   readyArm(g, 'weapon', i, w); // the one put away back in the pack (to its cap, stock.ts), as out of a fight
@@ -608,10 +624,17 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
       const lines = offers(g, i);
       // The bar on Ztats: the members' experience on the panel (ztats.ts watchXp, Enhanced).
       const unwatch = watchXp(g, ztatsView(view), (bar) => lines[bar]?.act === 'ztats');
+      // And on Cast, the party's magic (magic.ts watchMana).
+      const unmana = watchMana(
+        g,
+        (w) => view.panel(w),
+        (bar) => lines[bar]?.act === 'cast',
+      );
       let at: number;
       try {
         at = await chooseInPlay(g, 'Commands', lines, start, () => view.panel()); // a box, clear of the member (playList.ts)
       } finally {
+        unmana();
         unwatch();
       }
       if (at < 0) return false;
