@@ -3356,10 +3356,13 @@
       }
       // Out by the plan's side; where nothing on the field changes for six rounds (that side barred: a trigger behind
       // an energy field and no Dispel to clear it, the members bumping the wall), by any side open as the field is.
-      const sig = JSON.stringify([b.party, b.foes.map((f) => f && [f.x, f.y, f.hp]), [...b.field]]);
+      // The members' magic in it too: one at the front of a row of fields with too little for the next waits for it to
+      // come back (a point a round), and that is no stall.
+      const sig = JSON.stringify([b.party, b.foes.map((f) => f && [f.x, f.y, f.hp]), [...b.field], s.members.map((m) => m.mp)]);
       stall = sig === stallSig ? stall + 1 : 0;
       stallSig = sig;
-      if (stall > 6 * s.size && !leaving) {
+      // Twelve rounds: a caster's magic comes back a point a round, and the room's way may want it again.
+      if (stall > 12 * s.size && !leaving) {
         leaving = true;
         const side = roomSidesNow()[0];
         roomBarred.add(`${s.location},${s.z},${s.x},${s.y},${side}`);
@@ -3658,8 +3661,12 @@
     // path (the 12e run: two members with no magic stood in the one square before the field, and the mage behind them).
     const sp0 = B.spellIndex('Dispel');
     const canDispel = (i) => s.mixtures[sp0] > 0 && s.members[i].mp >= g.data.exe.spellMp[sp0] && s.members[i].status !== 'S';
-    const caster = b.party.findIndex((p, i) => p && canDispel(i));
-    if (caster >= 0 && caster !== b.turn) {
+    // The one with the most magic (Despise's eighth level: three fields in a row a square wide, and the first caster
+    // found had magic for one - stood in the row with no more, the room stalled and the way was given up).
+    const caster = b.party.reduce((best, p, i) => (p && canDispel(i) && (best < 0 || s.members[i].mp > s.members[best].mp) ? i : best), -1);
+    // A member who can cast it goes on its own way (the one with the most magic stood behind one who had spent his
+    // before the last field, in the same row).
+    if (caster >= 0 && caster !== b.turn && !canDispel(b.turn)) {
       const c = b.party[caster];
       const path = pathFrom(c, sides[0], openers);
       if (path && path.some((i) => isField(b.field[i]) && !B.walkable(b.field[i]))) {
@@ -3669,7 +3676,18 @@
           const j = ny * 11 + nx;
           return nx >= 0 && ny >= 0 && nx <= 10 && ny <= 10 && !taken.has(j) && !path.includes(j) && B.walkable(b.field[j]);
         });
-        return off === undefined ? press('B') : press(FACING_KEY[off]);
+        if (off !== undefined) return press(FACING_KEY[off]);
+        // No square off the path beside: on along it toward the field (the path runs from the way out back to the
+        // caster), to step off further on - Despise's eighth level: a fighter in a corridor a square wide ahead of the
+        // mage, every member passing for good.
+        const me = path.indexOf(at.y * 11 + at.x);
+        const on = [0, 1, 2, 3].find((d) => {
+          const [nx, ny] = [at.x + [-1, 0, 1, 0][d], at.y + [0, -1, 0, 1][d]];
+          const j = ny * 11 + nx;
+          const k = path.indexOf(j);
+          return k >= 0 && k < me && !taken.has(j) && B.walkable(b.field[j]) && !isField(b.field[j]);
+        });
+        return on === undefined ? press('B') : press(FACING_KEY[on]);
       }
     }
     let f = ways(true);
