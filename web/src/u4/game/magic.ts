@@ -25,7 +25,7 @@ import { auraIs, setAura, type AuraKind } from './aura.ts';
 import type { Foe } from './battle.ts';
 import { FLEEING } from './blows.ts';
 import { chestInFight, openChest } from './chest.ts';
-import { foeAt, nextSquare, strikeFoe, type CombatView } from './combat.ts';
+import { foeAt, nextSquare, strikeFoe, wake, type CombatView } from './combat.ts';
 import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
@@ -135,7 +135,10 @@ const mend = (from: string, refuse: Handler['refuse'] = () => null): Handler => 
   run: (g, _view, _caster, who) => {
     const m = g.s.members[who as number];
     if (m.status !== from) return false;
-    m.status = 'G'; // Resurrect: with the hit points death left (both 1985 versions), as the healer's raising
+    // Awaken in a fight: their next turn kept in Story and Modern (combat.ts wake).
+    if (from === 'S') wake(g, who as number);
+    // Resurrect: with the hit points death left (both 1985 versions), as the healer's raising.
+    else m.status = 'G';
     return true;
   },
 });

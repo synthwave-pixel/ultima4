@@ -624,9 +624,27 @@ export function hurtMember(g: U4Game, i: number, n: number): boolean {
 }
 
 /**
+ * Member `i` wakes. In a fight under Story and Modern they keep their next turn: no foe's sleep takes them till their
+ * slot has come (`sleepable`; the owner's ruling, "Sleep in a fight"). Classic is 1985's: they may be slept again first.
+ */
+export function wake(g: U4Game, i: number): void {
+  g.s.members[i].status = 'G';
+  const at = g.battle?.party[i];
+  if (at && g.options.rules !== 'classic') at.woke = true;
+}
+
+/**
+ * Whether a foe's sleep may take member `i`: Good, and - in Story and Modern - not woken with their slot still to come
+ * (`wake`). Classic asks only Good, as 1985 (the rules changed mid-fight, a mark left from Modern counts for nothing).
+ */
+export function sleepable(g: U4Game, i: number): boolean {
+  return g.s.members[i].status === 'G' && (g.options.rules === 'classic' || !g.battle?.party[i]?.woke);
+}
+
+/**
  * C_5D14 (and C_9209's fight half): after member `i`'s turn the square under them - swamp and poison poison the
  * Good, sleep sleeps, fire and lava burn (the Apple II's 0-29); Quickness half the time another turn; a sleeper
- * waking one time in eight. True for another turn. No food: the owner's rules.
+ * waking one time in eight (`wake`). True for another turn. No food: the owner's rules.
  */
 function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
   const b = g.battle!;
@@ -634,6 +652,9 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
   if (!at) return false;
   const m = g.s.members[i];
   if (conscious(g, i)) {
+    // Their slot come, acted or passed: a foe's sleep may take them again. Before the square acts, so a sleep field
+    // under them sleeps as 1985's - it acts only after their turn, never on one still to have it.
+    at.woke = false;
     const t = b.field[at.y * 11 + at.x];
     if ((t === 0x03 || t === 0x44 || t === 0x47) && m.status === 'G') soundAfter(g, 'poisonField');
     if (t === FIRE || t === 0x4c) soundAfter(g, 'burning');
@@ -654,7 +675,7 @@ function afterTurn(g: U4Game, view: CombatView, i: number): boolean {
   }
   if (m.status === 'D') return false;
   if (conscious(g, i) && auraIs(g, 'Q') && g.random(0, 255) & 1) return true;
-  if (m.status === 'S' && (g.random(0, 255) & 7) === 0) m.status = 'G';
+  if (m.status === 'S' && (g.random(0, 255) & 7) === 0) wake(g, i);
   return false;
 }
 
