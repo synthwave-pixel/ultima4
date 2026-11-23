@@ -41,9 +41,16 @@ export function listWidth(g: U4Game, lettered: boolean): number {
   return TALK_WIDTH - 2 - (lettered && g.options.input === 'letters' ? 2 : 0);
 }
 
-/** A line fitted to `width`: as it is; else its count without brackets ("Peer at a gem x12"), "Auto" alone; else cut. */
+/**
+ * A line fitted to `width`: as it is; else its count without brackets ("Peer at a gem x12"), then its way ("Pick lock
+ * east x2"), "Auto" alone for Auto combat; else cut.
+ */
 export function fitLine(label: string, width: number): string {
-  const steps = [(l: string) => l.replace(/ \(x(\d+)\)$/, ' x$1'), (l: string) => l.replace(/^Auto combat: /, 'Auto: ')];
+  const steps = [
+    (l: string) => l.replace(/ \(x(\d+)\)$/, ' x$1'),
+    (l: string) => l.replace(/ \((north|east|south|west)\)/, ' $1'),
+    (l: string) => l.replace(/^Auto combat: /, 'Auto: '),
+  ];
   let l = label;
   for (const step of steps) {
     if (l.length <= width) return l;
@@ -102,3 +109,9 @@ export function bounced(g: U4Game, k: number): boolean {
   const now = g.p.now?.();
   return now !== undefined && now - g.backAt < BACK_TWICE;
 }
+
+/**
+ * A Commands line that spends something, with how many the party holds (Ultima V's offers.ts: "Ignite torch (x4)"):
+ * none, the line as it is (it is grey for it).
+ */
+export const counted = (label: string, n: number): string => (n > 0 ? `${label} (x${n})` : label);

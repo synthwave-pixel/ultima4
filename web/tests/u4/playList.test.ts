@@ -152,3 +152,34 @@ describe('mana in sight: the bar on Cast or Mix in the Commands menu (Ultima V�
     }
   });
 });
+
+describe('the Commands lines that spend something say how many are held (Ultima V’s “Ignite torch (x4)”)', () => {
+  /** The Commands menu's labels as first shown. */
+  async function commands(g: ReturnType<typeof party>['g'], p: ReturnType<typeof party>['p']): Promise<string[]> {
+    p.keys.push(Pad.A);
+    await ranOut(new U4Play(g).run());
+    return g.menuShown?.labels ?? [];
+  }
+
+  it('gems on Peer; none, no count, the line grey', async () => {
+    const it = party(1);
+    it.g.s.gems = 5;
+    expect(await commands(it.g, it.p)).toContain('Peer at a gem (x5)');
+    const none = party(1);
+    none.g.s.gems = 0;
+    expect(await commands(none.g, none.p)).toContain('Peer at a gem');
+  });
+
+  it('torches on Ignite torch below, and gems', async () => {
+    const it = inDungeon(DECEIT, 1);
+    it.g.s.torches = 4;
+    it.g.s.gems = 12;
+    const labels = await commands(it.g, it.p);
+    expect(labels).toContain('Ignite torch (x4)');
+    expect(labels).toContain('Peer at a gem x12');
+  });
+
+  it('fitLine: a way in brackets loses them before the line is cut', () => {
+    expect(fitLine('Pick lock (east) (x2)', 18)).toBe('Pick lock east x2');
+  });
+});

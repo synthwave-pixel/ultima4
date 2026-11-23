@@ -83,7 +83,7 @@ describe('the gem’s map (C_B9EF)', () => {
     g.s.gems = 2;
     const c = canvas(p);
     // A: Peer at a gem; the map; B ends it (any key would).
-    steps(g, p, [Pad.A, 'Peer at a gem', Pad.B]);
+    steps(g, p, [Pad.A, 'Peer at a gem (x2)', Pad.B]); // the gems held on its line
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(g.s.gems).toBe(1);
     expect(p.log).toMatch(/Peer at a Gem!/);
@@ -146,7 +146,7 @@ describe('the gem’s map (C_B9EF)', () => {
     enter(g, () => {});
     g.s.gems = 1;
     const c = canvas(p);
-    steps(g, p, [Pad.A, 'Peer at a gem', Pad.A]);
+    steps(g, p, [Pad.A, 'Peer at a gem (x1)', Pad.A]);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     // Each square of Britain's 32x32 as its class: the cell at the party's square (1, 15) is the town's floor's.
     const map = g.town!.map;

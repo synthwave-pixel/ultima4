@@ -71,7 +71,7 @@ import { plainName } from './plainName.ts';
 import { opensPause } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
 import { playEffect } from '../audio/effects.ts';
-import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
+import { BACK, bounced, chooseInPlay, counted, type Back } from './playList.ts';
 import { pickMember } from './memberPick.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
@@ -151,13 +151,13 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   const hint = somethingHere(g);
   if (hint) out.push(searchLine);
   if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen, true) });
-  out.push({ label: 'Ignite torch', enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
+  out.push({ label: counted('Ignite torch', s.torches), enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
   if (held(g).length) out.push({ label: 'Use', run: async () => (await useCommand(g, screen.use, true)) || 'held' });
   // On an altar of the Abyss with a stone held: the stones Used at once, first (abyss.ts).
   if (onAbyssAltar(g) && s.stones) out.unshift({ label: 'Use stones', run: async () => (await useStones(g, screen.use), true) });
   out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic, true)) || 'held' });
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
-  out.push({ label: 'Peer at a gem', enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
+  out.push({ label: counted('Peer at a gem', s.gems), enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
   out.push({ label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) });
   // Ready and Wear (U4_DNG.C's R and W: arms.ts), as above ground; New Order the Pause menu's Party order, and N.
   out.push({ label: 'Ready weapon', run: () => readyCommand(g, screen.use, 'weapon', true) });

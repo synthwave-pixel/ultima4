@@ -88,7 +88,7 @@ import { u4DungeonMap } from './levelMap.ts';
 import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
-import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
+import { BACK, bounced, chooseInPlay, counted, type Back } from './playList.ts';
 import { pickMember } from './memberPick.ts';
 
 /** A line of A's menu: what it does - at once (`act`), or as a command of its own (the rest). */
@@ -743,7 +743,7 @@ export class U4Play implements MoveWorld {
         out.unshift({ label: `Open (${d === 'W' ? 'west' : 'east'})`, act: () => (say(`Open: ${way}`), open(this.g, d, say)) });
       if (t === 0x3a)
         out.unshift({
-          label: `${plainName(this.g, 'Jimmy')} (${d === 'W' ? 'west' : 'east'})`,
+          label: counted(`${plainName(this.g, 'Jimmy')} (${d === 'W' ? 'west' : 'east'})`, s.keys), // the keys held
           enabled: s.keys > 0,
           act: () => (say(`Jimmy lock! Dir: ${way}`), jimmy(this.g, d, say)),
         });
@@ -813,7 +813,7 @@ export class U4Play implements MoveWorld {
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
     // A gem's map (CMD_Peer): grey with none.
-    out.push({ label: 'Peer at a gem', enabled: s.gems > 0, act: () => {}, run: () => this.peer() });
+    out.push({ label: counted('Peer at a gem', s.gems), enabled: s.gems > 0, act: () => {}, run: () => this.peer() });
     // A camp (CMD_HoleUp): in Britannia, on foot.
     if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
     if (!hint) out.push(searchLine);
