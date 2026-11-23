@@ -7,6 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
+import { logFit } from '../../src/u4/game/logFit.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { memoryStore, party } from './magicHelpers.ts';
 
@@ -41,4 +42,26 @@ describe('the log wraps inside the frame', () => {
       expect(said.join(' ')).toBe(LINE);
       expect(said[0]).toBe('A long line');
     });
+});
+
+describe('a word longer than the log is wide (logFit)', () => {
+  it('breaks at its last hyphen that fits, or lets a closing mark go; words that fit, and spaced lines, as they are', () => {
+    expect(logFit('Argh-Choke-Gasp!')).toBe('Argh-Choke-\nGasp!');
+    expect(logFit('CONGRATULATIONS!\nThou hast')).toBe('CONGRATULATIONS\nThou hast');
+    expect(logFit('Hmmm--No Effect!')).toBe('Hmmm--No Effect!');
+    expect(logFit('Intelligence + 5')).toBe('Intelligence + 5');
+    expect(logFit('\nShort words\n')).toBe('\nShort words\n');
+    expect(logFit('Abcdefghijklmnopqrst')).toBe('Abcdefghijklmnopqrst'); // no place to break: as it is
+  });
+
+  it('leaves no word of AVATAR.EXE’s fountain or ending longer than the log, once fitted', () => {
+    const { g } = party(1);
+    const { end, dungeon } = g.data.exe;
+    const texts = [...Object.values(dungeon.lines), ...end.congratulations, ...end.ending];
+    const long = texts
+      .map(logFit)
+      .flatMap((t) => t.split(/\s+/))
+      .filter((w) => w.length > 15);
+    expect(long).toEqual([]);
+  });
 });

@@ -1336,5 +1336,9 @@ Three rulings, each the port's own, in every interface and every rules mode
   past its blue column the same way. The log's window ends a column short now (`enhanced.ts` LOG_RIGHT, 0x26):
   fifteen columns in both interfaces, Ultima V's own panel width, every line word-wrapped to it, the log's fold and
   the talk with it. The frame is left as START draws it: open right of and below the log, so a border down its side
-  would close nothing. "**** Combat ****", sixteen letters, is said in fourteen ("*** Combat ***") to keep to one line
-  (`logWidth.test.ts`).
+  would close nothing. "**** Combat ****", sixteen letters, is said in fourteen ("*** Combat ***") to keep to one line.
+  The log breaks only at spaces, so 1985's two words wider than fifteen are fitted as they are said (`logFit.ts`): the
+  poisoned fountain's "Argh-Choke-Gasp!" breaks after "Choke-", and the ending's first word is said without its "!"
+  ("CONGRATULATIONS"), not cut with the mark alone below it. Lines of sixteen with a space ("Hmmm--No Effect!",
+  "Intelligence + 5") now take two rows, and the ending's lines centred with spaces for sixteen sit half a column right
+  (`logWidth.test.ts`, `codex.test.ts`, `dungeonSearch.test.ts`).
