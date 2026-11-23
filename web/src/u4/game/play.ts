@@ -339,6 +339,20 @@ export class U4Play implements MoveWorld {
       ...g.play,
       // Start or Select in a menu while in play (game/input.ts menuKey): the Pause menu over it (Ultima V's seam).
       pause: () => this.pauseOverMenu(),
+      // A menu closed (game/menu.ts restoreView, as Ultima V's playHooks.ts restore): the view put back as it was - its
+      // letters off the view's text cells first, the screen's record of them too, so that the next menu, a smaller
+      // box, is not drawn beside what is left of this one (the talk's Yes and No after its topics) - a townsman's
+      // words over it again, and the panel.
+      restore: async () => {
+        const t = g.text;
+        const was = t.current;
+        t.select(0);
+        t.clearArea(1, 1, 22, 22);
+        t.select(was);
+        this.refresh();
+        redrawBox(g);
+        this.panel();
+      },
       animating: () => () => this.idle(),
       relayout: () => this.relayout(),
       settingChanged: () => {

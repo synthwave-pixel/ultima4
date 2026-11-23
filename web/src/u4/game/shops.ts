@@ -13,7 +13,7 @@
  * and hold.
  */
 
-import { amount, choose, type Item } from '../../game/menu.ts';
+import { amount, choose, restoreView, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import { Colour } from '../../ui/colours.ts';
 import type { ArmsShop, ShopKind } from '../data/shopText.ts';
@@ -82,6 +82,8 @@ export const say = (g: U4Game, text: string): Promise<void> => says(g, text);
 export async function ask(g: U4Game, title: string, items: Item[], start = 0): Promise<number> {
   await speech.listen(g);
   const i = await choose(g, title, items, start, false, speech.talkMenu(g));
+  // The view put back under it (play.ts restore): the next menu, smaller, is not drawn beside what is left of this one.
+  await restoreView(g);
   if (i >= 0) log(g, items[i].label);
   return i;
 }

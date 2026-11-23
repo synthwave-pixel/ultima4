@@ -11,7 +11,7 @@
  * input types, as 1985 did. His pauses (C_E1FC) are the speech box's pages.
  */
 
-import { choose, type Item } from '../../game/menu.ts';
+import { choose, restoreView, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
@@ -149,6 +149,7 @@ async function asked(g: U4Game, bar: { asks: number | null }): Promise<number> {
     lines.findIndex((l) => l.asks === bar.asks),
   );
   const i = await choose(g, 'Thou asketh', lines, start, false, speech.talkMenu(g));
+  await restoreView(g); // the view put back under it (play.ts restore)
   if (i >= 0) bar.asks = lines[i].asks;
   log(g, i < 0 ? 'Bye' : lines[i].label);
   return i < 0 ? BYE : lines[i].asks;
