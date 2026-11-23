@@ -2,7 +2,7 @@
 // module graph takes in a script fetched through it, so that an edit to the bot would reload the game mid-run - and the
 // run's keeping: `bot.keep(name)` and `bot.keepLog()` post the saved game and the run's log here, to
 // screenshots/u4-pilot/<name>.json at the repository's root (ignored by git), and `bot.fetchKept(name)` reads one back.
-// `node web/tools/pilot/u4/serve.mjs` from anywhere.
+// `node web/tools/pilot/u4/serve.mjs` from anywhere (`PORT=5293 node ...` for another port beside a run on 5199).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(here, '../../../../screenshots/u4-pilot');
 fs.mkdirSync(out, { recursive: true });
-const PORT = 5199;
+const PORT = Number(process.env.PORT) || 5199;
 
 http
   .createServer((req, res) => {
