@@ -1418,7 +1418,7 @@ The Modern full run's Reaper room, ruled by the owner: options (b) and (c) above
 1985's (`docs/superpowers/plans/2026-11-23-u4-sleep-rulings.md`; `sleepRulings.test.ts`).
 
 - **A member who wakes keeps their next turn (b).** 1985 wakes a sleeper one time in eight after their slot (C_5D14,
-  U4_COMBA.C:166-170), then runs the foes' half (C_9F7B), where a Reaper's or a Balron's sleep (U4_AI.C:414-427) or a
+  U4_COMBA.C:167-169), then runs the foes' half (C_9F7B), where a Reaper's or a Balron's sleep (U4_AI.C:414-427) or a
   sleep missile (C_978C, U4_AI.C:198-207) may take them again before they ever act. In Story and Modern a member who
   wakes in a fight - by that roll, by a blow (below) or by Awaken - is passed over by every foe's sleep till their
   slot has come, acted or passed (Solo's pass too); a sleep missile on them is "Failed.", as on one not Good. Then
@@ -1430,11 +1430,12 @@ The Modern full run's Reaper room, ruled by the owner: options (b) and (c) above
 - **A blow wakes a sleeper (c).** In Story and Modern a foe's blow, missile or magic that does a sleeper harm (more
   than 0) and leaves them alive wakes them, and they keep their next turn as any who wakes. A killing blow leaves them
   dead. A blow of 0 wakes no one. 1985 never wakes one so: hitChara (C_1135, U4_UTIL.C:409-424) takes the hit points
-  and marks the dead, and C_96B9 (U4_AI.C:116-135) adds the sound and the death's words - neither touches a sleeper's
+  and marks the dead, and C_96B9 (U4_AI.C:116-140) adds the sound and the death's words - neither touches a sleeper's
   'S'. In a fight a sleeper wakes only by C_5D14's roll (outside one, also by the march's and the dungeon's rolls,
   U4_MAIN.C:124, U4_DNG.C:134).
 - **The odds.** The Reaper room measured again (`tools/sim/u4sleep.ts`: the Abyss's room 34, its nine Reapers and its
   first Gazer, three members of the Late stage on the field and all asleep, 200 runs): the first member's turn comes
   after 3.3 rounds on average in Story and Modern (median 2, 95th percentile 9, the longest 14), against Classic's 6.8
-  (median 5, 95th percentile 19, the longest 34) - Classic's as before the change, its rolls untouched. Each round
+  (median 5, 95th percentile 19, the longest 34) - Classic's as before the change, its rolls untouched (the tool's
+  own seeds and the room's own places: the Modern full run's 6.7 above was an earlier run's). Each round
   each sleeper wakes one time in eight, and one woken now always acts in the next.

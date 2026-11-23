@@ -7,8 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { Pad } from '../../src/game/io.ts';
 import { RULES, type Rules } from '../../src/game/settings.ts';
 import { fight, wake } from '../../src/u4/game/combat.ts';
+import { castSpell } from '../../src/u4/game/magic.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { field, ORC, rolls } from './fightHelpers.ts';
+import { SP } from './magicHelpers.ts';
 
 const REAPER = 0xb0;
 const GAZER = 0xb8;
@@ -71,11 +73,41 @@ describe('a member who wakes keeps their next turn', () => {
       expect(said.includes('Failed.')).toBe(eased(rules));
     });
 
-  it('outside a fight, Awaken or not, nothing is marked', () => {
-    const { g } = asleep('modern', ORC, 9, 0);
-    g.battle = null;
-    wake(g, 0);
-    expect(g.s.members[0].status).toBe('G');
+  for (const rules of RULES)
+    it(`${rules}: woken by Awaken, the next foe's sleep ${eased(rules) ? 'cannot take them' : 'takes them again'}`, async () => {
+      const { g, p, view } = asleep(rules, REAPER, 9, 0);
+      // A second member, awake, casts Awaken on the sleeper (the bar on them: A); then the Reaper's sleep.
+      g.s.size = 2;
+      Object.assign(g.s.members[1], { status: 'G', hp: 100, maxHp: 100, cls: 0, int: 30, mp: 50 });
+      g.battle!.party[1] = { x: 2, y: 6, prevX: 2, prevY: 6 };
+      g.s.mixtures[SP.Awaken] = 1;
+      p.next = () => Pad.A;
+      expect(await castSpell(g, view, 1, SP.Awaken)).toBe('cast');
+      expect(g.s.members[0].status).toBe('G');
+      // The Reaper's sleep: the caster (slot 1) rolled first and spared (100 & 1 is 0), then the woken one (1 & 1).
+      rolls(g, [1, 0, 100, 1]);
+      await foesTurn(g, view);
+      expect(g.s.members[0].status).toBe(eased(rules) ? 'G' : 'S');
+    });
+
+  it('a sleep field under a woken member sleeps them after their turn, as 1985', async () => {
+    const { g, b, p, view } = asleep('modern', REAPER, 9, 0);
+    b.field[5 * 11 + 2] = 0x47; // the sleep field under them
+    // Round 1: woken (8); the Reaper idles. Round 2: they pass (B), and the square sleeps them.
+    rolls(g, [8, ...IDLES]);
+    p.keys.push(Pad.B);
+    const seen: string[] = [];
+    let round = 0;
+    await fight(g, view, async () => {
+      if (++round === 2) {
+        seen.push(g.s.members[0].status);
+        b.foes.fill(null);
+        return;
+      }
+      await foesTurn(g, view);
+      seen.push(g.s.members[0].status);
+    });
+    expect(seen).toEqual(['G', 'S']);
   });
 });
 
