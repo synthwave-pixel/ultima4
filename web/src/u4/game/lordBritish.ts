@@ -122,8 +122,11 @@ async function health(g: U4Game): Promise<void> {
   }
 }
 
-/** What the party asks: an index of his list (0 bye), or -1 for what he cannot help with (C_E37E). */
-async function asked(g: U4Game): Promise<number> {
+/**
+ * What the party asks: an index of his list (0 bye), or -1 for what he cannot help with (C_E37E). `bar`, the line asked
+ * last, where the menu opens again (by what it asks: a topic learnt since moves the lines).
+ */
+async function asked(g: U4Game, bar: { asks: number | null }): Promise<number> {
   await speech.listen(g);
   const topics = g.data.exe.lbTopics;
   if (g.options.input !== 'controller') {
@@ -133,14 +136,20 @@ async function asked(g: U4Game): Promise<number> {
   }
   const heard = (n: number): boolean => g.words.wasHeard(g.s.location, g.talkingTo, `lb.${n}`);
   const named = (i: number): string => topics[i].charAt(0).toUpperCase() + topics[i].slice(1);
+  // Help and Health dimmed once asked, as his topics and a townsman's are.
   const lines: (Item & { asks: number })[] = [
-    { label: 'Help', asks: HELP },
-    { label: 'Health', asks: HEALTH },
+    { label: 'Help', asks: HELP, dim: heard(HELP) },
+    { label: 'Health', asks: HEALTH, dim: heard(HEALTH) },
   ];
   for (let i = ANSWERED; i < topics.length; i++)
     if (i < ANSWERED + 3 || g.words.forStub(topics[i]) !== null) lines.push({ label: named(i), asks: i, dim: heard(i) });
   lines.push({ label: 'Take leave', asks: BYE });
-  const i = await choose(g, 'Thou asketh', lines, 0, false, speech.talkMenu(g));
+  const start = Math.max(
+    0,
+    lines.findIndex((l) => l.asks === bar.asks),
+  );
+  const i = await choose(g, 'Thou asketh', lines, start, false, speech.talkMenu(g));
+  if (i >= 0) bar.asks = lines[i].asks;
   log(g, i < 0 ? 'Bye' : lines[i].label);
   return i < 0 ? BYE : lines[i].asks;
 }
@@ -175,16 +184,16 @@ export async function lordBritish(g: U4Game): Promise<void> {
     }
     await says(g, t.ask);
   }
+  /** The line asked last: the menu opens on it again. */
+  const bar: { asks: number | null } = { asks: null };
   for (;;) {
-    const n = await asked(g);
+    const n = await asked(g, bar);
     if (n === BYE) break;
+    if (n > BYE) g.words.markHeard(s.location, g.talkingTo, `lb.${n}`);
     if (n === HELP) await help(g);
     else if (n === HEALTH) await health(g);
     else if (n < 0) await says(g, t.cannot);
-    else {
-      g.words.markHeard(s.location, g.talkingTo, `lb.${n}`);
-      await says(g, g.data.exe.lbAnswers[n - ANSWERED]);
-    }
+    else await says(g, g.data.exe.lbAnswers[n - ANSWERED]);
     await says(g, t.whatElse);
   }
   await says(g, `${t.farewell}${s.size > 1 ? 's' : ''}!`);
