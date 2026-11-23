@@ -115,7 +115,7 @@ the Apple II's.
 | Poison on the march | Stops at 1 hit point | Stops at 1 hit point | Can kill |
 | Hunger | Never hurts | Stops at half a member's hit points | Can kill |
 | Death | Lord British tops gold and food up to 200 and keeps your arms | As Story | 1985's: 200 gold and food, unreadied arms lost |
-| At sea | The hull takes the blow; nothing kills at sea | The hull takes most of the blow; the ship never sinks | 1985's |
+| At sea | The hull takes the blow; no blow at sea kills (a fight lost aboard still can) | The hull takes most of the blow; the ship never sinks | 1985's |
 | The last dagger or flask of oil | Kept, struck at arm's length | Kept | Thrown |
 | A gremlin | Steals only when its blow lands, a little | Steals only when its blow lands | Steals every turn beside you |
 | A craft you left | Never swept away or shot away | Never swept away or shot away | 1985's |

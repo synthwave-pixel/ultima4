@@ -17,3 +17,6 @@ export const STORE = {
 export const REPO = 'synthwave-pixel/ultima5';
 export const storageKey = (rest: string): string => `${GAME_ID}.${rest}`;
 export const GAME_ID_PATTERN = GAME_ID.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const MUSIC_FOLDER = 'music';
+export const cacheNameFor = (id: string, name: string): string => (id === 'ultima5' ? name : `${id}-${name}`);
+export const cacheName = (name: string): string => cacheNameFor(GAME_ID, name);

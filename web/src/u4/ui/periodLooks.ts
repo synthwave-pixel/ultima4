@@ -81,8 +81,8 @@ export function vgaSkin(files: GameFiles): Skin {
 /** Every look Ultima IV may offer, in the Look line's order: Remastered first, then the machines'. */
 export const LOOK_ORDER: readonly Tiles[] = ['modern-pc', 'pc-ega', 'pc-cga', 'pc-vga', 'apple2', 'apple2e', 'apple2c', 'c64'];
 
-/** Remastered's words on the Look line (its art is made by looks.ts, not a row's). */
-const REMASTERED_NOTE = "Remastered: the port's art, from Ultima V's remaster, for the Enhanced interface.";
+/** Remastered's words on the Look line (its art is made by looks.ts, not a row's): within the note's four rows. */
+const REMASTERED_NOTE = "Remastered: the port's art, redrawn for the Enhanced interface.";
 
 /** The period looks, one row each. 10b adds the Apple II's three (apple2, apple2e, apple2c), 10c the C64's. */
 export const PERIOD_LOOKS: Partial<Record<Tiles, PeriodLook>> = {

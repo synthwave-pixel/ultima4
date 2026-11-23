@@ -40,7 +40,7 @@ export const GAME_ID_PATTERN = GAME_ID.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * The folder under web/public/ (and the site) the game's rendered music lies in (its TuneSet's `folder`): each tune
  * fetched the first time it plays, then kept by the service worker (tools/serviceWorker.ts).
  */
-export const MUSIC_FOLDER = 'music';
+export const MUSIC_FOLDER = 'u4music';
 
 /**
  * A cache of the service worker's, as game `id` names it: one Cache Storage holds every game's on a shared origin

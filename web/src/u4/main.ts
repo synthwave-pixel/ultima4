@@ -36,6 +36,7 @@ import { appQuit, appVersion } from '../ui/platform.ts';
 import { Screen } from '../ui/screen.ts';
 import { PcSound } from '../ui/sound.ts';
 import { u4Effects, useU4Sound } from './audio/effects.ts';
+import { useU4SettingWords } from './game/settingWords.ts';
 import { loadU4Data } from './game/data.ts';
 import { U4Game } from './game/game.ts';
 import { u4ChromeTone } from './game/tone.ts';
@@ -67,8 +68,9 @@ async function start(): Promise<void> {
   useGameSpec(ULTIMA4);
   useSaves(ultima4Saves);
   useLooks(U4_LOOKS, u4LookNotes());
-  // Its music (the Upgrade's nine) and its Audio lines' words (audio/effects.ts).
+  // Its music (the Upgrade's nine) and its Audio lines' words (audio/effects.ts); its Gameplay and Appearance notes.
   useU4Sound();
+  useU4SettingWords();
   chooseStore();
   const data = loadU4Data(await gameFiles());
   // The looks this copy has (the Upgrade's VGA where it is installed), before the settings are read.
