@@ -2530,7 +2530,14 @@
    */
   B.reagentVisits = async ({ until = () => false, max = 40 } = {}) => {
     let n = 0;
+    const loc = g.s.location;
     for (; n < max && alive() && !until() && g.s.gold >= 10; n++) {
+      // Story's and Modern's karma is once a visit to the town (town.ts enter's g.virtue.reagents): out and in again
+      // before each purchase after the first, or forty purchases pay as one.
+      if (n > 0 && g.virtue.reagents && g.options.rules !== 'classic') {
+        if (g.town) await B.leave();
+        if (!(await B.into(loc))) break;
+      }
       const r = await B.shop('reagents', { cheapest: true });
       if (typeof r !== 'object') break;
       // Off the counter's square and back: one visit ended before the next.
