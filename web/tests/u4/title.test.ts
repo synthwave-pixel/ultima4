@@ -141,7 +141,9 @@ describe("Ultima IV's title, by controller alone", () => {
       K.Left, // Lady
       Pad.A,
       Pad.A, // Modern
-      Pad.B, // the story left for the gypsy's table
+      Pad.B, // the story left for the gypsy's table, once asked: Yes (the owner's ruling, 2026-11-22)
+      K.Up,
+      Pad.A,
       K.Down, // The Reading: Choose thy virtue
       Pad.A,
       K.Down, // Thy Virtue: Valor, setting out from Jhelom

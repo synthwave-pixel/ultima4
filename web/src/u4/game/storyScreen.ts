@@ -5,11 +5,13 @@
  * words in the band below - printed from row 19 as TITLE.EXE's C_271D printed them (Retro, or wherever the look sets
  * nothing), or set anew by the Enhanced look (fx.prose: a paragraph at a time, in the game's lettering). The page is
  * read as Ultima V's pages are (intro.ts readPage): a key goes on a step (a paragraph) and then a page, Left back, B
- * out where the reader allows it.
+ * out where the reader allows it - once asked (the owner's ruling, 2026-11-22: "Skip the story?", No the bar, so a
+ * stray press cannot skip it; No, or B, the page again as it was).
  */
 
 import { asPad } from '../../game/input.ts';
 import { K, Pad } from '../../game/io.ts';
+import { choose, restoreView } from '../../game/menu.ts';
 import { blinker, waitMark } from '../../game/waitMark.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource } from '../ui/titlePicture.ts';
@@ -59,6 +61,13 @@ export function printRows(g: U4Game, text: string): void {
 export class StoryScreen {
   /** Whether the page on show was set by the look (fx.prose), its steps read through fx.proseNext. */
   private prose = false;
+  /**
+   * The page on show, to draw it again as it was after the question (again): its words, the picture last shown on it
+   * (a gate's page's, the gate as it stands), and the step its prose is at.
+   */
+  private text = '';
+  private pic: Indexed | null = null;
+  private step = 0;
 
   /** `art`, the new game's pictures, read once for all its screens (the story, the cards, the abacus). */
   constructor(
@@ -71,6 +80,7 @@ export class StoryScreen {
     const fx = this.g.p.fx;
     fx.page(0);
     fx.image(asResource([pic]), 0, 0, 0);
+    this.pic = pic;
   }
 
   /**
@@ -91,18 +101,49 @@ export class StoryScreen {
     d.fill(0, PICTURE_H, 319, 199);
     d.pen = 1;
     d.fill(0, 0, 319, PICTURE_H - 1);
+    this.text = text;
+    this.step = 0;
     this.prose = text !== '' && (fx.prose?.([flowText(text)]) ?? false);
     this.show(pic);
     if (this.prose) {
-      while (last && fx.proseMore?.()) fx.proseNext?.();
+      while (last && fx.proseMore?.()) this.next();
     } else printRows(g, text);
     return this.prose;
   }
 
+  /** The prose's next step (fx.proseNext), counted. */
+  private next(): void {
+    this.g.p.fx.proseNext?.();
+    this.step++;
+  }
+
+  /** The page on show drawn again as it was - its picture as last shown, its words, its prose at the same step. */
+  private again(): void {
+    const { pic, step } = this;
+    if (!pic) return;
+    this.g.text.clearArea(0, 0, 0x27, LAST_ROW);
+    this.page(pic, this.text);
+    if (this.prose) for (let i = 0; i < step && this.g.p.fx.proseMore?.(); i++) this.next();
+  }
+
+  /** "Skip the story?" in a box over the page, No the bar (the owner's ruling); whether Yes was chosen. */
+  private async skip(): Promise<boolean> {
+    const g = this.g;
+    const items = [
+      { label: 'Yes', key: 0x59 },
+      { label: 'No', key: 0x4e },
+    ];
+    const yes = (await choose(g, 'Skip the story?', items, 1, true)) === 0;
+    await restoreView(g);
+    if (!yes) this.again();
+    return yes;
+  }
+
   /**
    * The page on show read (Ultima V's readPage): a key on a step, then on ('on'); Left back a step, at the first
-   * 'back' where `back` lets it (else nothing); B or Escape 'out' where `leave` lets it (else a key as any other). The
-   * port's blinking arrow where the look set the page; Retro's six rows fill the band, and wait as 1985's.
+   * 'back' where `back` lets it (else nothing); B, Escape, Start or Select 'out' where `leave` lets it, once Yes is
+   * chosen at "Skip the story?" (else a key as any other). The port's blinking arrow where the look set the page;
+   * Retro's six rows fill the band, and wait as 1985's.
    */
   async read(back = false, leave = true): Promise<'on' | 'back' | 'out'> {
     const g = this.g;
@@ -112,12 +153,16 @@ export class StoryScreen {
       g.p.flushKeys();
       const k = asPad(g, await g.p.waitKey(this.prose ? blinker(g) : () => {}));
       if (this.prose) waitMark(g, false);
-      if (leave && (k === Pad.B || k === K.Escape)) return 'out';
+      if (leave && (k === Pad.B || k === K.Escape || k === Pad.Start || k === Pad.Select)) {
+        if (await this.skip()) return 'out';
+        continue;
+      }
       if (k === K.Left) {
         const words = this.prose ? (fx.proseBack?.() ?? null) : null;
+        if (words !== null) this.step--;
         if (words === null && back) return 'back';
       } else if (!more) return 'on';
-      else fx.proseNext?.();
+      else this.next();
     }
   }
 }

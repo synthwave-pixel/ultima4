@@ -426,7 +426,7 @@ describe('Ultima IV’s music, as the game plays', () => {
     expect(read.waits[FAIR_PAGE - 0x1d - 1]).toEqual([T.None, undefined]);
     expect(read.waits[FAIR_PAGE - 0x1d]).toEqual([T.Towns, 'introduction']);
     expect(read.waits.at(-1)).toEqual([T.Towns, 'introduction']);
-    const skipped = run([Pad.B]);
+    const skipped = run([Pad.B, K.Up, Pad.A]); // B, and Yes at "Skip the story?"
     await skipped.done;
     expect(last(skipped.asked)).toEqual([T.Towns, 'introduction']);
   });
