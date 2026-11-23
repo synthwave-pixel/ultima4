@@ -33,7 +33,7 @@ function tell(keys: number[], enhanced = false) {
   const g = new U4Game(loadU4Data(files), p);
   g.options.input = 'controller';
   g.options.tileSet = enhanced ? 'standard' : 'original';
-  const waits: { row: string; pictures: number; last: Uint8Array | null }[] = [];
+  const waits: { row: string; pictures: number; last: Uint8Array | null; menu: string }[] = [];
   let pictures = 0;
   let last: Uint8Array | null = null;
   p.fx.image = (res, i) => {
@@ -45,7 +45,9 @@ function tell(keys: number[], enhanced = false) {
   };
   let n = 0;
   p.next = () => {
-    waits.push({ row: p.rows[19].join('').trimEnd(), pictures, last });
+    const m = g.menuShown;
+    const menu = m ? `${m.title}: ${m.labels.join()} @${m.labels[m.at]}` : '';
+    waits.push({ row: p.rows[19].join('').trimEnd(), pictures, last, menu });
     pictures = 0;
     if (n >= keys.length) throw new Error('spent');
     return keys[n++];
@@ -57,6 +59,8 @@ const firstLine = (page: number): string =>
   str(t, 0x1d + page)
     .split('\n')[0]
     .trimEnd();
+/** Skipping the story: B, then Yes at the question (the owner's ruling, 2026-11-22). */
+const SKIP = [Pad.B, K.Up, Pad.A];
 const same = (a: Uint8Array | null, page: number): boolean => !!a && a.every((v, i) => v === pagePicture(art, page).pixels[i]);
 
 describe('the story’s pages (C_2883), by controller alone', () => {
@@ -68,14 +72,14 @@ describe('the story’s pages (C_2883), by controller alone', () => {
   });
 
   it('goes on with Right, back with Left; the first page stays', async () => {
-    const s = tell([K.Left, K.Right, K.Right, K.Left, Pad.B]);
+    const s = tell([K.Left, K.Right, K.Right, K.Left, ...SKIP]);
     await s.run();
-    expect(s.waits.map((w) => w.row)).toEqual([firstLine(0), firstLine(0), firstLine(1), firstLine(2), firstLine(1)]);
+    expect(s.waits.slice(0, 5).map((w) => w.row)).toEqual([firstLine(0), firstLine(0), firstLine(1), firstLine(2), firstLine(1)]);
     expect(s.waits[1].pictures).toBe(0); // Left at the first: nothing drawn again
   });
 
   it('raises the gate on page 4 and sinks it on page 6; gone back to, a page’s picture at once', async () => {
-    const s = tell([Pad.A, Pad.A, Pad.A, Pad.A, Pad.A, Pad.A, K.Left, K.Left, Pad.B]);
+    const s = tell([Pad.A, Pad.A, Pad.A, Pad.A, Pad.A, Pad.A, K.Left, K.Left, ...SKIP]);
     await s.run();
     expect(s.waits[3].pictures).toBeGreaterThanOrEqual(24); // the gate rising, step by step
     expect(same(s.waits[3].last, 3)).toBe(true);
@@ -86,23 +90,64 @@ describe('the story’s pages (C_2883), by controller alone', () => {
     expect(same(s.waits[8].last, 4)).toBe(true);
   });
 
-  it('leaves for the gypsy’s table with B', async () => {
-    const s = tell([Pad.A, Pad.A, Pad.B]);
+  it('leaves for the gypsy’s table with B, once asked: Yes', async () => {
+    const s = tell([Pad.A, Pad.A, Pad.B, K.Up, Pad.A]);
     await s.run();
-    expect(s.waits).toHaveLength(3);
+    expect(s.waits).toHaveLength(5);
+    expect(s.waits[3].menu).toBe('Skip the story?: Yes,No @No');
+    expect(s.waits[4].menu).toBe('Skip the story?: Yes,No @Yes');
     expect(same(s.shown(), 23)).toBe(true);
     expect(s.p.rows[19].join('').trim()).toBe('');
+    // The question's box gone from the text too, not only from sight under the picture.
+    expect(s.p.rows.map((r) => r.join('')).join('')).not.toMatch(/Skip the story|Yes|No/);
   });
 
-  it('leaves for the gypsy’s table with Escape too', async () => {
-    const s = tell([Pad.A, K.Escape]);
+  it('leaves for the gypsy’s table with Escape (Start) too, once asked', async () => {
+    const s = tell([Pad.A, K.Escape, K.Up, Pad.A]);
     await s.run();
-    expect(s.waits).toHaveLength(2);
+    expect(s.waits).toHaveLength(4);
     expect(same(s.shown(), 23)).toBe(true);
+  });
+
+  // The owner's ruling (2026-11-22): Start asks first, No the bar, so a stray press cannot skip the story.
+  it('asks before Start skips: No the bar; A on it, the page again as it was, read on', async () => {
+    const s = tell([Pad.A, K.Escape, Pad.A, Pad.A, K.Escape, K.Up, Pad.A]);
+    await s.run();
+    expect(s.waits.map((w) => w.menu)).toEqual([
+      '',
+      '',
+      'Skip the story?: Yes,No @No',
+      '',
+      '',
+      'Skip the story?: Yes,No @No',
+      'Skip the story?: Yes,No @Yes',
+    ]);
+    // Back on page 1: its words and its picture, and on from there to page 2.
+    expect(s.waits[3].row).toBe(firstLine(1));
+    expect(same(s.waits[3].last, 1)).toBe(true);
+    expect(s.waits[4].row).toBe(firstLine(2));
+    expect(same(s.shown(), 23)).toBe(true);
+  });
+
+  it('asks for a pad’s Start and Select too; B at the question, or Start again, is No', async () => {
+    const s = tell([Pad.Start, Pad.B, Pad.Select, Pad.Start, Pad.A, Pad.B, Pad.B]);
+    await expect(s.run()).rejects.toThrow('spent');
+    const ask = 'Skip the story?';
+    expect(s.waits.map((w) => w.menu.split(':')[0])).toEqual(['', ask, '', ask, '', '', ask, '']);
+    expect(s.waits.map((w) => w.row)).toEqual([0, 0, 0, 0, 0, 1, 1, 1].map(firstLine));
+  });
+
+  it('comes back to a gate’s page with the gate risen, not the willow before it', async () => {
+    const s = tell([Pad.A, Pad.A, Pad.A, K.Escape, Pad.A, K.Escape, K.Up, Pad.A]);
+    await s.run();
+    expect(s.waits[3].row).toBe(firstLine(3));
+    expect(s.waits[5].row).toBe(firstLine(3));
+    expect(s.waits[5].pictures).toBe(1); // drawn again at once, no steps
+    expect(same(s.waits[5].last, 3)).toBe(true);
   });
 
   it('in Enhanced reads a page a step at a time; Left onto the page before lands on its last step', async () => {
-    const s = tell([Pad.A, Pad.A, K.Left, K.Left, Pad.A, Pad.A, Pad.B], true);
+    const s = tell([Pad.A, Pad.A, K.Left, K.Left, Pad.A, Pad.A, ...SKIP], true);
     // Each page two steps (paragraphs), 0 and 1.
     let at = 0;
     const steps: string[] = [];
@@ -119,12 +164,35 @@ describe('the story’s pages (C_2883), by controller alone', () => {
       return next();
     };
     await s.run();
-    // Page 0 step 0, step 1; page 1 step 0; Left: page 0 at its last step, 1; Left: its step 0; on: 1; on: page 1, 0.
-    expect(steps).toEqual(['0:0', '1:1', '2:0', '3:1', '4:0', '5:1', '6:0']);
+    // Page 0 step 0, step 1; page 1 step 0; Left: page 0 at its last step, 1; Left: its step 0; on: 1; on: page 1, 0;
+    // B there, and the question's two waits.
+    expect(steps).toEqual(['0:0', '1:1', '2:0', '3:1', '4:0', '5:1', '6:0', '7:0', '8:0']);
+  });
+
+  it('in Enhanced comes back from the question to the step it was on', async () => {
+    const s = tell([Pad.A, Pad.A, K.Escape, Pad.A, Pad.A, K.Escape, K.Up, Pad.A], true);
+    let at = 0;
+    const steps: string[] = [];
+    s.p.fx.prose = () => {
+      at = 0;
+      return true;
+    };
+    s.p.fx.proseMore = () => at < 2;
+    s.p.fx.proseNext = () => `step ${++at}`;
+    s.p.fx.proseBack = () => (at > 0 ? `step ${--at}` : null);
+    const next = s.p.next!;
+    s.p.next = () => {
+      steps.push(`${s.waits.length}:${at}`);
+      return next();
+    };
+    await s.run();
+    // Page 0's three steps; Escape at the third, the question (still 2), No: the third again; on to page 1, Escape, Yes.
+    expect(steps).toEqual(['0:0', '1:1', '2:2', '3:2', '4:2', '5:0', '6:0', '7:0']);
+    expect(s.waits[5].menu).toBe('');
   });
 
   it('in Enhanced sets each page by fx.prose in the band: the picture’s rows lit first, nothing printed', async () => {
-    const s = tell([Pad.A, Pad.A, Pad.B], true);
+    const s = tell([Pad.A, Pad.A, ...SKIP], true);
     const events: string[] = [];
     s.p.draw.fill = (x1, y1, x2, y2) => void events.push(`fill ${x1},${y1},${x2},${y2} ${s.p.draw.pen}`);
     s.p.fx.prose = (texts) => {

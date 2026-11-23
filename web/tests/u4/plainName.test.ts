@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { Pad } from '../../src/game/io.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
+import { plainWord } from '../../src/u4/game/plainName.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { memoryStore, party } from './magicHelpers.ts';
 import { steps } from './helpers.ts';
@@ -46,5 +47,23 @@ describe('the plain names a controller is given (Ultima V’s offers.ts plainNam
     steps(g, p, [Pad.A, 'Pick lock (east)']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect([g.town!.map[10 * 32 + 11], g.s.keys]).toEqual([0x3b, 1]);
+  });
+});
+
+describe('Climb and Stats in every mode (the owner’s ruling, 2026-11-22)', () => {
+  it('says AVATAR.EXE’s Klimb and Ztats at a line’s head as Climb and Stats, and nothing else', () => {
+    expect(['Klimb', 'Klimb up!', 'Ztats', 'Ztats for:', 'Klimbing', 'A Ztats'].map(plainWord)).toEqual([
+      'Climb',
+      'Climb up!',
+      'Stats',
+      'Stats for:',
+      'Klimbing',
+      'A Ztats',
+    ]);
+  });
+
+  it('names Climb and Stats on A’s menu with Classic input’s letters too', async () => {
+    expect(await labels('letters', () => {})).toContain('Stats');
+    expect(await labels('letters', (g) => void Object.assign(g.s, { transport: 0x18, flying: 0 }))).toContain('Climb');
   });
 });

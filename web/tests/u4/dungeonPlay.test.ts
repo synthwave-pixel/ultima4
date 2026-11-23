@@ -167,7 +167,7 @@ describe('playing below (DNG_main)', () => {
     it.g.dungeon!.levels[0][2 * 8 + 3] = 0x01;
     it.p.keys.push(K.Up);
     await play(it);
-    expect(it.p.log).toContain('**** Combat ****');
+    expect(it.p.log).toContain('*** Combat ***');
     expect(it.g.dungeon!.levels[0][2 * 8 + 3]).toBe(0); // the mark gone
   });
   it('dies to a trap and wakes at the castle', async () => {

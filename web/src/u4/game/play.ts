@@ -82,7 +82,7 @@ import { drawChamber, inChamber } from './codex.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
-import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel } from './enhanced.ts';
+import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 
@@ -369,7 +369,7 @@ export class U4Play implements MoveWorld {
     g.p.fx.image(recolouredIn(g.options.tiles, g.data.files) ? this.frames.recoloured : this.frames.own, 0, 0, 0);
     t.setWindow(0, 0, 0, 0x27, 0x18);
     t.setWindow(STATS, 0x18, 1, 0x27, 8);
-    t.setWindow(MESSAGES, 0x18, 0xc, 0x27, 0x17);
+    t.setWindow(MESSAGES, 0x18, LOG_TOP, LOG_RIGHT, 0x17); // inside START's right border (LOG_RIGHT)
     t.select(MESSAGES);
   }
 
@@ -1101,7 +1101,7 @@ export class U4Play implements MoveWorld {
     liftDungeonMap(g);
     const log = t.windows[MESSAGES];
     const row = log.top + log.y;
-    const putBack = t.keep(0x18, LOG_TOP, 0x27, 0x17);
+    const putBack = t.keep(0x18, LOG_TOP, LOG_RIGHT, 0x17);
     t.clearArea(0, 0, 0x27, 0x18);
     this.layout();
     putBack();

@@ -17,6 +17,9 @@ import { useSaves } from '../../src/game/saveCodec.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { u4Files } from './helpers.ts';
 
+/** The story left for the gypsy's table: B, and Yes at "Skip the story?" (the owner's ruling, 2026-11-22). */
+const SKIP_STORY = [Pad.B, K.Up, Pad.A];
+
 const files = u4Files();
 /** Local storage's shape over a map. */
 const memoryStore = (): Storage => {
@@ -123,7 +126,7 @@ describe('a new game, by controller alone', () => {
       K.Right, // Sir
       Pad.A,
       Pad.A, // Thine Adventure: Modern
-      Pad.B, // the story left for the gypsy's table
+      ...SKIP_STORY, // the story left for the gypsy's table
       K.Down, // The Reading: Choose thy virtue
       Pad.A,
       K.Down, // Thy Virtue: Compassion
@@ -199,7 +202,7 @@ describe('a new game’s reading, by controller alone', () => {
   const FAREWELL = [Pad.A, Pad.A];
 
   it('in Classic consults the gypsy, no choice offered', async () => {
-    const s = play([...NAME, K.Down, Pad.A, Pad.B, ...cards(Pad.A), ...FAREWELL]); // Thine Adventure: Classic
+    const s = play([...NAME, K.Down, Pad.A, ...SKIP_STORY, ...cards(Pad.A), ...FAREWELL]); // Thine Adventure: Classic
     expect(await s.made()).toBe(true);
     expect(s.g.options.rules).toBe('classic');
     expect(s.menus.map((m) => m.title)).not.toContain('The Reading');
@@ -210,7 +213,7 @@ describe('a new game’s reading, by controller alone', () => {
   });
 
   it('in Modern offers the choice; Choose thy virtue: the chosen wins each of its questions, its beads threaded', async () => {
-    const s = play([...NAME, Pad.A, Pad.B, K.Down, Pad.A, K.Down, K.Down, Pad.A, ...FAREWELL]);
+    const s = play([...NAME, Pad.A, ...SKIP_STORY, K.Down, Pad.A, K.Down, K.Down, Pad.A, ...FAREWELL]);
     expect(await s.made()).toBe(true);
     const reading = s.menus.find((m) => m.title === 'The Reading');
     expect(reading?.labels).toEqual(['Consult the gypsy', 'Choose thy virtue']);
@@ -225,7 +228,7 @@ describe('a new game’s reading, by controller alone', () => {
   });
 
   it('in Story, Consult the gypsy asks the seven questions on the cards', async () => {
-    const s = play([...NAME, K.Down, K.Down, Pad.A, Pad.B, Pad.A, ...cards(Pad.B), ...FAREWELL]); // Thine Adventure: Story
+    const s = play([...NAME, K.Down, K.Down, Pad.A, ...SKIP_STORY, Pad.A, ...cards(Pad.B), ...FAREWELL]); // Thine Adventure: Story
     expect(await s.made()).toBe(true);
     expect(s.g.options.rules).toBe('story');
     expect(s.menus.map((m) => m.title)).toContain('The Reading');
@@ -234,7 +237,7 @@ describe('a new game’s reading, by controller alone', () => {
   });
 
   it('lets the title’s creatures go once the story begins: none drawn over its pictures, or the reading’s menus', async () => {
-    const s = play([...NAME, Pad.A, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
+    const s = play([...NAME, Pad.A, Pad.A, ...SKIP_STORY, K.Down, Pad.A, Pad.A, ...FAREWELL]);
     // The title's tick while its questions are asked (title.ts newCharacter), let go as the story's first picture comes:
     // the menus' waits call it (characterQuestions.ts, menu.ts), and it draws the creatures in the screen's corners.
     const atStory: unknown[] = [];
@@ -250,7 +253,7 @@ describe('a new game’s reading, by controller alone', () => {
   });
 
   it('reads each of the new game’s pictures once, the story’s and the reading’s', async () => {
-    const s = play([...NAME, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
+    const s = play([...NAME, Pad.A, ...SKIP_STORY, K.Down, Pad.A, Pad.A, ...FAREWELL]);
     const files = s.g.data.files;
     const get = files.get.bind(files);
     const reads = new Map<string, number>();
@@ -263,7 +266,7 @@ describe('a new game’s reading, by controller alone', () => {
   });
 
   it('goes back to the choice with B at Thy Virtue; B at the choice does nothing', async () => {
-    const s = play([...NAME, Pad.A, Pad.B, Pad.B, K.Down, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
+    const s = play([...NAME, Pad.A, ...SKIP_STORY, Pad.B, K.Down, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
     expect(await s.made()).toBe(true);
     expect(s.menus.map((m) => m.title).filter((x) => x === 'The Reading')).toHaveLength(2);
     expect(s.g.s.karma[0]).toBe(65); // Honesty, chosen the second time
@@ -274,7 +277,7 @@ describe('a new game’s mirror, by controller alone', () => {
   const NAME = [K.Down, Pad.A]; // "Suggest a name", then Continue
   const SIR = [K.Right, Pad.A];
   // Thine Adventure: Modern; the story left; Choose thy virtue: Compassion; the farewell's two pages.
-  const REST = [Pad.A, Pad.B, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
+  const REST = [Pad.A, ...SKIP_STORY, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
   const play = (remastered: boolean | 'unmade', keys: number[]) => {
     const p = new FakePlatform();
     const g = new U4Game(loadU4Data(files), p);
@@ -352,7 +355,7 @@ describe('the mirror’s name in the title’s box', () => {
     const g = new U4Game(loadU4Data(files), p);
     Object.assign(g.options, { input: 'controller', tileSet: 'standard', tiles: 'modern-pc' });
     g.remastered = testArt();
-    const keys = [K.Down, Pad.A, K.Right, Pad.A, K.Up, Pad.A, Pad.A, Pad.B, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
+    const keys = [K.Down, Pad.A, K.Right, Pad.A, K.Up, Pad.A, Pad.A, ...SKIP_STORY, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
     let n = 0;
     let border = '';
     p.next = () => {

@@ -91,7 +91,7 @@ their plans (`docs/superpowers/plans/2026-11-20-u4-pilot-*.md`,
 The bot needs Controller input (Settings, Gameplay; the default): there a
 keyboard is read as a controller everywhere, Ultima IV's own prompts too, as
 Ultima V reads it. With Classic input the letters are 1985's commands (Z at
-the prompt is Ztats, X is X-it) and the bot's presses go astray.
+the prompt shows the Stats, X is X-it) and the bot's presses go astray.
 
 The arrows are the d-pad, Z is A and X is B everywhere, and Escape is Start
 (the Pause menu). The name question takes a keyboard's letters as typed, so

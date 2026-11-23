@@ -652,11 +652,11 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     a.g.s.moves = 100;
     steps(a.g, a.p, [Pad.A, 'Attack! (east)', 'No']);
     await expect(new U4Play(a.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(a.p.log).not.toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect(a.p.log).not.toMatch(/\*\*\* Combat \*\*\*/);
     expect([a.g.s.karma[COMPASSION], a.g.s.moves]).toEqual([0, 100]);
     steps(a.g, a.p, [Pad.A, 'Attack! (east)', 'Yes, lose it']);
     await expect(new U4Play(a.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(a.p.log).toMatch(/\*\*\*\* Combat \*\*\*\*/);
+    expect(a.p.log).toMatch(/\*\*\* Combat \*\*\*/);
     expect(a.g.s.karma[COMPASSION]).toBe(94);
     // A town's own chest (Moonglow's).
     const p = new FakePlatform();

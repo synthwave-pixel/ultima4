@@ -139,10 +139,10 @@ describe('moving on a level (C_88E8, C_891E, C_895F, C_899F, C_89BD)', () => {
     expect([g.s.z, said.at(-1)]).toEqual([1, 'Descend down to level 2']);
     level(1)[1 * 8 + 1] = 0x30;
     klimb(g, say);
-    expect([g.s.z, said.slice(-2)]).toEqual([0, ['Klimb up!', 'To level 1']]);
+    expect([g.s.z, said.slice(-2)]).toEqual([0, ['Climb up!', 'To level 1']]);
     level(0)[1 * 8 + 1] = 0x10;
     klimb(g, say);
-    expect([g.s.z, said.at(-1)]).toEqual([-1, 'Klimb up!']);
+    expect([g.s.z, said.at(-1)]).toEqual([-1, 'Climb up!']);
     expect(here({ ...g, s: { ...g.s, z: 0 } } as typeof g)).toBe(0x10);
   });
 });

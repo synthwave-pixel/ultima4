@@ -180,7 +180,7 @@ describe("a fighter's line", () => {
         g.print(`${t}\n`);
       },
     };
-    g.text.setWindow(2, 0x18, 0xc, 0x27, 0x17);
+    g.text.setWindow(2, 0x18, 0xc, 0x26, 0x17); // the log as play.ts lays it (LOG_RIGHT)
     g.text.select(2);
     f.p.keys.push(Pad.A, Pad.B, Pad.A, Pad.B, Pad.B);
     await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);

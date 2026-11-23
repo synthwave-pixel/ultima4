@@ -86,7 +86,8 @@ describe('Search below (C_B9B2)', () => {
     expect([cure.said, cure.m.status]).toEqual([['Hmm--Delicious!'], 'G']);
     expect((await drink(0x93, {})).said).toEqual(['Hmmm--No Effect!']);
     const poison = await drink(0x94, {});
-    expect([poison.said, poison.m.status, poison.m.hp]).toEqual([['Argh-Choke-Gasp!'], 'P', 50]);
+    // Broken at its last hyphen that fits the log's fifteen columns (logFit.ts), not cut mid-word.
+    expect([poison.said, poison.m.status, poison.m.hp]).toEqual([['Argh-Choke-\nGasp!'], 'P', 50]);
     const again = await drink(0x94, { status: 'P' });
     expect([again.said, again.m.hp]).toEqual([['Hmmm--No Effect!'], 150]);
   });

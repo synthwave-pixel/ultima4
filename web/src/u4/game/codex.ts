@@ -34,6 +34,7 @@ import { ITEM } from './search.ts';
 import { matches, readWord, rubOut } from './talk.ts';
 import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
+import { logFit } from './logFit.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
 interface Chamber {
@@ -342,7 +343,8 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   await page(end.ending[VOICE_PAGES]);
   show(g, end.pictures[STONE_CIRCLE]);
   for (const text of end.ending.slice(VOICE_PAGES + 1)) await page(text);
-  view.say(`${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`);
+  // (Its first word one letter longer than the log is wide with its mark: fitted, logFit.ts.)
+  view.say(logFit(`${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`));
   await g.p.sleep(MOMENT_MS);
   g.p.flushKeys();
   await g.p.waitKey(() => {});

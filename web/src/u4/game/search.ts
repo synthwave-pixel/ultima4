@@ -23,6 +23,7 @@ import { PLACE_FILES } from './town.ts';
 import { dungeonHarm, here, setCell } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
 import { addStock, stockCap } from './stock.ts';
+import { logFit } from './logFit.ts';
 
 /** What Search needs of the play screen: the log, the party panel, the view (and Peer's, for the telescope). */
 export interface SearchView extends VisionView {
@@ -353,7 +354,7 @@ async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
       say(w.delicious);
     } else if (kindOf === 4 && m.status !== 'P') {
       m.status = 'P';
-      say(w.choke);
+      say(logFit(w.choke)); // one word, wider than the log: broken at a hyphen (logFit.ts)
       void playEffect(g, 'foulWater');
       struck(g, who, 100);
     } else say(w.noEffect);

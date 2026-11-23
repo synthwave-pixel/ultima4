@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localSave } from '../../src/game/storage.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
+import { logFit } from '../../src/u4/game/logFit.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
@@ -245,7 +246,7 @@ describe('the ending (C_3025)', () => {
         return next();
       };
       await ranOut(useItem(g, use, 'stones'));
-      const last = `${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`;
+      const last = logFit(`${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`); // fitted to the log
       expect(atKey.slice(0, 11)).toEqual([...end.ending, last]);
       expect(reloadsAtKey).toBe(0); // not before the press after the congratulations
       expect(reload).toHaveBeenCalledTimes(1);
@@ -267,6 +268,10 @@ describe('the ending (C_3025)', () => {
         await ranOut(new U4Play(g).run());
         expect(reload).toHaveBeenCalledTimes(1);
         expect(p.log.replace(/\s+/g, '')).toContain(end.congratulations[1].replace(/\s+/g, ''));
+        // The first word whole on its row of the log's fifteen, no mark left alone on the next (logFit.ts).
+        const rows = p.rows.slice(0x0b, 0x18).map((r) => r.slice(0x18, 0x27).join('').trim());
+        expect(rows).toContain('CONGRATULATIONS');
+        expect(rows).not.toContain('!');
       } finally {
         vi.unstubAllGlobals();
       }

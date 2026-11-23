@@ -161,7 +161,7 @@ export const EFFECT_MAP = {
   dissolve: { what: 'Ultima IV dissolving in', speaker: 'dissolve', suite: null },
 
   // Ultima V's cues where 1985 was silent (game/cues.ts): Upgrade (2001) keeps the silence.
-  ladderUp: { what: 'Klimb (1985: none)', speaker: null, suite: 'cue:Upwards', unducked: true },
+  ladderUp: { what: 'Climb (1985: none)', speaker: null, suite: 'cue:Upwards', unducked: true },
   ladderDown: { what: 'Descend (1985: none)', speaker: null, suite: 'cue:Downwards', unducked: true },
   torch: { what: 'A torch lit (1985: none)', speaker: null, suite: 'cue:TorchIgnite', unducked: true },
   mountHorse: { what: 'A horse boarded (1985: none)', speaker: null, suite: 'cue:MountHorse', unducked: true },

@@ -476,15 +476,16 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     let menu = '';
     const next = p.next;
     p.next = () => {
-      if (g.menuShown?.title.startsWith('Ztats')) menu = `${g.menuShown.title}: ${g.menuShown.labels.join()}`;
+      if (g.menuShown?.title.startsWith('Stats')) menu = `${g.menuShown.title}: ${g.menuShown.labels.join()}`;
       return next?.();
     };
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect(menu).toBe('Ztats for: M0,M1,M2');
+    expect(menu).toBe('Stats for: M0,M1,M2');
     expect(seen.slice(-6)).toEqual(['M1', 'M2', 'Weapons', 'Armour', 'Weapons', '']);
     expect(p.rows[9].slice(24, 26).join('')).toBe('F:');
     expect(g.s.moves - moves).toBe(0); // no turn (the owner's: not 1985's)
-    expect(p.log).toContain(`${data.exe.ztats.ztatsFor} M1`);
+    expect(p.log).toContain('Stats for: M1');
+    expect(p.log).not.toContain('Ztats');
   });
 
   it('costs no turn in Britannia: no move counted, no food eaten, the moons, wind and creatures still', async () => {
@@ -574,7 +575,7 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
       expect(seen.filter((x) => x.endsWith('Second'))).toHaveLength(1);
       expect(seen.at(-2)).toBe('1:'); // the second's own turn again after Ztats, their Space
       expect(seen.at(-1)).toBe('0:'); // the round over: the first's turn
-      expect(f.said).toContain(data.exe.ztats.ztats);
+      expect(f.said).toContain('Stats'); // the owner's word for 1985's Ztats (2026-11-22)
     }
   });
 
@@ -611,19 +612,20 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     expect((await run([Pad.A, 'Stats', 'M0', K.Space])).slice(-2)).toEqual(['M0', '']);
   });
 
-  it('names Climb and Stats plainly by controller, Klimb and Ztats with letters, as Ultima V’s menu', async () => {
+  it('names Climb and Stats plainly, by controller and with letters alike (the owner’s word, 2026-11-22)', async () => {
     for (const input of ['controller', 'letters'] as const) {
       const { g, p } = party(1);
       g.options.input = input;
       p.keys.push(Pad.A);
       await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-      expect(g.menuShown?.labels).toContain(input === 'controller' ? 'Stats' : 'Ztats');
+      expect(g.menuShown?.labels).toContain('Stats');
+      expect(g.menuShown?.labels).not.toContain('Ztats');
       const it = inDungeon(DECEIT, 1);
       it.g.options.input = input;
       it.g.dungeon!.levels[it.g.s.z][it.g.s.y * 8 + it.g.s.x] = 0x10; // a ladder up
       it.p.keys.push(Pad.A);
       await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
-      expect(it.g.menuShown?.labels.slice(0, 1)).toEqual([input === 'controller' ? 'Climb' : 'Klimb']);
+      expect(it.g.menuShown?.labels.slice(0, 1)).toEqual(['Climb']);
     }
   });
 
@@ -633,8 +635,8 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
     p.keys.push(0x5a, 0x30, K.Escape);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     const log = p.log.replace(/\s+/g, ' ');
-    expect(log).toContain(`${data.exe.ztats.ztatsFor} ${data.exe.ztats.weapons}`);
-    expect(log).not.toContain(`${data.exe.ztats.ztatsFor} 0`);
+    expect(log).toContain(`Stats for: ${data.exe.ztats.weapons}`);
+    expect(log).not.toContain('Stats for: 0');
   });
 });
 

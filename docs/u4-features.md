@@ -59,15 +59,16 @@ The music and the effects each have their own level.
 - **A menu of what you can do here.** A (or Enter) offers what makes sense
   where you stand: Enter at a town's gate, Board on a ship's square or the
   balloon's (Mount horse on a horse's), Open or Jimmy beside a door, Talk
-  beside someone, Get chest on a chest, Klimb or Descend on a ladder, and
+  beside someone, Get chest on a chest, Climb or Descend on a ladder, and
   always Cast, Peer at a gem (greyed without one), Mix, Search, Use, Ready,
-  Wear, Ztats, Virtues, Journal and Pass.
+  Wear, Stats, Virtues, Journal and Pass.
 - **Talk by the words you have heard.** Instead of typing a keyword, you
   choose from the words you have heard in the game, so a controller is
   enough. Cheats can add a word you know from elsewhere; Classic input
   lets you type anything, as in 1985.
 - **Classic input** (Gameplay, offered with a keyboard): every command a
-  letter again, as in 1985.
+  letter again, as in 1985 (K still climbs and Z shows the stats, though
+  every mode calls them Climb and Stats).
 - **Snap attacks.** In a fight, X strikes the foe marked for the member
   whose turn it is, without aiming; LB and RB mark another, and the mark
   stays on that foe while it stands.
@@ -80,6 +81,9 @@ The music and the effects each have their own level.
   prompt or over any menu, which is as it was when the Pause menu closes;
   over a menu, in the middle of a command, saving, Party order and Cheats
   wait until it is done.
+- **The story asks before it is skipped**: B or Start during the opening
+  story asks "Skip the story?", the bar on No, so a stray press never skips
+  it.
 - **What costs karma says so**: an attack on the innocent or a town's chest
   is marked on its menu line, and under the Story rules the game asks
   before an act would lose an Eighth.

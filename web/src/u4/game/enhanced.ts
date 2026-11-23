@@ -72,6 +72,13 @@ const STATS = 1;
 const MESSAGES = 2;
 /** The log's first row in Enhanced: under the eight members, food and gold (row 9) and the band (row 10). */
 export const ENHANCED_LOG_ROW = 11;
+/**
+ * The log's last column, in either interface: a column short of the screen's edge, where the frame's right border
+ * stands beside the party panel (START.EGA's light blue, the Enhanced column's blue) - so the log's lines stay inside
+ * it (the owner's ruling, 2026-11-22). 1985 wrapped at the edge (U4_UTIL.C u4_puts: column 40), past the border's
+ * column, START drawing none beside the log. Fifteen columns, as Ultima V's panel's lines (WIDTH).
+ */
+export const LOG_RIGHT = 0x26;
 
 /** The panel's first column, its line's width (Ultima V's: fifteen cells, the frame's edge the sixteenth). */
 const LEFT = 0x18;
@@ -129,7 +136,7 @@ export function drawEnhancedFrame(g: U4Game): void {
   d.line(191, BAND, 191, 7);
   t.win.fg = Colour.brightWhite;
   t.setWindow(STATS, LEFT, 1, 0x27, 9);
-  t.setWindow(MESSAGES, LEFT, ENHANCED_LOG_ROW, 0x27, 0x17);
+  t.setWindow(MESSAGES, LEFT, ENHANCED_LOG_ROW, LOG_RIGHT, 0x17);
   t.select(MESSAGES);
 }
 

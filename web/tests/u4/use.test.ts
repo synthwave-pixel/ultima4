@@ -245,6 +245,6 @@ describe('Use (CMD_Use)', () => {
     kb.g.options.input = 'letters';
     kb.p.keys.push(0x55, K.Enter);
     await expect(new U4Play(kb.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(kb.p.log.replace(/\s+/g, ' ')).toMatch(/The Horn sounds an eerie tone!/);
+    expect(kb.p.log.replace(/\s+/g, ' ')).toMatch(/The Horn sounds ?an eerie tone!/); // (its first fifteen letters the log's width)
   });
 });

@@ -97,7 +97,7 @@ describe('Lord British’s castle’s floors (CMD_Klimb, CMD_Descend)', () => {
     const { g, said, say } = onLadder(0x1b);
     klimb(g, say);
     expect([g.town?.floor, g.s.x, g.s.y]).toEqual([2, 3, 3]);
-    expect(said.at(-1)).toBe('Klimb to second floor!');
+    expect(said.at(-1)).toBe('Climb to second floor!');
     expect(g.monsters.baseTile.includes(0x5e)).toBe(true); // Lord British, upstairs
   });
 
@@ -114,11 +114,11 @@ describe('Lord British’s castle’s floors (CMD_Klimb, CMD_Descend)', () => {
     const { g, said, say } = onLadder(0x1b);
     g.s.transport = 0x14;
     klimb(g, say);
-    expect(said.at(-1)).toBe('Klimb Only on foot!');
+    expect(said.at(-1)).toBe('Climb Only on foot!');
     g.s.transport = 0x1f;
     set(g, 3, 3, 0x3e);
     klimb(g, say);
-    expect(said.at(-1)).toBe('Klimb What?');
+    expect(said.at(-1)).toBe('Climb What?');
   });
 
   it('goes down the ladder on the second row into the depths: Hythloth (dungeon.ts intoHythloth)', () => {
@@ -138,7 +138,7 @@ describe('Lord British’s castle’s floors (CMD_Klimb, CMD_Descend)', () => {
     g.s.flying = 0;
     [g.s.x, g.s.y] = [86, 109]; // grass below Castle Britannia
     klimb(g, say);
-    expect([g.s.flying, said.at(-1)]).toEqual([1, 'Klimb altitude']);
+    expect([g.s.flying, said.at(-1)]).toEqual([1, 'Climb altitude']);
     descend(g, say);
     expect([g.s.flying, said.at(-1)]).toEqual([0, 'Land Balloon']);
   });
