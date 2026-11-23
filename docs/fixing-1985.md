@@ -1364,8 +1364,10 @@ rest are 1985's or the bot's own, and no rule was changed.
   conscious member's turn) and runs the foes' half (C_9F7B, :147) at once again, with no pause of its own between
   such rounds. The port keeps those rounds, but now, while no member on the field can act (`combat.ts noneCanAct`),
   the keys are heeded between the foes' turns and after the round in every Auto combat setting: Start, Select, a lost
-  focus, and Escape by controller (with letters Escape is 1985's pass, as at a member's turn) open the Pause menu;
-  any other key pressed then is let go, no one's command. Such a round is waited through as a command is
+  focus, and Escape by controller (with letters Escape is 1985's pass, as at a member's turn; where Auto combat plays
+  every turn, Escape in either input, as before) open the Pause menu. Any other key pressed then is let go, no one's
+  command: 1985's keyboard buffer kept it for the next member able to act, but a key pressed blind is no one's choice,
+  so it is let go in every mode, Classic too (UI, not a rule). Such a round is waited through as a command is
   (`g.awaitingCommand`), so Auto Pause opens the menu when the window loses focus, and again after the menu closes
   mid-round (`autocombat.ts heedKeys`, `combat.ts fight`; `sleepPause.test.ts`; seen in the browser:
   `screenshots/m1fix/`). Saving stays greyed, as in any fight.
@@ -1375,7 +1377,9 @@ rest are 1985's or the bot's own, and no rule was changed.
   their turn and may sleep them again: what the bot saw. The port's `foes.ts foeTurn` and `combat.ts afterTurn` match.
   By the port's own fight code (200 trials, nine Reapers and a Gazer, three asleep), the first member's turn comes
   after 6.7 rounds on average (median 5, 95th percentile 19, the longest 32); with all eight on the field, 3.4. It
-  cannot last for ever: each round each sleeper has at least 1/8 x (29/32)^9, about 5%, of a turn. The rounds are
+  cannot last for ever: each round each sleeper has at least 1/8 x (7/8)^10, about 3%, of a turn (woken one time in
+  eight, then slept again by none of the ten foes, each of which, by its sleep or its sleep missile, takes them at
+  most one time in eight). The rounds are
   1985's pace or quicker: about 3.5 s each by the port's waits (most of it the Reapers' sleep warble, 1.76 s, waited
   out as 1985's busy loop did) against about 4.5 s for 1985's speaker sounds each waited in full; in the browser, 12
   rounds in 49 s. The bot's minutes were many such rounds with a member acting now and then, not one unbroken lock.
