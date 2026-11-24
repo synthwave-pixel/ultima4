@@ -72,7 +72,15 @@ export interface Battle {
   room: RoomState | null;
   /** Won by a development cheat (Slay every foe, Auto kill: cheats.ts): its victory pays no valor. */
   cheated?: boolean;
+  /** The field's file (C_7C65's or C_7D50's pick); none for a dungeon's room. A ship's (SHIP_FIELDS) is drawn as one. */
+  fieldName?: string;
 }
+
+/** The fields fought aboard or against a pirate: their hull pieces are a ship's (viewArt.ts sceneTiles). */
+export const SHIP_FIELDS: ReadonlySet<string> = new Set(['SHIPSEA.CON', 'SHIPSHIP.CON', 'SHIPSHOR.CON', 'SHORSHIP.CON']);
+
+/** Whether `b` is fought on a ship's field. */
+export const shipField = (b: Battle | null): boolean => SHIP_FIELDS.has(b?.fieldName ?? '');
 
 /**
  * A room fought in: its number, its triggers (C_7A15's D_95B2), the side the first member left by (D_96EE, D_96F4: -1
@@ -222,6 +230,7 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
     harmed: false,
     provoked: false,
     room: null,
+    fieldName: name,
   };
   g.battle = battle;
   return battle;
