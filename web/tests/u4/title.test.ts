@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GAME_ID } from '../../src/brand.ts';
-import { K, Pad } from '../../src/game/io.ts';
+import { K, Pad, type Place } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { saveCodec, toBase64, useSaves } from '../../src/game/saveCodec.ts';
 import { characters, localSave } from '../../src/game/storage.ts';
@@ -10,11 +10,13 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { parseU4, restoreU4, serializeU4, ultima4Saves } from '../../src/u4/game/saves.ts';
 import { DEFAULT_APPEARANCE } from '../../src/game/appearance.ts';
+import type { Tiles } from '../../src/game/settings.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
 import { picture } from '../../src/data/images.ts';
 import { MockRandom } from '../mockRandom.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
+import { testArt } from './remasteredHelpers.ts';
 
 const files = u4Files();
 const t = readTitleExe(files.get('TITLE.EXE'));
@@ -272,6 +274,74 @@ describe("Ultima IV's view of Britannia at the title (C_05A4), by controller alo
     const cut = await run([Pad.A, ...idle(3)]);
     expect(cut.views.length).toBe(0);
     expect(cut.opening).toBeLessThan(5);
+  });
+
+  /** The view played a few frames in `options` (and the art `remastered`): each square's tilePx, the frames drawn as 1985's picture. */
+  const played = async (
+    options: { tileSet: 'standard' | 'original'; tiles: Tiles },
+    remastered: boolean,
+  ): Promise<{
+    squares: Map<string, { tile: number; ground?: number | undefined; place?: Place | undefined }>;
+    pictures: number;
+    flows: number;
+  }> => {
+    const { g, p, title } = start(options.tileSet === 'standard');
+    Object.assign(g.options, options);
+    if (remastered) g.remastered = testArt();
+    const views = polled(p, title, [K.Escape, ...idle(), ...idle(6), Pad.B, ...idle(3)]);
+    const squares = new Map<string, { tile: number; ground?: number | undefined; place?: Place | undefined }>();
+    p.fx.tilePx = (tile, px, py, ground, _floor, place) => void squares.set(`${(px - 8) / 16},${(py - 104) / 16}`, { tile, ground, place });
+    let flows = 0;
+    p.animateTiles = () => void flows++;
+    await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+    return { squares, pictures: views.flat().length, flows };
+  };
+
+  it('draws the view in Remastered’s art where Remastered is the look (2026-11-23), the water flowing by the screen', async () => {
+    const r = testArt();
+    const { squares, pictures, flows } = await played({ tileSet: 'standard', tiles: 'modern-pc' }, true);
+    expect(pictures).toBe(0);
+    expect(squares.size).toBe(19 * 5);
+    // Lord British's castle's gate, above the grass the Avatar stands on at the mirror: its art, on its place in the view.
+    const gate = squares.get('16,0')!;
+    expect(gate.tile).toBe(r.tileOf[0x0e]);
+    expect(gate.place).toMatchObject({ map: 0, x: 16, y: 0 });
+    expect(flows).toBeGreaterThan(0);
+  });
+
+  it('draws the view in a period look’s own tiles, 1985’s numbers through the look (CGA)', async () => {
+    const { squares, pictures, flows } = await played({ tileSet: 'standard', tiles: 'pc-cga' }, false);
+    expect(pictures).toBe(0);
+    expect(squares.get('16,0')).toMatchObject({ tile: 0x0e, ground: undefined });
+    expect(flows).toBeGreaterThan(0);
+  });
+
+  it('draws 1985’s picture in PC EGA, in Retro with Remastered chosen, and before Remastered is made', async () => {
+    for (const [options, made] of [
+      [{ tileSet: 'standard', tiles: 'pc-ega' }, false],
+      [{ tileSet: 'original', tiles: 'pc-ega' }, false],
+      [{ tileSet: 'original', tiles: 'modern-pc' }, true],
+      [{ tileSet: 'standard', tiles: 'modern-pc' }, false],
+    ] as const) {
+      const { squares, pictures, flows } = await played(options, made);
+      expect(pictures, JSON.stringify(options)).toBeGreaterThan(3);
+      expect(squares.size).toBe(0);
+      expect(flows).toBe(0);
+    }
+  });
+
+  it('plays the same view, roll for roll, in every look', async () => {
+    const seen = async (options: { tileSet: 'standard' | 'original'; tiles: Tiles }, remastered: boolean): Promise<number[]> => {
+      const { g, p, title } = start(options.tileSet === 'standard');
+      Object.assign(g.options, options);
+      if (remastered) g.remastered = testArt();
+      polled(p, title, [K.Escape, ...idle(), ...idle(30), Pad.B, ...idle(3)]);
+      await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
+      return [...title.view.squares, g.random(0, 255)];
+    };
+    const ega = await seen({ tileSet: 'standard', tiles: 'pc-ega' }, false);
+    expect(await seen({ tileSet: 'standard', tiles: 'modern-pc' }, true)).toEqual(ega);
+    expect(await seen({ tileSet: 'standard', tiles: 'pc-cga' }, false)).toEqual(ega);
   });
 
   it('in Enhanced, in the box’s copper with the view’s hole, let go after', async () => {

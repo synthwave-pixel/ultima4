@@ -158,6 +158,24 @@ export function aroundOf(r: Pick<U4Remastered, 'tileOf'>, at: (dx: number, dy: n
   return around;
 }
 
+/**
+ * How a square of a scene of Britannia's (`at`, Ultima IV's tile at a square, beyond the scene its edge's) is drawn in
+ * Remastered: its art, the ground under a thing, its place (Britannia's, map 0) - the title's view (title.ts) and the
+ * mirror's (mirror.ts). Without Remastered, 1985's tile and no place.
+ */
+export function sceneSquare(
+  g: U4Game,
+  at: (x: number, y: number) => number,
+  x: number,
+  y: number,
+): { tile: number; ground: number | undefined; place: Place | undefined } {
+  const t = at(x, y);
+  const near = (dx: number, dy: number): number => at(x + dx, y + dy);
+  const ground = U4_GROUNDS.has(t) ? undefined : artTile(g, groundNear(t, near, GRASS));
+  const r = remastered(g);
+  return { tile: artTile(g, t), ground, place: r ? { map: 0, x, y, around: aroundOf(r, near, GRASS) } : undefined };
+}
+
 /** Whether view square (x, y) lies under something over the view (g.covers): not drawn (Ultima V's world.ts covered). */
 function covered(g: U4Game, x: number, y: number): boolean {
   if (g.covers.size === 0) return false;
