@@ -198,7 +198,7 @@ and Ultima V's animator rolls only its own numbers. Without the new sheet, Ultim
 | U4 | What | Remastered from |
 |---|---|---|
 | 30 | pillar | U5 0x46 |
-| 31-34 | a ship's hull ends, white over water (SHIP*.CON, LCB_1) | **new** (could be cut by the tool from U5's rail 0x43 with its shore-corner masks 0xE4-0xE7) |
+| 31-34 | a ship's hull ends, white over water (SHIP*.CON, LCB_1) | **new** (could be cut by the tool from U5's rail 0x43 with its shore-corner masks 0xE4-0xE7); ashore (LCB_1, JHELOM, the Abyss's rooms) since 2026-11-23: U5 0xE4-0xE7 themselves (artMap.ts ASHORE). |
 | 35 | mast | U5 0x42 |
 | 36 | ship's wheel | **new** |
 | 37 | boulders | U5 0x4C pile of rocks |
@@ -218,7 +218,7 @@ and Ultima V's animator rolls only its own numbers. Without the new sheet, Ultim
 |---|---|---|
 | 40-43 | moongate rising | U5 0xDC, risen by `StandardArt.rising` (the frames are its rows) |
 | 44-47 | poison, energy, fire, sleep fields | U5 0x1E8, 0x1EB, 0x1EA, 0x1E9 |
-| 48 | a ship's hull side | U5 0x43 rail (*check*) |
+| 48 | a ship's hull side | U5 0x43 rail (*check*); ashore since 2026-11-23 U5 0xFE's own tile, white (artMap.ts ASHORE) |
 | 49 | secret door (walkable, looks a wall) | U5 0x4E hidden door |
 | 4A | altar | **new** |
 | 4B | campfire on a spit | U5 0xB3 meat on a spit |

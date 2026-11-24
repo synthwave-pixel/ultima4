@@ -50,6 +50,13 @@ their meaning when the log counts them ("South (x3)", "Slowed! (x3)"); and
 "*** Combat ***" has no blank lines about it. Retro keeps 1985's flashes,
 arrow, padded numbers and words.
 
+**Art fixes (2026-11-23).** In Remastered, Lord British's ankh stands on
+its pool inside a white stone dais, as in 1985, Jhelom's pool has stone
+corners and the Abyss's rooms stone edging, where these squares were drawn
+as a ship's planks; the ship fights keep their deck. The title's view of
+Britannia (Return to the view) is drawn in the look chosen: Remastered's
+art, or a period look's own tiles; PC EGA keeps 1985's picture.
+
 **Your own Avatar.** In the Remastered look a new character chooses a
 figure, skin, hair and clothes before a mirror, and Mirror on the command
 menu changes them again in any town.

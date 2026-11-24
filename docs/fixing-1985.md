@@ -1537,3 +1537,32 @@ stepped into rolls the same dice in either interface.
 - **Not done here.** A hard edge shows in Remastered where deep water meets shallower water (the shared painter,
   ui/shore.ts); whether Ultima V shows the same was not checked, so it is left as found.
 
+
+## Art fixes (2026-11-23)
+
+The fourth batch of the review that set Ultima IV beside Ultima V (`docs/superpowers/plans/2026-11-23-u4-art-fixes.md`;
+`viewArt.test.ts`, `remastered.test.ts`, `artMap.test.ts`, `title.test.ts`). Remastered only, but the title's view,
+which follows every look. No rule, roll or turn changed: the fuzz's 2,000 fights, the fights' summary and the sleep
+runs print the same before and after.
+
+- **The ankh's dais.** 1985 builds Lord British's dais round the ankh's pool, Jhelom's pool corners and the Abyss's
+  rooms' stone edging out of the tiles its ship fights use for the hull (the side 0x48, the ends 0x31-0x34), all white
+  in its EGA. Remastered drew them as a ship's planks everywhere, and stood the ankh on the castle's floor in the
+  water. Every map 1985 ships was scanned: the hull pieces appear only in the four ship fields (SHIPSEA, SHIPSHIP,
+  SHIPSHOR, SHORSHIP.CON), LCB_1.ULT, JHELOM.ULT and the Abyss's rooms 8-15 and 38. Away from a ship's field they are
+  now Ultima V's own white stone round its water (its tiles 0xE4-0xE7, which its townes lay round their water, the
+  stone made afresh each tick from the masks 0xD0-0xD3 over the rolling water) and its white stone (0xFE, from its own
+  tile: Remastered's own version is bricks) - a ruling of artMap.ts's second table, ASHORE. The ship fights keep
+  their planks. The fight remembers its field's file to tell them apart.
+- **A thing in the water.** A thing stands on the ground round it; where no land is round it, now the water round it
+  (the ankh in its pool) rather than the place's floor. Where land and water are both round, land still wins, so the
+  coast's towns, shrines and woods are drawn as before.
+- **The title's view.** "Return to the view" drew 1985's EGA picture in every look. It is drawn in the look chosen now,
+  as Ultima V's title scene is: Remastered's art (the shores painted, a figure over its square, a thing over its
+  ground), or a period look's own tiles (CGA, VGA, the Apple's, the C64's); PC EGA, and Retro with Remastered chosen,
+  keep 1985's picture. The opening's unrolling of the view, the story, the cards, the visions and the ending stay 1985's
+  EGA pictures.
+- **Not done here.** The new creatures (the hydra, the balron) look a little paler and flatter than Ultima V's beside
+  them; that is in their drawings (tools/art/u4newTiles.ts: mostly a light colour, few darks inside), not a tone the
+  pipeline sets, so it is left for a redraw. The band where deep water meets shallower water shows in Ultima V's
+  Remastered too (Britannia at 243,10): the shared painter's (ui/shore.ts), to be fixed there.
