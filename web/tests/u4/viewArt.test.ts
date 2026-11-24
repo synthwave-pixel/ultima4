@@ -628,7 +628,7 @@ describe('the hull pieces ashore (2026-11-23)', () => {
   const castle = (remastered = true): Seen => {
     const s = seen(remastered);
     if (!remastered) Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
-    s.g.town = { map: readTown(data.files.get('LCB_1.ULT')).map, talk: [], floor: 0, door: null };
+    s.g.town = { map: readTown(data.files.get('LCB_1.ULT')).map, talk: [], floor: 1, door: null };
     Object.assign(s.g.s, { x: 15, y: 14, location: 1, transport: 0x1f, flying: 1 });
     empty(s);
     return s;
@@ -661,7 +661,8 @@ describe('the hull pieces ashore (2026-11-23)', () => {
       const s = seen();
       s.g.s = f.g.s;
       s.g.battle = f.b;
-      f.b.fieldName = fieldName;
+      if (fieldName) f.b.fieldName = fieldName;
+      else delete f.b.fieldName;
       if (room) f.b.room = { number: 8, triggers: [], exitX: 0, exitY: 0, altar: -1, began: [], fled: false };
       f.b.field.fill(0x02);
       f.b.field[5 * 11 + 5] = 0x48;
