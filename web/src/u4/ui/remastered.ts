@@ -13,7 +13,7 @@ import { HI } from '../../ui/framebuffer.ts';
 import { TONED, original } from '../../ui/originals.ts';
 import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
 import { FIGURES } from '../../game/appearance.ts';
-import { ART_MAP, type ArtRow } from './artMap.ts';
+import { ART_MAP, ASHORE, type ArtRow } from './artMap.ts';
 import { NEW_TILES_FILE, newTilesFrom, type NewTiles } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
 
@@ -49,7 +49,7 @@ const ORIGINALS_UNDER: Readonly<Record<number, number>> = { 0x47: 0x02, 0x6a: 0x
  */
 export function shippedTiles(manifest: Manifest, map: readonly ArtRow[] = ART_MAP): number[] {
   const ship = new Set<number>([...READS, ...MIRROR_FIGURES]);
-  for (const r of map) {
+  for (const r of [...map, ...ASHORE]) {
     if (r.source.kind === 'u5') ship.add(r.source.tile);
     // New art in an Ultima V tile's place: that tile too, what it stands in for where the new sheet cannot be had.
     if (r.source.kind === 'new' && r.source.at !== undefined) ship.add(r.source.at);
@@ -110,6 +110,8 @@ export interface U4Remastered {
   tiles: Uint8Array;
   /** Ultima IV's tile t as the art draws it: an Ultima V number, the sheet's, or a cell of Ultima IV's own. */
   tileOf: Uint16Array;
+  /** tileOf away from a ship: the hull's pieces as the stone they are ashore (artMap.ts ASHORE, viewArt.ts sceneTiles). */
+  ashoreOf: Uint16Array;
   /** How many rows of the moongate are risen, for its tiles (0x40-0x43: StandardArt.rising); undefined for the rest. */
   rows(u4: number): number | undefined;
   /** Ultima V's corridor for the dungeons (corridorArt.ts); null or absent where its sheet was not to be had. */
@@ -264,7 +266,15 @@ export function remasteredArt(
   const board = map[BOARD]?.source.kind === 'new' && fresh?.drawn.has(BOARD) ? art.figure(tileOf[BOARD]) : null;
   for (const r of map)
     if (r.source.kind === 'plate') art.put(own.get(r.u4)!, board ? lettered(board, r.source.glyph, art.font) : plate(r.source, art.font));
-  return { art, tiles, tileOf, rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined) };
+  const ashoreOf = tileOf.slice();
+  for (const r of ASHORE) if (r.source.kind === 'u5' || r.source.kind === 'sheet') ashoreOf[r.u4] = r.source.tile;
+  return {
+    art,
+    tiles,
+    tileOf,
+    ashoreOf,
+    rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined),
+  };
 }
 
 /** A sheet in public/graphics as RGBA, its width; `exact`, its colours as stored (the baked sheet's EGA values). */

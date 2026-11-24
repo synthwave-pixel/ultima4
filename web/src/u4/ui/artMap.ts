@@ -341,8 +341,8 @@ function source(text: string): ArtSource | null {
   return /^[A-Z]$/.test(arg) ? { kind: 'plate', glyph: arg, left: false, right: false } : null;
 }
 
-/** The table's rows, in order from 00; a line it cannot read is an error naming the line. */
-export function parseArtMap(text: string): ArtRow[] {
+/** A table's rows as they stand; `next` checks each row's tile against those before it (the whole map's: in order). */
+function readRows(text: string, next: (u4: number, rows: readonly ArtRow[]) => boolean): ArtRow[] {
   const rows: ArtRow[] = [];
   text.split('\n').forEach((raw, i) => {
     const line = raw.trimEnd();
@@ -350,13 +350,41 @@ export function parseArtMap(text: string): ArtRow[] {
     const m = LINE.exec(line);
     const from = m && source(m[3]);
     const u4 = m ? parseInt(m[1], 16) : -1;
-    if (!m || !from || u4 !== rows.length) throw new Error(`artMap: line ${i + 1} cannot be read: ${line}`);
+    if (!m || !from || !next(u4, rows)) throw new Error(`artMap: line ${i + 1} cannot be read: ${line}`);
     rows.push({ u4, name: m[2], source: from, note: m[4], check: m[4].startsWith('check:') });
   });
   return rows;
 }
 
+/** The table's rows, in order from 00; a line it cannot read is an error naming the line. */
+export function parseArtMap(text: string): ArtRow[] {
+  return readRows(text, (u4, rows) => u4 === rows.length);
+}
+
+/** The rows of a table of a few tiles (ASHORE's), in any order; a line it cannot read is an error naming the line. */
+export function parseArtRows(text: string): ArtRow[] {
+  return readRows(text, () => true);
+}
+
 export const ART_MAP: readonly ArtRow[] = parseArtMap(MAP);
+
+/**
+ * The hull's pieces away from a ship (2026-11-23). 1985 draws Lord British's ankh's dais (LCB_1.ULT), a pool's corners
+ * in Jhelom (JHELOM.ULT) and the stone edging of the Abyss's rooms (ABYSS.DNG rooms 8-15, and room 38's island) with
+ * the tiles of the ship fights' hull (SHIPSEA, SHIPSHIP, SHIPSHOR, SHORSHIP.CON), white in its EGA. Ashore they are
+ * Ultima V's own pieces of the same shapes: its white stone round its water (0xE4-0xE7, laid round water by its white
+ * stone in its townes, TOWNE.DAT) and that white stone (0xFE, drawn as Remastered draws it: its own version, Manifest.pc).
+ * The view takes these rows everywhere but on a ship's field (viewArt.ts sceneTiles); the map above is the ship's.
+ */
+const ASHORE_TEXT = `
+31  hull end 1  u5 e7  Ultima V's stone round its water: the stone at the bottom left, the water at the top right, as 1985's corner
+32  hull end 2  u5 e6  the stone at the bottom right, the water at the top left
+33  hull end 3  u5 e4  the stone at the top left, the water at the bottom right (the dais's corners; Jhelom's pool)
+34  hull end 4  u5 e5  the stone at the top right, the water at the bottom left
+48  hull side  sheet fe  Ultima V's white stone, as Remastered draws it: the dais's sides, the rooms' edging
+`;
+
+export const ASHORE: readonly ArtRow[] = parseArtRows(ASHORE_TEXT);
 
 /**
  * The map with every `new` row as its stand-in, the one the new art replaced (the dev pages' comparison, the fallback):
