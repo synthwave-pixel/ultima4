@@ -638,7 +638,7 @@ describe('the hull pieces ashore (2026-11-23)', () => {
     const s = castle();
     await drawOnce(s);
     // (13, 10) the dais's side, (14, 11) and (16, 11) its corners, (15, 12) the ankh: view (x - 10, y - 9).
-    expect(s.at(3, 1).tile).toBe(0xfe);
+    expect(s.at(3, 1).tile).toBe(ashore(0x48));
     expect(s.at(4, 2).tile).toBe(0xe4);
     expect(s.at(6, 2).tile).toBe(0xe5);
     const ankh = s.at(5, 3);

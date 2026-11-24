@@ -132,11 +132,20 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
   const r = make();
 
   it('maps the hull pieces ashore to Ultima V\u2019s stone, every other tile as tileOf (2026-11-23)', () => {
-    expect([0x31, 0x32, 0x33, 0x34, 0x48].map((t) => r.ashoreOf[t])).toEqual([0xe7, 0xe6, 0xe4, 0xe5, 0xfe]);
+    expect([0x31, 0x32, 0x33, 0x34].map((t) => r.ashoreOf[t])).toEqual([0xe7, 0xe6, 0xe4, 0xe5]);
     for (let t = 0; t < 256; t++) if (![0x31, 0x32, 0x33, 0x34, 0x48].includes(t)) expect(r.ashoreOf[t]).toBe(r.tileOf[t]);
     // Drawn from the shipped tiles: Ultima V's white stone in each, toned.
     for (const t of [0x31, 0x32, 0x33, 0x34])
       expect(r.art.figure(r.ashoreOf[t]).filter((v) => v === rgba(TONED[15])).length, t.toString(16)).toBeGreaterThan(400);
+  });
+
+  it('draws the side ashore as Ultima V’s own white stone, whole, in a cell of its own: the corners’ white, not the bricks', () => {
+    const side = r.ashoreOf[0x48];
+    expect(side).toBeGreaterThanOrEqual(640); // past the Standard sheet's cells
+    expect(new Set([...r.tileOf, ...r.ashoreOf.filter((_, t) => t !== 0x48)]).has(side)).toBe(false);
+    expect(r.art.figure(side).every((v) => v === rgba(TONED[15]))).toBe(true);
+    // Remastered's own 0xFE stays its bricks.
+    expect(r.art.figure(0xfe).every((v) => v === rgba(TONED[15]))).toBe(false);
   });
 
   it('has art for each of the 256 tiles', () => {

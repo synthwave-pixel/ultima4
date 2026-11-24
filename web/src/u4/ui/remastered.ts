@@ -237,7 +237,11 @@ export function remasteredArt(
 ): U4Remastered {
   const first = sheet.length / (CELL * CELL);
   const own = ownCells(first, map);
-  const last = Math.max(first - 1, ...own.values());
+  // ASHORE's rows drawn from Ultima V's original in a cell of their own (`u5 <tile> original`), past the own cells.
+  const whole = new Map<number, number>();
+  for (const r of ASHORE)
+    if (r.source.kind === 'u5' && r.source.original) whole.set(r.u4, Math.max(first - 1, ...own.values()) + 1 + whole.size);
+  const last = Math.max(first - 1, ...own.values(), ...whole.values());
   const rowCells = sheetWidth / CELL;
   const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);
   grown.set(sheet);
@@ -259,6 +263,12 @@ export function remasteredArt(
       tiles.set(from.subarray(r.u4 * 128, r.u4 * 128 + 128), cell * 128);
       standIns.push(cell);
     }
+  for (const r of ASHORE) {
+    const cell = whole.get(r.u4);
+    if (cell === undefined || r.source.kind !== 'u5') continue;
+    tiles.set(baked.subarray(r.source.tile * 128, r.source.tile * 128 + 128), cell * 128);
+    standIns.push(cell);
+  }
   art.useOriginals(tiles);
   // A stand-in lifted off black alone: original() lifts a tile off whichever of Ultima V's grounds its edge matches
   // most (originals.ts GROUNDS), and those are not Ultima IV's - the white hull side would lose the hex floor's lines.
@@ -277,7 +287,9 @@ export function remasteredArt(
   for (const r of map)
     if (r.source.kind === 'plate') art.put(own.get(r.u4)!, board ? lettered(board, r.source.glyph, art.font) : plate(r.source, art.font));
   const ashoreOf = tileOf.slice();
-  for (const r of ASHORE) if (r.source.kind === 'u5' || r.source.kind === 'sheet') ashoreOf[r.u4] = r.source.tile;
+  for (const r of ASHORE) if (r.source.kind === 'u5' || r.source.kind === 'sheet') ashoreOf[r.u4] = whole.get(r.u4) ?? r.source.tile;
+  // A thing, never outlined as a figure is.
+  for (const c of whole.values()) art.furniture.add(c);
   return {
     art,
     tiles,

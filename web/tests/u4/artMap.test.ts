@@ -176,7 +176,7 @@ describe('the hull pieces ashore (2026-11-23: the ankh\u2019s dais, Jhelom\u2019
     expect(by.get(0x32)).toEqual({ kind: 'u5', tile: 0xe6 });
     expect(by.get(0x33)).toEqual({ kind: 'u5', tile: 0xe4 });
     expect(by.get(0x34)).toEqual({ kind: 'u5', tile: 0xe5 });
-    expect(by.get(0x48)).toEqual({ kind: 'sheet', tile: 0xfe });
+    expect(by.get(0x48)).toEqual({ kind: 'u5', tile: 0xfe, original: true }); // Ultima V's own white, not Remastered's bricks
     for (const r of ASHORE) expect(r.name, ART_MAP[r.u4].name).toBe(ART_MAP[r.u4].name);
   });
 

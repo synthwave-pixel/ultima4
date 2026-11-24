@@ -12,6 +12,8 @@
  *   u5 <tile>         Ultima V's tile of that number (hex), baked from TILES.16 and drawn as Remastered draws Ultima
  *                     V's originals - lifted off its ground and toned (ui/originals.ts) - or as the sheet draws it
  *   u5 dc /<rows>     Ultima V's moongate, its top rows risen out of the ground (StandardArt.rising)
+ *   u5 <tile> original  Ultima V's tile drawn from its original bytes, toned, in a cell of its own - where Remastered
+ *                     keeps the sheet's own version of that tile (ASHORE's white stone, below)
  *   sheet <tile>      the port's own drawing of that Ultima V tile in standard-tiles.png
  *   own               the player's own Ultima IV tile, lifted and toned as an Ultima V original is (decision 1(a)):
  *                     nothing shipped, read from their SHAPES.EGA as the game runs
@@ -308,7 +310,7 @@ FF  balron 4  new  as frame 2
 
 /** Where a tile's Remastered art comes from (the table's sources, above). */
 export type ArtSource =
-  | { kind: 'u5'; tile: number; rows?: number }
+  | { kind: 'u5'; tile: number; rows?: number; original?: boolean }
   | { kind: 'sheet'; tile: number }
   | { kind: 'own' }
   | { kind: 'new'; at?: number }
@@ -325,7 +327,7 @@ export interface ArtRow {
 }
 
 const LINE =
-  /^([0-9A-F]{2}) {2,}(\S(?:.*?\S)?) {2,}(u5 [0-9a-f]{1,3}(?: \/\d+)?|sheet [0-9a-f]{1,3}|own|new(?: at [0-9a-f]{1,3})?|plate \S+) {2,}(\S.*)$/;
+  /^([0-9A-F]{2}) {2,}(\S(?:.*?\S)?) {2,}(u5 [0-9a-f]{1,3}(?: \/\d+| original)?|sheet [0-9a-f]{1,3}|own|new(?: at [0-9a-f]{1,3})?|plate \S+) {2,}(\S.*)$/;
 
 function source(text: string): ArtSource | null {
   const [kind, arg, rows] = text.split(' ');
@@ -334,6 +336,7 @@ function source(text: string): ArtSource | null {
   if (kind === 'sheet') return { kind, tile: parseInt(arg, 16) };
   if (kind === 'u5') {
     const tile = parseInt(arg, 16);
+    if (rows === 'original') return { kind, tile, original: true };
     return rows ? { kind, tile, rows: Number(rows.slice(1)) } : { kind, tile };
   }
   if (arg === '-') return { kind: 'plate', glyph: '', left: false, right: false };
@@ -373,7 +376,7 @@ export const ART_MAP: readonly ArtRow[] = parseArtMap(MAP);
  * in Jhelom (JHELOM.ULT) and the stone edging of the Abyss's rooms (ABYSS.DNG rooms 8-15, and room 38's island) with
  * the tiles of the ship fights' hull (SHIPSEA, SHIPSHIP, SHIPSHOR, SHORSHIP.CON), white in its EGA. Ashore they are
  * Ultima V's own pieces of the same shapes: its white stone round its water (0xE4-0xE7, laid round water by its white
- * stone in its townes, TOWNE.DAT) and that white stone (0xFE, drawn as Remastered draws it: its own version, Manifest.pc).
+ * stone in its townes, TOWNE.DAT) and that white stone (0xFE, from its own tile: Remastered's own version is bricks).
  * The view takes these rows everywhere but on a ship's field (viewArt.ts sceneTiles); the map above is the ship's.
  */
 const ASHORE_TEXT = `
@@ -381,7 +384,7 @@ const ASHORE_TEXT = `
 32  hull end 2  u5 e6  the stone at the bottom right, the water at the top left
 33  hull end 3  u5 e4  the stone at the top left, the water at the bottom right (the dais's corners; Jhelom's pool)
 34  hull end 4  u5 e5  the stone at the top right, the water at the bottom left
-48  hull side  sheet fe  Ultima V's white stone, as Remastered draws it: the dais's sides, the rooms' edging
+48  hull side  u5 fe original  Ultima V's white stone as its own tile draws it, the corners' white (Remastered's own is bricks): the dais's sides, the rooms' edging
 `;
 
 export const ASHORE: readonly ArtRow[] = parseArtRows(ASHORE_TEXT);
