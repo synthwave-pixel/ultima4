@@ -118,13 +118,22 @@ function mostNear(at: (dx: number, dy: number) => number | undefined, grounds: R
  * Ultima V's groundAmong in Ultima IV's tiles: the ground under a thing `t` (`at(dx, dy)` the square that far from it,
  * undefined off the view) - the mountains under a dungeon's mouth, the sea under a hull's end (seaNear), else the ground
  * most of the squares round it show, those beside it counting twice those at its corners, brush as its grass; where no
- * land ground is round it the water most round it show (2026-11-23: the ankh in Lord British's pool), else `otherwise`.
- * Land wins over water, so the coast's towns, shrines and woods keep the land they stand on.
+ * land ground is round it and water is more than half of what is (2026-11-23: the ankh in Lord British's pool), the
+ * water most round it show; else `otherwise`. So a thing beside a little water among mountains or hills (the Shrine of
+ * Compassion, review) keeps the place's own ground, as do the coast's towns, shrines and woods.
  */
 export function groundNear(t: number, at: (dx: number, dy: number) => number | undefined, otherwise: number): number {
   if (t === MOUTH) return MOUNTAINS;
   if (HULL_ENDS.has(t)) return seaNear(at);
-  return mostNear(at, U4_GROUNDS, mostNear(at, WATER_GROUNDS, otherwise));
+  return mostNear(at, U4_GROUNDS, inWater(at) ? mostNear(at, WATER_GROUNDS, otherwise) : otherwise);
+}
+
+/** Whether water is more than half of the squares round (those beside counting twice those at the corners: of 12). */
+function inWater(at: (dx: number, dy: number) => number | undefined): boolean {
+  let wet = 0;
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && WATER_GROUNDS.has(at(dx, dy) ?? -1)) wet += dx && dy ? 1 : 2;
+  return wet > 6;
 }
 
 /**

@@ -300,9 +300,18 @@ describe('the ground under a thing', () => {
 
   it('stands a thing on the water where no land is round it (2026-11-23: the pool’s ankh), on the land where any is', () => {
     expect(groundNear(0x3d, () => 0x02, 0x3e)).toBe(0x02);
-    expect(groundNear(0x3d, (_dx, dy) => (dy === 1 ? 0x01 : 0x7f), 0x3e)).toBe(0x01);
+    expect(groundNear(0x3d, (_dx, dy) => (dy === 1 ? 0x01 : 0x7f), 0x3e)).toBe(0x3e); // water on one side only: the place's floor
+    expect(groundNear(0x3d, (_dx, dy) => (dy === -1 ? 0x7f : 0x01), 0x3e)).toBe(0x01); // water most of the way round
     expect(groundNear(0x3d, (dx, dy) => (dx === 1 && !dy ? 0x3e : 0x02), 0x04)).toBe(0x3e);
     expect(groundNear(0x0a, (dx, dy) => (dx === -1 && dy === -1 ? 0x04 : 0x00), 0x3e)).toBe(0x04);
+  });
+
+  it('keeps a thing among mountains and hills off a little water beside it (review: the Shrine of Compassion, 128,92)', () => {
+    // Mountains and hills round, shallows north and east: not ground, nor water enough to stand in - the place's grass.
+    const shrine = (dx: number, dy: number): number => ((dx === 0 && dy === -1) || (dx === 1 && dy === 0) ? 0x02 : dy > 0 ? 0x07 : 0x08);
+    expect(groundNear(0x1e, shrine, 0x04)).toBe(0x04);
+    // The pool's ankh, water on all but its two upper corners (the dais's): water.
+    expect(groundNear(0x3d, (dx, dy) => (dy === -1 && dx !== 0 ? 0x33 : 0x02), 0x3e)).toBe(0x02);
   });
 });
 

@@ -1535,7 +1535,7 @@ stepped into rolls the same dice in either interface.
 - **The log's blank lines.** Ultima V says "*** CONFLICT ***" with no blank line about it; Enhanced's "*** Combat ***"
   now does the same. The blank line before a place's name and the "(saved)" note stay: Ultima V prints both.
 - **Not done here.** A hard edge shows in Remastered where deep water meets shallower water (the shared painter,
-  ui/shore.ts); whether Ultima V shows the same was not checked, so it is left as found.
+  ui/shore.ts); Ultima V shows it too (see "Art fixes" below), so it is for the shared painter.
 
 
 ## Art fixes (2026-11-23)
@@ -1554,9 +1554,9 @@ runs print the same before and after.
   stone made afresh each tick from the masks 0xD0-0xD3 over the rolling water) and its white stone (0xFE, from its own
   tile: Remastered's own version is bricks) - a ruling of artMap.ts's second table, ASHORE. The ship fights keep
   their planks. The fight remembers its field's file to tell them apart.
-- **A thing in the water.** A thing stands on the ground round it; where no land is round it, now the water round it
-  (the ankh in its pool) rather than the place's floor. Where land and water are both round, land still wins, so the
-  coast's towns, shrines and woods are drawn as before.
+- **A thing in the water.** A thing stands on the ground round it; where no land is round it and water is more than
+  half of what is, now on that water (the ankh in its pool) rather than the place's floor. Where land is round it, or
+  only a little water among mountains or hills (the Shrine of Compassion), it is drawn as before.
 - **The title's view.** "Return to the view" drew 1985's EGA picture in every look. It is drawn in the look chosen now,
   as Ultima V's title scene is: Remastered's art (the shores painted, a figure over its square, a thing over its
   ground), or a period look's own tiles (CGA, VGA, the Apple's, the C64's); PC EGA, and Retro with Remastered chosen,
