@@ -17,6 +17,7 @@ import {
 } from '../../src/u4/ui/remastered.ts';
 import { NEW_TILES_FILE, newTilesFrom } from '../../src/u4/ui/newArt.ts';
 import { picture } from '../../src/data/images.ts';
+import { TileAnimator } from '../../src/ui/animate.ts';
 import { PIECES } from '../../src/ui/skins.ts';
 import { corridorFiles, corridorPiece, corridorTables, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
 import { FIGURES } from '../../src/game/appearance.ts';
@@ -44,6 +45,16 @@ describe('the TILES.16 tiles the bake ships (decision 3(a): the map’s tiles an
   it('ships the hull pieces ashore: Ultima V\u2019s stone round its water (2026-11-23)', () => {
     expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0xe4, 0xe5, 0xe6, 0xe7]));
     for (const r of ASHORE) if (r.source.kind === 'u5') expect(shippedTiles(manifest)).toContain(r.source.tile);
+    // Ultima V's animator makes each corner afresh every tick, its water (0x03) under its stone's mask (0xD0-0xD3).
+    expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0xd0, 0xd1, 0xd2, 0xd3]));
+  });
+
+  it('keeps the corners’ stone as the water rolls under it (Ultima V’s animator)', () => {
+    const r = makeArt();
+    new TileAnimator(r.tiles).tick();
+    r.art.tick();
+    const white = (t: number): number => r.art.figure(r.ashoreOf[t]).filter((v) => v === rgba(TONED[15])).length;
+    for (const t of [0x31, 0x32, 0x33, 0x34]) expect(white(t), t.toString(16)).toBeGreaterThan(400);
   });
 
   it('follows a tile to the tiles drawn under it, and ships what deriving any reads', () => {

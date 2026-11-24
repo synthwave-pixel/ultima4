@@ -44,8 +44,17 @@ export const MIRROR_FIGURES: readonly number[] = [
 const ORIGINALS_UNDER: Readonly<Record<number, number>> = { 0x47: 0x02, 0x6a: 0x60, 0x6b: 0x61 };
 
 /**
- * The TILES.16 tiles the bake ships (decision 3(a)): those the map points at (`u5` rows), what deriving them reads
- * (READS), the figures the mirror walks (MIRROR_FIGURES), and every tile drawn under one of them (the manifest's `under`, useOriginals' own), followed down - sorted.
+ * What Ultima V's animator makes a tile from each tick, besides the water under it (ui/animate.ts TileAnimator: u5d
+ * AnimateTileset's storeSrcOrMask): its stone-and-water corners (0xE4-0xE7) the stone of the mask tiles 0xD0-0xD3 over
+ * its water, 0x03 - without them a corner is all water.
+ */
+const ANIMATED_FROM: Readonly<Record<number, number>> = { 0xe4: 0xd0, 0xe5: 0xd1, 0xe6: 0xd2, 0xe7: 0xd3 };
+
+/**
+ * The TILES.16 tiles the bake ships (decision 3(a)): those the map points at (`u5` rows, the ship's and ashore's), what
+ * deriving them reads (READS), the figures the mirror walks (MIRROR_FIGURES), what the animator makes one from
+ * (ANIMATED_FROM), and every tile drawn under one of them (the manifest's `under`, useOriginals' own), followed down -
+ * sorted.
  */
 export function shippedTiles(manifest: Manifest, map: readonly ArtRow[] = ART_MAP): number[] {
   const ship = new Set<number>([...READS, ...MIRROR_FIGURES]);
@@ -54,6 +63,7 @@ export function shippedTiles(manifest: Manifest, map: readonly ArtRow[] = ART_MA
     // New art in an Ultima V tile's place: that tile too, what it stands in for where the new sheet cannot be had.
     if (r.source.kind === 'new' && r.source.at !== undefined) ship.add(r.source.at);
   }
+  for (const t of [...ship]) if (ANIMATED_FROM[t] !== undefined) ship.add(ANIMATED_FROM[t]);
   const under = (t: number): number | undefined => ORIGINALS_UNDER[t] ?? manifest.under?.[String(t)];
   for (const t of [...ship]) for (let u = under(t); u !== undefined && !ship.has(u); u = under(u)) ship.add(u);
   return [...ship].sort((a, b) => a - b);
