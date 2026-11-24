@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves, saveCodec } from '../../src/game/saveCodec.ts';
 import { creatureIndex } from '../../src/u4/game/blows.ts';
-import { beginBattle, FIELDS, fieldFor } from '../../src/u4/game/battle.ts';
+import { beginBattle, FIELDS, fieldFor, SHIP_FIELDS, shipField } from '../../src/u4/game/battle.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { ON_FOOT } from '../../src/u4/game/move.ts';
@@ -119,6 +119,22 @@ describe('the foes and the party (C_7DBC, C_7E7E)', () => {
     const b = beginBattle(g, PIRATE, { slot: 0, x: 0, y: 0, ground: 0x00 });
     expect(b.enemy).toBe(0xc8);
     expect(b.foes.filter((f) => f).every((f) => f!.base === 0xc8 || data.exe.monsterPartners.includes(f!.base))).toBe(true);
+  });
+
+  it("keeps its field's file: a ship's for a fight aboard or against a pirate, the ground's afoot (2026-11-23)", () => {
+    const aboard = game(2);
+    aboard.s.transport = SHIP;
+    const pirate = beginBattle(aboard, PIRATE, { slot: 0, x: 0, y: 0, ground: 0x00 });
+    expect(pirate.fieldName).toBe('SHIPSHIP.CON');
+    expect(shipField(pirate)).toBe(true);
+    const ashore = game(2);
+    ashore.s.transport = ON_FOOT;
+    expect(shipField(beginBattle(ashore, PIRATE, { slot: 0, x: 0, y: 0, ground: 0x00 }))).toBe(true); // SHORSHIP.CON
+    const grass = beginBattle(game(2), ORC, null);
+    expect(grass.fieldName).toBe('GRASS.CON');
+    expect(shipField(grass)).toBe(false);
+    expect(shipField(null)).toBe(false);
+    expect([...SHIP_FIELDS].sort()).toEqual(['SHIPSEA.CON', 'SHIPSHIP.CON', 'SHIPSHOR.CON', 'SHORSHIP.CON']);
   });
 
   it('places the living members at their CON places, the dead not at all', () => {

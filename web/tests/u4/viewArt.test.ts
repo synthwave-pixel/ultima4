@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
-import { worldTile } from '../../src/u4/data/maps.ts';
+import { readTown, worldTile } from '../../src/u4/data/maps.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { AVATAR_FRAMES, drawSquares, followTrail, groundNear, partyFigures, PartyWalk, type ViewScene } from '../../src/u4/game/viewArt.ts';
 import { presetLook } from '../../src/game/companionLooks.ts';
@@ -14,7 +14,7 @@ import { testArt } from './remasteredHelpers.ts';
 import { DEFAULT_APPEARANCE } from '../../src/game/appearance.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ART_MAP } from '../../src/u4/ui/artMap.ts';
-import { drawOnce, seen, type Seen } from './viewHelpers.ts';
+import { data, drawOnce, seen, type Seen } from './viewHelpers.ts';
 
 /**
  * Ultima IV's view in Remastered (viewArt.ts): each square in the art's numbers, a figure over the map's own square,
@@ -296,6 +296,22 @@ describe('the ground under a thing', () => {
       ).toBe(0x01); // no water round: the sea all the same
     }
     expect(groundNear(0x48, round(0x3f, 0x02), 0x04)).toBe(0x3f); // the hull's side is whole: as any thing
+  });
+
+  it('stands a thing on the water where no land is round it (2026-11-23: the pool’s ankh), on the land where any is', () => {
+    expect(groundNear(0x3d, () => 0x02, 0x3e)).toBe(0x02);
+    expect(groundNear(0x3d, (_dx, dy) => (dy === 1 ? 0x01 : 0x7f), 0x3e)).toBe(0x3e); // water on one side only: the place's floor
+    expect(groundNear(0x3d, (_dx, dy) => (dy === -1 ? 0x7f : 0x01), 0x3e)).toBe(0x01); // water most of the way round
+    expect(groundNear(0x3d, (dx, dy) => (dx === 1 && !dy ? 0x3e : 0x02), 0x04)).toBe(0x3e);
+    expect(groundNear(0x0a, (dx, dy) => (dx === -1 && dy === -1 ? 0x04 : 0x00), 0x3e)).toBe(0x04);
+  });
+
+  it('keeps a thing among mountains and hills off a little water beside it (review: the Shrine of Compassion, 128,92)', () => {
+    // Mountains and hills round, shallows north and east: not ground, nor water enough to stand in - the place's grass.
+    const shrine = (dx: number, dy: number): number => ((dx === 0 && dy === -1) || (dx === 1 && dy === 0) ? 0x02 : dy > 0 ? 0x07 : 0x08);
+    expect(groundNear(0x1e, shrine, 0x04)).toBe(0x04);
+    // The pool's ankh, water on all but its two upper corners (the dais's): water.
+    expect(groundNear(0x3d, (dx, dy) => (dy === -1 && dx !== 0 ? 0x33 : 0x02), 0x3e)).toBe(0x02);
   });
 });
 
@@ -612,5 +628,60 @@ describe('the Avatar’s figure on others, in the default look', () => {
   it('none but the eight classes take the Avatar’s figure (below ground none does)', () => {
     const rows = ART_MAP.filter((row) => row.source.kind === 'u5' && row.source.tile >= 0x14c && row.source.tile <= 0x14f);
     expect(rows.map((row) => row.u4)).toEqual([0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d]);
+  });
+});
+
+describe('the hull pieces ashore (2026-11-23)', () => {
+  const ashore = (t: number): number => testArt().ashoreOf[t];
+  /** Lord British's castle's ground floor (LCB_1.ULT), the party at (15, 14) before the ankh's pool, nothing hidden. */
+  const castle = (remastered = true): Seen => {
+    const s = seen(remastered);
+    if (!remastered) Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
+    s.g.town = { map: readTown(data.files.get('LCB_1.ULT')).map, talk: [], floor: 1, door: null };
+    Object.assign(s.g.s, { x: 15, y: 14, location: 1, transport: 0x1f, flying: 1 });
+    empty(s);
+    return s;
+  };
+
+  it("draws the ankh's dais as Ultima V's white stone round its water, the ankh standing on the pool", async () => {
+    const s = castle();
+    await drawOnce(s);
+    // (13, 10) the dais's side, (14, 11) and (16, 11) its corners, (15, 12) the ankh: view (x - 10, y - 9).
+    expect(s.at(3, 1).tile).toBe(ashore(0x48));
+    expect(s.at(4, 2).tile).toBe(0xe4);
+    expect(s.at(6, 2).tile).toBe(0xe5);
+    const ankh = s.at(5, 3);
+    expect(ankh.tile).toBe(art(0x3d));
+    expect(ankh.ground).toBe(art(0x02));
+    // The painters see the stone, not the hull.
+    expect(ankh.place!.around[6]).toBe(0xe4);
+    expect(ankh.place!.around[8]).toBe(0xe5);
+  });
+
+  it('draws them as 1985 does in PC EGA', async () => {
+    const s = castle(false);
+    await drawOnce(s);
+    expect([s.at(3, 1).tile, s.at(4, 2).tile, s.at(5, 3).tile]).toEqual([0x48, 0x33, 0x3d]);
+  });
+
+  it("keeps the ship's planks on a ship's field, and draws the stone on any other (the Abyss's rooms)", async () => {
+    const drawn = async (fieldName: string | undefined, room: boolean): Promise<number[]> => {
+      const f = field([[9, 1]], 1);
+      const s = seen();
+      s.g.s = f.g.s;
+      s.g.battle = f.b;
+      if (fieldName) f.b.fieldName = fieldName;
+      else delete f.b.fieldName;
+      if (room) f.b.room = { number: 8, triggers: [], exitX: 0, exitY: 0, altar: -1, began: [], fled: false };
+      f.b.field.fill(0x02);
+      f.b.field[5 * 11 + 5] = 0x48;
+      f.b.field[5 * 11 + 6] = 0x33;
+      await drawOnce(s);
+      return [s.at(5, 5).tile, s.at(6, 5).tile];
+    };
+    expect(await drawn('SHIPSHIP.CON', false)).toEqual([art(0x48), art(0x33)]);
+    expect(await drawn('SHIPSEA.CON', false)).toEqual([art(0x48), art(0x33)]);
+    expect(await drawn(undefined, true)).toEqual([ashore(0x48), ashore(0x33)]);
+    expect(await drawn('GRASS.CON', false)).toEqual([ashore(0x48), ashore(0x33)]);
   });
 });

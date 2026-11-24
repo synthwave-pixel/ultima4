@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TONED, original } from '../../src/ui/originals.ts';
 import { CELL, OUTLINE_COLOUR, type Manifest } from '../../src/ui/standardArt.ts';
-import { ART_MAP, standIns } from '../../src/u4/ui/artMap.ts';
+import { ART_MAP, ASHORE, standIns } from '../../src/u4/ui/artMap.ts';
 import {
   LETTER_INK,
   MIRROR_FIGURES,
@@ -17,6 +17,7 @@ import {
 } from '../../src/u4/ui/remastered.ts';
 import { NEW_TILES_FILE, newTilesFrom } from '../../src/u4/ui/newArt.ts';
 import { picture } from '../../src/data/images.ts';
+import { TileAnimator } from '../../src/ui/animate.ts';
 import { PIECES } from '../../src/ui/skins.ts';
 import { corridorFiles, corridorPiece, corridorTables, type CorridorTables } from '../../src/u4/ui/corridorArt.ts';
 import { FIGURES } from '../../src/game/appearance.ts';
@@ -39,6 +40,21 @@ describe('the TILES.16 tiles the bake ships (decision 3(a): the map’s tiles an
     const [want, got] = [shippedTiles(manifest), shippedIn(sheet.data, sheet.width)];
     const differ = [...want.filter((t) => !got.includes(t)), ...got.filter((t) => !want.includes(t))];
     expect(differ, `the baked tiles differ from the map's and the mirror's at ${hex(differ)}: npm run u4bake`).toEqual([]);
+  });
+
+  it('ships the hull pieces ashore: Ultima V\u2019s stone round its water (2026-11-23)', () => {
+    expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0xe4, 0xe5, 0xe6, 0xe7]));
+    for (const r of ASHORE) if (r.source.kind === 'u5') expect(shippedTiles(manifest)).toContain(r.source.tile);
+    // Ultima V's animator makes each corner afresh every tick, its water (0x03) under its stone's mask (0xD0-0xD3).
+    expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0xd0, 0xd1, 0xd2, 0xd3]));
+  });
+
+  it('keeps the corners’ stone as the water rolls under it (Ultima V’s animator)', () => {
+    const r = makeArt();
+    new TileAnimator(r.tiles).tick();
+    r.art.tick();
+    const white = (t: number): number => r.art.figure(r.ashoreOf[t]).filter((v) => v === rgba(TONED[15])).length;
+    for (const t of [0x31, 0x32, 0x33, 0x34]) expect(white(t), t.toString(16)).toBeGreaterThan(400);
   });
 
   it('follows a tile to the tiles drawn under it, and ships what deriving any reads', () => {
@@ -114,6 +130,23 @@ const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff
 
 describe("Remastered for Ultima IV, from the bake and the player's own tiles", () => {
   const r = make();
+
+  it('maps the hull pieces ashore to Ultima V\u2019s stone, every other tile as tileOf (2026-11-23)', () => {
+    expect([0x31, 0x32, 0x33, 0x34].map((t) => r.ashoreOf[t])).toEqual([0xe7, 0xe6, 0xe4, 0xe5]);
+    for (let t = 0; t < 256; t++) if (![0x31, 0x32, 0x33, 0x34, 0x48].includes(t)) expect(r.ashoreOf[t]).toBe(r.tileOf[t]);
+    // Drawn from the shipped tiles: Ultima V's white stone in each, toned.
+    for (const t of [0x31, 0x32, 0x33, 0x34])
+      expect(r.art.figure(r.ashoreOf[t]).filter((v) => v === rgba(TONED[15])).length, t.toString(16)).toBeGreaterThan(400);
+  });
+
+  it('draws the side ashore as Ultima V’s own white stone, whole, in a cell of its own: the corners’ white, not the bricks', () => {
+    const side = r.ashoreOf[0x48];
+    expect(side).toBeGreaterThanOrEqual(640); // past the Standard sheet's cells
+    expect(new Set([...r.tileOf, ...r.ashoreOf.filter((_, t) => t !== 0x48)]).has(side)).toBe(false);
+    expect(r.art.figure(side).every((v) => v === rgba(TONED[15]))).toBe(true);
+    // Remastered's own 0xFE stays its bricks.
+    expect(r.art.figure(0xfe).every((v) => v === rgba(TONED[15]))).toBe(false);
+  });
 
   it('has art for each of the 256 tiles', () => {
     for (let t = 0; t < 256; t++)

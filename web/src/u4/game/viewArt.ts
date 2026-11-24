@@ -17,6 +17,7 @@ import { memberDressing } from './dressing.ts';
 import { dungeonLight } from './corridorView.ts';
 import { enhanced, remastered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
+import { shipField } from './battle.ts';
 import { ON_FOOT } from './move.ts';
 import { UNSEEN } from './view.ts';
 
@@ -83,6 +84,7 @@ const HULL_ENDS: ReadonlySet<number> = new Set([0x31, 0x32, 0x33, 0x34]);
 /** The waters, deep to shallow. */
 const WATERS: readonly number[] = [0x00, 0x01, 0x02];
 const WATER = 0x01;
+const WATER_GROUNDS: ReadonlySet<number> = new Set(WATERS);
 
 /** The water most of the squares round a hull's end show (those beside counting twice those at its corners), else the water. */
 function seaNear(at: (dx: number, dy: number) => number | undefined): number {
@@ -97,26 +99,49 @@ function seaNear(at: (dx: number, dy: number) => number | undefined): number {
   return best;
 }
 
-/**
- * Ultima V's groundAmong in Ultima IV's tiles: the ground under a thing `t` (`at(dx, dy)` the square that far from it,
- * undefined off the view) - the mountains under a dungeon's mouth, the sea under a hull's end (seaNear), else the ground
- * most of the squares round it show, those beside it counting twice those at its corners, brush as its grass; `otherwise`
- * where none does.
- */
-export function groundNear(t: number, at: (dx: number, dy: number) => number | undefined, otherwise: number): number {
-  if (t === MOUTH) return MOUNTAINS;
-  if (HULL_ENDS.has(t)) return seaNear(at);
+/** The ground of `grounds` most of the squares round show, those beside counting twice those at the corners; `otherwise` where none does. */
+function mostNear(at: (dx: number, dy: number) => number | undefined, grounds: ReadonlySet<number>, otherwise: number): number {
   const votes = new Map<number, number>();
   for (let dy = -1; dy <= 1; dy++)
     for (let dx = -1; dx <= 1; dx++) {
       const v = dx || dy ? at(dx, dy) : undefined;
-      if (v === undefined || !U4_GROUNDS.has(v)) continue;
+      if (v === undefined || !grounds.has(v)) continue;
       const bare = BARE[v] ?? v;
       votes.set(bare, (votes.get(bare) ?? 0) + (dx && dy ? 1 : 2));
     }
   let [best, most] = [otherwise, 0];
   for (const [v, n] of votes) if (n > most) [best, most] = [v, n];
   return best;
+}
+
+/**
+ * Ultima V's groundAmong in Ultima IV's tiles: the ground under a thing `t` (`at(dx, dy)` the square that far from it,
+ * undefined off the view) - the mountains under a dungeon's mouth, the sea under a hull's end (seaNear), else the ground
+ * most of the squares round it show, those beside it counting twice those at its corners, brush as its grass; where no
+ * land ground is round it and water is more than half of what is (2026-11-23: the ankh in Lord British's pool), the
+ * water most round it show; else `otherwise`. So a thing beside a little water among mountains or hills (the Shrine of
+ * Compassion, review) keeps the place's own ground, as do the coast's towns, shrines and woods.
+ */
+export function groundNear(t: number, at: (dx: number, dy: number) => number | undefined, otherwise: number): number {
+  if (t === MOUTH) return MOUNTAINS;
+  if (HULL_ENDS.has(t)) return seaNear(at);
+  return mostNear(at, U4_GROUNDS, inWater(at) ? mostNear(at, WATER_GROUNDS, otherwise) : otherwise);
+}
+
+/** Whether water is more than half of the squares round (those beside counting twice those at the corners: of 12). */
+function inWater(at: (dx: number, dy: number) => number | undefined): boolean {
+  let wet = 0;
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && WATER_GROUNDS.has(at(dx, dy) ?? -1)) wet += dx && dy ? 1 : 2;
+  return wet > 6;
+}
+
+/**
+ * How the view's squares map to the art (2026-11-23): on a ship's field (battle.ts shipField) the hull's pieces are the
+ * ship's (tileOf); everywhere else - a town's or castle's pool, the Abyss's rooms - the stone they are ashore (ashoreOf).
+ */
+export function sceneTiles(g: U4Game, r: U4Remastered): Uint16Array {
+  return shipField(g.battle) ? r.tileOf : r.ashoreOf;
 }
 
 /** The art's number for Ultima IV's tile `t`: Remastered's (U4Remastered.tileOf), else `t` itself. */
@@ -131,7 +156,7 @@ export function artTile(g: U4Game, t: number): number {
  * draws as a figure or in a cell of its own (a chest, a stand-in) is given as the ground near it (`otherwise` where
  * none round it is one).
  */
-export function aroundOf(r: U4Remastered, at: (dx: number, dy: number) => number, otherwise: number): Uint8Array {
+export function aroundOf(r: Pick<U4Remastered, 'tileOf'>, at: (dx: number, dy: number) => number, otherwise: number): Uint8Array {
   const around = new Uint8Array(25);
   for (let dy = -2; dy <= 2; dy++)
     for (let dx = -2; dx <= 2; dx++) {
@@ -140,6 +165,24 @@ export function aroundOf(r: U4Remastered, at: (dx: number, dy: number) => number
       around[(dy + 2) * 5 + dx + 2] = a <= 0xff ? a : r.tileOf[groundNear(t, (ex, ey) => at(dx + ex, dy + ey), otherwise)];
     }
   return around;
+}
+
+/**
+ * How a square of a scene of Britannia's (`at`, Ultima IV's tile at a square, beyond the scene its edge's) is drawn in
+ * Remastered: its art, the ground under a thing, its place (Britannia's, map 0) - the title's view (title.ts) and the
+ * mirror's (mirror.ts). Without Remastered, 1985's tile and no place.
+ */
+export function sceneSquare(
+  g: U4Game,
+  at: (x: number, y: number) => number,
+  x: number,
+  y: number,
+): { tile: number; ground: number | undefined; place: Place | undefined } {
+  const t = at(x, y);
+  const near = (dx: number, dy: number): number => at(x + dx, y + dy);
+  const ground = U4_GROUNDS.has(t) ? undefined : artTile(g, groundNear(t, near, GRASS));
+  const r = remastered(g);
+  return { tile: artTile(g, t), ground, place: r ? { map: 0, x, y, around: aroundOf(r, near, GRASS) } : undefined };
 }
 
 /** Whether view square (x, y) lies under something over the view (g.covers): not drawn (Ultima V's world.ts covered). */
@@ -156,6 +199,8 @@ class Squares {
   private readonly otherwise: number;
   /** The light a fight's walls are drawn in below ground (corridorView.ts dungeonLight: the audit's call); 0 above. */
   private readonly light: number;
+  /** The art's numbers for this scene's tiles (sceneTiles: the hull a ship's only on a ship's field). */
+  readonly tileOf: Uint16Array;
 
   constructor(
     private readonly g: U4Game,
@@ -164,10 +209,11 @@ class Squares {
   ) {
     this.otherwise = v.map >= 0x100 ? BRICK : GRASS;
     this.light = dungeonLight(g);
+    this.tileOf = sceneTiles(g, r);
   }
 
   private art(t: number): number {
-    return this.r.tileOf[t];
+    return this.tileOf[t];
   }
 
   /** The map's square at view (x, y): the terrain's, else the view's own (off it, none). */
@@ -187,7 +233,7 @@ class Squares {
   place(x: number, y: number): Place | undefined {
     const { terrain, origin, wrap, map } = this.v;
     if (!terrain) return undefined;
-    const around = aroundOf(this.r, (dx, dy) => terrain(x + dx, y + dy), this.otherwise);
+    const around = aroundOf(this, (dx, dy) => terrain(x + dx, y + dy), this.otherwise);
     const at = (o: number, n: number): number => (wrap ? (o + n) & (wrap - 1) : o + n);
     return { map, x: origin ? at(origin.x, x) : x, y: origin ? at(origin.y, y) : y, around };
   }

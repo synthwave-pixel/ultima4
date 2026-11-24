@@ -13,7 +13,7 @@ import { HI } from '../../ui/framebuffer.ts';
 import { TONED, original } from '../../ui/originals.ts';
 import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
 import { FIGURES } from '../../game/appearance.ts';
-import { ART_MAP, type ArtRow } from './artMap.ts';
+import { ART_MAP, ASHORE, type ArtRow } from './artMap.ts';
 import { NEW_TILES_FILE, newTilesFrom, type NewTiles } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
 
@@ -44,16 +44,26 @@ export const MIRROR_FIGURES: readonly number[] = [
 const ORIGINALS_UNDER: Readonly<Record<number, number>> = { 0x47: 0x02, 0x6a: 0x60, 0x6b: 0x61 };
 
 /**
- * The TILES.16 tiles the bake ships (decision 3(a)): those the map points at (`u5` rows), what deriving them reads
- * (READS), the figures the mirror walks (MIRROR_FIGURES), and every tile drawn under one of them (the manifest's `under`, useOriginals' own), followed down - sorted.
+ * What Ultima V's animator makes a tile from each tick, besides the water under it (ui/animate.ts TileAnimator: u5d
+ * AnimateTileset's storeSrcOrMask): its stone-and-water corners (0xE4-0xE7) the stone of the mask tiles 0xD0-0xD3 over
+ * its water, 0x03 - without them a corner is all water.
+ */
+const ANIMATED_FROM: Readonly<Record<number, number>> = { 0xe4: 0xd0, 0xe5: 0xd1, 0xe6: 0xd2, 0xe7: 0xd3 };
+
+/**
+ * The TILES.16 tiles the bake ships (decision 3(a)): those the map points at (`u5` rows, the ship's and ashore's), what
+ * deriving them reads (READS), the figures the mirror walks (MIRROR_FIGURES), what the animator makes one from
+ * (ANIMATED_FROM), and every tile drawn under one of them (the manifest's `under`, useOriginals' own), followed down -
+ * sorted.
  */
 export function shippedTiles(manifest: Manifest, map: readonly ArtRow[] = ART_MAP): number[] {
   const ship = new Set<number>([...READS, ...MIRROR_FIGURES]);
-  for (const r of map) {
+  for (const r of [...map, ...ASHORE]) {
     if (r.source.kind === 'u5') ship.add(r.source.tile);
     // New art in an Ultima V tile's place: that tile too, what it stands in for where the new sheet cannot be had.
     if (r.source.kind === 'new' && r.source.at !== undefined) ship.add(r.source.at);
   }
+  for (const t of [...ship]) if (ANIMATED_FROM[t] !== undefined) ship.add(ANIMATED_FROM[t]);
   const under = (t: number): number | undefined => ORIGINALS_UNDER[t] ?? manifest.under?.[String(t)];
   for (const t of [...ship]) for (let u = under(t); u !== undefined && !ship.has(u); u = under(u)) ship.add(u);
   return [...ship].sort((a, b) => a - b);
@@ -110,6 +120,8 @@ export interface U4Remastered {
   tiles: Uint8Array;
   /** Ultima IV's tile t as the art draws it: an Ultima V number, the sheet's, or a cell of Ultima IV's own. */
   tileOf: Uint16Array;
+  /** tileOf away from a ship: the hull's pieces as the stone they are ashore (artMap.ts ASHORE, viewArt.ts sceneTiles). */
+  ashoreOf: Uint16Array;
   /** How many rows of the moongate are risen, for its tiles (0x40-0x43: StandardArt.rising); undefined for the rest. */
   rows(u4: number): number | undefined;
   /** Ultima V's corridor for the dungeons (corridorArt.ts); null or absent where its sheet was not to be had. */
@@ -225,7 +237,11 @@ export function remasteredArt(
 ): U4Remastered {
   const first = sheet.length / (CELL * CELL);
   const own = ownCells(first, map);
-  const last = Math.max(first - 1, ...own.values());
+  // ASHORE's rows drawn from Ultima V's original in a cell of their own (`u5 <tile> original`), past the own cells.
+  const whole = new Map<number, number>();
+  for (const r of ASHORE)
+    if (r.source.kind === 'u5' && r.source.original) whole.set(r.u4, Math.max(first - 1, ...own.values()) + 1 + whole.size);
+  const last = Math.max(first - 1, ...own.values(), ...whole.values());
   const rowCells = sheetWidth / CELL;
   const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);
   grown.set(sheet);
@@ -247,6 +263,12 @@ export function remasteredArt(
       tiles.set(from.subarray(r.u4 * 128, r.u4 * 128 + 128), cell * 128);
       standIns.push(cell);
     }
+  for (const r of ASHORE) {
+    const cell = whole.get(r.u4);
+    if (cell === undefined || r.source.kind !== 'u5') continue;
+    tiles.set(baked.subarray(r.source.tile * 128, r.source.tile * 128 + 128), cell * 128);
+    standIns.push(cell);
+  }
   art.useOriginals(tiles);
   // A stand-in lifted off black alone: original() lifts a tile off whichever of Ultima V's grounds its edge matches
   // most (originals.ts GROUNDS), and those are not Ultima IV's - the white hull side would lose the hex floor's lines.
@@ -264,7 +286,17 @@ export function remasteredArt(
   const board = map[BOARD]?.source.kind === 'new' && fresh?.drawn.has(BOARD) ? art.figure(tileOf[BOARD]) : null;
   for (const r of map)
     if (r.source.kind === 'plate') art.put(own.get(r.u4)!, board ? lettered(board, r.source.glyph, art.font) : plate(r.source, art.font));
-  return { art, tiles, tileOf, rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined) };
+  const ashoreOf = tileOf.slice();
+  for (const r of ASHORE) if (r.source.kind === 'u5' || r.source.kind === 'sheet') ashoreOf[r.u4] = whole.get(r.u4) ?? r.source.tile;
+  // A thing, never outlined as a figure is.
+  for (const c of whole.values()) art.furniture.add(c);
+  return {
+    art,
+    tiles,
+    tileOf,
+    ashoreOf,
+    rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined),
+  };
 }
 
 /** A sheet in public/graphics as RGBA, its width; `exact`, its colours as stored (the baked sheet's EGA values). */

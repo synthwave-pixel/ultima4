@@ -27,7 +27,9 @@ import { asResource, blank, composeTitle, creatureFrame, DAEMON_X, DRAGON_X, VIE
 import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
 import { openingSteps } from '../ui/opening.ts';
 import { TICK_MS } from '../../game/effects.ts';
-import { TitleView } from './titleView.ts';
+import { TitleView, VIEW_COLUMNS, VIEW_ROWS } from './titleView.ts';
+import { remastered } from './enhanced.ts';
+import { artTile, sceneSquare } from './viewArt.ts';
 import { playEffect } from '../audio/effects.ts';
 
 /** The box's top border, its last row inside, and its bottom border (text rows; the box is pixels 96-191). */
@@ -45,6 +47,20 @@ const COPYRIGHT = 'Copyright 1987 Lord British';
 const PROMPT = 'Options: ';
 /** The creatures go on to their next frames every this many of the menu's ticks. */
 const FRAME_TICKS = 3;
+
+/** The moongate rising and risen (C_39BA's gate tile), as the view's script opens it before the castle. */
+const GATE = 0x40;
+const GATE_RISEN = 0x43;
+
+/**
+ * How the title's view is drawn (2026-11-23), as the screen draws the look chosen: 'ega', 1985's picture, where the
+ * screen draws the EGA's own tiles (PC EGA in either interface; Remastered chosen in Retro, or not yet made);
+ * 'remastered', Remastered's art; 'look', a period look's own tiles (CGA, VGA, the Apple's, the C64's...).
+ */
+export function titleScene(g: U4Game): 'ega' | 'remastered' | 'look' {
+  if (remastered(g)) return 'remastered';
+  return g.options.tiles === 'pc-ega' || g.options.tiles === 'modern-pc' ? 'ega' : 'look';
+}
 
 /**
  * A new character's game forgets the last one's own: its notes, tips given, the virtues' throttles, the journal and the
@@ -161,10 +177,45 @@ export class U4Title {
   /** A byte of chance (u_rand_b). */
   private readonly rand = (): number => this.g.random(0, 0xff);
 
-  /** The view as it now stands, in the box. */
+  /**
+   * The view as it now stands, in the box: as the look draws (2026-11-23) - 1985's picture where the screen draws the
+   * EGA's tiles, else square by square through the screen's look (Ultima V's attract mode, drawScene): Remastered's
+   * art (a figure over the view's own square, a thing over the ground round it, each square's place for the shores) or
+   * a period look's own tiles - the water flowing by the screen's animator, a row a tick (every other in Remastered,
+   * at the map's pace, as Ultima V's).
+   */
   private drawView(): void {
     const v = this.view;
-    this.fx.image(asResource([viewPicture(v.squares, this.tiles, v.flow)]), 0, VIEW_RECT[0], VIEW_RECT[1]);
+    const g = this.g;
+    const how = titleScene(g);
+    if (how === 'ega') {
+      this.fx.image(asResource([viewPicture(v.squares, this.tiles, v.flow)]), 0, VIEW_RECT[0], VIEW_RECT[1]);
+      return;
+    }
+    if (how === 'look' || (v.flow & 1) === 0) g.p.animateTiles();
+    const base = this.tables.view;
+    // Beyond the view's edge, its edge's square (mirror.ts's view).
+    const inView = (x: number, y: number): number =>
+      base[Math.max(0, Math.min(VIEW_ROWS - 1, y)) * VIEW_COLUMNS + Math.max(0, Math.min(VIEW_COLUMNS - 1, x))];
+    const r = remastered(g);
+    for (let y = 0; y < VIEW_ROWS; y++)
+      for (let x = 0; x < VIEW_COLUMNS; x++) {
+        const shown = v.squares[y * VIEW_COLUMNS + x];
+        const [px, py] = [VIEW_RECT[0] + x * 16, VIEW_RECT[1] + y * 16];
+        if (!r) {
+          this.fx.tilePx(shown, px, py);
+          continue;
+        }
+        const rows = shown >= GATE && shown <= GATE_RISEN ? (r.rows(shown) ?? 16) : 16;
+        if (rows < 16) {
+          this.fx.moongatePx(rows, px, py);
+          continue;
+        }
+        const s = sceneSquare(g, inView, x, y);
+        // Someone or something laid on the view's own square: over it, and over the ground round it if it is a thing.
+        if (shown !== inView(x, y)) this.fx.tilePx(artTile(g, shown), px, py, s.tile, s.ground, s.place);
+        else this.fx.tilePx(s.tile, px, py, s.ground, undefined, s.place);
+      }
   }
 
   /**

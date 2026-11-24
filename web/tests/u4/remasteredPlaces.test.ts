@@ -151,6 +151,7 @@ describe('Remastered’s places, drawn', () => {
       const fb = framed(s.p.draw, own);
       s.g.s = f.g.s;
       s.g.battle = f.b;
+      f.b.fieldName = 'SHIPSEA.CON'; // a ship's field: its hull the ship's (viewArt.ts sceneTiles)
       f.b.field.fill(0x02);
       for (const [x, y, t] of [[5, 5, 0x32], [6, 5, 0x48], [5, 6, 0x48], [6, 6, 0x3f]]) f.b.field[y * 11 + x] = t; // prettier-ignore
       await drawOnce(s);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ORIGINALS, OUTDOORS, STRUCTURE } from '../../src/ui/originals.ts';
-import { ART_MAP, parseArtMap, standIns, type ArtRow } from '../../src/u4/ui/artMap.ts';
+import { ART_MAP, ASHORE, parseArtMap, parseArtRows, standIns, type ArtRow } from '../../src/u4/ui/artMap.ts';
 
 /**
  * The Ultima IV-to-art map (u4/ui/artMap.ts, docs/u4-remastered-audit.md section 2): a row for each of Ultima IV's 256
@@ -165,5 +165,23 @@ describe('the map read from its text', () => {
     expect(() => parseArtMap(line(0, 'water  u6 01  no such source'))).toThrow(/line 1/);
     expect(() => parseArtMap([line(0, 'a  own  x'), line(2, 'b  own  out of order')].join('\n'))).toThrow(/line 2/);
     expect(() => parseArtMap(line(0, 'water  u5 01'))).toThrow(/line 1/);
+  });
+});
+
+describe('the hull pieces ashore (2026-11-23: the ankh\u2019s dais, Jhelom\u2019s pool, the Abyss\u2019s rooms)', () => {
+  it("draws the hull's ends and side away from a ship as Ultima V's stone round its water, and its white stone", () => {
+    const by = new Map(ASHORE.map((r) => [r.u4, r.source]));
+    expect([...by.keys()].sort((a, b) => a - b)).toEqual([0x31, 0x32, 0x33, 0x34, 0x48]);
+    expect(by.get(0x31)).toEqual({ kind: 'u5', tile: 0xe7 });
+    expect(by.get(0x32)).toEqual({ kind: 'u5', tile: 0xe6 });
+    expect(by.get(0x33)).toEqual({ kind: 'u5', tile: 0xe4 });
+    expect(by.get(0x34)).toEqual({ kind: 'u5', tile: 0xe5 });
+    expect(by.get(0x48)).toEqual({ kind: 'u5', tile: 0xfe, original: true }); // Ultima V's own white, not Remastered's bricks
+    for (const r of ASHORE) expect(r.name, ART_MAP[r.u4].name).toBe(ART_MAP[r.u4].name);
+  });
+
+  it('reads rows in any order, but not a line it cannot read', () => {
+    expect(parseArtRows('48  hull side  sheet fe  x\n31  hull end 1  u5 e7  y').map((r) => r.u4)).toEqual([0x48, 0x31]);
+    expect(() => parseArtRows('48  hull side  u6 fe  x')).toThrow(/line 1/);
   });
 });

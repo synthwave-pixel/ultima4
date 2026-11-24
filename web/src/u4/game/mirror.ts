@@ -12,13 +12,11 @@
 
 import { LADY } from '../../game/appearance.ts';
 import { chooseLook, LARGE_AT, type MirrorScene } from '../../game/appearanceMenu.ts';
-import type { Place } from '../../game/io.ts';
 import { choose } from '../../game/menu.ts';
 import { readTitleExe } from '../data/titleExe.ts';
 import { companionKey, companionLook } from './dressing.ts';
-import { remastered } from './enhanced.ts';
 import { avatarLady, type U4Game } from './game.ts';
-import { aroundOf, artTile, groundNear, U4_GROUNDS } from './viewArt.ts';
+import { artTile, sceneSquare } from './viewArt.ts';
 
 /** Where C_05A4 draws the title's view (EGA pixels, inclusive): the scene's place under the menu. */
 export const MIRROR_RECT: readonly [number, number, number, number] = [8, 104, 311, 183];
@@ -31,23 +29,8 @@ export const WORLD_SQUARE: readonly [number, number] = [86, 108];
 /** The large figure's square (appearanceMenu.ts LARGE_AT's), and the world behind the menu: above the scene's place. */
 const LARGE = 48;
 const ABOVE: [number, number, number, number] = [0, 0, 319, MIRROR_RECT[1] - 9];
-const GRASS = 0x04;
 /** The walking Avatar's first frame: the one being made is drawn in its place (Draw.avatar). */
 const AVATAR = 0x14c;
-
-/** How a square of a map (`at`, Ultima IV's tile at a square) is drawn: its art, the ground under a thing, its place (Britannia's, map 0). */
-function squareArt(
-  g: U4Game,
-  at: (x: number, y: number) => number,
-  x: number,
-  y: number,
-): { tile: number; ground: number | undefined; place: Place | undefined } {
-  const t = at(x, y);
-  const near = (dx: number, dy: number): number => at(x + dx, y + dy);
-  const ground = U4_GROUNDS.has(t) ? undefined : artTile(g, groundNear(t, near, GRASS));
-  const r = remastered(g);
-  return { tile: artTile(g, t), ground, place: r ? { map: 0, x, y, around: aroundOf(r, near, GRASS) } : undefined };
-}
 
 /**
  * Ultima IV's mirror scene (MirrorScene): `lady`, how the Avatar is addressed (at the new game, the address just
@@ -71,7 +54,7 @@ export function u4Mirror(g: U4Game, lady: () => boolean, banner: (name: string) 
       const [lx, ly] = LARGE_AT;
       for (let dy = -Math.ceil(ly / LARGE); ly + dy * LARGE <= ABOVE[3]; dy++)
         for (let dx = -Math.ceil(lx / LARGE); lx + dx * LARGE <= ABOVE[2]; dx++) {
-          const s = squareArt(g, inWorld, (wx + dx) & 0xff, (wy + dy) & 0xff);
+          const s = sceneSquare(g, inWorld, (wx + dx) & 0xff, (wy + dy) & 0xff);
           fx.tileLarge(s.tile, lx + dx * LARGE, ly + dy * LARGE, LARGE, ABOVE, s.ground, s.place);
         }
     },
@@ -81,7 +64,7 @@ export function u4Mirror(g: U4Game, lady: () => boolean, banner: (name: string) 
       for (let y = 0; y < ROWS; y++)
         for (let x = 0; x < COLUMNS; x++) {
           const [px, py] = [MIRROR_RECT[0] + x * 16, MIRROR_RECT[1] + y * 16];
-          const s = squareArt(g, inView, x, y);
+          const s = sceneSquare(g, inView, x, y);
           // The one being made, standing over the square's own tile (Ultima V's drawScene).
           if (x === ax && y === ay) fx.tilePx(AVATAR + (step & 3), px, py, s.tile, s.ground, s.place);
           else fx.tilePx(s.tile, px, py, s.ground, undefined, s.place);

@@ -417,7 +417,9 @@ under `web/tests/u4/`.
    This is the owner's exception to "never ship Ultima IV's art" for these two machines' tiles, fonts and frames; the
    spec's Anti-goals and Looks table are corrected to say so.
 2. **(c) The EGA pictures in every look** for now (title, story, cards, visions, Codex, ending): the CGA's `.PIC`s
-   and the Upgrade's 256-colour pictures are not used. 10d is dropped.
+   and the Upgrade's 256-colour pictures are not used. 10d is dropped. The title's view of Britannia is tiles, not a
+   picture: since 2026-11-23 it is drawn in the look's own tiles (Remastered's art, or a period look's), 1985's EGA
+   picture kept for PC EGA (`docs/fixing-1985.md`, "Art fixes").
 3. **(b) 1985's PC frame (START.EGA) and CHARSET.EGA in every look's Retro**, the frame recoloured in the machine's
    two colours (Ultima IV's own recolouring of START, as `flatFrame` does Ultima V's). No `frameFor` seam upstream.
 4. **(b) The C64's dungeon from the remaster's tables and column drawing**, less the remaster's own changes (things in
