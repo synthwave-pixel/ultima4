@@ -78,7 +78,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
-import { MAP_KEY, seeWindow } from '../ui/worldMap.ts';
+import { MAP_KEY, seeWindow } from './britFog.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
 import { logCursor, logInSight, mirrorOffered, printPrompt, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';

@@ -2,13 +2,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { drawParchment } from '../../src/ui/parchment.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
+import { BALLOON } from '../../src/u4/game/move.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { parseU4, restoreU4, serializeU4, type U4SaveData } from '../../src/u4/game/saves.ts';
 import { forgetCharacter } from '../../src/u4/game/title.ts';
 import { raycast, UNSEEN, worldWindow } from '../../src/u4/game/view.ts';
 import { charsetFont } from '../../src/u4/ui/fonts.ts';
 import { u4Tiles } from '../../src/u4/ui/tiles.ts';
-import { knowsU4, lookFigures, MAP_KEY, mapSource, SEA, showU4Map, u4Marks } from '../../src/u4/ui/worldMap.ts';
+import { MAP_KEY } from '../../src/u4/game/britFog.ts';
+import { knowsU4, lookFigures, mapSource, SEA, showU4Map, u4Marks } from '../../src/u4/ui/worldMap.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { mapKey, tileQuads } from '../../src/ui/mapView.ts';
 import { fakePage, type FakePage } from '../fakeMapDom.ts';
@@ -127,6 +129,24 @@ describe("the world map's fog", () => {
     const { g } = at(x, y);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(seenSquares(g)).toEqual(inSight(x, y));
+  });
+
+  it('marks the whole window aloft in the balloon, which sees over everything', async () => {
+    const [x, y] = hidden();
+    const { g } = at(x, y);
+    [g.s.transport, g.s.flying] = [BALLOON, 1];
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    // Every square of the window where the wind has it, those the rays on the ground would not reach too.
+    const [fx, fy] = [g.s.x, g.s.y];
+    const seen = seenSquares(g);
+    let hiddenBelow = 0;
+    for (let dy = -5; dy <= 5; dy++)
+      for (let dx = -5; dx <= 5; dx++) {
+        const sq = `${(fx + dx) & 0xff},${(fy + dy) & 0xff}`;
+        expect(seen.has(sq)).toBe(true);
+        if (!inSight(fx, fy).has(sq)) hiddenBelow++;
+      }
+    expect(hiddenBelow).toBeGreaterThan(0);
   });
 
   it('marks nothing of Britannia in a castle, town or village', async () => {

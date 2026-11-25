@@ -31,7 +31,6 @@ import { TitleMenu } from '../game/titleMenu.ts';
 import { useGameSpec } from '../install/gameFiles.ts';
 import { installCrashHandler, reportCrash } from '../ui/crash.ts';
 import { loadStandardFont } from '../ui/loadArt.ts';
-import { mapKey } from '../ui/mapView.ts';
 import { installPageHooks } from '../ui/pageHooks.ts';
 import { appQuit, appVersion } from '../ui/platform.ts';
 import { Screen } from '../ui/screen.ts';
@@ -49,7 +48,7 @@ import { u4Fonts, type BakedFonts } from './ui/fonts.ts';
 import { loadLettering, U4Looks } from './ui/looks.ts';
 import { U4_LOOKS, u4LookNotes, u4LooksOffered } from './ui/periodLooks.ts';
 import { u4Tiles } from './ui/tiles.ts';
-import { showU4Map } from './ui/worldMap.ts';
+import { showU4Map, worldMapKey } from './ui/worldMap.ts';
 
 installCrashHandler();
 watchForUpdates();
@@ -113,7 +112,7 @@ async function start(): Promise<void> {
   await keepStorage();
   // The page's controller features (Ultima V's #40) ask the game: U4Game's pairsWays, passRepeats and sailsInTwos.
   // The world map (A's Map, `#`) over the screen, the controller and touch pad driving it while it is up.
-  installPageHooks(g, screen, canvas, sound, { show: () => showU4Map(game, screen, tiles), key: mapKey });
+  installPageHooks(g, screen, canvas, sound, { show: () => showU4Map(game, screen, tiles), key: worldMapKey });
   g.hooks.update = updateHook(capacitor);
   const version = await appVersion(capacitor);
   g.hooks.version = () => version;

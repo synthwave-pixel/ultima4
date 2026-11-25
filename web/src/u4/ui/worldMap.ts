@@ -12,24 +12,22 @@
  * No cloth map: EA's (the box's, or GOG's MAP.BMP) is never used. No page for the place the party is in: a dungeon
  * keeps its own map (levelMap.ts), and the map is not offered there, nor in a fight.
  *
- * The one place Ultima IV reaches Ultima V's map module (its import kept here alone).
+ * The one place Ultima IV reaches Ultima V's map module (its import kept here alone: mapKey, the controller's and touch
+ * pad's way to the map while it is up, is passed on from here to the page, u4/main.ts). The fog the map shows is the
+ * game's (britFog.ts).
  */
 
-import { Fog } from '../../game/fog.ts';
 import { spread, type Mark, type MarkKind } from '../../ui/mapMarks.ts';
-import { showWorldMap, type TileFigures, type WorldMapSource } from '../../ui/mapView.ts';
+import { mapKey, showWorldMap, type TileFigures, type WorldMapSource } from '../../ui/mapView.ts';
 import { drawParchment } from '../../ui/parchment.ts';
 import { remastered } from '../game/enhanced.ts';
 import type { U4Game } from '../game/game.ts';
 import { padKey } from '../game/keyboardPad.ts';
-import { SIZE, UNSEEN } from '../game/view.ts';
+import { FIRST_SHRINE, SPIRITUALITY } from '../game/britFog.ts';
 import { charsetFont } from './fonts.ts';
 
 /** Ultima IV's water: deep, medium and shallow (tiles 0-2); swamp (3) and everything else is land. */
 export const SEA = (t: number): boolean => t <= 2;
-
-/** The Shrine of Spirituality (place 31): reached through the moongate alone, its square in the table Humility's. */
-const SPIRITUALITY = 31;
 
 /** What a place is, by its number (AVATAR.EXE's order): 1-4 castles, 5-12 townes, 13-16 villages, 17-24 dungeons, 25-32 shrines. */
 function kindOf(loc: number): MarkKind {
@@ -49,17 +47,8 @@ const HINTS: Partial<Record<MarkKind, string>> = {
   shrine: 'Shrine?',
 };
 
-/**
- * The keyboard's map key: `#` (every letter is a command of 1985's, `?` the journal's, and `/` `.` `[` `]` buttons of a
- * keyboard read as a controller); on the map it closes it again, as any key the map does not take.
- */
-export const MAP_KEY = 0x23;
-
 /** The port's own word for a gate: never where it leads, which changes with the moons. */
 const MOONGATE = 'Moongate';
-
-/** The first shrine's place (0x19): a shrine's place less it is its virtue, as the journal keeps the shrines come to. */
-const FIRST_SHRINE = 25;
 
 /**
  * Every mark on Britannia: the places AVATAR.EXE lists (but the Shrine of Spirituality, not on the land), keyed
@@ -85,34 +74,6 @@ export function u4Marks(g: U4Game): Mark[] {
   });
   for (const [x, y] of moongates) marks.push({ x, y, kind: 'moongate', name: MOONGATE, onPaper: true });
   return spread(marks);
-}
-
-/** How far the view reaches from the party's square: the 11 by 11 window (view.ts SIZE) about it. */
-const REACH = 5;
-
-/**
- * The land a save from before the map kept it has seen, as its journal says (the spec's ruling): the 11 by 11 about
- * every place entered and every shrine come to (but Spirituality's, which is not on the land) - the rest dark till
- * walked. The castles, townes, villages and gates are on the map from the start whatever is seen.
- */
-export function seedFog(g: U4Game): Fog {
-  const fog = new Fog();
-  const places = g.data.exe.places;
-  const locs = [...g.journal.entered, ...g.journal.shrines.map((v) => v + FIRST_SHRINE)];
-  for (const loc of locs) {
-    if (!Number.isInteger(loc) || loc < 1 || loc > places.length || loc === SPIRITUALITY) continue;
-    const [x, y] = places[loc - 1];
-    for (let dy = -REACH; dy <= REACH; dy++) for (let dx = -REACH; dx <= REACH; dx++) fog.mark(false, x + dx, y + dy);
-  }
-  return fog;
-}
-
-/**
- * What the view shows of Britannia marked seen (play.ts refresh): `view` the 11 by 11 window about (x, y) as the rays
- * found it (view.ts raycast), UNSEEN where they did not reach.
- */
-export function seeWindow(fog: Fog, view: Uint8Array, x: number, y: number): void {
-  for (let i = 0; i < view.length; i++) if (view[i] !== UNSEEN) fog.mark(false, x - REACH + (i % SIZE), y - REACH + Math.floor(i / SIZE));
 }
 
 /** Whether the party has learnt a place's name (Mark.key "place:<n>"): entered (journal.entered), or a shrine come to. */
@@ -162,7 +123,7 @@ export function mapSource(g: U4Game, tiles: Uint8Array, art: TileFigures | null,
     tiles,
     tileCount: 256,
     art,
-    // A keyboard read as a controller is one on the map too (keyboardPad.ts): Z names, X the other page, B closes.
+    // A keyboard read as a controller is one on the map too (keyboardPad.ts): Z is A, X and Space B (which closes it).
     keyOf: (code) => padKey(g, code),
     onClose,
   };
@@ -178,3 +139,6 @@ export interface MapScreen {
 export function showU4Map(g: U4Game, screen: MapScreen, tiles: Uint8Array): Promise<void> {
   return showWorldMap(mapSource(g, tiles, lookFigures(g, screen.standardArt), () => screen.flushKeys()));
 }
+
+/** A controller's button or the touch pad's for the map while it is up (the page's: pageHooks.ts); false if none is. */
+export const worldMapKey = mapKey;
