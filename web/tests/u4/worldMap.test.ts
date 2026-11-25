@@ -303,7 +303,7 @@ describe('Map, on A’s menu and its key', () => {
   });
 
   it('opens on `#` with Classic input and with a keyboard read as a controller', async () => {
-    for (const input of ['classic', 'controller'] as const) {
+    for (const input of ['letters', 'controller'] as const) {
       const { g, p, shown } = withMap();
       g.options.input = input;
       p.keys.push(MAP_KEY);

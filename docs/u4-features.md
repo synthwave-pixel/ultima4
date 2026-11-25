@@ -80,7 +80,7 @@ The music and the effects each have their own level.
   balloon's (Mount horse on a horse's), Open or Jimmy beside a door, Talk
   beside someone, Get chest on a chest, Climb or Descend on a ladder, and
   always Cast, Peer at a gem (greyed without one), Mix, Search, Use, Ready,
-  Wear, Stats, Virtues, Journal and Pass.
+  Wear, Stats, Virtues, Journal, Map and Pass.
 - **Talk by the words you have heard.** Instead of typing a keyword, you
   choose from the words you have heard in the game, so a controller is
   enough. Cheats can add a word you know from elsewhere; Classic input
@@ -137,6 +137,18 @@ The music and the effects each have their own level.
   word itself. Its last line, Tips, is for a new player.
 - **Virtues** (A → Virtues; no turn): the eight, each with how far you
   have come in it in a word, and an ankh for an Eighth won. Never a number.
+- **The world map** (A → Map, or `#`; no turn; in Britannia and the
+  castles, towns and villages, not below ground or in a fight), Ultima V's
+  map made for Ultima IV: Britannia's coasts drawn in ink on paper from
+  your own WORLD.MAP, and painted over it, in the look's own colours, every
+  square the view has shown you. The castles, towns, villages and the eight
+  moongates are marked from the start; a dungeon or a shrine once you have
+  seen it or been in. A place is named from your files once you have
+  entered it, until then by what it looks like ("Towne?"); a gate is only
+  ever a Moongate, since where it leads changes with the moons. The d-pad
+  steps between the marks, Y comes back to the party, a drag moves the map,
+  B closes it. What you have seen is kept with the save; a game saved
+  before the map has the land about each place it entered.
 
 ## The rules
 

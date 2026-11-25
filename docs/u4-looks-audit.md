@@ -145,10 +145,11 @@ as sheets (as U5's are)". The two cannot both hold for Ultima IV's own Apple and
 
 Ztats, the panel and the messages are text in every machine; the words are the PC's, from the player's AVATAR.EXE, in
 every look (the Apple's and C64's own strings are Ultima IV's text, not to be shipped). The mirror is Remastered's
-alone (`u4/game/mirror.ts:8-9`), as in Ultima V. The cloth map is the box's, not a machine's: Ultima IV's map view is
-not ported yet (`u4/main.ts:10`); when it is, Ultima V's `ui/mapView.ts` paints each square in the look's tile colours
-(`tileQuads(tiles, art)`), so it follows the look with no per-look work, and GOG's MAP.BMP can stand where Ultima V
-offers `U5map.jpg`.
+alone (`u4/game/mirror.ts:8-9`), as in Ultima V. The world map is Ultima V's (`ui/mapView.ts showWorldMap`), given
+Ultima IV's Britannia by `u4/ui/worldMap.ts`: it paints each square seen in the look's own colours (`tileQuads` over the
+look's figures - Remastered's through its `tileOf`, a period look's as they are; Ultima IV's EGA tiles where the screen
+draws them), so it follows the look with no per-look work. The cloth map is the box's, not a machine's, and is never
+used: neither 1985's nor GOG's MAP.BMP is offered as a page of the map.
 
 **What the port has now.** `U4Looks.make` (`u4/ui/looks.ts:61`) makes 'pc-ega' (`ui/egaTiles.ts egaTileArt` over the
 player's tiles, the port's lettering) and 'modern-pc'; any other kind returns null. `U4_LOOKS` offers those two
