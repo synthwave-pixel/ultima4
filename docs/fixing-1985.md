@@ -1564,5 +1564,10 @@ runs print the same before and after.
   EGA pictures.
 - **Not done here.** The new creatures (the hydra, the balron) look a little paler and flatter than Ultima V's beside
   them; that is in their drawings (tools/art/u4newTiles.ts: mostly a light colour, few darks inside), not a tone the
-  pipeline sets, so it is left for a redraw. The band where deep water meets shallower water shows in Ultima V's
+  pipeline sets, so it is left for a redraw. *(Redrawn 2026-11-25, the liche with them: each body now in its darker
+  colour, the lighter only on ridges and folds, black lines inside, as Ultima V's dragon and daemon; the tone pipeline
+  unchanged. `newArt.test.ts` measures every frame in the colours Remastered paints - its mean brightness over the
+  figure's area, black lines included - and holds it no paler than its Ultima V kin, the hydra the dragon, the balron
+  the daemon, the liche the paler of the two, with as much black inside. The share of light colours alone could not:
+  by it the daemon is paler than the old drawings.)* The band where deep water meets shallower water shows in Ultima V's
   Remastered too (Britannia at 243,10): the shared painter's (ui/shore.ts), to be fixed there.

@@ -19,6 +19,9 @@ import { restyle } from '../../src/ui/standardPictures.ts';
 import { PIECE_CLEAR, drawNewCorridor } from '../../tools/art/u4newCorridor.ts';
 import { DRAWINGS, bob, drawNewTiles, mirror } from '../../tools/art/u4newTiles.ts';
 import { decodePng } from '../../tools/png.ts';
+import { ACTOR_BASE, readTiles } from '../../src/data/tiles.ts';
+import { TONED } from '../../src/ui/originals.ts';
+import { gameFiles } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 
 /**
@@ -171,6 +174,62 @@ describe("the new tiles are not 1985's", () => {
         expect(same, hex(t)).toBeLessThan(drawn.length / 2);
       }
     }
+  });
+});
+
+/**
+ * What makes a figure read dark beside Ultima V's in Remastered (spec 2026-11-25 section 5; fixing-1985.md's pale
+ * creatures): a dark body, light only where it catches the light, black lines inside. Measured in the colours
+ * Remastered paints the EGA in (originals.ts TONED, the tone pipeline as it is) over the figure's area - every pixel
+ * with something drawn at or beyond it on all four sides, so the black lines and gaps inside count and the black it
+ * is lifted off does not. Not the share of light EGA colours: by that the daemon (55-61% light) is paler than the old
+ * hydra, balron and liche (39-52%), which is not what the eye sees.
+ */
+describe("the hydra, the balron and the liche read dark, as Ultima V's dragon and daemon", () => {
+  const u5 = readTiles(gameFiles().get('TILES.16'));
+  /** Ultima V's actor tile `t`'s four frames (tiles.ts ACTOR_BASE; tileNames.ts). */
+  const frames = (t: number): Uint8Array[] =>
+    [0, 1, 2, 3].map((f) => u5.subarray((ACTOR_BASE + t + f) * 256, (ACTOR_BASE + t + f + 1) * 256));
+  const ours = (t: number): Uint8Array[] => [0, 1, 2, 3].map((f) => tile(t + f));
+  const [DRAGON, DAEMON, SKELETON] = [frames(0xdc), frames(0xd8), frames(0xc4)];
+  const luminance = (rgb: number): number => 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
+  const area = (px: Uint8Array): number[] =>
+    [...px.keys()].filter((i) => {
+      const [x, y] = [i % 16, i >> 4];
+      const drawn = (xs: number[], ys: number[]): boolean => xs.some((a) => ys.some((b) => px[b * 16 + a] !== 0));
+      const upto = (n: number): number[] => Array.from({ length: n + 1 }, (_, k) => k);
+      const from = (n: number): number[] => Array.from({ length: 16 - n }, (_, k) => n + k);
+      return drawn(upto(x), [y]) && drawn(from(x), [y]) && drawn([x], upto(y)) && drawn([x], from(y));
+    });
+  /** The figure's mean brightness as Remastered paints it, 0 (black) to 255. */
+  const brightness = (px: Uint8Array): number => {
+    const a = area(px);
+    return a.reduce((s, i) => s + luminance(TONED[px[i]]), 0) / a.length;
+  };
+  /** The share of the figure's area left black: its interior lines. */
+  const blackShare = (px: Uint8Array): number => {
+    const a = area(px);
+    return a.filter((i) => px[i] === 0).length / a.length;
+  };
+  const palest = (fs: Uint8Array[]): number => Math.max(...fs.map(brightness));
+  const leastBlack = (fs: Uint8Array[]): number => Math.min(...fs.map(blackShare));
+
+  it('measures pale as the eye does: the skeleton paler than the dragon, the dragon than the daemon', () => {
+    expect(palest(SKELETON)).toBeGreaterThan(palest(DRAGON) + 50);
+    expect(palest(DRAGON)).toBeGreaterThan(palest(DAEMON));
+  });
+
+  it('draws every frame no paler than its kin, with as much black inside (the liche, with no kin, by the paler of the two)', () => {
+    const kin: [string, number, Uint8Array[]][] = [
+      ['hydra', 0xf4, DRAGON],
+      ['balron', 0xfc, DAEMON],
+      ['liche', 0xe4, [...DRAGON, ...DAEMON]],
+    ];
+    for (const [name, t, of] of kin)
+      ours(t).forEach((px, f) => {
+        expect.soft(brightness(px), `${name} frame ${f}: brightness`).toBeLessThanOrEqual(palest(of));
+        expect.soft(blackShare(px), `${name} frame ${f}: black inside`).toBeGreaterThanOrEqual(leastBlack(of));
+      });
   });
 });
 
