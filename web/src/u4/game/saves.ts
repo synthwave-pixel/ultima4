@@ -15,6 +15,7 @@ import type { GameCore, Note } from '../../game/gameCore.ts';
 import { fromBase64, toBase64, type SaveCodec, type StoredSave } from '../../game/saveCodec.ts';
 import { PAGE_WIDTH } from '../../game/menu.ts';
 import { validAppearance } from '../../game/appearance.ts';
+import { Fog, type FogData } from '../../game/fog.ts';
 import { Vocabulary, type WordData } from '../../game/words.ts';
 import { readNpcs, writeNpcs } from '../data/maps.ts';
 import { PARTY_SIZE, readParty, writeParty } from '../state/party.ts';
@@ -24,6 +25,7 @@ import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
 import { validJournalState, type JournalState } from './journal.ts';
 import { encodeMapped, validMapped } from './levelMap.ts';
+import { seedFog } from './britFog.ts';
 
 export const U4_SAVE_VERSION = 1;
 
@@ -48,6 +50,8 @@ export interface U4SaveData extends StoredSave {
   rooms?: number[];
   /** DNGMAP.SAV, base64: the dungeon the party is in as it now stands; none outside one (and in older saves). */
   dngmap?: string;
+  /** What the party has seen of Britannia (game/fog.ts), for the world map; older saves have none (britFog.ts seedFog). */
+  fog?: FogData;
 }
 
 const NPCS_SIZE = 256;
@@ -69,6 +73,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     virtue: g.virtue,
     journal: g.journal,
     mapped: encodeMapped(g.mapped),
+    fog: g.fog.encode(),
     ...(g.dungeon ? { dngmap: toBase64(writeDungeonState(g.dungeon.levels)), rooms: [...g.dungeon.cleared] } : {}),
   };
 }
@@ -127,6 +132,9 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.virtue = validVirtueState(d.virtue);
   g.journal = validJournalState(d.journal);
   g.mapped = validMapped(d.mapped);
+  // The land seen as the save has it (a record of the wrong shape reads as none: game/fog.ts Fog.decode) - a save from
+  // before the map kept it, as its journal says: the land about each place entered (britFog.ts seedFog).
+  g.fog = d.fog && typeof d.fog === 'object' ? Fog.decode(d.fog) : seedFog(g);
 }
 
 const party = (d: StoredSave) => readParty(fromBase64(d.save));

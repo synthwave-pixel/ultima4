@@ -8,7 +8,7 @@
  * The looks (ui/looks.ts, ui/periodLooks.ts): Remastered, Ultima V's art by plan 8c's map, in the Enhanced interface;
  * PC EGA, PC CGA and (where the Upgrade is installed) Upgrade VGA in either, Retro in 1985's frame and lettering. The
  * boot screen while it loads is Ultima IV's own (web/public/boot.jpg, step 13d), shown as Ultima V's start-up shows its
- * (appStart.ts bootScreen). Until its plan, no map (the cloth map's).
+ * (appStart.ts bootScreen). The world map is Ultima V's (ui/mapView.ts), given Ultima IV's Britannia (ui/worldMap.ts).
  */
 
 import { u4Lexicon } from './game/u4Lexicon.ts';
@@ -48,6 +48,7 @@ import { u4Fonts, type BakedFonts } from './ui/fonts.ts';
 import { loadLettering, U4Looks } from './ui/looks.ts';
 import { U4_LOOKS, u4LookNotes, u4LooksOffered } from './ui/periodLooks.ts';
 import { u4Tiles } from './ui/tiles.ts';
+import { showU4Map, worldMapKey } from './ui/worldMap.ts';
 
 installCrashHandler();
 watchForUpdates();
@@ -110,7 +111,8 @@ async function start(): Promise<void> {
   window.addEventListener('pointerdown', () => sound.unlock());
   await keepStorage();
   // The page's controller features (Ultima V's #40) ask the game: U4Game's pairsWays, passRepeats and sailsInTwos.
-  installPageHooks(g, screen, canvas, sound);
+  // The world map (A's Map, `#`) over the screen, the controller and touch pad driving it while it is up.
+  installPageHooks(g, screen, canvas, sound, { show: () => showU4Map(game, screen, tiles), key: worldMapKey });
   g.hooks.update = updateHook(capacitor);
   const version = await appVersion(capacitor);
   g.hooks.version = () => version;
