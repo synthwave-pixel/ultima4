@@ -17,8 +17,13 @@
 
 import { Fog } from '../../game/fog.ts';
 import { spread, type Mark, type MarkKind } from '../../ui/mapMarks.ts';
+import { showWorldMap, type TileFigures, type WorldMapSource } from '../../ui/mapView.ts';
+import { drawParchment } from '../../ui/parchment.ts';
+import { remastered } from '../game/enhanced.ts';
 import type { U4Game } from '../game/game.ts';
+import { padKey } from '../game/keyboardPad.ts';
 import { SIZE, UNSEEN } from '../game/view.ts';
+import { charsetFont } from './fonts.ts';
 
 /** Ultima IV's water: deep, medium and shallow (tiles 0-2); swamp (3) and everything else is land. */
 export const SEA = (t: number): boolean => t <= 2;
@@ -109,4 +114,61 @@ export function knowsU4(g: U4Game, key: string): boolean {
   const loc = Number(/^place:(\d+)$/.exec(key)?.[1] ?? NaN);
   if (!Number.isInteger(loc)) return false;
   return loc >= FIRST_SHRINE ? g.journal.shrines.includes(loc - FIRST_SHRINE) : g.journal.entered.includes(loc);
+}
+
+/** The paper drawn once for a world (drawParchment takes a moment): the player's WORLD.MAP never changes. */
+const papers = new WeakMap<Uint8Array, Uint32Array>();
+
+function paperOf(world: Uint8Array): Uint32Array {
+  let paper = papers.get(world);
+  if (!paper) papers.set(world, (paper = drawParchment(world, SEA)));
+  return paper;
+}
+
+/**
+ * The look's figures for the map's colours, from the screen's art (`standard`, Screen.standardArt: none where the
+ * screen draws Ultima IV's own EGA tiles - Retro's PC EGA, or Remastered chosen in Retro): Remastered's by the numbers
+ * it draws Ultima IV's tiles by (U4Remastered.tileOf), a period look's as they are.
+ */
+export function lookFigures(g: U4Game, standard: TileFigures | null): TileFigures | null {
+  const r = remastered(g);
+  if (r) return { figure: (t) => (t < r.tileOf.length ? r.art.figure(r.tileOf[t]) : null) };
+  return standard;
+}
+
+/**
+ * What Ultima V's map is given for Ultima IV (mapView.ts WorldMapSource): Britannia alone - its paper, what the party
+ * has seen of it, its marks, the party at its square (or the square of the place it is in) - the names learnt by the
+ * journal, the legend in CHARSET's letters, and the screen's tiles (`tiles`: 16 by 16, four bits a pixel) painted in
+ * `art`, the look's figures where it has them. A map square is a byte: 256 tiles.
+ */
+export function mapSource(g: U4Game, tiles: Uint8Array, art: TileFigures | null, onClose: () => void): WorldMapSource {
+  const s = g.s;
+  const world = g.data.world;
+  const party = s.location === 0 ? { x: s.x, y: s.y } : { x: s.outX, y: s.outY };
+  return {
+    worlds: [{ tiles: world, paper: paperOf(world), seen: g.fog.of(false), marks: u4Marks(g), party, offered: true }],
+    opensOn: 0,
+    from: party,
+    partyName: s.members[0].name.trim() || 'Avatar',
+    knows: (key) => knowsU4(g, key),
+    font: charsetFont(g.data.files),
+    tiles,
+    tileCount: 256,
+    art,
+    // A keyboard read as a controller is one on the map too (keyboardPad.ts): Z names, X the other page, B closes.
+    keyOf: (code) => padKey(g, code),
+    onClose,
+  };
+}
+
+/** What the map asks of the screen: the look's art, and the keys pressed meanwhile forgotten when it closes. */
+export interface MapScreen {
+  readonly standardArt: TileFigures | null;
+  flushKeys(): void;
+}
+
+/** Ultima IV's world map shown until closed (B, a click), over the screen (`tiles`, its tiles: tiles.ts u4Tiles). */
+export function showU4Map(g: U4Game, screen: MapScreen, tiles: Uint8Array): Promise<void> {
+  return showWorldMap(mapSource(g, tiles, lookFigures(g, screen.standardArt), () => screen.flushKeys()));
 }

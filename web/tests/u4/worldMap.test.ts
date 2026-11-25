@@ -6,8 +6,14 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { parseU4, restoreU4, serializeU4, type U4SaveData } from '../../src/u4/game/saves.ts';
 import { forgetCharacter } from '../../src/u4/game/title.ts';
 import { raycast, UNSEEN, worldWindow } from '../../src/u4/game/view.ts';
-import { knowsU4, SEA, u4Marks } from '../../src/u4/ui/worldMap.ts';
+import { charsetFont } from '../../src/u4/ui/fonts.ts';
+import { u4Tiles } from '../../src/u4/ui/tiles.ts';
+import { knowsU4, lookFigures, mapSource, SEA, showU4Map, u4Marks } from '../../src/u4/ui/worldMap.ts';
+import { K, Pad } from '../../src/game/io.ts';
+import { mapKey, tileQuads } from '../../src/ui/mapView.ts';
+import { fakePage, type FakePage } from '../fakeMapDom.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
+import { testArt } from './remasteredHelpers.ts';
 import { inPlace } from './shopHelpers.ts';
 
 beforeEach(memoryStore);
@@ -36,7 +42,14 @@ describe("the world map's marks", () => {
       const loc = Number(m.key!.split(':')[1]);
       expect(m.name).toBe(data.exe.placeNames[loc - 1].replace(/!+$/, ''));
       expect(m.onPaper).toBe(loc <= 16);
-      expect(m.hint).toBe({ castle: 'Castle?', towne: 'Towne?', village: 'Village?', dungeon: 'Dungeon?', shrine: 'Shrine?' }[m.kind]);
+      const hints: Record<string, string> = {
+        castle: 'Castle?',
+        towne: 'Towne?',
+        village: 'Village?',
+        dungeon: 'Dungeon?',
+        shrine: 'Shrine?',
+      };
+      expect(m.hint).toBe(hints[m.kind]);
     }
     // The Abyss's "!" left off its name, as the journal leaves it off.
     expect(places.find((m) => m.key === 'place:24')!.name!.endsWith('!')).toBe(false);
@@ -61,8 +74,7 @@ describe("the world map's marks", () => {
       expect(Math.abs(gates[i].x - x)).toBeLessThanOrEqual(1);
       expect(Math.abs(gates[i].y - y)).toBeLessThanOrEqual(1);
     });
-    for (const a of marks)
-      for (const b of marks) if (a !== b) expect(Math.abs(a.x - b.x) >= 3 || Math.abs(a.y - b.y) >= 3).toBe(true);
+    for (const a of marks) for (const b of marks) if (a !== b) expect(Math.abs(a.x - b.x) >= 3 || Math.abs(a.y - b.y) >= 3).toBe(true);
   });
 
   it('knows a place’s name once the party has entered it, a shrine’s once come to', () => {
@@ -168,6 +180,85 @@ describe("the world map's fog", () => {
     g.fog.mark(false, 10, 10);
     forgetCharacter(g);
     expect(g.fog.count(false)).toBe(0);
+  });
+});
+
+describe("the world map's source", () => {
+  let page: FakePage | null = null;
+  afterEach(() => {
+    page?.restore();
+    page = null;
+  });
+  const tiles = u4Tiles(data.files, 1024);
+
+  it("is one world, Britannia: the player's WORLD.MAP on its paper, its 256 tiles, no cloth map, no place's page", () => {
+    const { g } = party();
+    g.fog.mark(false, 3, 4);
+    const src = mapSource(g, tiles, null, () => {});
+    expect(src.worlds).toHaveLength(1);
+    const [w] = src.worlds;
+    expect(w.tiles).toBe(data.world);
+    expect(w.paper).toEqual(drawParchment(data.world, SEA));
+    expect(w.seen).toBe(g.fog.brit);
+    expect(w.offered).toBe(true);
+    expect(w.marks).toEqual(u4Marks(g));
+    expect(src.tileCount).toBe(256);
+    expect(src.cloth).toBeUndefined();
+    expect(src.here).toBeUndefined();
+    expect(src.focus).toBeUndefined();
+    expect(src.font).toEqual(charsetFont(data.files));
+    expect(src.knows('place:6')).toBe(false);
+    g.journal.entered.push(6);
+    expect(src.knows('place:6')).toBe(true);
+  });
+
+  it('puts the party where it stands in Britannia, and in a place at the square it went in by', () => {
+    const { g } = party();
+    [g.s.x, g.s.y] = [86, 109];
+    g.s.members[0].name = 'Kestrel';
+    let src = mapSource(g, tiles, null, () => {});
+    expect(src.worlds[0].party).toEqual({ x: 86, y: 109 });
+    expect(src.from).toEqual({ x: 86, y: 109 });
+    expect(src.partyName).toBe('Kestrel');
+    const { g: inside } = inPlace(data, 6);
+    src = mapSource(inside, tiles, null, () => {});
+    expect(src.worlds[0].party).toEqual({ x: data.exe.places[5][0], y: data.exe.places[5][1] });
+  });
+
+  it("paints in the look's colours: Remastered's figures by its own numbers, a period look's as they are", () => {
+    const { g } = party();
+    const art = testArt();
+    const period = { figure: (t: number) => art.art.figure(t) };
+    // Retro's EGA (the screen gives no art), or Remastered chosen in Retro: Ultima IV's own tiles.
+    expect(lookFigures(g, null)).toBeNull();
+    Object.assign(g.options, { tileSet: 'original', tiles: 'modern-pc' });
+    g.remastered = art;
+    expect(lookFigures(g, null)).toBeNull();
+    // A period look, either interface: its own figures, by Ultima IV's numbers.
+    Object.assign(g.options, { tileSet: 'standard', tiles: 'pc-cga' });
+    expect(lookFigures(g, period)).toBe(period);
+    // Remastered: each tile as Remastered draws it (tileOf), its colours not the EGA's.
+    Object.assign(g.options, { tileSet: 'standard', tiles: 'modern-pc' });
+    const figures = lookFigures(g, art.art)!;
+    for (const t of [0, 4, 6, 8, 0x1e]) expect(figures.figure(t)).toEqual(art.art.figure(art.tileOf[t]));
+    expect(tileQuads(tiles, 256, figures)).not.toEqual(tileQuads(tiles, 256, null));
+  });
+
+  it('opens on the party named in the files’ own letters, steps to a place, and closes on B', async () => {
+    page = fakePage();
+    const { g } = party();
+    g.s.members[0].name = 'Kestrel';
+    const font = charsetFont(data.files);
+    const closed = { n: 0 };
+    const done = showU4Map(g, { standardArt: null, flushKeys: () => closed.n++ }, tiles);
+    expect((page.shot(font).legend as { text: string }).text).toBe('Kestrel');
+    mapKey(K.Up);
+    page.flush();
+    expect((page.shot(font).legend as { text: string }).text).toMatch(/^(Castle|Towne|Village)\?$|^Moongate$/);
+    mapKey(Pad.B);
+    await done;
+    expect(closed.n).toBe(1);
+    expect(page.body.children).toEqual([]);
   });
 });
 
