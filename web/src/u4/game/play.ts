@@ -78,6 +78,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
+import { seeWindow } from '../ui/worldMap.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
 import { logCursor, logInSight, mirrorOffered, printPrompt, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
@@ -509,6 +510,8 @@ export class U4Play implements MoveWorld {
     this.near = around(map);
     map[60] = s.transport;
     this.view = s.flying ? map : raycast(map);
+    // What the view shows of Britannia, seen for the world map (worldMap.ts).
+    if (!town) seeWindow(this.g.fog, this.view, s.x, s.y);
     const [ox, oy] = [s.x - 5, s.y - 5];
     // The squares the leader came through in a town, for the line behind (Ultima V's g.trail): kept a step at a time.
     const at = { key: town ? `town:${s.location}:${town.floor}` : 'world', x: s.x, y: s.y };

@@ -8,6 +8,7 @@
  */
 
 import { LADY } from '../../game/appearance.ts';
+import { Fog } from '../../game/fog.ts';
 import { GameCore } from '../../game/gameCore.ts';
 import type { Platform } from '../../game/io.ts';
 import { readNpcs, type Npcs } from '../data/maps.ts';
@@ -55,6 +56,11 @@ export class U4Game extends GameCore {
   journal: JournalState = newJournalState();
   /** What the party has seen below, by dungeon and level (levelMap.ts), saved beside PARTY.SAV. */
   mapped: MappedState = {};
+  /**
+   * What the party has seen of Britannia (game/fog.ts, Ultima V's): every square the view has shown, marked as the view
+   * is drawn (play.ts refresh), for the world map (u4/ui/worldMap.ts), saved beside PARTY.SAV.
+   */
+  fog = new Fog();
   /** The squares of Britannia a spell changed (Dispel's), by their index in `world`, till the window is read again. */
   readonly worldEdits = new Set<number>();
   private ownWorld: Uint8Array | null = null;

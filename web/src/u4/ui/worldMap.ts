@@ -15,8 +15,10 @@
  * The one place Ultima IV reaches Ultima V's map module (its import kept here alone).
  */
 
+import { Fog } from '../../game/fog.ts';
 import { spread, type Mark, type MarkKind } from '../../ui/mapMarks.ts';
 import type { U4Game } from '../game/game.ts';
+import { SIZE, UNSEEN } from '../game/view.ts';
 
 /** Ultima IV's water: deep, medium and shallow (tiles 0-2); swamp (3) and everything else is land. */
 export const SEA = (t: number): boolean => t <= 2;
@@ -72,6 +74,34 @@ export function u4Marks(g: U4Game): Mark[] {
   });
   for (const [x, y] of moongates) marks.push({ x, y, kind: 'moongate', name: MOONGATE, onPaper: true });
   return spread(marks);
+}
+
+/** How far the view reaches from the party's square: the 11 by 11 window (view.ts SIZE) about it. */
+const REACH = 5;
+
+/**
+ * The land a save from before the map kept it has seen, as its journal says (the spec's ruling): the 11 by 11 about
+ * every place entered and every shrine come to (but Spirituality's, which is not on the land) - the rest dark till
+ * walked. The castles, townes, villages and gates are on the map from the start whatever is seen.
+ */
+export function seedFog(g: U4Game): Fog {
+  const fog = new Fog();
+  const places = g.data.exe.places;
+  const locs = [...g.journal.entered, ...g.journal.shrines.map((v) => v + FIRST_SHRINE)];
+  for (const loc of locs) {
+    if (!Number.isInteger(loc) || loc < 1 || loc > places.length || loc === SPIRITUALITY) continue;
+    const [x, y] = places[loc - 1];
+    for (let dy = -REACH; dy <= REACH; dy++) for (let dx = -REACH; dx <= REACH; dx++) fog.mark(false, x + dx, y + dy);
+  }
+  return fog;
+}
+
+/**
+ * What the view shows of Britannia marked seen (play.ts refresh): `view` the 11 by 11 window about (x, y) as the rays
+ * found it (view.ts raycast), UNSEEN where they did not reach.
+ */
+export function seeWindow(fog: Fog, view: Uint8Array, x: number, y: number): void {
+  for (let i = 0; i < view.length; i++) if (view[i] !== UNSEEN) fog.mark(false, x - REACH + (i % SIZE), y - REACH + Math.floor(i / SIZE));
 }
 
 /** Whether the party has learnt a place's name (Mark.key "place:<n>"): entered (journal.entered), or a shrine come to. */

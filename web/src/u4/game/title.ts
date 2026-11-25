@@ -64,7 +64,7 @@ export function titleScene(g: U4Game): 'ega' | 'remastered' | 'look' {
 
 /**
  * A new character's game forgets the last one's own: its notes, tips given, the virtues' throttles, the journal and the
- * dungeons' maps.
+ * dungeons' maps, and the land seen (the world map's fog).
  */
 export function forgetCharacter(g: U4Game): void {
   g.notes = [];
@@ -72,6 +72,7 @@ export function forgetCharacter(g: U4Game): void {
   g.virtue = newVirtueState();
   g.journal = newJournalState();
   g.mapped = {};
+  g.fog.clear();
 }
 
 export class U4Title {

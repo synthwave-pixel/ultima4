@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { drawParchment } from '../../src/ui/parchment.ts';
+import type { U4Game } from '../../src/u4/game/game.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { parseU4, restoreU4, serializeU4, type U4SaveData } from '../../src/u4/game/saves.ts';
+import { forgetCharacter } from '../../src/u4/game/title.ts';
+import { raycast, UNSEEN, worldWindow } from '../../src/u4/game/view.ts';
 import { knowsU4, SEA, u4Marks } from '../../src/u4/ui/worldMap.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
+import { inPlace } from './shopHelpers.ts';
 
 beforeEach(memoryStore);
 afterEach(() => useStore());
@@ -70,6 +76,98 @@ describe("the world map's marks", () => {
     expect(knowsU4(g, 'place:25')).toBe(true);
     expect(knowsU4(g, 'place:26')).toBe(false);
     expect(knowsU4(g, 'shrine:0')).toBe(false);
+  });
+});
+
+/** The squares of Britannia the fog has seen, as "x,y". */
+const seenSquares = (g: U4Game): Set<string> => {
+  const out = new Set<string>();
+  g.fog.brit.forEach((v, i) => v && out.add(`${i & 0xff},${i >> 8}`));
+  return out;
+};
+
+/** A party of one, alive, at (x, y) on Britannia, on foot. */
+function at(x: number, y: number): ReturnType<typeof party> {
+  const b = party();
+  [b.g.s.x, b.g.s.y] = [x, y];
+  return b;
+}
+
+/** What the party sees from (x, y) as the view's rays find it (view.ts raycast): the squares, as "x,y". */
+function inSight(x: number, y: number): Set<string> {
+  const seen = raycast(worldWindow(data.world, x, y));
+  const out = new Set<string>();
+  seen.forEach((t, i) => t !== UNSEEN && out.add(`${(x - 5 + (i % 11)) & 0xff},${(y - 5 + Math.floor(i / 11)) & 0xff}`));
+  return out;
+}
+
+describe("the world map's fog", () => {
+  /** A grassy square near Castle Britannia whose view hides some of the window behind mountains or forest. */
+  const hidden = (): [number, number] => {
+    for (let y = 100; y < 160; y++)
+      for (let x = 60; x < 140; x++) if (data.world[y * 256 + x] === 4 && inSight(x, y).size < 100) return [x, y];
+    throw new Error('no square with its view hidden');
+  };
+
+  it('marks what the view shows as the party stands in Britannia, and nothing it hides', async () => {
+    const [x, y] = hidden();
+    const { g } = at(x, y);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(seenSquares(g)).toEqual(inSight(x, y));
+  });
+
+  it('marks nothing of Britannia in a castle, town or village', async () => {
+    const { g } = inPlace(data, 6);
+    g.s.size = 1;
+    Object.assign(g.s.members[0], { status: 'G', hp: 100, maxHp: 100 });
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.fog.count(false)).toBe(0);
+  });
+
+  it('is kept in the save and taken up again', async () => {
+    const [x, y] = hidden();
+    const { g } = at(x, y);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    const d = parseU4(JSON.stringify(serializeU4(g)));
+    expect(typeof d.fog).toBe('object');
+    const { g: again } = party();
+    again.fog.mark(false, 1, 1); // another game's, gone when the save is taken up
+    restoreU4(again, d);
+    expect(seenSquares(again)).toEqual(inSight(x, y));
+  });
+
+  it('an old save (no fog): the 11 by 11 about each place entered or shrine come to is seen, nothing else', () => {
+    const { g } = party();
+    g.journal.entered.push(6, 17);
+    g.journal.shrines.push(0, 6); // Spirituality's (6) is reached by the gate alone: no square of its own
+    const d = parseU4(JSON.stringify(serializeU4(g)));
+    delete d.fog;
+    const { g: old } = party();
+    restoreU4(old, d);
+    const want = new Set<string>();
+    for (const loc of [6, 17, 25]) {
+      const [px, py] = data.exe.places[loc - 1];
+      for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) want.add(`${(px + dx) & 0xff},${(py + dy) & 0xff}`);
+    }
+    expect(seenSquares(old)).toEqual(want);
+    expect(old.fog.count(true)).toBe(0);
+  });
+
+  it('a fog the save cannot read is none: the save is taken up all the same', () => {
+    for (const junk of [7, 'x', null, { brit: 42, named: 'no' }]) {
+      const { g } = party();
+      const d = { ...serializeU4(g), fog: junk } as unknown as U4SaveData;
+      const { g: again } = party();
+      expect(() => restoreU4(again, parseU4(JSON.stringify(d)))).not.toThrow();
+      expect(again.fog.count(false)).toBe(0);
+    }
+  });
+
+  it('a new character begins with the land dark', () => {
+    const { g } = party();
+    g.fog.mark(false, 10, 10);
+    forgetCharacter(g);
+    expect(g.fog.count(false)).toBe(0);
   });
 });
 
