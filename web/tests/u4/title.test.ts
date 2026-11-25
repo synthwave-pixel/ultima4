@@ -118,6 +118,7 @@ describe("Ultima IV's saves (saves.ts)", () => {
     const named = g.data.exe.names[77 + BARD]; // the player's AVATAR.EXE's word, as Ztats' page shows it
     expect(named).toMatch(/^[A-Z][a-z]+$/);
     expect(cardOf(g, d)[0].label).toBe(`Kes, ${named}, level 2`);
+    // (The shared tag after it may run past the box and be cut there: cardsOf's, as a long name's without a class.)
     expect(cardsOf(g, [d, d]).map((it) => it.label)[3]).toBe(`Kes, ${named}, level 2 (2)`);
     // Never cut by the list's box (a menu's line is at most PAGE_WIDTH): where the class would not fit, the card
     // reads as before, name and level.
@@ -246,7 +247,8 @@ describe("Ultima IV's title box", () => {
     for (let y = 0; y < 200; y++)
       for (let x = 0; x < 320; x++) {
         const [e, r] = [whole(enhanced.drawn).at(x, y), whole(retro.drawn).at(x, y)];
-        if (e !== r && !(e === 1 && r === 9 && y >= 96 && y < 192)) differ.push(`${x},${y}`);
+        const border = y >= 96 && y < 192 && !(x >= 8 && x <= 311 && y >= 104 && y <= 183);
+        if (e !== r && !(e === 1 && r === 9 && border)) differ.push(`${x},${y}`);
       }
     expect(differ).toEqual([]);
   });

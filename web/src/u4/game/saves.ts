@@ -149,6 +149,7 @@ function cardDetail(d: StoredSave): string | undefined {
   const m = party(d).members[0];
   const word = classWords[m.cls];
   if (!word) return undefined;
+  // The line as cardOf builds it (game/characterMenu.ts): kept in step with it.
   const line = `${m.name.trim() || 'The nameless'}, ${word}, level ${Math.floor(m.maxHp / 100)}`;
   return line.length <= PAGE_WIDTH ? word : undefined;
 }

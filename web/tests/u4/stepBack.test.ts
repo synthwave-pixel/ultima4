@@ -181,6 +181,17 @@ describe('a command from a Commands menu named once its first question is answer
     script(g, p, [Pad.A, 'Cast', Pad.B]);
     await ranOut(fight(g, view));
     expect(said.join('\n')).not.toContain(g.data.exe.magic.lines.castSpell.trim());
+    // A spell taken: named, once, before the spell's own name.
+    const cast = field([[8, 2]], 1);
+    cast.g.s.members[0].mp = 50;
+    cast.g.s.mixtures[SP.Light] = 1;
+    script(cast.g, cast.p, [Pad.A, 'Cast', `${cast.g.data.exe.spellNames[SP.Light]} x1`]);
+    await ranOut(fight(cast.g, cast.view));
+    const word = cast.g.data.exe.magic.lines.castSpell.trim();
+    expect(cast.said.filter((t) => t.includes(word))).toHaveLength(1);
+    expect(cast.said.findIndex((t) => t.includes(word))).toBeLessThan(
+      cast.said.findIndex((t) => t.startsWith(`${cast.g.data.exe.spellNames[SP.Light]}!`)),
+    );
   });
 
   it('Get chest: B at Who opens?, in Britannia and below', async () => {

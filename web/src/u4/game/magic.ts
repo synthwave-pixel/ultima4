@@ -658,7 +658,7 @@ export async function castInFight(g: U4Game, view: CombatView, i: number, fromMe
  * The spell chosen by `caster` (their last the bar's first place) and cast: true where it was, false where it was not
  * (refused, nothing spent), BACK where B left the spells. B at the spell's own question offers the spells again, the
  * bar on that spell (B one level back). `named`, once, as the first spell is taken: the command's name held back by
- * a Commands menu (castCommand).
+ * a Commands menu (castCommand, castInFight).
  */
 export async function castBy(g: U4Game, view: MagicView, caster: number, named?: () => void): Promise<boolean | Back> {
   let start = g.lastSpell.get(caster) ?? -1;
