@@ -1530,6 +1530,28 @@ words framed.
 - **Typed answers.** In Keyboard input the box is shown before Hawkwind's or the pub's word is typed (before, it was
   written for the box and not shown till the visit's end).
 
+## Small fixes (2026-11-25)
+
+Section 3 of `docs/superpowers/specs/2026-11-25-u4-finish-polish-design.md` (plan
+`docs/superpowers/plans/2026-11-25-u4-small-fixes.md`). No rule, roll or turn changed: the fuzz, fights and sleep
+sims print the same before and after.
+
+- **No echo left by B (a port bug, every mode).** A command chosen from a Commands menu - Ready weapon, Wear armour,
+  Cast (in a fight too), Get chest above and below - says its name once its first question is answered (the member,
+  or for a party of one the ware or the spell), so B there leaves the log as it was. A letter's command (Classic R, W,
+  C, G) and Y's Cast say it at once, as before.
+- **Get chest under Story** asks Who opens? before the Eighth's question, so B at Who opens? never asks it again.
+- **The title's box.** A dialog at the title stops a row above the box's border (pixel 96). In Enhanced the border is
+  drawn in the frame's blue, which the copper bevels, as Ultima V's box; Retro keeps 1985's flat light blue. The new
+  game's questions empty the top border of "Options:" and its spinner.
+- **The name** and its question are centred in the box, over the menu under them (1985's field stood at column 12).
+- **Whose journey?** A card names the Avatar's class, AVATAR.EXE's word as Ztats shows it ("Kes, Bard, level 2"),
+  where the line fits the menu's 21 columns; a longer one reads as before, name and level.
+- **The shops' weighing.** In Enhanced the party box's border says Damage or Defence while the panel shows each
+  member's +, = or -- for a ware, as Cast's says Mana.
+- **Remastered's white stone ashore** (Ultima V's 0xFE, in its own cell) starts a block of four of its own, never
+  among a four-frame figure's frames (unchanged with today's art, whose last block is full).
+
 ## Flashes, prompt and panel (2026-11-23)
 
 The third batch of the review that set Ultima IV beside Ultima V (`docs/superpowers/plans/2026-11-23-u4-flashes-panel.md`;
