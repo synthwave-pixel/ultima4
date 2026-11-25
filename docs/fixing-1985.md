@@ -1501,8 +1501,34 @@ the fuzz's 2,000 fights roll the same numbers before and after.
   own words in the log kept); the greyed Save game's note in a town shortened to fit its four rows; Ready it? in a
   titled box; the shops' prices in a column; a town's name centred in capitals; the log growing up from its foot.
 - **Not done here (shared code).** The new character's boxes (How art thou addressed?, Thine Adventure) are the
-  shared characterQuestions.ts and menu.ts framedBox, Ultima V's too; the merchants' words are not yet put in
-  quotes, which wants each shop line sorted into narration and speech.
+  shared characterQuestions.ts and menu.ts framedBox, Ultima V's too. The merchants' words in quotes were done
+  after (below, "Merchant quotes (2026-11-25)").
+
+## Merchant quotes (2026-11-25)
+
+Section 4 of `docs/superpowers/specs/2026-11-25-u4-finish-polish-design.md` (plan
+`docs/superpowers/plans/2026-11-25-u4-merchant-quotes.md`; `merchantQuotes.test.ts`). With the Dialog setting on Play,
+a merchant's words go to the speech box only, framed in quotation marks, as Ultima V's do (its
+`game/merchantSpeech.ts`); the shop's sign, who speaks ("Winston says:") and the party's answers go to the log, which
+is no second copy of their words. With Dialog on the log, every shop prints exactly as before (the test holds each
+kind's log to its digest from before the change), no marks added. No word of 1985's changed: a line is only split, its
+words framed.
+
+- **Sorted by hand.** 1985's shop lines have no quotation marks (1988's have, and Ultima V parts them by them), so
+  each of the ten kinds says which lines are the merchant's (`say`), which begin with who speaks (`sayAs`, parted at
+  the line's own "says:" or "asks:": "Winston says:", "The Innkeeper says:", "He says:", "A blind woman turns to you
+  and says:"), and which are told (`narrate`). The shopText fields stay as read from AVATAR.EXE; the split is made
+  where they are said.
+- **The shop's sign is told.** An unattributed "Welcome to <shop>" printed before "<keeper> says:" (the armouries,
+  the grocer, the healer) is the log's: the merchant is named only after it.
+- **The leads stay in the log**, as the spec's routing has it (Ultima V's leaves them out of its log).
+- **One quotation a question.** The merchant's lines between two questions are one quotation in the box, each line
+  its own row; a lead or a told line closes it. Two leads in a row (the pub's welcome and its "Food er Ale?") give
+  two quotations.
+- **Told after said.** A told line that follows their words (the inn's stroll, the reagent seller's turning away, the
+  last sentence after her goodbye's ellipsis) waits until the box is read, so the log goes on in the story's order.
+- **Typed answers.** In Keyboard input the box is shown before Hawkwind's or the pub's word is typed (before, it was
+  written for the box and not shown till the visit's end).
 
 ## Flashes, prompt and panel (2026-11-23)
 

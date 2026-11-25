@@ -10,9 +10,9 @@
  * as 1985 did, matched on their first four letters.
  */
 
-import * as speech from '../../game/speech.ts';
 import type { U4Game } from './game.ts';
-import { ask, say, type Shop } from './shops.ts';
+import { ask, say, sayAs, type Shop } from './shops.ts';
+import { asked, merchantPause } from './merchantSpeech.ts';
 import { log, matches, readLine } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
 import { noteSaid } from './journal.ts';
@@ -33,6 +33,7 @@ export function counselBand(karma: number): number {
 async function path(g: U4Game): Promise<number> {
   const virtues = g.data.exe.names.slice(VIRTUES, VIRTUES + 8);
   if (g.options.input !== 'controller') {
+    await asked(g);
     const typed = await readLine(g, '', 15);
     if (!typed || /^(none|bye)$/i.test(typed)) return LEAVE;
     const v = virtues.findIndex((name) => matches(name, typed));
@@ -49,22 +50,22 @@ export const hawkwind: Shop = async (g) => {
   const s = g.s;
   const avatar = s.members[0];
   if (avatar.status !== 'G' && avatar.status !== 'P') {
-    await say(g, `${l.onlyWith}${avatar.name}${l.returnWhen}${avatar.name}${l.revived}`);
+    await sayAs(g, `${l.onlyWith}${avatar.name}${l.returnWhen}${avatar.name}${l.revived}`);
     return;
   }
   await say(g, `${l.welcome}${avatar.name}`);
   await say(g, l.intro);
-  await speech.pause(g);
+  await merchantPause(g);
   for (let first = true; ; first = false) {
-    await say(g, first ? l.firstPath : l.otherPath);
+    await (first ? say(g, l.firstPath) : sayAs(g, l.otherPath));
     const v = await path(g);
     if (v === LEAVE) break;
     if (v === NOT_A_SUBJECT) {
-      await say(g, l.notSubject);
+      await sayAs(g, l.notSubject);
       continue;
     }
     if (s.karma[v] === 0) {
-      await say(g, l.partial);
+      await sayAs(g, l.partial);
       continue;
     }
     const band = counselBand(s.karma[v]);
@@ -73,10 +74,10 @@ export const hawkwind: Shop = async (g) => {
     await say(g, t.counsel[band][v]);
     if (band === 4) {
       await say(g, l.shrine);
-      await speech.pause(g);
+      await merchantPause(g);
     }
   }
-  await say(g, l.farewell);
+  await sayAs(g, l.farewell);
   // Classic: once in the shrine's hundred moves (Party.f_1ea, the shrine's own: the Apple II read the moves' units, a
   // bug), so a farewell kept a party he sent to the shrines "still weary". Story and Modern: a hundred of his own
   // (decision 7).

@@ -10,7 +10,23 @@
 import type { Item } from '../../game/menu.ts';
 import { key } from '../../game/words.ts';
 import type { U4Game } from './game.ts';
-import { ask, dial, dialStart, letter, MOST, pay, priced, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
+import {
+  ask,
+  dial,
+  dialStart,
+  letter,
+  MOST,
+  narrate,
+  pay,
+  priced,
+  say,
+  sayAs,
+  shopIndex,
+  yesNo,
+  type Shop,
+  type ShopView,
+} from './shops.ts';
+import { asked } from './merchantSpeech.ts';
 import { log, readLine } from './talk.ts';
 import { deed, easedKarma, keepsEighth, lowers } from './virtue.ts';
 import { addStock, room, stockCap } from './stock.ts';
@@ -43,8 +59,8 @@ export const food: Shop = async (g, view) => {
   const shop = shopIndex(g, t.byPlace);
   const keeper = t.keepers[shop];
   const price = t.prices[shop];
-  await say(g, `${l.welcome}${t.names[shop]}`);
-  await say(g, `${keeper}${l.good}`);
+  await narrate(g, `${l.welcome}${t.names[shop]}`); // the shop's sign
+  await sayAs(g, `${keeper}${l.good}`);
   const want = await yesNo(g);
   if (want !== true) {
     if (want === false) await say(g, l.no);
@@ -98,6 +114,7 @@ async function plates(g: U4Game, view: ShopView | null, shop: number): Promise<b
 async function topic(g: U4Game): Promise<number> {
   const topics = g.data.exe.shops.pub.topics.slice(0, 6);
   if (g.options.input !== 'controller') {
+    await asked(g);
     const typed = await readLine(g, '', 15);
     return typed ? topics.findIndex((t) => stub(t) === stub(typed)) : -1;
   }
@@ -118,7 +135,7 @@ async function ale(g: U4Game, view: ShopView | null, shop: number, drinks: { n: 
   const s = g.s;
   const keeper = t.keepers[shop];
   if (drinks.n === MOST_ALES) {
-    await say(g, `${keeper}${l.tooMany}`);
+    await sayAs(g, `${keeper}${l.tooMany}`);
     return 'leave';
   }
   drinks.n++;
@@ -151,7 +168,7 @@ async function ale(g: U4Game, view: ShopView | null, shop: number, drinks: { n: 
         pay(g, view, more);
         paid += more;
       }
-      await say(g, `${keeper}${l.says}${t.rumours[shop]}`);
+      await sayAs(g, `${keeper}${l.says}${t.rumours[shop]}`);
     }
   }
   await say(g, l.anythin);
@@ -165,9 +182,9 @@ export const pub: Shop = async (g, view) => {
   const shop = shopIndex(g, t.byPlace);
   const keeper = t.keepers[shop];
   const drinks = { n: 0 };
-  await say(g, `${keeper}${l.welcome}${t.names[shop]}`);
+  await sayAs(g, `${keeper}${l.welcome}${t.names[shop]}`);
   for (;;) {
-    await say(g, `${keeper}${l.whatll}`);
+    await sayAs(g, `${keeper}${l.whatll}`);
     const i = await ask(g, 'Food or Ale', [
       { label: 'Food', key: letter('F') },
       { label: 'Ale', key: letter('A') },
@@ -192,7 +209,7 @@ export const reagents: Shop = async (g, view) => {
   const keeper = t.keepers[shop];
   const names = g.data.exe.reagentNames;
   const prices = t.prices[shop];
-  await say(g, `${l.blind}${t.names[shop]}`);
+  await sayAs(g, `${l.blind}${t.names[shop]}`); // its lead who speaks, told
   await say(g, `${l.iAm}${keeper}${l.need}`);
   if ((await yesNo(g)) === true) {
     await say(g, l.veryWell);
@@ -255,7 +272,8 @@ export const reagents: Shop = async (g, view) => {
     }
   }
   view?.panel();
-  await say(g, `${keeper}${l.bye}`);
+  // Her goodbye's last sentence, after its ellipsis, told of her: the log's.
+  await sayAs(g, `${keeper}${l.bye}`, true);
 };
 
 /** SHP_guild: torches, gems and keys by the pack, and the sextant (item D) for a party that has heard of it. */
@@ -271,11 +289,11 @@ export const guild: Shop = async (g, view) => {
   const sextant = capital(g.data.exe.shops.pub.topics[1]);
   view?.panel();
   await say(g, `${l.avast}${keeper}${l.asks}`);
-  await say(g, `${keeper}${l.welcome}${t.names[shop]}`);
+  await sayAs(g, `${keeper}${l.welcome}${t.names[shop]}`);
   await say(g, l.seeGoods);
   while ((await yesNo(g)) === true) {
     // The list's heading; its lines are the menu's.
-    await say(g, `${keeper}${l.goodMate.split('\n')[0]}`);
+    await sayAs(g, `${keeper}${l.goodMate.split('\n')[0]}`);
     const goods = [...t.goods];
     if (g.words.forStub(stub(sextant)) !== null) goods.push(sextant);
     const labels = priced(
@@ -307,8 +325,8 @@ export const guild: Shop = async (g, view) => {
       pay(g, view, t.prices[i]);
       await say(g, l.fine);
     }
-    await say(g, `${keeper}${l.seeMore}`);
+    await sayAs(g, `${keeper}${l.seeMore}`);
   }
   view?.panel();
-  await say(g, `${keeper}${l.bye}`);
+  await sayAs(g, `${keeper}${l.bye}`);
 };
