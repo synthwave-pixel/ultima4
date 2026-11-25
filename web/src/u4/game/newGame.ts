@@ -113,9 +113,12 @@ export function newParty(partyNew: Uint8Array, t: TitleTables, name: string, add
   return p;
 }
 
-/** The questions' rows, in the title's box (C_3030): the question at 16, the name (at row 19) from column 12. */
+/**
+ * The questions' rows, in the title's box (C_3030): the question at 16, each of its lines centred in the box; the
+ * name's eleven letters at row 19, centred from column 14 (1985's 12 sat left of the menu under it).
+ */
 const QUESTION_ROW = 16;
-const NAME_ROW_AT = 12;
+const NAME_ROW_AT = (40 - NAME_MAX) >> 1;
 /** The name's menu under it, in the box's last three rows (Ultima V's stands a row lower). */
 const NAME_MENU_ROW = 0x14;
 
@@ -136,10 +139,10 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   const text = g.text;
   const question = (): void => {
     box.clearBox();
-    text.moveTo(4, QUESTION_ROW);
-    g.print('By what name shalt thou be known');
-    text.moveTo(4, QUESTION_ROW + 1);
-    g.print('in this world and time?');
+    ['By what name shalt thou be known', 'in this world and time?'].forEach((line, i) => {
+      text.moveTo((40 - line.length) >> 1, QUESTION_ROW + i);
+      g.print(line);
+    });
   };
   let name = '';
   let address: number | null = null;
