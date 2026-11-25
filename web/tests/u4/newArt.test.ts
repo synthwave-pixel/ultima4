@@ -19,14 +19,15 @@ import { restyle } from '../../src/ui/standardPictures.ts';
 import { PIECE_CLEAR, drawNewCorridor } from '../../tools/art/u4newCorridor.ts';
 import { DRAWINGS, bob, drawNewTiles, mirror } from '../../tools/art/u4newTiles.ts';
 import { decodePng } from '../../tools/png.ts';
-import { ACTOR_BASE, readTiles } from '../../src/data/tiles.ts';
+import { ACTOR_BASE } from '../../src/data/tiles.ts';
 import { TONED } from '../../src/ui/originals.ts';
-import { gameFiles } from '../helpers.ts';
+import { bakedTiles } from '../../src/u4/ui/remastered.ts';
 import { u4Files } from './helpers.ts';
 
 /**
  * The new art (plan 8f): every tile Ultima V has no art for, drawn by code (tools/art/u4newTiles.ts) and shipped as
- * public/graphics/u4-new-tiles.png (tools/art/u4art.ts). Only the last block reads a game file (the player's SHAPES.EGA).
+ * public/graphics/u4-new-tiles.png (tools/art/u4art.ts). Only the block "not 1985's" reads a game file (the player's SHAPES.EGA);
+ * Ultima V's tiles the creatures are measured against are read from the committed bake (u4-u5-tiles.png).
  */
 
 const graphic = (file: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../public/graphics/${file}`, import.meta.url)));
@@ -181,15 +182,20 @@ describe("the new tiles are not 1985's", () => {
  * What makes a figure read dark beside Ultima V's in Remastered (spec 2026-11-25 section 5; fixing-1985.md's pale
  * creatures): a dark body, light only where it catches the light, black lines inside. Measured in the colours
  * Remastered paints the EGA in (originals.ts TONED, the tone pipeline as it is) over the figure's area - every pixel
- * with something drawn at or beyond it on all four sides, so the black lines and gaps inside count and the black it
- * is lifted off does not. Not the share of light EGA colours: by that the daemon (55-61% light) is paler than the old
+ * with something drawn at or beyond it on all four sides: its span, so the black lines inside it and the gaps between
+ * its limbs count and the black round it does not. (Remastered lifts a gap open to the tile's edge and shows the
+ * ground through it; the span stands in for what the eye takes in as the figure, its kin measured the same way.) Not the share of light EGA colours: by that the daemon (55-61% light) is paler than the old
  * hydra, balron and liche (39-52%), which is not what the eye sees.
  */
 describe("the hydra, the balron and the liche read dark, as Ultima V's dragon and daemon", () => {
-  const u5 = readTiles(gameFiles().get('TILES.16'));
-  /** Ultima V's actor tile `t`'s four frames (tiles.ts ACTOR_BASE; tileNames.ts). */
+  // Ultima V's tiles as Remastered has them: the committed bake (remastered.ts bakedTiles), as TILES.16 is expanded.
+  const sheet = decodePng(graphic('u4-u5-tiles.png'));
+  const u5 = bakedTiles(sheet.data, sheet.width);
+  /** Ultima V's actor tile `t`'s four frames (tiles.ts ACTOR_BASE; tileNames.ts), one EGA index a pixel. */
   const frames = (t: number): Uint8Array[] =>
-    [0, 1, 2, 3].map((f) => u5.subarray((ACTOR_BASE + t + f) * 256, (ACTOR_BASE + t + f + 1) * 256));
+    [0, 1, 2, 3].map((f) =>
+      Uint8Array.from({ length: 256 }, (_, i) => (u5[(ACTOR_BASE + t + f) * 128 + (i >> 1)] >> (i & 1 ? 0 : 4)) & 15),
+    );
   const ours = (t: number): Uint8Array[] => [0, 1, 2, 3].map((f) => tile(t + f));
   const [DRAGON, DAEMON, SKELETON] = [frames(0xdc), frames(0xd8), frames(0xc4)];
   const luminance = (rgb: number): number => 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
@@ -206,11 +212,16 @@ describe("the hydra, the balron and the liche read dark, as Ultima V's dragon an
     const a = area(px);
     return a.reduce((s, i) => s + luminance(TONED[px[i]]), 0) / a.length;
   };
-  /** The share of the figure's area left black: its interior lines. */
+  /** The share of the figure's area left black: the lines inside it and the gaps between its limbs. */
   const blackShare = (px: Uint8Array): number => {
     const a = area(px);
     return a.filter((i) => px[i] === 0).length / a.length;
   };
+  it("reads Ultima V's kin from the committed bake, not Ultima V's own files (Ultima IV's suite needs only Ultima IV's: review)", () => {
+    const source = readFileSync(new URL(import.meta.url), 'utf8');
+    expect(source).not.toMatch(/from '\.\.\/helpers\.ts'/);
+  });
+
   const palest = (fs: Uint8Array[]): number => Math.max(...fs.map(brightness));
   const leastBlack = (fs: Uint8Array[]): number => Math.min(...fs.map(blackShare));
 

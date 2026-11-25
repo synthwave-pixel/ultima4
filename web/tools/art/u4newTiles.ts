@@ -10,7 +10,7 @@
  *
  * A grid is sixteen rows of sixteen characters, one an EGA colour (EGA below): `.` black, the ground the tile is lifted
  * off where it reaches the edge, kept where it is enclosed (an eye, a hood's dark). A figure's further frames are made
- * by code from its two drawn poses (`blink`, `flare`, `bob`), as the map's rows say.
+ * by code from its two drawn poses (`blink`, `flare`, `recolour`, `bob`), as the map's rows say.
  *
  * To change one: edit its grid or shape here, run `npm run u4art` (from web/),
  * and look at it on the preview page (`npm run dev`, then /u4newart.html).
