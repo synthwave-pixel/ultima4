@@ -5,7 +5,8 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { saveCodec, toBase64, useSaves } from '../../src/game/saveCodec.ts';
 import { characters, localSave } from '../../src/game/storage.ts';
 import { TitleMenu } from '../../src/game/titleMenu.ts';
-import { framedBox } from '../../src/game/menu.ts';
+import { framedBox, PAGE_WIDTH } from '../../src/game/menu.ts';
+import { cardOf, cardsOf } from '../../src/game/characterMenu.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -107,6 +108,26 @@ describe("Ultima IV's saves (saves.ts)", () => {
     const d = serializeU4(g);
     const c = saveCodec();
     expect([c.avatarName(d), c.level(d), c.where(g, d)]).toEqual(['Mariah', 3, g.data.exe.placeNames[5]]);
+  });
+
+  it('names the Avatar’s class on a Whose journey? card, as Ztats names it; two alike told apart by (2)', () => {
+    const { g } = make();
+    const BARD = 1;
+    Object.assign(g.s.members[0], { name: 'Kes', cls: BARD, maxHp: 240 });
+    const d = serializeU4(g);
+    const named = g.data.exe.names[77 + BARD]; // the player's AVATAR.EXE's word, as Ztats' page shows it
+    expect(named).toMatch(/^[A-Z][a-z]+$/);
+    expect(cardOf(g, d)[0].label).toBe(`Kes, ${named}, level 2`);
+    expect(cardsOf(g, [d, d]).map((it) => it.label)[3]).toBe(`Kes, ${named}, level 2 (2)`);
+    // Never cut by the list's box (a menu's line is at most PAGE_WIDTH): where the class would not fit, the card
+    // reads as before, name and level.
+    for (const name of ['Kestrel', 'Abcdefghijk'])
+      for (let cls = 0; cls < 8; cls++) {
+        Object.assign(g.s.members[0], { name, cls, maxHp: 800 });
+        const label = cardOf(g, serializeU4(g))[0].label;
+        expect(label.length, label).toBeLessThanOrEqual(PAGE_WIDTH);
+        expect(label, label).toMatch(new RegExp(`^${name}(, ${g.data.exe.names[77 + cls]})?, level 8$`));
+      }
   });
 
   it('goes out and comes back in through Manage Saves’ export and import (transfer.ts)', async () => {
