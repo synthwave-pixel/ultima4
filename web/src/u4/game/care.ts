@@ -12,7 +12,7 @@ import { startFight } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, ON_FOOT } from './move.ts';
-import { ask, letter, pay, say, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
+import { ask, letter, narrate, pay, say, sayAs, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log } from './talk.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
 import { warble } from './sounding.ts';
@@ -29,7 +29,7 @@ const RAISE = 300;
 async function whoNeeds(g: U4Game, keeper: string): Promise<number> {
   const l = g.data.exe.shops.healer.lines;
   const s = g.s;
-  await say(g, `${keeper}${l.asks}${l.who}`);
+  await sayAs(g, `${keeper}${l.asks}${l.who}`);
   const i = await ask(
     g,
     'Who is in need?',
@@ -128,11 +128,11 @@ export const healer: Shop = async (g, view) => {
   const l = t.lines;
   const shop = shopIndex(g, t.byPlace);
   const keeper = t.keepers[shop];
-  await say(g, `${l.welcome}${t.names[shop]}`);
-  await say(g, `${keeper}${l.peace}`);
+  await narrate(g, `${l.welcome}${t.names[shop]}`); // the shop's sign
+  await sayAs(g, `${keeper}${l.peace}`);
   while ((await yesNo(g)) === true) {
     // The list's heading; its lines are the menu's.
-    await say(g, `${keeper}${l.perform.split('\n')[0]}`);
+    await sayAs(g, `${keeper}${l.perform.split('\n')[0]}`);
     const i = await ask(
       g,
       'Your need',
@@ -140,11 +140,11 @@ export const healer: Shop = async (g, view) => {
     );
     if (i < 0) break;
     await treat(g, view, keeper, i);
-    await say(g, `${keeper}${l.more}`);
+    await sayAs(g, `${keeper}${l.more}`);
   }
   if (g.s.members[0].status !== 'D' && g.s.members[0].hp >= BLOOD_AT && asksBlood(g)) await blood(g, view); // never of the dead
   view?.panel();
-  await say(g, `${keeper}${l.bye}`);
+  await sayAs(g, `${keeper}${l.bye}`);
 };
 
 /** The Wayfarer's Inn (Minoc's, D_5484's 4th): three rooms, 1, 2 and 3 beds. */
@@ -178,7 +178,7 @@ async function night(g: U4Game, view: ShopView | null, shop: number, x: number, 
   view?.panel();
   if (s.members[0].status !== 'D' && (g.random(0, 255) & 7) === 0 && view) {
     // C_D7A8: out of the room for a stroll, the whole party (the owner's, plan 4), rogues by their group.
-    await say(g, l.stroll);
+    await narrate(g, l.stroll); // told: the innkeeper's words before it read first
     // The stroll read, and the box put away, before the fight: none of the field under it, nor its words after.
     await speech.end(g, true);
     const how = await startFight(g, view.combat, ROGUE, null, foesTurn, INN_FIELD);
@@ -203,16 +203,16 @@ export const inn: Shop = async (g, view) => {
   const l = t.lines;
   const s = g.s;
   if (s.transport !== ON_FOOT) {
-    await say(g, l.horse);
+    await sayAs(g, l.horse);
     return;
   }
   const shop = shopIndex(g, t.byPlace);
   const keeper = t.keepers[shop];
-  await say(g, `${l.welcome}${t.names[shop]}`);
+  await sayAs(g, `${l.welcome}${t.names[shop]}`);
   await say(g, `${l.iAm}${keeper}${l.lodging}`);
   // Anything but Yes is the wrong place (as both 1985 versions).
   if ((await yesNo(g)) !== true) {
-    await say(g, `${keeper}${l.wrongPlace}`);
+    await sayAs(g, `${keeper}${l.wrongPlace}`);
     return;
   }
   await say(g, t.rooms[shop]);

@@ -99,11 +99,34 @@ export async function says(g: U4Game, text: string): Promise<void> {
   if (speech.speechOn(g)) speech.speak(g);
   else toLog(g);
   await wrapped(g, flow(text));
+  learnFrom(g, text);
+}
+
+/** What is said learnt from: its words heard (game/words.ts, u4Lexicon.ts), and the journal's clue taken down. */
+export function learnFrom(g: U4Game, text: string): void {
   g.words.learn(g, text);
   learnTurned(g, text);
   learnSpaced(g, text);
   heard(g, text);
 }
+
+/** `text` to the log as `says` prints it there - one paragraph, wrapped - whatever the Dialog setting; not learnt from. */
+export async function logged(g: U4Game, text: string): Promise<void> {
+  toLog(g);
+  await wrapped(g, flow(text));
+}
+
+/**
+ * Lines to the speech box as `says` writes them there, each its own paragraph, wrapped and paged as the box fills
+ * (merchantSpeech.ts: a merchant's words, their quotation marks about them); not learnt from.
+ */
+export async function boxed(g: U4Game, lines: string[]): Promise<void> {
+  speech.speak(g);
+  for (const line of lines) await wrapped(g, line);
+}
+
+/** A record's or a shop's text as one paragraph (the reflow, `flow`). */
+export const paragraph = (text: string): string => flow(text);
 
 /** Words to the log that are no townsman's (a shrine's): each of their lines wrapped to the window, and learnt from. */
 export async function tell(g: U4Game, text: string): Promise<void> {

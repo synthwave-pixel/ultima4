@@ -1,0 +1,214 @@
+import { createHash } from 'node:crypto';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import * as speech from '../../src/game/speech.ts';
+import type { ShopKind } from '../../src/u4/data/shopText.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import type { U4Game } from '../../src/u4/game/game.ts';
+import { talkTo } from '../../src/u4/game/talk.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import type { FakePlatform } from '../helpers.ts';
+import { steps, u4Files } from './helpers.ts';
+import { atShop, fakeView } from './shopHelpers.ts';
+
+/**
+ * The merchants' words with the Dialog setting on Play (spec 2026-11-25 section 4, as Ultima V's merchantSpeech.ts
+ * routes them): in the speech box only, in quotation marks; the shop's sign, who says it ("Winston says:") and the
+ * party's answers in the log. With Dialog on the log, the log as it was, no marks added.
+ */
+
+const data = loadU4Data(u4Files());
+beforeAll(() => useLexicon(u4Lexicon(data)));
+
+const CASTLE = 1;
+const MOONGLOW = 5;
+const BRITAIN = 6;
+const PAWS = 13;
+const DEN = 14;
+
+/** The message log's window and the speech box's (frame.ts, speech.ts SPEECH). */
+const LOG = 2;
+
+/** What each window is given while the game runs: the log's text, and the box's (written off the screen, then shown). */
+function windows(g: U4Game): { log: string; box: string } {
+  const out = { log: '', box: '' };
+  const print = g.text.printChar.bind(g.text);
+  g.text.printChar = (ch: number) => {
+    const c = ch === 0x0a ? '\n' : ch >= 0x20 && ch < 0x7f ? String.fromCharCode(ch) : '';
+    if (g.text.current === LOG) out.log += c;
+    else if (g.text.current === speech.SPEECH) out.box += c;
+    print(ch);
+  };
+  return out;
+}
+
+/** Runs of white space one space. */
+const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
+
+/** The quotations in the box's text, each without its marks. */
+const quotations = (box: string): string[] => [...flat(box).matchAll(/"([^"]*)"/g)].map((m) => m[1].trim());
+
+interface Visit {
+  kind: ShopKind;
+  loc: number;
+  script: (string | number)[];
+  setup?: (g: U4Game) => void;
+}
+
+/** One visit to each of the ten kinds, answered from the menus by label. */
+const VISITS: Visit[] = [
+  {
+    kind: 'weapons',
+    loc: BRITAIN,
+    script: ['Buy', 'Daggers 2gp', K.Up, Pad.A, 'Keep it packed', 'No'],
+    setup: (g) => {
+      g.s.gold = 100;
+      g.s.size = 1;
+      Object.assign(g.s.members[0], { cls: 2, weapon: 1, status: 'G', hp: 100 }); // a class that may ready a dagger
+    },
+  },
+  { kind: 'armour', loc: BRITAIN, script: ['Buy', 'Leather 200gp'], setup: (g) => void (g.s.gold = 0) },
+  { kind: 'horses', loc: PAWS, script: ['Yes', 'Yes'], setup: (g) => void (g.s.gold = 1000) },
+  { kind: 'food', loc: BRITAIN, script: ['Yes', K.Up, Pad.A, 'No'], setup: (g) => void (g.s.gold = 100) },
+  { kind: 'pub', loc: BRITAIN, script: ['Food', K.Up, K.Up, Pad.A, 'No'], setup: (g) => void (g.s.gold = 10) },
+  { kind: 'reagents', loc: MOONGLOW, script: ['No'] },
+  { kind: 'guild', loc: DEN, script: ['No'] },
+  {
+    kind: 'healer',
+    loc: BRITAIN,
+    script: ['No'],
+    setup: (g) => void ([g.s.members[0].hp, g.s.members[0].maxHp, g.s.members[0].status] = [100, 100, 'G']),
+  },
+  {
+    kind: 'inn',
+    loc: BRITAIN,
+    script: ['Yes', 'Yes'],
+    setup: (g) => {
+      g.s.gold = 100;
+      g.random = (_lo, hi) => (hi === 49 ? 0 : 0xff); // no rats, no ambush, no ghost
+    },
+  },
+  {
+    kind: 'hawkwind',
+    loc: CASTLE,
+    script: ['Take leave'],
+    setup: (g) => {
+      g.s.members[0].name = 'Shamus';
+      g.s.members[0].status = 'G';
+    },
+  },
+];
+
+/** The visit made with the Dialog setting `dialog`, in play: what the log and the box were given. */
+async function visit(v: Visit, dialog: 'play' | 'log'): Promise<{ g: U4Game; p: FakePlatform; log: string; box: string }> {
+  const { g, p, dir } = atShop(data, v.loc, v.kind);
+  Object.assign(g, { inPlay: true });
+  g.options.dialog = dialog;
+  v.setup?.(g);
+  const w = windows(g);
+  steps(g, p, [...v.script]);
+  // The box's pages turned with A as they wait; the menus answered by label.
+  const menus = p.next!;
+  let presses = 0;
+  p.next = () => {
+    if (++presses > 200) throw new Error('stuck');
+    return speech.waitsForKey(g) ? Pad.A : menus();
+  };
+  await talkTo(g, dir, fakeView(g));
+  return { g, p, ...w };
+}
+
+/** The log of each visit with Dialog on the log, as it read before the merchants were put in quotes (sha-1). */
+const LOG_BEFORE: Record<ShopKind, string> = {
+  weapons: '56ce222dbf80d40c2d1f12cac90b737b6ca5dfc2',
+  armour: '1c3b5f389722ffd1e5d2cfcbef1a30ed869927a7',
+  horses: '5d45f0ae493985fa827665e3b9f0cc4e569720b8',
+  food: 'e1121e163246a3b976bdfa108f79408c7ecbcbaf',
+  pub: '6b29a86497ff5f097632f6290231d864ee904652',
+  reagents: '7c86bb48958490df31cb7e73a2090db3028f9959',
+  guild: 'abeb292cfaaf75731da3042c6a4d326bd28fc1d5',
+  healer: 'e6b67f60b6e37dff7eaa7881a6305855d4ee410c',
+  inn: '94f48839d54cf54872fb5897112e3413db503d20',
+  hawkwind: 'ac18e9ee923846786e25b2d7e96d2b92132b8fff',
+};
+
+describe('the merchants’ words, the Dialog on Play', () => {
+  for (const v of VISITS) {
+    it(`puts the ${v.kind} merchant’s words in the box in quotes, and none of them in the log`, async () => {
+      const { log, box } = await visit(v, 'play');
+      const said = quotations(box);
+      expect(said.length, box).toBeGreaterThan(0);
+      // Every letter the box was given is within a quotation: no narration, no lead in it.
+      expect(
+        flat(box)
+          .replace(/"[^"]*"/g, '')
+          .trim(),
+        box,
+      ).toBe('');
+      // The log no second copy of their words.
+      for (const q of said) expect(flat(log), q).not.toContain(q);
+      // And no "<keeper> says:" in the box.
+      for (const q of said) expect(q).not.toMatch(/^\S.* (says|asks):/);
+    });
+  }
+
+  it('leaves the sign, who speaks and the party’s answers in the log', async () => {
+    const arms = await visit(VISITS[0], 'play');
+    expect(flat(arms.log)).toMatch(/^Welcome to .+ \S+ says: Buy /);
+    expect(quotations(arms.box)[0]).toMatch(/^Welcome friend! .*Buy or Sell\?$/);
+    expect(quotations(arms.box)).toContain('A fine choice!');
+    expect(flat(arms.log)).toMatch(/ says: Fare thee well!$|says:$/);
+    const pub = await visit(VISITS[4], 'play');
+    expect(flat(pub.log)).toMatch(/^Sam says: Sam says: Food /);
+    expect(quotations(pub.box).slice(0, 2)).toEqual(['Welcome to Jolly Spirits', "What'll it be, Food er Ale?"]);
+    const healer = await visit(VISITS[7], 'play');
+    expect(flat(healer.log)).toMatch(/^Welcome unto .+ \S+ says: No /);
+    const inn = await visit(VISITS[8], 'play');
+    expect(flat(inn.log)).toMatch(/^The Innkeeper says: Yes /);
+    const seer = await visit(VISITS[9], 'play');
+    expect(flat(seer.log)).toMatch(/Take leave Hawkwind says:$/);
+    expect(quotations(seer.box).at(-1)).toMatch(/^Fare thee well/);
+  });
+
+  it('keeps the blind woman’s turning away in the log, after her words', async () => {
+    const { log, box } = await visit(VISITS[5], 'play');
+    expect(flat(log)).toMatch(/^A blind woman turns to you and says: No \S+ says: and slowly turns away\.$/);
+    expect(quotations(box).at(-1)).toBe('Perhaps another time then....');
+  });
+
+  it('marks their words once a question, not each line: one quotation, a line to each', async () => {
+    const { box } = await visit(VISITS[5], 'play');
+    // "Welcome to ..." and "I am ... Reagents?" one quotation, the second line begun on a row of its own.
+    const first = /"[^"]*"/.exec(box)![0];
+    expect(first).toMatch(/^"Welcome to [\s\S]*\nI am [\s\S]*Reagents\?"$/);
+  });
+
+  it('shows Hawkwind’s question before a word is typed in Keyboard input', async () => {
+    const { g, p, dir } = atShop(data, CASTLE, 'hawkwind');
+    Object.assign(g, { inPlay: true });
+    g.options.dialog = 'play';
+    g.options.input = 'letters';
+    g.s.members[0].status = 'G';
+    const w = windows(g);
+    const typed = [K.Enter];
+    let shownAtTyping: unknown = 'unasked';
+    p.next = () => {
+      if (speech.waitsForKey(g)) return Pad.A;
+      if (shownAtTyping === 'unasked') shownAtTyping = speech.boxShown(g) !== null && /enlightenment\?"/.test(w.box);
+      return typed.shift();
+    };
+    await talkTo(g, dir, fakeView(g));
+    expect(shownAtTyping).toBe(true);
+  });
+});
+
+describe('the merchants’ words, the Dialog on the log', () => {
+  for (const v of VISITS) {
+    it(`prints the ${v.kind} visit to the log as before, no marks added`, async () => {
+      const { p, log, box } = await visit(v, 'log');
+      expect(box).toBe('');
+      expect(createHash('sha1').update(p.log).digest('hex'), log).toBe(LOG_BEFORE[v.kind]);
+    });
+  }
+});

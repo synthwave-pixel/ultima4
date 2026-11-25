@@ -6,8 +6,9 @@
  * shop, as its SHP_ routine has it (U4_SHOPS.C): the arms shops here, the provisions in provisions.ts, the healer and
  * the inn in care.ts, the Seer in hawkwind.ts.
  *
- * As Ultima V's merchants (the port's): what the merchant says is in the speech box beside them with the Dialog
- * setting on Play, in the log else (talk.ts says); every question is a menu - Yes or No, a ware, a member - whose lines
+ * As Ultima V's merchants (the port's): what the merchant says is in the speech box beside them, in quotation marks,
+ * with the Dialog setting on Play - the shop's sign, who speaks and the party's answers in the log - and every line in
+ * the log as 1985 printed it else (merchantSpeech.ts: say, sayAs, narrate); every question is a menu - Yes or No, a ware, a member - whose lines
  * carry the letter 1985 asked for, so with Classic input a keyboard player's letters do as they did (with Controller
  * input the keyboard is a controller: keyboardPad.ts); every number is dialled, no higher than the party can pay for
  * and hold.
@@ -25,7 +26,8 @@ import { healer, inn } from './care.ts';
 import { hawkwind } from './hawkwind.ts';
 import { food, guild, pub, reagents } from './provisions.ts';
 import { classMay, readyArm, type ArmKind } from './arms.ts';
-import { log, says } from './talk.ts';
+import { log } from './talk.ts';
+import { asked, narrate, say, sayAs, visitDropped, visitEnds } from './merchantSpeech.ts';
 import { addStock, room, stockCap, weaponKind } from './stock.ts';
 import { listWidth } from './playList.ts';
 
@@ -76,12 +78,12 @@ export function shopAt(g: U4Game, row: number): number {
 /** The shop's number in its kind's tables for the place the party is in (D_9142: the by-place table's, less one). */
 export const shopIndex = (g: U4Game, byPlace: number[]): number => byPlace[g.s.location - 1] - 1;
 
-/** What the merchant says. */
-export const say = (g: U4Game, text: string): Promise<void> => says(g, text);
+/** What the merchant says, a line begun with who says it, and what is told (merchantSpeech.ts). */
+export { narrate, say, sayAs };
 
 /** A menu the merchant puts (talk's, beside them): the index chosen, or -1 for B. */
 export async function ask(g: U4Game, title: string, items: Item[], start = 0): Promise<number> {
-  await speech.listen(g);
+  await asked(g);
   const i = await choose(g, title, items, start, false, speech.talkMenu(g));
   // The view put back under it (play.ts restore): the next menu, smaller, is not drawn beside what is left of this one.
   await restoreView(g);
@@ -119,7 +121,7 @@ export async function dial(
   title: string,
   caption?: (n: number) => string,
 ): Promise<number | null> {
-  await speech.listen(g);
+  await asked(g);
   const n = await amount(g, low, Math.max(low, high), start, { title, caption });
   if (n < 0) return null;
   log(g, String(n));
@@ -274,7 +276,7 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
         // C_CD1D and C_D16D: paid in whole numbers (the PC's 16-bit total wrapped), no more than the cap held.
         pay(g, view, price * n);
         a.held[ware] = addStock(a.held[ware], n, cap(g, a, ware));
-        await say(g, `${keeper}${l.fine}`);
+        await sayAs(g, `${keeper}${l.fine}`);
         await offerReady(g, view, a, ware);
       }
     }
@@ -316,7 +318,7 @@ async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: numbe
   try {
     // A box titled as Ultima V's asks it (shops.ts offerReady), not the talk's untitled menu: the question is the
     // port's, no line of the merchant's.
-    await speech.listen(g);
+    await asked(g);
     at = await choose(g, 'Ready it?', items, 0, true);
     await restoreView(g);
     if (at >= 0) log(g, items[at].label);
@@ -376,8 +378,8 @@ async function armsShop(g: U4Game, view: ShopView | null, a: Arms): Promise<void
   const shop = shopIndex(g, a.shop.byPlace);
   const keeper = a.shop.keepers[shop];
   view?.panel();
-  await say(g, `${l.welcome}${a.shop.names[shop]}`);
-  await say(g, `${keeper}${l.buyOrSell}`);
+  await narrate(g, `${l.welcome}${a.shop.names[shop]}`); // the shop's sign
+  await sayAs(g, `${keeper}${l.buyOrSell}`);
   const i = await ask(g, 'Buy or Sell', [
     { label: 'Buy', key: letter('B') },
     { label: 'Sell', key: letter('S') },
@@ -385,7 +387,7 @@ async function armsShop(g: U4Game, view: ShopView | null, a: Arms): Promise<void
   if (i === 0) await buyArms(g, view, a, shop, keeper);
   else if (i === 1) await sellArms(g, view, a);
   view?.panel();
-  await say(g, `${keeper}${l.bye}`);
+  await sayAs(g, `${keeper}${l.bye}`);
 }
 
 /** SHP_weapon (C_D085). */
@@ -400,5 +402,10 @@ export async function openShop(g: U4Game, kind: number, view: ShopView | null): 
   const shops: Record<ShopKind, Shop> = { weapons, armour, food, pub, reagents, healer, inn, guild, horses, hawkwind };
   playSetPiece(g, 'shop'); // the shops' tune, Hawkwind's too (music.ts)
   speech.begin(g);
-  await shops[SHOP_KINDS[kind]](g, view);
+  try {
+    await shops[SHOP_KINDS[kind]](g, view);
+    await visitEnds(g);
+  } finally {
+    visitDropped(g);
+  }
 }
