@@ -59,13 +59,13 @@ they are said (the spec leaves the split's method to the builder).
 
 ## Tasks
 
-- [ ] 1. Tests (RED): `tests/u4/merchantQuotes.test.ts` - a recorder of what each window is given; for each of the
+- [x] 1. Tests (RED): `tests/u4/merchantQuotes.test.ts` - a recorder of what each window is given; for each of the
       ten kinds, Play: the box has the merchant's words in quotes and no lead, the log has the narration, the leads
       and the answers and none of the words; Log: no quotes, the log as before.
-- [ ] 2. `merchantSpeech.ts` (say, sayAs, narrate, close, toParty) and `talk.ts` exports (`learnFrom`, `boxSays`,
+- [x] 2. `merchantSpeech.ts` (say, sayAs, narrate, close, toParty) and `talk.ts` exports (`learnFrom`, `boxSays`,
       `narrates`).
-- [ ] 3. Sort the sites in `shops.ts`, `provisions.ts`, `care.ts`, `hawkwind.ts`; close before every question.
-- [ ] 4. Checks: lint, build, prettier, `npm test`, `test:nodata`; the fuzz, fights and sleep sims against baseline.
-- [ ] 5. Docs: `fixing-1985.md` (the "not done" line), the shops' module comments.
-- [ ] 6. Enhanced screenshots with Dialog on Play: weapons, a healer, the inn.
-- [ ] 7. Whole-branch review (opus, code-reviewer.md); one fix pass.
+- [x] 3. Sort the sites in `shops.ts`, `provisions.ts`, `care.ts`, `hawkwind.ts`; close before every question.
+- [x] 4. Checks: lint, build, prettier, `npm test`, `test:nodata`; the fuzz, fights and sleep sims against baseline.
+- [x] 5. Docs: `fixing-1985.md` (the "not done" line), the shops' module comments.
+- [x] 6. Enhanced screenshots with Dialog on Play: weapons, a healer, the inn.
+- [x] 7. Whole-branch review (opus, code-reviewer.md); one fix pass.

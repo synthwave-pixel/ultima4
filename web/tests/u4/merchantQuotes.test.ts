@@ -6,7 +6,8 @@ import * as speech from '../../src/game/speech.ts';
 import type { ShopKind } from '../../src/u4/data/shopText.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
-import { talkTo } from '../../src/u4/game/talk.ts';
+import { parted } from '../../src/u4/game/merchantSpeech.ts';
+import { paragraph, talkTo } from '../../src/u4/game/talk.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import type { FakePlatform } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
@@ -51,6 +52,8 @@ const quotations = (box: string): string[] => [...flat(box).matchAll(/"([^"]*)"/
 
 interface Visit {
   kind: ShopKind;
+  /** The visit's own name, where it is not its kind's one short visit. */
+  name?: string;
   loc: number;
   script: (string | number)[];
   setup?: (g: U4Game) => void;
@@ -100,6 +103,84 @@ const VISITS: Visit[] = [
   },
 ];
 
+/** Longer visits: the leads that ask, two leads after held words, selling, buying, counsel, the inn's refusals. */
+const LONGER: Visit[] = [
+  {
+    kind: 'healer',
+    name: 'healer-cure',
+    loc: BRITAIN,
+    script: ['Yes', 'Curing', 'Iolo', 'Yes', 'No'],
+    setup: (g) => {
+      const s = g.s;
+      [s.size, s.gold, s.members[1].name] = [2, 150, 'Iolo'];
+      for (const m of s.members.slice(0, 2)) [m.hp, m.maxHp, m.status] = [100, 100, 'G'];
+      s.members[1].status = 'P';
+    },
+  },
+  {
+    kind: 'weapons',
+    name: 'weapons-sell',
+    loc: BRITAIN,
+    script: ['Sell', 'Mace (1)', 'Yes', 'Flaming Oil (2)', K.Up, Pad.A, 'Yes', Pad.B],
+    setup: (g) => {
+      g.s.gold = 0;
+      [g.s.weapons[4], g.s.weapons[9]] = [1, 2]; // a mace, two flasks of oil
+    },
+  },
+  {
+    kind: 'pub',
+    name: 'pub-rumour',
+    loc: BRITAIN,
+    script: ['Ale', K.Right, K.Right, Pad.A, 'Black stone', 'No'],
+    setup: (g) => {
+      g.s.gold = 100;
+      g.words.add('black');
+    },
+  },
+  {
+    kind: 'reagents',
+    name: 'reagents-buy',
+    loc: MOONGLOW,
+    script: ['Yes', 'Sulfur Ash 2gp', K.Up, K.Up, Pad.A, Pad.A, 'No'],
+    setup: (g) => void (g.s.gold = 100),
+  },
+  {
+    kind: 'guild',
+    name: 'guild-buy',
+    loc: DEN,
+    script: ['Yes', 'Torches 50gp', 'Yes', 'No'],
+    setup: (g) => {
+      g.s.gold = 1000;
+      g.s.torches = 0;
+    },
+  },
+  {
+    kind: 'hawkwind',
+    name: 'hawkwind-counsel',
+    loc: CASTLE,
+    script: ['Honesty', 'Valor', 'Take leave'],
+    setup: (g) => {
+      g.s.members[0].name = 'Shamus';
+      g.s.members[0].status = 'G';
+      [g.s.karma[0], g.s.karma[2]] = [30, 0]; // counsel for one, a partial Avatar's answer for the other
+    },
+  },
+  {
+    kind: 'hawkwind',
+    name: 'hawkwind-asleep',
+    loc: CASTLE,
+    script: [],
+    setup: (g) => {
+      g.s.members[0].name = 'Shamus';
+      g.s.members[0].status = 'S';
+    },
+  },
+  { kind: 'inn', name: 'inn-horse', loc: BRITAIN, script: [], setup: (g) => void (g.s.transport = 0x14) },
+  { kind: 'inn', name: 'inn-refused', loc: BRITAIN, script: ['No'] },
+];
+const ALL = [...VISITS, ...LONGER];
+const nameOf = (v: Visit): string => v.name ?? v.kind;
+
 /** The visit made with the Dialog setting `dialog`, in play: what the log and the box were given. */
 async function visit(v: Visit, dialog: 'play' | 'log'): Promise<{ g: U4Game; p: FakePlatform; log: string; box: string }> {
   const { g, p, dir } = atShop(data, v.loc, v.kind);
@@ -120,7 +201,7 @@ async function visit(v: Visit, dialog: 'play' | 'log'): Promise<{ g: U4Game; p: 
 }
 
 /** The log of each visit with Dialog on the log, as it read before the merchants were put in quotes (sha-1). */
-const LOG_BEFORE: Record<ShopKind, string> = {
+const LOG_BEFORE: Record<string, string> = {
   weapons: '56ce222dbf80d40c2d1f12cac90b737b6ca5dfc2',
   armour: '1c3b5f389722ffd1e5d2cfcbef1a30ed869927a7',
   horses: '5d45f0ae493985fa827665e3b9f0cc4e569720b8',
@@ -131,11 +212,20 @@ const LOG_BEFORE: Record<ShopKind, string> = {
   healer: 'e6b67f60b6e37dff7eaa7881a6305855d4ee410c',
   inn: '94f48839d54cf54872fb5897112e3413db503d20',
   hawkwind: 'ac18e9ee923846786e25b2d7e96d2b92132b8fff',
+  'healer-cure': '35e8289d23c8a443a4668f20beafe0c64a655d15',
+  'weapons-sell': '5729925f103c1ba7cf7dd80eda0d159d2fd2f4a8',
+  'pub-rumour': 'e7bd13229ccf4b4d6807943f95d36573a8d3b9fb',
+  'reagents-buy': '6a18a7970d944f89286d6e4a597f938360aa49c2',
+  'guild-buy': '317d9c41ad1ef1aef2d797affee1a0eb7e76805e',
+  'hawkwind-counsel': '60823d050d1d8e52aac71f234f7a6386bd484b16',
+  'hawkwind-asleep': '0b44dad0b415ef8d1f26fceed0dc5e4fc26ee734',
+  'inn-horse': '833123a7961c53ebd5b02a82cee302a17b902ebe',
+  'inn-refused': '2f2d94721c46b68096d8723940261903d601dae1',
 };
 
 describe('the merchants’ words, the Dialog on Play', () => {
-  for (const v of VISITS) {
-    it(`puts the ${v.kind} merchant’s words in the box in quotes, and none of them in the log`, async () => {
+  for (const v of ALL) {
+    it(`puts the ${nameOf(v)} merchant’s words in the box in quotes, and none of them in the log`, async () => {
       const { log, box } = await visit(v, 'play');
       const said = quotations(box);
       expect(said.length, box).toBeGreaterThan(0);
@@ -161,7 +251,11 @@ describe('the merchants’ words, the Dialog on Play', () => {
     expect(flat(arms.log)).toMatch(/ says: Fare thee well!$|says:$/);
     const pub = await visit(VISITS[4], 'play');
     expect(flat(pub.log)).toMatch(/^Sam says: Sam says: Food /);
-    expect(quotations(pub.box).slice(0, 2)).toEqual(['Welcome to Jolly Spirits', "What'll it be, Food er Ale?"]);
+    const pubLines = data.exe.shops.pub;
+    expect(quotations(pub.box).slice(0, 2)).toEqual([
+      paragraph(parted(`${pubLines.keepers[0]}${pubLines.lines.welcome}${pubLines.names[0]}`).words),
+      paragraph(parted(`${pubLines.keepers[0]}${pubLines.lines.whatll}`).words),
+    ]);
     const healer = await visit(VISITS[7], 'play');
     expect(flat(healer.log)).toMatch(/^Welcome unto .+ \S+ says: No /);
     const inn = await visit(VISITS[8], 'play');
@@ -204,11 +298,75 @@ describe('the merchants’ words, the Dialog on Play', () => {
 });
 
 describe('the merchants’ words, the Dialog on the log', () => {
-  for (const v of VISITS) {
-    it(`prints the ${v.kind} visit to the log as before, no marks added`, async () => {
+  for (const v of ALL) {
+    it(`prints the ${nameOf(v)} visit to the log as before, no marks added`, async () => {
       const { p, log, box } = await visit(v, 'log');
       expect(box).toBe('');
-      expect(createHash('sha1').update(p.log).digest('hex'), log).toBe(LOG_BEFORE[v.kind]);
+      expect(createHash('sha1').update(p.log).digest('hex'), log).toBe(LOG_BEFORE[nameOf(v)]);
     });
   }
+});
+
+describe('a line parted at its lead (merchantSpeech.ts parted)', () => {
+  it('parts every line said with a lead at its own says: or asks:, no word lost', () => {
+    const t = data.exe.shops;
+    const k = 'Keeper';
+    const lines = [
+      ...[t.weapons, t.armour].flatMap((a) => [a.lines.buyOrSell, a.lines.fine, a.lines.bye].map((l) => k + l)),
+      k + t.food.lines.good,
+      ...[t.pub.lines.welcome, t.pub.lines.whatll, t.pub.lines.tooMany, t.pub.lines.says].map((l) => `${k}${l}words`),
+      t.reagents.lines.blind + 'words',
+      k + t.reagents.lines.bye,
+      ...[t.guild.lines.welcome, t.guild.lines.goodMate.split('\n')[0], t.guild.lines.seeMore, t.guild.lines.bye].map(
+        (l) => `${k}${l}words`,
+      ),
+      ...[
+        t.healer.lines.asks + t.healer.lines.who,
+        t.healer.lines.peace,
+        t.healer.lines.perform.split('\n')[0],
+        t.healer.lines.more,
+        t.healer.lines.bye,
+      ].map((l) => k + l),
+      t.inn.lines.horse,
+      t.inn.lines.welcome + 'words',
+      k + t.inn.lines.wrongPlace,
+      ...['onlyWith', 'otherPath', 'notSubject', 'partial', 'farewell'].map((n) => t.hawkwind.lines[n as 'onlyWith']),
+    ];
+    for (const line of lines) {
+      const { lead, words } = parted(line);
+      expect(lead, line).toMatch(/^\S.* (says|asks):$/);
+      expect(words, line).not.toMatch(/\b(says|asks):/);
+      expect(paragraph(`${lead} ${words}`), line).toBe(paragraph(line).replace(/:\s+/, ': '));
+    }
+  });
+});
+
+describe('a visit broken off', () => {
+  it('leaves none of its merchant’s words held for the next visit', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'inn');
+    Object.assign(g, { inPlay: true });
+    g.options.dialog = 'play';
+    g.s.gold = 100;
+    g.random = (_lo, hi) => (hi === 49 ? 0 : 0xff);
+    const w = windows(g);
+    const [x0, y0] = [g.s.x, g.s.y];
+    const view = fakeView(g);
+    // The panel fails in the night (the room's square): the innkeeper's goodnight still held, unwritten.
+    view.panel = () => {
+      if (g.s.x !== x0 || g.s.y !== y0) throw new Error('the panel failed');
+    };
+    steps(g, p, ['Yes', 'Yes']);
+    const menus = p.next!;
+    p.next = () => (speech.waitsForKey(g) ? Pad.A : menus());
+    await expect(talkTo(g, dir, view)).rejects.toThrow('the panel failed');
+    [g.s.x, g.s.y] = [x0, y0];
+    w.box = '';
+    steps(g, p, ['No']);
+    const again = p.next;
+    p.next = () => (speech.waitsForKey(g) ? Pad.A : again());
+    await talkTo(g, dir, fakeView(g));
+    const goodnight = flat(data.exe.shops.inn.lines.pleasant);
+    expect(flat(w.box)).not.toContain(goodnight);
+    expect(quotations(w.box).length).toBeGreaterThan(0);
+  });
 });
