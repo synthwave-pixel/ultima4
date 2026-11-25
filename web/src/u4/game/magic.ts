@@ -596,7 +596,14 @@ export function castCommand(g: U4Game, view: MagicView, fromMenu: boolean): Prom
 export async function castCommand(g: U4Game, view: MagicView, fromMenu = false): Promise<boolean | Back> {
   const s = g.s;
   const exe = g.data.exe;
-  view.say(exe.magic.lines.castSpell);
+  // Asked from a menu, named once its first question is answered (the caster, or for a party of one the spell), so B
+  // there leaves the log as it was.
+  let named = false;
+  const name = (): void => {
+    if (!named) view.say(exe.magic.lines.castSpell);
+    named = true;
+  };
+  if (!fromMenu) name();
   const out = fromMenu ? BACK : false;
   let best = 0;
   for (let i = 1; i < s.size; i++) if (conscious(g, i) && (!conscious(g, best) || ready(g, i) > ready(g, best))) best = i;
@@ -606,12 +613,14 @@ export async function castCommand(g: U4Game, view: MagicView, fromMenu = false):
       // On the party panel, each member's magic in their hit points' place (memberPick.ts).
       caster = await pickMember(g, (w) => view.panel(w), exe.magic.lines.player.replace(/:$/, ''), { start: best, weigh: magicMarks(g) });
       if (caster < 0) return out;
+      name();
     }
     if (!conscious(g, caster)) {
+      name();
       view.say(exe.magic.lines.disabled);
       return true;
     }
-    const cast = await castBy(g, view, caster);
+    const cast = await castBy(g, view, caster, name);
     if (cast !== BACK) return cast;
     if (s.size < 2) return out;
     best = caster; // back to the caster, the bar where it was
@@ -633,10 +642,12 @@ export async function castInFight(g: U4Game, view: CombatView, i: number, fromMe
     idle: () => view.idle(),
     show: view.show,
   };
-  mview.say(g.data.exe.magic.lines.castSpell);
+  // From the Commands menu, named once a spell is taken: B at the spells leaves the log as it was.
+  const name = (): void => mview.say(g.data.exe.magic.lines.castSpell);
+  if (!fromMenu) name();
   g.casting = true; // Y chooses in the spell's own lists (menu.ts), as the button that began it
   try {
-    const cast = await castBy(g, mview, i);
+    const cast = await castBy(g, mview, i, fromMenu ? name : undefined);
     return cast === BACK && !fromMenu ? false : cast;
   } finally {
     g.casting = false;
@@ -646,13 +657,16 @@ export async function castInFight(g: U4Game, view: CombatView, i: number, fromMe
 /**
  * The spell chosen by `caster` (their last the bar's first place) and cast: true where it was, false where it was not
  * (refused, nothing spent), BACK where B left the spells. B at the spell's own question offers the spells again, the
- * bar on that spell (B one level back).
+ * bar on that spell (B one level back). `named`, once, as the first spell is taken: the command's name held back by
+ * a Commands menu (castCommand).
  */
-export async function castBy(g: U4Game, view: MagicView, caster: number): Promise<boolean | Back> {
+export async function castBy(g: U4Game, view: MagicView, caster: number, named?: () => void): Promise<boolean | Back> {
   let start = g.lastSpell.get(caster) ?? -1;
   for (;;) {
     const spell = await chooseSpell(g, view, caster, start);
     if (spell < 0) return BACK;
+    named?.();
+    named = undefined;
     const cast = await castSpell(g, view, caster, spell);
     if (cast !== 'unasked') return cast === 'cast';
     start = spell;

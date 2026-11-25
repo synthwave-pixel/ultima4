@@ -3,9 +3,14 @@ import { Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { fight } from '../../src/u4/game/combat.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
+import { enter } from '../../src/u4/game/town.ts';
+import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { field } from './fightHelpers.ts';
 import { memoryStore, party, SP } from './magicHelpers.ts';
 import { script } from './menuScript.ts';
+
+/** Honor's place among the karma (AVATAR.EXE's virtues' order). */
+const HONOR = 5;
 
 /**
  * B one level back (the port's): on Ready's wares to the member asked, on the member to the Commands menu it was
@@ -113,5 +118,113 @@ describe('B at the bare prompt (Ultima V’s)', () => {
       await ranOut(new U4Play(g).run());
       expect(g.s.moves, `${gap} ms`).toBe(moves + passed);
     }
+  });
+});
+
+const CHEST = 0x3c;
+
+/** A party of `size` in Britannia on a chest (slot 10). */
+function onChest(size: number): ReturnType<typeof party> {
+  const it = party(size);
+  const n = it.g.monsters;
+  [n.baseTile[10], n.tile[10], n.x[10], n.y[10]] = [CHEST, CHEST, it.g.s.x, it.g.s.y];
+  return it;
+}
+
+describe('a command from a Commands menu named once its first question is answered: B leaves no echo', () => {
+  it('Ready weapon and Wear armour: B at the member, or at the wares for a party of one', async () => {
+    const t = party(1).g.data.exe.arms;
+    for (const [line, word] of [
+      ['Ready weapon', t.readyWeapon.trim()],
+      ['Wear armour', t.wearArmour.trim()],
+    ])
+      for (const size of [1, 2]) {
+        const { g, p } = party(size);
+        script(g, p, [Pad.A, line, Pad.B]);
+        await ranOut(new U4Play(g).run());
+        expect(p.log, `${line}, a party of ${size}`).not.toContain(word);
+      }
+    // Answered: named first, then whose, then what.
+    const { g, p } = party(2);
+    script(g, p, [Pad.A, 'Ready weapon', 'M1', g.data.exe.weaponNames[0]]);
+    await ranOut(new U4Play(g).run());
+    const at = p.log.indexOf(t.readyWeapon.trim());
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(p.log.indexOf(`${t.forWho} M1`)).toBeGreaterThan(at);
+    const one = party(1);
+    script(one.g, one.p, [Pad.A, 'Ready weapon', one.g.data.exe.weaponNames[0]]);
+    await ranOut(new U4Play(one.g).run());
+    expect(one.p.log).toContain(t.readyWeapon.trim());
+    expect(one.p.log.indexOf(`${t.forWho} M0`)).toBeGreaterThan(one.p.log.indexOf(t.readyWeapon.trim()));
+  });
+
+  it('Cast: B at the caster, or at the spells for a party of one; a caster taken names it once', async () => {
+    const word = party(1).g.data.exe.magic.lines.castSpell.trim();
+    for (const size of [1, 2]) {
+      const { g, p } = party(size);
+      g.s.mixtures[SP.Light] = 1;
+      script(g, p, [Pad.A, 'Cast', Pad.B]);
+      await ranOut(new U4Play(g).run());
+      expect(p.log, `a party of ${size}`).not.toContain(word);
+    }
+    const { g, p } = party(2);
+    g.s.mixtures[SP.Light] = 1;
+    script(g, p, [Pad.A, 'Cast', Pad.A, Pad.B, Pad.A, Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(p.log.split(word)).toHaveLength(2); // once, though the caster was asked twice
+  });
+
+  it('Cast in a fight: B at the spells', async () => {
+    const { g, p, view, said } = field([[8, 2]], 1);
+    g.s.members[0].mp = 50;
+    g.s.mixtures[SP.Light] = 1;
+    script(g, p, [Pad.A, 'Cast', Pad.B]);
+    await ranOut(fight(g, view));
+    expect(said.join('\n')).not.toContain(g.data.exe.magic.lines.castSpell.trim());
+  });
+
+  it('Get chest: B at Who opens?, in Britannia and below', async () => {
+    const up = onChest(2);
+    script(up.g, up.p, [Pad.A, 'Get chest', Pad.B]);
+    await ranOut(new U4Play(up.g).run());
+    expect(up.p.log).not.toContain('Get Chest!');
+    const below = inDungeon(DECEIT, 2);
+    const s = below.g.s;
+    [s.x, s.y, s.z, s.facing, s.flying] = [3, 3, 0, 1, 99];
+    below.g.dungeon!.levels[0].fill(0);
+    below.g.dungeon!.levels[0][3 * 8 + 3] = 0x40;
+    below.g.options.input = 'controller';
+    script(below.g, below.p, [Pad.A, 'Get chest', Pad.B]);
+    await ranOut(new U4Play(below.g).run());
+    expect(below.p.log).not.toContain(below.g.data.exe.dungeon.lines.getChest.trim());
+  });
+});
+
+describe('Get chest under Story: Who opens? first, then the Eighth', () => {
+  /** A party of `size` in Story on Moonglow's own chest, an Eighth of Honor held (taking it would lose it). */
+  function onTownChest(size: number): ReturnType<typeof party> {
+    const it = party(size);
+    const g = it.g;
+    g.options.rules = 'story';
+    g.s.karma.fill(50);
+    g.s.karma[HONOR] = 0;
+    [g.s.x, g.s.y] = g.data.exe.places[4];
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+    const at = g.town!.map.indexOf(CHEST);
+    [g.s.x, g.s.y] = [at % 32, at >> 5];
+    return it;
+  }
+
+  it('asks Who opens? before Lose an Eighth?, and B at it asks no Eighth', async () => {
+    const asked = onTownChest(2);
+    const seen = script(asked.g, asked.p, [Pad.A, 'Steal chest', 'M1', 'No']);
+    await ranOut(new U4Play(asked.g).run());
+    expect(titles(seen)).toEqual(['Commands', asked.g.data.exe.dungeon.lines.whoOpens, 'Lose an Eighth?']);
+    expect(asked.g.s.karma[HONOR]).toBe(0);
+    const backed = onTownChest(2);
+    const again = script(backed.g, backed.p, [Pad.A, 'Steal chest', Pad.B, 'Steal chest', Pad.B, Pad.B]);
+    await ranOut(new U4Play(backed.g).run());
+    expect(titles(again)).not.toContain('Lose an Eighth?');
   });
 });

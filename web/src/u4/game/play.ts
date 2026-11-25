@@ -1112,18 +1112,20 @@ export class U4Play implements MoveWorld {
       say('Drift Only!');
       return true;
     }
-    // The command named first, as 1985 echoes it; then a town's own chest's Story question, where it would lose an
-    // Eighth (virtue.ts keepsEighth) - No leaves it named, no turn.
-    say('Get Chest!');
-    if (chestUnder(g) === 'map' && !(await keepsEighth(g, lowers(g, 'townChest')))) {
-      this.refresh();
-      return 'held';
-    }
+    // The command named first, as 1985 echoes it - from a Commands menu once "Who opens?" is answered, that B there
+    // leaves the log as it was; then a town's own chest's Story question, where it would lose an Eighth (virtue.ts
+    // keepsEighth), after the opener, so B at "Who opens?" never asks it again - No leaves it named, no turn.
+    if (!fromMenu || s.size < 2) say('Get Chest!');
     const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
     let who = 0;
     if (s.size > 1) {
       who = await pickMember(g, () => this.panel(), g.data.exe.dungeon.lines.whoOpens, { able }); // on the panel
       if (who < 0) return fromMenu ? BACK : false;
+      if (fromMenu) say('Get Chest!');
+    }
+    if (chestUnder(g) === 'map' && !(await keepsEighth(g, lowers(g, 'townChest')))) {
+      this.refresh();
+      return 'held';
     }
     if (!able(who)) {
       say('Disabled!');

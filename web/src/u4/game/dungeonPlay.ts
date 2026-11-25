@@ -110,7 +110,10 @@ async function getChest(g: U4Game, screen: DungeonScreen, fromMenu: boolean): Pr
 async function getChest(g: U4Game, screen: DungeonScreen, fromMenu = false): Promise<Done | Back> {
   const s = g.s;
   const say = (t: string): void => screen.say(t);
-  say(g.data.exe.dungeon.lines.getChest);
+  // From a Commands menu (which offers it only on a chest), named once "Who opens?" is answered: B there leaves the
+  // log as it was.
+  const late = fromMenu && s.size > 1 && chestUnder(g) !== null;
+  if (!late) say(g.data.exe.dungeon.lines.getChest);
   if (chestUnder(g) === null) {
     say(g.data.exe.items.common.notHere);
     return true;
@@ -120,6 +123,7 @@ async function getChest(g: U4Game, screen: DungeonScreen, fromMenu = false): Pro
   if (s.size > 1) {
     who = await pickMember(g, () => screen.panel(), g.data.exe.dungeon.lines.whoOpens, { able }); // on the panel
     if (who < 0) return fromMenu ? BACK : 'held'; // B one level back (playList.ts)
+    if (late) say(g.data.exe.dungeon.lines.getChest);
   }
   if (!able(who)) say(g.data.exe.dungeon.lines.disabled);
   else openChest(g, who, say);

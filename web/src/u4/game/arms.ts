@@ -77,14 +77,18 @@ export function wareLines(g: U4Game, kind: ArmKind, m: number): (Item & { w: num
   return out;
 }
 
-/** AskChara ("for:"): a member by menu - their digit the key - or the Avatar alone straight; null on B. */
-async function forWho(g: U4Game, view: ArmsView, start = 0): Promise<number | null> {
+/**
+ * AskChara ("for:"): a member by menu - their digit the key - or the Avatar alone straight; null on B. `named`, said
+ * first, once a member is taken (the command's name, held back till its first question is answered).
+ */
+async function forWho(g: U4Game, view: ArmsView, start = 0, named = (): void => {}): Promise<number | null> {
   const s = g.s;
   let m = 0;
   if (s.size > 1) {
     m = await pickMember(g, () => view.panel(), 'Who', { start }); // on the party panel (memberPick.ts)
     if (m < 0) return null;
   }
+  named();
   view.say(`${g.data.exe.arms.forWho} ${s.members[m].name}`);
   return m;
 }
@@ -92,16 +96,24 @@ async function forWho(g: U4Game, view: ArmsView, start = 0): Promise<number | nu
 /**
  * CMD_Ready (C_7631) or CMD_Wear (C_7732) out of a fight: who, then what; true once readied, 'held' backed out of - or,
  * asked from a Commands menu (`fromMenu`), BACK: B one level back (playList.ts), from the wares to the member, from the
- * member to that menu.
+ * member to that menu, the command named only once its first question is answered.
  */
 export function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind): Promise<true | 'held'>;
 export function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fromMenu: boolean): Promise<true | 'held' | Back>;
 export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fromMenu = false): Promise<true | 'held' | Back> {
   const t = g.data.exe.arms;
-  view.say(kind === 'weapon' ? t.readyWeapon : t.wearArmour);
+  // Asked from a menu, the command is named once its first question is answered, so B there leaves the log as it
+  // was: the member - or, for a party of one, the wares, its name and whose then said together as one is taken.
+  let named = false;
+  const name = (): void => {
+    if (!named) view.say(kind === 'weapon' ? t.readyWeapon : t.wearArmour);
+    named = true;
+  };
+  if (!fromMenu) name();
+  const late = fromMenu && g.s.size < 2;
   const out = fromMenu ? BACK : 'held';
   for (let m = 0; ; ) {
-    const who = await forWho(g, view, m);
+    const who = late ? 0 : await forWho(g, view, m, name);
     if (who === null) return out;
     m = who;
     const lines = wareLines(g, kind, m);
@@ -128,6 +140,7 @@ export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fro
       if (g.s.size > 1) continue; // back to the member
       return out;
     }
+    if (late) await forWho(g, view, 0, name); // (a party of one: no question, the lines said)
     const w = lines[at].w;
     readyArm(g, kind, m, w);
     view.panel();
