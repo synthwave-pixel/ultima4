@@ -8,10 +8,11 @@ import { forgetCharacter } from '../../src/u4/game/title.ts';
 import { raycast, UNSEEN, worldWindow } from '../../src/u4/game/view.ts';
 import { charsetFont } from '../../src/u4/ui/fonts.ts';
 import { u4Tiles } from '../../src/u4/ui/tiles.ts';
-import { knowsU4, lookFigures, mapSource, SEA, showU4Map, u4Marks } from '../../src/u4/ui/worldMap.ts';
+import { knowsU4, lookFigures, MAP_KEY, mapSource, SEA, showU4Map, u4Marks } from '../../src/u4/ui/worldMap.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { mapKey, tileQuads } from '../../src/ui/mapView.ts';
 import { fakePage, type FakePage } from '../fakeMapDom.ts';
+import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { testArt } from './remasteredHelpers.ts';
 import { inPlace } from './shopHelpers.ts';
@@ -259,6 +260,70 @@ describe("the world map's source", () => {
     await done;
     expect(closed.n).toBe(1);
     expect(page.body.children).toEqual([]);
+  });
+});
+
+describe('Map, on A’s menu and its key', () => {
+  /** A party in Britannia (or in place `loc`) whose page has a map: each showing counted, no turn spent by it. */
+  function withMap(loc = 0): { g: U4Game; p: ReturnType<typeof party>['p']; shown: number[] } {
+    const b = loc ? inPlace(data, loc) : party();
+    const { g } = b;
+    if (loc) {
+      g.s.size = 1;
+      Object.assign(g.s.members[0], { status: 'G', hp: 100, maxHp: 100 });
+    }
+    g.s.moves = 300;
+    g.s.gems = 1; // (the bar steps over a grey line: none on the way down to Map)
+    const shown: number[] = [];
+    g.hooks.showMap = () => (shown.push(g.s.moves), Promise.resolve());
+    return { g, p: b.p, shown };
+  }
+
+  it('opens the map from A’s menu by controller alone, after the Journal, and spends no turn', async () => {
+    const { g, p, shown } = withMap();
+    let labels: string[] = [];
+    steps(g, p, [Pad.A, 'Map']);
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.title === 'Commands') labels = g.menuShown.labels;
+      return next();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(shown).toEqual([300]);
+    expect(labels.indexOf('Map')).toBe(labels.indexOf('Journal') + 1);
+    expect(g.s.moves).toBe(300);
+    expect(p.log).toContain('Map');
+  });
+
+  it('is offered in a castle, town or village too', async () => {
+    const { g, p, shown } = withMap(6);
+    steps(g, p, [Pad.A, 'Map']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(shown).toEqual([300]);
+  });
+
+  it('opens on `#` with Classic input and with a keyboard read as a controller', async () => {
+    for (const input of ['classic', 'controller'] as const) {
+      const { g, p, shown } = withMap();
+      g.options.input = input;
+      p.keys.push(MAP_KEY);
+      await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+      expect(shown, input).toEqual([300]);
+      expect(p.log).not.toContain('Bad command');
+    }
+  });
+
+  it('is not offered where the page has no map', async () => {
+    const { g, p } = party();
+    let labels: string[] = [];
+    const script = [Pad.A, Pad.B];
+    p.next = () => {
+      if (g.menuShown?.title === 'Commands') labels = g.menuShown.labels;
+      return script.shift();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(labels).toContain('Journal');
+    expect(labels).not.toContain('Map');
   });
 });
 

@@ -49,6 +49,12 @@ const HINTS: Partial<Record<MarkKind, string>> = {
   shrine: 'Shrine?',
 };
 
+/**
+ * The keyboard's map key: `#` (every letter is a command of 1985's, `?` the journal's, and `/` `.` `[` `]` buttons of a
+ * keyboard read as a controller); on the map it closes it again, as any key the map does not take.
+ */
+export const MAP_KEY = 0x23;
+
 /** The port's own word for a gate: never where it leads, which changes with the moons. */
 const MOONGATE = 'Moongate';
 

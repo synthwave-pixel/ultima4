@@ -78,7 +78,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
-import { seeWindow } from '../ui/worldMap.ts';
+import { MAP_KEY, seeWindow } from '../ui/worldMap.ts';
 import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
 import { logCursor, logInSight, mirrorOffered, printPrompt, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
@@ -855,6 +855,8 @@ export class U4Play implements MoveWorld {
     out.push({ label: 'Virtues', act: () => {}, run: () => this.look('Virtues', () => showVirtues(this.g, this.visionView)) });
     // The journal (journalScreen.ts, the port's): a look, no turn.
     out.push({ label: 'Journal', act: () => {}, run: () => this.look('Journal', () => journalScreen(this.g, this.journalView)) });
+    // The world map (worldMap.ts, Ultima V's): a look, no turn - wherever the page has one (none below ground).
+    if (this.g.hooks.showMap) out.push({ label: 'Map', act: () => {}, run: () => this.look('Map', () => this.worldMap()) });
     // The mirror (mirror.ts, plan 8g): Ultima IV's world has none to look at, so its place's own line - in a castle,
     // town or village, where Ultima V's hang - in Remastered; a look, no turn.
     if (town && mirrorOffered(this.g)) out.push({ label: 'Mirror', act: () => {}, run: () => this.look('Mirror', () => this.mirror()) });
@@ -997,6 +999,8 @@ export class U4Play implements MoveWorld {
     if (k === 0x4e) return newOrder(g, this.useView);
     // `?`: the journal, a key 1985 never read (every letter is one of its commands).
     if (k === JOURNAL_KEY) return this.look('Journal', () => journalScreen(g, this.journalView));
+    // `#`: the world map, another key 1985 never read.
+    if (k === MAP_KEY && g.hooks.showMap) return this.look('Map', () => this.worldMap());
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
       if (d) fire(g, d, (t) => this.say(t));
@@ -1091,6 +1095,11 @@ export class U4Play implements MoveWorld {
     await atMirror(this.g);
     this.refresh();
     this.panel();
+  }
+
+  /** The world map over the screen (the page's: worldMap.ts), till it is closed. */
+  private async worldMap(): Promise<void> {
+    await this.g.hooks.showMap?.(false);
   }
 
   /** CMD_Peer (peer.ts): a gem's map, the view and panel again after it. */
