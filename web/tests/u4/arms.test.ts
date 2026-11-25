@@ -112,6 +112,34 @@ describe('the weaponsmith (SHP_weapon)', () => {
     expect(view.weighed[0][0]).toEqual({ text: '=', colour: Colour.brightWhite });
   });
 
+  it('titles the party box Damage or Defence while it weighs a ware, in Enhanced (as Cast’s Mana); Retro’s untitled', async () => {
+    for (const [kind, ware, word] of [
+      ['weapons', 'Daggers 2gp', 'Damage'],
+      ['armour', 'Leather 200gp', 'Defence'],
+    ] as const)
+      for (const tileSet of ['standard', 'original'] as const) {
+        const { g, p, dir } = atShop(data, BRITAIN, kind);
+        g.options.tileSet = tileSet;
+        crew(g, [[2, 1, 0, 'G']]); // a fighter, who may ready either
+        g.s.gold = 500;
+        g.inPlay = true;
+        g.options.dialog = 'log';
+        const border: Record<string, string> = {};
+        steps(g, p, ['Buy', ware, K.Up, Pad.A, 'Keep it packed', 'No']);
+        const next = p.next!;
+        p.next = () => {
+          const title = g.menuShown?.title;
+          if (title === 'Wares' || title === 'Ready it?') border[title] ??= p.rows[0].join('');
+          return next();
+        };
+        await talkTo(g, dir, fakeView());
+        const want = tileSet === 'standard' ? word : '';
+        expect(Object.keys(border).sort(), `${kind} ${tileSet}`).toEqual(['Ready it?', 'Wares']);
+        for (const row of Object.values(border)) expect(row.includes(word), `${kind} ${tileSet}: ${row}`).toBe(want !== '');
+        expect(p.rows[0].join(''), `${kind} ${tileSet}`).not.toContain(word); // gone with the weighing
+      }
+  });
+
   it('buys by the keyboard’s letters and numbers, as 1985 asked', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
     g.options.input = 'letters';
