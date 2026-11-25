@@ -28,7 +28,7 @@ import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
 import { openingSteps } from '../ui/opening.ts';
 import { TICK_MS } from '../../game/effects.ts';
 import { TitleView, VIEW_COLUMNS, VIEW_ROWS } from './titleView.ts';
-import { remastered } from './enhanced.ts';
+import { enhanced, remastered } from './enhanced.ts';
 import { artTile, sceneSquare } from './viewArt.ts';
 import { playEffect } from '../audio/effects.ts';
 
@@ -38,6 +38,8 @@ const LAST_ROW = 22;
 const BOTTOM_BORDER = 23;
 /** The pixel row the box begins at (TitleContent.menuRow). */
 const BOX_Y = 96;
+/** The box's border's colour in TITLE.EGA: light blue (EGA 9). */
+const BORDER = 9;
 /** The line over the menu (C_0B45). */
 const TAGLINE = 'In another world, in a time to come.';
 /** The title's own line (C_0B45's R, D_0130). */
@@ -76,7 +78,9 @@ export function forgetCharacter(g: U4Game): void {
 
 export class U4Title {
   readonly tables: TitleTables;
-  private readonly title: Uint8Array;
+  /** The title whole, then its box's bottom border and its top border on their own: 1985's (Retro), Enhanced's. */
+  private readonly retroTitle: Uint8Array;
+  private readonly enhancedTitle: Uint8Array;
   private readonly daemon: Uint8Array;
   private readonly dragon: Uint8Array;
   private daemonAt = 0;
@@ -93,9 +97,17 @@ export class U4Title {
     this.view = new TitleView(this.tables);
     this.tiles = readShapes(files, 'ega');
     const whole = composeTitle(readPicture(files, 'TITLE', 'ega'), this.tables);
-    // The box's bottom border on its own too, to be put back after the menu's lines have cleared its row.
-    const border = { ...whole, height: 8, pixels: whole.pixels.slice(BOTTOM_BORDER * 8 * 320, (BOTTOM_BORDER + 1) * 8 * 320) };
-    this.title = asResource([whole, border]);
+    // The box's borders on their own too, to be put back after the menu's lines have cleared their rows.
+    const pieces = (p: Indexed): Uint8Array => {
+      const row = (r: number): Indexed => ({ ...p, height: 8, pixels: p.pixels.slice(r * 8 * 320, (r + 1) * 8 * 320) });
+      return asResource([p, row(BOTTOM_BORDER), row(TOP_BORDER)]);
+    };
+    this.retroTitle = pieces(whole);
+    // Enhanced's: the box's border in the frame's blue (index 1), which the copper bevels, as Ultima V's box is drawn;
+    // 1985's light blue (Retro's) is not the frame's, and stood flat beside the copper.
+    const box = whole.pixels.slice();
+    for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === BORDER) box[i] = 1;
+    this.enhancedTitle = pieces({ ...whole, pixels: box });
     const animate = readPicture(files, 'ANIMATE', 'ega');
     const frames = (dragon: boolean): Uint8Array =>
       asResource(Array.from({ length: 18 }, (_, f) => creatureFrame(animate, this.tables, dragon, f)));
@@ -105,6 +117,11 @@ export class U4Title {
 
   private get fx(): Effects {
     return this.g.p.fx;
+  }
+
+  /** The title's picture in the interface's way (Enhanced's box border bevelled, Retro's 1985's). */
+  private get title(): Uint8Array {
+    return enhanced(this.g) ? this.enhancedTitle : this.retroTitle;
   }
 
   /** The title whole: the picture, the creatures as they now are, the line over the menu. */
@@ -247,11 +264,13 @@ export class U4Title {
     this.banner();
   }
 
-  /** The box emptied inside, for the new game's questions. */
+  /** The box emptied inside, for the new game's questions - and its top border of the menu's prompt and spinner. */
   private clearBox(): void {
     const d = this.g.draw;
     d.pen = 0;
     d.fill(8, BOX_Y + 8, 311, (LAST_ROW + 1) * 8 - 1);
+    this.g.text.clearArea(0, TOP_BORDER, 0x27, TOP_BORDER);
+    this.fx.image(this.title, 2, 0, TOP_BORDER * 8);
   }
 
   /** The copyright, in the box's bottom border. */
@@ -314,6 +333,8 @@ export class U4Title {
       // Left waiting, the view (1985 waited for ever; the engine's title goes to its view, as Ultima V's).
       idleKey: 'R',
       menuRow: BOX_Y,
+      // Its top border is the menu's first row (the copper's too), so a dialog is kept a row clear above it.
+      boxTop: BOX_Y,
       gameLine: (key) => {
         const text = key === 'J' ? 'Journey Onward' : key === 'C' ? 'Initiate New Game' : key === 'R' ? RETURN : null;
         return text ? [(0x28 - text.length - 2) >> 1, text] : undefined;

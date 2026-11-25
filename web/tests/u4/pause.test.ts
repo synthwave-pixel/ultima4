@@ -466,6 +466,49 @@ describe('the Pause menu, held: nothing of the game moves, the prompt as it stoo
     }
   });
 
+  /** The log's rows (columns 24-39, rows 11-23) holding a prompt, Retro's arrow or Enhanced's cap. */
+  const prompts = (p: FakePlatform): string[] =>
+    p.rows
+      .slice(11, 24)
+      .map((r) => r.slice(24, 40).join('').trimEnd())
+      .filter((r) => r.includes('\x10') || r.includes('\x02'));
+
+  it('leaves one prompt, Enhanced’s cap, when the Interface is switched from Retro to Enhanced', async () => {
+    for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
+      const { g, p } = make();
+      Object.assign(g.options, { tileSet: 'original', tiles: 'pc-ega' });
+      script(g, p, [Pad.Start, 'Gameplay', 'Interface: Retro', Pad.B, Pad.B]);
+      await ranOut(new U4Play(g).run());
+      expect(g.options.tileSet).toBe('standard');
+      expect(prompts(p)).toEqual(['\x02']); // the cap alone, Retro's arrow gone
+    }
+  });
+
+  it('leaves one prompt when only the font is changed (the interface as it was)', async () => {
+    for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
+      const { g, p } = make();
+      remasteredIn(g, p);
+      const font = g.options.font;
+      script(g, p, [Pad.Start, 'Appearance', `Font: ${'SixtyFour'}`, Pad.B, Pad.B]);
+      await ranOut(new U4Play(g).run());
+      expect(g.options.font).not.toBe(font);
+      expect(prompts(p)).toEqual(['\x02']);
+    }
+  });
+
+  it('leaves one prompt when the Interface is switched from the Pause menu over an open Commands menu', async () => {
+    for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
+      const { g, p } = make();
+      remasteredIn(g, p);
+      const seen = script(g, p, [Pad.A, Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B, Pad.B]);
+      await ranOut(new U4Play(g).run());
+      expect(paused(seen)).toHaveLength(2); // over the Commands menu, and back from Gameplay
+      expect(seen.at(-1)?.title).toBe('Commands'); // the menu again after, then B out of it
+      expect(g.options.tileSet).toBe('original');
+      expect(prompts(p)).toEqual(['\x10']);
+    }
+  });
+
   it('prompts on a row of its own after Save game (m2), the menu closed (Space then passes)', async () => {
     const { g, p } = party(1);
     const raw = printed(p);

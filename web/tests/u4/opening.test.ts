@@ -152,8 +152,17 @@ describe("Ultima IV's opening (C_068C)", () => {
     expect(lit(shot(passes[0].screen))).toBeLessThan(all / 10);
     const last = shot(passes.at(-1)!.screen);
     expect(lit(last)).toBe(all);
-    for (const p of passes)
-      for (let y = 38; y < 79; y++) for (let x = 40; x < 280; x++) expect([0, at(art.title, x, y)]).toContain(at(shot(p.screen), x, y));
+    // Every pass's pixels gathered and asked of once (an expect per pixel was some 400,000 of them).
+    const foreign: string[] = [];
+    passes.forEach((p, i) => {
+      const s = shot(p.screen);
+      for (let y = 38; y < 79; y++)
+        for (let x = 40; x < 280; x++) {
+          const v = at(s, x, y);
+          if (v !== 0 && v !== at(art.title, x, y)) foreign.push(`pass ${i} (${x}, ${y}): ${v}`);
+        }
+    });
+    expect(foreign).toEqual([]);
   });
 
   it('unrolls the box from its middle, the view in it', () => {

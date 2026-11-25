@@ -30,6 +30,7 @@ import { log } from './talk.ts';
 import { asked, narrate, say, sayAs, visitDropped, visitEnds } from './merchantSpeech.ts';
 import { addStock, room, stockCap, weaponKind } from './stock.ts';
 import { listWidth } from './playList.ts';
+import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
 
 /** What a member's row of the party panel shows in place of the hit points while a ware is weighed. */
 export interface Mark {
@@ -233,6 +234,23 @@ export function weigh(g: U4Game, a: Arms, ware: number): (member: number) => Mar
   };
 }
 
+/**
+ * The panel weighing ware `ware` (weigh) - and in Enhanced its box titled with what is weighed, "Damage" or "Defence"
+ * (the port's words, as Cast's "Mana": magic.ts watchMana), that the marks say what they are.
+ */
+function weighing(g: U4Game, view: ShopView | null, a: Arms, ware: number): void {
+  if (!view) return;
+  view.panel(weigh(g, a, ware));
+  if (enhanced(g)) boxTitle(g, a.kind === 'weapon' ? 'Damage' : 'Defence');
+}
+
+/** The panel as it was before the weighing, its box's title gone with it. */
+function weighed(g: U4Game, view: ShopView | null): void {
+  if (!view) return;
+  view.panel();
+  if (enhanced(g)) clearBoxTitle(g);
+}
+
 /** C_CD80 and C_D1D0: the wares offered, one bought in what number the party can pay for and hold. */
 async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, keeper: string): Promise<void> {
   const l = a.shop.lines;
@@ -252,13 +270,13 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
       enabled: a.held[w] < cap(g, a, w),
     }));
     const was = g.choiceWatch;
-    g.choiceWatch = (at) => view?.panel(weigh(g, a, wares[at]));
+    g.choiceWatch = (at) => weighing(g, view, a, wares[at]);
     let i: number;
     try {
       i = await ask(g, 'Wares', items);
     } finally {
       g.choiceWatch = was;
-      view?.panel();
+      weighed(g, view);
     }
     if (i < 0) return;
     const ware = wares[i];
@@ -313,7 +331,7 @@ async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: numbe
     }),
   ];
   const was = g.choiceWatch;
-  g.choiceWatch = () => view?.panel(weigh(g, a, ware));
+  g.choiceWatch = () => weighing(g, view, a, ware);
   let at: number;
   try {
     // A box titled as Ultima V's asks it (shops.ts offerReady), not the talk's untitled menu: the question is the
@@ -324,7 +342,7 @@ async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: numbe
     if (at >= 0) log(g, items[at].label);
   } finally {
     g.choiceWatch = was;
-    view?.panel();
+    weighed(g, view);
   }
   if (at <= 0) return;
   const m = at - 1;

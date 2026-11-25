@@ -13,6 +13,7 @@
 import { GAME_ID } from '../../brand.ts';
 import type { GameCore, Note } from '../../game/gameCore.ts';
 import { fromBase64, toBase64, type SaveCodec, type StoredSave } from '../../game/saveCodec.ts';
+import { PAGE_WIDTH } from '../../game/menu.ts';
 import { validAppearance } from '../../game/appearance.ts';
 import { Vocabulary, type WordData } from '../../game/words.ts';
 import { readNpcs, writeNpcs } from '../data/maps.ts';
@@ -130,6 +131,29 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
 
 const party = (d: StoredSave) => readParty(fromBase64(d.save));
 
+/**
+ * The classes' names as Ztats names them (AVATAR.EXE's names from 77: the player's own file), for a character's card;
+ * known once a game is made (U4Game). None known, a card names no class.
+ */
+let classWords: readonly string[] = [];
+export function knowClasses(names: readonly string[]): void {
+  classWords = names.slice(77, 85);
+}
+
+/**
+ * The Avatar's class for a "Whose journey?" card ("Kes, Bard, level 2": characterMenu.ts cardOf), where the card's
+ * line has room for it in the list's box (menu.ts: PAGE_WIDTH at most, a longer line cut); else none, and the card
+ * reads as before.
+ */
+function cardDetail(d: StoredSave): string | undefined {
+  const m = party(d).members[0];
+  const word = classWords[m.cls];
+  if (!word) return undefined;
+  // The line as cardOf builds it (game/characterMenu.ts): kept in step with it.
+  const line = `${m.name.trim() || 'The nameless'}, ${word}, level ${Math.floor(m.maxHp / 100)}`;
+  return line.length <= PAGE_WIDTH ? word : undefined;
+}
+
 /** Ultima IV's saves as the machinery reads them (saveCodec.ts), set by whatever starts Ultima IV. */
 export const ultima4Saves: SaveCodec = {
   serialize: (g: GameCore) => serializeU4(g as U4Game),
@@ -147,6 +171,7 @@ export const ultima4Saves: SaveCodec = {
   avatarName: (d) => party(d).members[0].name.trim(),
   // Ultima IV's level is the Avatar's most hit points, by the hundred.
   level: (d) => Math.floor(party(d).members[0].maxHp / 100),
+  cardDetail,
   where: (g, d) => {
     const at = party(d).location;
     return at === 0 ? 'Britannia' : ((g as U4Game).data.exe.placeNames[at - 1] ?? 'Britannia');

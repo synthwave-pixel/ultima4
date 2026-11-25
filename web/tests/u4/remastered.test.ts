@@ -144,6 +144,20 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     expect(side).toBeGreaterThanOrEqual(640); // past the Standard sheet's cells
     expect(new Set([...r.tileOf, ...r.ashoreOf.filter((_, t) => t !== 0x48)]).has(side)).toBe(false);
     expect(r.art.figure(side).every((v) => v === rgba(TONED[15]))).toBe(true);
+    // A block of four of its own, past every own cell: never a frame of a four-frame figure's block - even where the
+    // last own block is not full (a map whose last own row is the first of its four).
+    expect(side % 4).toBe(0);
+    expect(side).toBeGreaterThan(Math.max(...ownCells(640).values()));
+    // The last own block (Ultima IV's 0xfc-0xff, four own cells) cut to its first: the others drawn from the sheet.
+    const lastBlock = Math.max(...[...ownCells(640).keys()].map((u4) => u4 >> 2));
+    const map = ART_MAP.map((row) =>
+      row.u4 >> 2 === lastBlock && (row.u4 & 3) !== 0 ? { ...row, source: { kind: 'sheet' as const, tile: 0 } } : row,
+    );
+    const own = ownCells(640, map);
+    expect(Math.max(...own.values()) % 4).toBe(0); // (the case: one cell of a block of four)
+    const short = makeArt(false, map).ashoreOf[0x48];
+    expect(short % 4).toBe(0);
+    expect(short).toBeGreaterThan(Math.max(...own.values()));
     // Remastered's own 0xFE stays its bricks.
     expect(r.art.figure(0xfe).every((v) => v === rgba(TONED[15]))).toBe(false);
   });

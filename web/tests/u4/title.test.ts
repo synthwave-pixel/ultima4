@@ -5,6 +5,8 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { saveCodec, toBase64, useSaves } from '../../src/game/saveCodec.ts';
 import { characters, localSave } from '../../src/game/storage.ts';
 import { TitleMenu } from '../../src/game/titleMenu.ts';
+import { framedBox, PAGE_WIDTH } from '../../src/game/menu.ts';
+import { cardOf, cardsOf } from '../../src/game/characterMenu.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -108,6 +110,27 @@ describe("Ultima IV's saves (saves.ts)", () => {
     expect([c.avatarName(d), c.level(d), c.where(g, d)]).toEqual(['Mariah', 3, g.data.exe.placeNames[5]]);
   });
 
+  it('names the Avatar’s class on a Whose journey? card, as Ztats names it; two alike told apart by (2)', () => {
+    const { g } = make();
+    const BARD = 1;
+    Object.assign(g.s.members[0], { name: 'Kes', cls: BARD, maxHp: 240 });
+    const d = serializeU4(g);
+    const named = g.data.exe.names[77 + BARD]; // the player's AVATAR.EXE's word, as Ztats' page shows it
+    expect(named).toMatch(/^[A-Z][a-z]+$/);
+    expect(cardOf(g, d)[0].label).toBe(`Kes, ${named}, level 2`);
+    // (The shared tag after it may run past the box and be cut there: cardsOf's, as a long name's without a class.)
+    expect(cardsOf(g, [d, d]).map((it) => it.label)[3]).toBe(`Kes, ${named}, level 2 (2)`);
+    // Never cut by the list's box (a menu's line is at most PAGE_WIDTH): where the class would not fit, the card
+    // reads as before, name and level.
+    for (const name of ['Kestrel', 'Abcdefghijk'])
+      for (let cls = 0; cls < 8; cls++) {
+        Object.assign(g.s.members[0], { name, cls, maxHp: 800 });
+        const label = cardOf(g, serializeU4(g))[0].label;
+        expect(label.length, label).toBeLessThanOrEqual(PAGE_WIDTH);
+        expect(label, label).toMatch(new RegExp(`^${name}(, ${g.data.exe.names[77 + cls]})?, level 8$`));
+      }
+  });
+
   it('goes out and comes back in through Manage Saves’ export and import (transfer.ts)', async () => {
     const { exportText, readImport } = await import('../../src/game/transfer.ts');
     const { g } = make();
@@ -166,6 +189,75 @@ describe("Ultima IV's title, by controller alone", () => {
     expect(g.s.members[0].sex.charCodeAt(0)).toBe(0x0c);
     expect([g.s.x, g.s.y]).toEqual([t.startX[2], t.startY[2]]);
     expect(g.s.size).toBe(1);
+  });
+});
+
+describe("Ultima IV's title box", () => {
+  /** A picture's pixel (x, y): two to a byte, the left in the high half. */
+  type Px = { height: number; at: (x: number, y: number) => number };
+  /** The screen-wide pictures the title draws (the title whole, a border's row), as drawn. */
+  const wholes = (p: FakePlatform): Px[] => {
+    const out: Px[] = [];
+    p.fx.image = (res, i) => {
+      const v = picture(res, i);
+      if (v?.width === 320) out.push({ height: v.height, at: (x, y) => (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15 });
+    };
+    return out;
+  };
+  /** The title run by its keys: B (the opening cut), A (Initiate New Game), then waiting at the name. */
+  const atName = async (tileSet: 'standard' | 'original'): Promise<{ g: U4Game; p: FakePlatform; drawn: Px[] }> => {
+    const { g, p } = make();
+    g.options.tileSet = tileSet;
+    const drawn = wholes(p);
+    const keys = [Pad.B, Pad.A];
+    p.pollKey = () => keys.shift() ?? 0;
+    p.next = () => keys.shift();
+    await expect(new TitleMenu(g, new U4Title(g).content()).run()).rejects.toThrow(/ran out of keys/);
+    return { g, p, drawn };
+  };
+
+  it('keeps a dialog a row clear of its top border, which is pixel row 96', () => {
+    const { g } = make();
+    const content = new U4Title(g).content();
+    expect(content.boxTop).toBe(96);
+    new TitleMenu(g, content);
+    g.inPlay = false;
+    let rect: number[] = [];
+    g.draw.chrome = (_on, _row, only) => {
+      if (only) rect = [...only];
+    };
+    framedBox(g, 'Delete whom?', 10, 6);
+    expect(rect[3]).toBeLessThanOrEqual(87);
+  });
+
+  it('draws its border in the frame’s blue in Enhanced, for the copper’s bevel; 1985’s light blue in Retro', async () => {
+    const whole = (drawn: Px[]): Px => drawn.filter((d) => d.height === 200).at(-1)!;
+    const border = (d: Px): number[] => [d.at(100, 97), d.at(2, 150), d.at(200, 190), d.at(317, 120)];
+    const enhanced = await atName('standard');
+    expect(border(whole(enhanced.drawn))).toEqual([1, 1, 1, 1]);
+    // The border's rows drawn again on their own (the copyright's, the prompt's) the same.
+    const rows = enhanced.drawn.filter((d) => d.height === 8);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.at(100, 2)).toBe(1);
+    const retro = await atName('original');
+    expect(border(whole(retro.drawn))).toEqual([9, 9, 9, 9]);
+    for (const r of retro.drawn.filter((d) => d.height === 8)) expect(r.at(100, 2)).toBe(9);
+    // Only the box's border: the rest of the picture the same in both, the view's place in the box too.
+    const differ: string[] = [];
+    for (let y = 0; y < 200; y++)
+      for (let x = 0; x < 320; x++) {
+        const [e, r] = [whole(enhanced.drawn).at(x, y), whole(retro.drawn).at(x, y)];
+        const border = y >= 96 && y < 192 && !(x >= 8 && x <= 311 && y >= 104 && y <= 183);
+        if (e !== r && !(e === 1 && r === 9 && border)) differ.push(`${x},${y}`);
+      }
+    expect(differ).toEqual([]);
+  });
+
+  it('asks the name with the top border bare: no Options: nor its spinner', async () => {
+    for (const tileSet of ['standard', 'original'] as const) {
+      const { p } = await atName(tileSet);
+      expect(p.rows[12].join(''), tileSet).toBe(' '.repeat(40));
+    }
   });
 });
 

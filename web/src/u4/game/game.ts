@@ -23,6 +23,7 @@ import { newJournalState, type JournalState } from './journal.ts';
 import type { MappedState } from './levelMap.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
 import { isShip } from './move.ts';
+import { knowClasses } from './saves.ts';
 
 /** An empty table of 32 creatures or things. */
 const noOne = (): Npcs => readNpcs(new Uint8Array(256));
@@ -88,6 +89,7 @@ export class U4Game extends GameCore {
   ) {
     super(p);
     this.s = party ?? readParty(data.files.get('PARTY.NEW'));
+    knowClasses(data.exe.names); // the classes' names for the saves' cards (saves.ts cardDetail)
     // How the Avatar is addressed, for the page's settings (pageHooks.ts draws the Avatar in its look by it).
     this.play = { ...this.play, avatarLady: () => avatarLady(this) };
   }

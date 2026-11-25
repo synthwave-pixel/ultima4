@@ -237,10 +237,11 @@ export function remasteredArt(
 ): U4Remastered {
   const first = sheet.length / (CELL * CELL);
   const own = ownCells(first, map);
-  // ASHORE's rows drawn from Ultima V's original in a cell of their own (`u5 <tile> original`), past the own cells.
+  // ASHORE's rows drawn from Ultima V's original in a cell of their own (`u5 <tile> original`), past the own cells - from
+  // a block of four of their own, never in a block whose frames a four-frame figure goes through.
   const whole = new Map<number, number>();
-  for (const r of ASHORE)
-    if (r.source.kind === 'u5' && r.source.original) whole.set(r.u4, Math.max(first - 1, ...own.values()) + 1 + whole.size);
+  const past = (Math.max(first - 1, ...own.values()) + 4) & ~3;
+  for (const r of ASHORE) if (r.source.kind === 'u5' && r.source.original) whole.set(r.u4, past + whole.size);
   const last = Math.max(first - 1, ...own.values(), ...whole.values());
   const rowCells = sheetWidth / CELL;
   const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);

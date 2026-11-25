@@ -155,6 +155,24 @@ describe('a new game, by controller alone', () => {
     expect(drawn).toEqual(['box']); // the box emptied for the name; the story on a screen of its own after
   });
 
+  it('centres the name’s question and its eleven letters in the box, over the menu', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(loadU4Data(files), p);
+    g.options.input = 'controller';
+    g.text.select(0);
+    let rows: string[] = [];
+    p.next = () => {
+      rows = p.rows.map((r) => r.join(''));
+      return undefined;
+    };
+    await expect(newGame(g, t, { clearBox: () => {}, redraw: () => {} })).rejects.toThrow(/ran out of keys/);
+    // A line's middle, in columns: the box's (columns 0-39, its borders the first and last) is 19.5.
+    const middle = (row: string): number => (row.search(/\S/) + row.trimEnd().length - 1) / 2;
+    for (const r of [16, 17]) expect(Math.abs(middle(rows[r]) - 19.5), rows[r]).toBeLessThanOrEqual(0.5);
+    expect(rows[0x13].search(/\S/)).toBe(14); // the name's first letter: (40 - 11) >> 1, over "Type a name"
+    expect(rows[0x14].indexOf('Type a name')).toBe(14);
+  });
+
   it('goes back to the title with B on an empty name', async () => {
     const p = new FakePlatform();
     const g = new U4Game(loadU4Data(files), p);

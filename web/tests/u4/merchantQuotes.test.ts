@@ -200,10 +200,14 @@ async function visit(v: Visit, dialog: 'play' | 'log'): Promise<{ g: U4Game; p: 
   return { g, p, ...w };
 }
 
-/** The log of each visit with Dialog on the log, as it read before the merchants were put in quotes (sha-1). */
+/**
+ * The log of each visit with Dialog on the log, as it read before the merchants were put in quotes (sha-1) - everything
+ * printed, the party box's border too: the weapons' and the armour's since have "Damage" and "Defence" there while
+ * the panel weighs a ware (shops.ts weighing), and nothing else changed (checked against the earlier digests).
+ */
 const LOG_BEFORE: Record<string, string> = {
-  weapons: '56ce222dbf80d40c2d1f12cac90b737b6ca5dfc2',
-  armour: '1c3b5f389722ffd1e5d2cfcbef1a30ed869927a7',
+  weapons: 'd03cb22c1106921a521ab2ec3e1281819d330c84',
+  armour: 'd76608e2dbf6ab7b981dc099d5afa3bf374400e4',
   horses: '5d45f0ae493985fa827665e3b9f0cc4e569720b8',
   food: 'e1121e163246a3b976bdfa108f79408c7ecbcbaf',
   pub: '6b29a86497ff5f097632f6290231d864ee904652',
