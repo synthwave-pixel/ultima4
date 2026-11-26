@@ -8,6 +8,7 @@ import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { inChamber } from '../../src/u4/game/codex.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
+import { picture } from '../../src/data/images.ts';
 import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { pickerKeys, script } from './menuScript.ts';
@@ -291,7 +292,7 @@ const played = (run: Promise<unknown>): Promise<void> =>
   );
 
 /** The screen's pixels as drawn (the view's square is what is looked at), in place of the fake's draw. */
-function recorder(p: ReturnType<typeof party>['p']): Uint8Array {
+function recorder(p: ReturnType<typeof party>['p'], styles?: (string | undefined)[]): Uint8Array {
   const px = new Uint8Array(320 * 200);
   const d = p.draw;
   // Only the view's own clearing: a menu's box over it is the menu's, drawn again after (codex.ts drawChamber).
@@ -300,6 +301,17 @@ function recorder(p: ReturnType<typeof party>['p']): Uint8Array {
     for (let y = y1; y <= y2; y++) px.fill(d.pen, y * 320 + x1, y * 320 + x2 + 1);
   };
   d.plot = (x, y) => void (px[y * 320 + x] = d.pen);
+  // A picture laid over it (the ending's, as a scene): its pixels but where its mask leaves what is there.
+  p.fx.image = (res, i, x, y, _flags, style) => {
+    const v = picture(res, i);
+    if (!v) return;
+    styles?.push(style);
+    for (let yy = 0; yy < v.height; yy++)
+      for (let xx = 0; xx < v.width; xx++) {
+        if (v.mask && (v.mask.bits[yy * v.mask.stride + (xx >> 3)] & (0x80 >> (xx & 7))) !== 0) continue;
+        px[(y + yy) * 320 + x + xx] = (v.pixels[yy * v.stride + (xx >> 1)] >> (xx & 1 ? 0 : 4)) & 15;
+      }
+  };
   return px;
 }
 
@@ -336,7 +348,8 @@ describe('the eleven and infinity', () => {
 
   it('builds the symbol, never clearing between, and draws it again after the Pause menu', async () => {
     const { g, p, said, use } = atCodex();
-    const px = recorder(p);
+    const styles: (string | undefined)[] = [];
+    const px = recorder(p, styles);
     const shown: Set<number>[] = [];
     script(g, p, [...ALTAR, ...WORD, ...ALL]);
     const next = p.next!;
@@ -351,6 +364,9 @@ describe('the eleven and infinity', () => {
     expect(shown).toHaveLength(11);
     shown.forEach((v, q) => expect(sorted(v), `before question ${q + 1}`).toEqual(sorted(union(end.pictures.slice(0, q)))));
     expect(sorted(litView(px))).toEqual(sorted(union(end.pictures.slice(0, 11))));
+    // Each a scene, toned in Remastered as the story's pages are (the owner's, 2026-11-26).
+    expect(styles.length).toBeGreaterThanOrEqual(11);
+    expect(styles.every((st) => st === 'scene')).toBe(true);
     // Over the sixth question, the Pause menu: the view scribbled on, drawn again on Resume.
     const again = atCodex();
     const px2 = recorder(again.p);

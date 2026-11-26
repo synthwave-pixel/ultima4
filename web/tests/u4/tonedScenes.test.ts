@@ -63,7 +63,7 @@ describe("the story's pages", () => {
   });
 
   it('in PC EGA, Enhanced or Retro: the EGA’s own colours', () => {
-    for (const look of [PC_EGA, RETRO]) expect(off(page(...look).fb, [0, 0, 319, 199], ega)).toEqual([]);
+    for (const [look, tiles] of [PC_EGA, RETRO]) expect(off(page(look, tiles).fb, [0, 0, 319, 199], ega)).toEqual([]);
   });
 
   it('the gate’s frames and the gypsy’s cards toned too, as pages are', () => {
@@ -102,7 +102,7 @@ describe('the title', () => {
   });
 
   it('in PC EGA and in Retro: the EGA’s own colours', () => {
-    for (const look of [PC_EGA, RETRO]) expect(off(title(...look).fb, [0, 0, 319, 199], ega)).toEqual([]);
+    for (const [look, tiles] of [PC_EGA, RETRO]) expect(off(title(look, tiles).fb, [0, 0, 319, 199], ega)).toEqual([]);
   });
 
   it('the opening: each frame the screen as drawn, its art and the view in the box toned over it', async () => {
