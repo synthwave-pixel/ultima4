@@ -3,10 +3,21 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { readTown, worldTile } from '../../src/u4/data/maps.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
-import { AVATAR_FRAMES, drawSquares, followTrail, groundNear, partyFigures, PartyWalk, type ViewScene } from '../../src/u4/game/viewArt.ts';
+import {
+  AVATAR_FRAMES,
+  drawSquares,
+  followTrail,
+  groundNear,
+  lineMembers,
+  partyFigures,
+  PartyWalk,
+  type ViewScene,
+} from '../../src/u4/game/viewArt.ts';
 import { presetLook } from '../../src/game/companionLooks.ts';
 import { K } from '../../src/game/io.ts';
 import { UNSEEN } from '../../src/u4/game/view.ts';
+import { HORSE_E, HORSE_W } from '../../src/u4/game/move.ts';
+import { indices } from '../../src/ui/originals.ts';
 import { field } from './fightHelpers.ts';
 import { loadDungeon } from '../../src/u4/game/dungeon.ts';
 import { DUNGEON_TINTS, OWN_ROCK_LIGHT } from '../../src/ui/colours.ts';
@@ -366,6 +377,34 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     expect(t.at(5, 5).tile).toBe(art(0x1f));
   });
 
+  it('faces the rider the way it last went east or west, a step north keeping it (Ultima V’s riders: 112 east, 113 west)', async () => {
+    const s = seen();
+    party(s);
+    out(s);
+    s.g.s.transport = HORSE_E;
+    // West, east, north: the rider as drawn once each move is done (when the next key is asked for).
+    const keys = [K.Left, K.Right, K.Up];
+    const drawn: number[] = [];
+    s.p.next = () => {
+      if (keys.length < 3) drawn.push(s.at(5, 5).tile);
+      return keys.shift();
+    };
+    await drawOnce(s);
+    /** Which way a horse's art faces: the side its head is on, the nearer edge of its top rows' pixels. */
+    const facing = (t: number): 'west' | 'east' => {
+      const px = indices(testArt().tiles, t);
+      let [left, right] = [16, -1];
+      for (let y = 2; y <= 5; y++) for (let x = 0; x < 16; x++) if (px[y * 16 + x]) [left, right] = [Math.min(left, x), Math.max(right, x)];
+      return left < 15 - right ? 'west' : 'east';
+    };
+    const [west, east, north] = drawn;
+    expect(drawn).toHaveLength(3);
+    expect([west, east]).toEqual([art(HORSE_W), art(HORSE_E)]);
+    expect(facing(west)).toBe('west');
+    expect(facing(east)).toBe('east');
+    expect(north).toBe(east);
+  });
+
   it('keeps the ship aboard ship, and the Avatar in PC EGA', async () => {
     const s = seen();
     party(s);
@@ -464,20 +503,89 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     expect(apart).toBeGreaterThan(0);
   });
 
-  it('tints a follower asleep in PC EGA’s town too, as Ultima V’s line', async () => {
+  it('tints a follower poisoned in PC EGA’s town too, as Ultima V’s line (a sleeper walks in none: lineMembers)', async () => {
     const s = seen(false);
     Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
     party(s);
-    s.g.s.members[1].status = 'S';
-    // The sleeper kept asleep through the two steps (a sleeper wakes one turn in eight: endTurn's roll never 0 here).
-    s.g.random = (lo, hi) => Math.min(hi, lo + 1);
+    s.g.s.members[1].status = 'P';
     s.g.town = { map: new Uint8Array(32 * 32).fill(0x3e), talk: [], floor: 1, door: null };
     Object.assign(s.g.s, { x: 10, y: 16, location: 5, transport: 0x1f });
     empty(s);
     s.p.keys.push(K.Right, K.Right);
     await drawOnce(s);
-    expect(s.at(4, 5)).toMatchObject({ tint: 0xb8a0ff });
+    expect(s.at(4, 5)).toMatchObject({ tint: 0x40ff40 });
     expect([0x22, 0x23]).toContain(s.at(4, 5).tile);
+  });
+
+  it('walks at most four in the line: the leader, the poisoned first, then the rest, in party order', () => {
+    // The owner's worked example (2026-11-26), a party of eight.
+    expect(lineMembers([...'DGGGGPGG'])).toEqual([1, 2, 3, 5]); // the Avatar dead, the sixth poisoned
+    expect(lineMembers([...'DGGGGGGG'])).toEqual([1, 2, 3, 4]); // the sixth cured
+    expect(lineMembers([...'GGGGGPGG'])).toEqual([0, 1, 2, 5]); // all alive, the sixth poisoned
+    expect(lineMembers([...'GGG'])).toEqual([0, 1, 2]); // fewer than four: all of them
+    expect(lineMembers([...'GGGPPPPP'])).toEqual([0, 3, 4, 5]); // more poisoned than places: the first of them
+    expect(lineMembers([...'PGGGGGPG'])).toEqual([0, 1, 2, 6]); // the leader poisoned leads, and is not one of the three
+  });
+
+  it('leaves a sleeper out of the line, and leads with the first awake where the Avatar is dead or asleep', () => {
+    expect(lineMembers([...'GSGGGGGG'])).toEqual([0, 2, 3, 4]);
+    expect(lineMembers([...'SGGGGGGG'])).toEqual([1, 2, 3, 4]);
+    expect(lineMembers([...'DSGPGGGG'])).toEqual([2, 3, 4, 5]);
+    // None awake: the first living leads alone, asleep (as before); none living, nobody.
+    expect(lineMembers([...'DSSD'])).toEqual([1]);
+    expect(lineMembers([...'DD'])).toEqual([]);
+  });
+
+  it('draws four of a party of eight in a town, the dead and the asleep left out, the poisoned walking', async () => {
+    const s = seen(false);
+    Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
+    s.g.s.size = 8;
+    s.g.s.members.forEach((m, i) => Object.assign(m, { status: 'G', hp: 100, maxHp: 100, sex: '\x0b', cls: i }));
+    s.g.s.members[0].status = 'D';
+    s.g.s.members[2].status = 'S';
+    s.g.s.members[7].status = 'P';
+    // The sleeper kept asleep through the steps (a sleeper wakes one turn in eight: endTurn's roll never 0 here).
+    s.g.random = (lo, hi) => Math.min(hi, lo + 1);
+    s.g.town = { map: new Uint8Array(32 * 32).fill(0x3e), talk: [], floor: 1, door: null };
+    Object.assign(s.g.s, { x: 10, y: 16, location: 5, transport: 0x1f });
+    empty(s);
+    s.p.keys.push(...Array<number>(7).fill(K.Right));
+    await drawOnce(s);
+    // Members 2, 4, 5 and 8 walk: the bard leads, then the druid (4), the tinker (5), the shepherd (8, poisoned) last.
+    expect([0x22, 0x23]).toContain(s.at(5, 5).tile);
+    expect([0x26, 0x27]).toContain(s.at(4, 5).tile);
+    expect([0x28, 0x29]).toContain(s.at(3, 5).tile);
+    expect(s.at(2, 5)).toMatchObject({ tint: 0x40ff40 });
+    expect([0x2e, 0x2f]).toContain(s.at(2, 5).tile);
+    for (let x = 0; x <= 1; x++) expect(s.at(x, 5).tile).toBe(0x3e); // the trail goes on; nobody walks it
+  });
+
+  it('leads with the first living alone, asleep and tinted, where nobody in the party is awake', () => {
+    const s = seen(false);
+    Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
+    party(s);
+    s.g.s.members.slice(0, 4).forEach((m) => (m.status = 'S'));
+    s.g.s.members[0].status = 'D';
+    const figures = partyFigures(s.g, new PartyWalk(), true);
+    expect(figures).toHaveLength(1);
+    const shown = new Uint8Array(121).fill(0x3e);
+    drawSquares(s.g, {
+      ...still(shown),
+      ground: shown.slice(),
+      origin: { x: 0, y: 0 },
+      party: {
+        style: 'line',
+        figures,
+        trail: [
+          { x: 4, y: 5 },
+          { x: 3, y: 5 },
+        ],
+      },
+    });
+    expect(s.at(5, 5)).toMatchObject({ tint: 0xb8a0ff });
+    expect([0x22, 0x23]).toContain(s.at(5, 5).tile); // the bard, the Avatar dead
+    expect(s.at(4, 5).tile).toBe(0x3e); // nobody behind
+    expect(s.at(3, 5).tile).toBe(0x3e);
   });
 
   it('dresses each member in a fight by their class', async () => {
