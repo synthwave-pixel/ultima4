@@ -31,6 +31,7 @@ import {
   creatureFrame,
   DAEMON_X,
   DRAGON_X,
+  litOver,
   sceneOver,
   VIEW_RECT,
   viewPicture,
@@ -95,6 +96,9 @@ export class U4Title {
   private readonly art: Uint8Array;
   private readonly daemon: Uint8Array;
   private readonly dragon: Uint8Array;
+  /** The creatures' frames again, to be drawn over them as scenes (litOver). */
+  private readonly daemonLit: Uint8Array;
+  private readonly dragonLit: Uint8Array;
   private daemonAt = 0;
   private dragonAt = 0;
   private ticks = 0;
@@ -122,10 +126,11 @@ export class U4Title {
     this.enhancedTitle = pieces({ ...whole, pixels: box });
     this.art = sceneOver(whole, false);
     const animate = readPicture(files, 'ANIMATE', 'ega');
-    const frames = (dragon: boolean): Uint8Array =>
-      asResource(Array.from({ length: 18 }, (_, f) => creatureFrame(animate, this.tables, dragon, f)));
-    this.daemon = frames(false);
-    this.dragon = frames(true);
+    const frames = (dragon: boolean): Indexed[] => Array.from({ length: 18 }, (_, f) => creatureFrame(animate, this.tables, dragon, f));
+    this.daemon = asResource(frames(false));
+    this.dragon = asResource(frames(true));
+    this.daemonLit = litOver(frames(false));
+    this.dragonLit = litOver(frames(true));
   }
 
   private get fx(): Effects {
@@ -164,8 +169,11 @@ export class U4Title {
   /** The daemon and the dragon in their present frames (t_callback). */
   private creatures(): void {
     const t = this.tables;
-    this.fx.image(this.daemon, t.daemonFrames[this.daemonAt], DAEMON_X, 0, 0, 'scene');
-    this.fx.image(this.dragon, t.dragonFrames[this.dragonAt], DRAGON_X, 0, 0, 'scene');
+    this.fx.image(this.daemon, t.daemonFrames[this.daemonAt], DAEMON_X, 0);
+    this.fx.image(this.dragon, t.dragonFrames[this.dragonAt], DRAGON_X, 0);
+    // Again over themselves as scenes (toned in Remastered), their black the screen's.
+    this.fx.image(this.daemonLit, t.daemonFrames[this.daemonAt], DAEMON_X, 0, 0, 'scene');
+    this.fx.image(this.dragonLit, t.dragonFrames[this.dragonAt], DRAGON_X, 0, 0, 'scene');
   }
 
   /** The creatures' next frames, every few of the menu's ticks. */

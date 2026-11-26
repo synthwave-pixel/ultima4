@@ -45,6 +45,8 @@ function off(fb: ReturnType<typeof game>['fb'], box: number[], want: (c: number)
 }
 const toned = (c: number): number => abgr(TONED[c]);
 const ega = (c: number): number => EGA_RGBA[c];
+/** The title's: its colours toned, its black the screen's (the EGA's, as the box's and the menu's). */
+const lit = (c: number): number => (c ? toned(c) : ega(0));
 
 describe("the story's pages", () => {
   const page = (look: 'standard' | 'original', tiles: Tiles, pic = pagePicture(storyArt(files), 0)) => {
@@ -85,9 +87,9 @@ describe('the title', () => {
     return it;
   };
 
-  it('in Remastered: the art above the box toned, the creatures too; the box the EGA’s, its border the copper’s blue', () => {
+  it('in Remastered: the art above the box toned, the creatures too, on the screen’s black; the box the EGA’s', () => {
     const { fb, drawn } = title(...REMASTERED);
-    expect(off(fb, [0, 0, 319, 95], toned)).toEqual([]);
+    expect(off(fb, [0, 0, 319, 95], lit)).toEqual([]);
     expect(off(fb, [0, 96, 319, 199], ega)).toEqual([]);
     // The border in the frame's blue on both pages, as the copper finds it; the inside black.
     expect([egaAt(fb, 100, 97), shownAt(fb, 100, 97)]).toEqual([1, EGA_RGBA[1]]);
@@ -114,15 +116,16 @@ describe('the title', () => {
     const overs = drawn.filter((d) => d.style === 'scene' && d.width === 320 && d.height === VIEW_RECT[3] + 1).length;
     expect(frames).toBeGreaterThan(50);
     expect(overs).toBe(frames - 1); // each but the title's whole at the end (its art over it alone)
-    // Drawn whole at the end (the title): the box the EGA's.
+    // Drawn whole at the end (the title): the art toned on the screen's black, the box the EGA's.
+    expect(off(fb, [0, 0, 319, 95], lit)).toEqual([]);
     expect(off(fb, [0, 96, 319, 199], ega)).toEqual([]);
   });
 });
 
 describe('sceneOver', () => {
-  it('is the screen above the box, and with `view` the view in it; the rest of the box see-through', () => {
+  it('is the screen above the box, and with `view` the view in it; the rest of the box, and black, see-through', () => {
     const screen = blank(320, 200, []);
-    screen.pixels.forEach((_, i) => (screen.pixels[i] = (i % 15) + 1));
+    screen.pixels.forEach((_, i) => (screen.pixels[i] = i % 16));
     for (const view of [false, true]) {
       const v = picture(sceneOver(screen, view), 0)!;
       expect([v.width, v.height]).toEqual([320, view ? VIEW_RECT[3] + 1 : 96]);
@@ -130,7 +133,7 @@ describe('sceneOver', () => {
         for (let x = 0; x < 320; x++) {
           const clear = (v.mask!.bits[y * v.mask!.stride + (x >> 3)] & (0x80 >> (x & 7))) !== 0;
           const inView = view && x >= VIEW_RECT[0] && x <= VIEW_RECT[2] && y >= VIEW_RECT[1];
-          expect(clear, `${x},${y}`).toBe(y >= 96 && !inView);
+          expect(clear, `${x},${y}`).toBe((y >= 96 && !inView) || screen.pixels[y * 320 + x] === 0);
           if (!clear) expect((v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15).toBe(screen.pixels[y * 320 + x]);
         }
     }
