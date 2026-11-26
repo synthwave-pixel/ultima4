@@ -85,6 +85,36 @@ export function composeTitle(title: Indexed, t: TitleTables): Indexed {
 /** Where Gra_0 draws the view (EGA pixels, inclusive): the box's inside, 19 squares by 5. */
 export const VIEW_RECT: [number, number, number, number] = [8, 104, 311, 183];
 
+/** The pixel row the box begins at (its top border's): the title's art is above it. */
+export const BOX_Y = 96;
+
+/**
+ * Pictures of the title's to be drawn over themselves as scenes (Effects.image's 'scene': Remastered tones them), as
+ * a picture resource: their black see-through. The title's art stands on the screen's black, the box's and the
+ * menu's, which is left the EGA's: toned, the field round the art would stand apart from the box under it.
+ */
+export function litOver(pics: readonly Indexed[], clear: readonly (Uint8Array | null)[] = []): Uint8Array {
+  return asResource(
+    pics,
+    pics.map((p, i) => p.pixels.map((c, k) => (c === 0 || clear[i]?.[k] ? 1 : 0))),
+  );
+}
+
+/**
+ * What of the title's `screen` is a scene, to be drawn over it as one (litOver): the art above the box, and with `view`
+ * the view in the box (the opening's, 1985's picture of it); the rest of the box - its border, the copper's blue in
+ * Enhanced, and its inside, the menu's - see-through, left as the screen has it. One 320-wide picture, down to the
+ * view's last row with `view`, else to the box.
+ */
+export function sceneOver(screen: Indexed, view: boolean): Uint8Array {
+  const h = view ? VIEW_RECT[3] + 1 : BOX_Y;
+  const pic: Indexed = { ...screen, height: h, pixels: screen.pixels.slice(0, W * h) };
+  const clear = new Uint8Array(W * h);
+  for (let y = BOX_Y; y < h; y++)
+    for (let x = 0; x < W; x++) clear[y * W + x] = view && x >= VIEW_RECT[0] && x <= VIEW_RECT[2] && y >= VIEW_RECT[1] ? 0 : 1;
+  return litOver([pic], [clear]);
+}
+
 /**
  * The view's squares (19 by 5, row by row) in SHAPES.EGA's tiles, as Gra_0 draws them: 304 by 80. The flowing tiles
  * (the waters, the fields, lava: animate.ts FLOWING) run down `flow` rows, the bottom row coming round to the top, as

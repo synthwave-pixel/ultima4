@@ -18,12 +18,15 @@
  * (its Cheats' Add word can give the Word), its saving grey: the party is put aside here. Keyboard input types every
  * answer, the Word compared whole (both versions), the rest on four letters (the Apple's, as the shrines). Thrown out,
  * Britannia's creatures and things come back as they were (B1: 1985's PC left the Abyss's in their place, the ship the
- * party came in gone). The pictures are 1985's own (KEY7, HONESTY ... COURAGE), plotted into the view in both looks,
- * and drawn again by the play screen's every redraw while the party is here (play.ts refresh: drawChamber).
+ * party came in gone). The pictures are 1985's own (KEY7, HONESTY ... COURAGE), laid into the view as scenes (toned in
+ * Remastered, as the story's are), and drawn again by the play screen's every redraw while the party is here (play.ts
+ * refresh: drawChamber).
  */
 
 import { chooseTwoColumns, type Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
+import type { Indexed } from '../data/shapes.ts';
+import { asResource } from '../ui/titlePicture.ts';
 import { runeLetter, syllables } from '../data/codexText.ts';
 import type { U4Data } from './data.ts';
 import type { U4Game } from './game.ts';
@@ -72,33 +75,32 @@ const MOMENT_MS = 1500;
 /** A shake's step (the screen scrolled two pixels, then put back). */
 const SHAKE_MS = 60;
 
-/** A picture's lit pixels in the view, as pairs of screen index and colour, read once a picture. */
-const lit = new WeakMap<U4Data, Map<string, Int32Array>>();
-function litPixels(g: U4Game, name: string): Int32Array {
-  let byName = lit.get(g.data);
-  if (!byName) lit.set(g.data, (byName = new Map<string, Int32Array>()));
+/**
+ * A picture's part in the view, as a picture resource (Effects.image's), its black see-through (Gra_16 plots only its
+ * lit pixels): read once a picture.
+ */
+const inView = new WeakMap<U4Data, Map<string, Uint8Array>>();
+function viewPart(g: U4Game, name: string): Uint8Array {
+  let byName = inView.get(g.data);
+  if (!byName) inView.set(g.data, (byName = new Map<string, Uint8Array>()));
   let out = byName.get(name);
   if (!out) {
     const p = readPicture(g.data.files, name, 'ega');
-    const pairs: number[] = [];
-    for (let y = VIEW[1]; y <= VIEW[3]; y++)
-      for (let x = VIEW[0]; x <= VIEW[2]; x++) {
-        const c = p.pixels[y * p.width + x];
-        if (c) pairs.push(y * p.width + x, c);
-      }
-    byName.set(name, (out = Int32Array.from(pairs)));
+    const [w, h] = [VIEW[2] - VIEW[0] + 1, VIEW[3] - VIEW[1] + 1];
+    const part: Indexed = { width: w, height: h, pixels: new Uint8Array(w * h), palette: p.palette };
+    for (let y = 0; y < h; y++)
+      part.pixels.set(p.pixels.subarray((VIEW[1] + y) * p.width + VIEW[0], (VIEW[1] + y) * p.width + VIEW[0] + w), y * w);
+    byName.set(name, (out = asResource([part], [part.pixels.map((c) => (c ? 0 : 1))])));
   }
   return out;
 }
 
-/** Gra_16: a picture's lit pixels plotted over the view as it is (its black leaves what is there). */
+/**
+ * Gra_16: a picture's lit pixels over the view as it is (its black leaves what is there) - drawn as a scene, toned in
+ * Remastered as the story's pictures are (the owner's, 2026-11-26), the EGA's own in every other look.
+ */
 function plot(g: U4Game, name: string): void {
-  const d = g.draw;
-  const px = litPixels(g, name);
-  for (let i = 0; i < px.length; i += 2) {
-    d.pen = px[i + 1];
-    d.plot(px[i] % 320, Math.trunc(px[i] / 320));
-  }
+  g.p.fx.image(viewPart(g, name), 0, VIEW[0], VIEW[1], 0, 'scene');
 }
 
 /** The view as the chamber has it: cleared, and every picture since then plotted again in order. */
