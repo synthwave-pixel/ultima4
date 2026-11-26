@@ -145,7 +145,7 @@ as sheets (as U5's are)". The two cannot both hold for Ultima IV's own Apple and
 
 Ztats, the panel and the messages are text in every machine; the words are the PC's, from the player's AVATAR.EXE, in
 every look (the Apple's and C64's own strings are Ultima IV's text, not to be shipped). The mirror is Remastered's
-alone (`u4/game/mirror.ts:8-9`), as in Ultima V. The world map is Ultima V's (`ui/mapView.ts showWorldMap`), given
+alone (`u4/game/mirror.ts:8-9`), as in Ultima V. The world map is Ultima V's (`ui/worldMapView.ts showWorldMap`), given
 Ultima IV's Britannia by `u4/ui/worldMap.ts`: it paints each square seen in the look's own colours (`tileQuads` over the
 look's figures - Remastered's through its `tileOf`, a period look's as they are; Ultima IV's EGA tiles where the screen
 draws them), so it follows the look with no per-look work. The cloth map is the box's, not a machine's, and is never

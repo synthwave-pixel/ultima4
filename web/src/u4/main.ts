@@ -8,7 +8,7 @@
  * The looks (ui/looks.ts, ui/periodLooks.ts): Remastered, Ultima V's art by plan 8c's map, in the Enhanced interface;
  * PC EGA, PC CGA and (where the Upgrade is installed) Upgrade VGA in either, Retro in 1985's frame and lettering. The
  * boot screen while it loads is Ultima IV's own (web/public/boot.jpg, step 13d), shown as Ultima V's start-up shows its
- * (appStart.ts bootScreen). The world map is Ultima V's (ui/mapView.ts), given Ultima IV's Britannia (ui/worldMap.ts).
+ * (appStart.ts bootScreen). The world map is Ultima V's (ui/worldMapView.ts), given Ultima IV's Britannia (ui/worldMap.ts).
  */
 
 import { u4Lexicon } from './game/u4Lexicon.ts';

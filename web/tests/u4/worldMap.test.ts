@@ -12,7 +12,7 @@ import { u4Tiles } from '../../src/u4/ui/tiles.ts';
 import { MAP_KEY } from '../../src/u4/game/britFog.ts';
 import { knowsU4, lookFigures, mapSource, SEA, showU4Map, u4Marks } from '../../src/u4/ui/worldMap.ts';
 import { K, Pad } from '../../src/game/io.ts';
-import { mapKey, tileQuads } from '../../src/ui/mapView.ts';
+import { mapKey, tileQuads } from '../../src/ui/worldMapView.ts';
 import { fakePage, type FakePage } from '../fakeMapDom.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
@@ -23,7 +23,7 @@ beforeEach(memoryStore);
 afterEach(() => useStore());
 
 /**
- * Ultima IV's world map (u4/ui/worldMap.ts, the spec's section 6): Ultima V's map (ui/mapView.ts showWorldMap) over the
+ * Ultima IV's world map (u4/ui/worldMap.ts, the spec's section 6): Ultima V's map (ui/worldMapView.ts showWorldMap) over the
  * player's WORLD.MAP, its places from AVATAR.EXE, the party's fog kept in the save.
  */
 describe("the world map's marks", () => {

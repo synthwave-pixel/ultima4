@@ -1,7 +1,7 @@
 /**
  * worldMap.ts
  *
- * Ultima IV's world map (the spec's section 6): Ultima V's map (ui/mapView.ts showWorldMap) over the player's own
+ * Ultima IV's world map (the spec's section 6): Ultima V's map (ui/worldMapView.ts showWorldMap) over the player's own
  * WORLD.MAP. Britannia's coasts are drawn in ink on paper from it (parchment.ts), Ultima IV's water (tiles 0-2) the
  * sea, and what the party has seen (U4Game.fog) is painted over the paper in the look's own colours. On it the places
  * AVATAR.EXE lists, each by its kind: the castles, townes and villages and the eight moongates from the start, as the
@@ -17,8 +17,8 @@
  * game's (britFog.ts).
  */
 
-import { spread, type Mark, type MarkKind } from '../../ui/mapMarks.ts';
-import { mapKey, showWorldMap, type TileFigures, type WorldMapSource } from '../../ui/mapView.ts';
+import { spread, type Mark, type MarkKind } from '../../ui/worldMarks.ts';
+import { mapKey, showWorldMap, type TileFigures, type WorldMapSource } from '../../ui/worldMapView.ts';
 import { drawParchment } from '../../ui/parchment.ts';
 import { remastered } from '../game/enhanced.ts';
 import type { U4Game } from '../game/game.ts';
@@ -104,7 +104,7 @@ export function lookFigures(g: U4Game, standard: TileFigures | null): TileFigure
 }
 
 /**
- * What Ultima V's map is given for Ultima IV (mapView.ts WorldMapSource): Britannia alone - its paper, what the party
+ * What Ultima V's map is given for Ultima IV (worldMapView.ts WorldMapSource): Britannia alone - its paper, what the party
  * has seen of it, its marks, the party at its square (or the square of the place it is in) - the names learnt by the
  * journal, the legend in CHARSET's letters, and the screen's tiles (`tiles`: 16 by 16, four bits a pixel) painted in
  * `art`, the look's figures where it has them. A map square is a byte: 256 tiles.

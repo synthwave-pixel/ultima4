@@ -13,7 +13,6 @@
 import { GAME_ID } from '../../brand.ts';
 import type { GameCore, Note } from '../../game/gameCore.ts';
 import { fromBase64, toBase64, type SaveCodec, type StoredSave } from '../../game/saveCodec.ts';
-import { PAGE_WIDTH } from '../../game/menu.ts';
 import { validAppearance } from '../../game/appearance.ts';
 import { Fog, type FogData } from '../../game/fog.ts';
 import { Vocabulary, type WordData } from '../../game/words.ts';
@@ -149,17 +148,11 @@ export function knowClasses(names: readonly string[]): void {
 }
 
 /**
- * The Avatar's class for a "Whose journey?" card ("Kes, Bard, level 2": characterMenu.ts cardOf), where the card's
- * line has room for it in the list's box (menu.ts: PAGE_WIDTH at most, a longer line cut); else none, and the card
- * reads as before.
+ * The Avatar's class for a "Whose journey?" card's grey line ("Bard, Britannia": characterMenu.ts cardOf, which
+ * leaves it off where class and place would not fit the list's box). None known, none.
  */
 function cardDetail(d: StoredSave): string | undefined {
-  const m = party(d).members[0];
-  const word = classWords[m.cls];
-  if (!word) return undefined;
-  // The line as cardOf builds it (game/characterMenu.ts): kept in step with it.
-  const line = `${m.name.trim() || 'The nameless'}, ${word}, level ${Math.floor(m.maxHp / 100)}`;
-  return line.length <= PAGE_WIDTH ? word : undefined;
+  return classWords[party(d).members[0].cls] || undefined;
 }
 
 /** Ultima IV's saves as the machinery reads them (saveCodec.ts), set by whatever starts Ultima IV. */

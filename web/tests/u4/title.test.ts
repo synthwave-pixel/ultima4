@@ -110,24 +110,28 @@ describe("Ultima IV's saves (saves.ts)", () => {
     expect([c.avatarName(d), c.level(d), c.where(g, d)]).toEqual(['Mariah', 3, g.data.exe.placeNames[5]]);
   });
 
-  it('names the Avatar’s class on a Whose journey? card, as Ztats names it; two alike told apart by (2)', () => {
+  it('names the Avatar’s class on a Whose journey? card’s grey line, as Ztats names it, before where they are', () => {
     const { g } = make();
     const BARD = 1;
     Object.assign(g.s.members[0], { name: 'Kes', cls: BARD, maxHp: 240 });
     const d = serializeU4(g);
     const named = g.data.exe.names[77 + BARD]; // the player's AVATAR.EXE's word, as Ztats' page shows it
     expect(named).toMatch(/^[A-Z][a-z]+$/);
-    expect(cardOf(g, d)[0].label).toBe(`Kes, ${named}, level 2`);
-    // (The shared tag after it may run past the box and be cut there: cardsOf's, as a long name's without a class.)
-    expect(cardsOf(g, [d, d]).map((it) => it.label)[3]).toBe(`Kes, ${named}, level 2 (2)`);
-    // Never cut by the list's box (a menu's line is at most PAGE_WIDTH): where the class would not fit, the card
-    // reads as before, name and level.
+    expect(
+      cardOf(g, d)
+        .map((it) => it.label)
+        .slice(0, 2),
+    ).toEqual(['Kes, level 2', `${named}, Britannia`]);
+    expect(cardsOf(g, [d, d]).map((it) => it.label)[3]).toBe('Kes, level 2 (2)');
+    // The class is the grey line's whatever the name (a long name no longer leaves it off); only where class and
+    // place together would run past the list's box does the place show alone (characterMenu.ts cardOf).
     for (const name of ['Kestrel', 'Abcdefghijk'])
       for (let cls = 0; cls < 8; cls++) {
         Object.assign(g.s.members[0], { name, cls, maxHp: 800 });
-        const label = cardOf(g, serializeU4(g))[0].label;
-        expect(label.length, label).toBeLessThanOrEqual(PAGE_WIDTH);
-        expect(label, label).toMatch(new RegExp(`^${name}(, ${g.data.exe.names[77 + cls]})?, level 8$`));
+        const [first, grey] = cardOf(g, serializeU4(g)).map((it) => it.label);
+        expect(first).toBe(`${name}, level 8`);
+        expect(grey).toBe(`${g.data.exe.names[77 + cls]}, Britannia`);
+        expect(grey.length, grey).toBeLessThanOrEqual(PAGE_WIDTH);
       }
   });
 
