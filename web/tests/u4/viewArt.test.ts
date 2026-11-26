@@ -16,6 +16,8 @@ import {
 import { presetLook } from '../../src/game/companionLooks.ts';
 import { K } from '../../src/game/io.ts';
 import { UNSEEN } from '../../src/u4/game/view.ts';
+import { HORSE_E, HORSE_W } from '../../src/u4/game/move.ts';
+import { indices } from '../../src/ui/originals.ts';
 import { field } from './fightHelpers.ts';
 import { loadDungeon } from '../../src/u4/game/dungeon.ts';
 import { DUNGEON_TINTS, OWN_ROCK_LIGHT } from '../../src/ui/colours.ts';
@@ -373,6 +375,34 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     shown[60] = 0x1f;
     drawSquares(t.g, { ...still(shown), ground, party: { style: 'one', figures: [], trail: [] } });
     expect(t.at(5, 5).tile).toBe(art(0x1f));
+  });
+
+  it('faces the rider the way it last went east or west, a step north keeping it (Ultima V’s riders: 112 east, 113 west)', async () => {
+    const s = seen();
+    party(s);
+    out(s);
+    s.g.s.transport = HORSE_E;
+    // West, east, north: the rider as drawn once each move is done (when the next key is asked for).
+    const keys = [K.Left, K.Right, K.Up];
+    const drawn: number[] = [];
+    s.p.next = () => {
+      if (keys.length < 3) drawn.push(s.at(5, 5).tile);
+      return keys.shift();
+    };
+    await drawOnce(s);
+    /** Which way a horse's art faces: the side its head is on, the nearer edge of its top rows' pixels. */
+    const facing = (t: number): 'west' | 'east' => {
+      const px = indices(testArt().tiles, t);
+      let [left, right] = [16, -1];
+      for (let y = 2; y <= 5; y++) for (let x = 0; x < 16; x++) if (px[y * 16 + x]) [left, right] = [Math.min(left, x), Math.max(right, x)];
+      return left < 15 - right ? 'west' : 'east';
+    };
+    const [west, east, north] = drawn;
+    expect(drawn).toHaveLength(3);
+    expect([west, east]).toEqual([art(HORSE_W), art(HORSE_E)]);
+    expect(facing(west)).toBe('west');
+    expect(facing(east)).toBe('east');
+    expect(north).toBe(east);
   });
 
   it('keeps the ship aboard ship, and the Avatar in PC EGA', async () => {

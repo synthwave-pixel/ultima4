@@ -56,8 +56,8 @@ const MAP = `
 11  ship north  u5 120  Ultima V's frigate facing north
 12  ship east  u5 121  Ultima V's frigate facing east
 13  ship south  u5 122  Ultima V's frigate facing south
-14  horse west  u5 112  Ultima V's rider, as the party mounted (the riderless 110 the other choice)
-15  horse east  u5 113  Ultima V's rider facing east
+14  horse west  u5 113  Ultima V's rider facing west, as the party mounted (its turnParty's Ride West; the riderless 111 the other choice)
+15  horse east  u5 112  Ultima V's rider facing east (its Ride East)
 16  tiled floor  sheet 45  the port's own hexagonal floor
 17  bridge  u5 1d  Ultima V's world bridge: Britannia's are crossed east and west, water north and south (WORLD.MAP)
 18  balloon  new  Ultima V has no balloon: an envelope striped, its ropes, the basket

@@ -168,7 +168,7 @@ and Ultima V's animator rolls only its own numbers. Without the new sheet, Ultim
 | U4 | What | Remastered from |
 |---|---|---|
 | 10-13 | ship W, N, E, S | U5 frigate 0x123, 0x120, 0x121, 0x122 (Ultima V's order is n e s w) |
-| 14, 15 | horse W, E | U5 rider 0x112, 0x113 |
+| 14, 15 | horse W, E | U5 rider 0x113, 0x112 (its west- and east-facing riders) |
 | 16 | tiled floor (rooms, fights) | U5 0x45 hex floor (*sheet*) |
 | 17; 19, 1A | bridge; its north and south pieces in towns | U5 0x6A, 0x6B (*check* the pieces) |
 | 18 | balloon | **new** |
