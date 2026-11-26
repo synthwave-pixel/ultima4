@@ -518,7 +518,7 @@ export class U4Play implements MoveWorld {
     this.trail = town ? followTrail(this.trail, this.trailAt, at) : [];
     this.trailAt = at;
     const style = partyOnFoot(this.g);
-    const figures = style ? partyFigures(this.g, this.walk) : [];
+    const figures = style ? partyFigures(this.g, this.walk, style === 'line') : [];
     this.scene = {
       ...still(this.view),
       ground,

@@ -290,8 +290,8 @@ class Squares {
 
 /**
  * The figures drawn in place of 1985's tiles (Ultima V's drawView): the fight's members, and the party on foot - its
- * leader on its square, and in a line the next members on the squares the leader came through, each where it is in
- * sight and nobody else stands (the party's own square is the leader's).
+ * leader on its square, and in a line those who walk behind it (lineMembers) on the squares the leader came through,
+ * each where it is in sight and nobody else stands (the party's own square is the leader's).
  */
 function figuresOf(v: ViewScene, followers: Map<number, string>): Map<number, Figure> {
   const out = new Map(v.figures ?? []);
@@ -354,7 +354,7 @@ export function drawSquares(g: U4Game, v: ViewScene, marks?: () => void): void {
 /**
  * Ultima V's partyOnFoot for Ultima IV: how the party on foot is drawn in the Enhanced interface - in Britannia its
  * leader alone, walking ('one'), in Remastered (every other look draws the Avatar, as its computer did); in a town its
- * leader and the rest behind in a line ('line'), in any look. Null for 1985's own tile: aboard, mounted, Retro.
+ * leader and up to three behind in a line ('line', lineMembers), in any look. Null for 1985's own tile: aboard, mounted, Retro.
  */
 export function partyOnFoot(g: U4Game): 'one' | 'line' | null {
   if (!enhanced(g) || g.s.transport !== ON_FOOT || g.battle || g.inDungeon) return null;
@@ -393,17 +393,40 @@ export class PartyWalk {
  */
 export const AVATAR_FRAMES: readonly number[] = [0x14c, 0x14f];
 
+/** How many walk in a town's line: the leader and three behind (the owner, 2026-11-26). */
+const LINE = 4;
+
+/**
+ * Who walks in a town's line (Ultima V's lineMembers), by the members' states (`statuses`, in party order): the living
+ * who are awake, at most LINE of them. The leader is the Avatar where alive and awake, else the first who is; after the
+ * leader the poisoned are chosen first, then the rest in party order; the chosen walk in party order. Where nobody is
+ * awake, the first living leads alone, asleep (as the line was before); where nobody lives, nobody.
+ */
+export function lineMembers(statuses: readonly string[]): number[] {
+  const awake = statuses.flatMap((v, m) => (v !== 'D' && v !== 'S' ? [m] : []));
+  if (!awake.length) {
+    const living = statuses.findIndex((v) => v !== 'D');
+    return living < 0 ? [] : [living];
+  }
+  const [leader, ...rest] = awake;
+  const poisoned = rest.filter((m) => statuses[m] === 'P');
+  const chosen = [...poisoned, ...rest.filter((m) => statuses[m] !== 'P')].slice(0, LINE - 1);
+  return [leader, ...chosen.sort((a, b) => a - b)];
+}
+
 /**
  * The living members in marching order, as Ultima V's partyFigures: in the frame of their walk, tinted by state, in the
  * art's tiles - in Remastered the Avatar as Ultima V draws the Avatar (AVATAR_FRAMES), each companion their class's
- * figure dressed by class (dressing.ts); in PC EGA each their class's tile.
+ * figure dressed by class (dressing.ts); in PC EGA each their class's tile. With `line`, only those who walk in a
+ * town's line (lineMembers).
  */
-export function partyFigures(g: U4Game, walk: PartyWalk): Figure[] {
+export function partyFigures(g: U4Game, walk: PartyWalk, line = false): Figure[] {
   const out: Figure[] = [];
   const r = remastered(g);
-  for (let m = 0; m < g.s.size; m++) {
+  const statuses = g.s.members.slice(0, g.s.size).map((p) => p.status);
+  const members = line ? lineMembers(statuses) : statuses.flatMap((v, m) => (v === 'D' ? [] : [m]));
+  for (const m of members) {
     const p = g.s.members[m];
-    if (p.status === 'D') continue;
     const frame = walk.frame(m);
     out.push({
       tile: r && m === 0 ? AVATAR_FRAMES[frame] : artTile(g, 0x20 + p.cls * 2 + frame),
