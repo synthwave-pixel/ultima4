@@ -240,7 +240,7 @@ export class U4Title {
     const g = this.g;
     const how = titleScene(g);
     if (how === 'ega') {
-      this.fx.image(asResource([viewPicture(v.squares, this.tiles, v.flow)]), 0, VIEW_RECT[0], VIEW_RECT[1], 0, 'scene');
+      this.fx.image(asResource([viewPicture(v.squares, this.tiles, v.flow)]), 0, VIEW_RECT[0], VIEW_RECT[1]);
       return;
     }
     if (how === 'look' || (v.flow & 1) === 0) g.p.animateTiles();
