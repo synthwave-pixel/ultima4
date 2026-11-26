@@ -23,7 +23,18 @@ import { readTitleExe, type TitleTables } from '../data/titleExe.ts';
 import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
 import { newGame } from './newGame.ts';
-import { asResource, blank, composeTitle, creatureFrame, DAEMON_X, DRAGON_X, VIEW_RECT, viewPicture } from '../ui/titlePicture.ts';
+import {
+  asResource,
+  blank,
+  BOX_Y,
+  composeTitle,
+  creatureFrame,
+  DAEMON_X,
+  DRAGON_X,
+  sceneOver,
+  VIEW_RECT,
+  viewPicture,
+} from '../ui/titlePicture.ts';
 import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
 import { openingSteps } from '../ui/opening.ts';
 import { TICK_MS } from '../../game/effects.ts';
@@ -36,8 +47,6 @@ import { playEffect } from '../audio/effects.ts';
 const TOP_BORDER = 12;
 const LAST_ROW = 22;
 const BOTTOM_BORDER = 23;
-/** The pixel row the box begins at (TitleContent.menuRow). */
-const BOX_Y = 96;
 /** The box's border's colour in TITLE.EGA: light blue (EGA 9). */
 const BORDER = 9;
 /** The line over the menu (C_0B45). */
@@ -82,6 +91,8 @@ export class U4Title {
   /** The title whole, then its box's bottom border and its top border on their own: 1985's (Retro), Enhanced's. */
   private readonly retroTitle: Uint8Array;
   private readonly enhancedTitle: Uint8Array;
+  /** The title's art above the box, drawn over the title as a scene (sceneOver: Remastered tones it). */
+  private readonly art: Uint8Array;
   private readonly daemon: Uint8Array;
   private readonly dragon: Uint8Array;
   private daemonAt = 0;
@@ -109,6 +120,7 @@ export class U4Title {
     const box = whole.pixels.slice();
     for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === BORDER) box[i] = 1;
     this.enhancedTitle = pieces({ ...whole, pixels: box });
+    this.art = sceneOver(whole, false);
     const animate = readPicture(files, 'ANIMATE', 'ega');
     const frames = (dragon: boolean): Uint8Array =>
       asResource(Array.from({ length: 18 }, (_, f) => creatureFrame(animate, this.tables, dragon, f)));
@@ -125,12 +137,21 @@ export class U4Title {
     return enhanced(this.g) ? this.enhancedTitle : this.retroTitle;
   }
 
+  /**
+   * The title's picture: whole as 1985's, and its art above the box again over it as a scene - toned in Remastered, the
+   * box left the EGA's (its border the copper's blue in Enhanced, its black the menu's).
+   */
+  private picture(): void {
+    this.fx.image(this.title, 0, 0, 0);
+    this.fx.image(this.art, 0, 0, 0, 0, 'scene');
+  }
+
   /** The title whole: the picture, the creatures as they now are, the line over the menu. */
   draw(): void {
     const g = this.g;
     g.draw.chrome?.(false);
     this.fx.page(0);
-    this.fx.image(this.title, 0, 0, 0);
+    this.picture();
     this.creatures();
     const t = g.text;
     t.select(0);
@@ -143,8 +164,8 @@ export class U4Title {
   /** The daemon and the dragon in their present frames (t_callback). */
   private creatures(): void {
     const t = this.tables;
-    this.fx.image(this.daemon, t.daemonFrames[this.daemonAt], DAEMON_X, 0);
-    this.fx.image(this.dragon, t.dragonFrames[this.dragonAt], DRAGON_X, 0);
+    this.fx.image(this.daemon, t.daemonFrames[this.daemonAt], DAEMON_X, 0, 0, 'scene');
+    this.fx.image(this.dragon, t.dragonFrames[this.dragonAt], DRAGON_X, 0, 0, 'scene');
   }
 
   /** The creatures' next frames, every few of the menu's ticks. */
@@ -170,7 +191,11 @@ export class U4Title {
     const screen = blank(320, 200, EGA_PALETTE);
     const art = { title: readPicture(files, 'TITLE', 'ega'), animate: readPicture(files, 'ANIMATE', 'ega'), tiles: this.tiles };
     const steps = openingSteps(screen, art, this.tables, this.view, this.rand);
-    const show = (): void => this.fx.image(asResource([screen]), 0, 0, 0);
+    // Each frame the screen as drawn, its art and the view in the box over it as a scene (toned in Remastered).
+    const show = (): void => {
+      this.fx.image(asResource([screen]), 0, 0, 0);
+      this.fx.image(sceneOver(screen, true), 0, 0, 0, 0, 'scene');
+    };
     let owed = 0;
     let cut = false;
     let r = steps.next(false);
@@ -207,7 +232,7 @@ export class U4Title {
     const g = this.g;
     const how = titleScene(g);
     if (how === 'ega') {
-      this.fx.image(asResource([viewPicture(v.squares, this.tiles, v.flow)]), 0, VIEW_RECT[0], VIEW_RECT[1]);
+      this.fx.image(asResource([viewPicture(v.squares, this.tiles, v.flow)]), 0, VIEW_RECT[0], VIEW_RECT[1], 0, 'scene');
       return;
     }
     if (how === 'look' || (v.flow & 1) === 0) g.p.animateTiles();
@@ -247,7 +272,7 @@ export class U4Title {
     // The box's words gone (the tagline, the menu's lines, the prompt and the copyright in its borders), that a repaint
     // of the text does not bring them back over it; its borders as the picture has them, as 1985's view had them.
     g.text.clearArea(0, TOP_BORDER, 0x27, BOTTOM_BORDER);
-    this.fx.image(this.title, 0, 0, 0);
+    this.picture();
     this.creatures();
     g.p.flushKeys();
     try {

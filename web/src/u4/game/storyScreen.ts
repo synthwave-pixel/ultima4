@@ -75,11 +75,11 @@ export class StoryScreen {
     readonly art: StoryArt = storyArt(g.data.files),
   ) {}
 
-  /** The picture over the screen's top 152 rows, the band below left as it is. */
+  /** The picture over the screen's top 152 rows, the band below left as it is: a scene (toned in Remastered). */
   show(pic: Indexed): void {
     const fx = this.g.p.fx;
     fx.page(0);
-    fx.image(asResource([pic]), 0, 0, 0);
+    fx.image(asResource([pic]), 0, 0, 0, 0, 'scene');
     this.pic = pic;
   }
 
