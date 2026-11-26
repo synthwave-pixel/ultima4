@@ -55,13 +55,23 @@ describe("the story's pages", () => {
     return it;
   };
 
-  it('in Remastered: the picture in toned colours, pixel for pixel; the band below as ever', () => {
+  it('in Remastered: the picture in toned colours, pixel for pixel, its black the band’s; the band below as ever', () => {
     const { fb, drawn } = page(...REMASTERED);
-    expect(drawn.map((d) => d.style)).toEqual(['scene']);
-    expect(off(fb, [0, 0, 319, 151], toned)).toEqual([]);
+    expect(drawn.map((d) => d.style)).toContain('scene');
+    // Black is the screen's (the owner's, 2026-11-26): the picture's dark edge meets the band's black with no seam.
+    expect(off(fb, [0, 0, 319, 151], lit)).toEqual([]);
+    expect(off(fb, [0, 151, 319, 152], (c) => (c ? toned(c) : ega(0)))).toEqual([]);
     expect(off(fb, [0, 152, 319, 199], ega)).toEqual([]);
     // Not the EGA's: the willow's greens are another colour.
     expect(shownAt(fb, 160, 100)).not.toBe(ega(egaAt(fb, 160, 100)));
+  });
+
+  it('a page with black on its last row (17-19): that black the band’s, not toned - no seam above the words', () => {
+    const pic = pagePicture(storyArt(files), 17);
+    const blacks = Array.from(pic.pixels.subarray(320 * 151, 320 * 152)).filter((c) => c === 0).length;
+    expect(blacks).toBeGreaterThan(100);
+    const { fb } = page(...REMASTERED, pic);
+    expect(off(fb, [0, 0, 319, 152], lit)).toEqual([]);
   });
 
   it('in PC EGA, Enhanced or Retro: the EGA’s own colours', () => {
@@ -71,11 +81,11 @@ describe("the story's pages", () => {
   it('the gate’s frames and the gypsy’s cards toned too, as pages are', () => {
     const art = storyArt(files);
     const gate = page(...REMASTERED, gateStep(art('TREE'), 12, true));
-    expect(off(gate.fb, [0, 0, 319, 151], toned)).toEqual([]);
+    expect(off(gate.fb, [0, 0, 319, 151], lit)).toEqual([]);
     const cards = pagePicture(art, 23);
     placeCard(cards, art, t.cardFiles, 0, 0);
     placeCard(cards, art, t.cardFiles, 3, 1);
-    expect(off(page(...REMASTERED, cards).fb, [0, 0, 319, 151], toned)).toEqual([]);
+    expect(off(page(...REMASTERED, cards).fb, [0, 0, 319, 151], lit)).toEqual([]);
   });
 });
 

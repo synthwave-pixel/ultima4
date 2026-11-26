@@ -14,7 +14,7 @@ import { K, Pad } from '../../game/io.ts';
 import { choose, restoreView } from '../../game/menu.ts';
 import { blinker, waitMark } from '../../game/waitMark.ts';
 import type { Indexed } from '../data/shapes.ts';
-import { asResource } from '../ui/titlePicture.ts';
+import { asResource, litOver } from '../ui/titlePicture.ts';
 import { PICTURE_H, storyArt, type StoryArt } from '../ui/storyPicture.ts';
 import type { U4Game } from './game.ts';
 
@@ -79,7 +79,10 @@ export class StoryScreen {
   show(pic: Indexed): void {
     const fx = this.g.p.fx;
     fx.page(0);
-    fx.image(asResource([pic]), 0, 0, 0, 0, 'scene');
+    // As 1985 drew it, then its lit pixels again as a scene (toned in Remastered): its black left the screen's, as the
+    // title's is, so a page's dark last row meets the words' band with no seam (the owner's, 2026-11-26).
+    fx.image(asResource([pic]), 0, 0, 0);
+    fx.image(litOver([pic]), 0, 0, 0, 0, 'scene');
     this.pic = pic;
   }
 

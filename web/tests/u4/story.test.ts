@@ -36,7 +36,9 @@ function tell(keys: number[], enhanced = false) {
   const waits: { row: string; pictures: number; last: Uint8Array | null; menu: string }[] = [];
   let pictures = 0;
   let last: Uint8Array | null = null;
-  p.fx.image = (res, i) => {
+  p.fx.image = (res, i, _x, _y, _flags, style) => {
+    // A page's picture as 1985 drew it; its lit pixels laid again over it as a scene (toned in Remastered) not counted.
+    if (style === 'scene') return;
     const shown = shownPicture(res, i);
     if (shown) {
       pictures++;
