@@ -560,6 +560,34 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     for (let x = 0; x <= 1; x++) expect(s.at(x, 5).tile).toBe(0x3e); // the trail goes on; nobody walks it
   });
 
+  it('leads with the first living alone, asleep and tinted, where nobody in the party is awake', () => {
+    const s = seen(false);
+    Object.assign(s.g.options, { tileSet: 'standard', tiles: 'pc-ega' });
+    party(s);
+    s.g.s.members.slice(0, 4).forEach((m) => (m.status = 'S'));
+    s.g.s.members[0].status = 'D';
+    const figures = partyFigures(s.g, new PartyWalk(), true);
+    expect(figures).toHaveLength(1);
+    const shown = new Uint8Array(121).fill(0x3e);
+    drawSquares(s.g, {
+      ...still(shown),
+      ground: shown.slice(),
+      origin: { x: 0, y: 0 },
+      party: {
+        style: 'line',
+        figures,
+        trail: [
+          { x: 4, y: 5 },
+          { x: 3, y: 5 },
+        ],
+      },
+    });
+    expect(s.at(5, 5)).toMatchObject({ tint: 0xb8a0ff });
+    expect([0x22, 0x23]).toContain(s.at(5, 5).tile); // the bard, the Avatar dead
+    expect(s.at(4, 5).tile).toBe(0x3e); // nobody behind
+    expect(s.at(3, 5).tile).toBe(0x3e);
+  });
+
   it('dresses each member in a fight by their class', async () => {
     const f = field([[5, 2]], 3);
     f.g.s.members.slice(0, 3).forEach((m, i) => Object.assign(m, { cls: [2, 1, 3][i], sex: '\x0b' }));
