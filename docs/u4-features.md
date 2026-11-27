@@ -18,16 +18,16 @@ Two interfaces (Gameplay → Interface):
 
 Eight looks (Appearance → Look), each its own tiles and dungeon:
 
-| Look | Where its art comes from | Interfaces |
-|---|---|---|
-| Remastered | Ultima V's tiles, toned as the Ultima V port draws them, and the port's new ones for what Ultima V lacks; Ultima V's corridors below ground | Enhanced |
-| PC EGA | Your files: 1985's own | Both |
-| PC CGA | Your files: 1985's CGA tiles | Both |
-| Upgrade VGA | Your files: the Ultima IV Upgrade's, where your copy has it (GOG's) | Both |
-| Apple Color | The Apple II version's tiles, in colour | Both |
-| Apple //e | The same on a green monitor | Both |
-| Apple //c | The same on a white one | Both |
-| C64 | The Commodore 64 version's tiles | Both |
+| Look        | Where its art comes from                                                                                                                    | Interfaces |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Remastered  | Ultima V's tiles, toned as the Ultima V port draws them, and the port's new ones for what Ultima V lacks; Ultima V's corridors below ground | Enhanced   |
+| PC EGA      | Your files: 1985's own                                                                                                                      | Both       |
+| PC CGA      | Your files: 1985's CGA tiles                                                                                                                | Both       |
+| Upgrade VGA | Your files: the Ultima IV Upgrade's, where your copy has it (GOG's)                                                                         | Both       |
+| Apple Color | The Apple II version's tiles, in colour                                                                                                     | Both       |
+| Apple //e   | The same on a green monitor                                                                                                                 | Both       |
+| Apple //c   | The same on a white one                                                                                                                     | Both       |
+| C64         | The Commodore 64 version's tiles                                                                                                            | Both       |
 
 Every period look draws its own machine's dungeon in lines, as that
 machine did. The story's pictures, the gypsy's cards, the visions and the
@@ -47,7 +47,7 @@ after it; the gem map flashes the party's whole square; the panel keeps a
 space before every member's hit points and shows food and gold as plain
 numbers; the moons stand apart on the top border; a ship's lines keep
 their meaning when the log counts them ("South (x3)", "Slowed! (x3)"); and
-"*** Combat ***" has no blank lines about it. Retro keeps 1985's flashes,
+"**_ Combat _**" has no blank lines about it. Retro keeps 1985's flashes,
 arrow, padded numbers and words.
 
 **Art fixes (2026-11-23).** In Remastered, Lord British's ankh stands on
@@ -158,25 +158,26 @@ make a character): **Modern**, the default and recommended; **Classic**,
 the gentlest. Where the PC and the Apple II differ in design, Classic takes
 the Apple II's.
 
-| | Story | Modern | Classic |
-|---|---|---|---|
-| A kill's experience | The Avatar the whole, the companions alive share it | Shared among the living | The killer's |
-| Poison on the march | Stops at 1 hit point | Stops at 1 hit point | Can kill |
-| Hunger | Never hurts | Stops at half a member's hit points | Can kill |
-| Death | Lord British tops gold and food up to 200 and keeps your arms | As Story | 1985's: 200 gold and food, unreadied arms lost |
-| At sea | The hull takes the blow; no blow at sea kills (a fight lost aboard still can) | The hull takes most of the blow; the ship never sinks | 1985's |
-| The last dagger or flask of oil | Kept, struck at arm's length | Kept | Thrown |
-| A gremlin | Steals only when its blow lands, a little | Steals only when its blow lands | Steals every turn beside you |
-| A craft you left | Never swept away or shot away | Never swept away or shot away | 1985's |
-| Fleeing foes no one can reach | Costs nothing | Costs nothing | 1985's cost |
-| Reagents, torches, gems, keys, thrown arms | Up to 999 | Up to 999 | Up to 99 |
-| A night's rest | The PC's healing | The PC's healing | The Apple II's |
-| The virtue farms (a beggar, a boast, a reagent seller, giving blood) | Once in a while | Once in a while | 1985's |
-| A victory over evil | Always valor | Always valor | 1985's |
-| Killing the innocent in a fight you began | 1985's | Costs compassion (and justice, for a townsman) | 1985's |
-| Someone wandering in your way in a town | Steps aside at your second Pass in a row | As Story | 1985's: wait them out |
-| Before an act that would lose an Eighth | The game asks | Marked on the menu | Marked on the menu |
-| Sleep in a fight | A member who wakes keeps their next turn: no foe's sleep takes them before it; a foe's blow that hurts a sleeper wakes them | As Story | 1985's: woken, a member can be slept again before acting; a blow wakes no one |
+|                                                                      | Story                                                                                                                       | Modern                                                | Classic                                                                       |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A kill's experience                                                  | The Avatar the whole, the companions alive share it                                                                         | Shared among the living                               | The killer's                                                                  |
+| Poison on the march                                                  | Stops at 1 hit point                                                                                                        | Stops at 1 hit point                                  | Can kill                                                                      |
+| Hunger                                                               | Never hurts                                                                                                                 | Stops at half a member's hit points                   | Can kill                                                                      |
+| Death                                                                | Lord British tops gold and food up to 200 and keeps your arms                                                               | As Story                                              | 1985's: 200 gold and food, unreadied arms lost                                |
+| At sea                                                               | The hull takes the blow; no blow at sea kills (a fight lost aboard still can)                                               | The hull takes most of the blow; the ship never sinks | 1985's                                                                        |
+| The last dagger or flask of oil                                      | Kept, struck at arm's length                                                                                                | Kept                                                  | Thrown                                                                        |
+| A gremlin                                                            | Steals only when its blow lands, a little                                                                                   | Steals only when its blow lands                       | Steals every turn beside you                                                  |
+| A craft you left                                                     | Never swept away or shot away                                                                                               | Never swept away or shot away                         | 1985's                                                                        |
+| Fleeing foes no one can reach                                        | Costs nothing                                                                                                               | Costs nothing                                         | 1985's cost                                                                   |
+| Reagents, torches, gems, keys, thrown arms                           | Up to 999                                                                                                                   | Up to 999                                             | Up to 99                                                                      |
+| A night's rest                                                       | The PC's healing                                                                                                            | The PC's healing                                      | The Apple II's                                                                |
+| The virtue farms (a beggar, a boast, a reagent seller, giving blood) | Once in a while                                                                                                             | Once in a while                                       | 1985's                                                                        |
+| A victory over evil                                                  | Always valor                                                                                                                | Always valor                                          | 1985's                                                                        |
+| Killing the innocent in a fight you began                            | 1985's                                                                                                                      | Costs compassion (and justice, for a townsman)        | 1985's                                                                        |
+| Someone wandering in your way in a town                              | Steps aside at your second Pass in a row                                                                                    | As Story                                              | 1985's: wait them out                                                         |
+| Someone who follows you in a town and talks (Jhelom's walled-in man) | Finds his way round corners to your side, off your line where he can                                                        | As Story                                              | 1985's: a straight step, stuck at the first corner                            |
+| Before an act that would lose an Eighth                              | The game asks                                                                                                               | Marked on the menu                                    | Marked on the menu                                                            |
+| Sleep in a fight                                                     | A member who wakes keeps their next turn: no foe's sleep takes them before it; a foe's blow that hurts a sleeper wakes them | As Story                                              | 1985's: woken, a member can be slept again before acting; a blow wakes no one |
 
 There is no armour bonus in any mode: armour protects as 1985 has it.
 

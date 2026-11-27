@@ -46,6 +46,13 @@ tied to turns). Each holds a test in `web/tests/u4/` (world, moongates, wanderer
   chance; where none is, it stays. That step is its move for the turn; anything but a Pass between starts the count
   again. Ultima V's takes it under every rules setting; here it changes 1985's town rules, so Classic is 1985's, no
   chance spent on it (`townsfolk.ts` passAside, stepAside; play.ts; `web/tests/u4/stepAside.test.ts`).
+- **A follower finds his way (the port's; Story and Modern).** 1985's follower (movement 0x80, C_51A7) takes one
+  straight step toward the party a turn, across or down, and waits where it is walled: Jhelom's Nostro, freed from the
+  passage inside the town wall, falls behind at its first corner and is stuck for good once the party leaves it. In
+  Story and Modern one who follows and has a conversation (Nostro alone in the files; the 31 shopkeepers who follow
+  have none, and stay behind their counters) steps along a shortest way to a square beside the party, round corners
+  and through secret doors, by C_4E94's rules for the step; of the ways as short, the one over the fewest of the
+  line's squares. The hostile, and Classic, are 1985's (`townsfolk.ts` wayStep; followRoute.test).
 - **The library's lettering (the remaster's, not taken).** The Apple's remaster relabels the Lycaeum's shelves for Lord
   Terence's "look under T" (its shelves are lettered A, E, I, N, R, V, so T falls on R's); the port reads the PC's
   LYCAEUM.ULT as it is: the puzzle as 1985 set it.
@@ -631,7 +638,7 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   as both. Every mode (combat.ts fleeCosts; virtue.test).
 - **The last gold to a beggar (both versions' bug, fixed: decision 3).** Sacrifice's first vision ("To give thy last
   gold piece unto the needy...", D_7F11) and the shipped HINTS.TXT promise sacrifice for it; the PC gives nothing
-  (TLK_give), the Apple +3 *honor* (TALK.s:553-559, "BUG: awarded HONOR (5)... SACRIFICE (4)"). +3 sacrifice, every
+  (TLK_give), the Apple +3 _honor_ (TALK.s:553-559, "BUG: awarded HONOR (5)... SACRIFICE (4)"). +3 sacrifice, every
   mode, unthrottled (the party must find more gold to give its last again); the alms' compassion as ever beside it.
 - **The talk timer (design: the Apple II's, decision 9).** The PC resets Party.f_1ec after every answer to any
   townsman's question (U4_TALK.C:85), so a plain question answered kept the next alms or humble answer back for the
@@ -724,11 +731,11 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   British's help moves from rule 3 (no Eighth) to the stones once one is held (the Apple's test, plan 3); the mystic
   arms for all eight at 0 (plan 5c). The Codex's "Thou art not ready" is plan 9d's (`codex.ts`).
 - **The mystic arms found again (both versions' bug, fixed: the audit's A7).** Search gives the eight robes or the
-  eight mystic swords to an Avatar who has none *in stock* (U4_SRCH.C:180, 198; towne SEAR.s:186, 211); readied arms
+  eight mystic swords to an Avatar who has none _in stock_ (U4_SRCH.C:180, 198; towne SEAR.s:186, 211); readied arms
   are not stock, so a party that readied them found eight more and 400 experience each search. Arms readied by a
   member of the party count as held: found once, in every mode (search.ts holdsMystic; search.test).
-- **"Thou hast lost an Eighth!" read from the player's file.** karma_dec's line (U4_UTIL.C:77) was written into the
-  port; it is read from AVATAR.EXE at D_04D0 (the decompile names no D_; "\n Thou hast lost\n  an Eighth!\n", the
+- **"Thou hast lost an Eighth!" read from the player's file.** karma*dec's line (U4_UTIL.C:77) was written into the
+  port; it is read from AVATAR.EXE at D_04D0 (the decompile names no D*; "\n Thou hast lost\n an Eighth!\n", the
   audit's D_04D2 its "Thou"), its status-area breaks one space in the log (shrineText.test).
 - **What this plan left to the plans after (all done).** A dungeon room's victory judged on a stale tile (A8), and the
   dungeons' altars and stones (C_0311, C_01E1): plan 7a (Dungeons; Karma in rooms). The journal's virtues, visions and
@@ -930,7 +937,7 @@ V's layout with Ultima IV's content; the pages and their order are 1985's, the k
   Up and Down scroll it (Ultima V's listPage); 1985's pages never scrolled, so Retro's turn.
 - **What is shown (display only).** Retro cuts a title to the twelve letters C_45D6 measured it by (1985 printed a
   longer name whole, its closing bracket past the panel); its mixtures stop at X, three columns of eight, as 1985's did.
-  Enhanced's lists hold what the party has - the arms the members hold readied counted in, marked * - a name past
+  Enhanced's lists hold what the party has - the arms the members hold readied counted in, marked \* - a name past
   Ultima V's ten letters shortened ("Mys. Sword"), and scroll to the last.
 - **Three figures (the owner's 999, after 12d; display only).** 1985's pages leave two cells for a count. In Retro a
   three-figure count takes its separator's cell, so every line is as wide as 1985's: `C150DAG` beside `G12-SWD`,
@@ -965,7 +972,6 @@ holds a test in `web/tests/u4/pause.test.ts`.
   grey in a fight or with fewer than two companions, saying why; chosen, the menu closes and New Order asks its two,
   spending the turn. Ultima V's Help, Tips, Update and Load a save are not offered; Cheats is Ultima IV's own (plan 9d,
   below).
-
 
 ## Input (plan 12a)
 
@@ -1293,7 +1299,7 @@ port's, fixed in every mode, with its test in `web/tests/u4/`.
 - **The log's command lines (the port's).** Talk, Open and Jimmy chosen on A's menu named nothing, so an answer stood
   after the prompt ("Health", "Yes", "Opened!"): they say what their keys say ("Talk Dir: East"). Enter saved before it
   said where ("(saved)" after the prompt): it saves once the place is named, the party still outside (and an Enter
-that goes nowhere - "Enter What?", the Abyss's "Can't!" - saves nothing now). The Pause
+  that goes nowhere - "Enter What?", the Abyss's "Can't!" - saves nothing now). The Pause
   menu's Save game is named before its "(saved)". The dungeon's Virtues and Journal are named, as Britannia's are. A
   prompt standing as a cheat moved the party between Britannia and a dungeon is carried with it, not drawn twice, and
   gives its row to the save's note coming up. A
@@ -1311,7 +1317,7 @@ that goes nowhere - "Enter What?", the Abyss's "Can't!" - saves nothing now). Th
   and an A pressed on through them answered the first dilemma unread. A press made within 400 ms of a dilemma
   appearing is let go, and Enhanced's cards let go the keys held or waiting from before (`gypsyCards.test.ts`).
 - **The log's width (1985's, then the owner's to decide).** 1985 wraps at column 40 (U4_UTIL.C), sixteen columns to
-  the screen's edge, START having no border right of the log; "**** Combat ****" filled a line so in both
+  the screen's edge, START having no border right of the log; "\***\* Combat \*\***" filled a line so in both
   interfaces. The owner has ruled since: the log is narrowed (below).
 
 ## Owner's rulings (2026-11-22)
@@ -1338,7 +1344,7 @@ Four rulings, each the port's own. The first three hold in every interface and e
   past its blue column the same way. The log's window ends a column short now (`enhanced.ts` LOG_RIGHT, 0x26):
   fifteen columns in both interfaces, Ultima V's own panel width, every line word-wrapped to it, the log's fold and
   the talk with it. The frame is left as START draws it: open right of and below the log, so a border down its side
-  would close nothing. "**** Combat ****", sixteen letters, is said in fourteen ("*** Combat ***") to keep to one line.
+  would close nothing. "\***\* Combat \*\***", sixteen letters, is said in fourteen ("**_ Combat _**") to keep to one line.
   The log breaks only at spaces, so 1985's two words wider than fifteen are fitted as they are said (`logFit.ts`): the
   poisoned fountain's "Argh-Choke-Gasp!" breaks after "Choke-", and the ending's first word is said without its "!"
   ("CONGRATULATIONS"), not cut with the mark alone below it. Lines of sixteen with a space ("Hmmm--No Effect!",
@@ -1384,9 +1390,9 @@ rest are 1985's or the bot's own, and no rule was changed.
   1985's pace or quicker: about 3.5 s each by the port's waits (most of it the Reapers' sleep warble, 1.76 s, waited
   out as 1985's busy loop did) against about 4.5 s for 1985's speaker sounds each waited in full; in the browser, 12
   rounds in 49 s. The bot's minutes were many such rounds with a member acting now and then, not one unbroken lock.
-  *Options for Story and Modern (the owner's call; Classic stays 1985's):* (a) leave it; (b) a member who wakes keeps
+  _Options for Story and Modern (the owner's call; Classic stays 1985's):_ (a) leave it; (b) a member who wakes keeps
   their next turn - the foes' half that follows cannot sleep them again; (c) a member struck by a blow wakes; (d) the
-  wake chance raised (one in four). *Recommended: (b)*, which ends exactly the complaint - woken, then slept before
+  wake chance raised (one in four). _Recommended: (b)_, which ends exactly the complaint - woken, then slept before
   acting - and leaves the Reapers' threat and 1985's odds of falling asleep as they are. The owner chose (b) and (c),
   for Story and Modern: "Owner's ruling: sleep in a fight", below.
 - **The Avatar dead to the end, faithful.** 1985 plays on while any member lives: the party's death is only when no
@@ -1394,9 +1400,9 @@ rest are 1985's or the bot's own, and no rule was changed.
   Seer will not speak until he is (U4_SHOPS.C:72), so a dead Avatar with the others living is a state 1985 means to
   allow. The Abyss's last altar calls the chamber (U4_USE.C:135) and the chamber (U4_END.C C_31F4, 163-249) asks the
   Key, the Word, eight in the party (:190, the dead counted) and the virtues - never whether the Avatar lives - so he
-  stands alone at 0 hit points and answers, as the port did. *Options for Story and Modern:* (a) leave it; (b) at the
+  stands alone at 0 hit points and answers, as the port did. _Options for Story and Modern:_ (a) leave it; (b) at the
   last altar the voice will not call a dead Avatar (the port's own words), the party left where it stands to raise him
-  (Resurrection, or Lord British); (c) the Avatar's death is the party's, as Ultima V's. *Recommended: (b)*: the
+  (Resurrection, or Lord British); (c) the Avatar's death is the party's, as Ultima V's. _Recommended: (b)_: the
   ending's Avatar alive, nothing spent and no way shut, 1985's play with a dead Avatar elsewhere kept.
 - **Lord British out of reach, the bot's.** His throne room on the castle's second floor (LCB_2.ULT) has one door,
   (19,13), between two guards who stand (movement 0) at (18,13) and (20,13); Lord British stands at (19,7), and three
@@ -1580,11 +1586,10 @@ stepped into rolls the same dice in either interface.
 - **A ship's lines.** The fifteen-column log cut "Sail South!" and "Slow progress!" to "Sail (x3)" and "Slow (x3)" when
   it counted them. Enhanced says a sail's way alone, as a step does and as Ultima V's ship does, and "Slowed!" for the
   wind's or the ground's hold, both whole with their count.
-- **The log's blank lines.** Ultima V says "*** CONFLICT ***" with no blank line about it; Enhanced's "*** Combat ***"
+- **The log's blank lines.** Ultima V says "**_ CONFLICT _**" with no blank line about it; Enhanced's "**_ Combat _**"
   now does the same. The blank line before a place's name and the "(saved)" note stay: Ultima V prints both.
 - **Not done here.** A hard edge shows in Remastered where deep water meets shallower water (the shared painter,
   ui/shore.ts); Ultima V shows it too (see "Art fixes" below), so it is for the shared painter.
-
 
 ## Art fixes (2026-11-23)
 
@@ -1612,11 +1617,11 @@ runs print the same before and after.
   EGA pictures.
 - **Not done here.** The new creatures (the hydra, the balron) look a little paler and flatter than Ultima V's beside
   them; that is in their drawings (tools/art/u4newTiles.ts: mostly a light colour, few darks inside), not a tone the
-  pipeline sets, so it is left for a redraw. *(Redrawn 2026-11-25, the liche with them: each body now in its darker
+  pipeline sets, so it is left for a redraw. _(Redrawn 2026-11-25, the liche with them: each body now in its darker
   colour, the lighter only on ridges and folds, black lines inside, as Ultima V's dragon and daemon; the tone pipeline
   unchanged. `newArt.test.ts` measures every frame in the colours Remastered paints - its mean brightness over the
   figure's span, the black within it included - and holds it no paler than its Ultima V kin, the hydra the dragon, the
   balron the daemon, the liche the paler of the two, with as much black within its span (the lines inside it and the
   gaps between its limbs). The share of light colours alone could not: by it the daemon is paler than the old
-  drawings.)* The band where deep water meets shallower water shows in Ultima V's
+  drawings.)_ The band where deep water meets shallower water shows in Ultima V's
   Remastered too (Britannia at 243,10): the shared painter's (ui/shore.ts), to be fixed there.

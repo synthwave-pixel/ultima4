@@ -79,7 +79,17 @@ import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
 import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { MAP_KEY, seeWindow } from './britFog.ts';
-import { drawSquares, fighterFigure, followTrail, partyFigures, partyOnFoot, PartyWalk, type TrailAt, type ViewScene } from './viewArt.ts';
+import {
+  drawSquares,
+  fighterFigure,
+  followTrail,
+  lineMembers,
+  partyFigures,
+  partyOnFoot,
+  PartyWalk,
+  type TrailAt,
+  type ViewScene,
+} from './viewArt.ts';
 import { logCursor, logInSight, mirrorOffered, printPrompt, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawChamber, inChamber } from './codex.ts';
@@ -458,6 +468,20 @@ export class U4Play implements MoveWorld {
    * The view as it is now: Britannia's squares (or the place's, C_3B83), the creatures and the gate on them (the gate
    * Britannia's alone), what the party can see.
    */
+  /**
+   * The squares the town's line is drawn on as the party now stands (viewArt.ts figuresOf): the trail's first, one for
+   * each who walks behind the leader; none where no line is drawn.
+   */
+  private lineSquares(): { x: number; y: number }[] {
+    const g = this.g;
+    const s = this.p;
+    const town = g.town;
+    if (!town || partyOnFoot(g) !== 'line') return [];
+    const behind = lineMembers(s.members.slice(0, s.size).map((m) => m.status)).length - 1;
+    const at = { key: `town:${s.location}:${town.floor}`, x: s.x, y: s.y };
+    return followTrail(this.trail, this.trailAt, at).slice(0, Math.max(0, behind));
+  }
+
   private refresh(): void {
     // The Codex's chamber (codex.ts): its pictures in the view, the level's map off the log.
     if (inChamber(this.g)) {
@@ -1353,8 +1377,10 @@ export class U4Play implements MoveWorld {
           // for the turn (Ultima V's 5f1dd61: townsfolk.ts passAside); Classic as 1985, the count never begun.
           const passed = this.passed && easedKarma(g.options.rules);
           const aside = passAside(town, this.npcs, this.p, passed, (count) => g.random(0, count - 1));
-          // C_1C53: the place's people move after the party (C_5293), the doors shut (C_431D).
-          const { attacker } = moveTownsfolk(town.map, this.npcs, this.p, (m) => this.rand(m), aside);
+          // C_1C53: the place's people move after the party (C_5293), the doors shut (C_431D). Story and Modern: a
+          // follower who has a conversation finds his way, off the line's squares where the ways tie (townsfolk.ts).
+          const ways = easedKarma(g.options.rules) ? { line: this.lineSquares() } : null;
+          const { attacker } = moveTownsfolk(town.map, this.npcs, this.p, (m) => this.rand(m), aside, ways);
           if (town.door?.turns === 1) void playEffect(g, 'doorClose');
           closeDoor(town);
           if (attacker !== null) {

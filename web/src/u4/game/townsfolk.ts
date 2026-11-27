@@ -7,7 +7,9 @@
  * stands). None steps off the place, onto a wall, another or the party; few step back where they came from.
  *
  * Story and Modern (the port's: Ultima V's ultima5 5f1dd61, its npc.ts passAside): one of the place's people who
- * wanders, beside the party at two Passes in a row, steps aside at the second (passAside, stepAside). Classic is 1985's.
+ * wanders, beside the party at two Passes in a row, steps aside at the second (passAside, stepAside). And one who
+ * follows (0x80) and has a conversation - Jhelom's Nostro, freed from the wall's passage - finds his way to the party
+ * (wayStep), where 1985's straight step sticks at the first corner. Classic is 1985's.
  */
 
 import type { Npcs } from '../data/maps.ts';
@@ -166,7 +168,8 @@ export function passAside(
 
 /**
  * C_5293: each of the place's people moves, the last first; the one attacking the party (0xff, beside it), if any.
- * Those `still` (stepped aside this turn: passAside) take no step of their own besides.
+ * Those `still` (stepped aside this turn: passAside) take no step of their own besides. With `ways` (Story and Modern),
+ * a follower who has a conversation steps along his way (wayStep), by C_4E94's rules; with none to be had, 1985's step.
  */
 export function moveTownsfolk(
   map: Uint8Array,
@@ -174,6 +177,7 @@ export function moveTownsfolk(
   party: { x: number; y: number },
   rand: (mask: number) => number,
   still: ReadonlySet<number> = new Set(),
+  ways: FollowWays | null = null,
 ): { attacker: number | null } {
   let attacker: number | null = null;
   for (let i = 31; i >= 0; i--) {
@@ -184,8 +188,93 @@ export function moveTownsfolk(
       continue;
     }
     const [dx, dy] = [party.x - n.x[i], party.y - n.y[i]];
-    if (Math.abs(dx) + Math.abs(dy) >= 2) tryMove(map, n, i, sign(dx), sign(dy), 2, party, rand);
-    else if (m === 0xff) attacker = i;
+    if (Math.abs(dx) + Math.abs(dy) >= 2) {
+      const to = ways && m === 0x80 && n.talk[i] ? wayStep(map, n, i, party, ways.line, rand) : null;
+      if (!to) tryMove(map, n, i, sign(dx), sign(dy), 2, party, rand);
+      else if (mayStep(map, n, i, to[0], to[1], party, rand)) step(n, i, to[0], to[1]);
+    } else if (m === 0xff) attacker = i;
   }
   return { attacker };
+}
+
+/** The squares the town's line is drawn on (viewArt.ts figuresOf), for a follower's way (Story and Modern). */
+export interface FollowWays {
+  line: readonly { x: number; y: number }[];
+}
+
+const WAYS: readonly (readonly [number, number])[] = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+];
+
+/**
+ * Story and Modern: follower `i`'s next square on a shortest way to one beside the party, over ground he may stand on
+ * (groundFor), never through the party; of the ways as short, the one over the fewest of the line's squares (`line`),
+ * the rest by the dice. Planned round the place's other people first (a chest is nobody, as C_4E94 has it); where they
+ * close every way, through them, the step then waiting on whoever stands there. Null where there is no way at all.
+ */
+export function wayStep(
+  map: Uint8Array,
+  n: Npcs,
+  i: number,
+  party: { x: number; y: number },
+  line: readonly { x: number; y: number }[],
+  rand: (mask: number) => number,
+): [number, number] | null {
+  return shortestStep(map, n, i, party, line, true, rand) ?? shortestStep(map, n, i, party, line, false, rand);
+}
+
+function shortestStep(
+  map: Uint8Array,
+  n: Npcs,
+  i: number,
+  party: { x: number; y: number },
+  line: readonly { x: number; y: number }[],
+  people: boolean,
+  rand: (mask: number) => number,
+): [number, number] | null {
+  const start = n.y[i] * 32 + n.x[i];
+  const partyAt = party.y * 32 + party.x;
+  const onLine = new Set(line.map((a) => a.y * 32 + a.x));
+  const taken = new Set<number>();
+  if (people) for (let j = 0; j < 32; j++) if (j !== i && n.baseTile[j] && n.baseTile[j] !== 0x3c) taken.add(n.y[j] * 32 + n.x[j]);
+  const open = (k: number): boolean => k === start || (k !== partyAt && !taken.has(k) && groundFor(n.baseTile[i], map[k]));
+  const near = (k: number): number[] =>
+    WAYS.flatMap(([dx, dy]) => {
+      const [x, y] = [(k % 32) + dx, (k >> 5) + dy];
+      return x < 0 || y < 0 || x > 31 || y > 31 ? [] : [y * 32 + x];
+    });
+  // Out from the squares beside the party, a ring a step: each square's steps to the nearest, and the line's squares
+  // on the fewest-crossing way of that length (its own counted).
+  const far = new Int16Array(1024).fill(-1);
+  const over = new Uint8Array(1024);
+  let ring = near(partyAt).filter(open);
+  for (const k of ring) [far[k], over[k]] = [0, onLine.has(k) ? 1 : 0];
+  while (ring.length) {
+    const next: number[] = [];
+    for (const u of ring)
+      for (const v of near(u)) {
+        if (!open(v)) continue;
+        const cost = over[u] + (onLine.has(v) ? 1 : 0);
+        if (far[v] < 0) {
+          [far[v], over[v]] = [far[u] + 1, cost];
+          next.push(v);
+        } else if (far[v] === far[u] + 1 && cost < over[v]) over[v] = cost;
+      }
+    ring = next;
+  }
+  if (far[start] < 0) return null;
+  let best: number[] = [];
+  let bestCost = Infinity;
+  for (const v of near(start)) {
+    if (v === start || far[v] < 0 || !open(v)) continue;
+    const cost = far[v] * 64 + over[v];
+    if (cost < bestCost) [best, bestCost] = [[v], cost];
+    else if (cost === bestCost) best.push(v);
+  }
+  if (!best.length) return null;
+  const k = best.length === 1 ? best[0] : best[rand(0xff) % best.length];
+  return [k % 32, k >> 5];
 }
