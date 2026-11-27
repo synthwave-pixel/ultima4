@@ -9,7 +9,7 @@ import { enter } from '../../src/u4/game/town.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { avatarLady } from '../../src/u4/game/game.ts';
 import { steps } from './helpers.ts';
-import { chooseLook, LARGE_AT } from '../../src/game/appearanceMenu.ts';
+import { chooseLook, LARGE_AT, MENU_SIDES } from '../../src/game/appearanceMenu.ts';
 import { TitleMenu } from '../../src/game/titleMenu.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
 import type { Place } from '../../src/game/io.ts';
@@ -92,6 +92,47 @@ describe('Ultima IV’s mirror scene', () => {
     m.banner('The Mirror');
     expect(named).toEqual(['The Mirror']);
     expect(u4Mirror(s.g, () => false).lady()).toBe(false);
+  });
+
+  it('flows its water while the screen waits, at the map’s pace: the view under the menu, and the world left of the box', async () => {
+    const s = seen();
+    const log: string[] = [];
+    const fills: number[][] = [];
+    const clips: number[][] = [];
+    s.p.animateTiles = () => void log.push('animate');
+    s.p.fx.tilePx = () => void log.push('view');
+    s.p.fx.tileLarge = (_t, _x, _y, _size, clip) => {
+      log.push('world');
+      clips.push([...clip]);
+    };
+    s.p.draw.fill = (...r: number[]) => void fills.push(r);
+    // Each wait for a key eight passes of the screen's idle (every other tick): the map animates every other pass.
+    const waitKey = s.p.waitKey.bind(s.p);
+    let passes = 0;
+    Object.assign(s.p, {
+      waitKey: async (idle: () => void | Promise<void>) => {
+        log.length = 0;
+        clips.length = 0;
+        for (let i = 0; i < 8; i++) await idle();
+        passes = 8;
+        return waitKey();
+      },
+    });
+    s.p.keys.push(Pad.B);
+    await chooseLook(
+      s.g,
+      { ...DEFAULT_APPEARANCE },
+      u4Mirror(s.g, () => false),
+    );
+    expect(passes).toBe(8);
+    expect(log.filter((l) => l === 'animate')).toHaveLength(4);
+    // After each step of the water, the view drawn again whole (95 squares) and the world beside the box.
+    const first = log.indexOf('animate');
+    expect(log.slice(first + 1).filter((l) => l === 'view').length).toBeGreaterThanOrEqual(95 * 4);
+    expect(clips.length).toBeGreaterThan(0);
+    // The world drawn again only left of the box: the box (its frame from MENU_SIDES) and the figure right of it untouched.
+    for (const c of clips) expect(c).toEqual([0, 0, MENU_SIDES[0] - 1, 95]);
+    expect(fills.filter((f) => f[0] === 0 && f[1] === 0 && f[2] === 319 && f[3] === 95)).toHaveLength(1);
   });
 
   it('shows the Avatar in the player’s look on the colour page, over the grass', () => {

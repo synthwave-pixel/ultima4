@@ -11,7 +11,7 @@
  */
 
 import { LADY } from '../../game/appearance.ts';
-import { chooseLook, LARGE_AT, type MirrorScene } from '../../game/appearanceMenu.ts';
+import { chooseLook, LARGE_AT, MENU_SIDES, type MirrorScene } from '../../game/appearanceMenu.ts';
 import { choose } from '../../game/menu.ts';
 import { readTitleExe } from '../data/titleExe.ts';
 import { companionKey, companionLook } from './dressing.ts';
@@ -32,6 +32,10 @@ const LARGE = 48;
 const ABOVE: [number, number, number, number] = [0, 0, 319, MIRROR_RECT[1] - 9];
 /** The walking Avatar's first frame: the one being made is drawn in its place (Draw.avatar). */
 const AVATAR = 0x14c;
+/** The world behind the menu left of its box, drawn again as its water flows; right of it the figure stands on grass. */
+const BESIDE: [number, number, number, number] = [0, 0, MENU_SIDES[0] - 1, ABOVE[3]];
+/** How many of the screen's passes (every other tick) to each step of the water: the map's pace (play.ts ANIMATE_IDLES). */
+const ANIMATE_PASSES = 2;
 
 /**
  * Ultima IV's mirror scene (MirrorScene): `lady`, how the Avatar is addressed (at the new game, the address just
@@ -42,32 +46,48 @@ export function u4Mirror(g: U4Game, lady: () => boolean, banner: (name: string) 
   // Beyond the view's edge, its edge's square.
   const inView = (x: number, y: number): number =>
     view[Math.max(0, Math.min(ROWS - 1, y)) * COLUMNS + Math.max(0, Math.min(COLUMNS - 1, x))];
+  /** The view grown behind the menu, within `clip`, about the large figure's square (Ultima V's drawWorld). */
+  const grown = (clip: [number, number, number, number]): void => {
+    const fx = g.p.fx;
+    if (!fx.tileLarge) return;
+    const [vx, vy] = VIEW_SQUARE;
+    const [lx, ly] = LARGE_AT;
+    for (let dy = -Math.ceil(ly / LARGE); ly + dy * LARGE <= ABOVE[3]; dy++)
+      for (let dx = -Math.ceil(lx / LARGE); lx + dx * LARGE <= ABOVE[2]; dx++) {
+        const [px, py] = [lx + dx * LARGE, ly + dy * LARGE];
+        if (px > clip[2] || px + LARGE <= clip[0]) continue;
+        const s = sceneSquare(g, inView, vx + dx, vy + dy);
+        fx.tileLarge(s.tile, px, py, LARGE, clip, s.ground, s.place);
+      }
+  };
+  const scene = (step: number): void => {
+    const fx = g.p.fx;
+    const [ax, ay] = VIEW_SQUARE;
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLUMNS; x++) {
+        const [px, py] = [MIRROR_RECT[0] + x * 16, MIRROR_RECT[1] + y * 16];
+        const s = sceneSquare(g, inView, x, y);
+        // The one being made, standing over the square's own tile (Ultima V's drawScene).
+        if (x === ax && y === ay) fx.tilePx(AVATAR + (step & 3), px, py, s.tile, s.ground, s.place);
+        else fx.tilePx(s.tile, px, py, s.ground, undefined, s.place);
+      }
+  };
+  let passes = 0;
   return {
     rect: MIRROR_RECT,
     world: () => {
-      const fx = g.p.fx;
       g.draw.pen = 0;
       g.draw.fill(...ABOVE);
-      if (!fx.tileLarge) return;
-      const [vx, vy] = VIEW_SQUARE;
-      const [lx, ly] = LARGE_AT;
-      for (let dy = -Math.ceil(ly / LARGE); ly + dy * LARGE <= ABOVE[3]; dy++)
-        for (let dx = -Math.ceil(lx / LARGE); lx + dx * LARGE <= ABOVE[2]; dx++) {
-          const s = sceneSquare(g, inView, vx + dx, vy + dy);
-          fx.tileLarge(s.tile, lx + dx * LARGE, ly + dy * LARGE, LARGE, ABOVE, s.ground, s.place);
-        }
+      grown(ABOVE);
     },
-    scene: (step) => {
-      const fx = g.p.fx;
-      const [ax, ay] = VIEW_SQUARE;
-      for (let y = 0; y < ROWS; y++)
-        for (let x = 0; x < COLUMNS; x++) {
-          const [px, py] = [MIRROR_RECT[0] + x * 16, MIRROR_RECT[1] + y * 16];
-          const s = sceneSquare(g, inView, x, y);
-          // The one being made, standing over the square's own tile (Ultima V's drawScene).
-          if (x === ax && y === ay) fx.tilePx(AVATAR + (step & 3), px, py, s.tile, s.ground, s.place);
-          else fx.tilePx(s.tile, px, py, s.ground, undefined, s.place);
-        }
+    scene,
+    // While the screen waits, the water flows as on the map (play.ts idle): the view under the menu, and the world
+    // behind it left of the box, drawn again in the water's next step.
+    wait: (step) => {
+      if (++passes % ANIMATE_PASSES !== 0) return;
+      g.p.animateTiles();
+      scene(step);
+      grown(BESIDE);
     },
     banner,
     lady,
