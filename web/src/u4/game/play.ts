@@ -805,27 +805,8 @@ export class U4Play implements MoveWorld {
     if (s.location === 1 && ground === 0x1b) out.unshift({ label: plainName(this.g, 'Klimb'), act: () => klimb(this.g, say) });
     if (s.location === 1 && ground === 0x1c) out.unshift({ label: 'Descend', act: () => descend(this.g, say) });
     // Someone with a conversation beside the party (CMD_Talk), or a merchant across a counter.
-    if (town)
-      for (const [d, [dx, dy]] of [
-        ['N', [0, -1]],
-        ['E', [1, 0]],
-        ['S', [0, 1]],
-        ['W', [-1, 0]],
-      ] as const) {
-        const n = this.npcs;
-        const at = (x: number, y: number): number => {
-          for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
-          return -1;
-        };
-        let who = -1;
-        for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.talk[i] && n.x[i] === s.x + dx && n.y[i] === s.y + dy) who = i;
-        // A merchant (0x52) across a counter (0x60-0x7E), whose shop the counter's row names (shops.ts shopAt).
-        const [cx, cy] = [s.x + dx, s.y + dy];
-        const counter = cx >= 0 && cy >= 0 && cx <= 31 && cy <= 31 ? town.map[cy * 32 + cx] : -1;
-        if (counter >= 0x60 && counter <= 0x7e && at(cx + dx, cy + dy) >= 0 && n.baseTile[at(cx + dx, cy + dy)] === 0x52)
-          if (shopAt(this.g, cy) >= 0) who = at(cx + dx, cy + dy);
-        if (who >= 0) out.unshift({ label: `Talk (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, talk: d });
-      }
+    for (const d of ['N', 'E', 'S', 'W'] as const)
+      if (this.talkable(d)) out.unshift({ label: `Talk (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, talk: d });
     if (s.transport === BALLOON && !town)
       out.unshift({
         label: s.flying ? 'Land balloon' : plainName(this.g, 'Klimb'),
@@ -901,6 +882,12 @@ export class U4Play implements MoveWorld {
     }
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const d = dirs[raw];
+    // Walking into someone in a town talks to them, as A's menu's Talk would (Ultima V's town.ts bump, the owner's,
+    // 2026-11-27): someone with a conversation, a merchant across a counter. Anyone else is Blocked, as ever.
+    if (d && this.talkable(d)) {
+      await this.talk(d);
+      return true;
+    }
     if (d) {
       // A move - a step, a ship's turn or sail, the balloon's "Drift Only!": said again, it folds with a count (ui/text.ts),
       // as Ultima V's outdoors.ts and town.ts move.
@@ -972,6 +959,34 @@ export class U4Play implements MoveWorld {
     return this.lettered(k);
   }
 
+  /**
+   * Whether Talk that way finds someone (talk.ts talkTo), in a town: someone with a conversation beside the party, or a
+   * merchant (0x52) across a counter (0x60-0x7E) whose shop the counter's row names (shops.ts shopAt).
+   */
+  private talkable(d: Dir): boolean {
+    const town = this.g.town;
+    if (!town) return false;
+    const s = this.p;
+    const n = this.npcs;
+    const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[d];
+    const at = (x: number, y: number): number => {
+      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
+      return -1;
+    };
+    const [cx, cy] = [s.x + dx, s.y + dy];
+    const beside = at(cx, cy);
+    if (beside >= 0 && n.talk[beside]) return true;
+    const counter = cx >= 0 && cy >= 0 && cx <= 31 && cy <= 31 ? town.map[cy * 32 + cx] : -1;
+    const across = at(cx + dx, cy + dy);
+    return counter >= 0x60 && counter <= 0x7e && across >= 0 && n.baseTile[across] === 0x52 && shopAt(this.g, cy) >= 0;
+  }
+
+  /** Talk that way, named as T names it (askDir: "Talk-East", Ultima V's shape), the topics asked on lines of their own. */
+  private async talk(d: Dir): Promise<void> {
+    this.say(`Talk-${{ N: 'North', E: 'East', S: 'South', W: 'West' }[d]}`);
+    await talkTo(this.g, d, this.shopView);
+  }
+
   /** A line of A's menu done, as `command` answers - or BACK, B at its first question: the menu again. */
   private async offered(item: Offer): Promise<boolean | 'held' | Back> {
     const g = this.g;
@@ -979,12 +994,8 @@ export class U4Play implements MoveWorld {
     if (run) return run();
     if (magic === 'cast') return this.cast(true);
     if (magic === 'mix') return (await mixCommand(g, this.magicView), true); // a command: the turn passes, as 1985's
-    if (talk) {
-      // Named as T names it (askDir: "Talk-East", Ultima V's shape: one line in the log, not "Talk Dir:" and the way
-      // wrapped under it), so the topics asked follow on lines of their own.
-      this.say(`Talk-${{ N: 'North', E: 'East', S: 'South', W: 'West' }[talk]}`);
-      await talkTo(g, talk, this.shopView);
-    } else if (attack) {
+    if (talk) await this.talk(talk);
+    else if (attack) {
       // Named as the key's Attack names it (askDir: "Attack: East").
       this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[attack]}`);
       return this.attack(attack);

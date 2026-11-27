@@ -254,6 +254,22 @@ export async function readWord(g: U4Game, prompt: string, max: number): Promise<
 export { matches };
 
 /**
+ * A talk menu's lines as Ultima V's sayMenu orders them (game/talkMenus.ts; the owner's, 2026-11-27): what has not
+ * been asked first, the topics everyone answers (`lead`: Name, Look, Job, Health; Lord British's Help and Health)
+ * before the rest; then what is always there to do (`kept`: Join, Give); then what has been heard, dimmed; Take leave
+ * (`leave`) last - or first, where every topic has been heard and nothing is left to ask. In order within each.
+ */
+export function unaskedFirst<T extends Item>(lines: T[], lead: (l: T) => boolean, kept: (l: T) => boolean, leave: T): T[] {
+  const rank = (l: T): number => (l.dim ? 3 : kept(l) ? 2 : lead(l) ? 0 : 1);
+  const sorted = lines
+    .map((l, i) => ({ l, i }))
+    .sort((a, b) => rank(a.l) - rank(b.l) || a.i - b.i)
+    .map(({ l }) => l);
+  const done = lines.filter((l) => !kept(l)).every((l) => l.dim);
+  return done ? [leave, ...sorted] : [...sorted, leave];
+}
+
+/**
  * "Your Interest:": the topic chosen from the menu, or typed in Keyboard input; 'bye' for Take leave or "bye" typed,
  * 'none' for nothing said (B, or an empty line: C_A4B4 leaves before its roll).
  */
@@ -305,17 +321,19 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
     const label = key(k) ? g.words.forStub(k, false, { own }) : null;
     if (label) lines.push({ label, said, dim: heard(said) });
   }
-  lines.push({ label: 'Join', said: 'join' }, { label: 'Give', said: 'give' }, { label: 'Take leave', said: 'bye' });
-  // The bar where the last answer was asked (the line may have moved, a word learnt since: found by what it says).
-  const start = Math.max(
-    0,
-    lines.findIndex((l) => l.said === bar.said),
+  lines.push({ label: 'Join', said: 'join' }, { label: 'Give', said: 'give' });
+  const shown = unaskedFirst(
+    lines,
+    (l) => STANDARD_TOPICS.includes(l.said),
+    (l) => l.said === 'join' || l.said === 'give',
+    { label: 'Take leave', said: 'bye' },
   );
-  const i = await choose(g, 'Your Interest', lines, start, false, speech.talkMenu(g));
+  // The bar on the first line: what has not been asked, or Take leave where all has (Ultima V's).
+  const i = await choose(g, 'Your Interest', shown, 0, false, speech.talkMenu(g));
   await restoreView(g); // the view put back under it (play.ts restore)
-  const said = i < 0 ? 'none' : lines[i].said;
+  const said = i < 0 ? 'none' : shown[i].said;
   if (i >= 0) bar.said = said;
-  log(g, i < 0 ? 'Bye' : lines[i].label);
+  log(g, i < 0 ? 'Bye' : shown[i].label);
   return said;
 }
 

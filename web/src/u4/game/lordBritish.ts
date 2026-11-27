@@ -16,7 +16,7 @@ import * as speech from '../../game/speech.ts';
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
-import { log, matches, readLine, says, yesNo } from './talk.ts';
+import { log, matches, readLine, says, unaskedFirst, yesNo } from './talk.ts';
 import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
 
@@ -143,16 +143,18 @@ async function asked(g: U4Game, bar: { asks: number | null }): Promise<number> {
   ];
   for (let i = ANSWERED; i < topics.length; i++)
     if (i < ANSWERED + 3 || g.words.forStub(topics[i]) !== null) lines.push({ label: named(i), asks: i, dim: heard(i) });
-  lines.push({ label: 'Take leave', asks: BYE });
-  const start = Math.max(
-    0,
-    lines.findIndex((l) => l.asks === bar.asks),
+  // What has not been asked first, Help and Health leading; the bar on the first line (talk.ts unaskedFirst, Ultima V's).
+  const shown = unaskedFirst(
+    lines,
+    (l) => l.asks === HELP || l.asks === HEALTH,
+    () => false,
+    { label: 'Take leave', asks: BYE },
   );
-  const i = await choose(g, 'Thou asketh', lines, start, false, speech.talkMenu(g));
+  const i = await choose(g, 'Thou asketh', shown, 0, false, speech.talkMenu(g));
   await restoreView(g); // the view put back under it (play.ts restore)
-  if (i >= 0) bar.asks = lines[i].asks;
-  log(g, i < 0 ? 'Bye' : lines[i].label);
-  return i < 0 ? BYE : lines[i].asks;
+  if (i >= 0) bar.asks = shown[i].asks;
+  log(g, i < 0 ? 'Bye' : shown[i].label);
+  return i < 0 ? BYE : shown[i].asks;
 }
 
 /** C_E59B: the audience with Lord British. */

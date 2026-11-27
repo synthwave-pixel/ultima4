@@ -86,8 +86,8 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
 
   it('answers Name, Look, Job and Health as C_A4B4 prints them', async () => {
     const { g, p } = beside(14);
-    // Name; Look, a line down; Job, a line down from Look (the menu opens where the last answer was asked).
-    drive(g, p, [Pad.A, K.Down, Pad.A, K.Down, Pad.A, ...LEAVE]);
+    // Name, Look, Job: each the first line in turn (what has not been asked comes first, the bar on it).
+    drive(g, p, [Pad.A, Pad.A, Pad.A, ...LEAVE]);
     await talkTo(g, 'E');
     expect(p.log).toMatch(/He says: I am\s+Julio/);
     expect(p.log).toMatch(/You see a solemn\s+bard\./);

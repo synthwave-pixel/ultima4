@@ -84,7 +84,12 @@ The music and the effects each have their own level.
 - **Talk by the words you have heard.** Instead of typing a keyword, you
   choose from the words you have heard in the game, so a controller is
   enough. Cheats can add a word you know from elsewhere; Classic input
-  lets you type anything, as in 1985.
+  lets you type anything, as in 1985. What you have not asked yet comes
+  first, Name, Look, Job and Health leading it; what you have heard is
+  greyed below, and Take leave comes first once you have heard it all.
+- **Walk into someone to talk.** In a town, walking into someone with
+  something to say, or into a shop's counter, talks to them, as Talk does;
+  anyone else is still in the way.
 - **Classic input** (Gameplay, offered with a keyboard): every command a
   letter again, as in 1985 (K still climbs and Z shows the stats, though
   every mode calls them Climb and Stats).

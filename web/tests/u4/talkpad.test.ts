@@ -10,7 +10,7 @@ import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { enter, klimb } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
-import { u4Files } from './helpers.ts';
+import { steps, u4Files } from './helpers.ts';
 
 const data = loadU4Data(u4Files());
 
@@ -48,23 +48,13 @@ describe('talk, by controller alone', () => {
     g.s.moves = 64;
     g.s.lastKarmaTalk = 0;
     const menus: string[][] = [];
-    const keys = [
-      Pad.A, // what can be done: Talk (east), first
-      Pad.A,
-      K.Down, // Your Interest: Job
-      K.Down,
-      Pad.A,
-      K.Down, // nature, learnt from his job's answer: two lines on from Job, where the bar stays
-      K.Down,
-      Pad.A,
-      K.Down, // his question: No
-      Pad.A,
-      K.Escape, // Take leave
-    ];
-    let k = 0;
+    // Each line by its name, as the menus order them now (what is not asked first): Talk (east), Job, the word his
+    // job's answer teaches, No to his question, then away.
+    steps(g, p, [Pad.A, 'Talk (east)', 'Job', 'nature', 'No', K.Escape]);
+    const next = p.next!;
     p.next = () => {
       menus.push([...(g.menuShown?.labels ?? [])]);
-      return keys[k++];
+      return next();
     };
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(menus.find((m) => m.length)?.[0]).toBe('Talk (east)'); // the first key is the play loop's, no menu up
@@ -97,44 +87,62 @@ function beside(lb = false): { g: U4Game; p: FakePlatform } {
   return { g, p };
 }
 
-/**
- * Each talk menu as it opened (title, the bar, the lines dimmed), A's menu's Talk (east) taken, then `keys` in turn:
- * a menu opens at the first key, and after each A.
- */
-function talkMenus(g: U4Game, p: FakePlatform, keys: number[]): { title: string; at: number; dim: boolean[] }[] {
-  const shown: { title: string; at: number; dim: boolean[] }[] = [];
+/** Each talk menu as it opened, its lines too. */
+function talkMenusLabelled(g: U4Game, p: FakePlatform, keys: number[]): { title: string; at: number; labels: string[]; dim: boolean[] }[] {
+  const shown: { title: string; at: number; labels: string[]; dim: boolean[] }[] = [];
   let k = 0;
   p.next = () => {
     const m = g.menuShown;
-    // The prompt: A's menu (once); a page of the talk's waiting on a key (his words): a key, while any are to come.
     if (!m) return k < keys.length ? Pad.A : undefined;
-    if (m.title === 'Commands') return k === 0 ? Pad.A : undefined; // Talk (east), its first line
-    if (k === 0 || keys[k - 1] === Pad.A) shown.push({ title: m.title, at: m.at, dim: [...(m.dim ?? [])] });
+    if (m.title === 'Commands') return k === 0 ? Pad.A : undefined;
+    if (k === 0 || keys[k - 1] === Pad.A) shown.push({ title: m.title, at: m.at, labels: [...m.labels], dim: [...(m.dim ?? [])] });
     return keys[k++];
   };
   return shown;
 }
 
-describe('the talk menus keep the bar where the last answer was asked', () => {
-  it("a townsman's: Look asked, the next menu opens on Look, dimmed", async () => {
+describe('the talk menus put what has not been asked first (Ultima V’s sayMenu, the owner’s, 2026-11-27)', () => {
+  it("a townsman's: Look asked, the next opens on the first not asked, Look dimmed below them, Join and Give", async () => {
     const { g, p } = beside();
-    const shown = talkMenus(g, p, [K.Down, Pad.A, K.Escape]);
+    const shown = talkMenusLabelled(g, p, [K.Down, Pad.A, K.Escape]);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     const asks = shown.filter((m) => m.title === 'Your Interest');
-    expect(asks[0].at).toBe(0);
-    expect(asks[1].at).toBe(1); // Look, where it was chosen - not back on Name
-    expect(asks[1].dim[1]).toBe(true);
+    expect(asks[0].labels.slice(0, 4)).toEqual(['Name', 'Look', 'Job', 'Health']);
+    const next = asks[1];
+    expect(next.at).toBe(0);
+    expect(next.labels.slice(0, 3)).toEqual(['Name', 'Job', 'Health']);
+    const look = next.labels.indexOf('Look');
+    expect(next.dim[look]).toBe(true);
+    expect(look).toBeGreaterThan(next.labels.indexOf('Give'));
+    expect(next.labels.at(-1)).toBe('Take leave');
+    // Nothing dimmed above anything not.
+    const firstDim = next.dim.indexOf(true);
+    expect(next.dim.slice(firstDim, -1).every((d) => d)).toBe(true);
   });
 
-  it("Lord British's: Health asked, the next opens on Health, dimmed as a townsman's asked topic is", async () => {
+  it("a townsman's, all heard: Take leave first", async () => {
+    const { g, p } = beside();
+    const slot = g.monsters.talk.indexOf(14);
+    for (const n of ['name', 'look', 'job', 'health', 'keyword1', 'keyword2']) g.words.markHeard(g.s.location, slot, n);
+    const shown = talkMenusLabelled(g, p, [K.Escape]);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    const ask = shown.find((m) => m.title === 'Your Interest')!;
+    expect(ask.labels[0]).toBe('Take leave');
+    expect(ask.at).toBe(0);
+  });
+
+  it("Lord British's: Health asked, the next opens on Help, Health dimmed after what is not asked", async () => {
     const { g, p } = beside(true);
     // Health; his question whether it is well, Yes; then the topics again, and away.
-    const shown = talkMenus(g, p, [K.Down, Pad.A, Pad.A, K.Escape]);
+    const shown = talkMenusLabelled(g, p, [K.Down, Pad.A, Pad.A, K.Escape]);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     const asks = shown.filter((m) => m.title === 'Thou asketh');
     expect(asks.length).toBeGreaterThan(1);
-    expect(asks[1].at).toBe(1);
-    expect(asks[1].dim[1]).toBe(true);
-    expect(asks[1].dim[0]).toBe(false); // Help, not yet asked
+    const next = asks[1];
+    expect(next.at).toBe(0);
+    expect(next.labels[0]).toBe('Help');
+    const health = next.labels.indexOf('Health');
+    expect(next.dim[health]).toBe(true);
+    expect(health).toBe(next.labels.length - 2); // the last of his topics, before Take leave
   });
 });
