@@ -22,10 +22,13 @@ import { artTile, sceneSquare } from './viewArt.ts';
 export const MIRROR_RECT: readonly [number, number, number, number] = [8, 104, 311, 183];
 const COLUMNS = 19;
 const ROWS = 5;
-/** The Avatar's square in the title's view: the grass before Lord British's castle (D_3683's 0x0D-0x0F above it). */
-export const VIEW_SQUARE: readonly [number, number] = [16, 1];
-/** Britannia's square the large figure stands on: the grass before Lord British's castle, the bay to the west. */
-export const WORLD_SQUARE: readonly [number, number] = [86, 108];
+/**
+ * The Avatar's square in the title's view: the grass a square below Lord British's castle (D_3683's 0x0D-0x0F two
+ * above), the forest below it - the castle not over the head (the owner, 2026-11-27).
+ */
+export const VIEW_SQUARE: readonly [number, number] = [16, 2];
+/** Britannia's square the large figure stands on: the grass a square below Lord British's castle, the bay to the west. */
+export const WORLD_SQUARE: readonly [number, number] = [86, 109];
 /** The large figure's square (appearanceMenu.ts LARGE_AT's), and the world behind the menu: above the scene's place. */
 const LARGE = 48;
 const ABOVE: [number, number, number, number] = [0, 0, 319, MIRROR_RECT[1] - 9];

@@ -312,11 +312,13 @@ export class U4Title {
     this.bottom(COPYRIGHT);
   }
 
-  /** `text` in the box's bottom border (put back first: the menu's lines clear its row) - the copyright, or the mirror's name. */
+  /** `text` in the box's bottom border (put back first: the menu's lines clear its row) - the copyright, or none (the mirror's). */
   private bottom(text: string): void {
     const g = this.g;
-    this.fx.image(this.title, 1, 0, BOTTOM_BORDER * 8);
     const t = g.text;
+    t.clearArea(0, BOTTOM_BORDER, 0x27, BOTTOM_BORDER);
+    this.fx.image(this.title, 1, 0, BOTTOM_BORDER * 8);
+    if (!text) return;
     t.moveTo((40 - text.length - 2) >> 1, BOTTOM_BORDER);
     g.print(` ${text} `);
   }

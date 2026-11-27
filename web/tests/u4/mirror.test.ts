@@ -26,14 +26,18 @@ import { testArt } from './remasteredHelpers.ts';
 const view = (s: ReturnType<typeof seen>): number[] => readTitleExe(s.g.data.files.get('TITLE.EXE')).view;
 
 describe('Ultima IV’s mirror scene', () => {
-  it('stands the Avatar before Lord British’s castle, in the title’s view and in Britannia', () => {
+  it('stands the Avatar a square below Lord British’s castle, in the title’s view and in Britannia', () => {
     const s = seen();
     const world = s.g.data.world;
     expect(MIRROR_RECT).toEqual([8, 104, 311, 183]);
+    expect(VIEW_SQUARE).toEqual([16, 2]);
     expect(view(s)[VIEW_SQUARE[1] * 19 + VIEW_SQUARE[0]]).toBe(0x04);
-    expect(view(s)[VIEW_SQUARE[0]]).toBe(0x0e); // the castle's middle above
+    expect(view(s)[(VIEW_SQUARE[1] + 1) * 19 + VIEW_SQUARE[0]]).toBe(0x06); // the forest below (the owner, 2026-11-27)
+    expect(view(s)[VIEW_SQUARE[0]]).toBe(0x0e); // the castle's middle two above, not over the head
+    expect(WORLD_SQUARE).toEqual([86, 109]);
     expect(world[WORLD_SQUARE[1] * 256 + WORLD_SQUARE[0]]).toBe(0x04);
-    expect(world[(WORLD_SQUARE[1] - 1) * 256 + WORLD_SQUARE[0]]).toBe(0x0e);
+    expect(world[(WORLD_SQUARE[1] - 1) * 256 + WORLD_SQUARE[0]]).toBe(0x04);
+    expect(world[(WORLD_SQUARE[1] - 2) * 256 + WORLD_SQUARE[0]]).toBe(0x0e);
   });
 
   it('draws the title’s view square by square in the art, the figure in its step on the Avatar’s square', () => {

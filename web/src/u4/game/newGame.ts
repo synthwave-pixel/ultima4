@@ -126,7 +126,7 @@ const NAME_MENU_ROW = 0x14;
 export interface TitleBox {
   clearBox(): void;
   redraw(): void;
-  /** `name` in the box's bottom border, as the title names the mirror's scene (the copyright's place). */
+  /** `name` in the box's bottom border (the copyright's place); an empty name, the border bare. */
   banner?(name: string): void;
 }
 
@@ -169,7 +169,8 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
           u4Mirror(
             g,
             () => lady,
-            (n) => box.banner?.(n),
+            // The box's bottom border bare: no name for the scene (the owner, 2026-11-27).
+            () => box.banner?.(''),
           ),
         );
         if (!look) {

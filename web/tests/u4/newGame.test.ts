@@ -365,8 +365,8 @@ describe('a new game’s mirror, by controller alone', () => {
   });
 });
 
-describe('the mirror’s name in the title’s box', () => {
-  it('names the scene in the box’s bottom border (row 23) at the new game, the copyright back after', async () => {
+describe('the title’s box at the mirror', () => {
+  it('leaves the box’s bottom border (row 23) bare at the new game’s Appearance screen, the copyright back after', async () => {
     useStore(memoryStore());
     useSaves(ultima4Saves);
     const p = new FakePlatform();
@@ -381,8 +381,8 @@ describe('the mirror’s name in the title’s box', () => {
       return keys[n++];
     };
     await new U4Title(g).content().newCharacter();
-    expect(border).toContain(' The Mirror ');
-    expect(p.rows[23].join('')).not.toContain('The Mirror');
+    expect(border.trim()).toBe('');
+    expect(p.rows[23].join('').trim()).not.toBe('');
     useStore();
   });
 });
