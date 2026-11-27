@@ -5,7 +5,8 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { threadBeads } from '../../src/u4/game/gypsyCards.ts';
 import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
-import { CARD_RECTS, dressOf, gateStep, pagePicture, placeCard, storyArt, tabled } from '../../src/u4/ui/storyPicture.ts';
+import { CARD_RECTS, dressOf, GATE_BOX, gateStep, pagePicture, placeCard, storyArt, tabled } from '../../src/u4/ui/storyPicture.ts';
+import { artTile } from '../../src/u4/game/viewArt.ts';
 import { EGA_RGBA } from '../../src/ui/framebuffer.ts';
 import { TONED } from '../../src/ui/originals.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -35,35 +36,37 @@ function game(look: 'standard' | 'original', tiles: Tiles) {
 }
 const toned = (c: number): number => abgr(TONED[c]);
 const ega = (c: number): number => EGA_RGBA[c];
-const inside = (x: number, y: number, [x1, y1, x2, y2]: readonly number[]): boolean => x >= x1 && x <= x2 && y >= y1 && y <= y2;
 const cardBox = (i: number): number[] => {
   const [x, y, w, h] = CARD_RECTS[i];
   return [x, y, x + w - 1, y + h - 1];
 };
 
-describe('the gate’s mask (gateStep)', () => {
-  it('keeps the risen gate whole, its blue and its grey, and nothing about it', () => {
-    const pic = gateStep(art('TREE'), 24, true);
-    const keep = dressOf(pic).keep!;
-    for (let y = 0; y < 152; y++)
-      for (let x = 0; x < 320; x++) {
-        const k = keep[y * 320 + x];
-        expect(k, `${x},${y}`).toBe(inside(x, y, GATE) ? 1 : 0);
-        if (k) expect([1, 7]).toContain(pic.pixels[y * 320 + x]);
-      }
+describe('the gate’s place (gateStep)', () => {
+  const tree = art('TREE');
+  const at = (p: { pixels: Uint8Array }, x: number, y: number): number => p.pixels[y * 320 + x];
+
+  it('risen whole: its top the gate’s, its ground the willow’s picture with no gate', () => {
+    const pic = gateStep(tree, 24, true);
+    const gate = dressOf(pic).gate!;
+    expect(gate.top).toBe(GATE[1]);
+    expect([...GATE_BOX]).toEqual([...GATE]);
+    for (let y = GATE[1]; y <= GATE[3]; y++) for (let x = GATE[0]; x <= GATE[2]; x++) expect(at(gate.ground, x, y)).toBe(at(tree, x, y));
+    expect(dressOf(pic).keep).toBeNull();
   });
 
-  it('keeps only the rows risen while it rises, and none once it has sunk', () => {
-    const keep = dressOf(gateStep(art('TREE'), 10, true)).keep!;
-    expect(keep[(GATE[3] - 9) * 320 + 80]).toBe(1);
-    expect(keep[(GATE[3] - 10) * 320 + 80]).toBe(0);
-    expect(dressOf(gateStep(art('TREE'), 24, false)).keep).toBeNull();
+  it('rising, its top the rows risen up from the ground; sinking, the rows sunk down, on what it leaves', () => {
+    expect(dressOf(gateStep(tree, 10, true)).gate!.top).toBe(GATE[3] + 1 - 10);
+    const sinking = dressOf(gateStep(tree, 10, false)).gate!;
+    expect(sinking.top).toBe(GATE[1] + 10);
+    // What the gate leaves (TREE's frame bytes 3-5, row 152): the ground it sinks into.
+    expect(at(sinking.ground, GATE[0] + 10, GATE[1] + 21)).toBe(at(tree, 24 + 10, 152 + 21));
+    expect(dressOf(gateStep(tree, 24, false)).gate).toBeNull();
   });
 
-  it('dresses the story’s pages: the gate’s (3, 4) kept, the abacus’s (23) a table', () => {
-    expect(dressOf(pagePicture(art, 3)).keep).not.toBeNull();
-    expect(dressOf(pagePicture(art, 23))).toEqual({ keep: null, table: true });
-    expect(dressOf(pagePicture(art, 0))).toEqual({ keep: null, table: false });
+  it('dresses the story’s pages: the gate’s (3, 4) a gate, the abacus’s (23) a table', () => {
+    expect(dressOf(pagePicture(art, 3)).gate).not.toBeNull();
+    expect(dressOf(pagePicture(art, 23))).toEqual({ keep: null, table: true, gate: null });
+    expect(dressOf(pagePicture(art, 0))).toEqual({ keep: null, table: false, gate: null });
   });
 });
 
@@ -92,12 +95,40 @@ describe('the table (tabled)', () => {
 });
 
 describe('the story’s pictures shown, dressed', () => {
-  it('in Remastered, the moongate in the PC’s own colours, the willow and grass about it toned', () => {
-    const { g, fb } = game(...REMASTERED);
+  /** The figures grown (figureLarge): tile, where, how large, and the clip. */
+  const figures = (p: { fx: { figureLarge?: unknown } }): unknown[][] => {
+    const drawn: unknown[][] = [];
+    p.fx.figureLarge = (...a: unknown[]) => void drawn.push(a);
+    return drawn;
+  };
+
+  it('in Remastered, the moongate the game’s own tile, glow and all, on the willow’s ground toned', () => {
+    const { g, p, fb } = game(...REMASTERED);
+    const drawn = figures(p);
     new StoryScreen(g).show(gateStep(art('TREE'), 24, true));
-    for (let y = GATE[1]; y <= GATE[3]; y++) for (let x = GATE[0]; x <= GATE[2]; x++) expect(shownAt(fb, x, y)).toBe(ega(egaAt(fb, x, y)));
-    expect(shownAt(fb, 60, 80)).toBe(toned(egaAt(fb, 60, 80)));
-    expect(shownAt(fb, 80, 75)).toBe(ega(1)); // the gate's blue, the tile's
+    expect(drawn).toEqual([[artTile(g, 0x43), GATE[0], GATE[1], 24, [...GATE]]]);
+    // Under it, the ground the gate stands on, toned as the rest.
+    for (let y = GATE[1]; y <= GATE[3]; y++)
+      for (let x = GATE[0]; x <= GATE[2]; x++) expect(shownAt(fb, x, y)).toBe(toned(art('TREE').pixels[y * 320 + x]));
+  });
+
+  it('in Remastered, the tile rising out of the ground and sinking into it, cut at its row', () => {
+    const { g, p } = game(...REMASTERED);
+    const drawn = figures(p);
+    const s = new StoryScreen(g);
+    s.show(gateStep(art('TREE'), 10, true));
+    s.show(gateStep(art('TREE'), 10, false));
+    s.show(gateStep(art('TREE'), 24, false));
+    expect(drawn.map((d) => d[2])).toEqual([GATE[3] + 1 - 10, GATE[1] + 10]);
+    for (const d of drawn) expect(d[4]).toEqual([...GATE]);
+  });
+
+  it('in PC EGA, the story’s own gate as the PC drew it, and no tile', () => {
+    const { g, p, fb } = game(...PC_EGA);
+    const drawn = figures(p);
+    new StoryScreen(g).show(gateStep(art('TREE'), 24, true));
+    expect(drawn).toEqual([]);
+    expect(shownAt(fb, 80, 75)).toBe(ega(1));
   });
 
   it('in Remastered, the cards in the PC’s own colours, the table dark green, the abacus’s shadow grey', () => {

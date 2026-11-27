@@ -25,23 +25,29 @@ export const CARD_RECTS: readonly [number, number, number, number][] = [
 
 /**
  * How a story picture's toned pass is dressed in Remastered (storyScreen.ts show; the owner's, 2026-11-27): `keep`, the
- * pixels left out of it, 1 each, so they show the PC's own colours - the moongate (its blue the in-game tile's) and the
- * cards; `table`, the gypsy's table (the ABACUS's) laid in the vegetation's dark green, its shadow grey (tabled).
+ * pixels left out of it, 1 each, so they show the PC's own colours - the cards; `table`, the gypsy's table (the
+ * ABACUS's) laid in the vegetation's dark green, its shadow grey (tabled); `gate`, the moongate drawn as the game's.
  */
 export interface SceneDress {
   keep: Uint8Array | null;
   table: boolean;
+  /**
+   * The moongate, where it stands in the picture: `top`, its first row (rising out of the ground or sinking into it,
+   * it is cut at the ground's row, GATE_BOX's foot); `ground`, the picture as it is with no gate (the willow's, or what
+   * the gate leaves) - in Remastered the toned pass shows the ground, and the in-game moongate's own tile stands on it.
+   */
+  gate: { top: number; ground: Indexed } | null;
 }
 
 /** Each picture's dress, kept beside it as it is made (gateStep, placeCard, pagePicture, asTable). */
 const dresses = new WeakMap<Indexed, SceneDress>();
 
 /** Picture `p`'s dress: none, where nothing was asked of it. */
-export const dressOf = (p: Indexed): SceneDress => dresses.get(p) ?? { keep: null, table: false };
+export const dressOf = (p: Indexed): SceneDress => dresses.get(p) ?? { keep: null, table: false, gate: null };
 
 function dressed(p: Indexed): SceneDress {
   let d = dresses.get(p);
-  if (!d) dresses.set(p, (d = { keep: null, table: false }));
+  if (!d) dresses.set(p, (d = { keep: null, table: false, gate: null }));
   return d;
 }
 
@@ -100,22 +106,31 @@ const GATE_ROWS = 24;
  */
 export function gateStep(tree: Indexed, k: number, rising: boolean): Indexed {
   const out = top(tree);
-  // The gate's own rows (its frame, bytes 0-2) kept out of the toned pass: in the PC's colours, its blue the tile's.
-  const gate = (rows: number, y: number): void => keepOut(out, GATE_X * 8, y, 24, rows);
+  // Where the gate stands, and the ground under it (the willow's, rising; what it leaves, sinking): in Remastered the
+  // in-game moongate's tile is drawn there instead, on the ground toned (storyScreen.ts show; the owner's, 2026-11-27).
+  const gate = (at: number, ground: Indexed): void => void (dressed(out).gate = { top: at, ground });
+  const left = (): Indexed => {
+    const g = top(tree);
+    copy(g, tree, 3, GATE_ROWS, 3, FRAMES_Y, GATE_Y, GATE_X);
+    return g;
+  };
   if (k >= GATE_ROWS) {
     copy(out, tree, 3, GATE_ROWS, rising ? 0 : 3, FRAMES_Y, GATE_Y, GATE_X);
-    if (rising) gate(GATE_ROWS, GATE_Y);
+    if (rising) gate(GATE_Y, top(tree));
   } else if (rising) {
     copy(out, tree, 3, k, 0, FRAMES_Y, GATE_Y + GATE_ROWS - k, GATE_X);
     copy(out, tree, 3, GATE_ROWS - k, GATE_X, GATE_Y, GATE_Y, GATE_X);
-    gate(k, GATE_Y + GATE_ROWS - k);
+    gate(GATE_Y + GATE_ROWS - k, top(tree));
   } else {
     copy(out, tree, 3, k, 3, FRAMES_Y, GATE_Y, GATE_X);
     copy(out, tree, 3, GATE_ROWS - k, 0, FRAMES_Y, GATE_Y + k, GATE_X);
-    gate(GATE_ROWS - k, GATE_Y + k);
+    gate(GATE_Y + k, left());
   }
   return out;
 }
+
+/** The gate's place (EGA pixels, inclusive): its tile is cut at its foot, the ground's row. */
+export const GATE_BOX: readonly [number, number, number, number] = [GATE_X * 8, GATE_Y, GATE_X * 8 + 23, GATE_Y + GATE_ROWS - 1];
 
 /** The picture page `i` (0-23) shows once its words are printed (C_2883's switch), the gate as it then stands. */
 export function pagePicture(art: StoryArt, i: number): Indexed {

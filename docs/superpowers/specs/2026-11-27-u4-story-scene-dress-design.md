@@ -52,3 +52,13 @@ something only Ultima IV's pictures need.
 - Laid cards are kept.
 - The table's recolour.
 - `show`'s toned pass in Remastered recolours and keeps; in PC EGA it keeps but doesn't recolour.
+
+## Revised (2026-11-27): the gate as the in-game tile
+
+The owner, seeing the PC's flat blue, asked for the gate to match the in-game tile, glow and all. In Remastered the
+story's gate is now drawn as the moongate's own tile (artTile 0x43, Ultima V's), grown to the gate's 24 by 24 place
+(Effects.figureLarge, Ultima V's #74: see-through about it, within a clip), standing on the ground the gate stands on,
+toned: the willow's picture with no gate, rising; what it leaves, sinking. Rising and sinking, the tile is cut at the
+gate's foot, the ground's row. The gate is no longer kept out of the toned pass. The cards' margins (the table seen about
+them) are the table's, dark green; only the cards' own pixels are kept.
+

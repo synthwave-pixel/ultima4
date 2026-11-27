@@ -15,7 +15,8 @@ import { choose, restoreView } from '../../game/menu.ts';
 import { blinker, waitMark } from '../../game/waitMark.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource, litOver } from '../ui/titlePicture.ts';
-import { dressOf, PICTURE_H, storyArt, tabled, type StoryArt } from '../ui/storyPicture.ts';
+import { dressOf, GATE_BOX, PICTURE_H, storyArt, tabled, type StoryArt } from '../ui/storyPicture.ts';
+import { artTile } from './viewArt.ts';
 import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 
@@ -59,6 +60,9 @@ export function printRows(g: U4Game, text: string): void {
   });
 }
 
+/** The moongate risen whole (Remastered: Ultima V's moongate, artMap.ts 0x43). */
+const MOONGATE = 0x43;
+
 export class StoryScreen {
   /** Whether the page on show was set by the look (fx.prose), its steps read through fx.proseNext. */
   private prose = false;
@@ -86,9 +90,14 @@ export class StoryScreen {
     // (storyPicture.ts SceneDress, the owner's, 2026-11-27): what it keeps - the moongate, the cards - left out of the
     // scene, in the PC's colours; the gypsy's table, where Remastered tones it, in the dark green, its shadow grey.
     const dress = dressOf(pic);
-    const lit = dress.table && enhanced(g) && g.options.tiles === 'modern-pc' ? tabled(pic) : pic;
+    const toned = enhanced(g) && g.options.tiles === 'modern-pc';
+    // The moongate as the game's own tile (Ultima V's, glowing), standing on the ground toned where the gate stood.
+    const gate = toned && dress.gate && fx.figureLarge ? dress.gate : null;
+    const base = gate ? gate.ground : pic;
+    const lit = dress.table && toned ? tabled(base) : base;
     fx.image(asResource([pic]), 0, 0, 0);
     fx.image(litOver([lit], [dress.keep]), 0, 0, 0, 0, 'scene');
+    if (gate) fx.figureLarge?.(artTile(g, MOONGATE), GATE_BOX[0], gate.top, 24, [...GATE_BOX]);
     this.pic = pic;
   }
 

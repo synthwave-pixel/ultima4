@@ -78,13 +78,10 @@ describe("the story's pages", () => {
     for (const [look, tiles] of [PC_EGA, RETRO]) expect(off(page(look, tiles).fb, [0, 0, 319, 199], ega)).toEqual([]);
   });
 
-  it('the gate’s frames toned as pages are, but the gate itself, which keeps the PC’s colours (storyDress.test.ts)', () => {
+  it('the gate’s frames toned as pages are, where the screen draws no tile for it (storyDress.test.ts: where it does)', () => {
     const art = storyArt(files);
     const gate = page(...REMASTERED, gateStep(art('TREE'), 12, true));
-    // The gate's twelve rows risen (x 72-95, y 80-91) the PC's own; the rest of the willow's picture toned.
-    expect(off(gate.fb, [0, 0, 319, 79], lit)).toEqual([]);
-    expect(off(gate.fb, [96, 80, 319, 151], lit)).toEqual([]);
-    expect(off(gate.fb, [72, 80, 95, 91], ega)).toEqual([]);
+    expect(off(gate.fb, [0, 0, 319, 151], lit)).toEqual([]);
   });
 });
 
