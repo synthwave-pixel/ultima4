@@ -14,7 +14,7 @@ import { TitleMenu } from '../../src/game/titleMenu.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
 import type { Place } from '../../src/game/io.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
-import { MIRROR_RECT, u4Mirror, VIEW_SQUARE, WORLD_SQUARE } from '../../src/u4/game/mirror.ts';
+import { MIRROR_RECT, u4Mirror, VIEW_SQUARE } from '../../src/u4/game/mirror.ts';
 import { artTile } from '../../src/u4/game/viewArt.ts';
 import { Framebuffer, HI, HI_WIDTH } from '../../src/ui/framebuffer.ts';
 import { CELL } from '../../src/ui/standardArt.ts';
@@ -26,18 +26,13 @@ import { testArt } from './remasteredHelpers.ts';
 const view = (s: ReturnType<typeof seen>): number[] => readTitleExe(s.g.data.files.get('TITLE.EXE')).view;
 
 describe('Ultima IV’s mirror scene', () => {
-  it('stands the Avatar a square below Lord British’s castle, in the title’s view and in Britannia', () => {
+  it('stands the Avatar a square below Lord British’s castle, above the forest, in the title’s view', () => {
     const s = seen();
-    const world = s.g.data.world;
     expect(MIRROR_RECT).toEqual([8, 104, 311, 183]);
     expect(VIEW_SQUARE).toEqual([16, 2]);
     expect(view(s)[VIEW_SQUARE[1] * 19 + VIEW_SQUARE[0]]).toBe(0x04);
     expect(view(s)[(VIEW_SQUARE[1] + 1) * 19 + VIEW_SQUARE[0]]).toBe(0x06); // the forest below (the owner, 2026-11-27)
     expect(view(s)[VIEW_SQUARE[0]]).toBe(0x0e); // the castle's middle two above, not over the head
-    expect(WORLD_SQUARE).toEqual([86, 109]);
-    expect(world[WORLD_SQUARE[1] * 256 + WORLD_SQUARE[0]]).toBe(0x04);
-    expect(world[(WORLD_SQUARE[1] - 1) * 256 + WORLD_SQUARE[0]]).toBe(0x04);
-    expect(world[(WORLD_SQUARE[1] - 2) * 256 + WORLD_SQUARE[0]]).toBe(0x0e);
   });
 
   it('draws the title’s view square by square in the art, the figure in its step on the Avatar’s square', () => {
@@ -58,7 +53,7 @@ describe('Ultima IV’s mirror scene', () => {
     }
   });
 
-  it('lays the player’s Britannia behind the menu, grown, the figure on the grass before the castle', () => {
+  it('grows the title’s view behind the menu, the figure on its square: the grass, the forest below (the owner, 2026-11-27)', () => {
     const s = seen();
     const fills: number[][] = [];
     const large: { tile: number; x: number; y: number; size: number; clip: number[]; place?: Place | undefined }[] = [];
@@ -67,10 +62,13 @@ describe('Ultima IV’s mirror scene', () => {
     u4Mirror(s.g, () => false).world();
     expect(fills).toContainEqual([0, 0, 319, 95]);
     const under = large.find((l) => l.x === LARGE_AT[0] && l.y === LARGE_AT[1]);
-    expect(under?.place).toMatchObject({ map: 0, x: WORLD_SQUARE[0], y: WORLD_SQUARE[1] });
+    expect(under?.place).toMatchObject({ map: 0, x: VIEW_SQUARE[0], y: VIEW_SQUARE[1] });
+    expect(under?.tile).toBe(artTile(s.g, 0x04));
+    const below = large.find((l) => l.x === LARGE_AT[0] && l.y === LARGE_AT[1] + l.size);
+    expect(below?.tile).toBe(artTile(s.g, 0x06));
     for (const l of large) {
       expect(l.clip).toEqual([0, 0, 319, 95]);
-      expect(l.tile).toBe(artTile(s.g, s.g.world[l.place!.y * 256 + l.place!.x]));
+      expect(l.tile).toBe(artTile(s.g, view(s)[l.place!.y * 19 + l.place!.x]));
     }
     const covers = (x: number, y: number): boolean => large.some((l) => x >= l.x && x < l.x + l.size && y >= l.y && y < l.y + l.size);
     for (const [x, y] of [

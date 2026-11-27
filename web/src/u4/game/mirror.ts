@@ -4,8 +4,8 @@
  * Ultima IV's mirror (plan 8g): Ultima V's Appearance screen (game/appearanceMenu.ts chooseLook) in a scene of Ultima
  * IV's own, read from the player's files - under the menu the title's view of Britannia (TITLE.EXE's D_3683, the 19
  * by 5 squares C_05A4 draws at y 104 inside the title's box), the Avatar standing on the grass before Lord British's
- * castle; behind the menu the player's Britannia (WORLD.MAP) grown to the large figure's size, as Ultima V's drawWorld
- * lays its own, the figure on the grass before the same castle, Britain's bay to the west. Drawn in Remastered's art
+ * castle; behind the menu the same view grown to the large figure's size, about the figure on its square (as Ultima
+ * V's drawWorld lays its Britannia): the grass, the forest below (the owner, 2026-11-27). Drawn in Remastered's art
  * (viewArt.ts artTile), the only look the mirror is offered in. Ultima IV has no mirror in its world: the title's view
  * stands for the bedroom Ultima V shows its own in.
  */
@@ -27,9 +27,7 @@ const ROWS = 5;
  * above), the forest below it - the castle not over the head (the owner, 2026-11-27).
  */
 export const VIEW_SQUARE: readonly [number, number] = [16, 2];
-/** Britannia's square the large figure stands on: the grass a square below Lord British's castle, the bay to the west. */
-export const WORLD_SQUARE: readonly [number, number] = [86, 109];
-/** The large figure's square (appearanceMenu.ts LARGE_AT's), and the world behind the menu: above the scene's place. */
+/** The large figure's square (appearanceMenu.ts LARGE_AT's), and the view grown behind the menu: above the scene's place. */
 const LARGE = 48;
 const ABOVE: [number, number, number, number] = [0, 0, 319, MIRROR_RECT[1] - 9];
 /** The walking Avatar's first frame: the one being made is drawn in its place (Draw.avatar). */
@@ -44,8 +42,6 @@ export function u4Mirror(g: U4Game, lady: () => boolean, banner: (name: string) 
   // Beyond the view's edge, its edge's square.
   const inView = (x: number, y: number): number =>
     view[Math.max(0, Math.min(ROWS - 1, y)) * COLUMNS + Math.max(0, Math.min(COLUMNS - 1, x))];
-  const world = g.world;
-  const inWorld = (x: number, y: number): number => world[(y & 0xff) * 256 + (x & 0xff)];
   return {
     rect: MIRROR_RECT,
     world: () => {
@@ -53,11 +49,11 @@ export function u4Mirror(g: U4Game, lady: () => boolean, banner: (name: string) 
       g.draw.pen = 0;
       g.draw.fill(...ABOVE);
       if (!fx.tileLarge) return;
-      const [wx, wy] = WORLD_SQUARE;
+      const [vx, vy] = VIEW_SQUARE;
       const [lx, ly] = LARGE_AT;
       for (let dy = -Math.ceil(ly / LARGE); ly + dy * LARGE <= ABOVE[3]; dy++)
         for (let dx = -Math.ceil(lx / LARGE); lx + dx * LARGE <= ABOVE[2]; dx++) {
-          const s = sceneSquare(g, inWorld, (wx + dx) & 0xff, (wy + dy) & 0xff);
+          const s = sceneSquare(g, inView, vx + dx, vy + dy);
           fx.tileLarge(s.tile, lx + dx * LARGE, ly + dy * LARGE, LARGE, ABOVE, s.ground, s.place);
         }
     },
