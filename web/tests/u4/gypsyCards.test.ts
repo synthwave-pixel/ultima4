@@ -10,7 +10,7 @@ import { readingFor, rounds } from '../../src/u4/game/newGame.ts';
 import { picture } from '../../src/data/images.ts';
 import { farewell } from '../../src/u4/game/storyPages.ts';
 import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
-import { CARD_RECTS, pagePicture, storyArt } from '../../src/u4/ui/storyPicture.ts';
+import { CARD_RECTS, greyOf, pagePicture, storyArt } from '../../src/u4/ui/storyPicture.ts';
 import { MockRandom } from '../mockRandom.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
@@ -169,16 +169,61 @@ describe('the gypsy’s cards in Retro, the keyboard read as a controller (the o
 });
 
 describe('the gypsy’s cards in Enhanced, by controller alone', () => {
-  it('the d-pad lights a card, its fire on it, and A takes it', async () => {
+  it('the d-pad lights a card, and A takes it - no fire on it (the owner’s, 2026-11-27)', async () => {
     const s = consult([Pad.A, 0, K.Right, 0, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Left, Pad.A]).flat()], { enhanced: true });
     const { reading } = await s.run();
     expect(reading.asked[0].won).toBe(reading.asked[0].b);
     expect(reading.asked.slice(1).every((q) => q.won === q.a)).toBe(true);
     expect(s.choices[0]).toEqual({ lit: -1, layout: U4_CHOICE });
     expect(s.choices[1].lit).toBe(1);
-    expect(s.fires).toContainEqual([...CARD_RECTS[1]]);
-    expect(s.fires.at(-1)).toBeNull();
+    expect(s.fires.every((f) => f === null)).toBe(true);
     expect(s.rows.every((r) => r === '')).toBe(true); // nothing printed: the look set it all
+  });
+
+  it('shows both cards in colour while none is lit; the one not lit in greys (the owner’s, 2026-11-27)', async () => {
+    const s = consult([Pad.A, 0, K.Right, 0, K.Left, 0, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Left, Pad.A]).flat()], {
+      enhanced: true,
+    });
+    // The picture as the PC's pass draws it (no mask: not the toned pass over it), at each choice the band shows.
+    let shown: Indexed | null = null;
+    s.p.fx.image = (res, i) => {
+      const v = picture(res, i);
+      if (v?.width !== 320 || v.height !== 152 || v.mask) return;
+      const pixels = new Uint8Array(320 * 152);
+      for (let y = 0; y < 152; y++)
+        for (let x = 0; x < 320; x++) pixels[y * 320 + x] = (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+      shown = { width: 320, height: 152, pixels, palette: abacus.palette };
+    };
+    const seen: { lit: number; pic: Indexed }[] = [];
+    const choice = s.p.fx.choice!.bind(s.p.fx);
+    s.p.fx.choice = (q, a, b, lit, layout) => (seen.push({ lit, pic: shown! }), choice(q, a, b, lit, layout));
+    const { reading } = await s.run();
+    const q = reading.asked[0];
+    /** Card `side`'s rect on `pic` against its virtue's card: 'colour', 'grey' (each pixel its colour's grey, or the table's margin), or 'other'. */
+    const how = (pic: Indexed, side: 0 | 1): string => {
+      const v = side ? q.b : q.a;
+      const file = readPicture(files, t.cardFiles[v >> 1].replace('.EGA', ''), 'ega');
+      const [fx, [px, py, w, h]] = [v & 1 ? 216 : 8, CARD_RECTS[side]];
+      let [colour, grey, changed] = [true, true, 0];
+      for (let y = py; y < py + h; y++)
+        for (let x = 0; x < w; x++) {
+          const [got, want] = [pic.pixels[y * 320 + px + x], file.pixels[y * 320 + fx + x]];
+          if (got !== want) colour = false;
+          if (got !== want && got !== greyOf(want)) grey = false;
+          if (got !== want) changed++;
+        }
+      return colour ? 'colour' : grey && changed > 1000 ? 'grey' : 'other';
+    };
+    // The first question: none lit as the cards appear, then the right, then the left.
+    const first = seen.slice(0, 3);
+    expect(first.map((c) => c.lit)).toEqual([-1, 1, 0]);
+    expect([how(first[0].pic, 0), how(first[0].pic, 1)]).toEqual(['colour', 'colour']);
+    expect([how(first[1].pic, 0), how(first[1].pic, 1)]).toEqual(['grey', 'colour']);
+    expect([how(first[2].pic, 0), how(first[2].pic, 1)]).toEqual(['colour', 'grey']);
+  });
+
+  it('greys a colour by its brightness: black, dark grey, light grey or white', () => {
+    expect([0, 1, 4, 2, 6, 9, 8, 7, 12, 10, 11, 14, 15].map(greyOf)).toEqual([0, 0, 8, 8, 8, 8, 8, 7, 7, 7, 7, 15, 15]);
   });
 
   it('lights no card first (no answer chosen for the player), the arrows saying how; A with none lit a hint', async () => {

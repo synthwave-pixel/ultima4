@@ -9,8 +9,8 @@
  * Answered per look, as Ultima V's gypsy is (intro.ts dilemma, chooseBowl): in Retro (or wherever the look sets
  * nothing) the dilemma printed as 1985 printed it, A or B typed, a controller's A answering A and its B answering B;
  * in Enhanced the question and its answers set anew in the band under the cards (fx.choice, Ultima IV's layout), the
- * d-pad lighting a card - its answer white, its fire on it (fx.stage) - and A taking it; A or B typed with letters
- * input answer at once; B at a card nothing.
+ * d-pad lighting a card - its answer white, the other card in greys (the owner's, 2026-11-27: no fire on it, nearer
+ * 1985's) - and A taking it; A or B typed with letters input answer at once; B at a card nothing.
  */
 
 import { splitQuestion } from '../../game/intro.ts';
@@ -20,7 +20,7 @@ import { K, Pad } from '../../game/io.ts';
 import type { ChoiceLayout } from '../../ui/storyText.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { str, type TitleTables } from '../data/titleExe.ts';
-import { asTable, CARD_RECTS, pagePicture, placeBead, placeCard, STORY_PAGES } from '../ui/storyPicture.ts';
+import { asTable, greyCard, pagePicture, placeBead, placeCard, STORY_PAGES } from '../ui/storyPicture.ts';
 import type { U4Game } from './game.ts';
 import { rounds, type Reading } from './newGame.ts';
 import type { StoryScreen } from './storyScreen.ts';
@@ -45,9 +45,9 @@ const MORE_CARDS = 0x36;
 const LAST_CARDS = 0x37;
 const UPON_THE_TABLE = 0x38;
 const NAMES = 0x39;
-/** The moment in the fire after a card is taken (Ultima V's chooseBowl's): frames of 33 ms. */
-const FIRE_FRAMES = 14;
+/** The d-pad's frames, 33 ms; the moment the card taken is shown, the other grey, before the beads (Ultima V's chooseBowl's). */
 const FRAME_MS = 33;
+const TAKEN_MS = 14 * FRAME_MS;
 
 const A = 0x41;
 const B = 0x42;
@@ -81,17 +81,18 @@ export const CARD_HINT = 'Left or right to choose a card, then A.';
 const HINT_FRAMES = 45;
 
 /**
- * The Enhanced look's answer: the d-pad lights a card (its answer white, its fire stirring), A (or Return, or Z) takes
- * the one lit - with none lit, a hint for a while in the question's place (CARD_HINT); A or B typed with letters input
+ * The Enhanced look's answer: the d-pad lights a card (its answer white, the other card in greys; both in colour while
+ * none is lit), A (or Return, or Z) takes the one lit - with none lit, a hint for a while in the question's place (CARD_HINT); A or B typed with letters input
  * takes that card at once. 0 the left, 1 the right.
  */
-async function chooseCard(g: U4Game, question: string, left: string, right: string): Promise<number> {
+async function chooseCard(g: U4Game, s: StoryScreen, pic: Indexed, question: string, left: string, right: string): Promise<number> {
   const fx = g.p.fx;
-  const now = (): number => g.p.now?.() ?? performance.now();
   let lit = -1;
   let taken = false;
   let hint = 0;
   const show = (q: string): void => void fx.choice?.(q, ...cued(left, right, lit), lit, U4_CHOICE);
+  // The cards as the lit one leaves them: the other in greys.
+  const lay = (): void => s.show(lit < 0 ? pic : greyCard(pic, lit ? 0 : 1));
   // The keys held or waiting from the pages before let go, and a press as the cards appear (fresh), as typeAnswer's.
   g.p.breakHolds?.();
   g.p.flushKeys();
@@ -103,6 +104,7 @@ async function chooseCard(g: U4Game, question: string, left: string, right: stri
       if (g.options.input !== 'controller' && (typed === A || typed === B)) {
         lit = typed - A;
         taken = true;
+        lay();
         show(question);
       } else {
         const k = asPad(g, raw);
@@ -111,6 +113,7 @@ async function chooseCard(g: U4Game, question: string, left: string, right: stri
         if (to !== lit) {
           lit = to;
           hint = 0;
+          lay();
           show(question);
         } else if (a && lit >= 0) taken = true;
         else if (a) {
@@ -121,15 +124,10 @@ async function chooseCard(g: U4Game, question: string, left: string, right: stri
       }
     }
     if (hint > 0 && --hint === 0) show(question);
-    fx.stage?.({ figure: null, fire: lit >= 0 ? CARD_RECTS[lit] : null, now: now() });
     if (taken) break;
     await g.p.sleep(FRAME_MS);
   }
-  for (let i = 0; i < FIRE_FRAMES; i++) {
-    fx.stage?.({ figure: null, fire: CARD_RECTS[lit], now: now() });
-    await g.p.sleep(FRAME_MS);
-  }
-  fx.stage?.(null);
+  await g.p.sleep(TAKEN_MS);
   return lit;
 }
 
@@ -175,7 +173,7 @@ export async function consultGypsy(g: U4Game, t: TitleTables, s: StoryScreen): P
     if (split) {
       s.page(pic, '');
       side = g.p.fx.choice?.(split.question, ...cued(split.a, split.b, -1), -1, U4_CHOICE)
-        ? await chooseCard(g, split.question, split.a, split.b)
+        ? await chooseCard(g, s, pic, split.question, split.a, split.b)
         : await typeAnswer(g, s, pic, dilemma);
     } else side = await typeAnswer(g, s, pic, dilemma);
     const won = side === 0 ? a : b;

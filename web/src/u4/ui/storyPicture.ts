@@ -9,6 +9,7 @@
  */
 
 import type { GameFiles } from '../../data/files.ts';
+import { EGA_PALETTE } from '../../data/ega.ts';
 import { readPicture } from '../data/pictures.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { copy } from './titlePicture.ts';
@@ -180,6 +181,33 @@ export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string
   keepOut(on, x, y, w, h);
   const keep = dressed(on).keep!;
   for (let k = 0; k < w * h; k++) if (table[k]) keep[(y + Math.floor(k / w)) * on.width + x + (k % w)] = 0;
+}
+
+/** The EGA's greys, darkest first: black, dark grey, light grey, white (0, 85, 170 and 255 a channel). */
+const GREYS = [0, 8, 7, 15];
+
+/** EGA colour `c` as the EGA's grey nearest its brightness (luma): black, dark grey, light grey or white. */
+export function greyOf(c: number): number {
+  const rgb = EGA_PALETTE[c];
+  const luma = 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 0xff) + 0.114 * (rgb & 0xff);
+  return GREYS[Math.round(luma / 85)];
+}
+
+/**
+ * `p` with the card on `side` in greys (greyOf): the card not lit while a card is (the owner's, 2026-11-27) - its own
+ * pixels, the ones kept out of the toned pass, not the table's margin about it. A copy, dressed as `p` is.
+ */
+export function greyCard(p: Indexed, side: 0 | 1): Indexed {
+  const d = dressOf(p);
+  const out: Indexed = { ...p, pixels: p.pixels.slice() };
+  const [x, y, w, h] = CARD_RECTS[side];
+  for (let r = y; r < y + h; r++)
+    for (let c = x; c < x + w; c++) {
+      const k = r * p.width + c;
+      if (!d.keep || d.keep[k]) out.pixels[k] = greyOf(out.pixels[k]);
+    }
+  dresses.set(out, { ...d });
+  return out;
 }
 
 /** A bead on the abacus for virtue `v` at question `q` (C_2B2A): white where chosen, black where not (ABACUS's row 187). */
