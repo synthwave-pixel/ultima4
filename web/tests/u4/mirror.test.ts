@@ -9,7 +9,9 @@ import { enter } from '../../src/u4/game/town.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { avatarLady } from '../../src/u4/game/game.ts';
 import { steps } from './helpers.ts';
-import { LARGE_AT } from '../../src/game/appearanceMenu.ts';
+import { chooseLook, LARGE_AT } from '../../src/game/appearanceMenu.ts';
+import { TitleMenu } from '../../src/game/titleMenu.ts';
+import { U4Title } from '../../src/u4/game/title.ts';
 import type { Place } from '../../src/game/io.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { MIRROR_RECT, u4Mirror, VIEW_SQUARE, WORLD_SQUARE } from '../../src/u4/game/mirror.ts';
@@ -245,5 +247,43 @@ describe('the mirror in a town, by controller alone', () => {
     const unmade = inBritain(false);
     unmade.g.remastered = null;
     expect(await offered(unmade)).not.toContain('Mirror');
+  });
+});
+
+/**
+ * The Appearance screen's box over the mirror's scene (Ultima V's #72, menu.ts framedBox's room): Ultima IV's title
+ * keeps a dialog to eleven rows, the box is twelve, so it takes the screen's top, its frame ending above the scene's
+ * border (y 96) - not centred on the screen, where the scene, drawn each step of the walk, covered its last rows.
+ */
+describe('the Appearance screen’s box, above the mirror’s scene', () => {
+  /** The box's frame (EGA pixels, inclusive) at Ultima IV's title, or in play after it, for the Avatar or a companion. */
+  const frameOf = async (inPlay: boolean, who?: { name: string; base: number; lady: boolean }): Promise<number[]> => {
+    const s = seen();
+    const g = s.g;
+    new TitleMenu(g, new U4Title(g).content());
+    g.inPlay = inPlay;
+    let frame: number[] = [];
+    s.p.draw.chrome = (_on, _row, only) => {
+      if (only) frame = [...only];
+    };
+    s.p.keys.push(Pad.B);
+    await chooseLook(
+      g,
+      { ...DEFAULT_APPEARANCE },
+      u4Mirror(g, () => false),
+      who,
+    );
+    return frame;
+  };
+
+  it('at the title, from the screen’s top to above the scene’s border, every row in it', async () => {
+    const frame = await frameOf(false);
+    expect(frame[1]).toBe(0);
+    expect(frame[3]).toBe(MIRROR_RECT[1] - 9);
+  });
+
+  it('in a town’s mirror, and for a companion, above the scene too', async () => {
+    expect((await frameOf(true))[3]).toBeLessThanOrEqual(MIRROR_RECT[1] - 9);
+    expect((await frameOf(false, { name: 'Iolo', base: 0x22, lady: false }))[3]).toBeLessThanOrEqual(MIRROR_RECT[1] - 9);
   });
 });
