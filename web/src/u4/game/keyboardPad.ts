@@ -20,16 +20,43 @@ export function padKey(g: U4Game, raw: number): number {
   return g.options.input === 'controller' ? asPad(g, raw) : raw;
 }
 
+/** Where each game stood at its last command: the scene (place, floor, level, fight) and the square. */
+const stood = new WeakMap<U4Game, { scene: string; x: number; y: number }>();
+
+/**
+ * A command asked for in a new scene breaks the keys held down (Ultima V's input.ts noteScene; the owner's,
+ * 2026-11-27), so a direction held does not walk on into what comes next: a place entered or left, a floor of Lord
+ * British's castle, a dungeon's level, a fight begun or ended, or a jump of more than a square (a moongate, a
+ * whirlpool) - measured the short way round Britannia (256 squares) or a dungeon's level (8), which wrap.
+ */
+export function noteScene(g: U4Game): void {
+  const s = g.s;
+  const scene = `${s.location}:${g.town?.floor ?? 0}:${g.inDungeon ? s.z : 0}:${g.inCombat ? 1 : 0}`;
+  const was = stood.get(g);
+  stood.set(g, { scene, x: s.x, y: s.y });
+  if (!was) return;
+  const wrap = g.outdoors ? 0x100 : g.inDungeon ? 8 : 0;
+  const near = (d: number): boolean => {
+    if (wrap === 0) return Math.abs(d) <= 1;
+    const m = ((d % wrap) + wrap) % wrap;
+    return Math.min(m, wrap - m) <= 1;
+  };
+  const jumped = !g.inCombat && !(near(s.x - was.x) && near(s.y - was.y));
+  if (jumped || scene !== was.scene) g.p.breakHolds?.();
+}
+
 /** Ultima V's turning cursor (game/input.ts rawKey): its four frames, from 5, in the font's symbols. */
 const CURSOR_FIRST = 5;
 const CURSOR_FRAMES = 4;
 
 /**
- * The next key at a prompt (waitKey, `idle` meanwhile), read by padKey: never a letter that is no button. In Enhanced,
+ * The next key at a prompt (waitKey, `idle` meanwhile), read by padKey: never a letter that is no button - the keys
+ * held let go first where the scene is new (noteScene). In Enhanced,
  * where `cursor` asks it (not Ztats' pages), Ultima V's cursor turns where the text's cursor stands, a frame each idle,
  * and the key rubs it out (input.ts rawKey); never drawn, nothing is rubbed out. Retro shows none, as 1985.
  */
 export async function promptKey(g: U4Game, idle: () => void, cursor = true): Promise<number> {
+  noteScene(g);
   const t = g.text;
   let frame = 0;
   let drawn = false;

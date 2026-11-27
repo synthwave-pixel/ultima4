@@ -25,7 +25,7 @@ import { levelFor, lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
-import { heard, refused, refusedNoMore } from './journal.ts';
+import { heard, journalNotice, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
 
@@ -108,6 +108,15 @@ export function learnFrom(g: U4Game, text: string): void {
   learnTurned(g, text);
   learnSpaced(g, text);
   heard(g, text);
+  // A clue taken down (by anyone's words: the townsfolk's, a merchant's, Hawkwind's, Lord British's): said in the log,
+  // so the player knows to look (Ultima V's). The window being written to is left as it was.
+  if (journalNotice(g)) {
+    const was = g.text.current;
+    toLog(g);
+    if (g.text.win.x !== 0) g.print('\n');
+    g.print('Journal updated\n');
+    g.text.select(was);
+  }
 }
 
 /** `text` to the log as `says` prints it there - one paragraph, wrapped - whatever the Dialog setting; not learnt from. */

@@ -306,7 +306,9 @@ describe('the merchants’ words, the Dialog on the log', () => {
     it(`prints the ${nameOf(v)} visit to the log as before, no marks added`, async () => {
       const { p, log, box } = await visit(v, 'log');
       expect(box).toBe('');
-      expect(createHash('sha1').update(p.log).digest('hex'), log).toBe(LOG_BEFORE[nameOf(v)]);
+      // (Less the journal's "Journal updated", said since where a clue is taken down: Ultima V's, the owner's, 2026-11-27.)
+      const before = p.log.replace(/\n?Journal updated\n/g, (m) => (m.startsWith('\n') ? '\n' : ''));
+      expect(createHash('sha1').update(before).digest('hex'), log).toBe(LOG_BEFORE[nameOf(v)]);
     });
   }
 });

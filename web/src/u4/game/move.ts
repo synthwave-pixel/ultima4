@@ -47,6 +47,8 @@ export const WIND_NAMES = ['West', 'North', 'East', 'South'];
 
 /** What a move asks of the game around it. */
 export interface MoveWorld {
+  /** The keys typed ahead let go (at "Blocked!", Ultima V's town.ts): a run held into a wall waits for a fresh press. */
+  flushKeys?(): void;
   p: Party;
   npcs: Npcs;
   /** The squares around the party now, the creatures and the gate on them (view.ts around). */
@@ -123,6 +125,7 @@ const click = (w: MoveWorld): EffectName => (w.p.transport === HORSE_W || w.p.tr
 function blocked(w: MoveWorld): void {
   w.say('Blocked!');
   w.effect?.('blocked');
+  w.flushKeys?.();
 }
 
 function go(w: MoveWorld, d: Dir): void {

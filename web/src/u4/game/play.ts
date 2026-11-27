@@ -55,7 +55,7 @@ import { fightMarks, type FightShow } from './fightShow.ts';
 import { autoShown } from './autocombat.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
-import { chestUnder, openChest } from './chest.ts';
+import { chestUnder, deftest, openChest } from './chest.ts';
 import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
@@ -65,7 +65,7 @@ import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
-import { castCommand, watchMana } from './magic.ts';
+import { castCommand, castShortcut, shortcutCasts, watchMana } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
 import { search, somethingHere, type SearchView } from './search.ts';
 import { opensPause, pauseMenu } from './pause.ts';
@@ -400,6 +400,9 @@ export class U4Play implements MoveWorld {
   }
   around(): Around {
     return this.near;
+  }
+  flushKeys(): void {
+    this.g.p.flushKeys();
   }
   /** The effects a move asked for (move.ts MoveWorld.effect), played once it is made (sounded). */
   private readonly asked: EffectName[] = [];
@@ -842,6 +845,19 @@ export class U4Play implements MoveWorld {
       if (stillToUse(this.g)) out.unshift(use);
       else out.push(use);
     }
+    // The spells the moment calls for, each its own line, cast without asking who (magic.ts shortcutCasts, Ultima V's):
+    // after what the place itself offers, since that is why the party came here, and the wound will keep.
+    for (const sc of shortcutCasts(this.g))
+      out.push({
+        label: sc.label,
+        act: () => {},
+        run: async () => {
+          const cast = await castShortcut(this.g, this.magicView, sc);
+          this.refresh();
+          this.panel();
+          return cast || 'held';
+        },
+      });
     // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
@@ -887,6 +903,42 @@ export class U4Play implements MoveWorld {
     if (d && this.talkable(d)) {
       await this.talk(d);
       return true;
+    }
+    // And into a door east or west, opens it - a locked one jimmied with a key where there is one, else Open says why
+    // not (Ultima V's town.ts bump, the owner's, 2026-11-27). The PC opens sideways only (town.ts STEP).
+    if ((d === 'E' || d === 'W') && this.g.town) {
+      const x = this.p.x + (d === 'E' ? 1 : -1);
+      const t = x >= 0 && x <= 0x1f ? this.g.town.map[this.p.y * 32 + x] : -1;
+      const way = d === 'E' ? 'East' : 'West';
+      const say = (text: string): void => this.say(text);
+      if (t === 0x3a && this.p.keys > 0) {
+        say(`Jimmy lock! Dir: ${way}`);
+        jimmy(g, d, say);
+        return true;
+      }
+      if (t === 0x3a || t === 0x3b) {
+        say(`Open: ${way}`);
+        open(g, d, say);
+        await this.sounded();
+        return true;
+      }
+    }
+    // A step off a town's edge asks first in Enhanced (Ultima V's town.ts, the owner's, 2026-11-27): Stay, or B, keeps
+    // the party where it stood, no turn. The keys held let go, so a direction held does not ask again and again.
+    if (d && this.offEdge(d) && enhanced(g)) {
+      g.p.breakHolds?.();
+      const loc = this.p.location;
+      const place = loc === 1 ? 'the castle' : g.data.exe.placeNames[loc - 1];
+      // The question in the log, as Ultima V asks it, its answers in a box low in the view (playList.ts), the answer
+      // said after it.
+      this.say(`Leave ${place}?`);
+      const i = await chooseInPlay(g, `Leave ${place}?`, [{ label: 'Leave' }, { label: 'Stay' }], 0, () => this.panel());
+      this.say(i === 0 ? 'Leave' : 'Stay');
+      this.refresh();
+      if (i !== 0) {
+        this.clockStill = true;
+        return 'held';
+      }
     }
     if (d) {
       // A move - a step, a ship's turn or sail, the balloon's "Drift Only!": said again, it folds with a count (ui/text.ts),
@@ -979,6 +1031,14 @@ export class U4Play implements MoveWorld {
     const counter = cx >= 0 && cy >= 0 && cx <= 31 && cy <= 31 ? town.map[cy * 32 + cx] : -1;
     const across = at(cx + dx, cy + dy);
     return counter >= 0x60 && counter <= 0x7e && across >= 0 && n.baseTile[across] === 0x52 && shopAt(this.g, cy) >= 0;
+  }
+
+  /** Whether a step `d` on foot or horse would take the party past a town's edge (move.ts: 'left'). */
+  private offEdge(d: Dir): boolean {
+    if (!this.g.town) return false;
+    const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[d];
+    const [x, y] = [this.p.x + dx, this.p.y + dy];
+    return x < 0 || y < 0 || x > 0x1f || y > 0x1f;
   }
 
   /** Talk that way, named as T names it (askDir: "Talk-East", Ultima V's shape), the topics asked on lines of their own. */
@@ -1166,7 +1226,7 @@ export class U4Play implements MoveWorld {
     const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
     let who = 0;
     if (s.size > 1) {
-      who = await pickMember(g, () => this.panel(), g.data.exe.dungeon.lines.whoOpens, { able }); // on the panel
+      who = await pickMember(g, () => this.panel(), g.data.exe.dungeon.lines.whoOpens, { able, start: deftest(g, able) }); // on the panel
       if (who < 0) return fromMenu ? BACK : false;
       if (fromMenu) say('Get Chest!');
     }
@@ -1392,7 +1452,9 @@ export class U4Play implements MoveWorld {
           // follower who has a conversation finds his way, off the line's squares where the ways tie (townsfolk.ts).
           const ways = easedKarma(g.options.rules) ? { line: this.lineSquares() } : null;
           const { attacker } = moveTownsfolk(town.map, this.npcs, this.p, (m) => this.rand(m), aside, ways);
-          if (town.door?.turns === 1) void playEffect(g, 'doorClose');
+          // The door swinging shut heard where it is in view (the view's eleven squares: Ultima V's town.ts).
+          const d = town.door;
+          if (d?.turns === 1 && Math.abs(d.x - this.p.x) <= 5 && Math.abs(d.y - this.p.y) <= 5) void playEffect(g, 'doorClose');
           closeDoor(town);
           if (attacker !== null) {
             // C_5293's aggressive townsman beside the party: "Attacked by", and the fight (C_7DFE).

@@ -87,9 +87,24 @@ The music and the effects each have their own level.
   lets you type anything, as in 1985. What you have not asked yet comes
   first, Name, Look, Job and Health leading it; what you have heard is
   greyed below, and Take leave comes first once you have heard it all.
-- **Walk into someone to talk.** In a town, walking into someone with
-  something to say, or into a shop's counter, talks to them, as Talk does;
-  anyone else is still in the way.
+- **Walk into someone to talk, or into a door to open it.** In a town,
+  walking into someone with something to say, or into a shop's counter,
+  talks to them, as Talk does; anyone else is still in the way. Walking
+  into a door opens it, and a locked one is jimmied with a key if you have
+  one. "Blocked!" lets go the keys you typed ahead, and a door shutting is
+  heard only where you can see it.
+- **A held direction stops at a new place.** Entering or leaving a town,
+  a castle floor, a dungeon level, a fight starting or ending, or a
+  moongate's jump lets go of the keys held down, so you don't walk on
+  into what comes next.
+- **"Leave Moonglow?"** In Enhanced, a step off a town's edge asks first:
+  Leave or Stay. Retro leaves at once, as 1985 did.
+- **The spells the moment calls for.** A's menu offers Cast (Heal) while
+  someone is hurt and Cast (Cure) while someone is poisoned, on the one
+  worst off, and Cast (Light) in a dungeon's dark - cast without asking
+  who. "Who opens?" at a chest starts on the most dexterous member.
+- **"Journal updated"** in the log when someone tells you something the
+  journal takes down.
 - **Classic input** (Gameplay, offered with a keyboard): every command a
   letter again, as in 1985 (K still climbs and Z shows the stats, though
   every mode calls them Climb and Stats).

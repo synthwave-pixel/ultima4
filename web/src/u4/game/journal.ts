@@ -225,6 +225,22 @@ function note(g: U4Game, who: string, place: number, text: string, words: string
   if (!text || j.notes.some((n) => n.text === text)) return;
   j.notes.push({ who, place, text, move: g.s.moves, words });
   if (j.notes.length > MAX_NOTES) j.notes.splice(0, j.notes.length - MAX_NOTES);
+  noted.add(g);
+}
+
+/** The games a note was taken in since it was last told (journalNotice), and the move it was last told in. */
+const noted = new WeakSet<U4Game>();
+const told = new WeakMap<U4Game, number>();
+
+/**
+ * Whether to say "Journal updated" now (Ultima V's modernKarma.ts journalUpdated; the owner's, 2026-11-27): a note
+ * taken since last asked, and nothing said of one yet this move - however many are taken in it.
+ */
+export function journalNotice(g: U4Game): boolean {
+  if (!noted.delete(g)) return false;
+  if (told.get(g) === g.s.moves) return false;
+  told.set(g, g.s.moves);
+  return true;
 }
 
 /** What the journal hears of things by their names (the port's words), each kept in `named` once heard. */

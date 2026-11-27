@@ -38,6 +38,17 @@ export function chestUnder(g: U4Game): number | 'map' | 'dungeon' | null {
   return null;
 }
 
+/**
+ * Who should open a chest ("Who opens?" starts on them; Ultima V's bumpAct.ts, the owner's, 2026-11-27): the most
+ * dexterous of those `able`, since a trap is evaded by dexterity (openChest); the first of them where they are even.
+ */
+export function deftest(g: U4Game, able: (i: number) => boolean): number {
+  const s = g.s;
+  let best = -1;
+  for (let i = 0; i < s.size; i++) if (able(i) && (best < 0 || s.members[i].dex > s.members[best].dex)) best = i;
+  return Math.max(0, best);
+}
+
 /** C_722F, C_7150, C_70F1: the chest underfoot opened by member `opener` (-1: no one, every trap evaded). */
 export function openChest(g: U4Game, opener: number, say: (text: string) => void): void {
   const s = g.s;

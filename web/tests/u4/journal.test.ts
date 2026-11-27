@@ -79,6 +79,19 @@ describe("the journal's state (journal.ts)", () => {
     expect(g.journal.notes.at(-1)?.who).toBe(flow(r.name));
   });
 
+  it('says "Journal updated" in the log when a clue is taken down, once a move (Ultima V’s, the owner’s, 2026-11-27)', async () => {
+    const { g, p, r } = talkingTo(MOONGLOW, 3);
+    g.options.dialog = 'log';
+    const updated = (): number => (p.log.match(/Journal updated/g) ?? []).length;
+    await says(g, r.job);
+    expect(updated()).toBe(0); // no clue
+    await says(g, r.answer2);
+    expect(updated()).toBe(1);
+    await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
+    await says(g, r.answer2); // said again: no note, nothing said
+    expect(updated()).toBe(1);
+  });
+
   it('takes down a reply after a clue’s question with its question', async () => {
     // Yew's Talfourd (record 5): his question follows RUNE; the No tells where the rune is.
     const { g, r } = talkingTo(YEW, 5);

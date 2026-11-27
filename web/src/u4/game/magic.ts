@@ -479,13 +479,20 @@ const HANDLERS: Handler[] = [
 ];
 
 /**
- * CMD_Cast from the spell on, member `caster` casting `spell`: its name said; "None left!" with none mixed; the
+ * CMD_Cast from the spell on, member `caster` casting `spell` (on `given`, a member already chosen, where it asks who):
+ * its name said; "None left!" with none mixed; the
  * mixture spent and "M.P. too low!" with too little magic; refused where it will not work, both paid in Classic (in
  * Story and Modern nothing spent, 'backed'); its question;
  * both paid (C_63B4), "Failed!" under Negate; its effect. 'unasked' where its question was backed out of (B): nothing
  * spent, the spells to be offered again (B one level back: castBy).
  */
-export async function castSpell(g: U4Game, view: MagicView, caster: number, spell: number): Promise<'cast' | 'backed' | 'unasked'> {
+export async function castSpell(
+  g: U4Game,
+  view: MagicView,
+  caster: number,
+  spell: number,
+  given?: number,
+): Promise<'cast' | 'backed' | 'unasked'> {
   const s = g.s;
   const m = s.members[caster];
   const exe = g.data.exe;
@@ -522,7 +529,8 @@ export async function castSpell(g: U4Game, view: MagicView, caster: number, spel
     failed(g, view);
     return 'cast';
   }
-  const answer = h.ask ? await h.ask(g, view, caster) : null;
+  // `given`: whom the spell is for, already chosen (shortcutCasts: A's menu's Cast (Heal), Cast (Cure)) - not asked.
+  const answer = given !== undefined ? given : h.ask ? await h.ask(g, view, caster) : null;
   if (h.ask && answer === null) return 'unasked';
   pay();
   await playEffect(g, 'castNotes', cost); // C_63B4: sound(10, the cost), then the warble flashed
@@ -580,6 +588,64 @@ export function watchMana(g: U4Game, panel: (weigh?: (m: number) => Mark | null)
 }
 
 /** How many spells member `i` could cast now: a mixture of it and the magic for it. */
+/** A spell the moment calls for, cast from A's menu without further asking: who casts it, and on whom (or no one). */
+export interface Shortcut {
+  spell: number;
+  caster: number;
+  on: number | null;
+  label: string;
+}
+
+const [CURE, HEAL, LIGHT] = [2, 7, 11];
+
+/**
+ * The spells the moment calls for, out of a fight (Ultima V's magic.ts shortcutCasts, the ultima3 port's; the owner's,
+ * 2026-11-27), each where someone can cast it - its mixture mixed, their magic enough, awake: a heal while anyone is
+ * hurt, for the one worst off; a cure while anyone is poisoned, likewise; a light in a dungeon's dark. The caster the
+ * one of the most magic. Named as Ultima V's lines are, "Cast (Heal)".
+ */
+export function shortcutCasts(g: U4Game): Shortcut[] {
+  const s = g.s;
+  const exe = g.data.exe;
+  if (inFight(g)) return [];
+  const caster = (spell: number): number => {
+    let best = -1;
+    for (let i = 0; i < s.size; i++)
+      if (
+        conscious(g, i) &&
+        s.mixtures[spell] > 0 &&
+        s.members[i].mp >= exe.spellMp[spell] &&
+        (best < 0 || s.members[i].mp > s.members[best].mp)
+      )
+        best = i;
+    return best;
+  };
+  const worst = (needs: (i: number) => boolean): number => {
+    let at = -1;
+    const ratio = (i: number): number => s.members[i].hp / Math.max(1, s.members[i].maxHp);
+    for (let i = 0; i < s.size; i++) if (needs(i) && (at < 0 || ratio(i) < ratio(at))) at = i;
+    return at;
+  };
+  const out: Shortcut[] = [];
+  const offer = (spell: number, on: number | null): void => {
+    const by = caster(spell);
+    if (by >= 0) out.push({ spell, caster: by, on, label: `Cast (${exe.spellNames[spell]})` });
+  };
+  const hurt = worst((i) => alive(g, i) && s.members[i].hp < s.members[i].maxHp);
+  if (hurt >= 0) offer(HEAL, hurt);
+  const poisoned = worst((i) => s.members[i].status === 'P');
+  if (poisoned >= 0) offer(CURE, poisoned);
+  if (inDungeon(g) && s.flying === 0) offer(LIGHT, null);
+  return out;
+}
+
+/** A shortcut cast (shortcutCasts): "Cast Spell!", and the spell by its caster on its member, nothing asked. */
+export async function castShortcut(g: U4Game, view: MagicView, sc: Shortcut): Promise<boolean> {
+  view.say(g.data.exe.magic.lines.castSpell);
+  const cast = await castSpell(g, view, sc.caster, sc.spell, sc.on ?? undefined);
+  return cast === 'cast';
+}
+
 function ready(g: U4Game, i: number): number {
   const exe = g.data.exe;
   return exe.spellMp.filter((cost, sp) => g.s.mixtures[sp] > 0 && g.s.members[i].mp >= cost).length;

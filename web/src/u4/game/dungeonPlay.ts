@@ -22,7 +22,7 @@ import { promptKey } from './keyboardPad.ts';
 import type { Item } from '../../game/menu.ts';
 import { saveOptions } from '../../game/settings.ts';
 import { holeUp, type CampView } from './camp.ts';
-import { chestUnder, openChest } from './chest.ts';
+import { chestUnder, deftest, openChest } from './chest.ts';
 import { fightRoom, startFight, type CombatView } from './combat.ts';
 import { partyDead, raised } from './death.ts';
 import {
@@ -51,7 +51,7 @@ import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { musicAtPrompt } from './music.ts';
 import { journalScreen, JOURNAL_KEY, type JournalView } from './journalScreen.ts';
-import { castCommand, watchMana } from './magic.ts';
+import { castCommand, castShortcut, shortcutCasts, watchMana } from './magic.ts';
 import { mixCommand } from './mix.ts';
 import { awake } from './move.ts';
 import { peer, type VisionView } from './peer.ts';
@@ -121,7 +121,7 @@ async function getChest(g: U4Game, screen: DungeonScreen, fromMenu = false): Pro
   const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
   let who = 0;
   if (s.size > 1) {
-    who = await pickMember(g, () => screen.panel(), g.data.exe.dungeon.lines.whoOpens, { able }); // on the panel
+    who = await pickMember(g, () => screen.panel(), g.data.exe.dungeon.lines.whoOpens, { able, start: deftest(g, able) }); // on the panel
     if (who < 0) return fromMenu ? BACK : 'held'; // B one level back (playList.ts)
     if (late) say(g.data.exe.dungeon.lines.getChest);
   }
@@ -158,6 +158,9 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   if (held(g).length) out.push({ label: 'Use', run: async () => (await useCommand(g, screen.use, true)) || 'held' });
   // On an altar of the Abyss with a stone held: the stones Used at once, first (abyss.ts).
   if (onAbyssAltar(g) && s.stones) out.unshift({ label: 'Use stones', run: async () => (await useStones(g, screen.use), true) });
+  // The spells the moment calls for - a heal, a cure, a light in the dark - cast without asking who (magic.ts
+  // shortcutCasts, Ultima V's).
+  for (const sc of shortcutCasts(g)) out.push({ label: sc.label, run: async () => (await castShortcut(g, screen.magic, sc)) || 'held' });
   out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic, true)) || 'held' });
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
   out.push({ label: counted('Peer at a gem', s.gems), enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });

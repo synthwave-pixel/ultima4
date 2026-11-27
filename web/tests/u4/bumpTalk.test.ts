@@ -30,7 +30,11 @@ const log = (p: FakePlatform): string[] =>
     .filter((r) => r !== '');
 
 /** Britain, its people standing still; `keys` played, then whatever the conversation asks answered with B. */
-async function inBritain(keys: number[], setUp: (g: U4Game) => number[] | void = () => {}): Promise<{ g: U4Game; p: FakePlatform }> {
+async function inBritain(
+  keys: number[],
+  setUp: (g: U4Game) => number[] | void = () => {},
+  passes = 6,
+): Promise<{ g: U4Game; p: FakePlatform }> {
   const { g, p } = party();
   [g.s.x, g.s.y] = g.data.exe.places[5]; // Britain
   enter(g, () => {});
@@ -40,7 +44,7 @@ async function inBritain(keys: number[], setUp: (g: U4Game) => number[] | void =
   keys = setUp(g) ?? keys;
   let i = 0;
   let bs = 0;
-  p.next = () => (i < keys.length ? keys[i++] : bs++ < 6 ? Pad.B : undefined);
+  p.next = () => (i < keys.length ? keys[i++] : bs++ < passes ? Pad.B : undefined);
   await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
   return { g, p };
 }
@@ -95,5 +99,99 @@ describe('walking into someone in a town', () => {
     });
     expect(log(p).some((r) => r.includes('Blocked'))).toBe(true);
     expect(log(p).some((r) => r.includes('Talk-'))).toBe(false);
+  });
+});
+
+/**
+ * Walking into a door east or west opens it (Ultima V's town.ts bump, the owner's, 2026-11-27): a locked one jimmied
+ * with a key where there is one, else Open's "Can't!". The PC opens sideways only, so north and south are Blocked.
+ */
+describe('walking into a door in a town', () => {
+  /** Britain, nobody about, the party west of a door (`tile`: 0x3B a door, 0x3A locked) with open ground under it. */
+  const atDoor = (tile: number, keys: number) => (g: U4Game) => {
+    const t = g.town!;
+    let at = -1;
+    for (let i = 0; i < 32 * 32 && at < 0; i++) if (t.map[i] === 0x3b && i % 32 > 0 && [0x3e, 0x3f, 0x04].includes(t.map[i - 1])) at = i;
+    expect(at).toBeGreaterThan(0);
+    t.map[at] = tile;
+    [g.s.x, g.s.y] = [(at % 32) - 1, Math.floor(at / 32)];
+    for (let i = 0; i < 32; i++) g.monsters.baseTile[i] = 0;
+    g.s.keys = keys;
+    return [K.Right];
+  };
+
+  it('opens a door', async () => {
+    const { g, p } = await inBritain([], atDoor(0x3b, 0), 1);
+    expect(log(p).some((r) => r.endsWith('Open: East'))).toBe(true);
+    expect(log(p)).toContain('Opened!');
+    expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3e);
+  });
+
+  it('jimmies a locked door with a key, the key spent', async () => {
+    const { g, p } = await inBritain([], atDoor(0x3a, 2), 1);
+    expect(log(p).some((r) => r.includes('Jimmy lock!'))).toBe(true);
+    expect(g.s.keys).toBe(1);
+    expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3b);
+  });
+
+  it('says why a locked door will not open without a key', async () => {
+    const { g, p } = await inBritain([], atDoor(0x3a, 0), 1);
+    expect(log(p)).toContain("Can't!");
+    expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3a);
+  });
+});
+
+describe('small things a step does (Ultima V’s town.ts, the owner’s, 2026-11-27)', () => {
+  it('"Blocked!" lets go the keys typed ahead; a step does not', async () => {
+    let flushed = 0;
+    const counting = (g: U4Game, wall: boolean) => {
+      (g.p as { flushKeys: () => void }).flushKeys = () => void flushed++;
+      const t = g.town!;
+      for (let i = 0; i < 32; i++) g.monsters.baseTile[i] = 0;
+      // A square with a wall east of it (0x7F... any unwalkable), or open ground east.
+      for (let at = 33; at < 32 * 31; at++) {
+        const [x, y] = [at % 32, Math.floor(at / 32)];
+        if (x > 29 || ![0x04, 0x3e, 0x3f].includes(t.map[at])) continue;
+        const east = t.map[at + 1];
+        if (wall ? east === 0x7f : [0x04, 0x3e, 0x3f].includes(east)) {
+          [g.s.x, g.s.y] = [x, y];
+          return [K.Right];
+        }
+      }
+      throw new Error('no square');
+    };
+    flushed = 0;
+    const blocked = await inBritain([], (g) => counting(g, true), 0);
+    expect(log(blocked.p).some((r) => r.includes('Blocked'))).toBe(true);
+    const afterBlocked = flushed;
+    flushed = 0;
+    await inBritain([], (g) => counting(g, false), 0);
+    expect(afterBlocked).toBeGreaterThan(flushed);
+  });
+
+  it('a door shutting is heard where it is in view, not across the town', async () => {
+    const heard = async (far: boolean): Promise<string[]> => {
+      const named: string[] = [];
+      await inBritain(
+        [],
+        (g) => {
+          (g.sound as { named?: (n: string) => Promise<void> }).named = async (n) => void named.push(n);
+          const t = g.town!;
+          for (let i = 0; i < 32; i++) g.monsters.baseTile[i] = 0;
+          let at = -1;
+          for (let i = 0; i < 32 * 32 && at < 0; i++) if (t.map[i] === 0x3b) at = i;
+          const [x, y] = [at % 32, Math.floor(at / 32)];
+          t.map[at] = 0x3e;
+          t.door = { x, y, turns: 1 };
+          // Beside it, or out of the view's eleven squares (more than five away).
+          [g.s.x, g.s.y] = far ? [x > 15 ? x - 8 : x + 8, y] : [x, y];
+          return [Pad.B];
+        },
+        0,
+      );
+      return named;
+    };
+    expect(await heard(false)).toContain('doorClose');
+    expect(await heard(true)).not.toContain('doorClose');
   });
 });
