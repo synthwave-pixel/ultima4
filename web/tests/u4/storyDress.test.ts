@@ -67,6 +67,23 @@ describe('the gate’s mask (gateStep)', () => {
   });
 });
 
+describe('the cards’ mask (placeCard)', () => {
+  it('keeps the card’s own pixels, not the table’s light green about it (its margin, its rounded corners)', () => {
+    const pic = pagePicture(art, 23);
+    placeCard(pic, art, t.cardFiles, 0, 0);
+    const keep = dressOf(pic).keep!;
+    const [x, y, w, h] = CARD_RECTS[0];
+    // The rect's corner and its edge's margin: the table's light green, left to the table's dress.
+    expect(pic.pixels[y * 320 + x]).toBe(10);
+    expect(keep[y * 320 + x]).toBe(0);
+    expect(keep[(y + 2) * 320 + x + 2]).toBe(0);
+    // Inside the card's frame: kept.
+    expect(keep[(y + h / 2) * 320 + x + w / 2]).toBe(1);
+    // Every light green pixel on the rect's edge is left.
+    for (let r = y; r < y + h; r++) for (const c of [x, x + w - 1]) if (pic.pixels[r * 320 + c] === 10) expect(keep[r * 320 + c]).toBe(0);
+  });
+});
+
 describe('the table (tabled)', () => {
   it('lays the light green as the dark, and the dark (its shadow) as the dark grey; the rest as it was', () => {
     const pic = { width: 4, height: 1, pixels: Uint8Array.from([10, 2, 14, 15]), palette: Array<number>(16).fill(0) };
@@ -89,17 +106,19 @@ describe('the story’s pictures shown, dressed', () => {
     placeCard(pic, art, t.cardFiles, 0, 0);
     placeCard(pic, art, t.cardFiles, 3, 1);
     new StoryScreen(g).show(pic);
+    const keep = dressOf(pic).keep!;
     for (const i of [0, 1]) {
       const [x1, y1, x2, y2] = cardBox(i);
       for (let y = y1; y <= y2; y++)
-        for (let x = x1; x <= x2; x++) if (egaAt(fb, x, y)) expect(shownAt(fb, x, y)).toBe(ega(egaAt(fb, x, y)));
+        for (let x = x1; x <= x2; x++) if (keep[y * 320 + x] && egaAt(fb, x, y)) expect(shownAt(fb, x, y)).toBe(ega(egaAt(fb, x, y)));
     }
     let table = 0;
     let shadow = 0;
     for (let y = 0; y < 152; y++)
       for (let x = 0; x < 320; x++) {
-        if (inside(x, y, cardBox(0)) || inside(x, y, cardBox(1))) continue;
-        // The picture's own colour (the screen's colour page holds the toned pass's, the table's laid anew).
+        if (keep[y * 320 + x]) continue;
+        // The picture's own colour (the screen's colour page holds the toned pass's, the table's laid anew): the
+        // cards' margins, the table's, with the rest.
         const c = pic.pixels[y * 320 + x];
         if (c === 10) {
           expect(shownAt(fb, x, y), `${x},${y}`).toBe(toned(2));

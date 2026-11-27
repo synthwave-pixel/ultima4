@@ -64,8 +64,11 @@ export function asTable(p: Indexed): Indexed {
  * on the darker table. A copy: the picture itself is left as it is, for the PC's pass under it.
  */
 export function tabled(p: Indexed): Indexed {
-  return { ...p, pixels: p.pixels.map((c) => (c === 10 ? 2 : c === 2 ? 8 : c)) };
+  return { ...p, pixels: p.pixels.map((c) => (c === TABLE ? 2 : c === 2 ? 8 : c)) };
 }
+
+/** The table's light green (EGA 10), as the PC draws it. */
+const TABLE = 10;
 
 /** An LZW picture by name (TREE ... SPIRHUM), whole (320 by 200). */
 export type StoryArt = (name: string) => Indexed;
@@ -141,9 +144,27 @@ export function pagePicture(art: StoryArt, i: number): Indexed {
 export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string[], v: number, side: 0 | 1): void {
   const file = art(cardFiles[v >> 1].replace(/\.EGA$/i, ''));
   copy(on, file, 12, 124, v & 1 ? 27 : 1, 12, 12, side ? 27 : 1);
-  // The card kept out of the toned pass: in the PC's colours (the owner's).
+  // The card kept out of the toned pass, in the PC's colours (the owner's) - but not the table's light green about it,
+  // its margin and its rounded corners (reached from the rect's edge through that green): the table's, dressed so.
   const [x, y, w, h] = CARD_RECTS[side];
+  const table = new Uint8Array(w * h);
+  const at = (cx: number, cy: number): number => on.pixels[(y + cy) * on.width + x + cx];
+  const go: number[] = [];
+  for (let cx = 0; cx < w; cx++) go.push(cx, (h - 1) * w + cx);
+  for (let cy = 0; cy < h; cy++) go.push(cy * w, cy * w + w - 1);
+  while (go.length) {
+    const k = go.pop()!;
+    const [cx, cy] = [k % w, Math.floor(k / w)];
+    if (table[k] || at(cx, cy) !== TABLE) continue;
+    table[k] = 1;
+    if (cx > 0) go.push(k - 1);
+    if (cx < w - 1) go.push(k + 1);
+    if (cy > 0) go.push(k - w);
+    if (cy < h - 1) go.push(k + w);
+  }
   keepOut(on, x, y, w, h);
+  const keep = dressed(on).keep!;
+  for (let k = 0; k < w * h; k++) if (table[k]) keep[(y + Math.floor(k / w)) * on.width + x + (k % w)] = 0;
 }
 
 /** A bead on the abacus for virtue `v` at question `q` (C_2B2A): white where chosen, black where not (ABACUS's row 187). */
