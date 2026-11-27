@@ -1121,12 +1121,14 @@ picture from its LZW pictures (`storyPages.ts`, `gypsyCards.ts`, `storyPicture.t
   (it never let the player choose). Story and Modern: at her table, "Consult the gypsy" (the cards) or "Choose thy
   virtue" (the virtue's menu; it wins each of its three questions, the others fall as the cards would, and the abacus
   is threaded with those beads); B at the choice does nothing, B at Thy Virtue goes back to it.
-- **The cards as 1985's (C_2C12).** The lower virtue's card on the left; the page naming them, a key; the dilemma, A
-  the left card's virtue and B the right's; a white bead for the chosen, a black for the other, in the question's row.
-  No way back within the reading (both versions). Retro answers as 1985: A or B typed, a controller's A and B. Enhanced
-  sets the question across the band under the cards and each answer under its card (the shared choice's layout, ultima5
-  PR #39), the d-pad lighting a card - its answer white, the card in colour and the other in greys, both in greys till one is
-  lit (the owner's, 2026-11-27, in place of the bowl's fire on it: nearer 1985's look) - and A taking it; A or B typed with letters input; B at a card nothing.
+- **The cards as 1985's (C_2C12).** The lower virtue's card on the left; the page naming them, a key; the dilemma, A the
+  left card's virtue and B the right's; a white bead for the chosen, a black for the other, in the question's row. No
+  way back within the reading (both versions). Retro answers as 1985: A or B typed, a controller's A and B. Enhanced
+  sets the question across the band under the cards and the answers under it, each across its half of the band, the band
+  shared between them as lets all be set largest, no arrows on the answers (the shared choice's layout, ultima5 PR #39;
+  the owner's, 2026-11-27), the d-pad lighting a card - its answer white, the card in colour and the other in greys,
+  both in greys till one is lit (the owner's, 2026-11-27, in place of the bowl's fire on it: nearer 1985's look) - and A
+  taking it; A or B typed with letters input; B at a card nothing.
 - **The pages in each interface.** Retro prints them from row 19 as C_271D did, and waits as 1985 (no blinking arrow:
   its six rows fill the band). Enhanced sets them anew in the band under the picture, a paragraph at a time, the port's
   arrow blinking; where the look sets nothing (no fonts), Retro's.

@@ -27,16 +27,20 @@ import type { StoryScreen } from './storyScreen.ts';
 
 /**
  * Ultima IV's choice (Ultima V's ChoiceLayout): the question across the band's top under the cards and the abacus,
- * each answer under its card (the cards at x 8-103 and 216-311), the band under the pictures cleared first.
+ * the answers under it, each across its half of the band - the left card's on the left, the right's on the right,
+ * meeting under the abacus - the band under the pictures cleared first. The band is shared as fits each dilemma best
+ * (`split`: the question's box ending on row 170 to 188), so all are set as large as they go (the owner's, 2026-11-27:
+ * larger, the answers flowing in toward the middle); `question` and `answers` where nothing fits.
  */
 export const U4_CHOICE: ChoiceLayout = {
   columns: [
-    [4, 108],
-    [212, 316],
+    [4, 156],
+    [164, 316],
   ],
   answers: [178, 199],
   question: [4, 152, 316, 176],
   clear: [0, 152, 319, 199],
+  split: [170, 188],
 };
 
 /** The cards' page's words (STR(0x35), STR(0x36), STR(0x37), then STR(0x38)); the names from STR(0x39). */
@@ -69,12 +73,6 @@ function fresh(g: U4Game, shown: number | null): boolean {
   return at - shown >= CARD_SETTLE_MS;
 }
 
-/**
- * The answers as the band shows them: while no card is lit, each with an arrow toward its card ("< left", "right >"),
- * the d-pad's way to it (the port's) - no card lit for the player, which would lean the reading; plain once one is.
- */
-export const cued = (left: string, right: string, lit: number): [string, string] => (lit < 0 ? [`< ${left}`, `${right} >`] : [left, right]);
-
 /** What the band says in the question's place for a while where A is pressed with no card lit (the port's). */
 export const CARD_HINT = 'Left or right to choose a card, then A.';
 /** How long it says it: frames of FRAME_MS (about a second and a half), the question again after. */
@@ -90,7 +88,9 @@ async function chooseCard(g: U4Game, s: StoryScreen, pic: Indexed, question: str
   let lit = -1;
   let taken = false;
   let hint = 0;
-  const show = (q: string): void => void fx.choice?.(q, ...cued(left, right, lit), lit, U4_CHOICE);
+  // The answers as they are, lit or not: no arrows toward the cards, so nothing moves as one is lit (the owner's,
+  // 2026-11-27); no card lit for the player, which would lean the reading.
+  const show = (q: string): void => void fx.choice?.(q, left, right, lit, U4_CHOICE);
   // The cards as the lit one leaves them: the other in greys - both, while none is lit.
   const lay = (): void => s.show(lit < 0 ? greyCard(greyCard(pic, 0), 1) : greyCard(pic, lit ? 0 : 1));
   // The keys held or waiting from the pages before let go, and a press as the cards appear (fresh), as typeAnswer's.
@@ -174,7 +174,7 @@ export async function consultGypsy(g: U4Game, t: TitleTables, s: StoryScreen): P
     let side: number;
     if (split) {
       s.page(pic, '');
-      side = g.p.fx.choice?.(split.question, ...cued(split.a, split.b, -1), -1, U4_CHOICE)
+      side = g.p.fx.choice?.(split.question, split.a, split.b, -1, U4_CHOICE)
         ? await chooseCard(g, s, pic, split.question, split.a, split.b)
         : await typeAnswer(g, s, pic, dilemma);
     } else side = await typeAnswer(g, s, pic, dilemma);

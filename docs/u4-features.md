@@ -122,8 +122,8 @@ The music and the effects each have their own level.
   bar against what the member holds, a journal line's state with "Y: Hint",
   and the party's magic when the bar is on Cast or Mix; a line's note shows
   there too. Peer, Ignite torch and Pick lock say how many gems, torches and
-  keys you hold. The gypsy's cards show which way to press, and A with no
-  card lit says how - no card is chosen for you. Both cards are in greys until
+  keys you hold. At the gypsy's cards, A with no card lit says how to
+  choose - no card is chosen for you. Both cards are in greys until
   one is lit, then the lit card is in colour.
 
 ## The journal and the virtues

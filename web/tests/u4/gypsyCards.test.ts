@@ -8,6 +8,8 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { consultGypsy, threadBeads, U4_CHOICE } from '../../src/u4/game/gypsyCards.ts';
 import { readingFor, rounds } from '../../src/u4/game/newGame.ts';
 import { picture } from '../../src/data/images.ts';
+import { splitQuestion } from '../../src/game/intro.ts';
+import { GREY, setChoice, WHITE, type Run } from '../../src/ui/storyText.ts';
 import { farewell } from '../../src/u4/game/storyPages.ts';
 import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
 import { CARD_RECTS, greyOf, pagePicture, storyArt } from '../../src/u4/ui/storyPicture.ts';
@@ -168,6 +170,45 @@ describe('the gypsy’s cards in Retro, the keyboard read as a controller (the o
   });
 });
 
+describe('the card question’s layout (U4_CHOICE: the owner’s, 2026-11-27, larger)', () => {
+  it('sets every dilemma in the band under the cards: the answers each half of it, the question above as tall as it needs', () => {
+    // A stand-in for the lettering: about as wide a letter as the game's at each size.
+    const measure = (text: string, size: number): number => text.length * size * 1.05;
+    expect(U4_CHOICE.columns[0][1]).toBeGreaterThan(150);
+    expect(U4_CHOICE.columns[1][0]).toBeLessThan(170);
+    let sets = 0;
+    for (let a = 0; a < 8; a++)
+      for (let b = a + 1; b < 8; b++) {
+        const split = splitQuestion(str(t, t.dilemmaAt[a] + b).replace(/\n/g, ' '));
+        if (!split) continue;
+        const runs = setChoice(split.question, split.a, split.b, -1, measure, U4_CHOICE);
+        const words = runs.filter((r) => !r.panel);
+        const panel = runs.find((r) => r.panel)!.panel!;
+        const question = words.filter((r) => r.colour === WHITE);
+        const answers = words.filter((r) => r.colour === GREY);
+        const right = (r: Run): number => r.x + measure(r.text, r.size);
+        for (const r of words) {
+          expect(r.y - r.size).toBeGreaterThanOrEqual(152 * 4);
+          expect(r.y).toBeLessThanOrEqual(199 * 4);
+          expect(r.x).toBeGreaterThanOrEqual(0);
+          expect(right(r)).toBeLessThanOrEqual(320 * 4);
+        }
+        // The answers below the question's panel, each in its half.
+        for (const r of answers) {
+          expect(r.y - r.size, `${a}-${b}`).toBeGreaterThan(panel[3]);
+          const half = r.x + measure(r.text, r.size) / 2 < 160 * 4 ? 0 : 1;
+          expect(r.x).toBeGreaterThanOrEqual(U4_CHOICE.columns[half][0] * 4);
+          expect(right(r)).toBeLessThanOrEqual(U4_CHOICE.columns[half][1] * 4);
+        }
+        expect(question.length).toBeGreaterThan(0);
+        // Larger than the old layout's: no dilemma below 20.
+        expect(words[0].size, `${a}-${b}`).toBeGreaterThanOrEqual(20);
+        sets++;
+      }
+    expect(sets).toBe(28);
+  });
+});
+
 describe('the gypsy’s cards in Enhanced, by controller alone', () => {
   it('the d-pad lights a card, and A takes it - no fire on it (the owner’s, 2026-11-27)', async () => {
     const s = consult([Pad.A, 0, K.Right, 0, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Left, Pad.A]).flat()], { enhanced: true });
@@ -228,7 +269,7 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
     expect([0, 1, 4, 2, 6, 9, 8, 7, 12, 10, 11, 14, 15].map(greyOf)).toEqual([0, 0, 8, 8, 8, 8, 8, 7, 7, 7, 7, 15, 15]);
   });
 
-  it('lights no card first (no answer chosen for the player), the arrows saying how; A with none lit a hint', async () => {
+  it('lights no card first (no answer chosen for the player), the answers as they are lit or not; A with none lit a hint', async () => {
     const s = consult([Pad.A, 0, Pad.A, 0, K.Left, 0, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Left, Pad.A]).flat()], {
       enhanced: true,
     });
@@ -239,12 +280,12 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
     expect(reading.asked[0].won).toBe(reading.asked[0].a);
     const first = said[0]; // (it asks too whether the look sets the choice at all)
     expect(first.lit).toBe(-1);
-    expect(first.a.startsWith('<')).toBe(true);
-    expect(first.b.endsWith('>')).toBe(true);
+    // No arrows (the owner's, 2026-11-27): the answers' words the same lit or not, so they don't move as a card is.
+    expect([first.a.includes('<'), first.b.includes('>')]).toEqual([false, false]);
     const hint = said.find((c) => /left or right/i.test(c.q));
     expect(hint?.lit).toBe(-1);
     const lit = said.find((c) => c.lit === 0)!;
-    expect([lit.a.startsWith('<'), lit.b.endsWith('>')]).toEqual([false, false]);
+    expect([lit.a, lit.b]).toEqual([first.a, first.b]);
   });
 
   it('does nothing with B at a card', async () => {
