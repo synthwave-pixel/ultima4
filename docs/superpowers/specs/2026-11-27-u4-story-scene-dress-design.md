@@ -25,7 +25,8 @@ Remastered tones Ultima IV's story pictures (2026-11-26-u4-toned-scenes-design.m
 
 - The period looks: unchanged. The table's recolour applies only where Remastered tones.
 - The card shimmer: it is the port's own (Ultima V's bowl fire, fx.stage, on the lit card), not 1985's. (Revised the
-  same day: gone; the card not lit is shown in greys instead - gypsyCards.ts chooseCard, storyPicture.ts greyCard.)
+  same day: gone; the cards are in greys while none is lit, and the card not lit in greys after,
+  instead - gypsyCards.ts chooseCard, storyPicture.ts greyCard.)
 - The gate's glow: the story's gate is flat blue, and stays so.
 
 ## Constraints

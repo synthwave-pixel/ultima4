@@ -175,12 +175,13 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
     expect(reading.asked[0].won).toBe(reading.asked[0].b);
     expect(reading.asked.slice(1).every((q) => q.won === q.a)).toBe(true);
     expect(s.choices[0]).toEqual({ lit: -1, layout: U4_CHOICE });
-    expect(s.choices[1].lit).toBe(1);
+    expect(s.choices[1].lit).toBe(-1); // the question set, none lit (the cards in greys)
+    expect(s.choices[2].lit).toBe(1);
     expect(s.fires.every((f) => f === null)).toBe(true);
     expect(s.rows.every((r) => r === '')).toBe(true); // nothing printed: the look set it all
   });
 
-  it('shows both cards in colour while none is lit; the one not lit in greys (the owner’s, 2026-11-27)', async () => {
+  it('shows both cards in greys while none is lit; the one lit in colour (the owner’s, 2026-11-27)', async () => {
     const s = consult([Pad.A, 0, K.Right, 0, K.Left, 0, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Left, Pad.A]).flat()], {
       enhanced: true,
     });
@@ -214,10 +215,11 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
         }
       return colour ? 'colour' : grey && changed > 1000 ? 'grey' : 'other';
     };
-    // The first question: none lit as the cards appear, then the right, then the left.
-    const first = seen.slice(0, 3);
+    // The first question: none lit as the question is set (after the look is asked whether it sets one), then the
+    // right, then the left.
+    const first = seen.slice(1, 4);
     expect(first.map((c) => c.lit)).toEqual([-1, 1, 0]);
-    expect([how(first[0].pic, 0), how(first[0].pic, 1)]).toEqual(['colour', 'colour']);
+    expect([how(first[0].pic, 0), how(first[0].pic, 1)]).toEqual(['grey', 'grey']);
     expect([how(first[1].pic, 0), how(first[1].pic, 1)]).toEqual(['grey', 'colour']);
     expect([how(first[2].pic, 0), how(first[2].pic, 1)]).toEqual(['colour', 'grey']);
   });

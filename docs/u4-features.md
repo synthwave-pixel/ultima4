@@ -123,8 +123,8 @@ The music and the effects each have their own level.
   and the party's magic when the bar is on Cast or Mix; a line's note shows
   there too. Peer, Ignite torch and Pick lock say how many gems, torches and
   keys you hold. The gypsy's cards show which way to press, and A with no
-  card lit says how - no card is chosen for you. Lighting a card shows the
-  other in greys.
+  card lit says how - no card is chosen for you. Both cards are in greys until
+  one is lit, then the lit card is in colour.
 
 ## The journal and the virtues
 

@@ -9,8 +9,8 @@
  * Answered per look, as Ultima V's gypsy is (intro.ts dilemma, chooseBowl): in Retro (or wherever the look sets
  * nothing) the dilemma printed as 1985 printed it, A or B typed, a controller's A answering A and its B answering B;
  * in Enhanced the question and its answers set anew in the band under the cards (fx.choice, Ultima IV's layout), the
- * d-pad lighting a card - its answer white, the other card in greys (the owner's, 2026-11-27: no fire on it, nearer
- * 1985's) - and A taking it; A or B typed with letters input answer at once; B at a card nothing.
+ * d-pad lighting a card - its answer white, the card in colour and the other in greys (both in greys till one is lit,
+ * as their answers are dim: the owner's, 2026-11-27, no fire on it, nearer 1985's) - and A taking it; A or B typed with letters input answer at once; B at a card nothing.
  */
 
 import { splitQuestion } from '../../game/intro.ts';
@@ -81,8 +81,8 @@ export const CARD_HINT = 'Left or right to choose a card, then A.';
 const HINT_FRAMES = 45;
 
 /**
- * The Enhanced look's answer: the d-pad lights a card (its answer white, the other card in greys; both in colour while
- * none is lit), A (or Return, or Z) takes the one lit - with none lit, a hint for a while in the question's place (CARD_HINT); A or B typed with letters input
+ * The Enhanced look's answer: the d-pad lights a card (its answer white, the card in colour, the other in greys; both
+ * in greys while none is lit), A (or Return, or Z) takes the one lit - with none lit, a hint for a while in the question's place (CARD_HINT); A or B typed with letters input
  * takes that card at once. 0 the left, 1 the right.
  */
 async function chooseCard(g: U4Game, s: StoryScreen, pic: Indexed, question: string, left: string, right: string): Promise<number> {
@@ -91,11 +91,13 @@ async function chooseCard(g: U4Game, s: StoryScreen, pic: Indexed, question: str
   let taken = false;
   let hint = 0;
   const show = (q: string): void => void fx.choice?.(q, ...cued(left, right, lit), lit, U4_CHOICE);
-  // The cards as the lit one leaves them: the other in greys.
-  const lay = (): void => s.show(lit < 0 ? pic : greyCard(pic, lit ? 0 : 1));
+  // The cards as the lit one leaves them: the other in greys - both, while none is lit.
+  const lay = (): void => s.show(lit < 0 ? greyCard(greyCard(pic, 0), 1) : greyCard(pic, lit ? 0 : 1));
   // The keys held or waiting from the pages before let go, and a press as the cards appear (fresh), as typeAnswer's.
   g.p.breakHolds?.();
   g.p.flushKeys();
+  lay();
+  show(question);
   const shown = shownAt(g);
   for (;;) {
     const raw = g.p.pollKey();
