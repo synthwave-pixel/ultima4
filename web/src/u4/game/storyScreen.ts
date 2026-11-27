@@ -15,7 +15,8 @@ import { choose, restoreView } from '../../game/menu.ts';
 import { blinker, waitMark } from '../../game/waitMark.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource, litOver } from '../ui/titlePicture.ts';
-import { PICTURE_H, storyArt, type StoryArt } from '../ui/storyPicture.ts';
+import { dressOf, PICTURE_H, storyArt, tabled, type StoryArt } from '../ui/storyPicture.ts';
+import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 
 /** The words' first row (C_271D: txt_Y 19), and the screen's last. */
@@ -77,12 +78,17 @@ export class StoryScreen {
 
   /** The picture over the screen's top 152 rows, the band below left as it is: a scene (toned in Remastered). */
   show(pic: Indexed): void {
-    const fx = this.g.p.fx;
+    const g = this.g;
+    const fx = g.p.fx;
     fx.page(0);
     // As 1985 drew it, then its lit pixels again as a scene (toned in Remastered): its black left the screen's, as the
-    // title's is, so a page's dark last row meets the words' band with no seam (the owner's, 2026-11-26).
+    // title's is, so a page's dark last row meets the words' band with no seam (the owner's, 2026-11-26). Dressed
+    // (storyPicture.ts SceneDress, the owner's, 2026-11-27): what it keeps - the moongate, the cards - left out of the
+    // scene, in the PC's colours; the gypsy's table, where Remastered tones it, in the dark green, its shadow grey.
+    const dress = dressOf(pic);
+    const lit = dress.table && enhanced(g) && g.options.tiles === 'modern-pc' ? tabled(pic) : pic;
     fx.image(asResource([pic]), 0, 0, 0);
-    fx.image(litOver([pic]), 0, 0, 0, 0, 'scene');
+    fx.image(litOver([lit], [dress.keep]), 0, 0, 0, 0, 'scene');
     this.pic = pic;
   }
 

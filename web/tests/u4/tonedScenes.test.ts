@@ -7,7 +7,7 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
-import { gateStep, pagePicture, placeCard, storyArt } from '../../src/u4/ui/storyPicture.ts';
+import { gateStep, pagePicture, storyArt } from '../../src/u4/ui/storyPicture.ts';
 import { blank, sceneOver, VIEW_RECT } from '../../src/u4/ui/titlePicture.ts';
 import { EGA_RGBA } from '../../src/ui/framebuffer.ts';
 import { TONED } from '../../src/ui/originals.ts';
@@ -78,14 +78,13 @@ describe("the story's pages", () => {
     for (const [look, tiles] of [PC_EGA, RETRO]) expect(off(page(look, tiles).fb, [0, 0, 319, 199], ega)).toEqual([]);
   });
 
-  it('the gate’s frames and the gypsy’s cards toned too, as pages are', () => {
+  it('the gate’s frames toned as pages are, but the gate itself, which keeps the PC’s colours (storyDress.test.ts)', () => {
     const art = storyArt(files);
     const gate = page(...REMASTERED, gateStep(art('TREE'), 12, true));
-    expect(off(gate.fb, [0, 0, 319, 151], lit)).toEqual([]);
-    const cards = pagePicture(art, 23);
-    placeCard(cards, art, t.cardFiles, 0, 0);
-    placeCard(cards, art, t.cardFiles, 3, 1);
-    expect(off(page(...REMASTERED, cards).fb, [0, 0, 319, 151], lit)).toEqual([]);
+    // The gate's twelve rows risen (x 72-95, y 80-91) the PC's own; the rest of the willow's picture toned.
+    expect(off(gate.fb, [0, 0, 319, 79], lit)).toEqual([]);
+    expect(off(gate.fb, [96, 80, 319, 151], lit)).toEqual([]);
+    expect(off(gate.fb, [72, 80, 95, 91], ega)).toEqual([]);
   });
 });
 

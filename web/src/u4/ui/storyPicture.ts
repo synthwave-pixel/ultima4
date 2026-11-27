@@ -23,6 +23,50 @@ export const CARD_RECTS: readonly [number, number, number, number][] = [
   [216, 12, 96, 124],
 ];
 
+/**
+ * How a story picture's toned pass is dressed in Remastered (storyScreen.ts show; the owner's, 2026-11-27): `keep`, the
+ * pixels left out of it, 1 each, so they show the PC's own colours - the moongate (its blue the in-game tile's) and the
+ * cards; `table`, the gypsy's table (the ABACUS's) laid in the vegetation's dark green, its shadow grey (tabled).
+ */
+export interface SceneDress {
+  keep: Uint8Array | null;
+  table: boolean;
+}
+
+/** Each picture's dress, kept beside it as it is made (gateStep, placeCard, pagePicture, asTable). */
+const dresses = new WeakMap<Indexed, SceneDress>();
+
+/** Picture `p`'s dress: none, where nothing was asked of it. */
+export const dressOf = (p: Indexed): SceneDress => dresses.get(p) ?? { keep: null, table: false };
+
+function dressed(p: Indexed): SceneDress {
+  let d = dresses.get(p);
+  if (!d) dresses.set(p, (d = { keep: null, table: false }));
+  return d;
+}
+
+/** The w by h at (x, y) of `p` kept out of its toned pass. */
+function keepOut(p: Indexed, x: number, y: number, w: number, h: number): void {
+  const d = dressed(p);
+  d.keep ??= new Uint8Array(p.width * p.height);
+  for (let r = y; r < y + h; r++) d.keep.fill(1, r * p.width + x, r * p.width + x + w);
+}
+
+/** `p` a picture of the gypsy's table (the ABACUS's): toned, the table dark green, its shadow grey (tabled). */
+export function asTable(p: Indexed): Indexed {
+  dressed(p).table = true;
+  return p;
+}
+
+/**
+ * The table's colours in Remastered (the owner's, 2026-11-27): its light green (EGA 10) laid as the vegetation's dark
+ * green (2's tone), and the dark green the abacus's shadow is drawn in (2) as the dark grey (8's), so the shadow shows
+ * on the darker table. A copy: the picture itself is left as it is, for the PC's pass under it.
+ */
+export function tabled(p: Indexed): Indexed {
+  return { ...p, pixels: p.pixels.map((c) => (c === 10 ? 2 : c === 2 ? 8 : c)) };
+}
+
 /** An LZW picture by name (TREE ... SPIRHUM), whole (320 by 200). */
 export type StoryArt = (name: string) => Indexed;
 
@@ -53,13 +97,19 @@ const GATE_ROWS = 24;
  */
 export function gateStep(tree: Indexed, k: number, rising: boolean): Indexed {
   const out = top(tree);
-  if (k >= GATE_ROWS) copy(out, tree, 3, GATE_ROWS, rising ? 0 : 3, FRAMES_Y, GATE_Y, GATE_X);
-  else if (rising) {
+  // The gate's own rows (its frame, bytes 0-2) kept out of the toned pass: in the PC's colours, its blue the tile's.
+  const gate = (rows: number, y: number): void => keepOut(out, GATE_X * 8, y, 24, rows);
+  if (k >= GATE_ROWS) {
+    copy(out, tree, 3, GATE_ROWS, rising ? 0 : 3, FRAMES_Y, GATE_Y, GATE_X);
+    if (rising) gate(GATE_ROWS, GATE_Y);
+  } else if (rising) {
     copy(out, tree, 3, k, 0, FRAMES_Y, GATE_Y + GATE_ROWS - k, GATE_X);
     copy(out, tree, 3, GATE_ROWS - k, GATE_X, GATE_Y, GATE_Y, GATE_X);
+    gate(k, GATE_Y + GATE_ROWS - k);
   } else {
     copy(out, tree, 3, k, 3, FRAMES_Y, GATE_Y, GATE_X);
     copy(out, tree, 3, GATE_ROWS - k, 0, FRAMES_Y, GATE_Y + k, GATE_X);
+    gate(GATE_ROWS - k, GATE_Y + k);
   }
   return out;
 }
@@ -84,13 +134,16 @@ export function pagePicture(art: StoryArt, i: number): Indexed {
                 : i < 23
                   ? 'GYPSY'
                   : 'ABACUS';
-  return top(art(name));
+  return name === 'ABACUS' ? asTable(top(art(name))) : top(art(name));
 }
 
 /** Virtue `v`'s card from its file (cardFiles[v / 2], the left of the two its own where v is even), on `on` at `side`. */
 export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string[], v: number, side: 0 | 1): void {
   const file = art(cardFiles[v >> 1].replace(/\.EGA$/i, ''));
   copy(on, file, 12, 124, v & 1 ? 27 : 1, 12, 12, side ? 27 : 1);
+  // The card kept out of the toned pass: in the PC's colours (the owner's).
+  const [x, y, w, h] = CARD_RECTS[side];
+  keepOut(on, x, y, w, h);
 }
 
 /** A bead on the abacus for virtue `v` at question `q` (C_2B2A): white where chosen, black where not (ABACUS's row 187). */

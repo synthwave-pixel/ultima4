@@ -20,7 +20,7 @@ import { K, Pad } from '../../game/io.ts';
 import type { ChoiceLayout } from '../../ui/storyText.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { str, type TitleTables } from '../data/titleExe.ts';
-import { CARD_RECTS, pagePicture, placeBead, placeCard, STORY_PAGES } from '../ui/storyPicture.ts';
+import { asTable, CARD_RECTS, pagePicture, placeBead, placeCard, STORY_PAGES } from '../ui/storyPicture.ts';
 import type { U4Game } from './game.ts';
 import { rounds, type Reading } from './newGame.ts';
 import type { StoryScreen } from './storyScreen.ts';
@@ -189,7 +189,7 @@ export async function consultGypsy(g: U4Game, t: TitleTables, s: StoryScreen): P
 
 /** The abacus (ABACUS.EGA whole) threaded with the beads of a reading made without the cards (Choose thy virtue). */
 export function threadBeads(abacus: Indexed, t: TitleTables, reading: Reading): Indexed {
-  const pic: Indexed = { ...abacus, height: 152, pixels: abacus.pixels.slice(0, 320 * 152) };
+  const pic: Indexed = asTable({ ...abacus, height: 152, pixels: abacus.pixels.slice(0, 320 * 152) });
   reading.asked.forEach((q, i) => {
     placeBead(pic, abacus, t.beadRows, q.won, i, true);
     placeBead(pic, abacus, t.beadRows, q.won === q.a ? q.b : q.a, i, false);

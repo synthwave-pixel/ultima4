@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import type { Tiles } from '../../src/game/settings.ts';
+import { readTitleExe } from '../../src/u4/data/titleExe.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { threadBeads } from '../../src/u4/game/gypsyCards.ts';
+import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
+import { CARD_RECTS, dressOf, gateStep, pagePicture, placeCard, storyArt, tabled } from '../../src/u4/ui/storyPicture.ts';
+import { EGA_RGBA } from '../../src/ui/framebuffer.ts';
+import { TONED } from '../../src/ui/originals.ts';
+import { FakePlatform } from '../helpers.ts';
+import { u4Files } from './helpers.ts';
+import { abgr, egaAt, shownAt, tonedPage } from './toneHelpers.ts';
+
+/**
+ * The story's toned pictures dressed (docs/superpowers/specs/2026-11-27-u4-story-scene-dress-design.md, the owner's):
+ * the moongate in the PC's own colours, as the in-game tile's blue; the cards untoned; the gypsy's table in the
+ * vegetation's dark green, the abacus's shadow on it grey - in Remastered; the period looks as ever.
+ */
+
+const files = u4Files();
+const t = readTitleExe(files.get('TITLE.EXE'));
+const art = storyArt(files);
+const GATE = [72, 68, 95, 91] as const;
+
+const REMASTERED = ['standard', 'modern-pc'] as const;
+const PC_EGA = ['standard', 'pc-ega'] as const;
+
+function game(look: 'standard' | 'original', tiles: Tiles) {
+  const p = new FakePlatform();
+  const g = new U4Game(loadU4Data(files), p);
+  g.options.input = 'controller';
+  Object.assign(g.options, { tileSet: look, tiles });
+  return { g, p, ...tonedPage(p, look, tiles) };
+}
+const toned = (c: number): number => abgr(TONED[c]);
+const ega = (c: number): number => EGA_RGBA[c];
+const inside = (x: number, y: number, [x1, y1, x2, y2]: readonly number[]): boolean => x >= x1 && x <= x2 && y >= y1 && y <= y2;
+const cardBox = (i: number): number[] => {
+  const [x, y, w, h] = CARD_RECTS[i];
+  return [x, y, x + w - 1, y + h - 1];
+};
+
+describe('the gate’s mask (gateStep)', () => {
+  it('keeps the risen gate whole, its blue and its grey, and nothing about it', () => {
+    const pic = gateStep(art('TREE'), 24, true);
+    const keep = dressOf(pic).keep!;
+    for (let y = 0; y < 152; y++)
+      for (let x = 0; x < 320; x++) {
+        const k = keep[y * 320 + x];
+        expect(k, `${x},${y}`).toBe(inside(x, y, GATE) ? 1 : 0);
+        if (k) expect([1, 7]).toContain(pic.pixels[y * 320 + x]);
+      }
+  });
+
+  it('keeps only the rows risen while it rises, and none once it has sunk', () => {
+    const keep = dressOf(gateStep(art('TREE'), 10, true)).keep!;
+    expect(keep[(GATE[3] - 9) * 320 + 80]).toBe(1);
+    expect(keep[(GATE[3] - 10) * 320 + 80]).toBe(0);
+    expect(dressOf(gateStep(art('TREE'), 24, false)).keep).toBeNull();
+  });
+
+  it('dresses the story’s pages: the gate’s (3, 4) kept, the abacus’s (23) a table', () => {
+    expect(dressOf(pagePicture(art, 3)).keep).not.toBeNull();
+    expect(dressOf(pagePicture(art, 23))).toEqual({ keep: null, table: true });
+    expect(dressOf(pagePicture(art, 0))).toEqual({ keep: null, table: false });
+  });
+});
+
+describe('the table (tabled)', () => {
+  it('lays the light green as the dark, and the dark (its shadow) as the dark grey; the rest as it was', () => {
+    const pic = { width: 4, height: 1, pixels: Uint8Array.from([10, 2, 14, 15]), palette: Array<number>(16).fill(0) };
+    expect([...tabled(pic).pixels]).toEqual([2, 8, 14, 15]);
+  });
+});
+
+describe('the story’s pictures shown, dressed', () => {
+  it('in Remastered, the moongate in the PC’s own colours, the willow and grass about it toned', () => {
+    const { g, fb } = game(...REMASTERED);
+    new StoryScreen(g).show(gateStep(art('TREE'), 24, true));
+    for (let y = GATE[1]; y <= GATE[3]; y++) for (let x = GATE[0]; x <= GATE[2]; x++) expect(shownAt(fb, x, y)).toBe(ega(egaAt(fb, x, y)));
+    expect(shownAt(fb, 60, 80)).toBe(toned(egaAt(fb, 60, 80)));
+    expect(shownAt(fb, 80, 75)).toBe(ega(1)); // the gate's blue, the tile's
+  });
+
+  it('in Remastered, the cards in the PC’s own colours, the table dark green, the abacus’s shadow grey', () => {
+    const { g, fb } = game(...REMASTERED);
+    const pic = pagePicture(art, 23);
+    placeCard(pic, art, t.cardFiles, 0, 0);
+    placeCard(pic, art, t.cardFiles, 3, 1);
+    new StoryScreen(g).show(pic);
+    for (const i of [0, 1]) {
+      const [x1, y1, x2, y2] = cardBox(i);
+      for (let y = y1; y <= y2; y++)
+        for (let x = x1; x <= x2; x++) if (egaAt(fb, x, y)) expect(shownAt(fb, x, y)).toBe(ega(egaAt(fb, x, y)));
+    }
+    let table = 0;
+    let shadow = 0;
+    for (let y = 0; y < 152; y++)
+      for (let x = 0; x < 320; x++) {
+        if (inside(x, y, cardBox(0)) || inside(x, y, cardBox(1))) continue;
+        // The picture's own colour (the screen's colour page holds the toned pass's, the table's laid anew).
+        const c = pic.pixels[y * 320 + x];
+        if (c === 10) {
+          expect(shownAt(fb, x, y), `${x},${y}`).toBe(toned(2));
+          table++;
+        }
+        if (c === 2) {
+          expect(shownAt(fb, x, y), `${x},${y}`).toBe(toned(8));
+          shadow++;
+        }
+      }
+    expect(table).toBeGreaterThan(1000);
+    expect(shadow).toBeGreaterThan(100);
+  });
+
+  it('in Remastered, Choose thy virtue’s abacus a table too', () => {
+    const { g, fb } = game(...REMASTERED);
+    const reading = { asked: [{ a: 0, b: 1, won: 0 }], virtues: [0, 1, 2, 3, 4, 5, 6, 7] } as unknown as Parameters<typeof threadBeads>[2];
+    const pic = threadBeads(art('ABACUS'), t, reading);
+    new StoryScreen(g).show(pic);
+    expect(pic.pixels[40 * 320 + 40]).toBe(10);
+    expect(shownAt(fb, 40, 40)).toBe(toned(2));
+  });
+
+  it('in PC EGA, all as the PC drew it: the table its light green, the cards and the gate as ever', () => {
+    const { g, fb } = game(...PC_EGA);
+    const pic = pagePicture(art, 23);
+    placeCard(pic, art, t.cardFiles, 0, 0);
+    new StoryScreen(g).show(pic);
+    for (let y = 0; y < 152; y += 3) for (let x = 0; x < 320; x += 3) expect(shownAt(fb, x, y)).toBe(ega(egaAt(fb, x, y)));
+  });
+});
