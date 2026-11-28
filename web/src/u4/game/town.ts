@@ -67,7 +67,7 @@ export function outsideWith(g: U4Game): Npcs {
   const n = copyNpcs(g.outMonsters);
   let i = 31;
   while (i >= 8 && n.baseTile[i] !== 0) i--;
-  if (i < 8) i = craftSlot(n, 0x10 | (g.random(0, 255) & 15));
+  if (i < 8) i = craftSlot(n, 0x10 | (g.random(0, 255) & 15), [g.s.outX, g.s.outY]);
   [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.movement[i], n.talk[i]] = [left.tile, left.tile, g.s.outX, g.s.outY, 0, 0];
   return n;
 }

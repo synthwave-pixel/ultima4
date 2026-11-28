@@ -94,7 +94,7 @@ describe('X-it with every slot taken (move.ts C_4164, cheats.ts leaveCraft)', ()
     g.monsters = n;
     for (let seed = 0; seed < 32; seed++) {
       g.s.transport = 0x12;
-      n.baseTile[24] = CHEST;
+      [n.baseTile[24], n.x[24], n.y[24]] = [CHEST, 0, 0]; // as far as the rest: the roll's slot (slots.ts craftSlot)
       g.random = () => seed;
       leaveCraft(g);
       expect(n.baseTile.filter((t) => t === SHIP)).toHaveLength(15);

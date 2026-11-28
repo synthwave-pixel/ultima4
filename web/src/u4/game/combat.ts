@@ -43,7 +43,7 @@ import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import type { Mark } from './shops.ts';
 import { soundAfter } from './sounding.ts';
-import { spareSlot } from './slots.ts';
+import { craftAbout, farthestSlot, isCraft, isShipTile, spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
 import { BLOW_MS, fall, fly, HIT_MS, shownFor, victoryCue, type FightShow } from './fightShow.ts';
 import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
@@ -907,13 +907,35 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
 /**
  * C_8228: a free slot for what a fight leaves - from the last, never a creature's (0-7) in Britannia; all full, a
  * random thing's (8-31) - but never the party's craft: the roll kept, the next slot round holding none (slots.ts, the
- * owner's ruling after 12d); -1 where every one is a craft.
+ * owner's ruling after 12d); -1 where every one is a craft. In Britannia the farthest from the party of those holding
+ * no craft, the roll's first where some are as far (the owner's, 2026-11-27, after Ultima V's #69).
  */
 function freeSlot(g: U4Game): number {
   const n = g.monsters;
   const low = g.town ? 0 : 8;
   for (let i = 31; i >= low; i--) if (!n.baseTile[i]) return i;
-  return spareSlot(n, 8 + (g.random(0, 255) % 24), 8, 31);
+  const roll = 8 + (g.random(0, 255) % 24);
+  if (g.town) return spareSlot(n, roll, 8, 31);
+  const order = Array.from({ length: 24 }, (_, k) => 8 + ((roll - 8 + k) % 24));
+  return farthestSlot(n, order, g.s.x, g.s.y, (t) => !isCraft(t));
+}
+
+/**
+ * Where a beaten pirate's ship is left (the owner's, 2026-11-27, after Ultima V's #69: "maximize the player's closest
+ * access to a ship, reaping the furthest one away"; every mode): a free slot, or a chest's, while Britannia's craft
+ * and the one the party rides number fewer than 24 - else the slot of the ship farthest from the party, never a horse
+ * or the balloon, so the party's own always has a slot to be left in (move.ts C_4164). -1 where no ship is about.
+ */
+function shipSlot(g: U4Game): number {
+  const n = g.monsters;
+  if (craftAbout(n) + (isCraft(g.s.transport) ? 1 : 0) < 24) return freeSlot(g);
+  return farthestSlot(
+    n,
+    Array.from({ length: 24 }, (_, k) => 31 - k),
+    g.s.x,
+    g.s.y,
+    isShipTile,
+  );
 }
 
 /** C_8283: what the foe leaves where it stood - a pirate's ship, or a chest (not from the creatures that carry none). */
@@ -927,7 +949,7 @@ function leftBehind(g: U4Game, b: Battle): void {
   const from = b.from;
   if (!from) return;
   const put = (tile: number): void => {
-    const i = freeSlot(g);
+    const i = tile === SHIP ? shipSlot(g) : freeSlot(g);
     if (i < 0) return;
     const n = g.monsters;
     [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [

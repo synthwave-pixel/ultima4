@@ -288,8 +288,17 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   next slot round holding none - for a chest or a pirate's ship, none at all where all 24 are craft; for X-it, round
   16-31, then 8-31; the balloon in slot 31 unless another craft is there, else the first free slot, else the next
   holding no craft (slots.ts; death.test, slots.test). Neither remaster's changelog names it; it is mended as the
-  remaster mends 1985's bugs. With all 24 slots holding craft, X-it still parks the party's craft in 1985's rolled slot
-  (the one place there is).
+  remaster mends 1985's bugs.
+- **No craft ever written over, and a full table's farthest chest goes first (a bug, fixed in every mode; the owner's,
+  2026-11-27, after Ultima V's #69).** Each pirate beaten leaves its ship, so ships piled up. Once all 24 slots held
+  craft, X-it had only 1985's rolled slot, another craft. The owner: "maximize the player's closest access to a ship,
+  reaping the furthest one away". The beaten pirate's ship is always left beside the party. Where Britannia's craft
+  and the one the party rides would come to 24, the ship farthest from the party is let go for it, perhaps one the
+  party parked, but never a horse or the balloon. With no ship about to let go, none is left. So the party's own craft
+  always has a slot to be left in. And with every slot taken, a fight's chest, or a craft X-it leaves, goes over the
+  thing farthest from the party that is no craft (the world's wrap counted), not a random one. Where some are as far,
+  1985's roll decides. In Britannia only: a town's full table is its townsfolk, and keeps the roll (slots.ts
+  farthestSlot, combat.ts shipSlot; slotGaps.test).
 - **A horse left in a town is not lost (a bug, fixed in every mode; the owner's, 2026-11-27).** A place is read afresh
   from its file at each visit, so 1985 lost a horse dismounted in a town once the party walked out (or took up a save
   made there, which resumes outside). The place keeps the craft the party left (TownState.left); walking out, or a
@@ -647,8 +656,8 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   town's fight is a wandering one (MOD_COMBAT) in both, so costs. "Battle is lost!" (C_837A) still counts in an ambush,
   as both. Every mode (combat.ts fleeCosts; virtue.test).
 - **The last gold to a beggar (both versions' bug, fixed: decision 3).** Sacrifice's first vision ("To give thy last
-  gold piece unto the needy...", D_7F11) and the shipped HINTS.TXT promise sacrifice for it; the PC gives nothing
-  (TLK_give), the Apple +3 _honor_ (TALK.s:553-559, "BUG: awarded HONOR (5)... SACRIFICE (4)"). +3 sacrifice, every
+  gold piece unto the needy...", D*7F11) and the shipped HINTS.TXT promise sacrifice for it; the PC gives nothing
+  (TLK_give), the Apple +3 \_honor* (TALK.s:553-559, "BUG: awarded HONOR (5)... SACRIFICE (4)"). +3 sacrifice, every
   mode, unthrottled (the party must find more gold to give its last again); the alms' compassion as ever beside it.
 - **The talk timer (design: the Apple II's, decision 9).** The PC resets Party.f_1ec after every answer to any
   townsman's question (U4_TALK.C:85), so a plain question answered kept the next alms or humble answer back for the
@@ -1353,10 +1362,10 @@ Four rulings, each the port's own. The first three hold in every interface and e
   1985's names with Classic input, as before (`plainName.test.ts`, `ztats.test.ts`, `keyboardPad.test.ts`).
 - **The log inside the frame.** 1985's log ran to the screen's edge, its last column where START's right border
   stands beside the party panel, so a long line in Retro ran past the border's column; the Enhanced screen's log ran
-  past its blue column the same way. The log's window ends a column short now (`enhanced.ts` LOG_RIGHT, 0x26):
+  past its blue column the same way. The log's window ends a column short now (`enhanced.ts` LOG*RIGHT, 0x26):
   fifteen columns in both interfaces, Ultima V's own panel width, every line word-wrapped to it, the log's fold and
   the talk with it. The frame is left as START draws it: open right of and below the log, so a border down its side
-  would close nothing. "\***\* Combat \*\***", sixteen letters, is said in fourteen ("**_ Combat _**") to keep to one line.
+  would close nothing. "\***\* Combat \*\***", sixteen letters, is said in fourteen ("\*\** Combat \_\*\*") to keep to one line.
   The log breaks only at spaces, so 1985's two words wider than fifteen are fitted as they are said (`logFit.ts`): the
   poisoned fountain's "Argh-Choke-Gasp!" breaks after "Choke-", and the ending's first word is said without its "!"
   ("CONGRATULATIONS"), not cut with the mark alone below it. Lines of sixteen with a space ("Hmmm--No Effect!",
@@ -1391,7 +1400,7 @@ rest are 1985's or the bot's own, and no rule was changed.
   mid-round (`autocombat.ts heedKeys`, `combat.ts fight`; `sleepPause.test.ts`; seen in the browser:
   `screenshots/m1fix/`). Saving stays greyed, as in any fight.
 - **The sleep itself, faithful.** A Reaper or a Balron, its missile not taken, sleeps the party one turn in four:
-  each member on the field who is Good, one time in two (U4_AI.C:414-427) - the poisoned are never slept. A sleeper
+  each member on the field who is Good, one time in two (U4*AI.C:414-427) - the poisoned are never slept. A sleeper
   wakes one time in eight after their slot in the round (C_5D14, U4_COMBA.C:167), so the foes' half comes before
   their turn and may sleep them again: what the bot saw. The port's `foes.ts foeTurn` and `combat.ts afterTurn` match.
   By the port's own fight code (200 trials, nine Reapers and a Gazer, three asleep), the first member's turn comes
@@ -1402,17 +1411,17 @@ rest are 1985's or the bot's own, and no rule was changed.
   1985's pace or quicker: about 3.5 s each by the port's waits (most of it the Reapers' sleep warble, 1.76 s, waited
   out as 1985's busy loop did) against about 4.5 s for 1985's speaker sounds each waited in full; in the browser, 12
   rounds in 49 s. The bot's minutes were many such rounds with a member acting now and then, not one unbroken lock.
-  _Options for Story and Modern (the owner's call; Classic stays 1985's):_ (a) leave it; (b) a member who wakes keeps
+  \_Options for Story and Modern (the owner's call; Classic stays 1985's):* (a) leave it; (b) a member who wakes keeps
   their next turn - the foes' half that follows cannot sleep them again; (c) a member struck by a blow wakes; (d) the
   wake chance raised (one in four). _Recommended: (b)_, which ends exactly the complaint - woken, then slept before
   acting - and leaves the Reapers' threat and 1985's odds of falling asleep as they are. The owner chose (b) and (c),
   for Story and Modern: "Owner's ruling: sleep in a fight", below.
 - **The Avatar dead to the end, faithful.** 1985 plays on while any member lives: the party's death is only when no
-  one is alive (C_10FD, U4_UTIL.C:390), Lord British raises the Avatar at the next audience (U4_LB.C:245) and the
+  one is alive (C*10FD, U4_UTIL.C:390), Lord British raises the Avatar at the next audience (U4_LB.C:245) and the
   Seer will not speak until he is (U4_SHOPS.C:72), so a dead Avatar with the others living is a state 1985 means to
   allow. The Abyss's last altar calls the chamber (U4_USE.C:135) and the chamber (U4_END.C C_31F4, 163-249) asks the
   Key, the Word, eight in the party (:190, the dead counted) and the virtues - never whether the Avatar lives - so he
-  stands alone at 0 hit points and answers, as the port did. _Options for Story and Modern:_ (a) leave it; (b) at the
+  stands alone at 0 hit points and answers, as the port did. \_Options for Story and Modern:* (a) leave it; (b) at the
   last altar the voice will not call a dead Avatar (the port's own words), the party left where it stands to raise him
   (Resurrection, or Lord British); (c) the Avatar's death is the party's, as Ultima V's. _Recommended: (b)_: the
   ending's Avatar alive, nothing spent and no way shut, 1985's play with a dead Avatar elsewhere kept.

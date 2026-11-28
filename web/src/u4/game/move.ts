@@ -250,7 +250,7 @@ function leave(w: MoveWorld): void {
   const n = w.npcs;
   let i = 31;
   while (i >= lowest(w) && n.baseTile[i] !== 0) i--;
-  if (i < lowest(w)) i = craftSlot(n, w.rand(15) | 0x10);
+  if (i < lowest(w)) i = craftSlot(n, w.rand(15) | 0x10, w.inTown ? undefined : [w.p.x, w.p.y]);
   n.tile[i] = n.baseTile[i] = w.p.transport;
   if (w.inTown) w.leftCraft?.(i);
   n.x[i] = w.p.x;

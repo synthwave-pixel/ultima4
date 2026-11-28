@@ -93,7 +93,7 @@ export function leaveCraft(g: U4Game): void {
   const n = outside ? g.monsters : g.outMonsters;
   let i = 31;
   while (i >= 8 && n.baseTile[i] !== 0) i--;
-  if (i === 7) i = craftSlot(n, (g.random(0, 255) & 15) | 0x10);
+  if (i === 7) i = craftSlot(n, (g.random(0, 255) & 15) | 0x10, outside ? [s.x, s.y] : [s.outX, s.outY]);
   n.tile[i] = n.baseTile[i] = s.transport;
   [n.x[i], n.y[i]] = outside ? [s.x, s.y] : [s.outX, s.outY];
   [n.prevX[i], n.prevY[i]] = [n.x[i], n.y[i]];
