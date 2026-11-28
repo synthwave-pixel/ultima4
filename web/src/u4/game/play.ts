@@ -38,7 +38,6 @@ import {
   isShip,
   move,
   ON_FOOT,
-  SHIP_W,
   WIND_NAMES,
   windTurn,
   xit,
@@ -72,6 +71,7 @@ import { opensPause, pauseMenu } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { abyssOpen, atMouth, stillToUse } from './abyss.ts';
+import { isCraft } from './slots.ts';
 import { campRested, campWanted, holeUp, NO_REST_YET, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
@@ -129,6 +129,8 @@ const SPIRITUALITY_SHRINE = 0x1f;
 const FLASH_MS = 250;
 /** TIL_04: where a balloon may land (CMD_Descend). */
 const GRASS = 0x04;
+/** Two craft of one kind (a ship any facing, a horse either way): one line for them. */
+const sameCraft = (a: number, b: number): boolean => (a & ~3) === (b & ~3) && (a === BALLOON) === (b === BALLOON);
 
 /** A still view of `tiles` (a camp, a shrine; the start of the others): nothing under its squares, no map round them. */
 const still = (tiles: Uint8Array): ViewScene => ({
@@ -403,6 +405,15 @@ export class U4Play implements MoveWorld {
   }
   flushKeys(): void {
     this.g.p.flushKeys();
+  }
+  /** A craft left in a place: the place keeps it, to wait outside by the gate (town.ts outsideWith). */
+  leftCraft(slot: number): void {
+    const t = this.g.town;
+    if (t) t.left = { slot, tile: this.npcs.baseTile[slot] };
+  }
+  tookCraft(slot: number): void {
+    const t = this.g.town;
+    if (t?.left?.slot === slot) t.left = null;
   }
   /** The effects a move asked for (move.ts MoveWorld.effect), played once it is made (sounded). */
   private readonly asked: EffectName[] = [];
@@ -765,19 +776,26 @@ export class U4Play implements MoveWorld {
   /** What A offers here. */
   private offers(): Offer[] {
     const s = this.p;
-    const here = this.near.here;
     const out: Offer[] = [];
     const onShip = isShip(s.transport);
     const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
-    if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
-      out.push({ label: here === HORSE_W || here === HORSE_E ? 'Mount horse' : 'Board', act: () => board(this) });
+    // The craft on the party's square - each of them, whichever is drawn over the other (a horse left on a ship's or
+    // the balloon's square: the owner's, 2026-11-27, none lost to the party): on foot, each its own line.
+    const under: number[] = [];
+    if (!s.flying)
+      for (let i = 0; i < 32; i++) {
+        const t = this.npcs.baseTile[i];
+        if (this.npcs.x[i] === s.x && this.npcs.y[i] === s.y && isCraft(t) && !under.some((u) => sameCraft(u, t))) under.push(t);
+      }
+    if (s.transport === ON_FOOT)
+      for (const t of under) out.push({ label: t === HORSE_W || t === HORSE_E ? 'Mount horse' : 'Board', act: () => board(this, t) });
     // On horseback on a ship's or the balloon's square (Ultima V's; the owner's, 2026-11-27): Board dismounts and
     // boards in one in Story and Modern - a turn saved, a rule; Classic boards only on foot, as 1985, its line greyed.
-    const craft = (here >= SHIP_W && here < HORSE_W) || here === BALLOON;
-    if (onHorse && craft)
+    const craftTile = under.find((t) => t !== HORSE_W && t !== HORSE_E);
+    if (onHorse && craftTile !== undefined)
       out.push(
         easedKarma(this.g.options.rules)
-          ? { label: 'Board', act: () => (xit(this), board(this)) }
+          ? { label: 'Board', act: () => (xit(this), board(this, craftTile)) }
           : { label: 'Board', enabled: false, note: 'Dismount first!', act: () => {} },
       );
     if (onShip || onHorse || (s.transport === BALLOON && !s.flying))

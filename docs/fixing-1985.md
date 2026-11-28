@@ -290,6 +290,14 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   holding no craft (slots.ts; death.test, slots.test). Neither remaster's changelog names it; it is mended as the
   remaster mends 1985's bugs. With all 24 slots holding craft, X-it still parks the party's craft in 1985's rolled slot
   (the one place there is).
+- **A horse left in a town is not lost (a bug, fixed in every mode; the owner's, 2026-11-27).** A place is read afresh
+  from its file at each visit, so 1985 lost a horse dismounted in a town once the party walked out (or took up a save
+  made there, which resumes outside). The place keeps the craft the party left (TownState.left); walking out, or a
+  save made there, finds it waiting outside on the place's square in Britannia (town.ts outsideWith) - from Lord
+  British's castle too, whichever floor it was left on. Paws's own horses are its own, as ever.
+- **Every craft on a square may be taken (the owner's, 2026-11-27).** Two craft can share a square (a horse left on a
+  ship's or the balloon's); 1985's Board takes the one drawn over the other, so the other could not be had till the
+  first was moved. A's menu offers each - Mount horse, Board - and takes the one chosen; the keyboard's B as 1985's.
 - **A whirlpool or twister leaves the party's craft alone (the owner's, after 12d; Story and Modern).** C_7821 clears
   everything else on a whirlpool's or twister's square each turn, and C_4E94 lets the two step onto any square (worldStep:
   only they may share one) - so a ship, horse or balloon the party left was gone when one passed over it. In Story and

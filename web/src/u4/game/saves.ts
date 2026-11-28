@@ -10,6 +10,7 @@
  * comes with them.
  */
 
+import { outsideWith } from './town.ts';
 import { GAME_ID } from '../../brand.ts';
 import type { GameCore, Note } from '../../game/gameCore.ts';
 import { fromBase64, toBase64, type SaveCodec, type StoredSave } from '../../game/saveCodec.ts';
@@ -63,7 +64,8 @@ export function serializeU4(g: U4Game): U4SaveData {
     written: Date.now(),
     save: toBase64(writeParty(g.s)),
     monsters: toBase64(writeNpcs(g.monsters)),
-    outmonst: toBase64(writeNpcs(g.outMonsters)),
+    // (With a craft the party left in the place it is in, waiting by the gate: a save in a town resumes outside it.)
+    outmonst: toBase64(writeNpcs(outsideWith(g))),
     notes: g.notes,
     words: g.words.encode(),
     tipsShown: [...g.tipsShown],

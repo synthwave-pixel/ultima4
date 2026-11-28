@@ -17,7 +17,7 @@ import { entered } from './journal.ts';
 import { ABYSS, enterDungeon, intoHythloth } from './dungeon.ts';
 import { abyssOpen } from './abyss.ts';
 import { playEffect } from '../audio/effects.ts';
-import { isCraft, spareSlot } from './slots.ts';
+import { craftSlot, isCraft, spareSlot } from './slots.ts';
 
 /** The places' files, by location 1-16 (C_3E30's D_0824, EXPLO's D_1738): NAME.ULT and NAME.TLK. */
 export const PLACE_FILES: readonly string[] = [
@@ -49,6 +49,27 @@ export interface TownState {
   turnedOn?: boolean;
   /** Those beside the party at the last Pass, when the turn before was one (townsfolk.ts passAside); a new visit, none. */
   passedBeside?: number[] | null;
+  /**
+   * The craft the party left here (a horse: no other comes in), its slot in the place's people (-1 once another floor
+   * is loaded) - waiting outside by the gate when the party leaves, or a save made here is taken up (outsideWith).
+   */
+  left?: { slot: number; tile: number } | null;
+}
+
+/**
+ * Britannia's creatures and things as the party will find them outside (the owner's, 2026-11-27: no craft lost by the
+ * party's comings and goings): the place's way out's, with the craft the party left in the place (TownState.left)
+ * waiting at its square - 1985 lost it, the place read afresh from its file at the next visit.
+ */
+export function outsideWith(g: U4Game): Npcs {
+  const left = g.town?.left;
+  if (!left) return g.outMonsters;
+  const n = copyNpcs(g.outMonsters);
+  let i = 31;
+  while (i >= 8 && n.baseTile[i] !== 0) i--;
+  if (i < 8) i = craftSlot(n, 0x10 | (g.random(0, 255) & 15));
+  [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.movement[i], n.talk[i]] = [left.tile, left.tile, g.s.outX, g.s.outY, 0, 0];
+  return n;
 }
 
 /** The location (1-32) whose square is (x, y) in Britannia (CMD_Enter's search, last first), or 0. */
@@ -141,7 +162,7 @@ export function enter(g: U4Game, say: (text: string) => void, before: () => void
 export function leave(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
   say('Leaving...');
-  g.monsters = g.outMonsters;
+  g.monsters = g.outMonsters = outsideWith(g);
   [s.x, s.y] = [s.outX, s.outY];
   s.location = 0;
   s.flying = 0; // the balloon landed, or the dungeon's light out (Party.f_1dc)
@@ -235,7 +256,8 @@ export function jimmy(g: U4Game, dir: Dir, say: (text: string) => void): void {
 function floor(g: U4Game, n: 1 | 2): void {
   const town = readTown(g.data.files.get(`LCB_${n}.ULT`));
   g.monsters = town.npcs;
-  g.town = { ...g.town!, map: town.map, floor: n, door: null };
+  const left = g.town?.left;
+  g.town = { ...g.town!, map: town.map, floor: n, door: null, left: left ? { ...left, slot: -1 } : null };
 }
 
 /**

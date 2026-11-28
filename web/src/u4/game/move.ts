@@ -47,6 +47,9 @@ export const WIND_NAMES = ['West', 'North', 'East', 'South'];
 
 /** What a move asks of the game around it. */
 export interface MoveWorld {
+  /** A craft left in a place's slot `slot` (the place keeps it: town.ts TownState.left), or taken from one. */
+  leftCraft?(slot: number): void;
+  tookCraft?(slot: number): void;
   /** The keys typed ahead let go (at "Blocked!", Ultima V's town.ts): a run held into a wall waits for a fresh press. */
   flushKeys?(): void;
   p: Party;
@@ -249,6 +252,7 @@ function leave(w: MoveWorld): void {
   while (i >= lowest(w) && n.baseTile[i] !== 0) i--;
   if (i < lowest(w)) i = craftSlot(n, w.rand(15) | 0x10);
   n.tile[i] = n.baseTile[i] = w.p.transport;
+  if (w.inTown) w.leftCraft?.(i);
   n.x[i] = w.p.x;
   n.y[i] = w.p.y;
   n.movement[i] = n.talk[i] = 0;
@@ -276,14 +280,20 @@ function take(w: MoveWorld, kind: number, here: number): void {
   const n = w.npcs;
   let i = 31;
   while (i >= lowest(w) && !(n.x[i] === w.p.x && n.y[i] === w.p.y && kind === (n.baseTile[i] & ~3))) i--;
-  if (i >= lowest(w)) n.tile[i] = n.baseTile[i] = 0;
+  if (i >= lowest(w)) {
+    n.tile[i] = n.baseTile[i] = 0;
+    if (w.inTown) w.tookCraft?.(i);
+  }
   w.p.transport = here;
 }
 
-/** CMD_Board: a horse, the balloon or a ship where the party stands on foot. */
-export function board(w: MoveWorld): void {
+/**
+ * CMD_Board: a horse, the balloon or a ship where the party stands on foot - the one drawn there (1985's), or `want`,
+ * the craft chosen from A's menu where two share the square (a horse left on a ship's, the balloon's).
+ */
+export function board(w: MoveWorld, want?: number): void {
   const p = w.p;
-  const here = w.around().here;
+  const here = want ?? w.around().here;
   if (p.transport !== ON_FOOT) {
     w.say("Board: Can't!");
     return;
