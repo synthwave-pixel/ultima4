@@ -651,9 +651,16 @@
     await B.autoCombat('all');
     let stuck = 0;
     let still = 0;
+    let held = 0;
     const walls = new Set();
     let way = [];
     let at = null;
+    /** Someone standing on square (x, y) of a place (a thing the party may stand on is no one). */
+    const someoneAt = (x, y) => {
+      const n = g.monsters;
+      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y && !B.walkable(n.tile[i])) return true;
+      return false;
+    };
     const there = () => {
       if (g.town) return !beyond(x, y) && (near ? Math.abs(g.s.x - x) + Math.abs(g.s.y - y) === 1 : g.s.x === x && g.s.y === y);
       const [dx, dy] = [Math.abs(g.s.x - (x & 0xff)), Math.abs(g.s.y - (y & 0xff))];
@@ -687,6 +694,16 @@
         way = [];
         continue;
       }
+      // Someone on the square (the plan lets the goal be stood on, the townsfolk walls elsewhere): a step into them is
+      // a word with them, not a step. A turn passed for them to move; after four the walk given up - a posted
+      // townsman never moves (Yew's beggar on its healer's counter square: an hour of bumps in plan 12e's full run).
+      if (g.town && someoneAt(nx, ny)) {
+        if (++held > 4) return false;
+        await B.pass(1);
+        way = [];
+        continue;
+      }
+      held = 0;
       way.shift();
       at = `${g.s.location}.${g.town?.floor}.${nx}.${ny}`;
       const was = [g.s.x, g.s.y, g.s.location];
