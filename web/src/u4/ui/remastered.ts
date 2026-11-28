@@ -40,6 +40,17 @@ export const MIRROR_FIGURES: readonly number[] = [
   ),
 ].sort((a, b) => a - b);
 
+/**
+ * Ultima V's body asleep (its combat's putToSleep, actor tile 0x1E): a member asleep off a bed - in a fight, at camp -
+ * where Ultima IV draws its sleeper (the owner, 2026-11-28: the figure in a bed only in a bed). Ultima V's sleeper in
+ * its bed (0x11A, the art map's for TIL_38) is kept for the beds of the towns and inns (u4/game/viewArt.ts).
+ */
+export const ASLEEP_ART = 0x11e;
+/** Ultima V's corpse (actor tile 0x1F): Ultima IV's sleeper on a dungeon room's floor (Covetous's, Shame's), where no bed stands. */
+export const CORPSE_ART = 0x11f;
+/** The tiles the view draws by Ultima V's number rather than by the map's rows: shipped as the map's are. */
+export const DRAWN_BY_NUMBER: readonly number[] = [ASLEEP_ART, CORPSE_ART];
+
 /** What StandardArt.useOriginals lays under a tile, besides the sheet's manifest: the pier's water, the bridges' rivers. */
 const ORIGINALS_UNDER: Readonly<Record<number, number>> = { 0x47: 0x02, 0x6a: 0x60, 0x6b: 0x61 };
 
@@ -52,12 +63,12 @@ const ANIMATED_FROM: Readonly<Record<number, number>> = { 0xe4: 0xd0, 0xe5: 0xd1
 
 /**
  * The TILES.16 tiles the bake ships (decision 3(a)): those the map points at (`u5` rows, the ship's and ashore's), what
- * deriving them reads (READS), the figures the mirror walks (MIRROR_FIGURES), what the animator makes one from
+ * deriving them reads (READS), the figures the mirror walks (MIRROR_FIGURES), the view's own (DRAWN_BY_NUMBER), what the animator makes one from
  * (ANIMATED_FROM), and every tile drawn under one of them (the manifest's `under`, useOriginals' own), followed down -
  * sorted.
  */
 export function shippedTiles(manifest: Manifest, map: readonly ArtRow[] = ART_MAP): number[] {
-  const ship = new Set<number>([...READS, ...MIRROR_FIGURES]);
+  const ship = new Set<number>([...READS, ...MIRROR_FIGURES, ...DRAWN_BY_NUMBER]);
   for (const r of [...map, ...ASHORE]) {
     if (r.source.kind === 'u5') ship.add(r.source.tile);
     // New art in an Ultima V tile's place: that tile too, what it stands in for where the new sheet cannot be had.

@@ -12,7 +12,9 @@
 
 import { DEFAULT_APPEARANCE } from '../../game/appearance.ts';
 import type { Dressing, Figure, Place, ViewCell } from '../../game/io.ts';
-import type { U4Remastered } from '../ui/remastered.ts';
+import { ASLEEP_ART, CORPSE_ART, type U4Remastered } from '../ui/remastered.ts';
+
+export { ASLEEP_ART, CORPSE_ART };
 import { memberDressing } from './dressing.ts';
 import { dungeonLight } from './corridorView.ts';
 import { enhanced, remastered } from './enhanced.ts';
@@ -138,14 +140,6 @@ function inWater(at: (dx: number, dy: number) => number | undefined): boolean {
 
 /** TIL_38: Ultima IV's one sleeper - a town's or inn's bed with its sleeper, a member asleep, a body on a room's floor. */
 const SLEEPER = 0x38;
-/**
- * Ultima V's body asleep (its combat's putToSleep, actor tile 0x1E): a member asleep off a bed - in a fight, at camp -
- * where Ultima IV draws its sleeper (the owner, 2026-11-28: the figure in a bed only in a bed). Ultima V's sleeper in
- * its bed (0x11A, the art map's for TIL_38) is kept for the beds of the towns and inns.
- */
-export const ASLEEP_ART = 0x11e;
-/** Ultima V's corpse (actor tile 0x1F): Ultima IV's sleeper on a dungeon room's floor (Covetous's, Shame's), where no bed stands. */
-export const CORPSE_ART = 0x11f;
 /** ashoreOf below ground, by the art: the sleeper a corpse. */
 const belowOf = new WeakMap<U4Remastered, Uint16Array>();
 

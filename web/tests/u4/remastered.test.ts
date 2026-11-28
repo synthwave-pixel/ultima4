@@ -14,6 +14,7 @@ import {
   ownCells,
   shippedIn,
   shippedTiles,
+  DRAWN_BY_NUMBER,
 } from '../../src/u4/ui/remastered.ts';
 import { NEW_TILES_FILE, newTilesFrom } from '../../src/u4/ui/newArt.ts';
 import { picture } from '../../src/data/images.ts';
@@ -42,6 +43,10 @@ describe('the TILES.16 tiles the bake ships (decision 3(a): the map’s tiles an
     expect(differ, `the baked tiles differ from the map's and the mirror's at ${hex(differ)}: npm run u4bake`).toEqual([]);
   });
 
+  it('ships Ultima V\u2019s body asleep and corpse, which the view draws by number (viewArt.ts: the owner, 2026-11-28)', () => {
+    expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0x11e, 0x11f]));
+  });
+
   it('ships the hull pieces ashore: Ultima V\u2019s stone round its water (2026-11-23)', () => {
     expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0xe4, 0xe5, 0xe6, 0xe7]));
     for (const r of ASHORE) if (r.source.kind === 'u5') expect(shippedTiles(manifest)).toContain(r.source.tile);
@@ -62,8 +67,13 @@ describe('the TILES.16 tiles the bake ships (decision 3(a): the map’s tiles an
     expect(ship).toContain(0x1d); // the bridge
     expect(ship).toContain(0x02); // the water under it (standard-tiles.json under)
     for (const t of READS) expect(ship).toContain(t);
-    // A figure neither a row nor the mirror names (MIRROR_FIGURES) is not shipped (nothing is drawn under a figure).
-    const named = new Set([...ART_MAP.flatMap((r) => (r.source.kind === 'u5' ? [r.source.tile] : [])), ...MIRROR_FIGURES]);
+    // A figure neither a row, the mirror (MIRROR_FIGURES) nor the view (DRAWN_BY_NUMBER) names is not shipped (nothing
+    // is drawn under a figure).
+    const named = new Set([
+      ...ART_MAP.flatMap((r) => (r.source.kind === 'u5' ? [r.source.tile] : [])),
+      ...MIRROR_FIGURES,
+      ...DRAWN_BY_NUMBER,
+    ]);
     const unnamed = Array.from({ length: 0x100 }, (_, i) => 0x100 + i).filter((t) => !named.has(t));
     expect(unnamed.length).toBeGreaterThan(0);
     expect(ship.filter((t) => unnamed.includes(t)).map((t) => t.toString(16))).toEqual([]);
