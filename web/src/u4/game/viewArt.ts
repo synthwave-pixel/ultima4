@@ -136,12 +136,48 @@ function inWater(at: (dx: number, dy: number) => number | undefined): boolean {
   return wet > 6;
 }
 
+/** TIL_38: Ultima IV's one sleeper - a town's or inn's bed with its sleeper, a member asleep, a body on a room's floor. */
+const SLEEPER = 0x38;
+/**
+ * Ultima V's body asleep (its combat's putToSleep, actor tile 0x1E): a member asleep off a bed - in a fight, at camp -
+ * where Ultima IV draws its sleeper (the owner, 2026-11-28: the figure in a bed only in a bed). Ultima V's sleeper in
+ * its bed (0x11A, the art map's for TIL_38) is kept for the beds of the towns and inns.
+ */
+export const ASLEEP_ART = 0x11e;
+/** Ultima V's corpse (actor tile 0x1F): Ultima IV's sleeper on a dungeon room's floor (Covetous's, Shame's), where no bed stands. */
+export const CORPSE_ART = 0x11f;
+/** ashoreOf below ground, by the art: the sleeper a corpse. */
+const belowOf = new WeakMap<U4Remastered, Uint16Array>();
+
 /**
  * How the view's squares map to the art (2026-11-23): on a ship's field (battle.ts shipField) the hull's pieces are the
  * ship's (tileOf); everywhere else - a town's or castle's pool, the Abyss's rooms - the stone they are ashore (ashoreOf).
+ * Below ground the sleeper on a room's floor is a corpse (CORPSE_ART).
  */
 export function sceneTiles(g: U4Game, r: U4Remastered): Uint16Array {
-  return shipField(g.battle) ? r.tileOf : r.ashoreOf;
+  if (shipField(g.battle)) return r.tileOf;
+  if (!g.inDungeon) return r.ashoreOf;
+  let below = belowOf.get(r);
+  if (!below) {
+    below = r.ashoreOf.slice();
+    below[SLEEPER] = CORPSE_ART;
+    belowOf.set(r, below);
+  }
+  return below;
+}
+
+/** A member asleep, in Remastered: Ultima V's body asleep, undressed (a companion's colours are for the figure standing). */
+const ASLEEP_FIGURE: Figure = { tile: ASLEEP_ART, tint: 0, dress: null };
+
+/**
+ * The camp's sleepers in Remastered (camp.ts holeUp): each square where `shown` has the sleeper over the camp's
+ * `ground`, Ultima V's body asleep; none outside Remastered (1985's sleeper drawn).
+ */
+export function campFigures(g: U4Game, shown: Uint8Array, ground: Uint8Array): Map<number, Figure> | undefined {
+  if (!remastered(g)) return undefined;
+  const out = new Map<number, Figure>();
+  shown.forEach((t, i) => t === SLEEPER && ground[i] !== SLEEPER && out.set(i, ASLEEP_FIGURE));
+  return out;
 }
 
 /** The art's number for Ultima IV's tile `t`: Remastered's (U4Remastered.tileOf), else `t` itself. */
@@ -437,10 +473,15 @@ export function partyFigures(g: U4Game, walk: PartyWalk, line = false): Figure[]
   return out;
 }
 
-/** Member `i`'s figure in a fight, in the art's tiles: 1985's (memberTile: the class's, the sleeper) - in Remastered the Avatar awake as Ultima V draws the Avatar, a companion dressed by class. */
+/**
+ * Member `i`'s figure in a fight, in the art's tiles: 1985's (memberTile: the class's, the sleeper) - in Remastered the
+ * Avatar awake as Ultima V draws the Avatar, a companion dressed by class, and one asleep Ultima V's body asleep.
+ */
 export function fighterFigure(g: U4Game, i: number, tile: number): Figure {
+  const r = remastered(g);
+  if (r && g.s.members[i].status === 'S') return ASLEEP_FIGURE;
   const awakeAvatar = i === 0 && g.s.members[0].status !== 'S';
-  return { tile: remastered(g) && awakeAvatar ? AVATAR_FRAMES[0] : artTile(g, tile), tint: 0, dress: memberDressing(g, i) };
+  return { tile: r && awakeAvatar ? AVATAR_FRAMES[0] : artTile(g, tile), tint: 0, dress: memberDressing(g, i) };
 }
 
 /** Where the party stands (`key` its map and floor): a step from `was`, the square left at the trail's head (seven kept). */

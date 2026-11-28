@@ -26,8 +26,8 @@ import { manaCap, ON_FOOT } from './move.ts';
 export interface CampView {
   say(text: string): void;
   panel(): void;
-  /** The view shows `tiles` (11x11) till it is given back (null). */
-  show(tiles: Uint8Array | null): void;
+  /** The view shows `tiles` (11x11) till it is given back (null); `ground` the field under its sleepers. */
+  show(tiles: Uint8Array | null, ground?: Uint8Array): void;
   combat: CombatView;
 }
 
@@ -82,7 +82,7 @@ export async function holeUp(g: U4Game, view: CampView): Promise<void> {
   const con = readCombatMap(g.data.files.get(field));
   const tiles = con.map.slice();
   for (let i = 0; i < s.size; i++) if (alive(s.members[i].status)) tiles[con.partyY[i] * 11 + con.partyX[i]] = SLEEPER;
-  view.show(tiles);
+  view.show(tiles, con.map);
   playSetPiece(g, 'camp'); // silent while camped (music.ts)
   view.panel();
   say(l.resting);

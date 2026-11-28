@@ -96,7 +96,7 @@ const MAP = `
 35  mast  u5 42  Ultima V's mast
 36  ship's wheel  new  Ultima V has no ship's wheel: spokes round a hub on its post
 37  boulders  u5 4c  Ultima V's pile of rocks
-38  sleeper  u5 11a  Ultima V's sleeper
+38  sleeper  u5 11a  Ultima V's sleeper in its bed, for the beds of the towns and inns: a member asleep (a fight, the camp) is drawn as Ultima V's body asleep, and one on a dungeon room's floor as its corpse (viewArt.ts ASLEEP_ART, CORPSE_ART)
 39  stone wall  u5 4d  Ultima V's stone wall
 3A  locked door  u5 b9  Ultima V's locked door
 3B  door  u5 b8  Ultima V's door

@@ -81,6 +81,7 @@ import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, 
 import { MAP_KEY, seeWindow } from './britFog.ts';
 import {
   drawSquares,
+  campFigures,
   fighterFigure,
   followTrail,
   lineMembers,
@@ -187,6 +188,8 @@ export class U4Play implements MoveWorld {
   private idles = 0;
   /** What the view shows in place of the map while it is set (the camp: camp.ts). */
   private still: Uint8Array | null = null;
+  /** The field under the still view's sleepers (the camp's), or none. */
+  private stillGround: Uint8Array | null = null;
   /**
    * What the fight's screen draws of a blow, a shot or a spell (fightShow.ts): the view as it was last drawn - the fight
    * as it stood before the blow - with a tile laid on a square (C_36C7's hit_tile), or bare; the view afresh; a member's
@@ -252,8 +255,9 @@ export class U4Play implements MoveWorld {
   private readonly campView: CampView = {
     say: (t) => this.say(t),
     panel: () => this.panel(),
-    show: (tiles) => {
+    show: (tiles, ground) => {
       this.still = tiles;
+      this.stillGround = ground ?? null;
       this.refresh();
     },
     combat: this.combatView,
@@ -508,7 +512,8 @@ export class U4Play implements MoveWorld {
     if (this.still || this.g.battle || !this.g.inDungeon) liftDungeonMap(this.g);
     if (this.still) {
       this.view = this.still;
-      this.scene = still(this.still);
+      const ground = this.stillGround;
+      this.scene = ground ? { ...still(this.still), ground, figures: campFigures(this.g, this.still, ground) } : still(this.still);
       this.drawView();
       return;
     }
