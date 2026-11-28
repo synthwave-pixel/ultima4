@@ -330,12 +330,12 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
     const label = key(k) ? g.words.forStub(k, false, { own }) : null;
     if (label) lines.push({ label, said, dim: heard(said) });
   }
-  // Join and Give grey once they have nothing more to give (the owner's, 2026-11-27): one who is not the place's
-  // companion cannot join, one who is not a beggar needs no gold; the companion's Join and a beggar's Give stay lit.
-  lines.push(
-    { label: 'Join', said: 'join', dim: heard('join') && !companion(g, slot) },
-    { label: 'Give', said: 'give', dim: heard('give') && g.monsters.baseTile[slot] !== BEGGAR },
-  );
+  // Join for the place's companion alone, once his Job has been asked (the owner's, 2026-11-28, every mode: 8 of the
+  // 256 conversations can join; Job, which everyone answers, keeps a little of the mystery) - lit, a refusal for want
+  // of virtue or experience may go otherwise later. Typed, as 1985, anyone may be asked. Give greys once one who is not
+  // a beggar has said he needs no gold (the owner's, 2026-11-27); a beggar's stays lit.
+  if (companion(g, slot) && heard('job')) lines.push({ label: 'Join', said: 'join' });
+  lines.push({ label: 'Give', said: 'give', dim: heard('give') && g.monsters.baseTile[slot] !== BEGGAR });
   const shown = unaskedFirst(
     lines,
     (l) => STANDARD_TOPICS.includes(l.said),

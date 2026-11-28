@@ -2517,9 +2517,10 @@
     }
     return out;
   };
-  /** The talk's answers for a companion: Join, then Take leave. */
+  /** The talk's answers for a companion: Job first where Join is not yet on the menu (talk.ts, 2026-11-28), Join, then Take leave. */
   const joinPolicy = () => (m, st) => {
     if (m.title === 'Your Interest') {
+      if (!st.asked && !m.labels.includes('Join') && !st.job) return ((st.job = true), 'Job');
       if (!st.asked) return ((st.asked = true), 'Join');
       st.done = true;
       return 'Take leave';

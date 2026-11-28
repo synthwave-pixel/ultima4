@@ -46,6 +46,8 @@ function beside(n: number, setUp: (g: U4Game) => void = () => {}): { g: U4Game; 
   const slot = g.monsters.talk.indexOf(n);
   [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
   g.random = () => 0xfe;
+  // His Job asked before: the menu's Join is the companion's, once his Job is heard (talk.ts, the owner's, 2026-11-28).
+  g.words.markHeard(g.s.location, slot, 'job');
   return { g, p, slot };
 }
 
@@ -112,8 +114,9 @@ describe('JOIN (TLK_join)', () => {
   });
 
   it('says I cannot join thee for anyone but the companion', async () => {
-    const { g, p } = beside(14); // Julio
-    steps(g, p, ['Join', K.Escape]);
+    const { g, p } = beside(14); // Julio: no Join on his menu, but typed, as 1985
+    g.options.input = 'letters';
+    p.keys.push(...[...'join\r\r'].map((c) => c.charCodeAt(0)));
     await talkTo(g, 'E');
     expect(p.log).toMatch(/He says: I\s+cannot join thee\./);
     expect(g.s.size).toBe(1);

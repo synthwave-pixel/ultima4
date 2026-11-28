@@ -146,6 +146,7 @@ describe("the journal's state (journal.ts)", () => {
     g.s.members[0].maxHp = 800;
     g.random = () => 0xfe;
     [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+    g.words.markHeard(g.s.location, slot, 'job'); // his Job asked before: Join on the menu (talk.ts)
     steps(g, p, ['Join', Pad.B]);
     await talkTo(g, 'E', fakeView());
     expect(g.journal.refused).toEqual([1]);
@@ -273,6 +274,7 @@ describe("the journal's state (journal.ts)", () => {
     g.s.members[0].maxHp = 800;
     g.random = () => 0xfe;
     [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+    g.words.markHeard(g.s.location, slot, 'job'); // his Job asked before: Join on the menu (talk.ts)
     steps(g, p, ['Join', Pad.B]);
     await talkTo(g, 'E', fakeView());
     expect(g.journal.refused).toEqual([1]);

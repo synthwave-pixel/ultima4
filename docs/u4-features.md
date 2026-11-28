@@ -87,9 +87,11 @@ The music and the effects each have their own level.
   lets you type anything, as in 1985. What you have not asked yet comes
   first, Name, Look, Job and Health leading it; what you have heard is
   greyed below, and Take leave comes first once you have heard it all.
-  Name greys when someone tells you their name on meeting. Join greys once
-  someone who is not the place's companion has said they cannot join, and
-  Give once someone who is not a beggar has said they need no gold.
+  Name greys when someone tells you their name on meeting, and Give once
+  someone who is not a beggar has said they need no gold. Join is offered
+  only to a town's companion, and only once you have asked their Job: 8 of
+  the 256 conversations can join. Typed with Classic input, Join can still
+  be asked of anyone, as in 1985.
 - **Walk into someone to talk, or into a door to open it.** In a town,
   walking into someone with something to say, or into a shop's counter,
   talks to them, as Talk does; anyone else is still in the way. Walking

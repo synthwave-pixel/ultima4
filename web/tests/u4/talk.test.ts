@@ -100,11 +100,11 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     const shown = drive(g, p, LEAVE);
     await talkTo(g, 'E');
     // His second word (COMP) a virtue every Avatar knows from the start: compassion, offered from the first.
-    expect(shown[0]).toEqual(['Name', 'Look', 'Job', 'Health', 'compassion', 'Join', 'Give', 'Take leave']);
+    expect(shown[0]).toEqual(['Name', 'Look', 'Job', 'Health', 'compassion', 'Give', 'Take leave']);
     g.words.learn(g, 'the true nature of things');
     const again = drive(g, p, LEAVE);
     await talkTo(g, 'E');
-    expect(again[0]).toEqual(['Name', 'Look', 'Job', 'Health', 'nature', 'compassion', 'Join', 'Give', 'Take leave']);
+    expect(again[0]).toEqual(['Name', 'Look', 'Job', 'Health', 'nature', 'compassion', 'Give', 'Take leave']);
   });
 
   it('learns the words the game answers to from what is said', async () => {
@@ -264,27 +264,73 @@ describe('the standard topics greyed', () => {
     expect(shown[0].get('Name')).toBe(true);
   });
 
-  it('greys Join once he cannot join, and Give once he needs no gold', async () => {
+  it('greys Give once he needs no gold', async () => {
     const { g, p } = beside(14);
-    const shown = driveDim(g, p, ['Join', ...LEAVE]);
+    const shown = driveDim(g, p, ['Give', ...LEAVE]);
     await talkTo(g, 'E');
-    expect(p.log).toMatch(/I cannot join thee/);
-    expect(shown[1].get('Join')).toBe(true);
-    const given = beside(14);
-    const again = driveDim(given.g, given.p, ['Give', ...LEAVE]);
-    await talkTo(given.g, 'E');
-    expect(given.p.log).toMatch(/I do not need thy gold/);
-    expect(again[1].get('Give')).toBe(true);
+    expect(p.log).toMatch(/I do not need thy gold/);
+    expect(shown[1].get('Give')).toBe(true);
+  });
+});
+
+/**
+ * Join offered to the place's companion alone, and only once his Job has been asked (the owner's, 2026-11-28, every
+ * mode: 8 of the 256 conversations can join; Job, which everyone answers, keeps a little of the mystery). Typed, as
+ * 1985, Join is anyone's to be asked.
+ */
+describe('Join on the menu', () => {
+  const labels = (g: U4Game, p: FakePlatform, keys: (number | string)[]): string[][] => {
+    const shown: string[][] = [];
+    let n = 0;
+    p.next = () => {
+      const m = g.menuShown;
+      const k = keys[n];
+      if (typeof k === 'string' && m) {
+        if (m.labels[m.at] !== k) return K.Down;
+        n++;
+        shown.push([...m.labels]);
+        return Pad.A;
+      }
+      shown.push([...(m?.labels ?? [])]);
+      n++;
+      return k as number | undefined;
+    };
+    return shown;
+  };
+
+  it('is never offered to one who cannot join, his Job asked or not', async () => {
+    const { g, p } = beside(14);
+    const shown = labels(g, p, ['Job', ...LEAVE]);
+    await talkTo(g, 'E');
+    expect(shown.length).toBeGreaterThan(1);
+    expect(shown.every((l) => !l.includes('Join'))).toBe(true);
   });
 
-  it('keeps the companion’s Join lit after he will not yet join', async () => {
+  it('is offered to the companion once his Job is asked, and stays lit when he will not yet join', async () => {
     const { g, p } = beside(1); // Britain's first record: its companion
     g.s.members[0].cls = 0;
     g.s.members[0].maxHp = 100; // not experienced enough
     g.options.rules = 'classic';
-    const shown = driveDim(g, p, ['Join', ...LEAVE]);
+    const shown = labels(g, p, ['Job', 'Join', ...LEAVE]);
     await talkTo(g, 'E');
+    expect(shown[0]).not.toContain('Join');
+    expect(shown[1]).toContain('Join');
     expect(p.log).toMatch(/not experienced enough/);
-    expect(shown[1].get('Join')).toBe(false);
+  });
+
+  it('is not offered to the companion of the Avatar’s own class', async () => {
+    const { g, p } = beside(1);
+    g.s.members[0].cls = 1; // a bard: Britain's companion is the bard
+    const shown = labels(g, p, ['Job', ...LEAVE]);
+    await talkTo(g, 'E');
+    expect(shown.every((l) => !l.includes('Join'))).toBe(true);
+  });
+
+  it('may still be typed to anyone with letters input, as 1985', async () => {
+    const { g, p } = beside(14);
+    g.options.input = 'letters';
+    p.keys.push(...[...'join\r\r'].map((c) => c.charCodeAt(0)));
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/I cannot join thee/);
   });
 });
