@@ -3933,8 +3933,8 @@
       // This member cannot dispel it (no magic for it): aside, onto open ground no one holds, that one behind who can
       // comes up to it - else the members queue behind for ever, each turn "Blocked!" (12e's deadlock on the Abyss's
       // fifth level: Julia in front with 15 magic, an energy field before her).
-      const aside = [0, 1, 2, 3]
-        .filter((d) => d !== f && d !== (f + 2) % 4)
+      // To either side first, else back (the square before a field may be a corridor's end: only back is open).
+      const aside = [(f + 1) % 4, (f + 3) % 4, (f + 2) % 4]
         .map((d) => [d, at.x + [-1, 0, 1, 0][d], at.y + [0, -1, 0, 1][d]])
         .find(
           ([, x, y]) =>
