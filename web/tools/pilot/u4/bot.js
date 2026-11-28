@@ -3592,7 +3592,11 @@
           B.key('A');
           await sleep(80);
           await B.ready(2000);
-          if (!(await B.pick(/^Auto combat: (Off|Allies)$/))) await B.closeMenus();
+          // (Its line "Auto: Allies" where the box is too narrow for "Auto combat: Allies": playList.ts fitLine.)
+          if (!(await B.pick(/^Auto( combat)?: (Off|Allies)$/))) {
+            await B.closeMenus();
+            await B.autoCombat('all');
+          }
         }
         await sleep(60);
         continue;
@@ -3620,8 +3624,10 @@
           B.key('A');
           await sleep(80);
           await B.ready(2000);
-          for (let k = 0; k < 3 && g.options.autoCombat !== 'off' && B.menu(); k++) await B.pick(/^Auto combat:/);
+          for (let k = 0; k < 3 && g.options.autoCombat !== 'off' && B.menu(); k++) await B.pick(/^Auto( combat)?:/);
           await B.closeMenus();
+          // The line not found (a shortened label the pattern missed: A and B pressed for ever in 12e's full run): by Pause.
+          if (g.options.autoCombat !== 'off') await B.autoCombat('off');
         } else {
           B.key('B');
           await sleep(120);
