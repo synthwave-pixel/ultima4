@@ -2218,6 +2218,12 @@
   B.readySpell = async (name, n = 2) => {
     const sp = B.spellIndex(name);
     if (g.s.mixtures[sp] >= n) return true;
+    // With the grind cheats, mixed by the cheat (the owner's, 2026-11-28: reagents are a sink of gold like food - the
+    // 12e run went into the Abyss with no Heal, its purse too thin for the reagents).
+    if (B.grindCheats) {
+      for (let i = 0; i < 10 && g.s.mixtures[sp] < Math.min(n, 99) && !g.battle; i++) await B.cheat(/^Mix 10 of every spell$/);
+      return g.s.mixtures[sp] > 0;
+    }
     const need = recipeOf(sp).filter((r) => g.s.reagents[r] < n);
     if (need.length) {
       const shops = g.data.exe.shops.reagents.byPlace.map((h, i) => (h ? i + 1 : 0)).filter((l) => l && l !== 14);
@@ -3322,6 +3328,18 @@
   };
   const aboardBalloon = () => g.s.transport === BALLOON;
   /** Each poisoned member cured by Cure where a mixture and a caster are (no healer's gold). How many. */
+  /** Each dead member raised by Resurrect (Cast, the caster with the most magic, the member) while mixtures and magic last. How many. */
+  B.raiseAll = async () => {
+    const sp = B.spellIndex('Resurrect');
+    let n = 0;
+    for (let i = 0; i < g.s.size && alive(); i++)
+      if (g.s.members[i].status === 'D' && g.s.mixtures[sp] > 0 && casterFor(sp) >= 0) {
+        await B.toPrompt();
+        if ((await B.cast('Resurrect', { target: i })) && g.s.members[i].status !== 'D') n++;
+      }
+    if (n) B.note('raised below', { n, hp: g.s.members.slice(0, g.s.size).map((x) => `${x.hp}${x.status}`) });
+    return n;
+  };
   B.cureAll = async () => {
     const sp = B.spellIndex('Cure');
     let n = 0;
@@ -3905,7 +3923,27 @@
         });
         return;
       }
+      // This member cannot dispel it (no magic for it): aside, onto open ground no one holds, that one behind who can
+      // comes up to it - else the members queue behind for ever, each turn "Blocked!" (12e's deadlock on the Abyss's
+      // fifth level: Julia in front with 15 magic, an energy field before her).
+      const aside = [0, 1, 2, 3]
+        .filter((d) => d !== f && d !== (f + 2) % 4)
+        .map((d) => [d, at.x + [-1, 0, 1, 0][d], at.y + [0, -1, 0, 1][d]])
+        .find(
+          ([, x, y]) =>
+            x >= 0 &&
+            y >= 0 &&
+            x <= 10 &&
+            y <= 10 &&
+            B.walkable(b.field[y * 11 + x]) &&
+            !isField(b.field[y * 11 + x]) &&
+            !b.party.some((p) => p && p.x === x && p.y === y) &&
+            !b.foes.some((foe) => foe && foe.x === x && foe.y === y),
+        );
+      return press(aside ? FACING_KEY[aside[0]] : 'B');
     }
+    // One of the party in the way: the turn passed rather than a step into them ("Blocked!").
+    if (b.party.some((p) => p && p.x === nx && p.y === ny)) return press('B');
     return press(FACING_KEY[f]);
   };
   /**
@@ -4227,6 +4265,7 @@
     let lastZ = levels && g.inDungeon ? -1 : null;
     /** The move a heal was last tried on (once a move: the caster's magic comes back a point a move). */
     let healTried = -1;
+    let raisedAt = -1;
     /** The move the heal to 0.85 before a room was last tried on (its own: the 0.7 heal's marks every move). */
     let roomHealAt = -1;
     let curedAt = -1;
@@ -4323,6 +4362,8 @@
       }
       // In the Abyss, Heal where a member is under 0.7 (mixtures and magic as they last), then a camp where the party is
       // under half its hit points (Ruling 3 of plan 12e): once a hundred moves.
+      // The dead raised first where Resurrect is mixed (the 12e run went on down three short, none raised).
+      if (goal.abyss !== undefined && raisedAt !== s.moves && (raisedAt = s.moves) && (await B.raiseAll())) continue;
       if (goal.abyss !== undefined && healTried !== s.moves && (healTried = s.moves) && (await B.healAll(0.7))) continue;
       // The poisoned cured where Cure is mixed (poison takes a point a move and nothing mends while it lasts).
       if (goal.abyss !== undefined && curedAt !== s.moves && (curedAt = s.moves) && (await B.cureAll())) continue;
@@ -4850,6 +4891,8 @@
     // Heal for the Abyss's corridors between its rooms (auto combat casts nothing; camps come once a hundred moves).
     await B.readySpell('Heal', 120);
     await B.readySpell('Undead', 30);
+    await B.readySpell('Resurrect', 20);
+    await B.readySpell('Cure', 30);
     if (partyBelow(0.8)) await B.mend({ below: 0.8 });
     return { torches: g.s.torches, dispel: g.s.mixtures[B.spellIndex('Dispel')], food: Math.floor(g.s.food / 100) };
   };
