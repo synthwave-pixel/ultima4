@@ -2695,6 +2695,7 @@
    * reagents (Paws, the nearest shop on the mainland: Ruling 2), then the rounds. `rounds` at most. The karma after.
    */
   B.raise = async ({ want = [0, 1, 3, 4, 5, 6], rounds = 30, keep = 'raise' } = {}) => {
+    if (B.grindCheats) return B.cheatVirtues(want, keep);
     const reagentsWanted = () => [0, 3, 5].some((v) => want.includes(v) && wants(v));
     // Tried again where the way there or a visit was given up (a fight on the road, a raising), or the purse ran
     // dry (B.funds fills it): the rounds below never raise honesty or justice. Twelve tries where each buys again.
@@ -2739,6 +2740,11 @@
   B.funds = async ({ low = 40, want = 400, keep = 'funds', max = 6000 } = {}) => {
     if (g.s.gold >= low || !alive()) return null;
     B.note('funds', { gold: g.s.gold, want });
+    if (B.grindCheats) {
+      for (let i = 0; i < 4 && g.s.gold < want; i++) await B.cheat(/^Gold \+500$/);
+      B.note('funds done', { gold: g.s.gold, by: 'cheat' });
+      return { gold: g.s.gold, by: 'cheat' };
+    }
     if (g.town) await B.leave();
     const r = await B.grind({ until: () => g.s.gold >= want, max, keep });
     if (g.town) await B.leave();
@@ -2747,6 +2753,37 @@
     await B.keepLog();
     B.note('funds done', { gold: g.s.gold, r });
     return r;
+  };
+  /**
+   * The grinds by the Cheats page (the owner's, 2026-11-28: "grind cheats"), on by default, so a full walkthrough never
+   * stalls on one: the virtues the raise wants to 99 (Raise a virtue), the purse (Gold +500), Classic's valor and
+   * levels (Raise a virtue's Valor, Raise every level). What is earned by play - the places, words, runes, stones,
+   * the shrines' elevations, the companions, the end - is still played. False plays the grinds as before.
+   */
+  B.grindCheats = true;
+  /** Each virtue of `want` short of 99 (and no Eighth) raised to 99 by the cheat, a save kept after. The karma after. */
+  B.cheatVirtues = async (want, keep = 'raise') => {
+    const names = virtueNames();
+    for (const v of want) if (wants(v)) await B.cheat(/^Raise a virtue/, new RegExp(`^${names[v]}$`));
+    B.note('virtues by cheat', { want, karma: [...g.s.karma] });
+    await B.save();
+    await B.keep(`${keep}-cheat`);
+    await B.keepLog();
+    return [...g.s.karma];
+  };
+  /** Classic's grind by the cheats: valor to 99, the levels till the Avatar's hit points are `maxHp`. What came of it. */
+  B.cheatGrind = async ({ valor = 99, maxHp = 800, keep = 'grind' } = {}) => {
+    if (g.s.karma[2] !== 0 && g.s.karma[2] < valor) await B.cheat(/^Raise a virtue/, new RegExp(`^${virtueNames()[2]}$`));
+    for (let i = 0; i < 8 && g.s.members[0].maxHp < maxHp; i++) {
+      const hp = g.s.members[0].maxHp;
+      await B.cheat(/^Raise every level$/);
+      if (g.s.members[0].maxHp === hp) break; // the cheat not offered (the development tier off), or the top
+    }
+    const out = { valor: g.s.karma[2], maxHp: g.s.members[0].maxHp, by: 'cheat' };
+    B.note('grind by cheat', out);
+    await B.save();
+    await B.keep(`${keep}-cheat`);
+    return out;
   };
   // --- Classic's grind (1985's rules, Ruling-free: the port's own code read): valor is a coin a victory over an evil
   // foe (virtue.ts DEEDS.victory), a room in a dungeon none (roomCleared), and experience goes to the killer alone
@@ -4835,7 +4872,8 @@
         // Classic alone: valor by victories (a coin each) and the Avatar's levels by its own kills (B.grind).
         'grind',
         () => g.options.rules !== 'classic' || grindDone(),
-        () => B.grind({ until: grindDone, keep: `${keep}-grind` }),
+        () =>
+          B.grindCheats ? B.cheatGrind({ ...B.grindTarget, keep: `${keep}-grind` }) : B.grind({ until: grindDone, keep: `${keep}-grind` }),
       ],
       ['join', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
       [
