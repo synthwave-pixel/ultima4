@@ -54,7 +54,7 @@ describe('playing below (DNG_main)', () => {
     it.p.keys.push(Pad.A);
     await play(it);
     const shown = it.g.menuShown!;
-    expect(shown.labels[0]).toBe('Search');
+    expect(shown.labels[0]).toBe('Touch (orb)'); // named by its act (the owner's, 2026-11-27)
     expect(shown.enabled[shown.labels.indexOf('Ignite torch')]).toBe(false);
     expect(shown.labels).not.toContain('Climb');
     // A chest: Get chest; a ladder down: Descend, to level 2.

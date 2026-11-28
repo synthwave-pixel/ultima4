@@ -132,6 +132,7 @@ export function advance(g: U4Game, say: (text: string) => void): boolean {
   if (!canAdvance(ahead(g))) {
     say(words(g).blocked);
     void playEffect(g, 'blocked');
+    g.p.flushKeys(); // the keys typed ahead let go, as Britannia's Blocked (move.ts)
     return false;
   }
   void playEffect(g, 'dungeonStep');
@@ -146,6 +147,7 @@ export function retreat(g: U4Game, say: (text: string) => void): boolean {
   if (!canRetreat(behind(g))) {
     say(words(g).blocked);
     void playEffect(g, 'blocked');
+    g.p.flushKeys(); // the keys typed ahead let go, as Britannia's Blocked (move.ts)
     return false;
   }
   void playEffect(g, 'dungeonStep');
@@ -288,10 +290,10 @@ export const creatureOf = (mark: number): number => FIRST_CREATURE + (mark - 1) 
 export function dungeonTurn(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
   const w = words(g);
-  const { starving, hurt } = endTurn(s, (m) => roll(g, m), g.options.rules, false);
-  if (starving) say(w.starving);
-  if (hurt.length && !starving) void playEffect(g, 'poisoned');
-  if (starving) void playEffect(g, 'starving');
+  const { starved, hurt } = endTurn(s, (m) => roll(g, m), g.options.rules, false);
+  if (starved) say(w.starving);
+  if (hurt.length && !starved) void playEffect(g, 'poisoned');
+  if (starved) void playEffect(g, 'starving');
   creaturesMove(g);
   spawnCreatures(g);
   if (s.flying) s.flying--;

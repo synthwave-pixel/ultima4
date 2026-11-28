@@ -50,6 +50,8 @@ export interface JournalLine {
   read?: { text: string; dim: boolean }[];
   /** Nothing to open or hint (a list with nothing in it yet). */
   enabled?: boolean;
+  /** The map's mark to open the map on (X: View), for a place the party has entered (worldMap.ts u4Marks' key). */
+  view?: string;
 }
 
 /** What the journal says of what nothing is known of (Ultima V's journal's). */
@@ -301,6 +303,7 @@ function placeLine(g: U4Game, place: number, count: { heard: number; all: number
     note: all ? `Entered. ${heard} of its ${all} clues heard.` : 'Entered.',
     hint,
     read,
+    view: `place:${place}`,
   };
 }
 
@@ -316,6 +319,7 @@ function dungeonLine(g: U4Game, place: number): JournalLine {
     ...row(name, been ? 'entered' : ''),
     note: `${been ? 'Entered.' : 'Not yet entered.'}${stone ? ' Its stone held.' : ''}`,
     hint: placeHint(g, place),
+    ...(been ? { view: `place:${place}` } : {}),
   };
 }
 

@@ -54,6 +54,8 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
   };
   /** A hint too long for the log, asked for in a list (Y): shown once the list has been left for it. */
   let pending: { name: string; text: string; at: number } | null = null;
+  /** A place to see on the map, asked for in a list (X: View, Ultima V's): the map opened once the list is left. */
+  let viewing: { key: string; at: number } | null = null;
   /** A list of the journal's lines, Y giving the hint of the one the bar is on. */
   const list = async (title: string, lines: JournalLine[], at: number): Promise<number> => {
     const key = g.choiceKey;
@@ -67,7 +69,8 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
       if (shown !== title) return;
       const line = lines[i];
       if (line?.hint || line?.note) {
-        drawCard(g, nameOf(line), [{ text: line.note ?? '' }], line.hint ? 'Y: Hint' : '');
+        const foot = [line.hint ? 'Y: Hint' : '', line.view && g.hooks.showMap ? 'X: View' : ''].filter(Boolean).join(' ');
+        drawCard(g, nameOf(line), [{ text: line.note ?? '' }], foot);
         carded = true;
       } else if (carded) {
         clearCard(g, () => view.panel());
@@ -75,7 +78,15 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
       }
     };
     g.choiceKey = (k, i, shown) => {
-      if (shown !== title || (k !== Pad.Y && k !== 0x59 && k !== 0x79)) return false;
+      if (shown !== title) return false;
+      // X on a place entered: the map, opened on it (the letter too, as Y's hint is, where the keyboard is Classic).
+      if (k === Pad.X || k === 0x58 || k === 0x78) {
+        const key = lines[i]?.view;
+        if (!key || !g.hooks.showMap) return true;
+        viewing = { key, at: i };
+        return 'leave';
+      }
+      if (k !== Pad.Y && k !== 0x59 && k !== 0x79) return false;
       const line = lines[i];
       if (!line?.hint) return true;
       const text = `Hint: ${line.hint}`;
@@ -94,6 +105,15 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
           lines.map((l) => ({ label: l.label, enabled: l.enabled, ...(l.note ? { note: l.note } : {}) })),
           at,
         );
+        const seeing = viewing;
+        if (r === LEFT_FOR_HOOK && seeing) {
+          viewing = null;
+          await g.hooks.showMap?.(false, seeing.key);
+          view.draw();
+          view.panel();
+          at = seeing.at;
+          continue;
+        }
         const long = pending;
         if (r !== LEFT_FOR_HOOK || !long) return r;
         pending = null;

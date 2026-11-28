@@ -31,6 +31,29 @@ export interface CampView {
   combat: CombatView;
 }
 
+/**
+ * Whether a camp now would mend anyone (Ultima V's targets.ts campWanted; the owner's, 2026-11-27): where one may be
+ * made - Britannia or below, on foot, out of a fight - a new hundred moves since the last (a camp within the same says
+ * "No effect."), and someone hurt, short of magic, or asleep. A's menu then leads with Hole up.
+ */
+export function campWanted(g: U4Game): boolean {
+  const s = g.s;
+  if (g.battle !== null || (!g.inDungeon && s.location !== 0) || s.transport !== ON_FOOT) return false;
+  if (!campRested(g)) return false;
+  for (let i = 0; i < s.size; i++) {
+    const m = s.members[i];
+    if (!alive(m.status)) continue;
+    if (m.status === 'S' || m.hp < m.maxHp || m.mp < manaCap(m.cls, m.int)) return true;
+  }
+  return false;
+}
+
+/** Whether a camp now would be a rest at all: a new hundred moves since the last (else "No effect."). */
+export const campRested = (g: U4Game): boolean => hundred(g.s.moves) !== g.s.lastCamp;
+
+/** A's menu's note on Hole up where a camp now would heal nothing (the rest taken this hundred moves). */
+export const NO_REST_YET = 'Rested lately: a camp now would heal no one.';
+
 /** TIL_38: a member asleep. */
 const SLEEPER = 0x38;
 /** How long "Resting..." is shown, in ms (u_delay; the Apple's 0x4B passes of the view). */

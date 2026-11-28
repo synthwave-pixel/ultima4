@@ -340,7 +340,7 @@ export function endTurn(
   rand: (mask: number) => number,
   rules: Rules = 'classic',
   mends = true,
-): { starving: boolean; hurt: number[] } {
+): { starving: boolean; starved: boolean; hurt: number[] } {
   // The hull mended now and then (C_1C53); a dungeon's turn (C_87E2) mends none: `mends` false.
   if (mends && p.hull < 50 && rand(3) === 0) p.hull++;
   const hurt: number[] = [];
@@ -365,19 +365,23 @@ export function endTurn(
   }
   p.food -= p.size;
   const starving = p.food < 0;
+  // `starved`: hunger hurt someone this turn - "Starving!!!" said only then (the owner's, 2026-11-27): never in Story,
+  // where it is harmless; in Modern not once all are at its floor, half.
+  const before = hurt.length;
   if (starving) {
     p.food = 0;
     const hunger = starvation(o);
     if (hunger !== 'harmless')
       for (let i = 0; i < p.size; i++) if (isAlive(p.members[i].status)) hit(i, 2, hunger === 'damage' ? p.members[i].maxHp >> 1 : 0);
   }
+  const starved = hurt.length > before;
   for (let i = p.size - 1; i >= 0; i--) {
     const m = p.members[i];
     if (!isAlive(m.status)) continue;
     m.mp = Math.min(m.mp + 1, manaCap(m.cls, m.int));
   }
   p.moves = (p.moves + 1) >>> 0;
-  return { starving, hurt };
+  return { starving, starved, hurt };
 }
 
 /** C_10FD: someone in the party awake to act (else "Zzzzz"). */

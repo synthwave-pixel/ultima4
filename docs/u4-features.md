@@ -104,7 +104,23 @@ The music and the effects each have their own level.
   worst off, and Cast (Light) in a dungeon's dark - cast without asking
   who. "Who opens?" at a chest starts on the most dexterous member.
 - **"Journal updated"** in the log when someone tells you something the
-  journal takes down.
+  journal takes down. On a place or dungeon you have entered, X in the
+  journal opens the map on it.
+- **Hole up when it would heal.** A's menu leads with Hole up when a camp
+  now would mend someone - hurt, short of magic or asleep - and says when
+  it would heal no one (one camp a hundred moves heals).
+- **Walk into an evil creature in Britannia to attack it**, on foot or
+  horseback; one that is not evil is still in the way, so no karma is lost
+  by a bump.
+- **Board from horseback** (Story and Modern): on a ship's or the balloon's
+  square, Board dismounts and boards in one. Classic greys it, as 1985.
+- **"Starving!!!" when hunger hurts**: never in Story, where it is
+  harmless, nor in Modern once everyone is at its floor.
+- **Below ground**: in the dark, Ignite torch leads A's menu, so A twice
+  never climbs out of the dungeon just entered; the right stick turns in
+  place; the search line names the act (Touch (orb), Drink (fountain));
+  "Who touches?" starts on the hardiest able member, "Who drinks?" on one
+  already poisoned; and "Blocked!" lets go keys typed ahead.
 - **Classic input** (Gameplay, offered with a keyboard): every command a
   letter again, as in 1985 (K still climbs and Z shows the stats, though
   every mode calls them Climb and Stats).

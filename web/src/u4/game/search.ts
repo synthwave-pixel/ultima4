@@ -289,11 +289,30 @@ function struck(g: U4Game, i: number, n: number): void {
   else [m.hp, m.status] = [0, 'D'];
 }
 
+/**
+ * Who should touch an orb or drink from a fountain ("Who touches?" starts on them; Ultima V's bumpAct.ts, the owner's,
+ * 2026-11-27): of those able, the hardiest - an orb's touch costs hit points, a fountain may hurt - but at a fountain
+ * one already poisoned, who has least to lose by it.
+ */
+function toucher(g: U4Game, fountain: boolean): number {
+  const s = g.s;
+  const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
+  let best = -1;
+  for (let i = 0; i < s.size; i++) {
+    if (!able(i)) continue;
+    const m = s.members[i];
+    const b = best < 0 ? null : s.members[best];
+    const rank = (x: typeof m): number => (fountain && x.status === 'P' ? 1 : 0);
+    if (!b || rank(m) > rank(b) || (rank(m) === rank(b) && m.hp > b.hp)) best = i;
+  }
+  return Math.max(0, best);
+}
+
 /** AskChara below ("Who touches?", "Who drinks?"): a member by menu (asked only of a party of more than one); null on B. */
-async function askMember(g: U4Game, view: SearchView, title: string): Promise<number | null> {
+async function askMember(g: U4Game, view: SearchView, title: string, start = 0): Promise<number | null> {
   const s = g.s;
   if (s.size < 2) return 0;
-  const at = await pickMember(g, () => view.panel(), title.replace(/\?$/, '')); // on the party panel (memberPick.ts)
+  const at = await pickMember(g, () => view.panel(), title.replace(/\?$/, ''), { start }); // on the party panel (memberPick.ts)
   return at < 0 ? null : at;
 }
 
@@ -310,7 +329,7 @@ async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
   if (kind === 0x70 || kind === 0x90) {
     say(kind === 0x70 ? w.orb : w.fountain);
     if (kind === 0x70 && g.options.rules !== 'classic') say(orbCost(g));
-    const who = await askMember(g, view, kind === 0x70 ? w.touches : w.drinks);
+    const who = await askMember(g, view, kind === 0x70 ? w.touches : w.drinks, toucher(g, kind === 0x90));
     if (who === null) return false;
     const m = s.members[who];
     if (m.status !== 'G' && m.status !== 'P') {

@@ -624,6 +624,7 @@ describe('the pages turned (C_4CC1, by Ultima V’s keys)', () => {
       const it = inDungeon(DECEIT, 1);
       it.g.options.input = input;
       it.g.dungeon!.levels[it.g.s.z][it.g.s.y * 8 + it.g.s.x] = 0x10; // a ladder up
+      it.g.s.flying = 30; // lit (in the dark the torch leads: dungeonPlay.ts)
       it.p.keys.push(Pad.A);
       await expect(new U4Play(it.g).run()).rejects.toThrow(/ran out of keys/);
       expect(it.g.menuShown?.labels.slice(0, 1)).toEqual(['Climb']);

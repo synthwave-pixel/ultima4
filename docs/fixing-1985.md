@@ -257,7 +257,9 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   kept in Story and Modern (Ultima V's): struck at arm's length, never thrown away. A round in which no member can act
   (all asleep) is shown before the next. A member burned to death is Killed!, as from a blow. What costs karma says
   so (Ultima V's port): Attack! for a townsman or a creature not evil, Steal chest for a town's own; the same action
-  underneath, and the keyboard's A and G as 1985's. Walking into anyone never attacks (1985's Blocked!).
+  underneath, and the keyboard's A and G as 1985's. Walking into anyone never attacks (1985's Blocked!) - but
+  for an evil creature in Britannia, attacked as A's Attack would (the owner's, 2026-11-27: Ultima V's; no karma at
+  stake).
 - **No armour bonus (plan 4b, the owner's).** Armour is the Apple's in every mode: a foe's blow is turned when the
   armour's value is the roll (0-255) or more. Ultima V's Story and Modern bonus was weighed with the fight simulator
   (`web/tools/sim/u4fights.ts`) and set aside. Armour turns melee blows only (spells, breath and missiles go round

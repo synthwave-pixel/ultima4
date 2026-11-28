@@ -15,13 +15,13 @@
  * Z and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
  */
 
-import { K, Pad } from '../../game/io.ts';
+import { K, Pad, TURN_LEFT, TURN_RIGHT } from '../../game/io.ts';
 import { autosave } from '../../game/storage.ts';
 import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
 import type { Item } from '../../game/menu.ts';
 import { saveOptions } from '../../game/settings.ts';
-import { holeUp, type CampView } from './camp.ts';
+import { campRested, campWanted, holeUp, NO_REST_YET, type CampView } from './camp.ts';
 import { chestUnder, deftest, openChest } from './chest.ts';
 import { fightRoom, startFight, type CombatView } from './combat.ts';
 import { partyDead, raised } from './death.ts';
@@ -148,12 +148,19 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   const out: Offer[] = [];
   if (ladderUp(c)) out.push({ label: plainName(g, 'Klimb'), run: async () => ladder(g, klimb(g, say)) });
   if (ladderDown(c)) out.push({ label: 'Descend', run: async () => ladder(g, descend(g, say)) });
-  const searchLine: Offer = { label: 'Search', run: async () => (await search(g, screen.search)) || 'held' };
+  // Named by what it does there (Ultima V's Drink, the owner's, 2026-11-27): an orb touched, a fountain drunk from.
+  const kind = c & 0xf0;
+  const act = kind === 0x70 ? 'Touch (orb)' : kind === 0x90 ? 'Drink (fountain)' : kind === 0xb0 ? 'Search (altar)' : 'Search';
+  const searchLine: Offer = { label: act, run: async () => (await search(g, screen.search)) || 'held' };
   // Story and Modern: an orb's touch, said on its line (decision 3).
   if ((c & 0xf0) === 0x70 && g.options.rules !== 'classic') searchLine.note = orbCost(g);
   const hint = somethingHere(g);
   if (hint) out.push(searchLine);
   if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen, true) });
+  // A camp that would heal (camp.ts campWanted, Ultima V's): after what the cell offers, at the head of the rest.
+  const camp: Offer = { label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) };
+  const leadCamp = campWanted(g);
+  if (leadCamp) out.push(camp);
   out.push({ label: counted('Ignite torch', s.torches), enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
   if (held(g).length) out.push({ label: 'Use', run: async () => (await useCommand(g, screen.use, true)) || 'held' });
   // On an altar of the Abyss with a stone held: the stones Used at once, first (abyss.ts).
@@ -164,7 +171,7 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic, true)) || 'held' });
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
   out.push({ label: counted('Peer at a gem', s.gems), enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
-  out.push({ label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) });
+  if (!leadCamp) out.push(campRested(g) ? camp : { ...camp, note: NO_REST_YET });
   // Ready and Wear (U4_DNG.C's R and W: arms.ts), as above ground; New Order the Pause menu's Party order, and N.
   out.push({ label: 'Ready weapon', run: () => readyCommand(g, screen.use, 'weapon', true) });
   out.push({ label: 'Wear armour', run: () => readyCommand(g, screen.use, 'armour', true) });
@@ -199,6 +206,12 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: 'Journal', run: async () => (say('Journal'), await journalScreen(g, screen.journal), 'held') });
   // A move, as B's Pass (command): passed again, it folds with a count.
   out.push({ label: 'Pass', run: async () => ((g.text.moving = true), say(g.data.exe.dungeon.lines.pass), true) });
+  // In the dark with a torch to light, the torch first (Ultima V's offers.ts, the owner's, 2026-11-27): A twice is not
+  // Klimb and out of the dungeon just entered on its ladder.
+  if (s.flying === 0 && s.torches > 0) {
+    const torch = out.findIndex((o) => o.label.startsWith('Ignite torch'));
+    out.unshift(...out.splice(torch, 1));
+  }
   return out;
 }
 
@@ -246,6 +259,13 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   if (raw === K.Down) return retreat(g, say) || true;
   if (raw === K.Left || raw === K.Right) {
     turn(g, raw === K.Left ? -1 : 1, say);
+    return 'held';
+  }
+  // The right stick turns in place, whatever the d-pad does (Ultima V's TURN_LEFT, TURN_RIGHT): with the whole map up,
+  // the one way to turn without a step.
+  if (raw === TURN_LEFT || raw === TURN_RIGHT) {
+    g.text.moving = true;
+    turn(g, raw === TURN_LEFT ? -1 : 1, say);
     return 'held';
   }
   const k = upper(raw);

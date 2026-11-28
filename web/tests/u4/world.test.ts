@@ -246,6 +246,20 @@ describe('a turn’s end (C_1C53)', () => {
     expect(p.members[0].hp).toBe(hp - 4);
   });
 
+  it('says the party starves only where hunger hurts someone (the owner’s, 2026-11-27): Story never, Modern above half', () => {
+    const fed = (rules: 'classic' | 'story' | 'modern', hp: number) => {
+      const p = readParty(data.files.get('PARTY.NEW'));
+      p.size = 1;
+      p.food = 0;
+      Object.assign(p.members[0], { status: 'G', hp, maxHp: 200 });
+      return endTurn(p, () => 1, rules).starved;
+    };
+    expect(fed('classic', 150)).toBe(true);
+    expect(fed('story', 150)).toBe(false); // harmless: nothing said
+    expect(fed('modern', 150)).toBe(true);
+    expect(fed('modern', 100)).toBe(false); // at Modern's floor, half: no harm, nothing said
+  });
+
   it('lets the party act while someone is awake', () => {
     const p = readParty(data.files.get('PARTY.NEW'));
     p.size = 1;

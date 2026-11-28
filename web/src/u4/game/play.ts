@@ -72,7 +72,7 @@ import { opensPause, pauseMenu } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { abyssOpen, atMouth, stillToUse } from './abyss.ts';
-import { holeUp, type CampView } from './camp.ts';
+import { campRested, campWanted, holeUp, NO_REST_YET, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
@@ -771,6 +771,15 @@ export class U4Play implements MoveWorld {
     const onHorse = s.transport === HORSE_W || s.transport === HORSE_E;
     if (s.transport === ON_FOOT && ((here >= SHIP_W && here <= HORSE_E) || here === BALLOON))
       out.push({ label: here === HORSE_W || here === HORSE_E ? 'Mount horse' : 'Board', act: () => board(this) });
+    // On horseback on a ship's or the balloon's square (Ultima V's; the owner's, 2026-11-27): Board dismounts and
+    // boards in one in Story and Modern - a turn saved, a rule; Classic boards only on foot, as 1985, its line greyed.
+    const craft = (here >= SHIP_W && here < HORSE_W) || here === BALLOON;
+    if (onHorse && craft)
+      out.push(
+        easedKarma(this.g.options.rules)
+          ? { label: 'Board', act: () => (xit(this), board(this)) }
+          : { label: 'Board', enabled: false, note: 'Dismount first!', act: () => {} },
+      );
     if (onShip || onHorse || (s.transport === BALLOON && !s.flying))
       out.push({ label: onHorse ? 'Dismount' : plainName(this.g, 'X-it'), act: () => void xit(this) });
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
@@ -845,6 +854,11 @@ export class U4Play implements MoveWorld {
       if (stillToUse(this.g)) out.unshift(use);
       else out.push(use);
     }
+    // A camp that would heal (camp.ts campWanted, Ultima V's): after what the place itself offers, at the head of the
+    // rest. Else Hole up in its own place, below.
+    const camp: Offer = { label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() };
+    const leadCamp = !town && campWanted(this.g);
+    if (leadCamp) out.push(camp);
     // The spells the moment calls for, each its own line, cast without asking who (magic.ts shortcutCasts, Ultima V's):
     // after what the place itself offers, since that is why the party came here, and the wound will keep.
     for (const sc of shortcutCasts(this.g))
@@ -864,7 +878,9 @@ export class U4Play implements MoveWorld {
     // A gem's map (CMD_Peer): grey with none.
     out.push({ label: counted('Peer at a gem', s.gems), enabled: s.gems > 0, act: () => {}, run: () => this.peer() });
     // A camp (CMD_HoleUp): in Britannia, on foot.
-    if (!town) out.push({ label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() });
+    // At the head of the menu where a camp now would heal (camp.ts campWanted, Ultima V's); else in its place, its note
+    // saying where it would heal no one.
+    if (!town && !leadCamp) out.push(campRested(this.g) ? camp : { ...camp, note: NO_REST_YET });
     if (!hint) out.push(searchLine);
     // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock. (New Order is the Pause menu's
     // Party order, and N.)
@@ -921,6 +937,16 @@ export class U4Play implements MoveWorld {
         open(g, d, say);
         await this.sounded();
         return true;
+      }
+    }
+    // In Britannia, on foot or horseback, walking into an evil creature attacks it (Ultima V's outdoors.ts; the owner's,
+    // 2026-11-27, evil alone): the Attack A's line makes. One not evil, whose attack costs karma, is Blocked as ever;
+    // in a town walking into anyone never attacks.
+    if (d && !g.town && !this.p.flying && (this.p.transport === ON_FOOT || this.p.transport === HORSE_W || this.p.transport === HORSE_E)) {
+      const foe = attackable(g, d);
+      if (foe >= 0 && !costsKarma(g, foe)) {
+        this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[d]}`);
+        return this.attack(d);
       }
     }
     // A step off a town's edge asks first in Enhanced (Ultima V's town.ts, the owner's, 2026-11-27): Stay, or B, keeps
@@ -1423,10 +1449,10 @@ export class U4Play implements MoveWorld {
         turn = true;
       }
       if (turn) {
-        const { starving, hurt } = endTurn(this.p, (m) => this.rand(m), g.options.rules);
-        if (starving) this.say('Starving!!!');
-        if (hurt.length && !starving) void playEffect(g, 'poisoned');
-        if (starving) void playEffect(g, 'starving');
+        const { starved, hurt } = endTurn(this.p, (m) => this.rand(m), g.options.rules);
+        if (starved) this.say('Starving!!!');
+        if (hurt.length && !starved) void playEffect(g, 'poisoned');
+        if (starved) void playEffect(g, 'starving');
         auraTurn(g); // the Apple II's end_turn (aura.ts)
         // C_10FD: no one left alive - Lord British raises the party (C_0EB1).
         if (partyDead(this.p)) {
