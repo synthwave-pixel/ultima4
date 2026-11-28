@@ -3619,6 +3619,8 @@
     let stall = 0;
     let stallSig = '';
     let leaving = false;
+    /** Times the bot turned Auto combat on in this fight: the game turning it off again each time is its hand-back. */
+    let asked = 0;
     for (let n = 0; n < 6000 && g.battle && alive(); n++) {
       const b = g.battle;
       const s = g.s;
@@ -3633,9 +3635,17 @@
         auto = false;
         B.note('room: out', { foes, weak });
       }
+      // Auto combat turned on again and again, and the game turning it off each time (no foe it can reach: Deceit's
+      // phantoms behind sleep fields - 12e's full run asked for ever): the game's hand-back, the turns the bot's.
+      if (auto && g.options.autoCombat !== 'all' && asked > 4) {
+        auto = false;
+        B.note('room: out', { foes, weak, handedBack: true });
+        continue;
+      }
       if (auto && g.options.autoCombat !== 'all') {
         // A member's turn up: its menu's Auto combat line till All.
         if (B.waiting() && b.turn >= 0 && !B.menu()) {
+          asked++;
           B.key('A');
           await sleep(80);
           await B.ready(2000);
