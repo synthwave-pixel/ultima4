@@ -2459,14 +2459,14 @@
    */
   let mending = false;
   /**
-   * Food kept up (the owner's, 2026-11-28: "buy food or else just use the food cheat"): under `low` (hundredths), the
-   * grocer's where the purse pays (bot.provision: `buy`), and still short, Food +100 from the Cheats page (bot.grindCheats).
-   * Never in a fight. The food after.
+   * Food kept up (the owner's, 2026-11-28: "just have the pilot use the food cheat" - the grocer is a sink of gold,
+   * nothing to test): under `low` (hundredths), Food +100 from the Cheats page (bot.grindCheats); with the cheats off,
+   * the grocer's where the purse pays (bot.provision: `buy`). Never in a fight. The food after.
    */
   B.fed = async ({ low = 5000, buy = true } = {}) => {
     const s = g.s;
     if (s.food >= low || g.battle || !alive()) return s.food;
-    if (buy && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
+    if (!B.grindCheats && buy && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
     for (let i = 0; i < 4 && s.food < low && B.grindCheats && !g.battle; i++) await B.cheat(/^Food \+100$/);
     if (s.food < low) B.note('hungry', { food: Math.floor(s.food / 100), gold: s.gold });
     return s.food;
@@ -3012,7 +3012,12 @@
     const s = g.s;
     // Cure mixed ahead (`cures` of them): Modern's poison stops at one hit point, but nothing mends while it lasts.
     if (cures && s.mixtures[B.spellIndex('Cure')] < cures / 2 && s.gold > reserve + 100) out.cure = await B.readySpell('Cure', cures);
-    const packs = Math.min(99, Math.ceil((food * 100 - s.food) / 2500));
+    // With the grind cheats, food by the cheat alone (the owner's: the grocer is a sink of gold, nothing to test).
+    if (B.grindCheats) {
+      for (let i = 0; i < 12 && s.food < food * 100 && !g.battle; i++) await B.cheat(/^Food \+100$/);
+      out.food = { cheat: Math.floor(s.food / 100) };
+    }
+    const packs = B.grindCheats ? 0 : Math.min(99, Math.ceil((food * 100 - s.food) / 2500));
     // The nearest grocer's, the next where its merchant is not met across the counter.
     for (const loc of packs > 0 && s.gold > reserve ? shopsOf('food').slice(0, 3) : []) {
       if (!(await B.into(loc))) continue;
