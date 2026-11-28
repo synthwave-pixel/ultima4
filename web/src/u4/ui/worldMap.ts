@@ -109,7 +109,7 @@ export function lookFigures(g: U4Game, standard: TileFigures | null): TileFigure
  * journal, the legend in CHARSET's letters, and the screen's tiles (`tiles`: 16 by 16, four bits a pixel) painted in
  * `art`, the look's figures where it has them. A map square is a byte: 256 tiles.
  */
-export function mapSource(g: U4Game, tiles: Uint8Array, art: TileFigures | null, onClose: () => void): WorldMapSource {
+export function mapSource(g: U4Game, tiles: Uint8Array, art: TileFigures | null, onClose: () => void, focus?: string): WorldMapSource {
   const s = g.s;
   const world = g.data.world;
   const party = s.location === 0 ? { x: s.x, y: s.y } : { x: s.outX, y: s.outY };
@@ -126,6 +126,8 @@ export function mapSource(g: U4Game, tiles: Uint8Array, art: TileFigures | null,
     // A keyboard read as a controller is one on the map too (keyboardPad.ts): Z is A, X and Space B (which closes it).
     keyOf: (code) => padKey(g, code),
     onClose,
+    // The journal's View (journalScreen.ts): the map opened on that place ("place:<n>"), chosen and named.
+    ...(focus ? { focus } : {}),
   };
 }
 
@@ -135,9 +137,12 @@ export interface MapScreen {
   flushKeys(): void;
 }
 
-/** Ultima IV's world map shown until closed (B, a click), over the screen (`tiles`, its tiles: tiles.ts u4Tiles). */
-export function showU4Map(g: U4Game, screen: MapScreen, tiles: Uint8Array): Promise<void> {
-  return showWorldMap(mapSource(g, tiles, lookFigures(g, screen.standardArt), () => screen.flushKeys()));
+/**
+ * Ultima IV's world map shown until closed (B, a click), over the screen (`tiles`, its tiles: tiles.ts u4Tiles), opened
+ * on `focus`'s place where the journal's View asks.
+ */
+export function showU4Map(g: U4Game, screen: MapScreen, tiles: Uint8Array, focus?: string): Promise<void> {
+  return showWorldMap(mapSource(g, tiles, lookFigures(g, screen.standardArt), () => screen.flushKeys(), focus));
 }
 
 /** A controller's button or the touch pad's for the map while it is up (the page's: pageHooks.ts); false if none is. */

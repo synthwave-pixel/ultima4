@@ -637,6 +637,8 @@
     B.key(dir);
     await sleep(40);
     await B.ready(4000);
+    // A step off a town's edge asks first in Enhanced (play.ts, 2026-11-27): "Leave <place>?", Leave.
+    if (/^Leave .*\?$/.test(B.menu()?.title ?? '')) await B.pick(/^Leave$/);
     B.observe();
   };
   /**

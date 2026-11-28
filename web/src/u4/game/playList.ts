@@ -68,7 +68,13 @@ export function fitLine(label: string, width: number): string {
 export async function chooseInPlay(g: U4Game, title: string, items: Item[], start = 0, panel?: () => void): Promise<number> {
   const lettered = items.some((it) => it.key);
   const width = listWidth(g, lettered);
-  const fitted = items.map((it) => ({ ...it, label: fitLine(it.label, width) }));
+  // A greyed line with a note the bar may rest on, that the note says why (the exploratory pass, 2026-11-27: Classic's
+  // "Dismount first!", a dungeon's "Only on foot!" could not be read) - as the Pause menu's grey lines; A there nothing.
+  const fitted = items.map((it) => ({
+    ...it,
+    label: fitLine(it.label, width),
+    ...(it.enabled === false && it.note && it.rest === undefined ? { rest: true } : {}),
+  }));
   const noted = panel !== undefined && items.some((it) => it.note);
   const watch = g.choiceWatch;
   let carded = false;

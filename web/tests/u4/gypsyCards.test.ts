@@ -265,6 +265,36 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
     expect([how(first[2].pic, 0), how(first[2].pic, 1)]).toEqual(['colour', 'grey']);
   });
 
+  it('lays each pair in greys already on the page that tells of them, before the question (the exploratory pass, 2026-11-27)', async () => {
+    const s = consult([Pad.A, 0, K.Right, 0, Pad.A, ...Array<number[]>(6).fill([Pad.A, K.Left, Pad.A]).flat()], { enhanced: true });
+    let shown: Indexed | null = null;
+    s.p.fx.image = (res, i) => {
+      const v = picture(res, i);
+      if (v?.width !== 320 || v.height !== 152 || v.mask) return;
+      const pixels = new Uint8Array(320 * 152);
+      for (let y = 0; y < 152; y++)
+        for (let x = 0; x < 320; x++) pixels[y * 320 + x] = (v.pixels[y * v.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+      shown = { width: 320, height: 152, pixels, palette: abacus.palette };
+    };
+    // The picture on show as the page telling of the cards waits for its key (the first wait: the cards' choice polls).
+    const told: Indexed[] = [];
+    const next = s.p.next!;
+    s.p.next = () => (told.push(shown!), next());
+    const { reading } = await s.run();
+    const q = reading.asked[0];
+    const greyAt = (pic: Indexed, side: 0 | 1): boolean => {
+      const v = side ? q.b : q.a;
+      const file = readPicture(files, t.cardFiles[v >> 1].replace('.EGA', ''), 'ega');
+      const [fx, [px, py, w, h]] = [v & 1 ? 216 : 8, CARD_RECTS[side]];
+      let changed = 0;
+      for (let y = py; y < py + h; y++)
+        for (let x = 0; x < w; x++) if (pic.pixels[y * 320 + px + x] !== file.pixels[y * 320 + fx + x]) changed++;
+      return changed > 1000;
+    };
+    expect(told.length).toBeGreaterThan(0);
+    expect([greyAt(told[0], 0), greyAt(told[0], 1)]).toEqual([true, true]);
+  });
+
   it('greys a colour by its brightness: black, dark grey, light grey or white', () => {
     expect([0, 1, 4, 2, 6, 9, 8, 7, 12, 10, 11, 14, 15].map(greyOf)).toEqual([0, 0, 8, 8, 8, 8, 8, 7, 7, 7, 7, 15, 15]);
   });

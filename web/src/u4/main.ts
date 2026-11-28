@@ -112,7 +112,7 @@ async function start(): Promise<void> {
   await keepStorage();
   // The page's controller features (Ultima V's #40) ask the game: U4Game's pairsWays, passRepeats and sailsInTwos.
   // The world map (A's Map, `#`) over the screen, the controller and touch pad driving it while it is up.
-  installPageHooks(g, screen, canvas, sound, { show: () => showU4Map(game, screen, tiles), key: worldMapKey });
+  installPageHooks(g, screen, canvas, sound, { show: (_underworld, focus) => showU4Map(game, screen, tiles, focus), key: worldMapKey });
   g.hooks.update = updateHook(capacitor);
   const version = await appVersion(capacitor);
   g.hooks.version = () => version;

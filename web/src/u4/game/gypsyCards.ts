@@ -167,10 +167,13 @@ export async function consultGypsy(g: U4Game, t: TitleTables, s: StoryScreen): P
     placeCard(pic, art, t.cardFiles, a, 0);
     placeCard(pic, art, t.cardFiles, b, 1);
     const lead = str(t, q === 0 ? FIRST_CARDS : q === 6 ? LAST_CARDS : MORE_CARDS);
-    s.page(pic, lead + str(t, UPON_THE_TABLE) + str(t, NAMES + a) + t.cardsAnd + str(t, NAMES + b) + t.sheSays);
-    await s.read(false, false);
     const dilemma = str(t, t.dilemmaAt[a] + b);
     const split = splitQuestion(dilemma.replace(/\n/g, ' '));
+    const told = s.page(pic, lead + str(t, UPON_THE_TABLE) + str(t, NAMES + a) + t.cardsAnd + str(t, NAMES + b) + t.sheSays);
+    // Where the look sets the page (and so the cards' choice after it: chooseCard), the pair laid in greys already, as
+    // the question will show them till one is lit (the exploratory pass, 2026-11-27: in colour, then grey).
+    if (told && split) s.show(greyCard(greyCard(pic, 0), 1));
+    await s.read(false, false);
     let side: number;
     if (split) {
       s.page(pic, '');

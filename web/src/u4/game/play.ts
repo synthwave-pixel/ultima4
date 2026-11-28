@@ -841,8 +841,12 @@ export class U4Play implements MoveWorld {
     }
     // A ladder underfoot in Lord British's castle; the balloon's height in Britannia.
     const ground = town ? town.map[s.y * 32 + s.x] : -1;
-    if (s.location === 1 && ground === 0x1b) out.unshift({ label: plainName(this.g, 'Klimb'), act: () => klimb(this.g, say) });
-    if (s.location === 1 && ground === 0x1c) out.unshift({ label: 'Descend', act: () => descend(this.g, say) });
+    // On foot only (CMD_Klimb's and CMD_Descend's "Only on foot!"): grey on horseback, that its note (the exploratory
+    // pass, 2026-11-27: offered, then refused).
+    const ladderFoot = s.transport === ON_FOOT ? {} : { enabled: false, note: items.onlyOnFoot };
+    if (s.location === 1 && ground === 0x1b)
+      out.unshift({ label: plainName(this.g, 'Klimb'), ...ladderFoot, act: () => klimb(this.g, say) });
+    if (s.location === 1 && ground === 0x1c) out.unshift({ label: 'Descend', ...ladderFoot, act: () => descend(this.g, say) });
     // Someone with a conversation beside the party (CMD_Talk), or a merchant across a counter.
     for (const d of ['N', 'E', 'S', 'W'] as const)
       if (this.talkable(d)) out.unshift({ label: `Talk (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, talk: d });

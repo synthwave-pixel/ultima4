@@ -281,6 +281,19 @@ describe("the world map's source", () => {
     expect(closed.n).toBe(1);
     expect(page.body.children).toEqual([]);
   });
+
+  it('opens on the place the journal’s View asks for, chosen and named, not on the party', async () => {
+    page = fakePage();
+    const { g } = party();
+    g.s.members[0].name = 'Kestrel';
+    g.journal.entered.push(14); // Moonglow
+    expect(mapSource(g, tiles, null, () => {}, 'place:14').focus).toBe('place:14');
+    const font = charsetFont(data.files);
+    const done = showU4Map(g, { standardArt: null, flushKeys: () => {} }, tiles, 'place:14');
+    expect((page.shot(font).legend as { text: string }).text).toBe(data.exe.placeNames[13]);
+    mapKey(Pad.B);
+    await done;
+  });
 });
 
 describe('Map, on A’s menu and its key', () => {
