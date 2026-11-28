@@ -3934,24 +3934,53 @@
       // comes up to it - else the members queue behind for ever, each turn "Blocked!" (12e's deadlock on the Abyss's
       // fifth level: Julia in front with 15 magic, an energy field before her).
       // To either side first, else back (the square before a field may be a corridor's end: only back is open).
-      const aside = [(f + 1) % 4, (f + 3) % 4, (f + 2) % 4]
-        .map((d) => [d, at.x + [-1, 0, 1, 0][d], at.y + [0, -1, 0, 1][d]])
-        .find(
-          ([, x, y]) =>
-            x >= 0 &&
-            y >= 0 &&
-            x <= 10 &&
-            y <= 10 &&
-            B.walkable(b.field[y * 11 + x]) &&
-            !isField(b.field[y * 11 + x]) &&
-            !b.party.some((p) => p && p.x === x && p.y === y) &&
-            !b.foes.some((foe) => foe && foe.x === x && foe.y === y),
-        );
-      return aside ? press(FACING_KEY[aside[0]]) : passTurn();
+      const aside = asideOf(at, f, true);
+      return aside !== null ? press(FACING_KEY[aside]) : passTurn();
     }
-    // One of the party in the way: the turn passed rather than a step into them ("Blocked!").
-    if (b.party.some((p) => p && p.x === nx && p.y === ny)) return passTurn();
+    const j = b.party.findIndex((p) => p && p.x === nx && p.y === ny);
+    if (j >= 0) {
+      // One of the party in the way, stuck before a field they cannot dispel: aside, that they may step back and one
+      // with the magic come up (12e: Geoffrey with none at the bottleneck, Julia short of it behind him, all passing).
+      if (besideBar(nx, ny) && !dispeller(j)) {
+        const aside = asideOf(at, f, false);
+        if (aside !== null) return press(FACING_KEY[aside]);
+      }
+      // Else the turn passed rather than a step into them ("Blocked!").
+      return passTurn();
+    }
+    // The square before a field that bars the way kept for one who can dispel it, where one in the fight can.
+    if (besideBar(nx, ny) && !dispeller(b.turn) && b.party.some((p, i) => p && dispeller(i))) return passTurn();
     return press(FACING_KEY[f]);
+  };
+  /** A field no one walks (energy) at square (x, y) of the fight's field. */
+  const barAt = (x, y) =>
+    x >= 0 && y >= 0 && x <= 10 && y <= 10 && isField(g.battle.field[y * 11 + x]) && !B.walkable(g.battle.field[y * 11 + x]);
+  /** Square (x, y) beside such a field. */
+  const besideBar = (x, y) =>
+    [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ].some(([dx, dy]) => barAt(x + dx, y + dy));
+  /** Whether member `i` could cast Dispel now (awake, a mixture, the magic). */
+  const dispeller = (i) => {
+    const sp = B.spellIndex('Dispel');
+    const m = g.s.members[i];
+    return (m.status === 'G' || m.status === 'P') && g.s.mixtures[sp] > 0 && m.mp >= g.data.exe.spellMp[sp];
+  };
+  /** A way (W N E S) off `at` to either side of `f`, else (`back`) behind: open ground no one holds, no field. Or null. */
+  const asideOf = (at, f, back) => {
+    const b = g.battle;
+    for (const d of back ? [(f + 1) % 4, (f + 3) % 4, (f + 2) % 4] : [(f + 1) % 4, (f + 3) % 4]) {
+      const [x, y] = [at.x + [-1, 0, 1, 0][d], at.y + [0, -1, 0, 1][d]];
+      if (x < 0 || y < 0 || x > 10 || y > 10) continue;
+      const t = b.field[y * 11 + x];
+      if (!B.walkable(t) || isField(t)) continue;
+      if (b.party.some((p) => p && p.x === x && p.y === y) || b.foes.some((foe) => foe && foe.x === x && foe.y === y)) continue;
+      return d;
+    }
+    return null;
   };
   /**
    * A member's turn in an Abyss room (plan 12e: auto combat casts nothing, and rooms chained door to door leave no prompt
