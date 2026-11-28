@@ -785,10 +785,19 @@ export class U4Play implements MoveWorld {
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
     // The Abyss's mouth: Enter grey till C_3FB9's six bits are had, "Can't!" its note (abyss.ts).
     const shut = atMouth(this.g) && !abyssOpen(this.g);
-    if (!this.inTown && placeAt(this.g.data.exe, s.x, s.y))
+    // Never from the balloon (CMD_Enter's "Enter What?"); a dungeon, the Abyss too, on foot only - grey on horse or ship,
+    // "Only on foot!" its note, as C_3F03 says (the keyboard's E says it still).
+    const loc = placeAt(this.g.data.exe, s.x, s.y);
+    const below = loc > 16 && loc < FIRST_SHRINE;
+    const items = this.g.data.exe.items.common;
+    if (!this.inTown && loc && s.transport !== BALLOON)
       out.unshift({
         label: 'Enter',
-        ...(shut ? { enabled: false, note: this.g.data.exe.items.common.cant } : {}),
+        ...(shut
+          ? { enabled: false, note: items.cant }
+          : below && s.transport !== ON_FOOT
+            ? { enabled: false, note: items.onlyOnFoot }
+            : {}),
         act: () => {},
         run: async () => (await this.enter(), true),
       });
@@ -856,7 +865,13 @@ export class U4Play implements MoveWorld {
     }
     // A camp that would heal (camp.ts campWanted, Ultima V's): after what the place itself offers, at the head of the
     // rest. Else Hole up in its own place, below.
-    const camp: Offer = { label: 'Hole up', enabled: s.transport === ON_FOOT, act: () => {}, run: () => this.holeUp() };
+    const camp: Offer = {
+      label: 'Hole up',
+      enabled: s.transport === ON_FOOT,
+      ...(s.transport === ON_FOOT ? {} : { note: this.g.data.exe.items.common.onlyOnFoot }),
+      act: () => {},
+      run: () => this.holeUp(),
+    };
     const leadCamp = !town && campWanted(this.g);
     if (leadCamp) out.push(camp);
     // The spells the moment calls for, each its own line, cast without asking who (magic.ts shortcutCasts, Ultima V's):
@@ -880,7 +895,7 @@ export class U4Play implements MoveWorld {
     // A camp (CMD_HoleUp): in Britannia, on foot.
     // At the head of the menu where a camp now would heal (camp.ts campWanted, Ultima V's); else in its place, its note
     // saying where it would heal no one.
-    if (!town && !leadCamp) out.push(campRested(this.g) ? camp : { ...camp, note: NO_REST_YET });
+    if (!town && !leadCamp) out.push(campRested(this.g) || !camp.enabled ? camp : { ...camp, note: NO_REST_YET });
     if (!hint) out.push(searchLine);
     // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock. (New Order is the Pause menu's
     // Party order, and N.)
