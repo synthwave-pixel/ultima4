@@ -3881,6 +3881,13 @@
       }
     }
   };
+  /** The member's turn passed: its menu's Pass (B at a fight's turn only cancels: the turn stays, and was pressed for ever). */
+  const passTurn = async () => {
+    B.key('A');
+    await sleep(80);
+    await B.ready(2000);
+    if (!(await B.pick(/^Pass$/))) await B.closeMenus();
+  };
   /** The member's turn: the first Attack its menu offers (a foe in reach, never the innocent's "Attack!"). Whether struck. */
   const strikeInReach = async () => {
     B.key('A');
@@ -3896,7 +3903,7 @@
   const fieldTake = async (f) => {
     const b = g.battle;
     const at = b.party[b.turn];
-    if (f === null) return press('B');
+    if (f === null) return passTurn();
     const [nx, ny] = [at.x + [-1, 0, 1, 0][f], at.y + [0, -1, 0, 1][f]];
     if (b.foes.some((foe) => foe && foe.x === nx && foe.y === ny)) {
       B.key('A');
@@ -3940,10 +3947,10 @@
             !b.party.some((p) => p && p.x === x && p.y === y) &&
             !b.foes.some((foe) => foe && foe.x === x && foe.y === y),
         );
-      return press(aside ? FACING_KEY[aside[0]] : 'B');
+      return aside ? press(FACING_KEY[aside[0]]) : passTurn();
     }
     // One of the party in the way: the turn passed rather than a step into them ("Blocked!").
-    if (b.party.some((p) => p && p.x === nx && p.y === ny)) return press('B');
+    if (b.party.some((p) => p && p.x === nx && p.y === ny)) return passTurn();
     return press(FACING_KEY[f]);
   };
   /**
