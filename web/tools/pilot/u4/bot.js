@@ -671,6 +671,8 @@
       await B.toPrompt();
       if (g.inDungeon) return false;
       if (there()) return true;
+      // Food on the way (a voyage, a long walk): no grocer from here, the cheat alone (bot.fed).
+      if (k % 25 === 0 && g.s.food < 2000) await B.fed({ low: 2000, buy: false });
       // The way planned again where the party is not where it was to be, every tenth step, or where it is used up.
       const here = `${g.s.location}.${g.town?.floor}.${g.s.x}.${g.s.y}`;
       if (!way.length || here !== at || k % 10 === 0)
@@ -2456,6 +2458,19 @@
    * dead - the nearest that the party can reach by foot or gate. What was done.
    */
   let mending = false;
+  /**
+   * Food kept up (the owner's, 2026-11-28: "buy food or else just use the food cheat"): under `low` (hundredths), the
+   * grocer's where the purse pays (bot.provision: `buy`), and still short, Food +100 from the Cheats page (bot.grindCheats).
+   * Never in a fight. The food after.
+   */
+  B.fed = async ({ low = 5000, buy = true } = {}) => {
+    const s = g.s;
+    if (s.food >= low || g.battle || !alive()) return s.food;
+    if (buy && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
+    for (let i = 0; i < 4 && s.food < low && B.grindCheats && !g.battle; i++) await B.cheat(/^Food \+100$/);
+    if (s.food < low) B.note('hungry', { food: Math.floor(s.food / 100), gold: s.gold });
+    return s.food;
+  };
   /** The party mended before a voyage (a sea fight met badly hurt kills: plan 12d) - never from within a mend's own. */
   const mendFirst = async () => {
     if (!mending) await B.mend();
@@ -2473,7 +2488,7 @@
     await mods;
     const s = g.s;
     // Short of food (Modern's hunger takes half the hit points): the grocer's first (plan 12d).
-    if (s.food < 5000 && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
+    await B.fed();
     // The poisoned cured by Cure where it is mixed, before a healer's gold.
     if (B.cureAll && s.members.slice(0, s.size).some((m) => m.status === 'P')) await B.cureAll();
     const mem = () => s.members.slice(0, s.size);
