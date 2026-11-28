@@ -3715,6 +3715,10 @@
           B.note('room: stalled, out');
         }
         if (leaving) {
+          // A foe in reach struck before any step out: in a crowded room the way out is mostly the party's own or a foe
+          // off to the side, and a step there is "Blocked!" while the foes strike on (12e's wipe on the Abyss's fifth
+          // level: a hundred and seventy seconds of bumps, one blow struck, no foe hurt).
+          if (await strikeInReach()) continue;
           await fieldTake(fieldSide(at));
           continue;
         }
@@ -3858,6 +3862,15 @@
         await sleep(60);
       }
     }
+  };
+  /** The member's turn: the first Attack its menu offers (a foe in reach, never the innocent's "Attack!"). Whether struck. */
+  const strikeInReach = async () => {
+    B.key('A');
+    await sleep(80);
+    await B.ready(2000);
+    if (B.menu()?.labels.some((l) => /^Attack \(/.test(l)) && (await B.pick(/^Attack \(/))) return true;
+    await B.closeMenus();
+    return false;
   };
   const FACING_KEY = ['left', 'up', 'right', 'down'];
   const FACING_WORD = ['west', 'north', 'east', 'south'];
