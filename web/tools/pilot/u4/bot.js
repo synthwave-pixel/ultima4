@@ -4356,7 +4356,8 @@
           // On the altar: its question answered; the eighth's, the chamber played to its end (or the party sent out).
           const r = await B.answerAltar(goal.abyss);
           if (goal.abyss === 7 && r !== 'no effect') return r;
-        } else if (goal.stone !== undefined) await dCmd(/^Search$/);
+        } else if (goal.stone !== undefined)
+          await dCmd(/^Search( \(altar\))?$/); // named by what it does there (dungeonPlay.ts)
         else if (goal.key !== undefined) await press('B');
         else if (!goal.out) return 'done';
         continue;
@@ -5095,6 +5096,9 @@
       // stones, left the party there with no ship (a beaten pirate's broadside clears the one left at the landing).
       ['nightshade', () => (B.log.found ?? []).some((f) => f.startsWith('nightshade')), () => B.searchAt('nightshade')],
       ['mandrake', () => (B.log.found ?? []).some((f) => f.startsWith('mandrake')), () => B.searchAt('mandrake')],
+      // With the grind cheats, the eight stones by the cheat (the owner's, 2026-11-28, after Deceit's crossing was played
+      // by hand once: its sleep fields by Dispel, the stone Searched from its altar): the key's parts still made below.
+      ['stones', () => s().stones === 0xff || !B.grindCheats, () => B.cheat(/^The stones$/)],
       ...[0x11, 0x12, 0x13, 0x14, 0x15, 0x16].map((loc) => [
         `stone${loc}`,
         () => (s().stones & (1 << (loc - 0x11))) !== 0,
