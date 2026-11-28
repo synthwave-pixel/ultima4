@@ -235,7 +235,7 @@ Ultima IV's (`web/src/u4/game/cheats.ts`): the players' Full restore, Return
 to castle, Gold +500, Food +100, gems, keys and torches, the six bought
 reagents and Add word; in red, Raise every level, Exit dungeon, Auto kill,
 Slay every foe, Mix 10 of every spell, nightshade and mandrake, the quest's
-items, mystic arms, the companions, Raise a virtue... (to 99, then elevated),
+items, the stones (the eight alone, for the pilot's full run), mystic arms, the companions, Raise a virtue... (to 99, then elevated),
 Go to... (Ultima IV's places) and a ship.
 
 The dev server always has them. Any other build turns them on for the

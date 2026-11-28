@@ -296,6 +296,7 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     'Mix 10 of every spell',
     'Nightshade, mandrake',
     "The quest's items",
+    'The stones',
     'Mystic arms',
     'The companions',
     'Raise a virtue...',
@@ -404,6 +405,13 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     expect(g.s.mixtures.slice(0, 26)).toEqual(Array.from({ length: 26 }, (_, i) => (i === 4 ? 99 : 10)));
     await dev('Nightshade, mandrake').apply(g);
     expect(g.s.reagents).toEqual([0, 0, 0, 0, 0, 0, 30, 30]);
+  });
+
+  it('The stones: the eight alone, the rest of the quest still to be had (the full run past the dungeons, 2026-11-28)', async () => {
+    const { g } = party(1);
+    [g.s.stones, g.s.runes, g.s.items] = [0x01, 0x05, 1 << ITEM.horn];
+    expect(await dev('The stones').apply(g)).toMatch(/stones/i);
+    expect([g.s.stones, g.s.runes, g.s.items]).toEqual([0xff, 0x05, 1 << ITEM.horn]);
   });
 
   it('The quest’s items, the mystic arms, the companions', async () => {

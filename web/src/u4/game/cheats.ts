@@ -396,6 +396,16 @@ export const DEV_CHEATS: Cheat[] = [
     },
   },
   {
+    // The eight alone, the rest of the quest still to be had: the dungeons' altars, the balloon's and the new moons'
+    // stones skipped, the key's parts still to be made of them below (the owner's, 2026-11-28, for the pilot's full run).
+    label: 'The stones',
+    available: () => true,
+    apply(g) {
+      g.s.stones = 0xff;
+      return 'The eight stones.';
+    },
+  },
+  {
     label: 'Mystic arms',
     available: () => true,
     apply(g) {
