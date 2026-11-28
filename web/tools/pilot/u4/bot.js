@@ -2696,11 +2696,16 @@
    */
   B.raise = async ({ want = [0, 1, 3, 4, 5, 6], rounds = 30, keep = 'raise' } = {}) => {
     const reagentsWanted = () => [0, 3, 5].some((v) => want.includes(v) && wants(v));
-    // Tried again where the way there or a visit was given up (a fight on the road, a raising): the rounds below never
-    // raise honesty or justice.
-    for (let t = 0; t < 4 && alive() && reagentsWanted(); t++) {
+    // Tried again where the way there or a visit was given up (a fight on the road, a raising), or the purse ran
+    // dry (B.funds fills it): the rounds below never raise honesty or justice. Twelve tries where each buys again.
+    let [tries, broke] = [0, 0];
+    for (let t = 0; t < 12 && alive() && reagentsWanted() && broke < 2; t++) {
       // The nearest reagent shop (Moonglow, Skara Brae, Paws; Buccaneer's Den only by ship).
       const shops = [5, 11, 13].sort((a, b) => worldFar(...B.square(a)) - worldFar(...B.square(b)));
+      await B.funds({ keep: `${keep}-funds` });
+      // A purse the grind never filled, twice: the rounds instead (no stall at the shop's door).
+      broke = g.s.gold < 10 ? broke + 1 : 0;
+      tries++;
       await B.mend();
       if (await B.into(shops[t % 2 === 0 ? 0 : 1])) await B.reagentVisits({ until: () => !reagentsWanted() });
       if (g.town) await B.leave();
@@ -2710,6 +2715,8 @@
     // The hub's rounds raise compassion, sacrifice and spirituality alone: not played for honesty, justice or honor.
     const roundWanted = () => [1, 4, 6].some((v) => want.includes(v) && wants(v));
     for (let r = 0; r < rounds && alive() && roundWanted(); r++) {
+      // The alms are gold too (Britain's beggars: compassion).
+      if (want.includes(1) && wants(1)) await B.funds({ keep: `${keep}-funds` });
       await B.round();
       if (g.town && g.s.location !== 1) await B.into(1);
       if (roundWanted()) await B.toNextHundred();
@@ -2720,7 +2727,26 @@
         await B.keepLog();
       }
     }
+    B.note('raise done', { tries, karma: [...g.s.karma], gold: g.s.gold });
     return [...g.s.karma];
+  };
+  /**
+   * Gold for the virtues' buying (the reagents' honesty, justice and honor, the alms' compassion), in every mode: where
+   * the purse holds under `low`, the grind's fights beside Lord British's castle (B.grind: auto combat, the chests
+   * taken) till it holds `want`, so a full run never stalls on an empty purse (the owner's, 2026-11-28). A save kept
+   * after. What the grind did, or null where the purse was enough.
+   */
+  B.funds = async ({ low = 40, want = 400, keep = 'funds', max = 6000 } = {}) => {
+    if (g.s.gold >= low || !alive()) return null;
+    B.note('funds', { gold: g.s.gold, want });
+    if (g.town) await B.leave();
+    const r = await B.grind({ until: () => g.s.gold >= want, max, keep });
+    if (g.town) await B.leave();
+    await B.save();
+    await B.keep(keep);
+    await B.keepLog();
+    B.note('funds done', { gold: g.s.gold, r });
+    return r;
   };
   // --- Classic's grind (1985's rules, Ruling-free: the port's own code read): valor is a coin a victory over an evil
   // foe (virtue.ts DEEDS.victory), a room in a dungeon none (roomCleared), and experience goes to the killer alone
@@ -2812,9 +2838,12 @@
         }
         continue;
       }
-      if (mem.some((m) => m.status === 'P') || s().food < 3000) {
+      // Food bought only with the gold for it (B.mend's provision: over 60), else the fights go on to earn it - a
+      // grind for gold (B.funds) never caught asking a shop for what the purse cannot pay.
+      if (mem.some((m) => m.status === 'P') || (s().food < 3000 && s().gold > 60)) {
         await B.mend({ below: 0.5 });
         if (g.town) await B.leave();
+        turns++; // counted, so a cure the purse cannot pay ends in `max` rather than for ever
         continue;
       }
       if (g.town) {
