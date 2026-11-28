@@ -351,12 +351,12 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     expect(g.mapOverLog).toBe(false);
   });
 
-  it('is switched by A’s Change View, the view or the level large, kept, no turn passing - by the pad alone', async () => {
+  it('is switched by A’s Change view, the view or the level large, kept, no turn passing - by the pad alone', async () => {
     const { g, p, play } = onScreen('standard');
     const moves = g.s.moves;
     [g.s.torches, g.s.gems] = [1, 1]; // no line greyed (steps counts Downs over every line)
     g.options.dungeonView = 'mini';
-    steps(g, p, [Pad.A, 'Change View']);
+    steps(g, p, [Pad.A, 'Change view']);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
     expect([g.options.dungeonView, loadOptions().dungeonView]).toEqual(['full', 'full']);
     expect(g.s.moves).toBe(moves);
@@ -364,7 +364,7 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     p.keys.push(K.Right);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
     expect([g.s.x, g.s.facing]).toEqual([4, 2]);
-    steps(g, p, [Pad.A, 'Change View']);
+    steps(g, p, [Pad.A, 'Change view']);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
     expect(g.options.dungeonView).toBe('mini');
   });

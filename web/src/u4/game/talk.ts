@@ -330,7 +330,12 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
     const label = key(k) ? g.words.forStub(k, false, { own }) : null;
     if (label) lines.push({ label, said, dim: heard(said) });
   }
-  lines.push({ label: 'Join', said: 'join' }, { label: 'Give', said: 'give' });
+  // Join and Give grey once they have nothing more to give (the owner's, 2026-11-27): one who is not the place's
+  // companion cannot join, one who is not a beggar needs no gold; the companion's Join and a beggar's Give stay lit.
+  lines.push(
+    { label: 'Join', said: 'join', dim: heard('join') && !companion(g, slot) },
+    { label: 'Give', said: 'give', dim: heard('give') && g.monsters.baseTile[slot] !== BEGGAR },
+  );
   const shown = unaskedFirst(
     lines,
     (l) => STANDARD_TOPICS.includes(l.said),
@@ -352,6 +357,15 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
  */
 const partyLevel = (s: U4Game['s']): number => levelFor(s.members.slice(0, s.size).reduce((n, m) => n + m.xp, 0));
 
+/** TLK_join's first test: townsman `slot` is the place's companion (its record the first), of a class not the Avatar's. */
+function companion(g: U4Game, slot: number): boolean {
+  const cls = g.s.location - 5;
+  return g.monsters.talk[slot] === 1 && cls >= 0 && cls < 8 && cls !== g.s.members[0].cls;
+}
+
+/** A beggar's tile: Give's gold is his (TLK_give). */
+const BEGGAR = 0x58;
+
 /**
  * TLK_join: the town's companion (their record the place's first) into the party, if the Avatar is fit for them: the
  * Avatar's hit points (1985's, Story's and Classic's), or in Modern the party's experience too (partyLevel).
@@ -359,7 +373,7 @@ const partyLevel = (s: U4Game['s']): number => levelFor(s.members.slice(0, s.siz
 async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   const s = g.s;
   const cls = s.location - 5;
-  if (g.monsters.talk[slot] !== 1 || cls < 0 || cls >= 8 || cls === s.members[0].cls) {
+  if (!companion(g, slot)) {
     await says(g, `${r.pronoun} says: I cannot join thee.`);
     return false;
   }
@@ -390,7 +404,7 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
  * unto the needy", and HINTS.TXT's: the PC gave nothing, the Apple honor - both versions' bug, fixed in every mode).
  */
 async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
-  if (g.monsters.baseTile[slot] !== 0x58) {
+  if (g.monsters.baseTile[slot] !== BEGGAR) {
     await says(g, `${r.pronoun} says: I do not need thy gold.  Keep it!`);
     return;
   }
@@ -440,7 +454,10 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
   log(g, `\nYou meet ${look.charAt(0).toLowerCase()}${look.slice(1)}`);
   g.words.learn(g, r.look);
   speech.begin(g);
-  if (g.random(0, 255) & 1) await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
+  if (g.random(0, 255) & 1) {
+    await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
+    g.words.markHeard(g.s.location, slot, 'name'); // his name said: Name greyed, as asked (the owner's, 2026-11-27)
+  }
   /** The topic asked last: the menu opens on it again, not back on Name. */
   const bar: { said: Said | null } = { said: null };
   for (;;) {

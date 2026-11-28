@@ -193,7 +193,7 @@ function u4Level(g: U4Game): MapLevel {
  * Ultima IV's dungeon as the dungeon map reads it (game/dungeonMap.ts DungeonMapSource): the line view's box (8-0xB7,
  * the Enhanced screen's map square too); in Retro the map over the view (the corner or the whole view, Settings'
  * "Dungeon map"), in Enhanced the Standard look's - the small map round the party over the log under the panel for
- * eight (from row 11: enhanced.ts), or the whole level in the view's place (Change View), the leader's figure on it;
+ * eight (from row 11: enhanced.ts), or the whole level in the view's place (Change view), the leader's figure on it;
  * the party's level while below, and not while a fight has the view.
  */
 export function u4DungeonMap(g: U4Game): DungeonMapSource {

@@ -176,11 +176,11 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: 'Ready weapon', run: () => readyCommand(g, screen.use, 'weapon', true) });
   out.push({ label: 'Wear armour', run: () => readyCommand(g, screen.use, 'armour', true) });
   if (!hint) out.push(searchLine);
-  // The Enhanced screen's Change View (Ultima V's offers.ts switchDungeonView): the line view large and the small map
+  // The Enhanced screen's Change view (Ultima V's offers.ts switchDungeonView): the line view large and the small map
   // beside it, or the whole level's map large and the view small beside it - kept, no turn.
   if (enhanced(g))
     out.push({
-      label: 'Change View',
+      label: 'Change view',
       note: "The view large and the level's map small, or the other way round.",
       run: async () => {
         g.options.dungeonView = g.options.dungeonView === 'full' ? 'mini' : 'full';

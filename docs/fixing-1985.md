@@ -1362,10 +1362,10 @@ Four rulings, each the port's own. The first three hold in every interface and e
   1985's names with Classic input, as before (`plainName.test.ts`, `ztats.test.ts`, `keyboardPad.test.ts`).
 - **The log inside the frame.** 1985's log ran to the screen's edge, its last column where START's right border
   stands beside the party panel, so a long line in Retro ran past the border's column; the Enhanced screen's log ran
-  past its blue column the same way. The log's window ends a column short now (`enhanced.ts` LOG*RIGHT, 0x26):
+  past its blue column the same way. The log's window ends a column short now (`enhanced.ts` LOG\*RIGHT, 0x26):
   fifteen columns in both interfaces, Ultima V's own panel width, every line word-wrapped to it, the log's fold and
   the talk with it. The frame is left as START draws it: open right of and below the log, so a border down its side
-  would close nothing. "\***\* Combat \*\***", sixteen letters, is said in fourteen ("\*\** Combat \_\*\*") to keep to one line.
+  would close nothing. "\***\* Combat \*\***", sixteen letters, is said in fourteen ("\*\*\* Combat \_\*\*") to keep to one line.
   The log breaks only at spaces, so 1985's two words wider than fifteen are fitted as they are said (`logFit.ts`): the
   poisoned fountain's "Argh-Choke-Gasp!" breaks after "Choke-", and the ending's first word is said without its "!"
   ("CONGRATULATIONS"), not cut with the mark alone below it. Lines of sixteen with a space ("Hmmm--No Effect!",
@@ -1515,7 +1515,7 @@ the fuzz's 2,000 fights roll the same numbers before and after.
   menus put the view back as they close.
 - **Lists as boxes (the port's, as Ultima V's playRows).** Ultima IV's own `playRows` (Ultima V's reads Ultima V's
   fight): low in the view, or at its top in a fight where the member whose turn it is stands in the field's lower
-  half. Such a box draws no note at its foot, so a line's note (Auto combat's, Change View's, a class's refusal) is a
+  half. Such a box draws no note at its foot, so a line's note (Auto combat's, Change view's, a class's refusal) is a
   card on the party panel while the bar is on it.
 - **Member picks on the panel** (Ultima V's selectMember): Ready's and Wear's, Stats', Cast's (each member's magic
   shown), a spell's, Who opens?, New Order's. Told to the tests and the pilot as a menu of the members' names.

@@ -224,3 +224,67 @@ describe('karma (karma_inc, karma_dec)', () => {
     expect(VIRTUES.length).toBe(8);
   });
 });
+
+/**
+ * The standard topics grey once they have nothing more to give (the owner's, 2026-11-27): Name when the townsman says
+ * his name on meeting; Join when he cannot join (not the place's companion); Give when he has no need of gold (not a
+ * beggar). The place's companion's Join, and a beggar's Give, stay lit: asked again, they may go otherwise.
+ */
+describe('the standard topics greyed', () => {
+  /**
+   * The menu's lines with whether each is greyed, as each key is waited for; `keys` given in turn, a label meaning the
+   * bar moved down to that line, then A.
+   */
+  function driveDim(g: U4Game, p: FakePlatform, keys: (number | string)[]): Map<string, boolean>[] {
+    const shown: Map<string, boolean>[] = [];
+    let n = 0;
+    let menus = 0;
+    p.next = () => {
+      const m = g.menuShown;
+      const lines = new Map((m?.labels ?? []).map((l, i) => [l, m!.dim[i]]));
+      const k = keys[n];
+      if (typeof k === 'string' && m) {
+        if (m.labels[m.at] !== k) return K.Down;
+        n++;
+        shown[menus++] = lines;
+        return Pad.A;
+      }
+      shown[menus++] = lines;
+      n++;
+      return k as number | undefined;
+    };
+    return shown;
+  }
+
+  it('greys Name when he says his name on meeting', async () => {
+    const { g, p } = beside(14, () => 1);
+    const shown = driveDim(g, p, LEAVE);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/I am\s+Julio/);
+    expect(shown[0].get('Name')).toBe(true);
+  });
+
+  it('greys Join once he cannot join, and Give once he needs no gold', async () => {
+    const { g, p } = beside(14);
+    const shown = driveDim(g, p, ['Join', ...LEAVE]);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/I cannot join thee/);
+    expect(shown[1].get('Join')).toBe(true);
+    const given = beside(14);
+    const again = driveDim(given.g, given.p, ['Give', ...LEAVE]);
+    await talkTo(given.g, 'E');
+    expect(given.p.log).toMatch(/I do not need thy gold/);
+    expect(again[1].get('Give')).toBe(true);
+  });
+
+  it('keeps the companion’s Join lit after he will not yet join', async () => {
+    const { g, p } = beside(1); // Britain's first record: its companion
+    g.s.members[0].cls = 0;
+    g.s.members[0].maxHp = 100; // not experienced enough
+    g.options.rules = 'classic';
+    const shown = driveDim(g, p, ['Join', ...LEAVE]);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/not experienced enough/);
+    expect(shown[1].get('Join')).toBe(false);
+  });
+});

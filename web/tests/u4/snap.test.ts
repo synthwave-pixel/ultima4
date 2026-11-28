@@ -71,3 +71,18 @@ describe('Solo', () => {
     expect(asked[4]).toBe(two); // struck: Solo is over
   });
 });
+
+describe('the fight menu’s words', () => {
+  it('offers Cancel solo, in sentence case as every line, to the one alone', async () => {
+    const { g, p, view } = field([[8, 8]], 2);
+    let labels: string[] = [];
+    steps(g, p, [Pad.A, 'Solo', Pad.A]);
+    const next = p.next!.bind(p);
+    p.next = () => {
+      if (g.menuShown?.labels.includes('Solo') === false) labels = [...g.menuShown.labels];
+      return next();
+    };
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    expect(labels).toContain('Cancel solo');
+  });
+});

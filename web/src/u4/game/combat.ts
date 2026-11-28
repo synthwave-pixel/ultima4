@@ -516,7 +516,7 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const auto = g.options.autoCombat;
   out.push({ label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`, act: 'auto', note: AUTO_COMBAT_NOTES[auto] });
   const solo = b.solo;
-  if (solo === i) out.push({ label: 'Cancel Solo', act: 'solo' });
+  if (solo === i) out.push({ label: 'Cancel solo', act: 'solo' });
   else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
   out.push({ label: 'Cast', act: 'cast' });
   out.push({ label: 'Use', act: 'use', enabled: held(g).length > 0 });
