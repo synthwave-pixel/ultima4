@@ -155,7 +155,54 @@
     window.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keyup', { key, code, bubbles: true }));
     B.log.keys++;
+    spun(name);
   };
+  /**
+   * Keys pressed with nothing happening (the owner's, 2026-11-28, after 12e's full run pressed A and B for twenty
+   * minutes on a menu whose line it could not find): every SPIN_KEYS presses, the game's states between them - the
+   * party, the fight, the place, the menu up and its bar - counted; so few that the presses only go round them, and
+   * the bot is noted 'spinning' (bot.spinning, in bot.status, for the watcher outside the page). A conversation, a
+   * shop, a walk each change something press by press; a loop of A and B shows two states.
+   */
+  const SPIN_KEYS = 300;
+  const SPIN_STATES = 4;
+  let spin = { keys: 0, states: new Set(), pressed: new Set() };
+  B.spinning = null;
+  const stateOf = () => {
+    const s = g.s;
+    const b = g.battle;
+    const m = g.menuShown;
+    return JSON.stringify([
+      s.moves,
+      s.location,
+      s.z,
+      s.x,
+      s.y,
+      s.members.slice(0, s.size).map((p) => [p.hp, p.mp, p.status]),
+      s.gold,
+      s.food,
+      b && [b.turn, b.party, b.foes.map((f) => f && [f.x, f.y, f.hp])],
+      m && [m.title, m.labels, m.at],
+    ]);
+  };
+  function spun(name) {
+    spin.states.add(stateOf());
+    spin.pressed.add(name);
+    if (++spin.keys < SPIN_KEYS) return;
+    if (spin.states.size <= SPIN_STATES) {
+      const m = g.menuShown;
+      B.spinning = {
+        moves: g.s.moves,
+        task: B.task ?? null,
+        states: spin.states.size,
+        keys: [...spin.pressed],
+        menu: m?.title ?? null,
+        labels: m?.labels ?? null,
+      };
+      B.note('spinning', B.spinning);
+    }
+    spin = { keys: 0, states: new Set(), pressed: new Set() };
+  }
   /** Whether the game waits for a key now (a prompt, a menu, a page). The title and the Enhanced cards poll instead. */
   B.waiting = () => SC.waiter !== null;
   /** Until the game waits for a key, `ms` at most: whether it does. */
@@ -5104,6 +5151,7 @@
       food: Math.floor(s.food / 100),
       deaths: B.log.deaths,
       events: B.log.events.slice(-8).map((e) => `${e.moves} ${e.what} ${e.foe ?? e.step ?? ''}`),
+      spinning: B.spinning,
     };
   };
 
