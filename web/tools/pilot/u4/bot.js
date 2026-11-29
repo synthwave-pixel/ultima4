@@ -256,6 +256,18 @@
     }
     return false;
   };
+  /**
+   * Story's "Lose an Eighth?" (virtue.ts keepsEighth: before an act that would cost an Eighth) answered No, and noted:
+   * the pilot never means to lose one. B is No too, so the menus closed with B came to the same; this says it was asked.
+   * Whether it was up.
+   */
+  B.eighthAsked = async () => {
+    const m = B.menu();
+    if (m?.title !== 'Lose an Eighth?') return false;
+    B.note('lose an eighth asked', { at: [g.s.location, g.s.x, g.s.y], battle: !!g.battle, task: B.task ?? null });
+    if (!(await B.pick('No'))) B.key('B');
+    return true;
+  };
   /** Every menu up closed with B. */
   B.closeMenus = async () => {
     for (let i = 0; i < 8 && B.menu(); i++) {
@@ -688,7 +700,7 @@
     while (performance.now() - t0 < ms && alive()) {
       if (g.battle) await B.fight();
       if (B.atPrompt()) return true;
-      if (B.waiting() && B.menu()) await B.closeMenus();
+      if (B.waiting() && B.menu()) (await B.eighthAsked()) || (await B.closeMenus());
       else if (B.waiting() && !B.atPrompt() && g.talkingTo < 0 && !g.battle) {
         // A page or a box waiting for A (the speech box's, a cheat's answer).
         B.key('A');
@@ -716,6 +728,7 @@
     await B.ready(4000);
     // A step off a town's edge asks first in Enhanced (play.ts, 2026-11-27): "Leave <place>?", Leave.
     if (/^Leave .*\?$/.test(B.menu()?.title ?? '')) await B.pick(/^Leave$/);
+    await B.eighthAsked();
     B.observe();
   };
   /**
@@ -1590,6 +1603,7 @@
         await sleep(40);
         continue;
       }
+      if (await B.eighthAsked()) continue;
       const want = policy(m, st);
       if (want && typeof want === 'object' && 'dial' in want) await B.dial(want.dial);
       else if (want === null || want === undefined || !(await B.pick(want))) {
@@ -3953,6 +3967,7 @@
       await B.ready(2000);
       const m = B.menu();
       if (!m) return;
+      if (await B.eighthAsked()) continue;
       const want = policy(m, st);
       if (want === null || want === undefined || !(await B.pick(want))) {
         B.key('B');
@@ -5267,9 +5282,11 @@
       ['lordBritish', () => B.log.run?.some((r) => r.step === 'lordBritish'), () => B.lordBritish()],
       ['runes', () => B.runeRows().every((r) => r.held), () => B.runes({ keep: `${keep}-runes` })],
       [
-        // Classic alone: valor by victories (a coin each) and the Avatar's levels by its own kills (B.grind).
+        // Classic and Story: the join gate is the Avatar's own hit points (talk.ts join; Modern's the party's level), so
+        // the Avatar's levels by kills (B.grind) - Story's kills give the Avatar their whole experience (blows.ts
+        // giveXp), Classic's the killer's alone - and valor by victories (Classic's a coin each, Story's one).
         'grind',
-        () => g.options.rules !== 'classic' || grindDone(),
+        () => g.options.rules === 'modern' || grindDone(),
         () =>
           B.grindCheats ? B.cheatGrind({ ...B.grindTarget, keep: `${keep}-grind` }) : B.grind({ until: grindDone, keep: `${keep}-grind` }),
       ],

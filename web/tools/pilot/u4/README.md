@@ -366,6 +366,12 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   humble answer once each sixteen-move tier, and Hawkwind where no shrine is
   played (his farewell spends the shrine's hundred). The first full Classic run
   took 10,939 moves and 179 fights to grind (an hour), the raise 3,849 more.
+- **Story.** `bot.fullRun({ rules: /^Story/ })`: the join gate is 1985's (the
+  Avatar's own hit points; Modern alone takes the party's level), so the
+  `grind` step runs in Story too, to the same `bot.grindTarget` - Story's kills
+  give the Avatar their whole experience and valor one a victory. Story asks
+  "Lose an Eighth?" before an act that would cost one: `bot.eighthAsked`
+  answers No wherever menus are met and notes `lose an eighth asked`.
 - **Watching.** The bot posts `bot.status()` with `bot.task` to serve.mjs every
   half minute (`screenshots/u4-pilot/status.json`), for a watcher outside the
   page.
