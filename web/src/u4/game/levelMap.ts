@@ -140,13 +140,15 @@ function pcEgaLook(kind: Kind, detail: number): CellLook {
 }
 
 /**
- * A dungeon cell's byte (data/dungeons.ts Cell) as the place maps draw it (u4/ui/placeMaps.ts): PC EGA's look of the
- * in-view map (pcEgaLook), a trap and a secret door as they look till `found`.
+ * A dungeon cell's byte (data/dungeons.ts Cell) as the place maps draw it (u4/ui/placeMaps.ts), in Ultima IV's tiles:
+ * the in-view map's look - Remastered's (remasteredLook) where the dungeon's `light` is given, its rock in it, else PC
+ * EGA's (pcEgaLook) - a trap and a secret door as they look till `found`.
  */
-export function cellLookOf(byte: number, found: boolean): CellLook {
+export function cellLookOf(byte: number, found: boolean, light?: number): CellLook {
   const k = byte >> 4;
   const kind: Kind = found && k === 8 ? 'trap' : found && k === 0xe ? 'door' : KINDS[k];
-  return pcEgaLook(kind, (byte & 0xf0) === 0xa0 ? FIELD_COLOUR[byte & 3] : 0);
+  const detail = (byte & 0xf0) === 0xa0 ? FIELD_COLOUR[byte & 3] : 0;
+  return light === undefined ? pcEgaLook(kind, detail) : remasteredLook(kind, detail, (t) => t, light);
 }
 
 /** The record of level `z` of dungeon `location`, if the party has seen any of it. */

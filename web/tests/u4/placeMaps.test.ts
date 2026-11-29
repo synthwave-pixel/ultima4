@@ -16,6 +16,10 @@ import { DUNGEON_FILES } from '../../src/u4/game/dungeon.ts';
 import { dungeonPicture, herePlace, placeLevels, placeMap, townPicture } from '../../src/u4/ui/placeMaps.ts';
 import { mapSource } from '../../src/u4/ui/worldMap.ts';
 import { restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
+import { lookFigures } from '../../src/u4/ui/worldMap.ts';
+import { DUNGEON_TINTS, tinted } from '../../src/ui/colours.ts';
+import { testArt } from './remasteredHelpers.ts';
+import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 
 beforeEach(memoryStore);
 afterEach(() => useStore());
@@ -129,17 +133,67 @@ describe('a dungeon level’s picture', () => {
     g.mapped[`${deceit}.${z}`] = rec;
     const tiles = new Uint8Array(256 * 128);
     for (let t = 0; t < 256; t++) tiles.fill(t & 15 ? (t & 15) * 0x11 : 0x22, t * 128, t * 128 + 128);
-    const at = (px: Uint32Array, i: number) => px[((i >> 3) * 64 + 8) * PX + (i & 7) * 64 + 8];
+    const at = (px: Uint32Array, i: number) => px[(4 + (i >> 3) * 56 + 8) * PX + 4 + (i & 7) * 56 + 8];
     const before = dungeonPicture(g, deceit, z, tiles, null);
     expect(at(before, trap)).toBe(at(before, passage)); // the trap as the passage it lies in
     const unseen = [...rec].findIndex((c) => c === 0);
     expect(at(before, unseen)).toBe(DARK);
     rec[trap] |= FOUND;
-    const box = (px: Uint32Array, i: number) => px[((i >> 3) * 64 + 32) * PX + (i & 7) * 64 + 32];
+    const box = (px: Uint32Array, i: number) => px[(4 + (i >> 3) * 56 + 28) * PX + 4 + (i & 7) * 56 + 28];
     expect(box(dungeonPicture(g, deceit, z, tiles, null), trap)).not.toBe(box(before, trap)); // found: its red box
     const { levels } = placeLevels(g, deceit, tiles, null);
     expect(levels.map((l) => l.name)).toEqual([`${g.data.exe.placeNames[deceit - 1].replace(/!+$/, '')}, level ${z + 1}`]);
     expect(placeMap(g, deceit, tiles, null)).toMatchObject({ blinks: false });
+  });
+});
+
+describe('a dungeon level, drawn as Ultima V draws its own', () => {
+  /** A party at (3,3) of Deceit's first level, all rock but a passage along row 3 from x 1 to 6; all of it seen. */
+  function walked() {
+    const it = inDungeon(DECEIT);
+    const g = it.g;
+    [g.s.x, g.s.y, g.s.z, g.s.facing, g.s.flying] = [3, 3, 0, 2, 50];
+    const level = g.dungeon!.levels[0];
+    level.fill(0xf0);
+    for (let x = 1; x <= 6; x++) level[3 * 8 + x] = 0;
+    g.mapped['17.0'] = new Uint8Array(64).fill(SEEN);
+    new U4Play(g); // the play that gives the game its dungeon map (play.ts useDungeonMap)
+    return g;
+  }
+  const pixelAt = (px: Uint32Array, x: number, y: number) => px[y * PX + x];
+
+  it('puts the party in the middle, its passages unrolled round it, where it is on the level', () => {
+    const g = walked();
+    const tiles = new Uint8Array(256 * 128);
+    const px = dungeonPicture(g, DECEIT, 0, tiles, null);
+    // Nine cells across (the passage reaches three east, two west: four, the least), 56 px each, from 4: the party's
+    // cell the middle one, its mark there.
+    expect(pixelAt(px, 256, 256)).toBe(0xff5050ff);
+    // The same level from elsewhere (the party up on the next): the level's own eight by eight, no mark.
+    g.s.z = 1;
+    expect(pixelAt(dungeonPicture(g, DECEIT, 0, tiles, null), 256, 256)).not.toBe(0xff5050ff);
+  });
+
+  it('draws Remastered’s cobbles for a passage and the rock in the dungeon’s light', () => {
+    const g = walked();
+    Object.assign(g.options, { tileSet: 'standard', tiles: 'modern-pc' });
+    g.remastered = testArt();
+    const art = lookFigures(g, null)!;
+    g.s.z = 1; // from elsewhere: the level's grid, cell (x, y) at 4 + 56x, 4 + 56y
+    const px = dungeonPicture(g, DECEIT, 0, new Uint8Array(256 * 128), art);
+    const figurePixel = (tile: number, fx: number, fy: number) => {
+      const f = art.figure(tile)!;
+      const side = Math.round(Math.sqrt(f.length));
+      return f[Math.floor(((fy + 0.5) * side) / 56) * side + Math.floor(((fx + 0.5) * side) / 56)];
+    };
+    const abgr = (rgb: number) => (0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff)) >>> 0;
+    const rgbOf = (v: number) => ((v & 0xff) << 16) | (v & 0xff00) | ((v >> 16) & 0xff);
+    // The passage at (2,3): the cobbles (0x3E), as they are.
+    expect(pixelAt(px, 4 + 2 * 56 + 20, 4 + 3 * 56 + 20)).toBe(figurePixel(0x3e, 20, 20));
+    // Rock at (2,1): the wall (0x7F) in Deceit's light.
+    const rock = figurePixel(0x7f, 20, 20);
+    expect(pixelAt(px, 4 + 2 * 56 + 20, 4 + 1 * 56 + 20)).toBe(abgr(tinted(rgbOf(rock), DUNGEON_TINTS[1])));
+    expect(pixelAt(px, 4 + 2 * 56 + 20, 4 + 1 * 56 + 20)).not.toBe(rock);
   });
 });
 

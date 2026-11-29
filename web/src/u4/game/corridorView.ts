@@ -37,8 +37,11 @@ export function dungeonNumber(g: U4Game): number {
  * Hythloth's its own red rock's (OWN_COLOURS, OWN_ROCK_LIGHT), the Abyss Doom's; 0 above ground.
  */
 export function dungeonLight(g: U4Game): number {
-  if (!g.inDungeon) return 0;
-  const n = dungeonNumber(g);
+  return g.inDungeon ? lightOf(dungeonNumber(g)) : 0;
+}
+
+/** dungeonLight, of dungeon `n` (1-8, the Abyss the last): the place maps' too (u4/ui/placeMaps.ts). */
+export function lightOf(n: number): number {
   return OWN_COLOURS.includes(n) ? OWN_ROCK_LIGHT : DUNGEON_TINTS[n];
 }
 

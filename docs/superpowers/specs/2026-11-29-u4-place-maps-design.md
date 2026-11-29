@@ -17,9 +17,12 @@ place's mark), from the journal (X: View, then A), and - while inside - as the m
   and FOUND per cell per level). A trap or secret door shows only once found, as on the in-view map.
 - **Pictures (512 px, as Ultima V's):** a town level from its file (`<PLACE>.ULT`, `LCB_2.ULT` for the castle's upper
   floor), 16 px a square in the look's art (Remastered's figure, else the screen's EGA tile), unseen squares dark, the
-  party's mark (blinking) where it stands. A dungeon level as its 8 by 8 grid, 64 px a cell, in the in-view map's own
-  look (PC EGA's or Remastered's), from the live level where the party is in that dungeon, else the `.DNG` file; the
-  party's mark steady.
+  party's mark (blinking) where it stands. A dungeon level drawn as Ultima V draws its own (`ui/interiorMap.ts`
+  dungeonPicture; owner, 2026-11-29: "draw the dungeons so they look like the u5 dungeons"): the in-view map's own look,
+  Remastered's cobbles and its rock in the dungeon's light, else PC EGA's; where the party is on the level, its passages
+  unrolled round it and the party's mark (steady) in the middle, as many cells out as they reach (seven where the level
+  loops); else the level's 8 by 8 in a nine-cell frame. From the live level where the party is in that dungeon, else
+  the `.DNG` file.
 - **Where:** the world map's `here` (the place the party is in, out of a fight) and `placeMap` (A on a mark of a place
   entered); levels listed top down, those seen only; up and down step through them. Map, and `#`, offered below ground
   too (they were not).

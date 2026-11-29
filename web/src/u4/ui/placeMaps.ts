@@ -4,16 +4,22 @@
  * The maps of the places the party goes inside, for Ultima V's map (ui/worldMapView.ts WorldMapPlace; Ultima V's #84,
  * the owner's for Ultima IV: docs/superpowers/specs/2026-11-29-u4-place-maps-design.md): a town's floor drawn square by
  * square from its file - every square the party has seen of it (U4Game.fog's place record, marked as the view shows
- * them: britFog.ts seeTown), the rest dark - and a dungeon's level as its eight by eight, each cell the party has seen
- * (U4Game.mapped, levelMap.ts) in the in-view map's own look, a trap or a secret door only once found. Ultima IV's own,
- * beside its world map (worldMap.ts): Ultima V's pictures (ui/interiorMap.ts) read Ultima V's files.
+ * them: britFog.ts seeTown), the rest dark - and a dungeon's level as Ultima V's maps draw its own (ui/interiorMap.ts
+ * dungeonPicture): each cell the party has seen (U4Game.mapped, levelMap.ts) in the in-view map's own look - Remastered's
+ * its cobbles and its rock in the dungeon's light - a trap or a secret door only once found; where the party is on it,
+ * its passages unrolled round it, the party in the middle. Ultima IV's own, beside its world map (worldMap.ts): Ultima
+ * V's pictures read Ultima V's files.
  */
 
 import { EGA_PALETTE as EGA } from '../../data/tiles.ts';
+import { levelCells as cellsRound, unrolled } from '../../game/dungeonMap.ts';
+import { tinted } from '../../ui/colours.ts';
 import type { TileFigures, WorldMapLevel, WorldMapPlace } from '../../ui/worldMapView.ts';
 import { readDungeon } from '../data/dungeons.ts';
 import { readTown } from '../data/maps.ts';
+import { lightOf } from '../game/corridorView.ts';
 import { DUNGEON_FILES } from '../game/dungeon.ts';
+import { remastered } from '../game/enhanced.ts';
 import type { U4Game } from '../game/game.ts';
 import { cellLookOf, FOUND, levelSeen } from '../game/levelMap.ts';
 import { PLACE_FILES } from '../game/town.ts';
@@ -23,7 +29,6 @@ export const PLACE_PIXELS = 512;
 const TOWN = 32;
 const TOWN_CELL = PLACE_PIXELS / TOWN; // 16
 const LEVEL = 8;
-const LEVEL_CELL = PLACE_PIXELS / LEVEL; // 64
 const DARK = 0xff0a0a0a;
 /** The places that are townes, castles and villages (1-16), and the dungeons (17-24, the Abyss the last). */
 const LAST_TOWN = 16;
@@ -35,8 +40,9 @@ const CASTLE = 1;
 const pixel = (rgb: number): number => (0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0;
 
 /**
- * Tile `tile` drawn `size` pixels square at (ox, oy) of `out`: the look's figure where it has one (Remastered's, scaled),
- * else the screen's own tile (16 by 16, four bits a pixel). `over`: drawn over what is there, its clear pixels left.
+ * Tile `tile` drawn `size` pixels square at (ox, oy) of `out`, nearest: the look's figure where it has one (Remastered's,
+ * scaled), its clear pixels left as they were, else the screen's own tile (16 by 16, four bits a pixel) - `over` what is
+ * there, its black left. In `tint` where given (Remastered's dungeon light, as Ultima V's).
  */
 function drawTile(
   tiles: Uint8Array,
@@ -47,25 +53,24 @@ function drawTile(
   oy: number,
   size: number,
   over = false,
+  tint?: number,
 ): void {
   const figure = art?.figure(tile);
   const cell = figure ? Math.round(Math.sqrt(figure.length)) : 16;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      const [sx, sy] = [Math.floor((x * cell) / size), Math.floor((y * cell) / size)];
+      const [sx, sy] = [Math.floor(((x + 0.5) * cell) / size), Math.floor(((y + 0.5) * cell) / size)];
       let v: number;
       if (figure) {
         v = figure[sy * cell + sx];
-        if (v >>> 24 < 128) {
-          if (over) continue;
-          v = DARK;
-        }
+        if (v >>> 24 < 128) continue;
       } else {
         const byte = tiles[tile * 128 + sy * 8 + (sx >> 1)];
         const c = sx & 1 ? byte & 15 : byte >> 4;
         if (over && c === 0) continue;
         v = pixel(EGA[c]);
       }
+      if (tint !== undefined) v = pixel(tinted(((v & 0xff) << 16) | (v & 0xff00) | ((v >> 16) & 0xff), tint));
       out[(oy + y) * PLACE_PIXELS + ox + x] = v;
     }
 }
@@ -111,32 +116,47 @@ export function townPicture(
 }
 
 /** Level `z` of dungeon `location` as it stands: the party's dungeon's live (secret doors opened), else its file's. */
-function levelCells(g: U4Game, location: number, z: number): Uint8Array {
+function levelBytes(g: U4Game, location: number, z: number): Uint8Array {
   if (g.inDungeon && g.dungeon && g.s.location === location) return g.dungeon.levels[z];
   return readDungeon(g.data.files.get(`${DUNGEON_FILES[location - 17]}.DNG`)).levels[z];
 }
 
-/** Level `z` of dungeon `location`: each cell seen in the in-view map's look, the rest dark; the party where it stands. */
+/**
+ * Level `z` of dungeon `location` as Ultima V's maps draw a level (interiorMap.ts dungeonPicture): each cell seen in the
+ * in-view map's look (Remastered's where the screen draws it: its rock in the dungeon's light), the rest dark. Where the
+ * party is on it (out of a fight), its passages unrolled from where it stands (game/dungeonMap.ts levelCells), as many
+ * cells out as they reach - seven where the level loops round - the party's mark in the middle, steady; else the
+ * level's own eight by eight in the same nine cells' frame.
+ */
 export function dungeonPicture(g: U4Game, location: number, z: number, tiles: Uint8Array, art: TileFigures | null): Uint32Array {
   const px = new Uint32Array(PLACE_PIXELS * PLACE_PIXELS).fill(DARK);
   const seen = levelSeen(g, location, z);
   if (!seen) return px;
-  const cells = levelCells(g, location, z);
-  for (let y = 0; y < LEVEL; y++)
-    for (let x = 0; x < LEVEL; x++) {
-      const i = y * LEVEL + x;
-      if (!(seen[i] & 1)) continue;
-      const look = cellLookOf(cells[i], (seen[i] & FOUND) !== 0);
-      const [ox, oy] = [x * LEVEL_CELL, y * LEVEL_CELL];
-      look.tiles.forEach((t, k) => drawTile(tiles, art, t.tile, px, ox, oy, LEVEL_CELL, k > 0));
-      if (look.box !== undefined) {
-        const b = Math.round((LEVEL_CELL * 2) / 5);
-        fillRect(px, ox + ((LEVEL_CELL - b) >> 1), oy + ((LEVEL_CELL - b) >> 1), b, b, pixel(EGA[look.box & 15]));
-      }
-    }
+  const levelOf = levelBytes(g, location, z);
   const s = g.s;
-  if (g.inDungeon && s.location === location && s.z === z)
-    markParty(px, s.x * LEVEL_CELL + LEVEL_CELL / 2, s.y * LEVEL_CELL + LEVEL_CELL / 2, LEVEL_CELL);
+  const here = g.inDungeon && !g.battle && s.location === location && s.z === z;
+  let cells = here ? cellsRound(g, seen, 12) : [];
+  const round = cells.length > 0;
+  let r = 4;
+  if (round) {
+    r = unrolled(g) ? Math.max(4, ...cells.map((c) => Math.max(Math.abs(c.i), Math.abs(c.j)))) : 7;
+    cells = cells.filter((c) => Math.abs(c.i) <= r && Math.abs(c.j) <= r);
+  } else
+    for (let y = 0; y < LEVEL; y++) for (let x = 0; x < LEVEL; x++) if (seen[y * LEVEL + x] & 1) cells.push({ i: x - 4, j: y - 4, x, y });
+  const size = Math.floor(PLACE_PIXELS / (r * 2 + 1));
+  const at = (PLACE_PIXELS - size * (r * 2 + 1)) >> 1;
+  const light = art && remastered(g) ? lightOf(location - 16) : undefined;
+  for (const { i, j, x, y } of cells) {
+    const k = y * LEVEL + x;
+    const look = cellLookOf(levelOf[k], (seen[k] & FOUND) !== 0, light);
+    const [ox, oy] = [at + (i + r) * size, at + (j + r) * size];
+    look.tiles.forEach((t, n) => drawTile(tiles, art, t.tile, px, ox, oy, size, n > 0, t.tint));
+    if (look.box !== undefined) {
+      const b = Math.max(2, Math.round((size * 2) / 5));
+      fillRect(px, ox + ((size - b) >> 1), oy + ((size - b) >> 1), b, b, pixel(EGA[look.box & 15]));
+    }
+  }
+  if (round) markParty(px, at + r * size + (size >> 1), at + r * size + (size >> 1), size);
   return px;
 }
 
