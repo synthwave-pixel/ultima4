@@ -133,7 +133,7 @@ describes how the Enhanced interface and the Remastered look are drawn.
   where it is - it goes on from there after - but for the Sound and Music
   level lines, where it plays while the bar is on them, each Sound heard
   as it is chosen; the menus' own clicks are heard as they are made.
-- **Eight looks** (Appearance's Look), one choice for either interface,
+- **Nine looks** (Appearance's Look), one choice for either interface,
   as the ultima3 port has its sets. A look is a machine's Ultima V as it
   was played: its tiles, its dungeon's first-person pictures and its
   screen's frame together.
@@ -169,7 +169,10 @@ describes how the Enhanced interface and the Remastered look are drawn.
     Apple's colours.
   - *Apple //e* and *Apple //c*: the same on a monochrome monitor, each
     lit dot sharp and alone, green (the //e's) or white (the //c's).
-  - *Sharp X68k*: the Japanese Sharp X68000 release's tiles (1990), at
+  - *Sharp Shukumei* and *Sharp Senshi*: the Japanese Sharp X68000
+    release's tiles (1990), named for the halves of its title, *Ultima V:
+    Shukumei no Senshi* ("Warriors of Destiny") - Shukumei in gentler
+    colours, Senshi in the X68000's own eight, as its disks have them. At
     twice the PC's detail, its people and creatures standing on the land
     as the X68000 drew them (`npm run x68k`, from the Ultima Codex's
     images of them), and its own dungeon, redrawn for it: rock caves, a
@@ -374,12 +377,22 @@ describes how the Enhanced interface and the Remastered look are drawn.
   of the party has someone or something to act on.
   "Which way?" and "Aim" stand on the border while a direction or the
   crosshair is wanted.
-  On the world map, two neighbouring ways held on the d-pad (up and
-  right, say) go in turn at the Max input pace, as two arrow keys held
+  On the world map and on foot in a town, two neighbouring ways held on
+  the d-pad (up and right, say) go in turn at the Max input pace, as two arrow keys held
   do on a keyboard: a near diagonal, with no rocking the d-pad. On a
   ship, whose turn spends the move, they go two at a time - turn, then
   sail - on the d-pad and the keyboard alike, the arrows or (in
-  Controller input) W, A, S and D.
+  Controller input) W, A, S and D. A controller lost - gone from the
+  browser's list, as a pad that drops off Bluetooth does - lets go what
+  it held, and a banner at the top says so ("Controller lost: reconnect
+  it, or switch it off and on"), the game going on; once one is played
+  again it says it is connected, and the press that brought it back
+  counts. A pad that freezes with a way held while the browser still
+  lists it cannot be told from a way truly held, so any key on the
+  keyboard, or a tap or click, stops what the pad holds from repeating
+  until it is let go and pressed again (a key in the same moment as a
+  press on the pad, as Steam's controller layouts can send, is taken
+  for that press).
 - **A harpsichord has a keyboard.** Play (beside one, on any side) or
   walking into it opens nine keys in a box over the map: left and right
   move along them, A plays the key, B gets up, and the number keys 1-9
@@ -434,6 +447,12 @@ describes how the Enhanced interface and the Remastered look are drawn.
   karma to take, the menu names Steal: crops and a bite from a plate
   (Get), and Steal from chest for a chest in a town, castle, keep or
   dwelling (Open) - the same commands, the word alone telling the player.
+  Aboard a frigate it leads with the sails - Hoist sails, or Furl sails
+  while they are up (Yell) - then the ways off: Disembark with land
+  beside the ship; at sea Launch skiff, counted ("(x2)") and greyed at
+  none, and Take carpet where the party holds one, though there are
+  skiffs. Under sail every way off is greyed, as X-it would only say
+  "Under sail!".
   It is framed low in the view, as a conversation's choices are, so the
   party stays in sight above it, and scrolls eight lines at a time; in a
   fight it moves to the top when the one whose turn it is stands low on
@@ -729,8 +748,11 @@ set Input to Classic and type it.
   under it, food and gold, and the log below runs two lines longer. The
   date is on the map's bottom border - at sea with the wind, in a dungeon
   with the way the party faces. The lasting spell in force is named under
-  the party with its turns left ("Protection 17"), and the regalia worn on
-  the box's top border ("Crown"). The Retro interface keeps the 1988 screen.
+  the party with its turns left ("Protection 17"), and with none, the
+  regalia worn ("Black Badge"), as 1988's one slot showed either; the
+  regalia are on the box's top border too ("Crown"). The date is drawn
+  again through a fight as anywhere. The Retro interface keeps the 1988
+  screen.
 - **Names take the colour of their state**: green poisoned, lavender
   asleep, pink charmed in a fight, grey dead, blue when the camp's
   apparition would grant a level. Hit points show as current over maximum
@@ -781,7 +803,7 @@ set Input to Classic and type it.
   Hythloth is its own red rock, no light laid on it. A door, a chest or a
   skeleton keeps its own colours; the wall round a skeleton or a fall of
   rock is the plain wall's, so that only it changes when it goes. Every
-  other look draws its machine's own corridor (see Eight looks), in its
+  other look draws its machine's own corridor (see Nine looks), in its
   colours and at its own size. A creature in a corridor is 1988's own
   picture of it, drawn anew for each distance and twitching and flapping
   as 1988's did, in the Remastered colours; on the maps it is its figure. In the dark, with no light carried, what
@@ -952,7 +974,11 @@ other hurt in the game kills as it always did.
   Start, Select or Escape opens the Pause menu, where Auto combat can be
   turned off or changed; B twice in quick succession turns it off ("Auto
   combat off"); and every other button pressed is let go, so none is left
-  over to act in a turn of the player's. One of the party charmed against it is a foe to
+  over to act in a turn of the player's. A turn it plays is quiet in the
+  log: no arms named, nothing for a step or a Pass, and for the rest only
+  whose turn it is ("Iolo:") before what they do. A torch and a light
+  spell keep their time through any fight, in the field or a dungeon
+  room. One of the party charmed against it is a foe to
   strike with the Classic rules, as in 1988; with the Story or Modern it is
   let alone, auto combat fighting the creatures and waiting while the charm
   wears off - never a blow at the charmed Avatar; but where the one who
@@ -1004,8 +1030,10 @@ other hurt in the game kills as it always did.
 
 - **The journal**, which says "Journal updated" when it takes something
   down: how the quest stands, a line for each part with its count - shrine
-  quests done and ordained, dungeons unsealed, the Places done (below),
-  shards held, Shadowlords slain, the Passwords (the Resistance's and Blackthorn's, each on its
+  quests done (each shrine's line saying how its quest stands - ordained,
+  answered or done - and its hint what it wants next: the Codex, or the
+  shrine again), dungeons unsealed, the Places done (below), the shards found (each by its
+  principle: held, used on its Shadowlord, or still lost), Shadowlords slain, the Passwords (the Resistance's and Blackthorn's, each on its
   line once heard; until then "Mystery...", whose it is unsaid), the Equipment (Lord British's Crown,
   Amulet and Sceptre among it, each set against what is held of it: a count, the moonstones and the moongates
   stepped through of eight, or held), and the Companions who may join - each opening onto a line for each.
@@ -1038,9 +1066,13 @@ other hurt in the game kills as it always did.
   **Places** (after the Ultima III port's Towns) opens onto the townes, the castles and villages, the keeps, and the
   lighthouses and huts, each kind with how many of its places are done: a place is "Mystery..." until it is seen on
   the map or someone names it, then what the map calls it ("Towne?", "Keep?") until it is named, then, once the party
-  has been in, its clues heard of all ("Britain 3/7"), A on it the clues heard there. A place's clues are read from the
+  has been in, its clues heard of all ("Britain 3/7"), A on it the clues heard there, Y where it lies and who there still has a clue to tell. A place's clues are read from the
   player's own TLK files: every line its townsfolk can say that names a quest thing, as the clues below are kept,
-  counting only what is told, never a question; one is heard when it is spoken. A dungeon too is "Mystery..." until
+  counting only what is told, never a question that asks - a secret told outright too, a mantra or a Word of Power
+  said plainly ("SUMM is the chant that thou dost seek!") or backwards, as Goeth of Jhelom says it, and what the game
+  says where a question would be, when it tells (Chamfort's password, Lady Tessa's Amulet); one is heard when it is
+  spoken. A line never heard from someone gone from the place - joined the party, or slain - is no longer counted,
+  so the place can still be done with. A dungeon too is "Mystery..." until
   its mouth is seen, its name or its Word heard, or the party has been in.
   The quest's own things - the Crown, Amulet and Sceptre, the magic carpet,
   skull keys, Black Badge and the moongates - are each "Mystery...?" until someone speaks
@@ -1071,8 +1103,11 @@ other hurt in the game kills as it always did.
   too, said without the word Shadowlord) - at most 200, the oldest
   giving way - and read by topic: Mantras, Words of Power, Shadowlords,
   Shards, Lord British, the Codex, the Resistance, the Underworld and
-  Doom, Other, and when sleepers are up, each with its count and a page of
-  its own, the newest first. A clue about things the quest is done with -
+  Doom, and Other, each with its count and a page of its own, the newest
+  first. What the party itself typed is never a clue. Someone found asleep
+  is not noted: the log says when they wake ("The sleeper awakens at 5
+  PM."), so the party can Wait for them there and then - or, their hour
+  come and they not yet out of bed, "The sleeper stirs.". A clue about things the quest is done with -
   its virtue's quest complete, its dungeon unsealed, its Shadowlord slain,
   its shard or regalia held - is greyed and put after the rest, and
   counted apart ("Mantras 1/3": one still to act on, of three).
@@ -1103,7 +1138,13 @@ other hurt in the game kills as it always did.
   grid of cells - where the party stands blinking on a town's, steady on
   a dungeon's. A basement (Yew's, through the fireplace, Lord British's,
   Blackthorn's, Doom's) is mapped as the party has seen it, like any
-  other level.
+  other level. Up and down on the d-pad step through the place's other
+  levels the party has seen, higher and deeper. On Britannia or the
+  Underworld, A on a town, keep, castle, hut or dungeon the party has
+  been in opens its map, as the ultima3 port's does: on a town's first
+  level, a dungeon's highest level seen - its deepest, opened from the
+  Underworld - up and down stepping through the levels seen, and B back
+  to the world.
 
   <img src="screens/map.jpg" alt="The cloth map: Britannia's coasts in ink on parchment, its places in brown, forests and mountains the party has seen painted over it, and the party's own mark named Avatar" width="640">
 
@@ -1123,9 +1164,10 @@ other hurt in the game kills as it always did.
   while the keyboard is read as letters (Classic) or Snap attacks or Snap
   targets is off, and the shoulders' while the touch pad, which has none,
   was last pressed; the saved game keeps which have been given.
-- **Cheats**, in the pause menu under Help: a full restore, gold, food,
-  gems and keys and torches, five Glass Swords, and reagents - what
-  grinding would give, for anyone who would rather not - Renew virtue,
+- **Cheats**, in the pause menu under Help: a full restore (the ship's hull
+  too), gold, food, gems and keys and torches, five Glass Swords, and
+  reagents - what grinding would give, for anyone who would rather not -
+  Renew virtue,
   which raises the hidden karma to 75 if it is lower (where the party's
   death would put it, and enough for every word the townsfolk keep for
   the virtuous), saying so in the game's own words and never as a number,
@@ -1206,7 +1248,9 @@ settled on the original Apple II disks - is told in
   each towne and each dungeon - keeps its own, across visits and in the
   saved game: three horses, three magic carpets, three skiffs and three
   frigates (a fourth lets the farthest of its kind go, never one in
-  sight), and 24 things lying about (bodies go first, then food, then
+  sight; with the Story and Modern rules a magic carpet left lying comes
+  back to the pack once the party is in another place - a fight or a
+  ladder is no other place - and the journal counts the one ridden), and 24 things lying about (bodies go first, then food, then
   gold, then arms and the rest, then chests, the farthest first). The
   one-of-a-kind finds - the HMS Cape plans, the Mystic Arms, the Sword of
   Chaos, the Jeweled Sword and the Ankh - are kept apart and never let go,

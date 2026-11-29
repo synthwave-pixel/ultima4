@@ -88,11 +88,10 @@ describe('the journal', () => {
     s.shadowlords[1] = 0xff;
     const top = journalTop(g);
     expect(top.map((l) => l.label)).toEqual([
-      'Shrines           1/8',
-      'Ordained          2/8',
+      'Shrines           1/8', // the quests ordained shown on its lines: no line of their own
       'Dungeons unsealed 1/8',
       'Places           0/32',
-      'Shards held         1',
+      'Shards            2/3', // Falsehood's held, Hatred's used on its Shadowlord (#65)
       'Shadowlords slain 1/3',
       'Passwords         0/2',
       'Equipment        3/16',
@@ -101,7 +100,7 @@ describe('the journal', () => {
       `Clues heard ${String(g.notes.length).padStart(9)}`,
     ]);
     expect(top.every((l) => l.label.length <= 21)).toBe(true);
-    expect(top.slice(0, 8).every((l) => l.hint.length > 0)).toBe(true); // every part but the clues, which the Tips cover
+    expect(top.slice(0, 7).every((l) => l.hint.length > 0)).toBe(true); // every part but the clues, which the Tips cover
     const lines = (i: number): string[] => {
       const open = top[i].open;
       return open ? open.lines.map((l) => l.label) : [];
@@ -112,10 +111,9 @@ describe('the journal', () => {
       'Valour       answered',
       'Justice          done',
     ]);
-    expect(lines(1)).toEqual(['Compassion   ordained', 'Valour       answered']); // the quests begun and not done
-    expect(lines(2)[2]).toBe('Destard      unsealed');
-    expect(lines(5)).toEqual(['Falsehood            ', 'Hatred          slain', 'Cowardice            ']);
-    expect(top[10].open?.title).toBe('Clues heard');
+    expect(lines(1)[2]).toBe('Destard      unsealed');
+    expect(lines(4)).toEqual(['Falsehood            ', 'Hatred          slain', 'Cowardice            ']);
+    expect(top[9].open?.title).toBe('Clues heard');
   });
 
   it('names a Shadowlord once its name is heard - on its line until it is slain, and on its card', () => {
@@ -154,6 +152,17 @@ describe('the journal', () => {
     expect(lines()[0].about).toBe(`The password: ${word}.`);
     expect(lines()[1].label).toBe('Mystery...           ');
     expect(lines()[1].about).toBe('Not yet heard.');
+  });
+
+  it("points the Resistance's password to the farmer in Britain who sends the Avatar to Chamfort", () => {
+    const { g } = newGame();
+    const hint = (part(g, 'Passwords').open!.lines[0] as { hint: string }).hint;
+    // Chamfort asks who sent the Avatar, and gives the password only for Terrance (Britain's orchard farmer), whose
+    // "Ask the owner of the Arms of Justice!" points the way to him; the name left for the farmer himself to tell.
+    expect(hint).toMatch(/Chamfort/);
+    expect(hint).toMatch(/who sent/i);
+    expect(hint).toMatch(/orchard in Britain/);
+    expect(hint).not.toMatch(/Terrance/);
   });
 
   it('keeps a Shadowlord named without the word Shadowlord as a clue, under the Shadowlords', () => {
@@ -211,7 +220,6 @@ describe("the journal's shrines and dungeons, on A", () => {
     expect(about('Shrines', 1)).toBe('Found. Mantra: MU.');
     g.s.questActive |= 2;
     expect(about('Shrines', 1)).toBe('Found. Mantra: MU. Quest ordained: seek the Codex.');
-    expect(about('Ordained', 0)).toBe('Found. Mantra: MU. Quest ordained: seek the Codex.');
     g.s.questDone |= 2;
     expect(about('Shrines', 1)).toMatch(/The Codex has answered: return to the shrine\.$/);
     g.s.questActive &= ~2;
@@ -258,13 +266,12 @@ describe("the journal's clues, by topic", () => {
     note('Greyson', 'Use it well, friend.'); // the same answer's next paragraph: Greyson's topic
     note('Chamfort', 'The password of the Resistance is DAWN.', '4-2-139');
     note('Lord Shalineth', `The Shadowlord of Falsehood is named ${lord}.`, '4-3-139');
-    note('Eb', 'Asleep. Up and about from 7:00 to 20:00.', '4-3-139');
     const topics = (): { label: string; read?: { text: string; dim: boolean }[] }[] => journalTop(g).at(-1)!.open!.lines;
     const label = (name: string): string | undefined =>
       topics()
         .find((t) => t.label.startsWith(name))
         ?.label.replace(/\s+/g, ' ');
-    expect(topics().map((t) => t.label.replace(/\s+/g, ' '))).toEqual(['Mantras 2', 'Shadowlords 1', 'Resistance 1', 'When folk are up 1']);
+    expect(topics().map((t) => t.label.replace(/\s+/g, ' '))).toEqual(['Mantras 2', 'Shadowlords 1', 'Resistance 1']);
     // Compassion's quest done: its clues greyed and counted apart; the password never.
     g.s.questDone |= 2;
     expect(label('Mantras')).toBe('Mantras 1/2');
@@ -325,7 +332,7 @@ describe("the journal's cards", () => {
     const shot = (): string => p.rows.map((r) => r.join('')).join('\n');
     // Into the shrines (A), a look at the first, down to the second, a look, then back out to the journal's lines, a
     // look, and down to the clues heard (no hint, nothing to say), a look.
-    const keys = [Pad.A, 'shot', K.Down, 'shot', Pad.B, 'shot', ...Array<number>(10).fill(K.Down), 'shot', Pad.B];
+    const keys = [Pad.A, 'shot', K.Down, 'shot', Pad.B, 'shot', ...Array<number>(9).fill(K.Down), 'shot', Pad.B];
     fly(g, p, [
       () => {
         const k = keys.shift();
@@ -397,8 +404,8 @@ describe("the journal's long hints", () => {
     let read = false;
     const titles: string[] = [];
     fly(g, p, [
-      // The Crown, among the last of the Equipment, the journal's eighth line.
-      press(...Array<number>(7).fill(K.Down), Pad.A, ...Array<number>(13).fill(K.Down), Pad.Y),
+      // The Crown, among the last of the Equipment, the journal's seventh line.
+      press(...Array<number>(6).fill(K.Down), Pad.A, ...Array<number>(13).fill(K.Down), Pad.Y),
       () => {
         if (read) return undefined;
         read = true;
@@ -485,6 +492,24 @@ describe("the journal's equipment", () => {
 });
 
 describe("the journal's equipment counts", () => {
+  it('counts the magic carpet the party rides with those in the pack (#85)', () => {
+    const { g } = newGame();
+    const s = g.s;
+    const carpets = (): string =>
+      journalTop(g)
+        .find((l) => thing(l.label) === 'Equipment')!
+        .open!.lines.find((l) => thing(l.label) === 'Magic carpet')!.label;
+    s.carpets = 0;
+    s.partyTile = 0x14; // aboard: boarding took it from the pack
+    expect(carpets()).toBe('Magic carpet        1');
+    s.carpets = 1; // a spare
+    expect(carpets()).toBe('Magic carpet        2');
+    s.partyTile = 0x15; // the carpet's other way
+    expect(carpets()).toBe('Magic carpet        2');
+    s.partyTile = 0x100; // on foot, the carpet got
+    expect(carpets()).toBe('Magic carpet        1');
+  });
+
   it('sets what is held against each line, and how many pieces of the whole are held against Equipment', () => {
     const { g } = newGame();
     const s = g.s;

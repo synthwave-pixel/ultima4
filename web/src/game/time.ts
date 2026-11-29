@@ -13,6 +13,7 @@ import { soloHurt } from './solo.ts';
 import { Status } from './save.ts';
 import { cue, deathCue } from './cues.ts';
 import { poisonKills, starvation } from './settings.ts';
+import { carpetsHome } from './ultima5Objects.ts';
 
 const decrease = (v: number, n: number): number => (v > n ? v - n : 0);
 
@@ -24,6 +25,7 @@ export function gameDay(s: Game['s']): number {
 
 export function passTime(g: Game, minutes: number): void {
   const s = g.s;
+  carpetsHome(g);
   if (minutes !== 0) {
     // 'Q': Quickness halves time.
     if (s.icon === 0x51) {
@@ -33,8 +35,12 @@ export function passTime(g: Game, minutes: number): void {
     s.lastHour = s.hour;
     if (s.icon !== 0x54) {
       s.minute += minutes;
-      s.d58a7 = decrease(s.d58a7, minutes);
-      s.d58a6 = decrease(s.d58a6, minutes);
+      // A torch and a light spell keep their time through a fight, in the field or a dungeon room (the port's,
+      // discussion #53): a long fight left a torch lit going in out, or nearly, coming out.
+      if (s.mapId <= 0x7f) {
+        s.d58a7 = decrease(s.d58a7, minutes);
+        s.d58a6 = decrease(s.d58a6, minutes);
+      }
     }
     if (s.minute > 59) {
       s.minute -= 60;

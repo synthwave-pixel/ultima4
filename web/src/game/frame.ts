@@ -394,7 +394,7 @@ function partyTitle(g: Game): string {
 /** The regalia by the slot's code (Game.regalia), as the party box's top border names them. */
 const REGALIA: Record<number, string> = { 0x0e: 'Amulet', 0x1c: 'Crown', 0x1d: 'Black Badge' };
 
-/** A lasting spell by its letter (Save icon), as the band under the party names it in the Standard look. */
+/** A lasting spell by its letter (Save icon), as the band under the party names it in the Standard look (else the regalia). */
 const EFFECTS: Record<number, string> = {
   0x50: 'Protection',
   0x51: 'Quickness',
@@ -459,9 +459,12 @@ function drawBand(g: Game): void {
   d.pen = Colour.brightWhite;
   d.line(191, 64, 312, 64);
   d.line(191, 71, 319, 71);
-  const name = EFFECTS[s.icon];
+  // The lasting spell, else the regalia worn, as 1988's one slot showed them (#78): the party box's top border names
+  // the regalia too, but gives way there to every list's title.
+  const spell = EFFECTS[s.icon];
+  const name = spell ?? REGALIA[g.regalia];
   if (!name) return;
-  const label = s.protection !== 0 && s.protection !== 0xff ? `${name} ${s.protection}` : name;
+  const label = spell && s.protection !== 0 && s.protection !== 0xff ? `${name} ${s.protection}` : name;
   const t = g.text;
   const was = t.current;
   t.select(Win.screen);
@@ -484,11 +487,24 @@ const WIND_ARROWS = [0, 0x19, 0x18, 0x1b, 0x1a];
 
 /**
  * The map's bottom border (Standard): the date; at sea in a frigate the wind too ("Wind:" and the way it blows, or
- * Calm); in a dungeon the way the party faces. A fight's is left as it is.
+ * Calm); in a dungeon the way the party faces. In a fight, as for the place it was entered from (#63): drawn again
+ * with the party's lines as anywhere else, where it was once left as the fight found it - whatever drew over it in the
+ * fight staying till the end.
  */
 export function drawBottomLine(g: Game): void {
   const s = g.s;
-  if (g.options.tileSet !== 'standard' || s.mapId > 0x7f) return;
+  if (g.options.tileSet !== 'standard') return;
+  if (s.mapId > 0x7f) {
+    if (s.savedMapId > 0x7f) return;
+    const fight = s.mapId;
+    s.mapId = s.savedMapId;
+    try {
+      drawBottomLine(g);
+    } finally {
+      s.mapId = fight;
+    }
+    return;
+  }
   const d = g.draw;
   d.pen = Colour.blue;
   d.fill(8, 185, 183, 191);
