@@ -164,8 +164,8 @@ describe("the world map's fog", () => {
     const d = parseU4(JSON.stringify(serializeU4(g)));
     expect(typeof d.fog).toBe('object');
     const { g: again } = party();
-    again.fog.mark(false, 1, 1); // another game's, gone when the save is taken up
-    restoreU4(again, d);
+    again.fog.mark(false, 1, 1); // another game's, gone when the save is taken up from the title (`fresh`)
+    restoreU4(again, d, true);
     expect(seenSquares(again)).toEqual(inSight(x, y));
   });
 

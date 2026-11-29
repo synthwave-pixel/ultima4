@@ -50,3 +50,13 @@ export function seedFog(g: U4Game): Fog {
 export function seeWindow(fog: Fog, view: Uint8Array, x: number, y: number): void {
   for (let i = 0; i < view.length; i++) if (view[i] !== UNSEEN) fog.mark(false, x - REACH + (i % SIZE), y - REACH + Math.floor(i / SIZE));
 }
+
+/**
+ * What the view shows of a town marked seen, for its map (u4/ui/placeMaps.ts; Ultima V's revealView): `view` the
+ * 11 by 11 window about (x, y) of place `location` (1-16) on `floor` (1, or Lord British's castle's 2: kept apart, as
+ * Ultima V's levels), UNSEEN where the rays did not reach. Squares past the town's edge are none of its.
+ */
+export function seeTown(fog: Fog, view: Uint8Array, location: number, floor: number, x: number, y: number): void {
+  for (let i = 0; i < view.length; i++)
+    if (view[i] !== UNSEEN) fog.markPlace(location, floor - 1, x - REACH + (i % SIZE), y - REACH + Math.floor(i / SIZE));
+}

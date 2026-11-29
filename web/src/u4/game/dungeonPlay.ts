@@ -51,6 +51,7 @@ import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { musicAtPrompt } from './music.ts';
 import { journalScreen, JOURNAL_KEY, type JournalView } from './journalScreen.ts';
+import { MAP_KEY } from './britFog.ts';
 import { castCommand, castShortcut, shortcutCasts, watchMana } from './magic.ts';
 import { mixCommand } from './mix.ts';
 import { awake } from './move.ts';
@@ -204,6 +205,8 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   // Looks that spend no turn, named in the log as Britannia's are (play.ts look), so the next prompt has a line of its own.
   out.push({ label: 'Virtues', run: async () => (say('Virtues'), await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (say('Journal'), await journalScreen(g, screen.journal), 'held') });
+  // The maps (worldMap.ts, Ultima V's), this level's the first page (placeMaps.ts, #84): a look, no turn.
+  if (g.hooks.showMap) out.push({ label: 'Map', run: async () => (say('Map'), await g.hooks.showMap?.(false), 'held') });
   // A move, as B's Pass (command): passed again, it folds with a count.
   out.push({ label: 'Pass', run: async () => ((g.text.moving = true), say(g.data.exe.dungeon.lines.pass), true) });
   // In the dark with a torch to light, the torch first (Ultima V's offers.ts, the owner's, 2026-11-27): A twice is not
@@ -321,6 +324,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   if (k === 0x55) return (await useCommand(g, screen.use)) || 'held';
   if (k === 0x5a) return ztatsCommand(g, screen.ztats);
   if (k === JOURNAL_KEY) return (say('Journal'), await journalScreen(g, screen.journal), 'held');
+  if (k === MAP_KEY && g.hooks.showMap) return (say('Map'), await g.hooks.showMap(false), 'held');
   if (NOT_HERE.has(k)) {
     say(g.data.exe.items.common.notHere);
     void playEffect(g, 'badCommand'); // U4_DNG.C:69: w_NotHere, sound(2)

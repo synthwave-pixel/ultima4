@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { K, Pad, TURN_LEFT, TURN_RIGHT } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
-import { dungeonOffers } from '../../src/u4/game/dungeonPlay.ts';
+import { dungeonOffers, playDungeon } from '../../src/u4/game/dungeonPlay.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { search, type SearchView } from '../../src/u4/game/search.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
@@ -116,5 +116,35 @@ describe('moving below', () => {
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.log).toMatch(/Blocked/);
     expect(flushed).toBeGreaterThan(0);
+  });
+});
+
+// The place maps (Ultima V's #84, the owner's for Ultima IV): the map offered below ground too, on A's menu and `#`,
+// a look - no turn - opening on the level the party is on (placeMaps.ts).
+describe('the map below ground', () => {
+  it('is on A’s menu where the page has one, a look, no turn', async () => {
+    const { g, screen, said } = below(0x00);
+    const opened: unknown[] = [];
+    g.hooks.showMap = async (...a) => void opened.push(a);
+    const map = dungeonOffers(g, screen).find((o) => o.label === 'Map');
+    expect(map).toBeDefined();
+    const moves = g.s.moves;
+    expect(await map!.run()).toBe('held');
+    expect(opened).toEqual([[false]]);
+    expect(said).toContain('Map');
+    expect(g.s.moves).toBe(moves);
+    delete g.hooks.showMap;
+    expect(dungeonOffers(g, screen).some((o) => o.label === 'Map')).toBe(false);
+  });
+
+  it('opens on `#`', async () => {
+    const { g, p, screen } = below(0x00);
+    let opened = 0;
+    g.hooks.showMap = async () => void opened++;
+    p.keys.push(0x23);
+    await playDungeon(g, screen).catch((e: unknown) => {
+      if (!(e instanceof Error) || !/ran out of keys/.test(e.message)) throw e;
+    });
+    expect(opened).toBe(1);
   });
 });

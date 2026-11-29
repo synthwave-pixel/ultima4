@@ -9,8 +9,9 @@
  * player's files once the party has entered it (the journal's), till then by what it looks like ("Towne?"); a gate is
  * only ever a "Moongate", since where an Ultima IV gate leads changes with the moons.
  *
- * No cloth map: EA's (the box's, or GOG's MAP.BMP) is never used. No page for the place the party is in: a dungeon
- * keeps its own map (levelMap.ts), and the map is not offered there, nor in a fight.
+ * No cloth map: EA's (the box's, or GOG's MAP.BMP) is never used. The places the party goes inside have maps of their
+ * own (placeMaps.ts, Ultima V's #84): the town or dungeon the party is in the first page, and A on the mark of one
+ * entered opens its map; not in a fight.
  *
  * The one place Ultima IV reaches Ultima V's map module (its import kept here alone: mapKey, the controller's and touch
  * pad's way to the map while it is up, is passed on from here to the page, u4/main.ts). The fog the map shows is the
@@ -25,6 +26,7 @@ import type { U4Game } from '../game/game.ts';
 import { padKey } from '../game/keyboardPad.ts';
 import { FIRST_SHRINE, SPIRITUALITY } from '../game/britFog.ts';
 import { charsetFont } from './fonts.ts';
+import { herePlace, placeMap } from './placeMaps.ts';
 
 /** Ultima IV's water: deep, medium and shallow (tiles 0-2); swamp (3) and everything else is land. */
 export const SEA = (t: number): boolean => t <= 2;
@@ -113,6 +115,7 @@ export function mapSource(g: U4Game, tiles: Uint8Array, art: TileFigures | null,
   const s = g.s;
   const world = g.data.world;
   const party = s.location === 0 ? { x: s.x, y: s.y } : { x: s.outX, y: s.outY };
+  const here = herePlace(g, tiles, art);
   return {
     worlds: [{ tiles: world, paper: paperOf(world), seen: g.fog.of(false), marks: u4Marks(g), party, offered: true }],
     opensOn: 0,
@@ -128,6 +131,9 @@ export function mapSource(g: U4Game, tiles: Uint8Array, art: TileFigures | null,
     onClose,
     // The journal's View (journalScreen.ts): the map opened on that place ("place:<n>"), chosen and named.
     ...(focus ? { focus } : {}),
+    // The town or dungeon the party is in, the first page; a place entered, A on its mark (placeMaps.ts).
+    ...(here ? { here } : {}),
+    placeMap: (key) => placeMap(g, Number(/^place:(\d+)$/.exec(key)?.[1] ?? NaN), tiles, art),
   };
 }
 

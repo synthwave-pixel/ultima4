@@ -98,7 +98,7 @@ export function parseU4(text: string): U4SaveData {
 }
 
 /** A save taken up: the party and the creatures as they were, the port's own notes and tips. */
-export function restoreU4(g: U4Game, d: U4SaveData): void {
+export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   g.s = readParty(fromBase64(d.save));
   g.monsters = readNpcs(fromBase64(d.monsters));
   g.outMonsters = readNpcs(fromBase64(d.outmonst));
@@ -132,10 +132,20 @@ export function restoreU4(g: U4Game, d: U4SaveData): void {
   g.companionLooks = new Map(made.map(([name, look]) => [name, validAppearance(look)]));
   g.virtue = validVirtueState(d.virtue);
   g.journal = validJournalState(d.journal);
-  g.mapped = validMapped(d.mapped);
+  // The maps as Ultima V's restore keeps them (ultima5Saves.ts): the save's added to what is known, never put in its
+  // place - going back to a save does not unlearn the towns and levels walked since. A character taken up from the
+  // title (`fresh`) begins anew first.
+  if (fresh) {
+    g.mapped = {};
+    g.fog = new Fog();
+  }
+  for (const [key, cells] of Object.entries(validMapped(d.mapped))) {
+    const mine = (g.mapped[key] ??= new Uint8Array(cells.length));
+    cells.forEach((c, i) => (mine[i] |= c));
+  }
   // The land seen as the save has it (a record of the wrong shape reads as none: game/fog.ts Fog.decode) - a save from
   // before the map kept it, as its journal says: the land about each place entered (britFog.ts seedFog).
-  g.fog = d.fog && typeof d.fog === 'object' ? Fog.decode(d.fog) : seedFog(g);
+  g.fog.merge(d.fog && typeof d.fog === 'object' ? Fog.decode(d.fog) : seedFog(g));
 }
 
 const party = (d: StoredSave) => readParty(fromBase64(d.save));
@@ -186,5 +196,5 @@ export const ultima4Saves: SaveCodec = {
     // In Britannia, or below ground (the PC's Q saves there; a dungeon's map is the save's DNGMAP.SAV).
     return (s.location === 0 || (g as U4Game).inDungeon) && s.members.slice(0, s.size).some((m) => m.status !== 'D');
   },
-  restore: (g, d) => restoreU4(g as U4Game, d as U4SaveData),
+  restore: (g, d, fresh) => restoreU4(g as U4Game, d as U4SaveData, fresh),
 };

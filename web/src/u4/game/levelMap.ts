@@ -139,6 +139,22 @@ function pcEgaLook(kind: Kind, detail: number): CellLook {
   return { tiles: (STANDS[kind] ?? [FLOOR]).map((tile) => ({ tile })) };
 }
 
+/**
+ * A dungeon cell's byte (data/dungeons.ts Cell) as the place maps draw it (u4/ui/placeMaps.ts): PC EGA's look of the
+ * in-view map (pcEgaLook), a trap and a secret door as they look till `found`.
+ */
+export function cellLookOf(byte: number, found: boolean): CellLook {
+  const k = byte >> 4;
+  const kind: Kind = found && k === 8 ? 'trap' : found && k === 0xe ? 'door' : KINDS[k];
+  return pcEgaLook(kind, (byte & 0xf0) === 0xa0 ? FIELD_COLOUR[byte & 3] : 0);
+}
+
+/** The record of level `z` of dungeon `location`, if the party has seen any of it. */
+export function levelSeen(g: U4Game, location: number, z: number): Uint8Array | undefined {
+  const r = g.mapped[keyOf(location, z)];
+  return r && r.some((c) => c & SEEN) ? r : undefined;
+}
+
 /** The party's level as the dungeon map reads it (game/dungeonMap.ts MapLevel). */
 function u4Level(g: U4Game): MapLevel {
   const at = (x: number, y: number): number => cell(g, g.s.z, x, y);

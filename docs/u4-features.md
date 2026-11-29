@@ -179,8 +179,7 @@ The music and the effects each have their own level.
   word itself. Its last line, Tips, is for a new player.
 - **Virtues** (A → Virtues; no turn): the eight, each with how far you
   have come in it in a word, and an ankh for an Eighth won. Never a number.
-- **The world map** (A → Map, or `#`; no turn; in Britannia and the
-  castles, towns and villages, not below ground or in a fight), Ultima V's
+- **The world map** (A → Map, or `#`; no turn; anywhere but a fight), Ultima V's
   map made for Ultima IV: Britannia's coasts drawn in ink on paper from
   your own WORLD.MAP, and painted over it, in the look's own colours, every
   square the view has shown you. The castles, towns, villages and the eight
@@ -191,6 +190,12 @@ The music and the effects each have their own level.
   steps between the marks, Y comes back to the party, a drag moves the map,
   B closes it. What you have seen is kept with the save; a game saved
   before the map has the land about each place it entered.
+- **Place maps** (Ultima V's): every square of a castle, town or village
+  you have seen, floor by floor, and every cell of a dungeon level, the
+  rest dark - a trap or secret door only once found. Inside one, its map is
+  the first page, on the level you are on; A on the mark of a place you
+  have been in opens its map; up and down step through its levels. Loading
+  a save adds its maps to what you know.
 
 ## The rules
 

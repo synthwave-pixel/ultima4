@@ -92,9 +92,9 @@ describe('the record of what the party has seen below (decision 7)', () => {
     restoreU4(g, d);
     expect(levelRecord(g)[3 * 8 + 4]).toBe(SEEN);
     expect(levelRecord(g, 2)[7 * 8 + 7]).toBe(SEEN | FOUND);
-    // An older save: no record.
+    // An older save: no record - taken up from the title (`fresh`), none at all (in play, what is known stays).
     const { mapped: _, ...older } = d;
-    restoreU4(g, older);
+    restoreU4(g, older, true);
     expect(g.mapped).toEqual({});
     // Damaged entries dropped, sound ones kept.
     const good = encodeMapped({ '17.0': levelRecord(g) });
