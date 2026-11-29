@@ -287,7 +287,7 @@ function withoutNames(g: U4Game, said: string): string {
 }
 
 /** Who a townsman is to the journal: their name, once the party has heard it said (C_A4B4's "I am"), else their look. */
-function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): string {
+export function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): string {
   return g.journal.heard.includes(`${place}.${record}.name`) ? flow(r.name) : flow(r.look).replace(/[.!]$/, '');
 }
 

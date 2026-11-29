@@ -109,6 +109,27 @@ describe('Remastered’s places, drawn', () => {
     expect(same(gate.subarray(CELL * (CELL - 8)), grass.subarray(CELL * (CELL - 8)))).toBe(false);
   });
 
+  // Ultima V's #83 (366bcf2): Smooth motion finds a walker's pixels by drawing it alone (ViewCell.figure, the art's
+  // figureOnly), not by colour - a figure's black outline over black ground was cut away as ground.
+  it('a town (Britain): each walker and the party can be drawn alone for Smooth motion, as the view drew them', async () => {
+    const s = seen();
+    const britain = s.g.data.exe.placeNames.indexOf('Britain') + 1;
+    Object.assign(s.g.s, { location: 0, transport: 0x1f });
+    [s.g.s.x, s.g.s.y] = s.g.data.exe.places[britain - 1];
+    expect(enter(s.g, () => {})).toBe(true);
+    await drawOnce(s);
+    const cells = s.views.at(-1)!.cells;
+    const walkers = cells.flatMap((c, i) => (c && (c.mover || c.party || c.follower) ? [i] : []));
+    expect(walkers.length).toBeGreaterThan(1);
+    for (const i of walkers) {
+      const [x, y] = [i % 11, Math.floor(i / 11)];
+      const drawn = s.at(x, y);
+      s.p.draw.tile(0, x, y); // drawn over, then drawn alone again: the same figure as the view's
+      cells[i]!.figure!();
+      expect(s.at(x, y), `${x},${y}`).toEqual(drawn);
+    }
+  });
+
   it('a town (Britain): each townsman over the floor he stands on', async () => {
     const { s, fb } = onPage();
     const britain = s.g.data.exe.placeNames.indexOf('Britain') + 1;

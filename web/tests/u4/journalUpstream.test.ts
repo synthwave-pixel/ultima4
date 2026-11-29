@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { readTalk } from '../../src/u4/data/talk.ts';
-import { clueFields, heard } from '../../src/u4/game/journal.ts';
+import { clueFields, flow, heard } from '../../src/u4/game/journal.ts';
 import { journalTop, placeCount } from '../../src/u4/game/journalPages.ts';
 import { ITEM } from '../../src/u4/game/search.ts';
 import { PLACE_FILES } from '../../src/u4/game/town.ts';
@@ -92,5 +92,36 @@ describe('the things had', () => {
     const before = count();
     g.s.items = 1 << ITEM.castSkull;
     expect(count()).toBe(before);
+  });
+});
+
+describe('a place’s hint (Y)', () => {
+  const placeLine = (g: ReturnType<typeof party>['g'], place: number) =>
+    journalTop(g)
+      .find((l) => l.label.startsWith('Places'))!
+      .open!.lines.find((l) => l.view === `place:${place}`)!;
+  const talk = () => readTalk(data.files.get(`${PLACE_FILES[4]}.TLK`));
+  const look = (i: number) => flow(talk()[i]!.look).replace(/[.!]$/, '');
+
+  it('names who still has a clue to tell, by their look till their name is heard (Ultima V’s #82, #86)', () => {
+    const { g } = party(1);
+    g.s.members[0].cls = 1;
+    g.journal.entered.push(5);
+    // The first townsman after the companion with a clue to tell: every clue heard but theirs.
+    const i = talk().findIndex((r, k) => k > 0 && r && clueFields(g, r).size > 0);
+    hearAll(g, 5, i + 1);
+    const hint = placeLine(g, 5).hint!;
+    expect(hint.endsWith(` Still to hear from: ${look(i)}.`)).toBe(true);
+    // Their name, once heard, in place of their look.
+    g.journal.heard.push(`5.${i + 1}.name`);
+    expect(placeLine(g, 5).hint!.endsWith(` Still to hear from: ${flow(talk()[i]!.name)}.`)).toBe(true);
+  });
+
+  it('names no one once all are heard, nor a companion who has joined', () => {
+    const { g } = party(2);
+    [g.s.members[0].cls, g.s.members[1].cls] = [1, 0];
+    g.journal.entered.push(5);
+    hearAll(g, 5, 1);
+    expect(placeLine(g, 5).hint).not.toMatch(/Still to hear from/);
   });
 });

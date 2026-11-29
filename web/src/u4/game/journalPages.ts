@@ -13,7 +13,7 @@
 import { runeLetter, syllables } from '../data/codexText.ts';
 import { readTalk } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
-import { clueFields, placeName, VISION, type JournalNote } from './journal.ts';
+import { clueFields, placeName, VISION, whoIs, type JournalNote } from './journal.ts';
 import {
   companionHint,
   hints,
@@ -252,12 +252,13 @@ function thingLines(g: U4Game): JournalLine[] {
  * is a boast, which costs karma: taken down when said, but never a clue the place counts (the owner's), so a humble
  * player can hear them all.
  */
-export function placeCount(g: U4Game, place: number): { heard: number; all: number } {
+export function placeCount(g: U4Game, place: number): { heard: number; all: number; left: string[] } {
   const j = g.journal;
   const talk = placeTalk(g, place);
   const gone = companionJoined(g, place);
   let all = 0;
   let heard = 0;
+  const left: string[] = [];
   talk.forEach((r, i) => {
     if (!r) return;
     for (const id of clueFields(g, r).keys()) {
@@ -268,9 +269,11 @@ export function placeCount(g: U4Game, place: number): { heard: number; all: numb
       if (gone && i === 0 && !had) continue;
       all++;
       if (had) heard++;
+      // Who still has a clue to tell, each once as the place's talk lists them (whoIs: their look till their name).
+      else if (left.at(-1) !== `${i}`) left.push(`${i}`);
     }
   });
-  return { heard, all };
+  return { heard, all, left: left.map((i) => whoIs(g, place, +i + 1, talk[+i]!)) };
 }
 
 /** Whether town `place`'s companion (5-12: its record 1, class place - 5) has joined the party. */
@@ -296,16 +299,19 @@ const heading = (g: U4Game, n: JournalNote): string => {
 };
 
 /** Whether a place is done with: entered, and all its clues heard (`count`, its placeCount). */
-function placeDone(g: U4Game, place: number, count: { heard: number; all: number }): boolean {
+function placeDone(g: U4Game, place: number, count: { heard: number; all: number; left: string[] }): boolean {
   return g.journal.entered.includes(place) && count.heard === count.all;
 }
 
 /** A place's line: entered or not, its clues heard of all; A, the notes taken there. */
-function placeLine(g: U4Game, place: number, count: { heard: number; all: number }): JournalLine {
+function placeLine(g: U4Game, place: number, count: { heard: number; all: number; left: string[] }): JournalLine {
   const name = g.data.exe.placeNames[place - 1];
-  const hint = placeHint(g, place);
-  if (!g.journal.entered.includes(place)) return { ...row(name, ''), note: 'Not yet entered.', hint };
-  const { heard, all } = count;
+  const where = placeHint(g, place);
+  if (!g.journal.entered.includes(place)) return { ...row(name, ''), note: 'Not yet entered.', hint: where };
+  const { heard, all, left } = count;
+  // Once entered, Y names who still has a clue to tell (Ultima V's, discussions #82 and #86: a stuck player saw only
+  // "N more to hear"), by their look till their name is heard - no one once all are.
+  const hint = left.length ? `${where} Still to hear from: ${left.join(', ')}.` : where;
   const read: { text: string; dim: boolean }[] = [];
   for (const n of [...g.journal.notes].reverse().filter((n) => n.place === place))
     read.push({ text: heading(g, n), dim: false }, { text: n.text, dim: false }, { text: '', dim: false });

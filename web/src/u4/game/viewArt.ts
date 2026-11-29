@@ -370,9 +370,12 @@ export function drawSquares(g: U4Game, v: ViewScene, marks?: () => void): void {
         squares?.bare(x, y) ?? { tile: v.ground?.[i] ?? v.shown[i], ground: undefined, place: undefined };
       const mover = v.movers.get(i);
       const follower = followers.get(i);
-      if (i === 5 * SIDE + 5 && v.origin) cells[i] = { party: true, bare: bare() };
-      else if (follower) cells[i] = { follower, bare: bare() };
-      else if (mover) cells[i] = { mover, bare: bare() };
+      // In Remastered, the walker drawn again alone for Smooth motion (ViewCell.figure, the art's figureOnly): its pixels
+      // those drawn, not those unlike the ground - a black outline on black ground kept (Ultima V's #83).
+      const alone = squares ? () => squares.draw(x, y, figure) : undefined;
+      if (i === 5 * SIDE + 5 && v.origin) cells[i] = { party: true, bare: bare(), figure: alone };
+      else if (follower) cells[i] = { follower, bare: bare(), figure: alone };
+      else if (mover) cells[i] = { mover, bare: bare(), figure: alone };
     }
   // A fight's marks over the squares (`marks`: fightShow.ts fightMarks), kept off a glide's picture (Draw.viewMarks).
   if (!smooth) return marks?.();
