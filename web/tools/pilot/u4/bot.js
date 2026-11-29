@@ -5070,12 +5070,14 @@
           B.note('the end', row);
           await B.keepLog('e-log');
           await B.keepLog();
+          if (B.endingHold) await sleep(B.endingHold);
           B.key('A');
           return 'the end';
         }
       }
       B.key('A');
-      await sleep(200);
+      // bot.endingHold (ms): each ending page held that long before its key, for pictures of it (the end's check).
+      await sleep(ending !== null && B.endingHold ? B.endingHold : 200);
     }
     return 'budget';
   };
