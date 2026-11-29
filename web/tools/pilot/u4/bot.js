@@ -83,11 +83,20 @@
    * leap from anywhere else - not walked (Story and Modern keep the arms now, so the purse and the arms tell nothing).
    */
   const RAISED_AT = '1.2.19.8';
+  /**
+   * A fight's foe by name: a dungeon room's the names of the foes it began with, and its number (its Battle.foe is 0,
+   * which named every Abyss room "Phantom"); any other fight's the creature met.
+   */
+  const fightFoe = (b) => {
+    const named = (t) => B.creatureName?.(t) ?? t;
+    if (b.room) return `room ${b.room.number}: ${[...new Set(b.room.began.map(named))].join(', ') || 'none'}`;
+    return named(b.foe);
+  };
   /** A fight met (g.battle new): counted. Watched on a timer too - auto combat may begin and end one between presses. */
   const watchFights = () => {
     if (g.battle && g.battle !== seen.battle) {
       B.log.fights++;
-      B.note('fight', { foe: B.creatureName?.(g.battle.foe) ?? g.battle.foe });
+      B.note('fight', { foe: fightFoe(g.battle) });
     }
     seen.battle = g.battle;
     // Lord British's raising, caught as it stands (the next step leaves his side): a leap there from a fight or
@@ -108,7 +117,7 @@
       seen.last = {
         at: now,
         hp: g.s.members.slice(0, g.s.size).map((m) => `${m.hp}${m.status}`),
-        foe: g.battle ? (B.creatureName?.(g.battle.foe) ?? g.battle.foe) : null,
+        foe: g.battle ? fightFoe(g.battle) : null,
         moves: g.s.moves,
       };
   };
@@ -4205,7 +4214,9 @@
     // No foe this member can come at (beyond an energy field, the run's Daemons): out by the plan's side, as a room
     // is left once its foes are gone - a room left costs nothing (combat.ts fleeCosts).
     if (!foeReachable()) return abyssWalkOut(at);
-    return press('B');
+    // Others can, this one boxed in by them: the turn passed by the menu's Pass (B in a fight only shuts a menu, and
+    // the turn waited for ever: the full run's stalls on the Abyss's first and eighth levels, 2026-11-28).
+    return passTurn();
   };
   /**
    * The squares (y * 11 + x) of the way from member square `from` to `side` or, failing that, to the first of
