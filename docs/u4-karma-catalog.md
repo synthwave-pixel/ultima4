@@ -1,0 +1,189 @@
+# Ultima IV karma catalog: words, actions and deeds for each virtue (Story and Modern) - proposal
+
+2026-11-29. A proposal to edit, not a decision. It builds on `docs/u4-karma-analysis.md` (where the dialog
+references come from) and the owner's direction: each virtue's karma is three pools - **word** (dialog), **action**
+(in-game choices), **deed** (quest progress) - of a 33-point budget each, every pool with a balanced set of ways up,
+and anything that can go down done so it can never lock a player out of finishing. Classic keeps 1985's karma as
+it is. Dialog is named `place.record` and person; no line is added or changed, and none is quoted.
+
+## The frame
+
+**Pools and the meter.** Each virtue has a word, an action and a deed pool, each 0 to 33. The virtue's meter -
+`g.s.karma[v]`, what the shrines, the companions, Lord British, Hawkwind, the Codex and the Virtues screen already
+read - is their sum, at most 99, written back after every change (PARTY.SAV stays DOS's). An elevated virtue (an
+Eighth) still reads 0 as 1985's does; its pools keep counting.
+
+**Where a new character starts** (my proposal; the owner's call). 1985 starts every virtue at 50 and the gypsy adds 5
+to the virtue chosen at each of seven questions (the Avatar's own ends at 65). Pools starting at 0 would start every
+meter at 0, and no companion would join (40 needed) until much later. So: each pool starts at about half - word
+17, action 17, deed 16 (50, as 1985) - and the gypsy's fives go into the word pool (the reading is the first thing
+the player says). So each pool has about 16 to earn: the "need" in the tallies below. The pool's offer should be at
+least half again what it needs, so a player who misses a third of a virtue's sources still fills it.
+
+**Soft-lock rules.**
+
+1. **Words and deeds only rise.** Each source pays once (a person's question the first time it is answered, a
+   milestone the first time it is reached). Nothing in either pool is ever taken away, so a word or deed source missed
+   is only a source missed, never a hole.
+2. **Every penalty lands in the action pool.** A lie, a broken promise, a boast, a theft, harm to the innocent,
+   fleeing: all actions. Even where the wrong is said rather than done (a boast, a lie), it is charged as an act.
+3. **Every virtue's action pool has a repeatable way up**, so any penalty can be earned back however late (table
+   below). The most general: a cycle meditated at a virtue's own shrine pays that virtue (once per hundred moves, as
+   meditation is throttled today).
+4. **Deeds reachable before the virtue's own elevation fill the deed pool.** Elevation needs 99, so the deed pool must
+   fill from what can be done before that shrine: the Abyss's altars come too late to count.
+5. **After an Eighth** a penalty to that virtue takes the Eighth as 1985's does (Story asks first), and the action
+   pool's repeatable way up earns it back - then three cycles at the shrine again.
+6. A test sums each pool's sources against its need, and checks every virtue has a repeatable action, so a later
+   change can't quietly break a pool.
+
+**Repeatable ways up in the action pool** (rule 3):
+
+| Virtue | Repeatable |
+|---|---|
+| Honesty | reagents paid in full, once a town visit (today's eased throttle) |
+| Compassion | fleeing non-evil foes with none of them harmed, once per hundred moves; a non-evil foe flees |
+| Valor | a victory over evil foes |
+| Justice | reagents paid in full; fleeing non-evil foes unharmed |
+| Sacrifice | blood given at a healer, once per hundred moves |
+| Honor | reagents paid in full |
+| Spirituality | meditation (any shrine); Hawkwind's counsel, once per hundred moves |
+| Humility | Hawkwind's counsel, once per hundred moves (asking for guidance) - new |
+| every virtue | a cycle meditated at its own shrine, once per hundred moves - new |
+
+## Common deeds (every virtue, once each)
+
+| Deed | Points | Before its elevation? |
+|---|---|---|
+| Its town first entered (Moonglow, Britain, Jhelom, Yew, Minoc, Trinsic, Skara Brae, Magincia) | 1 | yes |
+| Its mantra first heard (the journal's mantra note) | 2 | yes (needed for the shrine) |
+| Its rune found | 3 | yes (needed for the shrine) |
+| Its shrine first entered | 2 | yes |
+| Its shrine's first and second visions (one cycle, two cycles) | 1 each | yes |
+| Its companion joins (Mariah, Iolo, Geoffrey, Jaana, Julia, Dupre, Shamino, Katrina) | 2 | yes |
+| Its dungeon first entered (Deceit, Despise, Destard, Wrong, Covetous, Shame; Hythloth for Humility; the Abyss for Spirituality) | 2 | yes, but the Abyss: no |
+| Its stone found (blue, yellow, red, green, orange, purple, white, black) | 3 | yes |
+| A principle's thing found, for the virtues it makes: the Book (Truth: Honesty, Justice, Honor, Spirituality), the Candle (Love: Compassion, Justice, Sacrifice, Spirituality), the Bell (Courage: Valor, Sacrifice, Honor, Spirituality) | 2 each | yes |
+| Its altar in the Abyss answered | 2 | no |
+| The skull cast into the Abyss | 2 | possible but late |
+
+Before elevation that is 17 for a virtue with no principle (Humility), 19 with one (Honesty, Compassion, Valor), 21
+with two (Justice, Sacrifice, Honor), 21 for Spirituality (three principles, no dungeon before) - against a need of
+16 or 17. **Tight, and it changes the order of play**: to elevate a virtue the player would need its town, mantra,
+rune, shrine, companion and most of its dungeon and stone first. Question 2 below.
+
+Honor alone has more: **each thing found the first time** (1985's "find", Honor +5 each today) pays Honor 1.
+
+## Words, actions and penalties by virtue
+
+Amounts are first guesses. "Asked" = the answer to that person's own question, the first time only.
+
+### Honesty
+
+- **Words** (offer 31, need 16 less the gypsy's):
+  - Pledges (seek or strive for truth) +2 each: 2.2 Beth, 5.3 Cromwell, 5.8 Shakespeare, 11.1 Shamino.
+  - 5.9 Browning (never lied?): No +1.
+  - A true answer to a question the game can check, +1 each (22): the mantra known (1.15, 6.10, 9.15, 15.8),
+    on the quest (2.5, 3.15, 5.1, 6.13), a partial avatar or all eight (2.7, 13.12, 13.13), the altars solved (3.5),
+    the altar room found (7.4), the bell (4.14), the stone (7.9, 10.15), the rune (8.16, 9.13), a ship (7.10, 14.15),
+    enlightened in honor (10.13), the shrine found (11.13). Each to be confirmed record by record.
+- **Actions**: reagents paid in full +2 (repeatable). Gold to Hawkwind? none.
+- **Penalties** (actions): reagents paid short -4; a town chest -1; a false answer to a checkable question -1 (once per
+  asker); a lie shown by deeds - said No to "dost thou mean to steal?" and then stole a chest in that place - -2;
+  Modern only, the cheats -1 quietly (Ultima V's).
+
+### Compassion
+
+- **Words** (offer 22): pledges (seek love, give to the needy, carry love) +2: 3.2 Marcy, 6.2 Gweno, 16.11
+  Rabindranath; 6.9 the guard (dost thou kill non-evil creatures?) No +2; Yes to a beggar's own plea +1 each (2.16
+  Shylock, 3.14 Humlock, 4.13 Roderick, 6.16 Sprite, 8.13 Frida, 9.3 Bob, 9.5 Gimble, 11.5 Granted, 11.14 Ambule);
+  +1 each: 5.5 Christen (a friend), 7.11 Nostro (lead him out), 3.8 Chinup, 16.6 Paul, 16.7 Linda.
+- **Actions**: alms - Give to each of the 12 beggars - +3 once per beggar (36), +1 more where the party said Yes to
+  that beggar's plea first (the promise kept: the beggars' small quest line); fleeing non-evil foes, none harmed, +2
+  (once per hundred moves); a non-evil foe flees +1.
+- **Penalties**: attacking an innocent -5; Modern only (today's decision 6), a non-evil creature killed in a fight the
+  party began -2, a townsman -5.
+
+### Valor
+
+- **Words** (offer 21): pledges (valiant, brave, train, fight for Britannia) +2: 1.12 Seesha, 4.2 the gate guard, 4.6
+  Shyra, 7.1 Geoffrey, 7.2 Lord Robert, 7.5 Sir William, 7.15 Slithe, 7.16 Timrod; +1: 4.5 the ranger, 4.9 Garam,
+  13.8 Damsel (the depths), 6.12 Sebastian and 11.6 Mitre (will you go after it).
+- **Actions**: a victory over evil foes +1 (repeatable); a room cleared +1 (each room once a trip; Modern only today).
+- **Penalties**: a member fleeing an evil foe unhurt -2 (wandering fights, as now); "Battle is lost" -2.
+
+### Justice
+
+- **Words** (offer 19 - thin): pledges +2: 8.1 Jaana, 8.14 Pinrod; 8.3 the guard (come to turn thyself in?) - a true
+  answer +2 (Yes where the party has a theft or an attack on the innocent behind it, else No); 8.13 Frida Yes +1;
+  confessions answered No, +1 each: 1.14, 2.14 Catriona, 4.8, 13.1 Wilmoore, 13.2 Francesca, 14.5 Slysam, 15.10
+  Friday, 15.16 Dyka; 3.3 Suzanna (allowed in here?) No +1; 6.9 the guard No +1; the truth and love pledges (2.2,
+  3.2) +1 each.
+- **Actions**: reagents paid in full +2 (repeatable); fleeing non-evil foes unharmed +2; a non-evil foe flees +1.
+- **Penalties**: reagents short -4; a town chest -1; attacking an innocent -3; a theft after a confession's No -1;
+  Modern only, a townsman killed -5.
+
+### Sacrifice
+
+- **Words** (offer 19 - thin): Yes to a beggar's own plea +1 each (the same nine as Compassion: helping is both);
+  +2: 9.1 Julia (wilt thou help?), 9.9 Alex (wilt thou give?), 9.4 Linda Sue (spare food), 9.10 Shentis (strive for
+  virtue); +1: 14.2 Rankbreath, 9.16 the guard.
+- **Actions**: blood given +5 (once per hundred moves, repeatable); the last gold given +3; gold to a beggar +1 once
+  per beggar (12); a companion raised at a healer +2 (Ultima V's paid resurrection).
+- **Penalties**: blood refused -5; a member fleeing an evil foe unhurt -2.
+
+### Honor
+
+- **Words** (offer 15 - the thinnest): pledges +2: 10.1 Dupre, 10.3 Publius, 10.12 Lexington, 10.14 the guard;
+  promises +2: 9.6 Jude (the skull used only at the Abyss), 14.16 Sniflet (the balloon only for good); 10.6
+  Aristotle (honorable at all times?) No +1; 13.7 Sir Hobie +1; 10.8 Rigmore +1. Short by itself: raise Trinsic's to
+  +3, or let Honor's word pool be smaller and its deed pool larger (question 3).
+- **Actions**: reagents paid in full +2 (repeatable); Jude's promise kept - the skull cast at the Abyss after
+  promising - +3.
+- **Penalties**: attacking an innocent -3; a town chest -1; reagents short -4; Jude's promise broken - the skull held
+  aloft anywhere else after promising - -5.
+
+### Spirituality
+
+- **Words** (offer 14 - short): +2: 11.2 Emerson, 11.11 Dickens, 5.4 Rebelias; +1: 11.8 Michaelangelo (far along the
+  path - checkable), 15.11 Randal (the shrines, visited often?), 15.12 Dirgen, 15.15 Corkrin, 16.5 the ankh, 5.12
+  Inoo, 11.3 Santayana (always the right path?) No, 16.15 Charm.
+- **Actions**: a cycle meditated +3 (once per hundred moves, any shrine); Hawkwind's counsel +3 (once per hundred).
+- **Penalties**: a wrong mantra -3 (its hundred moves given back, as now); the skull held aloft -5 (every virtue).
+
+### Humility
+
+- **Words** (offer 23): a humble answer to each humility asker +1 (18 of the 21: 1.4, 1.11, 2.8, 3.6, 3.9, 5.6, 6.14,
+  6.15, 7.6, 8.5, 8.6, 8.15, 11.12, 12.1, 12.5, 12.6, 12.7, 12.16; the three that aren't about pride - 1.7 the
+  prisoner and 14.4 Silver John, pirates, and 7.14 X, an avatar - pay nothing); +2: 12.14 Ruskin (seek humility);
+  +1: 12.13 Splot, 15.9 Joseph, 12.4 Casperin.
+- **Actions**: Hawkwind's counsel +2 (once per hundred moves; new); a cycle at the Shrine of Humility (rule 3).
+  Humility has the fewest acts of its own: little in 1985 is humble but an answer.
+- **Penalties**: a boast at a humility question -2 (once per asker; today's -5); the skull held aloft -5.
+
+## Tally (need: about 16 a pool, less the gypsy's fives in words)
+
+| Virtue | Words offered | Actions: repeatable? | Deeds before elevation |
+|---|---|---|---|
+| Honesty | 31 | yes | 19 |
+| Compassion | 22 | yes | 19 |
+| Valor | 21 | yes | 19 |
+| Justice | 19 thin | yes | 21 |
+| Sacrifice | 19 thin | yes | 21 |
+| Honor | 15 short | yes | 21 + each thing found |
+| Spirituality | 14 short | yes | 21 |
+| Humility | 23 | yes (new) | 17 tight |
+
+## Questions for the owner
+
+1. **Starting point**: pools at about half (the meter at 50, as 1985, the gypsy's fives in words), or at 0 with the
+   join gate (40) and Hawkwind's bands rethought?
+2. **Deeds and the order of play**: is it right that a virtue can't reach 99 without its town, mantra, rune, shrine,
+   companion, dungeon and stone - tying karma to the quest - or should the deed pool start higher (or need less) so
+   the old orders of play still work?
+3. **Fixed 33/33/33, or per virtue?** Honor's and Spirituality's words are short and Humility's acts are few. Either
+   size their amounts up, or let a virtue's pools differ (say Honor's words 25 and deeds 41), still 99 in all.
+4. **Penalties all in the action pool**: agreed? It is what makes words and deeds safe.
+5. **Lies and promises**: a false answer to a checkable question, a confession belied, Jude's promise broken - in?
+6. **Hawkwind for Humility, meditation for each shrine's own virtue**: the two new repeatables. Agreed?
+7. **Story and Modern alike**, or Story kinder (today Story skips the kill penalties and Modern pays a cleared room)?
