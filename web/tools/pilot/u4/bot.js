@@ -3808,8 +3808,10 @@
     return here.length > 0 && here.every((t) => !B.walkable(t.tile));
   };
   /** The first step (facing W N E S) from `at` off the field by `side`, or onto (tx, ty); through fields with `fields`. */
-  const fieldStep = (at, side, tx = -1, ty = -1, fields = false) => {
+  const fieldStep = (at, side, tx = -1, ty = -1, fields = false, aroundParty = false) => {
     const b = g.battle;
+    // `aroundParty`: the party's own squares walls too (a way through a teammate is a pass each turn).
+    const held = (x, y) => aroundParty && b.party.some((p) => p && p !== at && p.x === x && p.y === y);
     const seen = new Map([[at.y * 11 + at.x, -1]]);
     const queue = [[at.x, at.y]];
     const STEPS = [
@@ -3835,7 +3837,7 @@
         // A trigger that lays a field (energy round its square: a chest in a ring, the 12e spot check) never stepped on:
         // with no Dispel the member stood there is shut in for good, and the room never ends.
         if (closerAt(nx, ny) && !(nx === tx && ny === ty)) continue;
-        if (seen.has(ny * 11 + nx) || !(B.walkable(t) || (fields && isField(t))) || innocentAt) continue;
+        if (seen.has(ny * 11 + nx) || !(B.walkable(t) || (fields && isField(t))) || innocentAt || held(nx, ny)) continue;
         seen.set(ny * 11 + nx, first);
         queue.push([nx, ny]);
       }
@@ -3853,17 +3855,20 @@
         !(t.at[0] === at.x && t.at[1] === at.y) &&
         [t.to1, t.to2].some(([px, py]) => px | py && !B.walkable(b.field[py * 11 + px])),
     );
-    for (const fields of [false, true]) {
-      const st = fieldStep(at, sides[0], -1, -1, fields);
-      if (st !== null) return st;
-      for (const t of openers) {
-        const s2 = fieldStep(at, -1, t.at[0], t.at[1], fields);
-        if (s2 !== null) return s2;
+    // Round the party's own first (12e: every way out ran through a teammate, and every turn passed), then through them.
+    for (const around of [true, false]) {
+      for (const fields of [false, true]) {
+        const st = fieldStep(at, sides[0], -1, -1, fields, around);
+        if (st !== null) return st;
+        for (const t of openers) {
+          const s2 = fieldStep(at, -1, t.at[0], t.at[1], fields, around);
+          if (s2 !== null) return s2;
+        }
       }
-    }
-    for (const side of sides.slice(1)) {
-      const st = fieldStep(at, side);
-      if (st !== null) return st;
+      for (const side of sides.slice(1)) {
+        const st = fieldStep(at, side, -1, -1, false, around);
+        if (st !== null) return st;
+      }
     }
     return null;
   };
