@@ -4069,7 +4069,12 @@
   const FACING_KEY = ['left', 'up', 'right', 'down'];
   const FACING_WORD = ['west', 'north', 'east', 'south'];
   /** A member's step `f` (W N E S) taken: a foe there struck (Attack), a field there dispelled (Cast), else the d-pad; null passes. */
-  const fieldTake = async (f) => {
+  /**
+   * `clear`: the way this step is on crosses no field (fieldStep's or toward's without fields) - the square before a
+   * field is then no one's to keep (level 7's room 51: Julia, short of Dispel, kept off the floor beside a field she
+   * never had to cross, Shamino with the magic behind her in a gap a square wide, every turn passed).
+   */
+  const fieldTake = async (f, { clear = false } = {}) => {
     const b = g.battle;
     const at = b.party[b.turn];
     if (f === null) return passTurn();
@@ -4080,7 +4085,7 @@
       await B.ready(2000);
       if (!(await B.pick(new RegExp(`^Attack \\(${FACING_WORD[f]}\\)$`)))) {
         await B.closeMenus();
-        return press('B');
+        return passTurn();
       }
       return;
     }
@@ -4118,7 +4123,7 @@
       return passTurn();
     }
     // The square before a field that bars the way kept for one who can dispel it, where one in the fight can.
-    if (besideBar(nx, ny) && !dispeller(b.turn) && b.party.some((p, i) => p && dispeller(i))) return passTurn();
+    if (!clear && besideBar(nx, ny) && !dispeller(b.turn) && b.party.some((p, i) => p && dispeller(i))) return passTurn();
     return press(FACING_KEY[f]);
   };
   /** A field no one walks (energy) at square (x, y) of the fight's field. */
@@ -4290,6 +4295,8 @@
       }
       return null;
     };
+    /** Whether the way `ways` found last crosses no field. */
+    let clear = false;
     const ways = (round) => {
       // A way with no field to cross first (Wrong's second level: a lone bard with no magic passed eleven thousand turns
       // before two energy fields straight ahead, a clear way round them beside him), then through fields.
@@ -4297,6 +4304,7 @@
       for (const fields of [false, true]) {
         if (f === null) f = toward(sides[0], -1, -1, round, fields);
         for (const t of openers) if (f === null && !(t.at[0] === at.x && t.at[1] === at.y)) f = toward(-1, t.at[0], t.at[1], round, fields);
+        if (f !== null && !fields) clear = true;
       }
       return f;
     };
@@ -4313,7 +4321,7 @@
       const c = b.party[caster];
       const path = pathFrom(c, sides[0], openers);
       if (path && path.some((i) => isField(b.field[i]) && !B.walkable(b.field[i]))) {
-        if (!path.includes(at.y * 11 + at.x)) return press('B');
+        if (!path.includes(at.y * 11 + at.x)) return passTurn();
         const off = [0, 1, 2, 3].find((d) => {
           const [nx, ny] = [at.x + [-1, 0, 1, 0][d], at.y + [0, -1, 0, 1][d]];
           const j = ny * 11 + nx;
@@ -4330,21 +4338,24 @@
           const k = path.indexOf(j);
           return k >= 0 && k < me && !taken.has(j) && B.walkable(b.field[j]) && !isField(b.field[j]);
         });
-        return on === undefined ? press('B') : press(FACING_KEY[on]);
+        return on === undefined ? passTurn() : press(FACING_KEY[on]);
       }
     }
     let f = ways(true);
-    // The plan's way barred only by who stands in it: wait (the room's first side taken sets the side for all).
-    if (f === null && ways(false) !== null) return press('B');
+    const wayClear = f !== null && clear;
+    // The plan's way barred only by who stands in it: wait (the room's first side taken sets the side for all) - by the
+    // menu's Pass: B at a turn only cancels, and level 7's room 51 held Geoffrey's turn for good behind Julia, in a gap
+    // a square wide, whose turn never came. Every wait here passes the turn.
+    if (f === null && ways(false) !== null) return passTurn();
     for (const side of sides.slice(1)) if (f === null) f = toward(side);
-    if (f === null) return press('B');
+    if (f === null) return passTurn();
     const [nx, ny] = [at.x + [-1, 0, 1, 0][f], at.y + [0, -1, 0, 1][f]];
     const t = nx >= 0 && ny >= 0 && nx <= 10 && ny <= 10 ? b.field[ny * 11 + nx] : -1;
     const sp = B.spellIndex('Dispel');
     // An energy field ahead and no Dispel this member can cast: the turn passed (another may).
     if (t >= 0 && isField(t) && !B.walkable(t) && !(s.mixtures[sp] > 0 && s.members[b.turn].mp >= g.data.exe.spellMp[sp]))
-      return press('B');
-    return fieldTake(f);
+      return passTurn();
+    return fieldTake(f, { clear: wayClear });
   };
   /** magic.ts UNDEAD: the creatures Undead frightens (Ghost, Skeleton, Zombie, Phantom). */
   const UNDEAD_TILES = new Set([0x9c, 0xbc, 0xc4, 0xe4]);
