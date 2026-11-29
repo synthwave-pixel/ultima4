@@ -140,15 +140,17 @@ describe('play in Britannia, by controller alone', () => {
       Pad.A, // what can be done here: Board
       Pad.A,
       K.Right, // Sail East
+      K.Left, // Turn West
+      K.Left, // Sail West, back beside the shore (X-it is greyed with nothing beside to stand on)
       Pad.A, // X-it, the first of what can be done aboard
       Pad.A,
     );
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect([g.s.x, g.s.y]).toEqual([x + 2, y]);
+    expect([g.s.x, g.s.y]).toEqual([x + 1, y]);
     expect(g.s.transport).toBe(ON_FOOT);
-    expect([n.baseTile[31], n.x[31], n.y[31]]).toEqual([0x12, x + 2, y]); // the ship, left where it came to
+    expect([n.baseTile[31], n.x[31], n.y[31]]).toEqual([0x10, x + 1, y]); // the ship, left where it came to, facing west
     expect(p.log).toContain('Board Frigate!');
     expect(p.log.match(/East\n/g)).toHaveLength(2); // the step's and the sail's: Enhanced's sail says its way alone (move.ts foldWords)
-    expect(g.s.moves).toBe(4); // four turns: the step, Board, the sail, X-it
+    expect(g.s.moves).toBe(6); // six turns: the step, Board, the sail, the turn, the sail back, X-it
   });
 });

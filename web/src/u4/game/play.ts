@@ -40,6 +40,7 @@ import {
   ON_FOOT,
   WIND_NAMES,
   windTurn,
+  walkable,
   xit,
   yell,
   type Dir,
@@ -804,8 +805,17 @@ export class U4Play implements MoveWorld {
           ? { label: 'Board', act: () => (xit(this), board(this, craftTile)) }
           : { label: 'Board', enabled: false, note: 'Dismount first!', act: () => {} },
       );
+    // Off a ship at open sea (the owner's, 2026-11-29): greyed where nothing beside it can be stood on - 1985 left the
+    // party on foot in the water, Board its only way on; lit beside land, or another craft to step across to (a fresh
+    // ship). The keyboard's X does as 1985 still.
+    const a = this.near;
+    const stranded = onShip && ![a.north, a.south, a.east, a.west].some(walkable);
     if (onShip || onHorse || (s.transport === BALLOON && !s.flying))
-      out.push({ label: onHorse ? 'Dismount' : plainName(this.g, 'X-it'), act: () => void xit(this) });
+      out.push({
+        label: onHorse ? 'Dismount' : plainName(this.g, 'X-it'),
+        ...(stranded ? { enabled: false, note: 'Nowhere to stand!' } : {}),
+        act: () => void xit(this),
+      });
     if (onHorse) out.push({ label: this.gallop ? 'Yell: Whoa' : 'Yell: Giddyup', act: () => yell(this) });
     // The Abyss's mouth: Enter grey till C_3FB9's six bits are had, "Can't!" its note (abyss.ts).
     const shut = atMouth(this.g) && !abyssOpen(this.g);
