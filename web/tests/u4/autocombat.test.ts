@@ -171,6 +171,21 @@ describe('auto combat', () => {
     expect(said.filter((t) => t === 'Pass').length).toBe(2);
   });
 
+  // Ultima V's #79/#81 (3b8501e): with a party and many foes the log ran by too fast to follow - each auto turn named
+  // with its arms, each step a line of its own. A step or a Pass auto combat plays says nothing; anything else is said
+  // under the member's name as ever. A turn the player plays is as before.
+  it('keeps an auto turn’s step and Pass out of the log, naming the member only where it does more', async () => {
+    const { g, view, said } = field([[8, 5]], 2);
+    g.options.autoCombat = 'all';
+    expect(await fight(g, view)).toBe('won');
+    // The way to the foe walked unsaid; each strike (its way said after "Attack: ") under its member's name.
+    expect(said).not.toContain('Pass');
+    const ways = said.flatMap((t, k) => (['North', 'South', 'East', 'West'].includes(t) ? [k] : []));
+    expect(ways.length).toBeGreaterThan(0);
+    for (const k of ways) expect(said.slice(k - 2, k)).toEqual([expect.stringMatching(/ with /), 'Attack: ']);
+    expect(said.filter((t) => / with /.test(t))).toHaveLength(ways.length);
+  });
+
   it('plays a whole fight with All, no key pressed', async () => {
     const { g, view } = field([[8, 8]], 2);
     g.options.autoCombat = 'all';

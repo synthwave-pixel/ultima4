@@ -72,11 +72,15 @@ describe("Ultima IV's answers to the page", () => {
     g.battle = null;
     g.inPlay = false; // the title
     expect([g.pairsWays, g.passRepeats, g.sailsInTwos]).toEqual([false, false, false]);
-    for (const where of ['town', 'dungeon'] as const) {
-      const h = placed(where);
-      h.inPlay = h.awaitingCommand = true;
-      expect([h.pairsWays, h.passRepeats], where).toEqual([false, true]);
-    }
+    // On foot in a town too (Ultima V's b6ccf3e, #40), out of a fight; never below ground, where left and right turn.
+    const town = placed('town');
+    town.inPlay = town.awaitingCommand = true;
+    expect([town.pairsWays, town.passRepeats], 'town').toEqual([true, true]);
+    town.battle = aFight();
+    expect(town.pairsWays, 'town, a fight').toBe(false);
+    const below = placed('dungeon');
+    below.inPlay = below.awaitingCommand = true;
+    expect([below.pairsWays, below.passRepeats], 'dungeon').toEqual([false, true]);
   });
 });
 
@@ -110,11 +114,14 @@ describe("the d-pad's two ways held", () => {
     expect(codes(run.hold([PAD.Up, PAD.Right], 0, 1000)).slice(0, 4)).toEqual([K.Up, K.Right, K.Up, K.Right]);
   });
 
-  it('go one way in a town, below ground (where left and right turn) and in a fight', async () => {
-    for (const where of ['town', 'dungeon'] as const) {
-      const run = await atPrompt(placed(where));
-      expect(new Set(codes(run.hold([PAD.Up, PAD.Right], 0, 1000))), where).toEqual(new Set([K.Right]));
-    }
+  it('go in turn on foot in a town too (Ultima V’s b6ccf3e)', async () => {
+    const run = await atPrompt(placed('town'));
+    expect(codes(run.hold([PAD.Up, PAD.Right], 0, 1000)).slice(0, 4)).toEqual([K.Up, K.Right, K.Up, K.Right]);
+  });
+
+  it('go one way below ground (where left and right turn) and in a fight', async () => {
+    const run0 = await atPrompt(placed('dungeon'));
+    expect(new Set(codes(run0.hold([PAD.Up, PAD.Right], 0, 1000)))).toEqual(new Set([K.Right]));
     const g = placed('britannia');
     g.battle = aFight();
     const run = await atPrompt(g);

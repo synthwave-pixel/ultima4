@@ -255,17 +255,30 @@ function thingLines(g: U4Game): JournalLine[] {
 export function placeCount(g: U4Game, place: number): { heard: number; all: number } {
   const j = g.journal;
   const talk = placeTalk(g, place);
+  const gone = companionJoined(g, place);
   let all = 0;
   let heard = 0;
   talk.forEach((r, i) => {
     if (!r) return;
     for (const id of clueFields(g, r).keys()) {
       if (id === 'yes' && r.humility) continue;
+      const had = j.heard.includes(`${place}.${i + 1}.${id}`);
+      // A town's companion (its record 1) in the party is not met there again (town.ts enter, C_3F4A): what they did
+      // not tell before joining is counted no more (Ultima V's #64: the place could never be done).
+      if (gone && i === 0 && !had) continue;
       all++;
-      if (j.heard.includes(`${place}.${i + 1}.${id}`)) heard++;
+      if (had) heard++;
     }
   });
   return { heard, all };
+}
+
+/** Whether town `place`'s companion (5-12: its record 1, class place - 5) has joined the party. */
+function companionJoined(g: U4Game, place: number): boolean {
+  const s = g.s;
+  if (place < 5 || place > 12) return false;
+  for (let i = 1; i < s.size; i++) if (s.members[i].cls === place - 5) return true;
+  return false;
 }
 
 const talks = new WeakMap<U4Game['data'], ReturnType<typeof readTalk>[]>();
@@ -430,7 +443,8 @@ export function journalTop(g: U4Game): JournalLine[] {
   const places = Array.from({ length: 16 }, (_, i) => i + 1);
   const counts = places.map((p) => placeCount(g, p));
   const dungeons = Array.from({ length: 8 }, (_, i) => 17 + i);
-  const held = things(g).filter((t) => t.held > 0).length;
+  // Had: held, or spent (the skull cast: its held bit gone, use.ts) - a count that never falls (Ultima V's #65).
+  const held = things(g).filter((t) => t.held > 0 || t.note !== undefined).length;
   const page = (title: string, lines: JournalLine[]): NonNullable<JournalLine['open']> => ({ title, lines });
   const advice = tips(g);
   return [

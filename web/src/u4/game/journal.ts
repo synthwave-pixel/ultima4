@@ -275,6 +275,17 @@ function hearsOf(g: U4Game, said: string): void {
   for (const m of s.members) if (m.name && m.cls !== s.members[0].cls && whole(m.name).test(said)) add(j.named, `companion:${m.cls}`);
 }
 
+/** `said` with the party's names (as the player named them, and the companions') taken out, each a whole word. */
+function withoutNames(g: U4Game, said: string): string {
+  const s = g.s;
+  let out = said;
+  for (let i = 0; i < s.size; i++) {
+    const name = s.members[i].name.replace(/[^a-z ]/gi, '').trim();
+    if (name) out = out.replace(new RegExp(`(^|[^a-z])${name}(?=[^a-z]|$)`, 'gi'), '$1');
+  }
+  return out;
+}
+
 /** Who a townsman is to the journal: their name, once the party has heard it said (C_A4B4's "I am"), else their look. */
 function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): string {
   return g.journal.heard.includes(`${place}.${record}.name`) ? flow(r.name) : flow(r.look).replace(/[.!]$/, '');
@@ -291,14 +302,17 @@ export function heard(g: U4Game, text: string): void {
   const said = flow(text);
   // (What the party sees of someone, C_A4B4's look, is no word of theirs: "a mystic wizard" is no mystic arms.)
   if (!said || said.startsWith('You see ')) return;
-  hearsOf(g, said);
   const slot = g.talkingTo;
   const town = g.town;
-  if (slot < 0 || !town) return;
   const n = g.monsters;
+  const record = slot >= 0 ? n.talk[slot] : 0;
+  const r = town && record && n.baseTile[slot] !== LORD_BRITISH ? town.talk[record - 1] : null;
+  // The party's own names are no word of anyone's (Lord British's welcome and each level, by name): an Avatar named
+  // Bell is no bell heard of (Ultima V's #67, the party's words). A townsman's own lines are the files', kept whole.
+  const plain = r && FIELDS.some((f) => flow(r[f]) === said) ? said : withoutNames(g, said);
+  hearsOf(g, plain);
+  if (slot < 0 || !town) return;
   const place = g.s.location;
-  const record = n.talk[slot];
-  const r = record && n.baseTile[slot] !== LORD_BRITISH ? town.talk[record - 1] : null;
   const j = g.journal;
   if (r) {
     // TLK_join's companion is a town's record 1 (talk.ts join): met.
@@ -318,7 +332,7 @@ export function heard(g: U4Game, text: string): void {
     if (FIELDS.some((f) => flow(r[f]) === said)) return;
   }
   if (n.baseTile[slot] === LORD_BRITISH) {
-    const words = cluesIn(g, said);
+    const words = cluesIn(g, plain);
     if (words.length) note(g, g.data.exe.names[LB_NAME], place, said, words);
     return;
   }

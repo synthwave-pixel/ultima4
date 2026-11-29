@@ -135,6 +135,8 @@ export const CHEATS: Cheat[] = [
         p.hp = p.maxHp;
         p.mp = manaCap(p.cls, p.int);
       }
+      // The ship sailed mended too (Ultima V's #58): 50 its hull whole (move.ts boarding, the "A ship" cheat).
+      if (isShip(g.s.transport)) g.s.hull = 50;
       return 'Everyone is whole again.';
     },
   },

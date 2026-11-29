@@ -7,6 +7,7 @@ import { fight, endFight } from '../../src/u4/game/combat.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 
 import { worldTile } from '../../src/u4/data/maps.ts';
+import { SHIP_W } from '../../src/u4/game/move.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH } from '../../src/u4/game/abyss.ts';
 import { ITEM } from '../../src/u4/game/search.ts';
@@ -193,6 +194,19 @@ describe('the players’ cheats (Ultima V’s tier)', () => {
       expect([x.status, x.hp]).toEqual(['G', x.maxHp]);
       expect(x.mp).toBe(manaCap(x.cls, x.int));
     }
+  });
+
+  // Ultima V's #58 (a7468c1): the frigate the party sails mended too.
+  it('Full restore mends the hull of the ship the party sails, and leaves it be on foot', async () => {
+    const { g } = party(1);
+    g.s.transport = SHIP_W;
+    g.s.hull = 12;
+    await cheat('Full restore').apply(g);
+    expect(g.s.hull).toBe(50);
+    g.s.transport = 0x1f; // on foot
+    g.s.hull = 12;
+    await cheat('Full restore').apply(g);
+    expect(g.s.hull).toBe(12);
   });
 
   it('Full restore in a fight wakes and heals the member on the field', async () => {

@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { PACE_MS } from '../../src/u4/game/autocombat.ts';
 import { fight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
@@ -47,7 +48,19 @@ async function pressed(g: U4Game, button: number, code: number): Promise<number>
   return codes[0];
 }
 
-const turnOrPause = (t: string): boolean => / with /.test(t) || t === 'paused';
+/**
+ * A member's turn begun, or the Pause menu: a turn the player plays begins by naming them; one auto combat plays begins
+ * with its pace (PACE_MS), a step or a Pass of its saying nothing in the log (Ultima V's #79/#81) - marked 'auto turn'.
+ */
+const turnOrPause = (t: string): boolean => / with /.test(t) || t === 'auto turn' || t === 'paused';
+/** `events` given 'auto turn' as each auto turn begins (its pace slept). */
+function markAutoTurns(p: { sleep: (ms: number) => Promise<void> }, events: string[]): void {
+  const sleep = p.sleep.bind(p);
+  p.sleep = (ms: number) => {
+    if (ms === PACE_MS) events.push('auto turn');
+    return sleep(ms);
+  };
+}
 
 describe("auto combat's keys between turns", () => {
   it('All: Start pressed while a foe moves opens the Pause menu before the next foe moves', async () => {
@@ -61,6 +74,7 @@ describe("auto combat's keys between turns", () => {
     const start = await pressed(g, PAD.Start, Pad.Start);
     const events: string[] = [];
     view.say = (t) => void events.push(t);
+    markAutoTurns(p, events);
     let down = false;
     let otherAtPress: [number, number] | null = null;
     view.draw = () => {
@@ -91,6 +105,7 @@ describe("auto combat's keys between turns", () => {
     const b = await pressed(g, PAD.B, Pad.B);
     const events: string[] = [];
     view.say = (t) => void events.push(t);
+    markAutoTurns(p, events);
     let once = false;
     const theirs = async (): Promise<void> => {
       if (once) return;
@@ -130,6 +145,7 @@ describe("auto combat's keys between turns", () => {
     const start = await pressed(g, PAD.Start, Pad.Start);
     const events: string[] = [];
     view.say = (t) => void events.push(t);
+    markAutoTurns(p, events);
     let round = 0;
     const theirs = async (): Promise<void> => {
       if (round++ === 0) p.keys.push(start);
@@ -140,7 +156,7 @@ describe("auto combat's keys between turns", () => {
     await expect(fight(g, view, theirs)).rejects.toThrow(/ran out of keys/);
     expect(events.filter(turnOrPause).slice(0, 4)).toEqual([
       expect.stringMatching(/ with /),
-      expect.stringMatching(/ with /),
+      'auto turn', // the ally's: a step, unsaid
       expect.stringMatching(/ with /),
       'paused',
     ]);
@@ -154,6 +170,7 @@ describe("auto combat's keys between turns", () => {
     const start = await pressed(g, PAD.Start, Pad.Start);
     const events: string[] = [];
     view.say = (t) => void events.push(t);
+    markAutoTurns(p, events);
     let round = 0;
     const theirs = async (): Promise<void> => {
       if (round++ === 0) p.keys.push(start);
@@ -164,6 +181,6 @@ describe("auto combat's keys between turns", () => {
     };
     await expect(fight(g, view, theirs)).rejects.toThrow(/ran out of keys/);
     // The ally's turn, the foes' half (Start), the Pause menu - then the ally's turn, the player's.
-    expect(events.filter(turnOrPause).slice(0, 3)).toEqual([expect.stringMatching(/ with /), 'paused', expect.stringMatching(/ with /)]);
+    expect(events.filter(turnOrPause).slice(0, 3)).toEqual(['auto turn', 'paused', expect.stringMatching(/ with /)]);
   });
 });

@@ -144,12 +144,12 @@ export class U4Game extends GameCore {
   }
   /**
    * Whether two neighbouring ways held on the d-pad go in turn now, as two arrow keys held do (ui/gamepad.ts, Ultima
-   * V's #40): on Britannia's map, out of a fight, as Ultima V's on its world map - asked as a pair begins, so a pair
-   * under way goes on through the step it took. Not in a town (Ultima V's neither), nor below ground, where left and
-   * right turn the party.
+   * V's #40): on Britannia's map and on foot in a town, out of a fight, as Ultima V's (b6ccf3e) - asked as a pair
+   * begins, so a pair under way goes on through the step it took. Never below ground, where left and right turn the
+   * party.
    */
   override get pairsWays(): boolean {
-    return this.inPlay && this.outdoors && this.battle === null;
+    return this.inPlay && (this.outdoors || this.inTown) && this.battle === null;
   }
   /**
    * Whether B held passes again now, as Space held did in 1985 (ui/gamepad.ts, Ultima V's #40): a prompt waiting for

@@ -555,7 +555,18 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   }) as CombatView;
   const m = g.s.members[i];
   const b = g.battle!;
-  if (named.at === null || named.said || logCursor(g) !== named.at) {
+  // Auto combat's keys first (autocombat.ts), the player's after - worked out before the member is named: a step or a
+  // Pass auto combat plays says nothing at all (Ultima V's, discussions #79 and #81: with a party and many foes the
+  // log ran by too fast to follow), anything else under the member's name as ever.
+  const auto: number[] = [];
+  if (autoPlays(g, i)) {
+    // An auto turn is played as a command waited on: a lost focus meanwhile opens the Pause menu (Auto Pause).
+    g.awaitingCommand = true;
+    await g.p.sleep(PACE_MS).finally(() => (g.awaitingCommand = false));
+    auto.push(...autoKeys(g, i, (t) => view.say(t)));
+  }
+  const quiet = auto.length === 1 && (auto[0] === K.Space || KEYS[auto[0]] !== undefined);
+  if (!quiet && (named.at === null || named.said || named.who !== i || logCursor(g) !== named.at)) {
     // Another member than the one named last: their name a turn of the log's of its own (ui/text.ts endTurn), so that
     // nothing of theirs folds into the move of the member before (two members stepping North: "North (x2)" on the
     // first's line, the second's name under it, till the next name came).
@@ -573,14 +584,6 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   }
   view.draw();
   markSnap(g, i);
-  // Auto combat's keys first (autocombat.ts), the player's after.
-  const auto: number[] = [];
-  if (autoPlays(g, i)) {
-    // An auto turn is played as a command waited on: a lost focus meanwhile opens the Pause menu (Auto Pause).
-    g.awaitingCommand = true;
-    await g.p.sleep(PACE_MS).finally(() => (g.awaitingCommand = false));
-    auto.push(...autoKeys(g, i, (t) => view.say(t)));
-  }
   // The player's keys read by promptKey (a keyboard read as a controller, in Controller input); auto combat's as they are.
   const key = (): Promise<number> => (auto.length ? Promise.resolve(auto.shift()!) : promptKey(g, () => view.idle()));
   // The member's command waited for (a lost focus opens the Pause menu: Auto Pause, ui/pageHooks.ts).
@@ -611,8 +614,10 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   }
   const d = KEYS[raw];
   if (d) {
-    g.text.moving = true; // a move: said again, it folds with a count (ui/text.ts), as Ultima V's movePlayer
-    view.say(NAMES[d]);
+    if (!quiet) {
+      g.text.moving = true; // a move: said again, it folds with a count (ui/text.ts), as Ultima V's movePlayer
+      view.say(NAMES[d]);
+    }
     return stepAsked(g, view, i, d);
   }
   // Y: Cast (the owner's), as C; X without snap attacks: Attack, asking which way, as A (Ultima V's).
@@ -645,8 +650,10 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   }
   if (bounced(g, k)) return false; // the B that just backed out of a menu, come twice (playList.ts): nothing
   if (k === K.Space || k === Pad.B || k === K.Escape) {
-    g.text.moving = true;
-    view.say('Pass');
+    if (!quiet) {
+      g.text.moving = true;
+      view.say('Pass');
+    }
     return true;
   }
   return lettered(g, view, i, k, raw, key);
