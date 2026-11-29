@@ -341,6 +341,26 @@
    * (`then`: Go to's place, Raise a virtue's virtue). The answer's box read off the screen and closed; Cheats and the
    * Pause menu left. The answer's rows.
    */
+  /**
+   * A cheat from where the game waits now - a fight's turn too - by Pause, Cheats, its line (bot.cheat waits for the
+   * prompt first, which in a fight plays the fight: never from inside one). The answer's box closed, the menus left.
+   */
+  B.cheatHere = async (label) => {
+    await B.closeMenus();
+    await B.ready();
+    B.key('Start');
+    await sleep(120);
+    await B.ready();
+    if (!(await B.pick(/^Cheats$/))) return B.closeMenus();
+    const ok = await B.pick(label);
+    await sleep(120);
+    await B.ready();
+    if (!B.menu()) B.key('A');
+    await sleep(80);
+    await B.closeMenus();
+    B.note('cheat', { label: String(label), ok });
+    return ok;
+  };
   B.cheat = async (label, ...then) => {
     // A page left waiting (a vision's, a message's) turned first: Start would be taken by it.
     if (g.inPlay) await B.toPrompt(3000);
@@ -3637,6 +3657,8 @@
     let stall = 0;
     let stallSig = '';
     let leaving = false;
+    /** Slay every foe used in this fight already (once a fight: a room that stalls again is walked out of). */
+    let slain = false;
     /** Times the bot turned Auto combat on in this fight: the game turning it off again each time is its hand-back. */
     let asked = 0;
     for (let n = 0; n < 6000 && g.battle && alive(); n++) {
@@ -3729,6 +3751,15 @@
         stall = sig === stallSig ? stall + 1 : 0;
         stallSig = sig;
         if (stall > 6 * s.size && !leaving) {
+          // With the grind cheats, Slay every foe and on (the owner's, 2026-11-28), each time recorded for the tests to
+          // come (bot.slainReport): the pilot's Abyss rooms are not yet played through, the game's play as 1985's.
+          if (B.grindCheats && !slain) {
+            slain = true;
+            recordStall(stall);
+            await B.cheatHere(/^Slay every foe$/);
+            stall = 0;
+            continue;
+          }
           leaving = true;
           B.note('room: stalled, out');
         }
@@ -3885,6 +3916,46 @@
         await sleep(60);
       }
     }
+  };
+  /**
+   * An Abyss room's stall recorded before the cheat ends it (B.log.slain, and screenshots/u4-pilot/slain.json): when
+   * (moves, the clock), where (place, level, the level's square, the room's number), why (the member turns nothing on
+   * the field changed), the foes (tile, square, hit points, asleep), the party (square, state, hit points, magic) and
+   * the field as it stood - for tests of those rooms later.
+   */
+  const recordStall = (turns) => {
+    const s = g.s;
+    const b = g.battle;
+    const hex = (n) => n.toString(16).padStart(2, '0');
+    const rec = {
+      n: (B.log.slain?.length ?? 0) + 1,
+      moves: s.moves,
+      at: new Date().toISOString(),
+      place: { loc: s.location, level: s.z + 1, x: s.x, y: s.y, room: b.room?.number ?? null },
+      why: { stalled: turns, rule: 'no change on the field for 6 rounds of member turns' },
+      foes: b.foes.filter(Boolean).map((f) => ({ tile: hex(f.tile), base: hex(f.base), x: f.x, y: f.y, hp: f.hp, asleep: f.asleep })),
+      party: s.members
+        .slice(0, s.size)
+        .map((m, i) => ({ name: m.name, at: b.party[i] ? [b.party[i].x, b.party[i].y] : null, status: m.status, hp: m.hp, mp: m.mp })),
+      mixtures: { dispel: s.mixtures[B.spellIndex('Dispel')], heal: s.mixtures[B.spellIndex('Heal')] },
+      field: Array.from({ length: 11 }, (_, y) => Array.from({ length: 11 }, (_, x) => hex(b.field[y * 11 + x])).join(' ')),
+    };
+    (B.log.slain ??= []).push(rec);
+    B.note('room: stalled, slain', { n: rec.n, place: rec.place, foes: rec.foes.length });
+    void B.post('slain', JSON.stringify(B.log.slain, null, 1));
+  };
+  /** The stalls the cheat ended (B.log.slain), by place (level, square, room): how often each. */
+  B.slainReport = () => {
+    const by = new Map();
+    for (const r of B.log.slain ?? []) {
+      const key = `loc ${r.place.loc} level ${r.place.level} (${r.place.x},${r.place.y}) room ${r.place.room}`;
+      const e = by.get(key) ?? { key, times: 0, moves: [], foes: new Set() };
+      e.times++;
+      e.moves.push(r.moves);
+      r.foes.forEach((f) => e.foes.add(f.base));
+      by.set(key, e);
+    }
+    return [...by.values()].map((e) => ({ ...e, foes: [...e.foes] }));
   };
   /** The member's turn passed: its menu's Pass (B at a fight's turn only cancels: the turn stays, and was pressed for ever). */
   const passTurn = async () => {
