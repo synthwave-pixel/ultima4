@@ -68,6 +68,7 @@
   ]).then(([move, maps, exe, blows]) => {
     notEvilFoe = blows.notEvil;
     B.walkable = move.walkable;
+    B.manaCap = move.manaCap;
     B.worldTile = maps.worldTile;
     B.creatureName = (tile) => exe.creatureName(g.data.exe, tile);
   });
@@ -3659,11 +3660,23 @@
     let leaving = false;
     /** Slay every foe used in this fight already (once a fight: a room that stalls again is walked out of). */
     let slain = false;
+    /** The plan's side out as the walk out began (the foes gone, no member out yet): barred here if left by another. */
+    let planSide = null;
     /** Times the bot turned Auto combat on in this fight: the game turning it off again each time is its hand-back. */
     let asked = 0;
+    /** The room in play ("loc,z,x,y"): walked straight into the next room, the fight goes on - its own stall, Slay and way out. */
+    let roomAt = null;
     for (let n = 0; n < 6000 && g.battle && alive(); n++) {
       const b = g.battle;
       const s = g.s;
+      const here = `${s.location},${s.z},${s.x},${s.y}`;
+      if (b.room && here !== roomAt) {
+        // Level 6's rooms 39 and 40 (water and void between their halves): "out by any side" kept from a room before,
+        // each left by the side the party came in by, back into the other, for ever.
+        if (roomAt !== null) B.note('room: into the next', { from: roomAt, to: here, room: b.room.number });
+        roomAt = here;
+        [stall, stallSig, leaving, slain, planSide] = [0, '', false, false, null];
+      }
       const foes = b.foes.some(Boolean);
       // Badly hurt: the party still on the field has under a third of its hit points left (Ruling 5).
       const onField = s.members.slice(0, s.size).filter((m, i) => b.party[i]);
@@ -3798,6 +3811,18 @@
       // an energy field and no Dispel to clear it, the members bumping the wall), by any side open as the field is.
       // The members' magic in it too: one at the front of a row of fields with too little for the next waits for it to
       // come back (a point a round), and that is no stall.
+      // A room whose plan's side no member can come to (level 6's room 40: void between its halves) left by another: that
+      // side barred at this square, or the plan sends the party back in by the side it came, and out, for ever.
+      const out = b.room.exitX || b.room.exitY;
+      if (!foes && !out && planSide === null) planSide = planFirst() ?? -1;
+      if (out && planSide !== null && planSide >= 0) {
+        const side = roomSidesNow()[0];
+        if (side !== planSide) {
+          roomBarred.add(`${s.location},${s.z},${s.x},${s.y},${planSide}`);
+          B.note('room: side not reached, barred', { at: [s.location, s.z, s.x, s.y], barred: planSide, out: side });
+        }
+        planSide = -1;
+      }
       const sig = JSON.stringify([b.party, b.foes.map((f) => f && [f.x, f.y, f.hp]), [...b.field], s.members.map((m) => m.mp)]);
       stall = sig === stallSig ? stall + 1 : 0;
       stallSig = sig;
@@ -3817,6 +3842,15 @@
     }
     B.observe();
     return 'room left';
+  };
+  /** For a look from outside: the room sides barred, and in a room the sides it would leave by, the facing. */
+  B.roomDebug = () => ({ barred: [...roomBarred], sides: g.battle?.room ? roomSidesNow() : null, facing: g.s.facing });
+  /** In a room: the plan's side out (W N E S), or null where the plan has no way. */
+  const planFirst = () => {
+    const s = g.s;
+    const goal = curGoal();
+    const way = goal && dPlan([s.location, s.z, s.x, s.y, s.facing], reachedOf(goal));
+    return way && typeof way.first === 'number' ? way.first : null;
   };
   /** In a room: the side to leave by (W N E S) - the exit set, else the plan's, else any. */
   const roomSidesNow = () => {
@@ -3937,12 +3971,71 @@
       party: s.members
         .slice(0, s.size)
         .map((m, i) => ({ name: m.name, at: b.party[i] ? [b.party[i].x, b.party[i].y] : null, status: m.status, hp: m.hp, mp: m.mp })),
-      mixtures: { dispel: s.mixtures[B.spellIndex('Dispel')], heal: s.mixtures[B.spellIndex('Heal')] },
+      mixtures: {
+        dispel: s.mixtures[B.spellIndex('Dispel')],
+        heal: s.mixtures[B.spellIndex('Heal')],
+        resurrect: s.mixtures[B.spellIndex('Resurrect')],
+      },
       field: Array.from({ length: 11 }, (_, y) => Array.from({ length: 11 }, (_, x) => hex(b.field[y * 11 + x])).join(' ')),
     };
     (B.log.slain ??= []).push(rec);
     B.note('room: stalled, slain', { n: rec.n, place: rec.place, foes: rec.foes.length });
     void B.post('slain', JSON.stringify(B.log.slain, null, 1));
+  };
+  /**
+   * Whether a dead member stands to be raised by Resurrect below: none dead, or a mixture and a living member whose
+   * magic can come to its cost (move.ts manaCap: the magic comes back a point a move, so a drained caster waits).
+   */
+  const raiseable = () => {
+    const s = g.s;
+    const sp = B.spellIndex('Resurrect');
+    const dead = s.members.slice(0, s.size).some((m) => m.status === 'D');
+    if (!dead) return true;
+    const cost = g.data.exe.spellMp[sp];
+    return s.mixtures[sp] > 0 && s.members.slice(0, s.size).some((m) => m.status !== 'D' && B.manaCap(m.cls, m.int) >= cost);
+  };
+  /**
+   * The dead raised by the Full restore cheat where none living can (raiseable), recorded first (B.log.restored, and
+   * screenshots/u4-pilot/restored.json): when (moves, the clock), where (place, level, square), why (the cost, each
+   * living member's magic and its cap, the Resurrect mixtures), the party as it stood, and the fight that last killed
+   * (the last 'fight' note's foe and move). Whether it raised any.
+   */
+  const restoreDead = async () => {
+    const s = g.s;
+    const sp = B.spellIndex('Resurrect');
+    const lastFight = [...(B.log.events ?? [])].reverse().find((e) => e.what === 'fight');
+    const rec = {
+      n: (B.log.restored?.length ?? 0) + 1,
+      moves: s.moves,
+      at: new Date().toISOString(),
+      place: { loc: s.location, level: s.z + 1, x: s.x, y: s.y },
+      why: {
+        cost: g.data.exe.spellMp[sp],
+        resurrect: s.mixtures[sp],
+        rule: s.mixtures[sp] > 0 ? "no living member can reach Resurrect's magic" : 'no Resurrect mixed',
+      },
+      party: s.members.slice(0, s.size).map((m) => ({ name: m.name, status: m.status, hp: m.hp, mp: m.mp, cap: B.manaCap(m.cls, m.int) })),
+      lastFight: lastFight ? { foe: lastFight.foe, moves: lastFight.moves } : null,
+    };
+    (B.log.restored ??= []).push(rec);
+    B.note('dead: none can raise, restored', { n: rec.n, place: rec.place, dead: rec.party.filter((m) => m.status === 'D').length });
+    void B.post('restored', JSON.stringify(B.log.restored, null, 1));
+    await B.toPrompt();
+    await B.cheatHere(/^Full restore$/);
+    return s.members.slice(0, s.size).every((m) => m.status !== 'D');
+  };
+  /** The Full restores (B.log.restored), by place (level, square): how often each, the dead each time. */
+  B.restoreReport = () => {
+    const by = new Map();
+    for (const r of B.log.restored ?? []) {
+      const key = `loc ${r.place.loc} level ${r.place.level} (${r.place.x},${r.place.y})`;
+      const e = by.get(key) ?? { key, times: 0, moves: [], dead: [] };
+      e.times++;
+      e.moves.push(r.moves);
+      e.dead.push(r.party.filter((m) => m.status === 'D').map((m) => m.name));
+      by.set(key, e);
+    }
+    return [...by.values()];
   };
   /** The stalls the cheat ended (B.log.slain), by place (level, square, room): how often each. */
   B.slainReport = () => {
@@ -4378,6 +4471,7 @@
     /** The move a heal was last tried on (once a move: the caster's magic comes back a point a move). */
     let healTried = -1;
     let raisedAt = -1;
+    let restoredAt = -1;
     /** The move the heal to 0.85 before a room was last tried on (its own: the 0.7 heal's marks every move). */
     let roomHealAt = -1;
     let curedAt = -1;
@@ -4476,6 +4570,17 @@
       // under half its hit points (Ruling 3 of plan 12e): once a hundred moves.
       // The dead raised first where Resurrect is mixed (the 12e run went on down three short, none raised).
       if (goal.abyss !== undefined && raisedAt !== s.moves && (raisedAt = s.moves) && (await B.raiseAll())) continue;
+      // The dead none living can ever raise (Resurrect's 45 magic past every living member's cap, or no mixture left):
+      // with the grind cheats, Full restore, each recorded (bot.restoreReport) for tests of those losses later.
+      if (
+        goal.abyss !== undefined &&
+        B.grindCheats &&
+        restoredAt !== s.moves &&
+        !raiseable() &&
+        (restoredAt = s.moves) >= 0 &&
+        (await restoreDead())
+      )
+        continue;
       if (goal.abyss !== undefined && healTried !== s.moves && (healTried = s.moves) && (await B.healAll(0.7))) continue;
       // The poisoned cured where Cure is mixed (poison takes a point a move and nothing mends while it lasts).
       if (goal.abyss !== undefined && curedAt !== s.moves && (curedAt = s.moves) && (await B.cureAll())) continue;
