@@ -919,3 +919,30 @@ Where the two differ:
 | Karma: the cheats | free | cost Honesty, quietly |
 
 A dungeon room cleared pays Valor in Modern today. The new spec pays it in both, as an action virtue's repeatable.
+
+## Round 15: colour as the feedback, and a builder's read (2026-11-29)
+
+**Owner.**
+- "That one question's word" is the one asker's reward, not the pool.
+- The extra blue line is only for misfortunes that pay:
+  - "You feel... humbled." after Humility's robbed, sleep, fall, refusal and first flight;
+  - "You feel... selfless." after Sacrifice's poisoning, first death and victory with a companion dead.
+- Every other first is shown by its tint alone, so the game isn't turned into a mechanical readout.
+
+**A fresh builder's read of the spec** found these, now settled in it (my calls, for the owner to check):
+
+| Found | Settled |
+|---|---|
+| A penalty taken from a positive carried term could never be atoned | penalties always add debt; a positive carried term is only trimmed at 99 |
+| Putting right after the penalty was paid: refund? | the debt is entries; putting right removes what is left of its entry, never refunds |
+| A vendor's penalty atoned while still owed: charged again on the next short payment? | no: one entry while owed; a new one only after the vendor is square |
+| A No to a pledge or promise | neither true nor false: nothing paid, nothing lost, open for a Yes |
+| When the record's questions are true | judged by the action log (chests, attacks on the innocent, kills of the not-evil, recorded in every mode) |
+| Honesty, a quest virtue, has atoned penalties (chest, belied, cheats) | the spec said quest virtues never need a shrine: corrected, Honesty's do |
+| The stone leads are seven, for eight virtues | one virtue offers 2 less; the builder confirms which |
+| The skull cast deed's virtues and offer | every virtue, a bonus, in no offer |
+| "Before elevation" after an Eighth is lost | before the first elevation; the hints list what's open again |
+| Each virtue's start was never saved | now in the record (the rebuild takes 35 for the Avatar's own class, 20 for the rest) |
+| The weight was in no formula | raw, offered and open are weighted sums |
+| "Around 41" with full surplus; "54 to earn"; "49 dungeon levels" | about 47 or more; 54 less 5 a pick; 56 |
+| The action log "small" yet listing every chest | repeatables (atoned wrongs too) kept as counts per kind; bounded by the table |
