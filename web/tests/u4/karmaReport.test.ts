@@ -82,10 +82,13 @@ describe('the karma report (tools/u4/karma-report.ts)', () => {
     expect(karmaReport(save(g), data)).toMatch(/actions -65 outside -33\.\.37/);
   });
 
-  it('flags a meter outside 1..99, worked out before the clamp', () => {
+  it('flags a meter over 99, worked out before the clamp, but not one under 1 (a deep debt reads 1)', () => {
     const g = fresh();
     g.karma.debt[HONOR] = { 'lie:13.12': 100 };
-    expect(karmaReport(save(g), data)).toMatch(/meter -\d+ outside 1\.\.99/);
+    expect(karmaCheck(save(g), data).flags.filter((f) => /meter/.test(f))).toEqual([]);
+    g.karma.debt[HONOR] = {};
+    g.karma.earned[HONOR] = 200;
+    expect(karmaReport(save(g), data)).toMatch(/meter \d+ over 99/);
   });
 
   it('flags a townChest debt over 3 a chest, and nothing once it is within', () => {

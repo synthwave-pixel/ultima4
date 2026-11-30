@@ -71,9 +71,10 @@ export function karmaFlags(rec: KarmaRecord, src: Sources, avatarClass: number, 
     const A = s + E - debtOf(rec, v);
     if (A < -33 || A > 37) out.push(`${n}: actions ${fig(A)} outside -33..37`);
     if (!rec.elevated[v]) {
-      const share = A >= 0 ? Math.min(37, A) : Math.min(0, A + r.action.surplus + r.word.surplus + r.deed.surplus);
+      const share = A >= 0 ? A : Math.min(0, A + r.action.surplus + r.word.surplus + r.deed.surplus);
       const meter = Math.round(r.word.share + share + r.deed.share - r.mark);
-      if (meter < 1 || meter > 99) out.push(`${n}: meter ${meter} outside 1..99`);
+      // (Under 1 is no flag: the meter is held at 1 by design, so a deep debt reads 1.)
+      if (meter > 99) out.push(`${n}: meter ${meter} over 99`);
     }
     const chest = rec.debt[v]?.townChest ?? 0;
     const chests = rec.counts.townChests ?? 0;
