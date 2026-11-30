@@ -245,3 +245,87 @@ first):
 **Two cautions.** Fleeing that pays Humility is a trade a player can feel: it should never pay more Humility than it
 costs Valor, and a throttle keeps it from being a farm. And the firsts are fun but invisible unless something says
 so - a reason to settle how karma is shown (question 7 of the analysis).
+
+## Round 3: the word pool in full (owner, 2026-11-29)
+
+**Owner's direction.** Words start at 0, the gypsy's fives added on top; more dialog may count, values may rise, and
+a line may raise more than one virtue - above all anything like a quest completed, such as a word learnt from one
+person and asked of another. The aim is 1985's progression with more nuance, erring kind: never harder.
+
+**So each virtue's word sources must offer about 45 or more** (33 to fill from nothing, and room for what a player
+misses). The gypsy's fives then sit above 33 as forgiveness for bad actions (the rule as the owner set it: what words
+and deeds hold above 33 brings a negative action back toward 0, never above).
+
+**Rules for words** (kind ones):
+
+- A source pays once. A question pays on its **first true answer**: a false answer pays nothing in words, costs its
+  action once, and leaves the question open - "Hast thou the rune?" answered No early (true) pays, and answered Yes
+  without it is the lie. A pledge or a humble answer pays the first time it is given.
+- A line about a principle pays each virtue made of it: Truth - Honesty, Justice, Honor, Spirituality; Love -
+  Compassion, Justice, Sacrifice, Spirituality; Courage - Valor, Sacrifice, Honor, Spirituality.
+
+**The five word sources** (all found in the game's own data; nothing added):
+
+1. **Lord British's virtue topics** (his own list: truth, love, courage, the eight virtues, pride, virtue, avatar,
+   quest): asking him of a virtue +2 to it; of a principle +1 to each of its virtues; of pride +1 Humility; of virtue
+   +1 to all eight. Reachable from the first hour.
+2. **Townsfolk's virtue topics**, asked the first time - their keyword names a virtue or principle, +1: Honesty and
+   truth 11 (2.6, 2.10, 2.12, 5.3, 5.4, 5.5, 5.8, 5.9, 5.14, 11.1 and 5.9's second), Compassion and love 14 (3.4,
+   3.9-3.12, 6.1, 6.9-6.11, 6.13, 6.14, 16.6, 16.11), Valor and courage 7 (4.9, 7.6, 7.8, 7.15, 7.16, 8.2), Justice 11
+   (2.8, 3.11, 8.1, 8.2, 8.5, 8.6, 8.8, 8.13-8.16), Sacrifice 3 (3.12, 9.10, 9.14), Honor 4 (10.1, 10.3, 10.6, 10.8),
+   Spirituality 4 (3.13, 11.2, 11.11, 12.2), Humility and pride 9 (5.6, 6.15, 12.1, 12.4, 12.7, 12.14, 15.6, 15.7),
+   virtue at large 3 (9.10, 15.12, 15.15: +1 to all).
+3. **The questions** (section "Words, actions and penalties by virtue" above), resized: a pledge +3; an honest answer
+   to an unflagged boast +2; a humble answer +2 (18 askers); a beggar's plea answered Yes +1 Compassion and +2
+   Sacrifice; a promise made +3 (Jude, Sniflet); a checkable truth +1 Honesty; a confession's No +1 Justice; the
+   court's turn-thyself-in answered truly +3 Justice.
+4. **Leads followed** - the quest completions. A topic is a lead where the person never introduces its word
+   (not in their name, look, job, health or other answer), so the player must have carried it from someone else: the
+   game offers a keyword only once its word has been heard (`Vocabulary.forStub`). 109 such topics in the 256
+   records; about 75 are quest leads:
+   - **runes** +3 to the rune's virtue: 5.15 William (Honesty), 6.5 Pepper (Compassion), 7.11 Nostro (Valor), 8.5
+     Talfourd (Justice), 9.13 Mischief with 9.14 Azure before (Sacrifice), 10.7 Terrin with 10.9 Winthrop and 10.11
+     Kline before (Honor - a chain of three, +1 each link before the last), 13.9 Wheatpin and 13.10 Barren
+     (Humility), 12.14 Ruskin and 12.15 Nate (Magincia's);
+   - **mantras** +3 to the mantra's virtue and +1 Spirituality: 5.3 Cromwell, 6.8 Cricket, 7.8 Aesop, 9.12 Damon,
+     10.11 Kline, 11.14 Ambule and 11.15 Barren, 12.5 Faultless and 12.6 Heywood;
+   - **the Word's syllables** +2 to each virtue of the principle: 2.1 Robert Frasier (Truth), 3.1 Lord Robert (Love),
+     4.1 Sentri (Courage); and the Word itself asked of 11.9 Romasco, 13.4 Zair, 16.12 Brother Zair, +1 Spirituality;
+   - **the stones** +1 Spirituality and +1 to the place's virtue: 6.7 Joe, 9.7 Alkerion, 10.4 Skitle, 11.16 Isaac,
+     12.15 Nate, 16.3 Sloven, 16.8 Merlin;
+   - **the principle's things** +1 to each virtue of it: the book (2.5 Father Antos), the candle (3.7 Derek, 3.16
+     Brother Antos), the bell (4.9 Garam, 4.14 Sister Antos);
+   - **the other quest things** +1 Spirituality: the horn (3.3, 3.15, 12.9), the wheel (4.3), the orbs (4.13), the
+     mystic arms (9.2, 13.12, 13.13), the sextant (10.5), the skull (9.6 Jude, 14.6 Ragnar: also +1 Honor), the
+     Abyss (4.4, 16.10), the Codex (16.5), Hythloth (14.8), the altars (1.10), the gate (16.4);
+   - **justice's own chain**: Yew's court - misdemeanor and felony asked of the court guard (8.3) and the beggar in
+     the cells (8.9), +1 Justice each;
+   - **the rest** (+1 to the place's virtue): Serpent's Hold's "who are you looking for" chain (4.11 and 4.12 asking
+     after Garam and Durham), 4.16 Michelle (Sentri, the healer), 1.13 Chuckles (the clue, from 2.13 Zajac), 3.8
+     Chinup (the grove), 13.15 Little Jon (from 12.2 Ghostly), the reagents' lore (8.4 and 10.10 mandrake, 10.2 and
+     11.4 nightshade, 14.9 Starlight), 6.2 Gweno (the beggars, Compassion). About 30 are not leads (chit-chat, a
+     riddle's next line): nothing.
+5. **Greeting a guard** in each of the 12 places that have one (the owner's): +1 Honor each - talk, so words.
+
+**Tally of the word pool** (offered, against 33 to fill from 0):
+
+| Virtue | Lord British | Topics | Questions | Leads | Guards | Offered |
+|---|---|---|---|---|---|---|
+| Honesty | 4 | 11 | 36 | 9 | - | 60 |
+| Compassion | 4 | 14 | 26 | 10 | - | 54 |
+| Valor | 4 | 7 | 29 | 9 | - | 49 |
+| Justice | 5 | 11 | 22 | 12 | - | 50 |
+| Sacrifice | 5 | 3 | 28 | 13 | - | 49 |
+| Honor | 5 | 4 | 21 | 15 | 12 | 57 |
+| Spirituality | 6 | 7 | 17 | 27 | - | 57 |
+| Humility | 4 | 9 | 42 | 6 | - | 61 |
+
+(Leads include the town's-virtue +1s. Every pool now offers half again what it needs or more; the amounts are
+still guesses to tune, and each checkable question and lead is to be confirmed record by record in the table the
+code will carry - a test reading the real TLK files, as Ultima V's does.)
+
+**The starting point, again.** With words from 0, a new character starts at 33 to 48 if actions and deeds start at
+half (17 and 16), below 1985's 50 to 65. To keep 1985's start - the owner's "model the old progression" - action and
+deed pools could start at 25 each: 0 + 25 + 25 = 50, plus the gypsy's fives = 1985's 50 to 65 exactly. Actions and
+deeds would then need only 8 more each to fill, which also settles the order-of-play worry (question 2): a virtue's
+deeds would no longer demand its dungeon and stone first.
