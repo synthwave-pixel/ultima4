@@ -26,7 +26,7 @@ import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, keepsEighth } from './virtue.ts';
 import { answered, answerRisk, isPlea, leadOf, pleaMark } from './karma/answers.ts';
-import { misfortune, movedSince, movesMark, paid, pay } from './karma/engine.ts';
+import { forfeitWord, misfortune, movedSince, movesMark, paid, pay } from './karma/engine.ts';
 import { addOnce } from './karma/record.ts';
 import { buildSources } from './karma/sources.ts';
 import { inTint, logMark } from './karma/tint.ts';
@@ -402,6 +402,10 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   }
   const before = movesMark(g);
   pay(g, `d:companion:${cls}`, say);
+  // Their own question, unanswered, can never be asked again: forfeit, as a false first answer forfeits it, so the
+  // guard counts it missed, not open (karma/engine.ts forfeitWord: a word paid stays paid).
+  const own = `w:${askerOf(g, slot)}`;
+  if (buildSources(g.data).byId.has(own)) forfeitWord(g, own);
   await says(g, 'I am honored to join thee!', movedSince(g, before));
   const n = g.monsters;
   n.baseTile[31] = n.tile[31] = n.movement[31] = n.talk[31] = 0;
