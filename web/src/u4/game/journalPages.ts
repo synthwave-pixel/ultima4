@@ -31,7 +31,7 @@ import {
   type Tip,
   virtueHint,
 } from './journalHints.ts';
-import { openHints, poolBands, statLines } from './karma/hints.ts';
+import { hintGroups, poolBands, statLines } from './karma/hints.ts';
 import { readVirtue } from './karma/model.ts';
 import { buildSources } from './karma/sources.ts';
 import { ITEM } from './search.ts';
@@ -151,7 +151,7 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   return {
     ...line,
     note: state.length ? state.join(' ') : 'Nothing yet known of its shrine.',
-    hint: virtueHint(g, v, karma ? openHints(g, v) : undefined),
+    hint: virtueHint(g, v, karma ? hintGroups(g, v) : undefined),
     read,
   };
 }

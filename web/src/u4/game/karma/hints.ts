@@ -9,7 +9,17 @@
  */
 
 import type { U4Game } from '../game.ts';
-import { MANTRA_TELLERS, named, placeCalled, teller, type Teller } from '../journalHints.ts';
+import {
+  DUNGEON_WAYS,
+  ITEM_TELLERS,
+  MANTRA_TELLERS,
+  named,
+  placeCalled,
+  STONE_TELLERS,
+  teller,
+  whereIs,
+  type Teller,
+} from '../journalHints.ts';
 import { COMPASSION, HONESTY, HONOR, HUMILITY, JUSTICE, SACRIFICE, SPIRITUALITY, VALOR } from '../virtue.ts';
 import { MISFORTUNES } from './engine.ts';
 import { readVirtue, type VirtueReading } from './model.ts';
@@ -84,70 +94,124 @@ const REPEAT_HINT: Readonly<Partial<Record<number, string>>> = {
 };
 
 /**
- * The open first acts of a quest virtue, a family to a line where there are many of a kind (the spells, the shrines):
- * by the id's family, what each names (a town, a virtue, a name from the label), and the line they make together.
+ * Where a hint is had: a place (1-16), the wrongs to put right (first), or elsewhere - the land, below, anywhere (last).
+ * Its line under that heading (`short`: the place said by the heading), and whole (`flat`: openHints's, the place in it).
  */
-const FAMILIES: readonly { prefix: string; each: (g: U4Game, s: Source) => string; line: (names: string[]) => string[] }[] = [
-  {
-    prefix: 'a:alms:',
-    each: (g, s) => placeCalled(g, s.where!),
-    line: (towns) => [...new Set(towns)].map((t) => `A beggar in ${t} not yet given to`),
-  },
-  {
-    prefix: 'a:beggarHeard:',
-    each: (g, s) => placeCalled(g, s.where!),
-    line: (towns) => [...new Set(towns)].map((t) => `A beggar in ${t} not yet heard`),
-  },
-  {
-    prefix: 'a:vendor:',
-    each: (g, s) => placeCalled(g, s.where!),
-    line: (towns) => towns.map((t) => `The reagent shop in ${t}, paid in full`),
-  },
-  { prefix: 'a:trade:', each: (g, s) => placeCalled(g, s.where!), line: (towns) => [`An honest trade in ${towns.join(', ')}`] },
+type At = number | 'right' | 'elsewhere';
+interface Hint {
+  at: At;
+  short: string;
+  flat: string;
+}
+/** A hint whose line says it whole, with nothing for a heading to say. */
+const whole = (at: At, text: string): Hint => ({ at, short: text, flat: text });
+
+/**
+ * The open first acts of a quest virtue had in a place, one a source, under the place's heading: what each is there, and
+ * whole, with its town.
+ */
+const IN_PLACE: readonly { prefix: string; short: string; flat: (town: string) => string }[] = [
+  { prefix: 'a:alms:', short: 'A beggar not yet given to', flat: (t) => `A beggar in ${t} not yet given to` },
+  { prefix: 'a:beggarHeard:', short: 'A beggar not yet heard', flat: (t) => `A beggar in ${t} not yet heard` },
+  { prefix: 'a:vendor:', short: 'The reagent shop, paid in full', flat: (t) => `The reagent shop in ${t}, paid in full` },
+  { prefix: 'a:trade:', short: 'An honest trade', flat: (t) => `An honest trade in ${t}` },
+];
+
+/**
+ * The open first acts of a quest virtue had anywhere, a family to a line where there are many of a kind (the spells, the
+ * shrines): by the id's family, what each names, the line they make together, and where (Hawkwind's, his castle).
+ */
+const FAMILIES: readonly { prefix: string; at: At; each: (g: U4Game, s: Source) => string; line: (names: string[]) => string }[] = [
   {
     prefix: 'a:shrine:',
+    at: 'elsewhere',
     each: (g, s) => virtueName(g, last(s.id)),
-    line: (vs) => [`A cycle of meditation at the Shrine of ${vs.join(', ')}`],
+    line: (vs) => `A cycle of meditation at the Shrine of ${vs.join(', ')}`,
   },
-  { prefix: 'a:hawkwind:', each: (g, s) => virtueName(g, last(s.id)), line: (vs) => [`Hawkwind asked of ${vs.join(', ')}`] },
-  { prefix: 'a:mix:', each: (g, s) => g.data.exe.reagentNames[last(s.id)], line: (rs) => [`A reagent first mixed: ${rs.join(', ')}`] },
-  { prefix: 'a:spell:', each: (g, s) => g.data.exe.spellNames[last(s.id)], line: (ss) => [`A spell first cast: ${ss.join(', ')}`] },
-  { prefix: 'a:gate:', each: () => '', line: () => ['A moongate not yet travelled'] },
+  { prefix: 'a:hawkwind:', at: 1, each: (g, s) => virtueName(g, last(s.id)), line: (vs) => `Hawkwind asked of ${vs.join(', ')}` },
+  {
+    prefix: 'a:mix:',
+    at: 'elsewhere',
+    each: (g, s) => g.data.exe.reagentNames[last(s.id)],
+    line: (rs) => `A reagent first mixed: ${rs.join(', ')}`,
+  },
+  {
+    prefix: 'a:spell:',
+    at: 'elsewhere',
+    each: (g, s) => g.data.exe.spellNames[last(s.id)],
+    line: (ss) => `A spell first cast: ${ss.join(', ')}`,
+  },
+  { prefix: 'a:gate:', at: 'elsewhere', each: () => '', line: () => 'A moongate not yet travelled' },
   {
     prefix: 'a:undead:',
+    at: 'elsewhere',
     each: (_g, s) => s.label.slice(s.label.indexOf(': ') + 2),
-    line: (cs) => [`The undead first laid to rest: ${cs.join(', ')}`],
+    line: (cs) => `The undead first laid to rest: ${cs.join(', ')}`,
   },
 ];
 
-/** A deed still open, the thing and the place: "The rune, in Trinsic", "The Shrine of Honor". */
-function deedHint(g: U4Game, s: Source): string {
+/** The first acts had in a place no source names: Hawkwind's counsel and Lord British's help, in his castle. */
+const HAD_AT: Readonly<Record<string, number>> = { 'a:hawkwindFirst': 1, 'a:lbHelp': 1 };
+
+/** Spirituality's shrine stands on no square (journalHints.ts virtueHint): said so, never how it is reached. */
+const shrineWhere = (g: U4Game, v: number): string => {
+  if (v === SPIRITUALITY) return 'on no square of the land';
+  const [x, y] = g.data.exe.places[25 + v - 1];
+  return whereIs(g, x, y);
+};
+/** A dungeon (17-24) named and placed: "the dungeon Deceit, north-east of Moonglow"; Hythloth's way in, from below. */
+const dungeonWhere = (g: U4Game, place: number): string => {
+  const [x, y] = g.data.exe.places[place - 1];
+  const below = DUNGEON_WAYS[place] === 'valley' ? `, its way in below ${placeCalled(g, 1)}` : '';
+  return `the dungeon ${placeCalled(g, place)}, ${whereIs(g, x, y, place)}${below}`;
+};
+/** Who tells of a thing (a teller), under their place's heading: "<Name> <says>"; whole, "<Name>, in <place>, <says>". */
+const told = (g: U4Game, what: string, t: Teller, says: string): Hint => ({
+  at: t[0],
+  short: `${what}: ${named(teller(g, t).name)} ${says}`,
+  flat: `${what}: ${person(g, t)}, ${says}`,
+});
+
+/** A deed still open: the thing and where it is had - the place it is in, or where it lies, or who tells of it. */
+function deedHint(g: U4Game, s: Source): Hint {
   const [, kind, what] = s.id.split(':');
   const n = Number(what);
   switch (kind) {
     case 'town':
-      return `${placeCalled(g, s.where!)}, not yet entered`;
-    case 'mantra':
-      return `The mantra, in ${placeCalled(g, MANTRA_TELLERS[n][0])}`;
+      return { at: s.where!, short: 'Not yet entered', flat: `${placeCalled(g, s.where!)}, not yet entered` };
+    case 'mantra': {
+      const t = MANTRA_TELLERS[n];
+      return { at: t[0], short: `The mantra: ${named(teller(g, t).name)} knows it`, flat: `The mantra, in ${placeCalled(g, t[0])}` };
+    }
     case 'rune': {
       const row = g.data.exe.items.search.runes.find((r) => r.bit === 1 << n);
-      return row ? `The rune, in ${placeCalled(g, row.place)}` : 'The rune';
+      return row
+        ? { at: row.place, short: 'The rune, hidden here', flat: `The rune, in ${placeCalled(g, row.place)}` }
+        : whole('elsewhere', 'The rune');
     }
     case 'shrine':
-      return `The Shrine of ${virtueName(g, n)}`;
+      return whole('elsewhere', `The Shrine of ${virtueName(g, n)}, ${shrineWhere(g, n)}`);
     case 'vision1':
     case 'vision2':
-      return `A vision at the Shrine of ${virtueName(g, n)}`;
+      return whole('elsewhere', `A vision at the Shrine of ${virtueName(g, n)}, ${shrineWhere(g, n)}`);
     case 'companion':
-      return `${person(g, [5 + n, 1])}, to join the party`;
-    case 'dungeon':
-      return `The dungeon ${placeCalled(g, dungeonOf(n))}`;
+      return {
+        at: 5 + n,
+        short: `${named(teller(g, [5 + n, 1]).name)}, to join the party`,
+        flat: `${person(g, [5 + n, 1])}, to join the party`,
+      };
+    case 'dungeon': {
+      const d = dungeonWhere(g, dungeonOf(n));
+      return whole('elsewhere', `${d.charAt(0).toUpperCase()}${d.slice(1)}`);
+    }
     case 'stone':
-      return n < 6 ? `The stone, in the dungeon ${placeCalled(g, 17 + n)}` : `The stone of ${virtueName(g, n)}`;
+      return n < 6 ? whole('elsewhere', `The stone, in ${dungeonWhere(g, 17 + n)}`) : told(g, 'The stone', STONE_TELLERS[n], 'knows of it');
     case 'thing':
-      return `The ${what}`;
+      return what in ITEM_TELLERS
+        ? told(g, `The ${what}`, ITEM_TELLERS[what as keyof typeof ITEM_TELLERS], 'tells of it')
+        : whole('elsewhere', `The ${what}`);
     default:
-      return s.label;
+      return whole(s.where ?? 'elsewhere', s.label);
   }
 }
 
@@ -162,14 +226,15 @@ function open(g: U4Game, s: Source, v: number): boolean {
 
 /**
  * What is still open to virtue v (the hint button, the spec's): the wrongs to put right - an asker to answer truly
- * (a lie) or humbly (a boast), a vendor owed, with the gold - and a debt to atone; then, under 99, each pool not full: the words still to be had (who
- * and where), an action virtue's repeatable or a quest virtue's open first acts, the deeds (the thing and the place).
- * Never a source paid only after the virtue's elevation, nor one in no offer, nor a misfortune that pays.
+ * (a lie) or humbly (a boast), a vendor owed, with the gold - and a debt to atone; then, under 99, each pool not full: the
+ * words still to be had (who and where), an action virtue's repeatable or a quest virtue's open first acts, the deeds
+ * (the thing and where it is had). Never a source paid only after the virtue's elevation, nor one in no offer, nor a
+ * misfortune that pays.
  */
-export function openHints(g: U4Game, v: number): string[] {
+function hints(g: U4Game, v: number): Hint[] {
   const rec = g.karma;
   const src = buildSources(g.data);
-  const out: string[] = [];
+  const out: Hint[] = [];
   // The askers with a boast or a lie to put right: named once, as such, never again as a word still to be had.
   const answering = new Set<string>();
   for (const key of rec.open) {
@@ -178,40 +243,73 @@ export function openHints(g: U4Game, v: number): string[] {
     if (!WRONGS[kind]?.pays.some(([pv]) => pv === v)) continue;
     if (kind === 'vendor') {
       const owed = owedTo(g, Number(where));
-      if (owed > 0) out.push(`The reagent shop in ${placeCalled(g, vendorPlace(g, Number(where)))}: ${owed}gp`);
-    } else out.push(`Answer ${person(g, at(where))}, ${kind === 'boast' ? 'humbly' : 'truly'}`);
+      if (owed > 0) out.push(whole('right', `The reagent shop in ${placeCalled(g, vendorPlace(g, Number(where)))}: ${owed}gp`));
+    } else out.push(whole('right', `Answer ${person(g, at(where))}, ${kind === 'boast' ? 'humbly' : 'truly'}`));
   }
-  if (Object.keys(rec.debt[v] ?? {}).some((k) => !rec.open.includes(k))) out.push(`Atone at the Shrine of ${virtueName(g, v)}`);
+  if (Object.keys(rec.debt[v] ?? {}).some((k) => !rec.open.includes(k)))
+    out.push(whole('right', `Atone at the Shrine of ${virtueName(g, v)}`));
   const r = readVirtue(rec, src, v, g.s.members[0].cls);
   if (rec.elevated[v] || r.meter >= FULL_METER) return out;
   const pool = (p: Source['pool']): Source[] => src.all.filter((s) => s.pool === p && open(g, s, v));
   if (r.word.fill < 1)
     for (const s of pool('word')) {
       if (!s.leads && answering.has(`${s.where}.${s.who}`)) continue;
+      const tellers: Teller[] = s.leads ? s.leads.map((l) => [l.where, l.who]) : [[s.where!, s.who!]];
+      const places = new Set(tellers.map(([p]) => p));
       out.push(
-        s.leads
-          ? askers(
-              g,
-              s.leads.map((l) => [l.where, l.who]),
-            )
-          : person(g, [s.where!, s.who!]),
+        places.size > 1
+          ? whole('elsewhere', askers(g, tellers))
+          : { at: tellers[0][0], short: tellers.map((t) => named(teller(g, t).name)).join(' or '), flat: askers(g, tellers) },
       );
     }
   if (!QUEST_VIRTUES.has(v)) {
     const repeat = REPEAT_HINT[v];
-    if (r.action.A < ACTION_FULL && repeat) out.push(repeat);
+    if (r.action.A < ACTION_FULL && repeat) out.push(whole('elsewhere', repeat));
   } else if ((r.action.fill ?? 1) < 1) {
     const acts = pool('action');
     const grouped = new Set<Source>();
+    for (const f of IN_PLACE)
+      for (const s of acts.filter((x) => x.id.startsWith(f.prefix))) {
+        grouped.add(s);
+        out.push({ at: s.where!, short: f.short, flat: f.flat(placeCalled(g, s.where!)) });
+      }
     for (const f of FAMILIES) {
       const mine = acts.filter((s) => s.id.startsWith(f.prefix));
       mine.forEach((s) => grouped.add(s));
-      if (mine.length) out.push(...f.line(mine.map((s) => f.each(g, s))));
+      if (mine.length) out.push(whole(f.at, f.line(mine.map((s) => f.each(g, s)))));
     }
-    for (const s of acts) if (!grouped.has(s)) out.push(s.label);
+    for (const s of acts) if (!grouped.has(s)) out.push(whole(s.where ?? HAD_AT[s.id] ?? 'elsewhere', s.label));
   }
   if (r.deed.fill < 1) for (const s of pool('deed')) out.push(deedHint(g, s));
-  return [...new Set(out)];
+  return out;
+}
+
+/** What is still open to virtue v (hints), each line whole: the place in it. */
+export function openHints(g: U4Game, v: number): string[] {
+  return [...new Set(hints(g, v).map((h) => h.flat))];
+}
+
+/** A heading of the hint and its lines (hintGroups). */
+export interface HintGroup {
+  title: string;
+  lines: string[];
+}
+
+/**
+ * What is still open to virtue v (hints), by where it is had (the owner's, 2026-11-30): what to put right first, then
+ * each place in the places' order (Lord British's castle first), each line said under its place's name, then the rest.
+ */
+export function hintGroups(g: U4Game, v: number): HintGroup[] {
+  const all = hints(g, v);
+  const group = (title: string, of: (h: Hint) => boolean): HintGroup[] => {
+    const lines = [...new Set(all.filter(of).map((h) => h.short))];
+    return lines.length ? [{ title, lines }] : [];
+  };
+  const places = Array.from({ length: 16 }, (_, i) => i + 1).flatMap((p) => {
+    const t = placeCalled(g, p);
+    return group(`${t.charAt(0).toUpperCase()}${t.slice(1)}`, (h) => h.at === p);
+  });
+  return [...group('To put right', (h) => h.at === 'right'), ...places, ...group('Elsewhere', (h) => h.at === 'elsewhere')];
 }
 
 /** The count of the record's done ids beginning `prefix`, and of the sources that do: "n of N". */

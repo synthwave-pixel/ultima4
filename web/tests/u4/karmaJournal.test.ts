@@ -8,8 +8,8 @@ import { applyCheat, CHEATS, cheatsMenu, DEV_CHEATS, karmaWorking } from '../../
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { journalTop, type JournalLine } from '../../src/u4/game/journalPages.ts';
 import { elevate, MISFORTUNES, pay, repeat, syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
-import { teller } from '../../src/u4/game/journalHints.ts';
-import { openHints, poolBands, statLines } from '../../src/u4/game/karma/hints.ts';
+import { placeCalled, teller } from '../../src/u4/game/journalHints.ts';
+import { hintGroups, openHints, poolBands, statLines } from '../../src/u4/game/karma/hints.ts';
 import { debtOf, readVirtue } from '../../src/u4/game/karma/model.ts';
 import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
@@ -87,7 +87,7 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
   it('names who is still to ask on the hint button: "Dupre, in Trinsic" while his pledge is open', () => {
     const g = newCharacter(HONOR);
     expect(openHints(g, HONOR)).toContain('Dupre, in Trinsic');
-    expect(card(g, HONOR).hint).toContain('Dupre, in Trinsic');
+    expect(card(g, HONOR).hint).toMatch(/\nTrinsic: (.+\. )?Dupre[.]/);
     pay(g, 'w:10.1', nothing);
     expect(openHints(g, HONOR)).not.toContain('Dupre, in Trinsic');
     // Never a source after the virtue's elevation (the Abyss's altars), and never a karma number.
@@ -100,6 +100,51 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
       const g = newCharacter(v);
       for (const w of [0, 1, 2, 3, 4, 5, 6, 7]) for (const line of openHints(g, w)) expect(line).not.toMatch(/\.,/);
     }
+  });
+
+  it('groups the hint by place: what to put right first, then each place in turn, then the rest', () => {
+    const g = newCharacter(VALOR); // (a paladin's own companion, Honor's, never joins)
+    wrong(g, 'townChest', 'townChest', nothing);
+    const groups = hintGroups(g, HONOR);
+    expect(groups[0]).toEqual({ title: 'To put right', lines: [`Atone at the Shrine of ${data.exe.names[151 + HONOR]}`] });
+    expect(groups.at(-1)!.title).toBe('Elsewhere');
+    // The places between, each once, in the places' order, each named as a sentence begins.
+    const titles = Array.from({ length: 16 }, (_, i) => {
+      const t = placeCalled(g, i + 1);
+      return `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+    });
+    const places = groups.slice(1, -1).map((x) => titles.indexOf(x.title));
+    expect(places.every((n) => n >= 0)).toBe(true);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    expect(new Set(places).size).toBe(places.length);
+    // Under its place, a townsman by name alone; his companion to join; the place's own deeds.
+    const trinsic = groups.find((x) => x.title === 'Trinsic')!.lines;
+    expect(trinsic).toContain('Dupre');
+    expect(trinsic).toContain('Not yet entered');
+    expect(trinsic.some((l) => l.endsWith(', to join the party'))).toBe(true);
+    // Hawkwind's counsel and Lord British's help: under his castle.
+    const castle = groups.find((x) => x.title.endsWith("'s castle"));
+    expect(hintGroups(g, HUMILITY)[0].lines).toEqual(expect.arrayContaining(["Hawkwind's counsel", 'Lord British first asked for help']));
+    expect(castle === undefined || castle === groups[1]).toBe(true);
+    // The card's hint: a line a group, its title first.
+    expect(card(g, HONOR).hint).toMatch(/^Still open:\nTo put right: Atone at the Shrine of [A-Za-z]+\.\n/);
+  });
+
+  it('says where each deed still open lies: the shrine, the dungeon, its stone, the things and who tells of them', () => {
+    const g = newCharacter(HONOR);
+    const honor = data.exe.names[151 + HONOR];
+    const shame = placeCalled(g, 17 + HONOR);
+    const flat = openHints(g, HONOR);
+    expect(flat.some((h) => new RegExp(`^The Shrine of ${honor}, (beside|[a-z-]+ of) [A-Z]`).test(h))).toBe(true);
+    expect(flat.some((h) => new RegExp(`^A vision at the Shrine of ${honor}, (beside|[a-z-]+ of) [A-Z]`).test(h))).toBe(true);
+    expect(flat.some((h) => new RegExp(`^The dungeon ${shame}, (beside|[a-z-]+ of) [A-Z]`).test(h))).toBe(true);
+    expect(flat.some((h) => new RegExp(`^The stone, in the dungeon ${shame}, (beside|[a-z-]+ of) [A-Z]`).test(h))).toBe(true);
+    // The book, of truth, Honor's: under the Lycaeum, where its teller is.
+    const lycaeum = hintGroups(g, HONOR).find((x) => x.title === 'The Lycaeum')!.lines;
+    expect(lycaeum.some((l) => /^The book: [A-Z].* tells of it$/.test(l))).toBe(true);
+    // Hythloth, Humility's: its way in below Lord British's castle.
+    const humble = openHints(newCharacter(HONOR), HUMILITY);
+    expect(humble.some((h) => h.startsWith(`The dungeon ${placeCalled(g, 23)}, `) && h.endsWith(`below ${placeCalled(g, 1)}`))).toBe(true);
   });
 
   it('names the gold owed to a vendor, the one number a hint gives, and the shrine to atone at', () => {

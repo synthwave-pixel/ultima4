@@ -226,15 +226,18 @@ const shrinePlace = (v: number): number => 25 + v;
 
 /**
  * A virtue's hint: how it rises and falls - Classic's (RISES), or, given `open` (Story's and Modern's karma/hints.ts
- * openHints), what is still open to it; where its shrine lies (Spirituality's, on no square: not how it is reached);
- * who knows its mantra; the town its rune lies in, and who tells of it.
+ * hintGroups), what is still open to it, a line a heading (what to put right, each place, the rest); where its shrine
+ * lies (Spirituality's, on no square: not how it is reached); who knows its mantra; the town its rune lies in, and who
+ * tells of it.
  */
-export function virtueHint(g: U4Game, v: number, open?: readonly string[]): string {
+export function virtueHint(g: U4Game, v: number, open?: readonly { title: string; lines: readonly string[] }[]): string {
   const exe = g.data.exe;
   const [x, y] = exe.places[shrinePlace(v) - 1];
   const shrine = v === SPIRITUALITY ? 'Its shrine stands on no square of the land.' : `Its shrine lies ${whereIs(g, x, y)}.`;
-  const rises = !open ? RISES[v] : open.length ? `Still open: ${open.join('. ')}.` : 'Nothing more is open to it.';
-  return `${rises} ${shrine} ${ask(g, MANTRA_TELLERS[v])} knows its mantra. ${runeHint(g, v)}`;
+  const about = `${shrine} ${ask(g, MANTRA_TELLERS[v])} knows its mantra. ${runeHint(g, v)}`;
+  if (!open) return `${RISES[v]} ${about}`;
+  if (!open.length) return `Nothing more is open to it. ${about}`;
+  return `Still open:\n${open.map((h) => `${h.title}: ${h.lines.join('. ')}.`).join('\n')}\n${about}`;
 }
 
 /**
