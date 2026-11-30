@@ -44,29 +44,43 @@ import { classicKarma, elevate, wrong } from './karma/engine.ts';
 import { readVirtue, type PoolReading } from './karma/model.ts';
 import { buildSources } from './karma/sources.ts';
 
+/** What a cheat did that may have done nothing (Add word with no word): its line, and whether it took effect. */
+export interface Applied {
+  said: string;
+  done: boolean;
+}
+
 export interface Cheat {
   label: string;
   /** Whether it makes sense here and now (Exit dungeon only below ground, Slay every foe only in a fight). */
   available(g: U4Game): boolean;
-  /** Do it; a line saying what happened. */
-  apply(g: U4Game): Promise<string> | string;
+  /** Do it; a line saying what happened (with whether it did anything, where it may not have). */
+  apply(g: U4Game): Promise<string | Applied> | string | Applied;
 }
 
 /** Add word's answer for the word `typed`: learnt where Ultima IV answers to it (Ultima V's words). */
-export function addWord(g: U4Game, typed: string): string {
+export const addWord = (g: U4Game, typed: string): string => wordAdded(g, typed).said;
+
+/** Add word's answer (addWord), and whether it took effect: a word learnt, or the Word's syllables marked heard. */
+function wordAdded(g: U4Game, typed: string): Applied {
   const word = typed.trim().toLowerCase();
-  if (!word) return 'No word added.';
+  if (!word) return { said: 'No word added.', done: false };
   const before = new Set(g.words.all());
   g.words.learn(g, word);
   const added = g.words.all().filter((w) => !before.has(w));
   const passage = g.data.exe.codex.passage;
   // The Word whole: its syllables heard, by principle (journal.ts), as the three lords would have given them.
   const thePassage = key(word) === key(passage) && g.words.knows(passage);
+  const heard = g.journal.syllables.length;
   if (thePassage) for (const i of [0, 1, 2]) if (!g.journal.syllables.includes(i)) g.journal.syllables.push(i);
+  const done = added.length > 0 || g.journal.syllables.length > heard;
   const syllables = thePassage ? ' Its three syllables are in the journal.' : '';
   if (added.length)
-    return `Known now: ${added.join(', ')}. ${added.length === 1 ? 'It is offered where it' : 'They are offered where they'} may be said.${syllables}`;
-  return g.words.knows(word) ? `${word} is known already.${syllables}` : `Nobody in Britannia answers to ${word}.`;
+    return {
+      said: `Known now: ${added.join(', ')}. ${added.length === 1 ? 'It is offered where it' : 'They are offered where they'} may be said.${syllables}`,
+      done,
+    };
+  return { said: g.words.knows(word) ? `${word} is known already.${syllables}` : `Nobody in Britannia answers to ${word}.`, done };
 }
 
 const cap = (v: number, n: number, max: number): number => Math.min(max, v + n);
@@ -208,7 +222,7 @@ export const CHEATS: Cheat[] = [
     available: () => true,
     async apply(g) {
       const typed = String.fromCharCode(...(await letterPicker(g, false, true, true)).filter((c) => c >= 0x20 && c < 0x7f));
-      return addWord(g, typed);
+      return wordAdded(g, typed);
     },
   },
 ];
@@ -517,12 +531,14 @@ export const DEV_CHEATS: Cheat[] = [
 ];
 
 /**
- * Cheat `c` applied: what it said. In Modern a cheat of the players' tier is charged Honesty 1 (the wrong `cheat`),
- * quietly - nothing tinted, no line of its own; an Eighth it loses is said after the cheat's own words.
+ * Cheat `c` applied: what it said. In Modern a cheat of the players' tier that took effect is charged Honesty 1 (the
+ * wrong `cheat`), quietly - nothing tinted, no line of its own; an Eighth it loses is always said, after the cheat's
+ * own words.
  */
 export async function applyCheat(g: U4Game, c: Cheat): Promise<string> {
-  const said = await c.apply(g);
-  if (g.options.rules !== 'modern' || !CHEATS.includes(c)) return said;
+  const out = await c.apply(g);
+  const { said, done } = typeof out === 'string' ? { said: out, done: true } : out;
+  if (!done || g.options.rules !== 'modern' || !CHEATS.includes(c)) return said;
   const lost: string[] = [];
   wrong(g, 'cheat', 'cheat', (t) => void lost.push(t));
   return [said, ...lost].join(' ');

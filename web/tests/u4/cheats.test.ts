@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
-import { addWord, CHEATS, cheatsFor, cheatsMenu, DEV_CHEATS, type Cheat } from '../../src/u4/game/cheats.ts';
+import { addWord, applyCheat, CHEATS, cheatsFor, cheatsMenu, DEV_CHEATS, type Cheat } from '../../src/u4/game/cheats.ts';
 import { fight, endFight } from '../../src/u4/game/combat.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 
@@ -523,5 +523,5 @@ async function goTo(g: U4Game, name: string): Promise<string> {
     steps ??= lineOf(m.labels, m.labels.find((l) => l === name || l.endsWith(name))!);
     return steps.shift()!;
   };
-  return dev('Go to...').apply(g);
+  return applyCheat(g, dev('Go to...'));
 }

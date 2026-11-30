@@ -314,10 +314,13 @@ export function syncKarma(g: U4Game): void {
   }
 }
 
-/** The misfortunes that pay (the spec's "misfortunes that pay"): the line each says, by what it is the first of. */
 const HUMBLED = 'You feel... humbled.';
 const SELFLESS = 'You feel... selfless.';
-const MISFORTUNES: ReadonlyMap<string, string> = new Map([
+/**
+ * The misfortunes that pay (the spec's "misfortunes that pay"): the line each says, by what it is the first of. They
+ * come of play, never sought: the journal's hints never name them (karma/hints.ts).
+ */
+export const MISFORTUNES: ReadonlyMap<string, string> = new Map([
   ...['a:fled', 'a:slept', 'a:fell', 'a:robbed', 'a:refused'].map((id): [string, string] => [id, HUMBLED]),
   ...['a:poisoned', 'a:diedFirst', 'a:wonWithDead'].map((id): [string, string] => [id, SELFLESS]),
 ]);

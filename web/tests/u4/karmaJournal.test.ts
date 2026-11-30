@@ -3,10 +3,12 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import type { Rules } from '../../src/game/settings.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
-import { applyCheat, CHEATS, DEV_CHEATS, karmaWorking } from '../../src/u4/game/cheats.ts';
+import { K } from '../../src/game/io.ts';
+import { applyCheat, CHEATS, cheatsMenu, DEV_CHEATS, karmaWorking } from '../../src/u4/game/cheats.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { journalTop, type JournalLine } from '../../src/u4/game/journalPages.ts';
-import { pay, repeat, syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { elevate, MISFORTUNES, pay, repeat, syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { teller } from '../../src/u4/game/journalHints.ts';
 import { openHints, poolBands, statLines } from '../../src/u4/game/karma/hints.ts';
 import { debtOf, readVirtue } from '../../src/u4/game/karma/model.ts';
 import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
@@ -15,12 +17,13 @@ import { ledger } from '../../src/u4/game/karma/vendors.ts';
 import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
+import { script } from './menuScript.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
 afterEach(() => useStore());
 
-const [HONESTY, , VALOR, , , HONOR] = [0, 1, 2, 3, 4, 5];
+const [HONESTY, , VALOR, , SACRIFICE, HONOR, , HUMILITY] = [0, 1, 2, 3, 4, 5, 6, 7];
 const PAWS = 13;
 const nothing = (): void => {};
 
@@ -107,6 +110,35 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(openHints(g, 4).some((h) => / in [A-Z][a-z]+ not yet given to$/.test(h))).toBe(true);
   });
 
+  it('never hints a misfortune that pays: they come of play, not sought', () => {
+    const g = newCharacter(HONOR);
+    const src = buildSources(data);
+    const labels = [...MISFORTUNES.keys()].map((id) => src.byId.get(id)!.label);
+    expect(labels).toHaveLength(8);
+    const hinted = [...openHints(g, SACRIFICE), ...openHints(g, HUMILITY)];
+    for (const l of labels) expect(hinted).not.toContain(l);
+    // (Their virtues' other firsts are still hinted.)
+    expect(hinted).toContain(src.byId.get('a:bloodFirst')!.label);
+  });
+
+  it('asks a boast put right humbly and a lie truly, each asker on one line', () => {
+    const g = newCharacter(HONOR);
+    const name = (where: number, who: number): string => {
+      const n = teller(g, [where, who]).name;
+      return `${n.charAt(0).toUpperCase()}${n.slice(1)}, in ${teller(g, [where, who]).place}`;
+    };
+    const boaster = name(12, 1);
+    const liar = name(13, 12);
+    expect(openHints(g, HUMILITY)).toContain(boaster);
+    expect(openHints(g, HONESTY)).toContain(liar);
+    wrong(g, 'boast', 'boast:12.1', nothing);
+    wrong(g, 'lie', 'lie:13.12', nothing);
+    expect(openHints(g, HUMILITY)).toContain(`Answer ${boaster}, humbly`);
+    expect(openHints(g, HUMILITY)).not.toContain(boaster);
+    expect(openHints(g, HONESTY)).toContain(`Answer ${liar}, truly`);
+    expect(openHints(g, HONESTY)).not.toContain(liar);
+  });
+
   it('counts Valor’s victories on its card', () => {
     const g = newCharacter(HONOR);
     for (let i = 0; i < 3; i++) repeat(g, 'victory', nothing);
@@ -136,6 +168,27 @@ describe('the cheats’ karma (cheats.ts)', () => {
     expect(p.log).toBe(log);
     await applyCheat(g, gold);
     expect(debtOf(g.karma, HONESTY)).toBe(2);
+  });
+
+  it('charges nothing for a Modern cheat that did nothing: Add word with no word', async () => {
+    const { g, p } = withLog(HONOR, 'modern');
+    g.options.input = 'letters';
+    script(g, p, ['Add word', K.Enter, K.Enter, K.Escape]);
+    await cheatsMenu(g);
+    expect(p.log).toContain('No word added.');
+    expect(debtOf(g.karma, HONESTY)).toBe(0);
+  });
+
+  it('says the Eighth a Modern cheat loses, after the cheat’s own words', async () => {
+    const g = newCharacter(HONOR, 'modern');
+    const src = buildSources(data);
+    for (const s of src.all) if (!s.late && !s.bonus && s.pays.some(([v]) => v === HONESTY)) g.karma.done.push(s.id);
+    syncKarma(g);
+    expect(readVirtue(g.karma, src, HONESTY, HONOR).meter).toBe(99);
+    elevate(g, HONESTY);
+    const said = await applyCheat(g, gold);
+    expect(said).toBe(`Gold: ${g.s.gold}. ${data.exe.shrine.lines.lostEighth}`);
+    expect(g.karma.elevated[HONESTY]).toBe(false);
   });
 
   it('charges a Story cheat nothing, nor a development cheat in Modern', async () => {

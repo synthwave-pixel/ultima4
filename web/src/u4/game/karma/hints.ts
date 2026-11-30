@@ -11,6 +11,7 @@
 import type { U4Game } from '../game.ts';
 import { MANTRA_TELLERS, placeCalled, teller, type Teller } from '../journalHints.ts';
 import { COMPASSION, HONESTY, HONOR, HUMILITY, JUSTICE, SACRIFICE, SPIRITUALITY, VALOR } from '../virtue.ts';
+import { MISFORTUNES } from './engine.ts';
 import { readVirtue, type VirtueReading } from './model.ts';
 import { ASKERS, buildSources, QUEST_VIRTUES, WRONGS, type Source, type Wrong } from './sources.ts';
 import { owedTo } from './vendors.ts';
@@ -156,33 +157,38 @@ function open(g: U4Game, s: Source, v: number): boolean {
   const rec = g.karma;
   if (s.late || s.bonus || !s.pays.some(([pv]) => pv === v)) return false;
   if (s.id === `d:companion:${g.s.members[0].cls}`) return false; // the Avatar's own calling's never joins
+  if (MISFORTUNES.has(s.id)) return false; // bad luck that pays comes of play, never sought
   return !rec.done.includes(s.id) && !rec.forfeit.includes(s.id);
 }
 
 /**
- * What is still open to virtue v (the hint button, the spec's): the wrongs to put right - an asker to answer truly, a
- * vendor owed, with the gold - and a debt to atone; then, under 99, each pool not full: the words still to be had (who
+ * What is still open to virtue v (the hint button, the spec's): the wrongs to put right - an asker to answer truly
+ * (a lie) or humbly (a boast), a vendor owed, with the gold - and a debt to atone; then, under 99, each pool not full: the words still to be had (who
  * and where), an action virtue's repeatable or a quest virtue's open first acts, the deeds (the thing and the place).
- * Never a source paid only after the virtue's elevation, nor one in no offer.
+ * Never a source paid only after the virtue's elevation, nor one in no offer, nor a misfortune that pays.
  */
 export function openHints(g: U4Game, v: number): string[] {
   const rec = g.karma;
   const src = buildSources(g.data);
   const out: string[] = [];
+  // The askers with a boast or a lie to put right: named once, as such, never again as a word still to be had.
+  const answering = new Set<string>();
   for (const key of rec.open) {
     const [kind, where] = key.split(':') as [Wrong, string];
+    if (kind === 'boast' || kind === 'lie') answering.add(where);
     if (!WRONGS[kind]?.pays.some(([pv]) => pv === v)) continue;
     if (kind === 'vendor') {
       const owed = owedTo(g, Number(where));
       if (owed > 0) out.push(`The reagent shop in ${placeCalled(g, vendorPlace(g, Number(where)))}: ${owed}gp`);
-    } else out.push(`Answer ${person(g, at(where))}, truly`);
+    } else out.push(`Answer ${person(g, at(where))}, ${kind === 'boast' ? 'humbly' : 'truly'}`);
   }
   if (Object.keys(rec.debt[v] ?? {}).some((k) => !rec.open.includes(k))) out.push(`Atone at the Shrine of ${virtueName(g, v)}`);
   const r = readVirtue(rec, src, v, g.s.members[0].cls);
   if (rec.elevated[v] || r.meter >= FULL_METER) return out;
   const pool = (p: Source['pool']): Source[] => src.all.filter((s) => s.pool === p && open(g, s, v));
   if (r.word.fill < 1)
-    for (const s of pool('word'))
+    for (const s of pool('word')) {
+      if (!s.leads && answering.has(`${s.where}.${s.who}`)) continue;
       out.push(
         s.leads
           ? askers(
@@ -191,6 +197,7 @@ export function openHints(g: U4Game, v: number): string[] {
             )
           : person(g, [s.where!, s.who!]),
       );
+    }
   if (!QUEST_VIRTUES.has(v)) {
     const repeat = REPEAT_HINT[v];
     if (r.action.A < ACTION_FULL && repeat) out.push(repeat);
