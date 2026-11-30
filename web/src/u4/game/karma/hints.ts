@@ -9,7 +9,7 @@
  */
 
 import type { U4Game } from '../game.ts';
-import { MANTRA_TELLERS, placeCalled, teller, type Teller } from '../journalHints.ts';
+import { MANTRA_TELLERS, named, placeCalled, teller, type Teller } from '../journalHints.ts';
 import { COMPASSION, HONESTY, HONOR, HUMILITY, JUSTICE, SACRIFICE, SPIRITUALITY, VALOR } from '../virtue.ts';
 import { MISFORTUNES } from './engine.ts';
 import { readVirtue, type VirtueReading } from './model.ts';
@@ -49,9 +49,6 @@ export function poolBands(r: VirtueReading, start: number): { word: string; acti
   return { word: fillWord(r.word.fill), action, deed: fillWord(r.deed.fill) };
 }
 
-const capital = (s: string): string => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
-/** A townsman's name as a hint gives it: capitalised, without the full stop some records end it with ("a poor beggar."). */
-const named = (name: string): string => capital(name.replace(/\.+$/, ''));
 const virtueName = (g: U4Game, v: number): string => g.data.exe.names[151 + v];
 /** "<Name>, in <place>": a townsman by their record's name and the place's. */
 function person(g: U4Game, t: Teller): string {

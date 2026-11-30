@@ -101,10 +101,16 @@ export function teller(g: U4Game, [place, record]: Teller): { name: string; plac
   return { name: flow(records[record - 1]?.name ?? ''), place: placeCalled(g, place) };
 }
 
+/** A townsman's name as a hint gives it: capitalised, without the full stop some records end it with ("a poor beggar."). */
+export const named = (name: string): string => {
+  const bare = name.replace(/\.+$/, '');
+  return `${bare.charAt(0).toUpperCase()}${bare.slice(1)}`;
+};
+
 /** "<Name> of <place>": who to ask. */
 const ask = (g: U4Game, t: Teller): string => {
   const { name, place } = teller(g, t);
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)} of ${place}`;
+  return `${named(name)} of ${place}`;
 };
 
 /** The places a hint says another lies by: the castles, townes and villages (1-16). */
