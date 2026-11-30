@@ -5,6 +5,8 @@ references come from) and the owner's direction: each virtue's karma is three po
 (in-game choices), **deed** (quest progress) - of a 33-point budget each, every pool with a balanced set of ways up,
 and anything that can go down done so it can never lock a player out of finishing. Classic keeps 1985's karma as
 it is. Dialog is named `place.record` and person; no line is added or changed, and none is quoted.
+Later rounds supersede earlier ones (the 33-point pools and the 17/17/16 starts below gave way to rounds 3-5); the
+spec, `docs/superpowers/specs/2026-11-29-u4-modern-karma-design.md`, holds the decisions.
 
 ## The frame
 
@@ -456,7 +458,67 @@ rounded):
 | The rune of Honor found in Trinsic | Honor +5 (a find) | Honor deeds +3 (Honor's deed pool: Begun) and +1 for a thing found |
 | Trinsic's pledges said (four, Yes) | nothing | Honor words +12 raw (about +8): Honor's card in word: Growing |
 
-After that hour the paladin's Honor reads about 62 + 3 + 8 + 3 = 76 in the new (the deeds' 4 raw worth about 3: Honor's
+After that hour (recounted in round 7: about 75) the paladin's Honor reads about 62 + 3 + 8 + 3 = 76 in the new (the deeds' 4 raw worth about 3: Honor's
 deeds full at two thirds of its 21 before elevation, about 14 raw for 12; Steadfast; its card: in word
 Growing, in action Exemplary, in deed Begun), where 1985's would read 70 - the new rises by what the player says and
 finds, 1985's mostly by the find.
+
+## Round 7: the math rechecked (2026-11-29)
+
+**What holds.**
+- The starts: 0 + 25 + 25 = 50, plus 5 a pick in actions. Three picks give 62 with a cushion of 3; 1985 gave 65.
+- The cap (25 + 37 + 37 = 99) and split C (25 + 12 + 12 = 49 to earn).
+- The forgiveness formula. It has no jump at 0: just under 0 reads 0, the same as just above.
+- The floor: -33 with no surplus reads 1.
+- The deed offers: 17, 19 and 21.
+- The example's bands: under 60 is Seeking, under 99 Steadfast.
+
+**Slips found, fixed here and in the spec.**
+
+1. **Round 3's topics column was off.**
+   - It counted Valor's six topics as 7.
+   - It applied the principle rule to Honesty, Compassion and Valor, but not to the four virtues made of two or three
+     principles.
+   - It gave virtue at large (+1 to all) to Spirituality only.
+
+   The questions column did the same with the principle pledges (2.2 and 11.1 truth, 3.2 and 16.11 love, 4.2 courage,
+   9.10 virtue). Recounted from the TLK dump with the rule applied throughout:
+
+   | Virtue | Lord British | Topics | Questions | Leads | Guards | Offered (round 3) | Full at | Meter a point |
+   |---|---|---|---|---|---|---|---|---|
+   | Honesty | 4 | 14 | 37 | 9 | - | 64 (60) | 42.7 | 0.59 |
+   | Compassion | 4 | 17 | 27 | 10 | - | 58 (54) | 38.7 | 0.65 |
+   | Valor | 4 | 9 | 30 | 9 | - | 52 (49) | 34.7 | 0.72 |
+   | Justice | 5 | 26 | 33 | 12 | - | 76 (50) | 50.7 | 0.49 |
+   | Sacrifice | 5 | 15 | 36 | 13 | - | 69 (49) | 46.0 | 0.54 |
+   | Honor | 5 | 14 | 32 | 15 | 12 | 78 (58) | 52.0 | 0.48 |
+   | Spirituality | 6 | 21 | 33 | 49 | - | 109 (79) | 72.7 | 0.34 |
+   | Humility | 4 | 12 | 43 | 6 | - | 65 (61) | 43.3 | 0.58 |
+
+   Spirituality's figures are before its incidental credits are halved. Fill by share absorbs the change:
+   - no threshold breaks;
+   - each virtue still offers half again what fills it;
+   - a line is worth a little less in the virtues the principles feed;
+   - Justice is no longer thin in words.
+2. **Honor's finds and Valor's depths** were in no virtue's offer, yet the example counted the rune's find. Counted
+   in the offer, about 26 finds would set Honor's deed threshold and 49 dungeon levels Valor's, tying both to most of
+   the quest. They are now **bonus** sources, like the sources after elevation: they pay, and fill those pools sooner
+   (often into surplus), but don't count in the offer.
+3. **"99 needs all three full"** wasn't exact. The meter rounds, so pools within half a point of full also read 99.
+4. **The carried term** said "repaid by gains" without saying which gains. Now:
+   - Action gains repay a negative carried term, even with actions full, so the repeatables always lead back to 99.
+   - Word and deed gains don't repay it: they raise their pools, so nothing counts twice.
+   - A positive carried term is trimmed whenever the sum would pass 99, so it never becomes a second cushion.
+5. **Small gaps:**
+   - The own-shrine cycle had no amount. It is now +3, as meditation's.
+   - For a three-pick virtue, the action band "under its start" clashed with "full". Exemplary is now checked first,
+     and the start counts as at most 37.
+   - The word and deed bands had no cuts. They are now above 0, a third, two thirds, and full.
+
+**The example, recounted.**
+- **The paladin's Honor after the first hour: 75** (1985's 70).
+  - Words: 5 (Lord British) + 12 (the four pledges) + 2 (Dupre's and Publius's honor topics) + 1 (Trinsic's guard
+    greeted) = 20 raw. At 0.48 a point, that is 9.6.
+  - Deeds: the rune's 3 and its find's 1. That is 4 of the 14 raw that make 12, so 3.4.
+  - So 62 + 9.6 + 3.4 = 75.
+- **Humility after the boast: 49.** Lord British's virtue topic gives 0.6, plus 23 in actions and 25 in deeds.
