@@ -125,7 +125,7 @@ describe('Remastered’s places, drawn', () => {
       const [x, y] = [i % 11, Math.floor(i / 11)];
       const drawn = s.at(x, y);
       s.p.draw.tile(0, x, y); // drawn over, then drawn alone again: the same figure as the view's
-      cells[i].figure();
+      cells[i].figure!();
       expect(s.at(x, y), `${x},${y}`).toEqual(drawn);
     }
   });
