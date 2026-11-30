@@ -60,10 +60,10 @@ const REPEATABLES: readonly Repeatable[] = ['victory', 'roomCleared', 'fledInnoc
 
 /**
  * The counters every record holds from the start, at 0: the repeatables, and the stats the record's questions and
- * the journal read (town chests stolen, attacks on the innocent, the innocent killed). Others may be added; these are
- * there so that counting never lengthens the record by a key.
+ * the journal read (town chests stolen, attacks on the innocent, the innocent killed, blood given at a healer's).
+ * Others may be added; these are there so that counting never lengthens the record by a key.
  */
-export const COUNTERS: readonly string[] = [...REPEATABLES, 'townChests', 'innocentAttacks', 'innocentKills'];
+export const COUNTERS: readonly string[] = [...REPEATABLES, 'townChests', 'innocentAttacks', 'innocentKills', 'bloodGiven'];
 
 const VIRTUES = 8;
 const VENDORS = 4;

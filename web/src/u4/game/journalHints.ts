@@ -68,7 +68,10 @@ export const SYLLABLE_KEEPERS: readonly Teller[] = [
   [4, 1],
 ];
 
-/** How each virtue rises and falls (the audit's section 1, its last table), in the port's words. */
+/**
+ * How each virtue rises and falls under Classic's rules (the audit's section 1, its last table), in the port's words.
+ * Story's and Modern's karma is another's (karma/sources.ts): their hint names what is still open instead (virtueHint).
+ */
 const RISES = [
   "It rises as reagents are paid for in full; a town's chest taken, a short payment and the skull lower it.",
   'It rises with gold given to beggars and the innocent spared; harm to the innocent lowers it.',
@@ -216,14 +219,16 @@ const SPIRITUALITY = 6;
 const shrinePlace = (v: number): number => 25 + v;
 
 /**
- * A virtue's hint: how it rises and falls; where its shrine lies (Spirituality's, on no square: not how it is reached);
+ * A virtue's hint: how it rises and falls - Classic's (RISES), or, given `open` (Story's and Modern's karma/hints.ts
+ * openHints), what is still open to it; where its shrine lies (Spirituality's, on no square: not how it is reached);
  * who knows its mantra; the town its rune lies in, and who tells of it.
  */
-export function virtueHint(g: U4Game, v: number): string {
+export function virtueHint(g: U4Game, v: number, open?: readonly string[]): string {
   const exe = g.data.exe;
   const [x, y] = exe.places[shrinePlace(v) - 1];
   const shrine = v === SPIRITUALITY ? 'Its shrine stands on no square of the land.' : `Its shrine lies ${whereIs(g, x, y)}.`;
-  return `${RISES[v]} ${shrine} ${ask(g, MANTRA_TELLERS[v])} knows its mantra. ${runeHint(g, v)}`;
+  const rises = !open ? RISES[v] : open.length ? `Still open: ${open.join('. ')}.` : 'Nothing more is open to it.';
+  return `${rises} ${shrine} ${ask(g, MANTRA_TELLERS[v])} knows its mantra. ${runeHint(g, v)}`;
 }
 
 /**

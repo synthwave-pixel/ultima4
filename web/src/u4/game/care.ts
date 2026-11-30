@@ -12,7 +12,7 @@ import { startFight } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, ON_FOOT } from './move.ts';
-import { pay as earn } from './karma/engine.ts';
+import { count, pay as earn } from './karma/engine.ts';
 import { ask, letter, mark, narrate, pay, say, sayAs, shopIndex, tinted, trade, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log } from './talk.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
@@ -120,6 +120,7 @@ async function blood(g: U4Game, view: ShopView | null): Promise<void> {
     deed(g, 'blood', (t) => log(g, t));
     const before = mark(g);
     earn(g, 'a:bloodFirst', (t) => log(g, t));
+    count(g, 'bloodGiven'); // Sacrifice's card (karma/hints.ts statLines)
     await tinted(g, before, () => say(g, l.greatHelp));
     s.members[0].hp -= BLOOD;
   } else deed(g, 'bloodRefused', (t) => log(g, t));

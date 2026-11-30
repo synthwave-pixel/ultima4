@@ -191,6 +191,8 @@ describe('trades, healers and Hawkwind', () => {
     steps(give.g, give.p, ['No', 'Yes']);
     await talkTo(give.g, give.dir, fakeView());
     expect(give.g.karma.done.filter((d) => d === 'a:bloodFirst')).toHaveLength(1);
+    // Each gift counted for Sacrifice's card (karma/hints.ts statLines), the first paid once.
+    expect(give.g.karma.counts.bloodGiven).toBe(2);
     const refuse = shop(BRITAIN, 'healer');
     refuse.g.options.input = 'controller';
     Object.assign(refuse.g.s.members[0], { hp: 400, maxHp: 400, status: 'G' });
@@ -200,6 +202,7 @@ describe('trades, healers and Hawkwind', () => {
     expect(refuse.g.s.karma).toEqual(before);
     expect(refuse.g.karma.debt[SACRIFICE]).toEqual({});
     expect(refuse.g.karma.done).not.toContain('a:bloodFirst');
+    expect(refuse.g.karma.counts.bloodGiven).toBe(0);
   });
 
   it('pays Hawkwind’s virtue asked, and his first counsel', async () => {

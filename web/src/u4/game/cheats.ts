@@ -17,8 +17,9 @@
  * (u4Lexicon.ts). The Word of Passage, kept whole, marks its three syllables heard - the journal shows them and the
  * Codex's lists offer them (codex.ts) - and "infinity" is offered whole at the top of the Codex's last list.
  *
- * None of the players' tier costs karma (plan 12a's ruling): Ultima V charges its Modern karma's own Deeds pool, and
- * Ultima IV's Modern has no such pool, only the eight virtues the quest is made of.
+ * Modern charges the players' tier (the karma spec's "Modes"): each cheat applied is a wrong, Honesty 1 into its debt,
+ * atoned at its shrine - quietly, no line said and nothing tinted. Story charges nothing, nor does the development
+ * tier in any mode. Its Karma... shows the working of Story's and Modern's karma (karma/model.ts) beside Classic's.
  */
 
 import { devMode, enableDevMode } from '../../devMode.ts';
@@ -39,7 +40,9 @@ import { ITEM } from './search.ts';
 import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
 import { addStock, stockCap } from './stock.ts';
-import { elevate } from './karma/engine.ts';
+import { classicKarma, elevate, wrong } from './karma/engine.ts';
+import { readVirtue, type PoolReading } from './karma/model.ts';
+import { buildSources } from './karma/sources.ts';
 
 export interface Cheat {
   label: string;
@@ -308,6 +311,34 @@ function raiseVirtue(g: U4Game, v: number): void {
   else if (k[v] !== 0) k[v] = 99;
 }
 
+/** A number for the working: whole, or to two places. */
+const fig = (n: number): string => (Number.isInteger(n) ? `${n}` : n.toFixed(2));
+const poolWorking = (name: string, p: PoolReading): string =>
+  `${name}: raw ${fig(p.raw)}, offered ${fig(p.offered)}, open ${fig(p.open)}, bar ${fig(p.bar)}, fill ${fig(p.fill)}, share ${fig(p.share)}, surplus ${fig(p.surplus)}.`;
+
+/**
+ * Virtue v's karma worked out (Karma..., the development tier; the spec's "The report"): Classic's number beside the
+ * new model's meter; each pool's raw, offer, bar, fill and surplus; the actions' A against the start, the debt's
+ * entries, the skull's mark; and the record's counters.
+ */
+export function karmaWorking(g: U4Game, v: number): string {
+  const rec = g.karma;
+  const r = readVirtue(rec, buildSources(g.data), v, g.s.members[0].cls);
+  const a = r.action;
+  const debt = Object.entries(rec.debt[v] ?? {});
+  return [
+    `${g.data.exe.names[151 + v]}: Classic ${classicKarma(g)[v]}, meter ${r.meter}${rec.elevated[v] ? ' (elevated)' : ''}.`,
+    poolWorking('Word', r.word),
+    `Action: A ${fig(a.A)} (start ${rec.starts[v]}), share ${fig(a.share)}, debt ${fig(a.debt)}${a.fill === undefined ? `, earned ${fig(rec.earned[v])}` : `, fill ${fig(a.fill)}`}, surplus ${fig(a.surplus)}.`,
+    poolWorking('Deed', r.deed),
+    `Surplus left ${fig(r.surplus)}, mark ${r.mark}.`,
+    `Debt: ${debt.length ? debt.map(([k, n]) => `${k} ${fig(n)}`).join(', ') : 'none'}.`,
+    `Counters: ${Object.entries(rec.counts)
+      .map(([k, n]) => `${k} ${n}`)
+      .join(', ')}.`,
+  ].join(' ');
+}
+
 /**
  * Go to (the development cheat): out of the place or dungeon the party is in, Britannia's creatures given back, the
  * craft left where it stood; then place `loc` (1-32): a dungeon (but the Abyss) gone into at its first level, as
@@ -445,6 +476,19 @@ export const DEV_CHEATS: Cheat[] = [
     },
   },
   {
+    label: 'Karma...',
+    available: () => true,
+    async apply(g) {
+      const names = g.data.exe.names.slice(151, 159);
+      const v = await choose(
+        g,
+        'Karma',
+        names.map((n) => ({ label: n })),
+      );
+      return v < 0 ? 'No virtue read.' : karmaWorking(g, v);
+    },
+  },
+  {
     label: 'Go to...',
     available: notInFight,
     async apply(g) {
@@ -471,6 +515,18 @@ export const DEV_CHEATS: Cheat[] = [
     },
   },
 ];
+
+/**
+ * Cheat `c` applied: what it said. In Modern a cheat of the players' tier is charged Honesty 1 (the wrong `cheat`),
+ * quietly - nothing tinted, no line of its own; an Eighth it loses is said after the cheat's own words.
+ */
+export async function applyCheat(g: U4Game, c: Cheat): Promise<string> {
+  const said = await c.apply(g);
+  if (g.options.rules !== 'modern' || !CHEATS.includes(c)) return said;
+  const lost: string[] = [];
+  wrong(g, 'cheat', 'cheat', (t) => void lost.push(t));
+  return [said, ...lost].join(' ');
+}
 
 /** The cheats offered here and now. */
 export function cheatsFor(g: U4Game, dev: boolean): Cheat[] {
@@ -513,7 +569,7 @@ export async function cheatsMenu(g: U4Game): Promise<void> {
         continue;
       }
       if (at < 0) return;
-      const said = await list[at].apply(g);
+      const said = await applyCheat(g, list[at]);
       await showText(g, 'Cheats', wrap(said));
     }
   } finally {

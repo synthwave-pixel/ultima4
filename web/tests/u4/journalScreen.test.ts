@@ -78,6 +78,7 @@ describe("the journal's screen (journalScreen.ts)", () => {
 
   it('reads a page: a virtue’s visions', async () => {
     const { g, p } = inBritannia();
+    g.options.rules = 'classic'; // (Story's and Modern's page reads the karma's pools first: karmaJournal.test.ts)
     syncKarma(g); // the virtues' lines read the live numbers, as the play loop's first turn leaves them
     visionSeen(g, 0, 1);
     const virtues = top(g, 'Virtues');
@@ -99,8 +100,9 @@ describe("the journal's screen (journalScreen.ts)", () => {
       return next();
     };
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    // Honesty's hint (how it rises, its shrine, who knows its mantra, its rune) runs past the log: a page, the list again.
-    expect(packed(p)).toContain(pack('Hint: It rises as reagents are paid for in full'));
+    // Honesty's hint (what is still open to it, its shrine, who knows its mantra, its rune) runs past the log: a page,
+    // the list again.
+    expect(packed(p)).toContain(pack('Hint: Still open:'));
     expect(menus.filter((m) => m === 'Virtues').length).toBeGreaterThan(1);
   });
 

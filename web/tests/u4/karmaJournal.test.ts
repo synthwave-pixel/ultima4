@@ -1,0 +1,164 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import type { Rules } from '../../src/game/settings.ts';
+import { readTitleExe } from '../../src/u4/data/titleExe.ts';
+import { applyCheat, CHEATS, DEV_CHEATS, karmaWorking } from '../../src/u4/game/cheats.ts';
+import type { U4Game } from '../../src/u4/game/game.ts';
+import { journalTop, type JournalLine } from '../../src/u4/game/journalPages.ts';
+import { pay, repeat, syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { openHints, poolBands, statLines } from '../../src/u4/game/karma/hints.ts';
+import { debtOf, readVirtue } from '../../src/u4/game/karma/model.ts';
+import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
+import { buildSources } from '../../src/u4/game/karma/sources.ts';
+import { ledger } from '../../src/u4/game/karma/vendors.ts';
+import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { data, memoryStore, party } from './magicHelpers.ts';
+
+beforeAll(() => useLexicon(u4Lexicon(data)));
+beforeEach(memoryStore);
+afterEach(() => useStore());
+
+const [HONESTY, , VALOR, , , HONOR] = [0, 1, 2, 3, 4, 5];
+const PAWS = 13;
+const nothing = (): void => {};
+
+/** A new character of `virtue`'s class (the gypsy's reading for it), under `rules`, the live numbers synced. */
+function newCharacter(virtue: number, rules: Rules = 'story'): U4Game {
+  return withLog(virtue, rules).g;
+}
+
+/** newCharacter's, with its screen (FakePlatform: the log printed). */
+function withLog(virtue: number, rules: Rules = 'story'): { g: U4Game; p: ReturnType<typeof party>['p'] } {
+  const { g, p } = party(1);
+  const reading = readingFor(readTitleExe(data.files.get('TITLE.EXE')), virtue, () => 0);
+  g.s.members[0].cls = virtue;
+  g.s.karma = reading.karma.slice();
+  g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+  g.options.rules = rules;
+  syncKarma(g);
+  return { g, p };
+}
+
+/** Virtue v's card on the Virtues page. */
+const card = (g: U4Game, v: number): JournalLine => journalTop(g)[0].open!.lines[v];
+/** What the card's page reads. */
+const reads = (g: U4Game, v: number): string[] => card(g, v).read!.map((r) => r.text);
+
+describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
+  it('reads a new Story paladin’s Honor in its three pools: no words or deeds yet, actions at their start', () => {
+    const g = newCharacter(HONOR);
+    expect(reads(g, HONOR)).toEqual(expect.arrayContaining(['In word: Untried', 'In action: Steady', 'In deed: Untried']));
+    // Every virtue's actions read Steady at their start, whatever its picks.
+    const other = newCharacter(VALOR);
+    expect(reads(other, HONOR)).toContain('In action: Steady');
+  });
+
+  it('cuts the bands where the spec does', () => {
+    const r = readVirtue(newKarmaRecord(Array<number>(8).fill(25), Array<number>(8).fill(50)), buildSources(data), HONOR, 0);
+    const at = (word: number, A: number, deed = 0) =>
+      poolBands({ ...r, word: { ...r.word, fill: word }, deed: { ...r.deed, fill: deed }, action: { ...r.action, A } }, 25);
+    expect([0, 0.01, 1 / 3, 2 / 3, 1, 1.2].map((f) => at(f, 25).word)).toEqual(['Untried', 'Begun', 'Growing', 'Strong', 'Full', 'Full']);
+    expect(at(0, 25, 0.5).deed).toBe('Growing');
+    // Upright from 25 + 3/4 x 12 = 34; Exemplary at 37, checked first; Fallen under 0, Faltering under the start.
+    expect([-1, 0, 24, 25, 33, 34, 36.9, 37].map((A) => at(0, A).action)).toEqual([
+      'Fallen',
+      'Faltering',
+      'Faltering',
+      'Steady',
+      'Steady',
+      'Upright',
+      'Upright',
+      'Exemplary',
+    ]);
+    expect(poolBands({ ...r, action: { ...r.action, A: 37 } }, 37).action).toBe('Exemplary');
+  });
+
+  it('reads words Growing after the four Trinsic pledges', () => {
+    const g = newCharacter(HONOR);
+    for (const id of ['w:10.1', 'w:10.3', 'w:10.12', 'w:10.14']) pay(g, id, nothing);
+    expect(reads(g, HONOR)).toContain('In word: Growing');
+  });
+
+  it('names who is still to ask on the hint button: "Dupre, in Trinsic" while his pledge is open', () => {
+    const g = newCharacter(HONOR);
+    expect(openHints(g, HONOR)).toContain('Dupre, in Trinsic');
+    expect(card(g, HONOR).hint).toContain('Dupre, in Trinsic');
+    pay(g, 'w:10.1', nothing);
+    expect(openHints(g, HONOR)).not.toContain('Dupre, in Trinsic');
+    // Never a source after the virtue's elevation (the Abyss's altars), and never a karma number.
+    expect(openHints(g, HONOR).join(' ')).not.toMatch(/altar|\d/i);
+  });
+
+  it('names the gold owed to a vendor, the one number a hint gives, and the shrine to atone at', () => {
+    const g = newCharacter(HONOR);
+    const shop = data.exe.shops.reagents.byPlace[PAWS - 1] - 1;
+    ledger(g, shop, 0, 5, nothing);
+    expect(openHints(g, HONESTY)).toContain('The reagent shop in Paws: 10gp');
+    expect(card(g, HONOR).hint).toContain('The reagent shop in Paws: 10gp');
+    wrong(g, 'townChest', 'townChest', nothing);
+    expect(openHints(g, HONOR)).toContain(`Atone at the Shrine of ${data.exe.names[151 + HONOR]}`);
+  });
+
+  it('names an open repeatable for an action virtue under full, and a quest virtue’s open firsts', () => {
+    const g = newCharacter(HONOR);
+    expect(openHints(g, VALOR).length).toBeGreaterThan(0);
+    expect(openHints(g, 4).some((h) => / in [A-Z][a-z]+ not yet given to$/.test(h))).toBe(true);
+  });
+
+  it('counts Valor’s victories on its card', () => {
+    const g = newCharacter(HONOR);
+    for (let i = 0; i < 3; i++) repeat(g, 'victory', nothing);
+    expect(statLines(g, VALOR)).toContain('Victories: 3');
+    expect(reads(g, VALOR)).toContain('Victories: 3');
+    expect(statLines(g, VALOR)).toContain(`Dungeon levels reached: 0 of 56`);
+  });
+
+  it('shows Classic’s card as it was: no pools, stats or open hints', () => {
+    const g = newCharacter(HONOR, 'classic');
+    for (let i = 0; i < 3; i++) repeat(g, 'victory', nothing);
+    const all = [...reads(g, HONOR), ...reads(g, VALOR)].join(' | ');
+    expect(all).not.toMatch(/In word|In action|In deed|Victories/);
+    expect(card(g, HONOR).hint).not.toContain('Dupre, in Trinsic');
+    expect(card(g, HONOR).hint).toMatch(/^It rises/);
+  });
+});
+
+describe('the cheats’ karma (cheats.ts)', () => {
+  const gold = CHEATS.find((c) => c.label === 'Gold +500')!;
+
+  it('charges a Modern cheat Honesty 1, quietly: the cheat’s own words, nothing more', async () => {
+    const { g, p } = withLog(HONOR, 'modern');
+    const log = p.log;
+    expect(await applyCheat(g, gold)).toBe(`Gold: ${g.s.gold}.`);
+    expect(debtOf(g.karma, HONESTY)).toBe(1);
+    expect(p.log).toBe(log);
+    await applyCheat(g, gold);
+    expect(debtOf(g.karma, HONESTY)).toBe(2);
+  });
+
+  it('charges a Story cheat nothing, nor a development cheat in Modern', async () => {
+    const g = newCharacter(HONOR, 'story');
+    await applyCheat(g, gold);
+    expect(debtOf(g.karma, HONESTY)).toBe(0);
+    const m = newCharacter(HONOR, 'modern');
+    await applyCheat(m, DEV_CHEATS.find((c) => c.label === 'Mix 10 of every spell')!);
+    expect(debtOf(m.karma, HONESTY)).toBe(0);
+  });
+
+  it('shows the working on the development tier: Classic’s number beside the meter, the pools, the debt, the counters', () => {
+    expect(DEV_CHEATS.some((c) => c.label === 'Karma...')).toBe(true);
+    const g = newCharacter(HONOR, 'modern');
+    ledger(g, data.exe.shops.reagents.byPlace[PAWS - 1] - 1, 0, 5, nothing);
+    repeat(g, 'victory', nothing);
+    const text = karmaWorking(g, HONOR);
+    expect(text).toMatch(/Classic \d+, meter \d+/);
+    expect(text).toMatch(/Word: raw 0, offered \d+/);
+    // The vendor owed: Honor 2 into its debt, A two under its start.
+    expect(text).toMatch(/Action: A 33 \(start 35\), share \d+, debt 2/);
+    expect(text).toMatch(/Deed: raw /);
+    expect(text).toContain('Debt: vendor:2 2.');
+    expect(text).toContain('victory 1');
+  });
+});

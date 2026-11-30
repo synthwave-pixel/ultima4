@@ -314,6 +314,7 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     'Mystic arms',
     'The companions',
     'Raise a virtue...',
+    'Karma...',
     'Go to...',
   ];
 

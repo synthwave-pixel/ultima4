@@ -31,6 +31,9 @@ import {
   type Tip,
   virtueHint,
 } from './journalHints.ts';
+import { openHints, poolBands, statLines } from './karma/hints.ts';
+import { readVirtue } from './karma/model.ts';
+import { buildSources } from './karma/sources.ts';
 import { ITEM } from './search.ts';
 import { PLACE_FILES } from './town.ts';
 import { bandWord } from './virtue.ts';
@@ -125,6 +128,20 @@ function virtueLine(g: U4Game, v: number): JournalLine {
       dim: !mantra && !turned,
     },
   ];
+  // Story's and Modern's karma (karma/hints.ts): its three pools in words, and the counts of its acts - never a number
+  // of karma. Classic's card shows neither.
+  const karma = g.options.rules !== 'classic';
+  if (karma) {
+    const bands = poolBands(readVirtue(g.karma, buildSources(g.data), v, s.members[0].cls), g.karma.starts[v]);
+    read.push(
+      { text: '', dim: false },
+      { text: `In word: ${bands.word}`, dim: false },
+      { text: `In action: ${bands.action}`, dim: false },
+      { text: `In deed: ${bands.deed}`, dim: false },
+      { text: '', dim: false },
+      ...statLines(g, v).map((text) => ({ text, dim: false })),
+    );
+  }
   for (const c of seen) read.push({ text: '', dim: false }, { text: g.data.exe.shrine.visions[v][c - 1], dim: false });
   if (elevated) read.push({ text: '', dim: false }, { text: `Elevated. Its rune: ${runeLetter(g.data.exe.codex, v)}.`, dim: false });
   const band = elevated ? 'Elevated' : (bandWord(s.karma[v]) ?? '');
@@ -134,7 +151,7 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   return {
     ...line,
     note: state.length ? state.join(' ') : 'Nothing yet known of its shrine.',
-    hint: virtueHint(g, v),
+    hint: virtueHint(g, v, karma ? openHints(g, v) : undefined),
     read,
   };
 }
