@@ -56,13 +56,13 @@ import { fightMarks, type FightShow } from './fightShow.ts';
 import { autoShown } from './autocombat.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
-import { chestUnder, deftest, openChest } from './chest.ts';
+import { chestRisk, chestUnder, deftest, openChest } from './chest.ts';
 import { afterStep, creaturesTurn, fire, fireRisk, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
-import { easedKarma, keepsEighth, lowers, showVirtues } from './virtue.ts';
-import { syncKarma } from './karma/engine.ts';
+import { easedKarma, keepsEighth, showVirtues } from './virtue.ts';
+import { pay, syncKarma } from './karma/engine.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
@@ -421,6 +421,10 @@ export class U4Play implements MoveWorld {
   tookCraft(slot: number): void {
     const t = this.g.town;
     if (t?.left?.slot === slot) t.left = null;
+  }
+  /** A moongate travelled (move.ts MoveWorld.gated): the gate's first, in the new model (karma/engine.ts). */
+  gated(phase: number): void {
+    pay(this.g, `a:gate:${phase}`, (t) => this.say(t));
   }
   /** The effects a move asked for (move.ts MoveWorld.effect), played once it is made (sounded). */
   private readonly asked: EffectName[] = [];
@@ -1304,7 +1308,7 @@ export class U4Play implements MoveWorld {
       if (who < 0) return fromMenu ? BACK : false;
       if (fromMenu) say('Get Chest!');
     }
-    if (chestUnder(g) === 'map' && !(await keepsEighth(g, lowers(g, 'townChest')))) {
+    if (chestUnder(g) === 'map' && !(await keepsEighth(g, chestRisk(g)))) {
       this.refresh();
       return 'held';
     }

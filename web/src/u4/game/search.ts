@@ -25,6 +25,8 @@ import { dungeonHarm, here, setCell } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
 import { addStock, stockCap } from './stock.ts';
 import { logFit } from './logFit.ts';
+import { paid } from './karma/engine.ts';
+import { logMark } from './karma/tint.ts';
 
 /** What Search needs of the play screen: the log, the party panel, the view (and Peer's, for the telescope). */
 export interface SearchView extends VisionView {
@@ -96,17 +98,19 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   }
   const row = items.search.finds.find((f) => f.place === s.location && f.x === s.x && f.y === s.y);
   const nothing = (): true => (say(l.nothingHere), true);
-  /** C_8D4B: "You find...", honor up 5. */
-  const found = (line: string): void => {
+  /** C_8D4B: "You find...", honor up 5; in the new model, `what`'s deeds (finding). */
+  const found = (line: string, what: Found): void => {
+    const since = logMark(g);
     say(l.youFind);
     deed(g, 'find', say);
     say(line);
+    finding(g, what, say, since);
   };
   /** One of the bell, horn, wheel, book or candle: its bit, once. */
-  const item = (bit: number, line: string): true => {
+  const item = (bit: number, line: string, what: Found): true => {
     if (has(g, bit)) return nothing();
     s.items |= 1 << bit;
-    found(line);
+    found(line, what);
     experience(g, 400);
     return true;
   };
@@ -118,7 +122,7 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
     if (!reagentReady(g, which)) return nothing();
     if (g.options.rules === 'classic') s.lastFound = s.moves & 0xf0;
     else g.virtue.found[which - NIGHTSHADE] = s.moves & 0xf0;
-    found(line);
+    found(line, which === MANDRAKE ? 'mandrake' : 'nightshade');
     const n = (g.random(0, 255) & 7) + 2;
     const was = s.reagents[which];
     s.reagents[which] = addStock(was, n, stockCap(g.options.rules, 'consumable'));
@@ -132,7 +136,7 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   const stone = (bit: number, line: string, moons: boolean): true => {
     if (s.stones & (1 << bit) || (moons && !newMoons(g))) return nothing();
     s.stones |= 1 << bit;
-    found(line);
+    found(line, `stone${bit}`);
     experience(g, 200);
     return true;
   };
@@ -140,7 +144,7 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   const mystic = (kind: 'armour' | 'weapon', line: string): true => {
     if (holdsMystic(g, kind) || !avatar(g)) return nothing();
     (kind === 'armour' ? s.armours : s.weapons)[MYSTIC[kind]] = MYSTIC_COUNT;
-    found(line);
+    found(line, kind === 'armour' ? 'mysticArmour' : 'mysticWeapons');
     experience(g, 400);
     return true;
   };
@@ -148,15 +152,15 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   if (!row) nothing();
   else if (row.what === 'mandrake') reagent(MANDRAKE, l.mandrake);
   else if (row.what === 'nightshade') reagent(NIGHTSHADE, l.nightshade);
-  else if (row.what === 'bell') item(ITEM.bell, l.bell);
-  else if (row.what === 'horn') item(ITEM.horn, l.horn);
-  else if (row.what === 'wheel') item(ITEM.wheel, l.wheel);
-  else if (row.what === 'book') item(ITEM.book, l.book);
-  else if (row.what === 'candle') item(ITEM.candle, l.candle);
+  else if (row.what === 'bell') item(ITEM.bell, l.bell, 'bell');
+  else if (row.what === 'horn') item(ITEM.horn, l.horn, 'horn');
+  else if (row.what === 'wheel') item(ITEM.wheel, l.wheel, 'wheel');
+  else if (row.what === 'book') item(ITEM.book, l.book, 'book');
+  else if (row.what === 'candle') item(ITEM.candle, l.candle, 'candle');
   // C_8EA8: the skull at the new moons, not had and never cast into the Abyss.
   else if (row.what === 'skull') {
     if (has(g, ITEM.castSkull) || !newMoons(g)) nothing();
-    else item(ITEM.skull, l.skull);
+    else item(ITEM.skull, l.skull, 'skull');
   } else if (row.what === 'blackStone') stone(BLACK_STONE, l.blackStone, true);
   else if (row.what === 'whiteStone') stone(WHITE_STONE, l.whiteStone, false);
   else if (row.what === 'mysticArmour') mystic('armour', l.mysticArmour);
@@ -167,14 +171,42 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   return done;
 }
 
+/** What Search finds, as the new model's finds name it (karma/sources.ts FINDS): the runes and stones by virtue. */
+type Found =
+  | 'mandrake'
+  | 'nightshade'
+  | 'bell'
+  | 'horn'
+  | 'wheel'
+  | 'skull'
+  | 'book'
+  | 'candle'
+  | 'mysticArmour'
+  | 'mysticWeapons'
+  | `rune${number}`
+  | `stone${number}`;
+
+/**
+ * `what` found, in the new model (karma/engine.ts, every mode): the find's deed (`d:find:<what>`, Honor's), and a
+ * rune's, a stone's or a principle's thing's own (`d:rune:<v>`, `d:stone:<v>`, `d:thing:<book|candle|bell>`) - the
+ * words said since `since` (logMark) tinted.
+ */
+function finding(g: U4Game, what: Found, say: (text: string) => void, since: number): void {
+  paid(g, `d:find:${what}`, say, since);
+  const n = what.slice(-1);
+  if (what.startsWith('rune')) paid(g, `d:rune:${n}`, say, since);
+  else if (what.startsWith('stone')) paid(g, `d:stone:${n}`, say, since);
+  else if (what === 'book' || what === 'candle' || what === 'bell') paid(g, `d:thing:${what}`, say, since);
+}
+
 /** C_90C5: the rune of the place's virtue (D_2904's row for the place: its bit, its name D_1E98[151 + row]), once. */
-function rune(g: U4Game, found: (line: string) => void, nothing: () => void): void {
+function rune(g: U4Game, found: (line: string, what: Found) => void, nothing: () => void): void {
   const s = g.s;
   const items = g.data.exe.items;
   const i = items.search.runes.findIndex((r) => r.place === s.location);
   if (i < 0 || s.runes & items.search.runes[i].bit) return nothing();
   s.runes |= items.search.runes[i].bit;
-  found(`${items.search.lines.runeOf} ${g.data.exe.names[151 + i]}!`);
+  found(`${items.search.lines.runeOf} ${g.data.exe.names[151 + i]}!`, `rune${i}`);
   experience(g, 100);
 }
 
@@ -378,8 +410,10 @@ async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
     // C_B93F: the dungeon's stone (D_0884), once; honor up 5, 200 experience to the Avatar.
     const i = s.location - FIRST_DUNGEON;
     s.stones |= 1 << i;
+    const since = logMark(g);
     say(`${w.findThe} ${g.data.exe.items.stoneColours[i]} ${w.stone}`);
     deed(g, 'find', say);
+    finding(g, `stone${i}`, say, since);
     experience(g, 200);
     return true;
   }

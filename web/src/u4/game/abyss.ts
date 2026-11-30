@@ -25,6 +25,7 @@ import { choose } from '../../game/menu.ts';
 import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { codexChamber } from './codex.ts';
+import { pay } from './karma/engine.ts';
 import { ITEM } from './search.ts';
 import { matches, readWord } from './talk.ts';
 import type { UseView } from './use.ts';
@@ -133,6 +134,8 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   if (c < 0) return view.say(noEffect);
   if (!(s.stones & (1 << c))) return view.say(t.none);
   if (c !== z) return view.say(noEffect);
+  // The altar of virtue z answered: its deed in the new model (karma/engine.ts; paid after the virtue's elevation).
+  pay(g, `d:altar:${z}`, (text) => view.say(text));
   if (z === LAST) return codexChamber(g, view);
   setCell(g, z, s.x, s.y, LADDER_DOWN);
   view.say(t.changes);

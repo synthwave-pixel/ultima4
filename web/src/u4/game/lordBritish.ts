@@ -19,6 +19,7 @@ import { playSetPiece } from './music.ts';
 import { log, matches, readLine, says, unaskedFirst, yesNo } from './talk.ts';
 import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
+import { movedSince, movesMark, pay } from './karma/engine.ts';
 
 /** mItems' bits (U4.H): the bell, book and candle; the key's three parts. */
 const BELL = 4;
@@ -45,22 +46,30 @@ export function levelFor(xp: number): number {
   return level;
 }
 
+/** A member raised: what is said of them, and the levels they were raised through (the last theirs now). */
+export interface Raised {
+  said: string;
+  levels: number[];
+}
+
 /**
  * C_E4C3: each member whose hit points are short of their level's (100 a level) raised to it, healed and Good, and
- * their strength, dexterity and intelligence up 1-8 each (C_E498: U4_RND1(7)+1), 50 at most; what is said of each.
+ * their strength, dexterity and intelligence up 1-8 each (C_E498: U4_RND1(7)+1), 50 at most; what is said of each, and
+ * the levels each passed (from the one their hit points held: the new model's raisings, karma/engine.ts).
  */
-export function levelUp(p: Party, rand: () => number): string[] {
-  const said: string[] = [];
+export function levelUp(p: Party, rand: () => number): Raised[] {
+  const raised: Raised[] = [];
   for (let i = 0; i < p.size; i++) {
     const m = p.members[i];
     const level = levelFor(m.xp);
     if (m.maxHp >= level * 100) continue;
+    const was = Math.max(1, Math.floor(m.maxHp / 100));
     m.maxHp = m.hp = level * 100;
     m.status = 'G';
     for (const stat of ['str', 'dex', 'int'] as const) m[stat] = Math.min(50, m[stat] + (rand() & 7) + 1);
-    said.push(`${m.name}\nThou art now Level ${level}`);
+    raised.push({ said: `${m.name}\nThou art now Level ${level}`, levels: Array.from({ length: level - was }, (_, k) => was + 1 + k) });
   }
-  return said;
+  return raised;
 }
 
 /**
@@ -96,12 +105,15 @@ async function pause(g: U4Game): Promise<void> {
   await speech.pause(g);
 }
 
-/** C_E21E: his help, a part at a time. */
+/** C_E21E: his help, a part at a time - first asked, the new model's (karma/engine.ts), his words in its tint. */
 async function help(g: U4Game): Promise<void> {
   const t = g.data.exe;
   const parts = t.lbHelp[helpFor(g.s)];
+  const before = movesMark(g);
+  pay(g, 'a:lbHelp', (text) => log(g, text));
+  const moved = movedSince(g, before);
   for (let i = 0; i < parts.length; i++) {
-    await says(g, i === 0 ? t.lbSays.heSays + parts[i] : parts[i]);
+    await says(g, i === 0 ? t.lbSays.heSays + parts[i] : parts[i], moved);
     if (i < parts.length - 1) await pause(g);
   }
 }
@@ -181,8 +193,12 @@ export async function lordBritish(g: U4Game): Promise<void> {
     const others = s.size >= 3 ? t.worthy : s.size === 2 ? `${t.theeAlso}${s.members[1].name}!` : '';
     await says(g, `${t.welcome}${avatar.name}${others}`);
     // The name a line, its level the next (says reflows a line's breaks).
-    for (const said of levelUp(s, () => g.random(0, 255))) {
-      for (const line of said.split('\n')) await says(g, line);
+    for (const { said, levels } of levelUp(s, () => g.random(0, 255))) {
+      // Each level raised to, the new model's (karma/engine.ts): the words of it in its tint.
+      const before = movesMark(g);
+      for (const n of levels) pay(g, `a:lbRaise:${n}`, (text) => log(g, text));
+      const moved = movedSince(g, before);
+      for (const line of said.split('\n')) await says(g, line, moved);
       await warble(g, 'levelUp'); // C_E4C3: each level flashed, sound(9, 0xC0)
     }
     await says(g, t.ask);

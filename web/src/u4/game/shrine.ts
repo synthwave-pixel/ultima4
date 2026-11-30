@@ -18,7 +18,9 @@
  *
  * The owner's rules (docs/u4-virtue-audit.md, decision 7): in Story and Modern a wrong mantra costs its 3 but gives
  * the hundred moves back (Classic spends them before the mantras, as both 1985 versions); Hawkwind's farewell no longer
- * shares them (hawkwind.ts).
+ * shares them (hawkwind.ts). Story's and Modern's karma (karma/engine.ts) reads the shrine anew: its first entry, its
+ * first cycle and two visions pay, each cycle atones 3 of the virtue's own debt, and a wrong mantra costs nothing
+ * there (its 3 are Classic's numbers', kept beside).
  */
 
 import type { Item } from '../../game/menu.ts';
@@ -29,7 +31,8 @@ import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
 import { log, matches, readWord, tell } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
-import { elevate } from './karma/engine.ts';
+import { atone, elevate, movedSince, movesMark, pay, type Say } from './karma/engine.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 import { cameTo, visionSeen } from './journal.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
@@ -153,6 +156,23 @@ export function drawRune(g: U4Game, v: number): void {
     }
 }
 
+/**
+ * `cycles` meditated at virtue `v`'s own shrine, in the new model (karma/engine.ts; kept in every mode): the shrine's
+ * first cycle (`a:shrine:<v>`), the debt atoned 3 a cycle (never an earning, so never an Eighth lost), and the first
+ * and second of its visions seen (`d:vision1:<v>`, `d:vision2:<v>`), counting the one this meditation grants
+ * (`vision`; none at an elevation, its rune shown instead). Which way the meters moved (movedSince), for the tint.
+ */
+function meditated(g: U4Game, v: number, cycles: number, vision: boolean, say: Say): -1 | 0 | 1 {
+  const before = movesMark(g);
+  pay(g, `a:shrine:${v}`, say);
+  atone(g, v, cycles, say);
+  const seen = new Set(g.journal.visions.filter((n) => Math.floor(n / 3) === v));
+  if (vision) seen.add(v * 3 + cycles - 1);
+  if (seen.size >= 1) pay(g, `d:vision1:${v}`, say);
+  if (seen.size >= 2) pay(g, `d:vision2:${v}`, say);
+  return movedSince(g, before);
+}
+
 /** C_E72C's meditation, the party seated before the altar of virtue `v`. */
 async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
   const t = g.data.exe.shrine;
@@ -196,7 +216,11 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
     last = said;
   }
   if (cycles !== 3 || s.karma[v] !== 99) {
+    // Story's and Modern's karma first (karma/engine.ts), so the words of it are tinted as it moved.
+    const since = logMark(g);
+    const moved = meditated(g, v, cycles, true, say);
     await tell(g, l.pure);
+    tintSince(g, since, moved);
     deed(g, 'meditation', say, cycles);
     view.panel();
     await aKey(g, () => view.idle?.());
@@ -211,6 +235,7 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
       await playEffect(g, 'avatarhood');
       await g.p.sleep(FLASH_MS);
     });
+    meditated(g, v, cycles, false, say);
     elevate(g, v); // an Eighth both systems share (karma/engine.ts)
     view.panel();
     await aKey(g, () => view.idle?.());
@@ -232,6 +257,7 @@ export async function shrine(g: U4Game, view: ShrineView, loc: number): Promise<
     await tell(g, g.data.exe.shrine.lines.noRune);
     return;
   }
+  pay(g, `d:shrine:${v}`, (t) => view.say(t)); // its shrine first entered (karma/engine.ts)
   view.show(readShrineMap(g.data.files.get('SHRINE.CON')));
   playSetPiece(g, 'shrine'); // the shrine's tune as the meditation opens, the Apple II's (music.ts)
   try {

@@ -74,6 +74,8 @@ export interface MoveWorld {
   inTown?: boolean;
   /** The silver horn sounding (use.ts: spell_sta 1): the Isle of Deeds' daemons kept away (C_27D9). */
   hornSounding?: boolean;
+  /** The gate of Felucca's phase `phase` travelled (play.ts: the new model's first, karma/engine.ts). */
+  gated?(phase: number): void;
   /** An effect the move sounds (audio/soundMap.ts), played once it is made (play.ts, sounding.ts moveSounds). */
   effect?(name: EffectName): void;
   /**
@@ -142,6 +144,7 @@ function moongate(w: MoveWorld, t: number): Moved | null {
   if (t !== GATE_OPEN) return null;
   if (w.p.trammel === 4 && w.p.felucca === 4) return 'shrine';
   [w.p.x, w.p.y] = w.gates[w.p.felucca];
+  w.gated?.(w.p.felucca);
   w.effect?.('moongate');
   return 'moved';
 }

@@ -18,6 +18,7 @@
 import { syllables } from '../data/codexText.ts';
 import type { TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
+import { pay } from './karma/engine.ts';
 
 /** A note: who said it, where (a place 1-16, a shrine 0x19-0x20, 0 Britannia), the move, and the clue words in it. */
 export interface JournalNote {
@@ -292,6 +293,16 @@ export function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): 
 }
 
 /**
+ * Each mantra heard by now, whole (journalPages.ts's own test: Mu is not "much"), its deed paid in the new model
+ * (`d:mantra:<v>`, karma/engine.ts, every mode; once).
+ */
+function mantrasHeard(g: U4Game): void {
+  g.data.exe.shrine.mantras.forEach((m, v) => {
+    if (g.words.forStub(m, true) !== null) pay(g, `d:mantra:${v}`, () => {});
+  });
+}
+
+/**
  * What was said to the party (talk.ts's `says`): the things, stones, syllables and companions named heard of; and, said
  * by someone talked to, a clue of theirs taken down - a townsman's by their record (clueFields: every clue of theirs
  * that says the same words heard at once, as Yew's Silent's "Beh..." to each topic), Lord British's where its words name
@@ -299,6 +310,7 @@ export function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): 
  * Hawkwind's but his counsel (noteSaid).
  */
 export function heard(g: U4Game, text: string): void {
+  mantrasHeard(g);
   const said = flow(text);
   // (What the party sees of someone, C_A4B4's look, is no word of theirs: "a mystic wizard" is no mystic arms.)
   if (!said || said.startsWith('You see ')) return;

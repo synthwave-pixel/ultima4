@@ -10,7 +10,10 @@
 
 import { burn } from './blows.ts';
 import type { U4Game } from './game.ts';
-import { deed } from './virtue.ts';
+import { deed, lowers } from './virtue.ts';
+import { atRisk, count, movedSince, movesMark, wrong } from './karma/engine.ts';
+import { ASKERS } from './karma/sources.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 import { harmFor, partyHit } from './wanderers.ts';
 import { here, setCell } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
@@ -49,6 +52,29 @@ export function deftest(g: U4Game, able: (i: number) => boolean): number {
   return Math.max(0, best);
 }
 
+/** A town's chest's wrong (karma/engine.ts): one entry for them all, atoned. */
+const TOWN_CHEST = 'townChest';
+
+/**
+ * The key of the confession belied by a town's chest taken here (karma/engine.ts wrong, once a place): where an asker
+ * of intent in this place (karma/sources.ts ASKERS.intent) was answered No - its word paid - else null.
+ */
+function beliedHere(g: U4Game): string | null {
+  const place = g.s.location;
+  const confessed = ASKERS.intent.some((id) => Number(id.split('.')[0]) === place && g.karma.done.includes(`w:${id}`));
+  return confessed ? `belied:${place}` : null;
+}
+
+/**
+ * The Eighths a town's chest taken here would lose, in the live system: Classic's column, or the new model's chest
+ * and, where a confession here would be belied, that (karma/engine.ts atRisk, by their real keys).
+ */
+export function chestRisk(g: U4Game): number[] {
+  if (g.karma.live === 'classic') return lowers(g, 'townChest');
+  const belied = beliedHere(g);
+  return [...new Set([...atRisk(g, 'townChest', TOWN_CHEST), ...(belied ? atRisk(g, 'belied', belied) : [])])];
+}
+
 /** C_722F, C_7150, C_70F1: the chest underfoot opened by member `opener` (-1: no one, every trap evaded). */
 export function openChest(g: U4Game, opener: number, say: (text: string) => void): void {
   const s = g.s;
@@ -57,15 +83,24 @@ export function openChest(g: U4Game, opener: number, say: (text: string) => void
     say('Not Here!');
     return;
   }
+  const since = logMark(g);
+  const before = movesMark(g);
   if (which === 'dungeon') setCell(g, s.z, s.x, s.y, 0);
   else if (which === 'map') {
     g.town!.map[s.y * 32 + s.x] = FLOOR;
     deed(g, 'townChest', say);
+    // The new model's (karma/engine.ts, every mode): the town's chest, and a confession here belied (once a place).
+    wrong(g, 'townChest', TOWN_CHEST, say);
+    count(g, 'townChests');
+    const belied = beliedHere(g);
+    if (belied) wrong(g, 'belied', belied, say);
   } else {
     const n = g.monsters;
     [n.tile[which], n.baseTile[which]] = [0, 0];
   }
   springChest(g, opener, say);
+  // The act's words in the tint of what it moved: a town's chest, red.
+  tintSince(g, since, movedSince(g, before));
 }
 
 /** C_7150 and C_70F1: an opened chest's trap, sprung on `opener` (-1: every trap evaded), and its gold. */

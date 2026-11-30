@@ -18,6 +18,8 @@ import { ABYSS, enterDungeon, intoHythloth } from './dungeon.ts';
 import { abyssOpen } from './abyss.ts';
 import { playEffect } from '../audio/effects.ts';
 import { craftSlot, isCraft, spareSlot } from './slots.ts';
+import { paid } from './karma/engine.ts';
+import { logMark } from './karma/tint.ts';
 
 /** The places' files, by location 1-16 (C_3E30's D_0824, EXPLO's D_1738): NAME.ULT and NAME.TLK. */
 export const PLACE_FILES: readonly string[] = [
@@ -88,6 +90,9 @@ export function load(g: U4Game, file: string, floor: 1 | 2): void {
   g.town = { map: town.map, talk: readTalk(g.data.files.get(`${PLACE_FILES[g.s.location - 1]}.TLK`)), floor, door: null };
 }
 
+/** U4_LOC.H: Moonglow, the first of the eight towns, each its virtue's (Honesty's first). */
+const FIRST_TOWN = 5;
+
 /** The log's width in either interface (play.ts, enhanced.ts LOG_RIGHT: columns 0x18 to 0x26). */
 const LOG_WIDTH = 15;
 
@@ -136,10 +141,13 @@ export function enter(g: U4Game, say: (text: string) => void, before: () => void
   }
   // The place's name centred in the log in capitals, as Ultima V names a town it enters (LOG_WIDTH: either interface's).
   const shown = name.toUpperCase();
+  const since = logMark(g);
   say(`Enter ${kind}!\n\n${' '.repeat(Math.max(0, (LOG_WIDTH - shown.length) >> 1))}${shown}\n`);
   before();
   s.location = loc;
   entered(g, loc);
+  // A virtue's town first entered (Moonglow, Honesty's, to Magincia): its deed, the words tinted (karma/engine.ts).
+  if (loc >= FIRST_TOWN && loc < FIRST_TOWN + 8) paid(g, `d:town:${loc - FIRST_TOWN}`, say, since);
   s.outX = s.x;
   s.outY = s.y;
   g.outMonsters = copyNpcs(g.monsters);

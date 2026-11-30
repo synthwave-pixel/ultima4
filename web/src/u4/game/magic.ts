@@ -36,7 +36,9 @@ import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
 import { BACK, chooseInPlay, type Back } from './playList.ts';
 import { pickMember } from './memberPick.ts';
-import { ABYSS, ahead, cell, light, setCell, stepFrom } from './dungeon.ts';
+import { ABYSS, ahead, cell, light, reached, setCell, stepFrom } from './dungeon.ts';
+import { paid } from './karma/engine.ts';
+import { logMark } from './karma/tint.ts';
 import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
 
@@ -56,6 +58,8 @@ interface Handler {
 const AURA_TURNS = 10;
 const SHIP_LAST = 0x13;
 const LORD_BRITISH = 0x5e;
+/** The spell Resurrect (D_216E's R). */
+const RESURRECT = 17;
 const BALRON = 0xfc;
 /** C_636D: the undead - ghost, phantom... (TIL_9C, TIL_BC, TIL_C4, TIL_E4). */
 const UNDEAD = new Set([0x9c, 0xbc, 0xc4, 0xe4]);
@@ -157,8 +161,11 @@ export function randomBare(g: U4Game, z: number): [number, number] | null {
   return null;
 }
 
-/** SPL_Y_up (-1) and SPL_Z_down (1): a level up or down to a bare cell - "Failed!" in the Abyss, at the bottom, or for none; up from level 1 out. */
-function climbSpell(g: U4Game, by: -1 | 1): boolean {
+/**
+ * SPL_Y_up (-1) and SPL_Z_down (1): a level up or down to a bare cell - "Failed!" in the Abyss, at the bottom, or for
+ * none; up from level 1 out. A level so reached is reached as by a ladder (dungeon.ts reached).
+ */
+function climbSpell(g: U4Game, view: MagicView, by: -1 | 1): boolean {
   const s = g.s;
   if (s.location === ABYSS || (by > 0 && s.z === 7)) return false;
   if (s.z + by < 0) {
@@ -169,6 +176,7 @@ function climbSpell(g: U4Game, by: -1 | 1): boolean {
   if (!to) return false;
   s.z += by;
   [s.x, s.y] = to;
+  reached(g, (t) => view.say(t), logMark(g));
   return true;
 }
 
@@ -474,8 +482,8 @@ const HANDLERS: Handler[] = [
     },
   },
   /* X X-it */ { refuse: dungeonOnly, run: (g) => ((g.s.z = -1), true) },
-  /* Y Y-up */ { refuse: dungeonOnly, run: (g) => climbSpell(g, -1) },
-  /* Z Z-down */ { refuse: dungeonOnly, run: (g) => climbSpell(g, 1) },
+  /* Y Y-up */ { refuse: dungeonOnly, run: (g, view) => climbSpell(g, view, -1) },
+  /* Z Z-down */ { refuse: dungeonOnly, run: (g, view) => climbSpell(g, view, 1) },
 ];
 
 /**
@@ -498,6 +506,7 @@ export async function castSpell(
   const exe = g.data.exe;
   const l = exe.magic.lines;
   const h = HANDLERS[spell];
+  const since = logMark(g);
   view.say(`${exe.spellNames[spell]}!`);
   if (s.mixtures[spell] === 0) {
     view.say(l.noneLeft);
@@ -536,8 +545,22 @@ export async function castSpell(
   await playEffect(g, 'castNotes', cost); // C_63B4: sound(10, the cost), then the warble flashed
   await warble(g, 'warble', 0x60 + spell);
   if (auraIs(g, 'N') || !(await h.run(g, view, caster, answer))) failed(g, view);
+  else firsts(g, view, spell, caster, answer, since);
   view.panel();
   return 'cast';
+}
+
+/**
+ * A spell cast that worked, in the new model (karma/engine.ts, every mode): the spell first cast; Cure and Heal first
+ * cast on another member; a companion first raised - the cast's words, said since `since` (logMark), tinted.
+ */
+function firsts(g: U4Game, view: MagicView, spell: number, caster: number, on: unknown, since: number): void {
+  const say = (t: string): void => view.say(t);
+  paid(g, `a:spell:${spell}`, say, since);
+  const other = typeof on === 'number' && on !== caster;
+  if (spell === CURE && other) paid(g, 'a:curedOther', say, since);
+  if (spell === HEAL && other) paid(g, 'a:healedOther', say, since);
+  if (spell === RESURRECT) paid(g, 'a:raised', say, since);
 }
 
 /**

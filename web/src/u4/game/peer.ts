@@ -11,6 +11,8 @@
 import { Colour } from '../../ui/colours.ts';
 import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
+import { paid } from './karma/engine.ts';
+import { logMark } from './karma/tint.ts';
 import { playSetPiece } from './music.ts';
 import { inWindow, windowAt, type Window } from './wanderers.ts';
 import { cell, seen } from './dungeon.ts';
@@ -178,7 +180,9 @@ export async function peer(g: U4Game, view: VisionView, say: (text: string) => v
     say(`${t.peer.lines.peerAt} ${t.common.what}`);
     return;
   }
+  const since = logMark(g);
   say(`${t.peer.lines.peerAt} ${t.peer.lines.aGem}`);
   g.s.gems--;
+  paid(g, 'a:peer', say, since); // a gem first peered into (karma/engine.ts)
   await vision(g, view);
 }

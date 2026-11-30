@@ -27,6 +27,8 @@ import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
 import { ABYSS_MOUTH, abyssAltar, atMouth, onAbyssAltar, USED } from './abyss.ts';
 import { soundAfter } from './sounding.ts';
+import { atRisk, movedSince, movesMark, pay, skullAloft, skullCast, wrong } from './karma/engine.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
 export interface UseView {
@@ -96,7 +98,7 @@ export async function useCommand(g: U4Game, view: UseView, fromMenu = false): Pr
   // B: nothing used - or, asked from a Commands menu, that menu again (B one level back: playList.ts).
   if (i < 0) return fromMenu ? BACK : false;
   // Story asks before the skull held aloft would lose an Eighth (decision 5): No uses nothing, no turn.
-  if (things[i].what === 'skull' && !atAbyss(g) && !(await keepsEighth(g, lowers(g, 'skullAloft')))) {
+  if (things[i].what === 'skull' && !atAbyss(g) && !(await keepsEighth(g, aloftRisk(g)))) {
     view.draw();
     return false;
   }
@@ -152,6 +154,21 @@ export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<v
   } else skull(g, say);
 }
 
+/** Jude's promise (Minoc's record 6: Yes to his question, the word paid) to cast the skull away. */
+const JUDE = 'w:9.6';
+const promised = (g: U4Game): boolean => g.karma.done.includes(JUDE);
+/** Jude's promise broken (karma/engine.ts wrong): its once-only key. */
+const BROKEN = 'judeBroken';
+
+/**
+ * The Eighths the skull held aloft would lose, in the live system: Classic's column, or the new model's mark and, the
+ * promise made, Jude's promise broken (karma/engine.ts atRisk).
+ */
+function aloftRisk(g: U4Game): number[] {
+  if (g.karma.live === 'classic') return lowers(g, 'skullAloft');
+  return [...new Set([...atRisk(g, 'mark'), ...(promised(g) ? atRisk(g, 'judeBroken', BROKEN) : [])])];
+}
+
 /**
  * C_05CE: at the Abyss's mouth the skull cast in, every virtue up 10, gone for good; anywhere else held aloft, every
  * creature about gone - a fight's foes, Britannia's creatures, a town's people - all but Lord British, every virtue
@@ -165,10 +182,16 @@ function skull(g: U4Game, say: (text: string) => void): void {
     soundAfter(g, 'tremor');
     soundAfter(g, 'shakeClicks');
   }
+  const since = logMark(g);
+  const before = movesMark(g);
   if (atAbyss(g)) {
     say(l.skullCast);
     s.items = (s.items | (1 << ITEM.castSkull)) & ~(1 << ITEM.skull);
     deed(g, 'skullCast', say);
+    // The new model (karma/engine.ts): the mark lifted, the deed of it; Jude's promise kept, made and never broken.
+    skullCast(g, say);
+    if (promised(g) && !g.karma.done.includes(`x:${BROKEN}`)) pay(g, 'a:judeKept', say);
+    tintSince(g, since, movedSince(g, before));
     return;
   }
   say(l.skullAloft);
@@ -187,6 +210,10 @@ function skull(g: U4Game, say: (text: string) => void): void {
   for (let i = (g.town ? 32 : CREATURES) - 1; i >= 0; i--)
     if (n.baseTile[i] !== LORD_BRITISH) [n.tile[i], n.baseTile[i], n.movement[i], n.talk[i]] = [0, 0, 0, 0];
   deed(g, 'skullAloft', say);
+  // The new model (karma/engine.ts): the skull's mark, once ever; Jude's promise, made, broken (once).
+  skullAloft(g, say);
+  if (promised(g)) wrong(g, 'judeBroken', BROKEN, say);
+  tintSince(g, since, movedSince(g, before));
 }
 
 /**

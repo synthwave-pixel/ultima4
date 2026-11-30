@@ -17,10 +17,19 @@ import { Colour } from '../../ui/colours.ts';
 import type { U4Game } from './game.ts';
 import { chooseSpell, drawSpellCard, makeable, recipe, type MagicView } from './spellCard.ts';
 import { addStock, stockCap } from './stock.ts';
+import { paid } from './karma/engine.ts';
+import { logMark } from './karma/tint.ts';
 
-/** The mixture made of `mask`'s reagents (already spent): "Success!" for `spell`'s recipe, "It Fizzles!" else. */
+/** The eight reagents, a bit each in a recipe's mask (0x80 >> r: Sulfur Ash the top). */
+const REAGENTS = 8;
+
+/**
+ * The mixture made of `mask`'s reagents (already spent): "Success!" for `spell`'s recipe, "It Fizzles!" else. A
+ * success pays each of its reagents first mixed (`a:mix:<r>`, karma/engine.ts: every mode), its words tinted.
+ */
 function made(g: U4Game, view: MagicView, spell: number, mask: number, n: number): void {
   const l = g.data.exe.magic.lines;
+  const since = logMark(g);
   view.say(l.youMix);
   if (g.data.exe.magic.recipes[spell] !== mask) {
     view.say(l.fizzles);
@@ -28,6 +37,7 @@ function made(g: U4Game, view: MagicView, spell: number, mask: number, n: number
   }
   view.say(l.success);
   g.s.mixtures[spell] = addStock(g.s.mixtures[spell], n, stockCap(g.options.rules, 'consumable'));
+  for (let r = 0; r < REAGENTS; r++) if (mask & (0x80 >> r)) paid(g, `a:mix:${r}`, (t) => view.say(t), since);
 }
 
 /** The keyboard's way (CMD_Mix's "Reagent:"): letters A-H put one in, Enter mixes. False for Escape (all put back). */

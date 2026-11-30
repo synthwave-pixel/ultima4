@@ -23,11 +23,24 @@ import { partyHit } from './wanderers.ts';
 import { FOUND, markCells, SEEN } from './levelMap.ts';
 import { playEffect } from '../audio/effects.ts';
 import { plainWord } from './plainName.ts';
+import { paid, pay, type Say } from './karma/engine.ts';
+import { logMark } from './karma/tint.ts';
+import { HUMILITY, SPIRITUALITY } from './virtue.ts';
 
 /** D_0894: the dungeons' files, by location 0x11-0x18. */
 export const DUNGEON_FILES = ['DECEIT', 'DESPISE', 'DESTARD', 'WRONG', 'COVETOUS', 'SHAME', 'HYTHLOTH', 'ABYSS'] as const;
 export const FIRST_DUNGEON = 0x11;
 export const ABYSS = 0x18;
+/** Each dungeon's virtue, Deceit's Honesty in virtue order but the last two: Hythloth Humility's, the Abyss Spirituality's. */
+const DUNGEON_VIRTUE = [0, 1, 2, 3, 4, 5, HUMILITY, SPIRITUALITY];
+
+/**
+ * The level the party stands on reached (karma/engine.ts, in every mode): each of a dungeon's levels 2-8 first reached
+ * pays its deed (`d:depth:<dungeon>:<level>`), the words said since `since` (logMark) tinted.
+ */
+export function reached(g: U4Game, say: Say, since: number): void {
+  paid(g, `d:depth:${g.s.location - FIRST_DUNGEON}:${g.s.z + 1}`, say, since);
+}
 
 /**
  * The dungeon the party is in: its levels as they now stand, its file (the rooms, read as C_7FFD reads them), and the
@@ -172,9 +185,13 @@ export function klimb(g: U4Game, say: (text: string) => void): boolean {
     say(`${plainWord(w.klimb)} ${g.data.exe.items.common.what}`);
     return false;
   }
+  const since = logMark(g);
   say(`${plainWord(w.klimb)} ${w.up}`);
   void playEffect(g, 'ladderUp');
-  if (--g.s.z >= 0) say(`${w.toLevel} ${g.s.z + 1}`);
+  if (--g.s.z >= 0) {
+    say(`${w.toLevel} ${g.s.z + 1}`);
+    reached(g, say, since);
+  }
   return true;
 }
 
@@ -185,8 +202,10 @@ export function descend(g: U4Game, say: (text: string) => void): boolean {
     say(`${w.descend} ${g.data.exe.items.common.what}`);
     return false;
   }
+  const since = logMark(g);
   g.s.z++;
   say(`${w.descend} ${w.downToLevel} ${g.s.z + 1}`);
+  reached(g, say, since);
   void playEffect(g, 'ladderDown');
   return true;
 }
@@ -202,11 +221,13 @@ export function light(g: U4Game): void {
 
 /** CMD_Ignite: "Ignite Torch!" - "Not Here!" outside a dungeon, "None left!" with none - a torch's light. */
 export function ignite(g: U4Game, say: (text: string) => void): void {
+  const since = logMark(g);
   say(words(g).ignite);
   if (!g.inDungeon) return say(g.data.exe.items.common.notHere);
   if (g.s.torches === 0) return say(g.data.exe.magic.lines.noneLeft);
   g.s.torches--;
   light(g);
+  paid(g, 'a:torch', say, since); // the first torch lit below (karma/engine.ts)
   void playEffect(g, 'torch');
 }
 
@@ -225,6 +246,8 @@ function begin(g: U4Game): void {
   g.s.facing = EAST;
   g.s.z = 0;
   entered(g, g.s.location);
+  // Its dungeon first entered: the virtue's deed (karma/engine.ts; the Abyss's paid after Spirituality's elevation).
+  pay(g, `d:dungeon:${DUNGEON_VIRTUE[g.s.location - FIRST_DUNGEON]}`, () => {});
 }
 
 /**

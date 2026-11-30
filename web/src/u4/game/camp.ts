@@ -19,6 +19,8 @@ import { underParty } from './battle.ts';
 import { startFight, type CombatView } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
+import { paid } from './karma/engine.ts';
+import { logMark } from './karma/tint.ts';
 import { playSetPiece } from './music.ts';
 import { manaCap, ON_FOOT } from './move.ts';
 
@@ -100,7 +102,9 @@ export async function holeUp(g: U4Game, view: CampView): Promise<void> {
       m.hp = Math.min(m.maxHp, m.hp + (g.options.rules === 'classic' ? bcd(roll) : roll) + NIGHT);
       m.mp = manaCap(m.cls, m.int);
     }
+    const since = logMark(g);
     say(l.healed);
+    paid(g, 'a:camp', say, since); // the first camp that rested the party (karma/engine.ts)
   }
   view.show(null);
   view.panel();
