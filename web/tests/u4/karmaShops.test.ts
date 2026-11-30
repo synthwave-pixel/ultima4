@@ -144,6 +144,28 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     await buy(amends, 1);
     expect(await buy(amends, 9)).toContain('Amends');
   });
+
+  it('captions Classic’s dial Short! alone: no Amends or Square, Classic having no ledger', async () => {
+    const b = shop(MOONGLOW, 'reagents');
+    b.g.options.rules = 'classic';
+    syncKarma(b.g);
+    b.g.s.gold = 100;
+    await buy(b, 1); // the record's ledger owed 10, kept in every mode
+    expect(moonglow(b.g).owed).toBe(10);
+    const captions = await buy(b, 16);
+    expect(captions).toContain('Short!');
+    expect(captions).not.toContain('Square');
+    expect(captions).not.toContain('Amends');
+  });
+
+  it('pays no honest trade for a short payment: the place’s trade is a full payment’s', async () => {
+    const b = shop(MOONGLOW, 'reagents');
+    b.g.s.gold = 100;
+    await buy(b, 1); // short by 5
+    expect(b.g.karma.done).not.toContain('a:trade:5');
+    await buy(b, 6);
+    expect(b.g.karma.done).toContain('a:trade:5');
+  });
 });
 
 describe('trades, healers and Hawkwind', () => {
