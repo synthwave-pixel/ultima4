@@ -110,11 +110,11 @@ describe('a place’s hint (Y)', () => {
     // The first townsman after the companion with a clue to tell: every clue heard but theirs.
     const i = talk().findIndex((r, k) => k > 0 && r && clueFields(g, r).size > 0);
     hearAll(g, 5, i + 1);
-    const hint = placeLine(g, 5).hint!;
+    const hint = placeLine(g, 5).hint;
     expect(hint.endsWith(` Still to hear from: ${look(i)}.`)).toBe(true);
     // Their name, once heard, in place of their look.
     g.journal.heard.push(`5.${i + 1}.name`);
-    expect(placeLine(g, 5).hint!.endsWith(` Still to hear from: ${flow(talk()[i]!.name)}.`)).toBe(true);
+    expect(placeLine(g, 5).hint.endsWith(` Still to hear from: ${flow(talk()[i]!.name)}.`)).toBe(true);
   });
 
   it('names no one once all are heard, nor a companion who has joined', () => {

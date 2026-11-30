@@ -700,8 +700,9 @@
     while (performance.now() - t0 < ms && alive()) {
       if (g.battle) await B.fight();
       if (B.atPrompt()) return true;
-      if (B.waiting() && B.menu()) (await B.eighthAsked()) || (await B.closeMenus());
-      else if (B.waiting() && !B.atPrompt() && g.talkingTo < 0 && !g.battle) {
+      if (B.waiting() && B.menu()) {
+        if (!(await B.eighthAsked())) await B.closeMenus();
+      } else if (B.waiting() && !B.atPrompt() && g.talkingTo < 0 && !g.battle) {
         // A page or a box waiting for A (the speech box's, a cheat's answer).
         B.key('A');
         await sleep(60);
