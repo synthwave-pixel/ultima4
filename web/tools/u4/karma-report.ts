@@ -4,7 +4,8 @@
  * A save's karma worked out in full (the spec's "The report"), so a save a player sends in answers "why isn't Honor
  * 99?" on its own: per virtue, Classic's number and the new meter, each pool's raw, offer, bar, fill and surplus, the
  * debt's entries, every source done or open with its amount, and the counters; then the flags for what cannot happen
- * (an unknown source id, actions outside -33..37, a meter outside 1..99, a chest debt over 3 a chest counted). Run
+ * (what the saved record holds that restoring it drops, an unknown source id, actions outside -33..37, a meter over
+ * 99, a chest debt over 3 a chest counted). Run
  * from web/ with Ultima IV's files in gamedata/ultima4:
  *
  *   node --import ./tools/node-ts.mjs tools/u4/karma-report.ts <save.json>
@@ -31,13 +32,15 @@ export function karmaCheck(saveJson: string, data: U4Data): { text: string; flag
   const s = readParty(fromBase64(d.save));
   const cls = s.members[0].cls;
   // As restoreU4 reads it: the saved record as far as it is sound, a save from before it an empty one.
-  const rec = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(cls), s.karma));
+  // What the save holds that restoring it would drop (a negative earned, a debt entry under 0), flagged as saved.
+  const faults: string[] = [];
+  const rec = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(cls), s.karma), faults);
   const src = buildSources(data);
   const names = data.exe.names.slice(151, 159);
   const classic = rec.live === 'classic' ? s.karma : rec.classic;
   const out = [`Karma record: ${rec.live === 'classic' ? "Classic's numbers live" : "the model's meters live"}, Avatar ${names[cls]}.`, ''];
   for (let v = 0; v < 8; v++) out.push(...virtueWorking(rec, src, v, cls, names[v], classic[v], true), '');
-  const flags = karmaFlags(rec, src, cls, names);
+  const flags = [...faults.map((f) => `saved record: ${f}`), ...karmaFlags(rec, src, cls, names)];
   out.push(flags.length ? `Flags:\n${flags.map((f) => `  ${f}`).join('\n')}` : 'Flags: none.');
   return { text: out.join('\n'), flags };
 }
