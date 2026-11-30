@@ -39,6 +39,7 @@ import { ITEM } from './search.ts';
 import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
 import { addStock, stockCap } from './stock.ts';
+import { elevate } from './karma/engine.ts';
 
 export interface Cheat {
   label: string;
@@ -296,10 +297,14 @@ function shipBerth(g: U4Game): [number, number] | null {
   return best;
 }
 
-/** One step up for virtue `v`: to 99, ready for its shrine; from 99, elevated (0, an Eighth of Avatarhood). */
+/**
+ * One step up for virtue `v`: to 99, ready for its shrine; from 99, elevated (an Eighth of Avatarhood, shared by both
+ * karma systems: karma/engine.ts elevate). The 99 is g.s.karma's alone: the new model, where live, reads its own
+ * again at its next change.
+ */
 function raiseVirtue(g: U4Game, v: number): void {
   const k = g.s.karma;
-  if (k[v] === 99) k[v] = 0;
+  if (k[v] === 99) elevate(g, v);
   else if (k[v] !== 0) k[v] = 99;
 }
 

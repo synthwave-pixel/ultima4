@@ -75,7 +75,7 @@ export function titleScene(g: U4Game): 'ega' | 'remastered' | 'look' {
 }
 
 /**
- * A new character's game forgets the last one's own: its notes, tips given, the virtues' throttles, the journal and the
+ * A new character's game forgets the last one's own: its notes, tips given, the virtues' state, the journal and the
  * dungeons' maps, and the land seen (the world map's fog). The karma record is already the new character's, begun
  * from the gypsy's reading (newGame.ts), which comes before this.
  */

@@ -24,7 +24,7 @@ import type { U4Game } from './game.ts';
 import { levelFor, lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
-import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
+import { deed, keepsEighth, lowers } from './virtue.ts';
 import { heard, journalNotice, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
@@ -154,11 +154,11 @@ const tierTurned = (g: U4Game): boolean => g.s.moves >> 4 !== g.s.lastKarmaTalk;
 
 /**
  * C_A163: the record's question, and the party's Yes or No - humility weighed where the record says: a boast -5, a
- * humble answer +10 once in the tier. The timer is the Apple II's (TALK.s:633-659, decision 9 of the virtue audit,
- * every mode): a boast sets it, and a humble answer that pays; any other answer leaves it (the PC reset it after
- * every answer, so a plain question answered kept the next alms back).
+ * humble answer +10 once in the tier (Classic's numbers, in every mode). The timer is the Apple II's (TALK.s:633-659,
+ * decision 9 of the virtue audit, every mode): a boast sets it, and a humble answer that pays; any other answer leaves
+ * it (the PC reset it after every answer, so a plain question answered kept the next alms back).
  */
-async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
+async function question(g: U4Game, r: TalkRecord): Promise<void> {
   await says(g, r.question);
   // Story asks before a boast would lose an Eighth (decision 5), the question asked again on No.
   let yes: boolean | null;
@@ -177,24 +177,17 @@ async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
     }
     await says(g, r.yes);
   } else {
-    if (r.humility && humblePays(g, slot)) deed(g, 'humble', say);
+    if (r.humility && tierPays(g)) deed(g, 'humble', say);
     await says(g, r.no);
   }
 }
 
-/** Who a townsman is, for what is counted of them: the place and their conversation's record. */
-const whoIs = (g: U4Game, slot: number): string => `${g.s.location}.${g.monsters.talk[slot]}`;
-
 /**
- * Whether a humble answer pays now: Classic once in the tier (the timer then set); Story and Modern each asker once a
- * game (decision 2: 50 to 99 in five answers to the same townsman was a farm), the timer set as Classic's.
+ * Whether a humble answer or alms pay Classic's numbers now: once in the tier, the timer then set - Classic's
+ * throttle, in every mode (Story's and Modern's karma is the new model's).
  */
-function humblePays(g: U4Game, slot: number): boolean {
-  if (easedKarma(g.options.rules)) {
-    const who = whoIs(g, slot);
-    if (g.virtue.humble.includes(who)) return false;
-    g.virtue.humble.push(who);
-  } else if (!tierTurned(g)) return false;
+function tierPays(g: U4Game): boolean {
+  if (!tierTurned(g)) return false;
   g.s.lastKarmaTalk = talkTier(g);
   return true;
 }
@@ -420,21 +413,7 @@ async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   await says(g, `${r.pronoun} says: Oh, Thank thee! I shall never forget thy kindness!`);
   const say = (t: string): void => log(g, t);
   if (s.gold === 0) deed(g, 'lastGold', say);
-  if (almsPays(g, slot)) deed(g, 'alms', say);
-}
-
-/**
- * Whether alms pay now: Classic once in the tier (the timer then set); Story and Modern each beggar once in a hundred
- * moves (decision 2: a gold piece to the same beggar every sixteen moves was a farm), the timer set as Classic's.
- */
-function almsPays(g: U4Game, slot: number): boolean {
-  if (easedKarma(g.options.rules)) {
-    const who = whoIs(g, slot);
-    if (g.virtue.alms[who] === hundred(g.s)) return false;
-    g.virtue.alms[who] = hundred(g.s);
-  } else if (!tierTurned(g)) return false;
-  g.s.lastKarmaTalk = talkTier(g);
-  return true;
+  if (tierPays(g)) deed(g, 'alms', say);
 }
 
 /** The answer to a topic, as its TLK_ handler prints it. */
@@ -482,7 +461,7 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
       if (await join(g, r, slot)) return;
     } else if (said === 'give') await give(g, r, slot);
     else await answer(g, r, said);
-    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r, slot);
+    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r);
   }
   await says(g, 'Bye.');
 }

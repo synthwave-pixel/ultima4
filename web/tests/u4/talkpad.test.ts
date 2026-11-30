@@ -11,6 +11,7 @@ import { enter, klimb } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
+import { classicKarma } from '../../src/u4/game/karma/engine.ts';
 
 const data = loadU4Data(u4Files());
 
@@ -60,7 +61,7 @@ describe('talk, by controller alone', () => {
     expect(menus.find((m) => m.length)?.[0]).toBe('Talk (east)'); // the first key is the play loop's, no menu up
     expect(menus.some((m) => m.includes('nature'))).toBe(true);
     expect(p.log).toMatch(/You say: No/);
-    expect(g.s.karma[7]).toBe(60);
+    expect(classicKarma(g)[7]).toBe(60); // Classic's humility 10, in every mode
     expect(p.log).toMatch(/Bye\./);
   });
 });

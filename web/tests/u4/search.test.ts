@@ -8,6 +8,7 @@ import { search, somethingHere, type SearchView } from '../../src/u4/game/search
 import { enter } from '../../src/u4/game/town.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
+import { classicKarma } from '../../src/u4/game/karma/engine.ts';
 
 beforeEach(memoryStore);
 afterEach(() => useStore());
@@ -59,7 +60,7 @@ describe('Search (CMD_Search)', () => {
     // (The log's window wraps the words: read as one line.)
     expect(p.log.replace(/\s+/g, ' ')).toMatch(/Search\.\.\. You find\.\.\. The Bell of Courage! .*Search\.\.\. Nothing Here!/);
     expect(g.s.items & BELL).toBe(BELL);
-    expect(g.s.karma[HONOR]).toBe(55);
+    expect(classicKarma(g)[HONOR]).toBe(55); // Classic's honor 5, in every mode
     expect(g.s.members[0].xp).toBe(500);
     // And by the keyboard's S, the horn's.
     const horn = on('horn');

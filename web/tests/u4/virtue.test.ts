@@ -19,7 +19,7 @@ import { bandWord, DEEDS, deed, newVirtueState, type DeedName } from '../../src/
 import { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
-import { atShop, fakeView, said } from './shopHelpers.ts';
+import { atShop, fakeView } from './shopHelpers.ts';
 import { memoryStore, party } from './magicHelpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -50,65 +50,47 @@ function beside(n: number): { g: U4Game; p: FakePlatform; slot: number } {
 }
 
 describe('the deed table (virtue.ts DEEDS)', () => {
-  it('holds every deed of the audit, by column', () => {
-    const row = (name: DeedName, rules: 'classic' | 'story' | 'modern'): (readonly [number, number | 'coin'])[] => [...DEEDS[name][rules]];
-    // The audit's section 1, Classic's column: 1985's (the Apple II's design, the bugs fixed).
-    expect(row('boast', 'classic')).toEqual([[HUMILITY, -5]]);
-    expect(row('humble', 'classic')).toEqual([[HUMILITY, 10]]);
-    expect(row('alms', 'classic')).toEqual([[COMPASSION, 2]]);
-    expect(row('lastGold', 'classic')).toEqual([[SACRIFICE, 3]]);
-    expect(row('attackInnocent', 'classic')).toEqual([
+  it('holds every deed of the audit: Classic’s column, the one in every mode', () => {
+    const row = (name: DeedName): (readonly [number, number | 'coin'])[] => [...DEEDS[name].classic];
+    // The audit's section 1: 1985's (the Apple II's design, the bugs fixed).
+    expect(row('boast')).toEqual([[HUMILITY, -5]]);
+    expect(row('humble')).toEqual([[HUMILITY, 10]]);
+    expect(row('alms')).toEqual([[COMPASSION, 2]]);
+    expect(row('lastGold')).toEqual([[SACRIFICE, 3]]);
+    expect(row('attackInnocent')).toEqual([
       [COMPASSION, -5],
       [JUSTICE, -3],
       [HONOR, -3],
     ]);
-    expect(row('townChest', 'classic')).toEqual([HONESTY, JUSTICE, HONOR].map((v) => [v, -1]));
-    expect(row('fleeUnhurt', 'classic')).toEqual([
+    expect(row('townChest')).toEqual([HONESTY, JUSTICE, HONOR].map((v) => [v, -1]));
+    expect(row('fleeUnhurt')).toEqual([
       [VALOR, -2],
       [SACRIFICE, -2],
     ]);
-    expect(row('battleLost', 'classic')).toEqual([[VALOR, -2]]);
-    expect(row('fledInnocent', 'classic')).toEqual([
+    expect(row('battleLost')).toEqual([[VALOR, -2]]);
+    expect(row('fledInnocent')).toEqual([
       [COMPASSION, 2],
       [JUSTICE, 2],
     ]);
-    expect(row('foeFlees', 'classic')).toEqual([
+    expect(row('foeFlees')).toEqual([
       [COMPASSION, 1],
       [JUSTICE, 1],
     ]);
-    expect(row('victory', 'classic')).toEqual([[VALOR, 'coin']]);
-    expect(row('memberKilled', 'classic')).toEqual([[SACRIFICE, 1]]);
-    expect(row('reagents', 'classic')).toEqual([HONESTY, JUSTICE, HONOR].map((v) => [v, 2]));
-    expect(row('reagentsShort', 'classic')).toEqual([HONESTY, JUSTICE, HONOR].map((v) => [v, -4]));
-    expect(row('blood', 'classic')).toEqual([[SACRIFICE, 5]]);
-    expect(row('bloodRefused', 'classic')).toEqual([[SACRIFICE, -5]]);
-    expect(row('hawkwind', 'classic')).toEqual([[SPIRITUALITY, 3]]);
-    expect(row('find', 'classic')).toEqual([[HONOR, 5]]);
-    expect(row('skullAloft', 'classic')).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map((v) => [v, -5]));
-    expect(row('skullCast', 'classic')).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map((v) => [v, 10]));
-    expect(row('meditation', 'classic')).toEqual([[SPIRITUALITY, 3]]);
-    expect(row('wrongMantra', 'classic')).toEqual([[SPIRITUALITY, -3]]);
-    expect(row('killCreature', 'classic')).toEqual([]);
-    expect(row('killTownsman', 'classic')).toEqual([]);
-    // Decisions 6 and 8.
-    expect(row('victory', 'modern')).toEqual([[VALOR, 1]]);
-    expect(row('memberKilled', 'modern')).toEqual([]);
-    expect(row('killCreature', 'modern')).toEqual([[COMPASSION, -2]]);
-    expect(row('killTownsman', 'modern')).toEqual([
-      [COMPASSION, -5],
-      [JUSTICE, -5],
-    ]);
-    // Decision 8 in Story too (the owner's follow-up); decision 6 Modern's alone.
-    for (const name of ['victory', 'memberKilled'] as const) expect(row(name, 'story')).toEqual(row(name, 'modern'));
-    for (const name of ['killCreature', 'killTownsman'] as const) expect(row(name, 'story')).toEqual(row(name, 'classic'));
-    // The dungeons' decision 6, Modern's alone: valor for a room of evil foes left all dead (plan 7b).
-    expect([row('roomCleared', 'classic'), row('roomCleared', 'story'), row('roomCleared', 'modern')]).toEqual([[], [], [[VALOR, 1]]]);
-    // Every other deed the same amounts in every column (Story's and Modern's differ by their throttles).
-    for (const name of Object.keys(DEEDS) as DeedName[])
-      if (!['victory', 'memberKilled', 'killCreature', 'killTownsman', 'roomCleared'].includes(name)) {
-        expect(row(name, 'story')).toEqual(row(name, 'classic'));
-        expect(row(name, 'modern')).toEqual(row(name, 'classic'));
-      }
+    expect(row('victory')).toEqual([[VALOR, 'coin']]);
+    expect(row('memberKilled')).toEqual([[SACRIFICE, 1]]);
+    expect(row('reagents')).toEqual([HONESTY, JUSTICE, HONOR].map((v) => [v, 2]));
+    expect(row('reagentsShort')).toEqual([HONESTY, JUSTICE, HONOR].map((v) => [v, -4]));
+    expect(row('blood')).toEqual([[SACRIFICE, 5]]);
+    expect(row('bloodRefused')).toEqual([[SACRIFICE, -5]]);
+    expect(row('hawkwind')).toEqual([[SPIRITUALITY, 3]]);
+    expect(row('find')).toEqual([[HONOR, 5]]);
+    expect(row('skullAloft')).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map((v) => [v, -5]));
+    expect(row('skullCast')).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map((v) => [v, 10]));
+    expect(row('meditation')).toEqual([[SPIRITUALITY, 3]]);
+    expect(row('wrongMantra')).toEqual([[SPIRITUALITY, -3]]);
+    // Story's and Modern's columns are retired (their karma is the new model's): no deed holds one, nor a Modern-only row.
+    for (const name of Object.keys(DEEDS) as DeedName[]) expect(Object.keys(DEEDS[name]).sort()).toEqual(['classic', 'throttle']);
+    for (const gone of ['roomCleared', 'killCreature', 'killTownsman']) expect(gone in DEEDS).toBe(false);
   });
 
   it('applies a deed through karma_inc and karma_dec: 99 at most, an Eighth lost from 0, never wrapped', () => {
@@ -210,16 +192,26 @@ describe('the deed table (virtue.ts DEEDS)', () => {
     expect([b.g.s.karma[HUMILITY], b.g.s.lastKarmaTalk]).toEqual([45, 2]);
   });
 
-  it('keeps the virtues’ state in the save', () => {
+  it('keeps the virtues’ state in the save, passing over an older save’s retired throttles', () => {
     const g = new U4Game(data, new FakePlatform());
     expect(g.virtue).toEqual(newVirtueState());
-    g.virtue.alms['6.16'] = 3;
-    g.virtue.humble.push('6.14');
-    Object.assign(g.virtue, { blood: 4, hawkwind: 5, fled: 6 });
+    Object.assign(g.virtue, { hawkwind: 5, found: [16, 32] });
     const saved = parseU4(JSON.stringify(serializeU4(g)));
     const back = new U4Game(data, new FakePlatform());
     restoreU4(back, saved);
     expect(back.virtue).toEqual(g.virtue);
+    // A save from before the throttles of Story's and Modern's deeds were retired: theirs passed over, the rest kept.
+    (saved as { virtue?: unknown }).virtue = {
+      alms: { '6.16': 3 },
+      humble: ['6.14'],
+      blood: 4,
+      hawkwind: 5,
+      fled: 6,
+      reagents: true,
+      found: [16, 32],
+    };
+    restoreU4(back, saved);
+    expect(back.virtue).toEqual({ hawkwind: 5, found: [16, 32] });
     // An older save, none kept: a fresh state.
     delete (saved as { virtue?: unknown }).virtue;
     restoreU4(back, saved);
@@ -227,45 +219,29 @@ describe('the deed table (virtue.ts DEEDS)', () => {
   });
 });
 
-describe('Story’s and Modern’s throttles (decision 2, decision 7)', () => {
-  const EASED = ['story', 'modern'] as const;
+describe('Classic’s throttles, in every mode (Classic’s column runs beside the new model)', () => {
+  const RULES = ['classic', 'story', 'modern'] as const;
   const no = ['nature', 'No'];
 
-  it('counts each humility asker’s No once a game in Story and Modern', async () => {
-    for (const rules of EASED) {
+  it('pays a humble answer once in the talk tier, the same townsman again in the next', async () => {
+    for (const rules of RULES) {
       const { g, p } = beside(14); // Julio
       g.options.rules = rules;
       g.words.learn(g, 'nature');
       g.s.moves = 32;
       g.s.lastKarmaTalk = 0;
+      steps(g, p, [...no, ...no, K.Escape]);
+      await talkTo(g, 'E');
+      expect(g.s.karma[HUMILITY], rules).toBe(60);
+      g.s.moves = 48;
       steps(g, p, [...no, K.Escape]);
       await talkTo(g, 'E');
-      g.s.moves = 5000; // the tier long turned
-      steps(g, p, [...no, K.Escape]);
-      await talkTo(g, 'E');
-      expect(g.s.karma[HUMILITY]).toBe(60);
-      expect(g.virtue.humble).toEqual(['6.14']);
-      // A boast still costs, every time.
-      steps(g, p, ['nature', 'Yes', 'nature', 'Yes', K.Escape]);
-      await talkTo(g, 'E');
-      expect(g.s.karma[HUMILITY]).toBe(50);
+      expect(g.s.karma[HUMILITY], rules).toBe(70);
     }
-    // Classic: once in each tier, the same townsman again.
-    const { g, p } = beside(14);
-    g.options.rules = 'classic';
-    g.words.learn(g, 'nature');
-    g.s.moves = 32;
-    g.s.lastKarmaTalk = 0;
-    steps(g, p, [...no, K.Escape]);
-    await talkTo(g, 'E');
-    g.s.moves = 48;
-    steps(g, p, [...no, K.Escape]);
-    await talkTo(g, 'E');
-    expect(g.s.karma[HUMILITY]).toBe(70);
   });
 
-  it('pays each beggar once in a hundred moves in Story and Modern', async () => {
-    for (const rules of EASED) {
+  it('pays alms once in the talk tier', async () => {
+    for (const rules of RULES) {
       const { g, p } = beside(16); // Sprite
       g.options.rules = rules;
       g.s.gold = 100;
@@ -274,91 +250,47 @@ describe('Story’s and Modern’s throttles (decision 2, decision 7)', () => {
       const give = ['Give', K.Up, Pad.A];
       steps(g, p, [...give, ...give, K.Escape]);
       await talkTo(g, 'E');
-      g.s.moves = 80; // a new tier, the same hundred: nothing
+      expect(g.s.karma[COMPASSION], rules).toBe(52);
+      g.s.moves = 48; // a new tier
       steps(g, p, [...give, K.Escape]);
       await talkTo(g, 'E');
-      expect(g.s.karma[COMPASSION]).toBe(52);
-      g.s.moves = 100;
-      steps(g, p, [...give, K.Escape]);
-      await talkTo(g, 'E');
-      expect(g.s.karma[COMPASSION]).toBe(54);
-      expect(g.virtue.alms).toEqual({ '6.16': 1 });
+      expect(g.s.karma[COMPASSION], rules).toBe(54);
     }
   });
 
-  it('pays the reagents once a visit to the town, never a short payment, in Story and Modern (the owner’s)', async () => {
+  it('pays the reagents at every purchase, and after a short payment too', async () => {
     const buy = ['Sulfur Ash 2gp', K.Up, K.Up, Pad.A];
-    const MOONGLOW = 5;
-    for (const rules of EASED) {
-      const { g, p, dir } = atShop(data, MOONGLOW, 'reagents');
-      const counter = [g.s.x, g.s.y];
+    for (const rules of RULES) {
+      const { g, p, dir } = atShop(data, 5, 'reagents'); // Moonglow's
       g.options.rules = rules;
       g.s.gold = 100;
       g.s.karma.fill(50);
-      // Two purchases paid in full, one talk: +2 once.
-      steps(g, p, ['Yes', ...buy, Pad.A, 'Yes', ...buy, Pad.A, 'No']);
+      steps(g, p, ['Yes', ...buy, Pad.A, 'Yes', ...buy, K.Down, Pad.A, 'No']);
       await talkTo(g, dir, fakeView());
-      expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([52, 52, 52]);
-      // Talked to again in the same visit to the town: nothing more.
-      steps(g, p, ['Yes', ...buy, Pad.A, 'No']);
-      await talkTo(g, dir, fakeView());
-      expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([52, 52, 52]);
-      // Kept in the save: a reload in the town pays nothing more either.
-      expect(g.virtue.reagents).toBe(true);
-      // The town left and entered again: a new visit. A short payment first: -4, and nothing for it - then one paid in
-      // full, +2.
-      g.s.location = 0;
-      [g.s.x, g.s.y] = data.exe.places[MOONGLOW - 1];
-      enter(g, () => {});
-      expect(g.virtue.reagents).toBe(false);
-      [g.s.x, g.s.y] = counter;
-      for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
-      steps(g, p, ['Yes', ...buy, K.Down, Pad.A, 'Yes', ...buy, Pad.A, 'No']);
-      await talkTo(g, dir, fakeView());
-      expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([50, 50, 50]);
+      expect(
+        [HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v]),
+        rules,
+      ).toEqual([50, 50, 50]);
     }
-    // Classic: +2 each purchase, and after a short payment too.
-    const { g, p, dir } = atShop(data, 5, 'reagents');
-    g.options.rules = 'classic';
-    g.s.gold = 100;
-    g.s.karma.fill(50);
-    steps(g, p, ['Yes', ...buy, Pad.A, 'Yes', ...buy, K.Down, Pad.A, 'No']);
-    await talkTo(g, dir, fakeView());
-    expect([HONESTY, JUSTICE, HONOR].map((v) => g.s.karma[v])).toEqual([50, 50, 50]);
   });
 
-  it('asks for blood once in a hundred moves in Story and Modern', async () => {
-    for (const rules of EASED) {
+  it('asks for blood at every goodbye', async () => {
+    for (const rules of RULES) {
       const { g, p, dir } = atShop(data, 6, 'healer'); // Britain's
       g.options.rules = rules;
       g.s.size = 1;
       Object.assign(g.s.members[0], { hp: 800, maxHp: 800, status: 'G' });
       g.s.karma.fill(50);
       g.s.moves = 250;
-      steps(g, p, ['No', 'Yes', 'No']); // no help; blood given; the next visit not asked
+      steps(g, p, ['No', 'Yes', 'No', 'Yes']);
       await talkTo(g, dir, fakeView());
       await talkTo(g, dir, fakeView());
-      expect([g.s.members[0].hp, g.s.karma[SACRIFICE], g.virtue.blood]).toEqual([700, 55, 2]);
-      expect(said(p).match(/give 100pts of thy blood/g)).toHaveLength(1);
-      g.s.moves = 300;
-      steps(g, p, ['No', 'No!']); // asked again: refused, 5 lost
-      await talkTo(g, dir, fakeView());
-      expect(g.s.karma[SACRIFICE]).toBe(50);
+      expect([g.s.members[0].hp, g.s.karma[SACRIFICE]], rules).toEqual([600, 60]);
     }
-    // Classic: at every goodbye.
-    const { g, p, dir } = atShop(data, 6, 'healer');
-    g.options.rules = 'classic';
-    g.s.size = 1;
-    Object.assign(g.s.members[0], { hp: 800, maxHp: 800, status: 'G' });
-    g.s.karma.fill(50);
-    steps(g, p, ['No', 'Yes', 'No', 'Yes']);
-    await talkTo(g, dir, fakeView());
-    await talkTo(g, dir, fakeView());
-    expect([g.s.members[0].hp, g.s.karma[SACRIFICE]]).toEqual([600, 60]);
   });
 
-  it('pays fleeing the innocent only where none was harmed, once in a hundred moves', async () => {
-    const rats = (rules: 'classic' | 'story' | 'modern'): ReturnType<typeof field> => {
+  it('pays fleeing the innocent every time, harmed or not', () => {
+    for (const rules of RULES) {
       const f = field(
         [
           [3, 5],
@@ -370,51 +302,35 @@ describe('Story’s and Modern’s throttles (decision 2, decision 7)', () => {
       );
       f.b.foe = RAT;
       f.g.options.rules = rules;
-      f.g.s.moves = 250;
       f.b.party[0] = { x: 2, y: 5, prevX: 2, prevY: 5 };
-      return f;
-    };
-    for (const rules of EASED) {
-      // Struck one, then fled: nothing.
-      const hit = rats(rules);
-      hit.b.foes[0]!.hp = 50;
-      strikeFoe(hit.g, hit.view, 0, 0, 1); // wounded by the member, not killed
-      expect(hit.b.foes[0]).not.toBeNull();
-      endFightAfter(hit);
-      expect(hit.b.harmed).toBe(true);
-      expect([hit.g.s.karma[COMPASSION], hit.g.s.karma[JUSTICE]]).toEqual([50, 50]);
-      // None harmed: +2 each, once in the hundred.
-      const kind = rats(rules);
-      endFightAfter(kind);
-      expect([kind.g.s.karma[COMPASSION], kind.g.s.karma[JUSTICE]]).toEqual([52, 52]);
-      expect(kind.g.virtue.fled).toBe(2);
-      endFightAfter(kind);
-      expect(kind.g.s.karma[COMPASSION]).toBe(52);
+      f.b.harmed = true;
+      endFightAfter(f);
+      endFightAfter(f);
+      expect(f.g.s.karma[COMPASSION], rules).toBe(54);
     }
-    // Classic: every time, harmed or not.
-    const c = rats('classic');
-    c.b.harmed = true;
-    endFightAfter(c);
-    endFightAfter(c);
-    expect(c.g.s.karma[COMPASSION]).toBe(54);
   });
 
-  it('keeps Hawkwind’s farewell on a timer of his own in Story and Modern, the shrine’s in Classic', async () => {
-    for (const rules of ['classic', ...EASED] as const) {
+  it('pays Hawkwind’s farewell once in the shrine’s hundred; Story and Modern leave that hundred the shrine’s alone', async () => {
+    for (const rules of RULES) {
       const { g, p, dir } = atShop(data, 1, 'hawkwind');
       g.options.rules = rules;
       g.s.members[0].status = 'G';
       g.s.karma.fill(50);
       g.s.moves = 250;
-      g.s.lastMeditation = 2; // a meditation this hundred
+      // A meditation this hundred: nothing.
+      g.s.lastMeditation = 2;
       steps(g, p, ['Take leave']);
       await talkTo(g, dir, fakeView());
-      expect(g.s.karma[SPIRITUALITY]).toBe(rules === 'classic' ? 50 : 53);
-      expect(g.s.lastMeditation).toBe(2);
-      expect(g.virtue.hawkwind).toBe(rules === 'classic' ? -1 : 2);
-      steps(g, p, ['Take leave']);
+      expect(g.s.karma[SPIRITUALITY], rules).toBe(50);
+      // None: +3 once in the hundred.
+      g.s.lastMeditation = 1;
+      steps(g, p, ['Take leave', 'Take leave']);
       await talkTo(g, dir, fakeView());
-      expect(g.s.karma[SPIRITUALITY]).toBe(rules === 'classic' ? 50 : 53);
+      await talkTo(g, dir, fakeView());
+      expect(g.s.karma[SPIRITUALITY], rules).toBe(53);
+      // Classic's farewell sets the shrine's hundred (a party he sends to a shrine "still weary"); Story's and Modern's
+      // keeps its own (decision 7), the shrine free.
+      expect([g.s.lastMeditation, g.virtue.hawkwind], rules).toEqual(rules === 'classic' ? [2, -1] : [1, 2]);
     }
   });
 });
@@ -425,18 +341,19 @@ function endFightAfter(f: ReturnType<typeof field>): void {
   endFight(f.g, f.view, 'fled');
 }
 
-describe('Story’s and Modern’s deeds (decisions 6 and 8)', () => {
-  it('gives valor 1 for every victory over evil in Story and Modern, 0 or 1 in Classic', () => {
-    for (const rules of ['classic', 'story', 'modern'] as const) {
-      const f = field([]);
-      f.g.options.rules = rules;
-      f.g.random = () => 0; // the coin's 0
-      endFight(f.g, f.view, 'won');
-      expect(f.g.s.karma[VALOR]).toBe(rules === 'classic' ? 50 : 51);
-    }
+describe('Classic’s deeds in a fight, in every mode (Story’s and Modern’s karma the new model’s)', () => {
+  it('gives Classic’s valor 0 or 1 for a victory over evil', () => {
+    for (const rules of ['classic', 'story', 'modern'] as const)
+      for (const coin of [0, 1]) {
+        const f = field([]);
+        f.g.options.rules = rules;
+        f.g.random = () => coin;
+        endFight(f.g, f.view, 'won');
+        expect(f.g.s.karma[VALOR], rules).toBe(50 + coin);
+      }
   });
 
-  it('pays no sacrifice for a companion’s death in Story and Modern', async () => {
+  it('pays Classic’s sacrifice 1 for a companion’s death', async () => {
     for (const rules of ['classic', 'story', 'modern'] as const) {
       const f = field([[3, 5]], 2);
       f.g.options.rules = rules;
@@ -453,30 +370,20 @@ describe('Story’s and Modern’s deeds (decisions 6 and 8)', () => {
       const before = f.g.s.karma[SACRIFICE];
       await foesTurn(f.g, f.view);
       expect(f.g.s.members[1].status).toBe('D');
-      expect(f.g.s.karma[SACRIFICE] - before).toBe(rules === 'classic' ? 1 : 0);
+      expect(f.g.s.karma[SACRIFICE] - before, rules).toBe(1);
     }
   });
 
-  it('costs 2 compassion for a creature not evil killed, 5 compassion and 5 justice for a townsman, in Modern alone, in a fight the party began', () => {
-    const kill = (rules: 'classic' | 'story' | 'modern', tile: number, killer = 0, provoked = true): number[] => {
-      const f = field([[3, 5]], 1, 6, tile);
-      f.g.options.rules = rules;
-      f.b.provoked = provoked;
-      strikeFoe(f.g, f.view, 0, killer, 255);
-      expect(f.b.foes[0]).toBeNull();
-      return [f.g.s.karma[COMPASSION], f.g.s.karma[JUSTICE]];
-    };
-    expect(kill('modern', RAT)).toEqual([48, 50]);
-    expect(kill('modern', 0x50)).toEqual([45, 45]); // a guard, as any townsman
-    expect(kill('modern', 0xc0)).toEqual([50, 50]); // an orc: evil
-    expect(kill('modern', RAT, -1)).toEqual([50, 50]); // killed by no member (a field, another foe)
-    // A fight the creatures began (rats coming at the party): nothing (the owner's).
-    expect(kill('modern', RAT, 0, false)).toEqual([50, 50]);
-    expect(kill('modern', 0x50, 0, false)).toEqual([50, 50]);
-    for (const rules of ['classic', 'story'] as const) {
-      expect(kill(rules, RAT)).toEqual([50, 50]);
-      expect(kill(rules, 0x50)).toEqual([50, 50]);
-    }
+  it('moves no Classic number for the innocent killed, in any mode (Modern’s charge for it is the new model’s)', () => {
+    for (const rules of ['classic', 'story', 'modern'] as const)
+      for (const tile of [RAT, 0x50]) {
+        const f = field([[3, 5]], 1, 6, tile);
+        f.g.options.rules = rules;
+        f.b.provoked = true;
+        strikeFoe(f.g, f.view, 0, 0, 255);
+        expect(f.b.foes[0]).toBeNull();
+        expect([f.g.s.karma[COMPASSION], f.g.s.karma[JUSTICE]], rules).toEqual([50, 50]);
+      }
   });
 });
 
@@ -657,7 +564,8 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     steps(a.g, a.p, [Pad.A, 'Attack! (east)', 'Yes, lose it']);
     await expect(new U4Play(a.g).run()).rejects.toThrow(/ran out of keys/);
     expect(a.p.log).toMatch(/\*\*\* Combat \*\*\*/);
-    expect(a.g.s.karma[COMPASSION]).toBe(94);
+    // Story reads the new model (synced at the turn); Classic's -5, not live, leaves the Eighth its copy shares.
+    expect([a.g.karma.live, a.g.karma.classic[COMPASSION]]).toEqual(['new', 0]);
     // A town's own chest (Moonglow's).
     const p = new FakePlatform();
     const g = new U4Game(data, p);
@@ -706,6 +614,7 @@ describe('the virtues shown (decision 4)', () => {
 
   it('shows the eight from A’s menu by controller alone, no turn, no numbers', async () => {
     const { g, p } = beside(14);
+    g.options.rules = 'classic'; // g.s.karma as set (Story and Modern read the new model's meters into it)
     g.s.karma = [0, 10, 25, 45, 70, 99, 50, 98];
     g.s.moves = 100;
     g.s.gems = 1; // (the bar steps over a grey line: none on the way)

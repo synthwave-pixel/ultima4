@@ -13,11 +13,19 @@ import type { Repeatable } from './sources.ts';
 export interface KarmaRecord {
   /** 8: each virtue's action start s (20 + 5 x the gypsy's picks). */
   starts: number[];
-  /** The once-only source ids done (words, deeds, firsts, per-place marks). */
+  /**
+   * The once-only source ids done (words, deeds, firsts, per-place marks), and the once-only wrongs landed: `x:<key>`
+   * for a confession belied in a place ("x:belied:11") and Jude's promise broken ("x:judeBroken"), which no source
+   * table holds.
+   */
   done: string[];
   /** The word ids forfeit by a false first answer. */
   forfeit: string[];
-  /** The askers ("<place>.<record>") with a false answer not yet put right. */
+  /**
+   * The wrongs to put right still standing, by their debt key: an asker's ("lie:13.12", "boast:12.1") with a false
+   * answer not yet put right, a vendor's ("vendor:2") while anything is owed. A key here lands no second entry, even
+   * once its entry is paid off (engine.ts wrong).
+   */
   open: string[];
   /** 8: an action virtue's E (unused for the quest virtues). */
   earned: number[];
@@ -25,15 +33,26 @@ export interface KarmaRecord {
   debt: Record<string, number>[];
   /** The repeatables' and the stats' counters. */
   counts: Record<string, number>;
-  /** 4, in the reagent shops' order (shops.reagents.byPlace). */
+  /**
+   * 4, in the reagent shops' order (shops.reagents.byPlace). `owed`: the gold owed (twice each shortfall, less what
+   * was overpaid since). `honest`: paid in full at least once and owed nothing now - the spec's "every vendor not owed
+   * is honest", once dealt with; the first full payment is also `a:vendor:<n>` in `done`.
+   */
   vendors: { owed: number; honest: boolean }[];
   /** 8: the Eighths, shared by both systems. */
   elevated: boolean[];
   /** The skull's mark: 0, or 1 once ever held aloft (0 again once cast). */
   mark: number;
-  /** 8: Classic's numbers, always kept (1-99, 0 an Eighth). */
+  /**
+   * 8: Classic's numbers (1-99, 0 an Eighth) while the new model is live; while Classic is, g.s.karma holds them and
+   * these are the copy taken at the last swap (engine.ts syncKarma), stale till the next.
+   */
   classic: number[];
-  /** Which system g.s.karma holds now. */
+  /**
+   * Which system g.s.karma holds now: 'classic' (Classic's numbers) or 'new' (the model's meters). The rules pick
+   * which it should be - Classic's for Classic, the new model's for Story and Modern - and engine.ts syncKarma swaps
+   * them to match (at a new game's end, at a restore, at each turn of play).
+   */
   live: 'classic' | 'new';
 }
 
@@ -49,6 +68,11 @@ export const COUNTERS: readonly string[] = [...REPEATABLES, 'townChests', 'innoc
 const VIRTUES = 8;
 const VENDORS = 4;
 
+/**
+ * A record begun: `starts` the action starts, `classic` Classic's numbers - which g.s.karma holds as it is begun (the
+ * gypsy's reading, PARTY.NEW, a save from before the record), so it begins with Classic live; the first syncKarma
+ * swaps in the new model's meters where the rules are Story's or Modern's.
+ */
 export function newKarmaRecord(starts: readonly number[], classic: readonly number[]): KarmaRecord {
   return {
     starts: starts.slice(0, VIRTUES),
@@ -62,7 +86,7 @@ export function newKarmaRecord(starts: readonly number[], classic: readonly numb
     elevated: Array<boolean>(VIRTUES).fill(false),
     mark: 0,
     classic: classic.slice(0, VIRTUES),
-    live: 'new',
+    live: 'classic',
   };
 }
 

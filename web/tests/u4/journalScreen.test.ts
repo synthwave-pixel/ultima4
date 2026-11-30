@@ -10,6 +10,7 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { said } from './shopHelpers.ts';
+import { syncKarma } from '../../src/u4/game/karma/engine.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
@@ -77,6 +78,7 @@ describe("the journal's screen (journalScreen.ts)", () => {
 
   it('reads a page: a virtue’s visions', async () => {
     const { g, p } = inBritannia();
+    syncKarma(g); // the virtues' lines read the live numbers, as the play loop's first turn leaves them
     visionSeen(g, 0, 1);
     const virtues = top(g, 'Virtues');
     const honesty = journalTop(g)[0].open!.lines[0].label;

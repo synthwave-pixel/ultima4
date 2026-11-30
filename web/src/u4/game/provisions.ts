@@ -28,7 +28,7 @@ import {
 } from './shops.ts';
 import { asked } from './merchantSpeech.ts';
 import { log, readLine } from './talk.ts';
-import { deed, easedKarma, keepsEighth, lowers } from './virtue.ts';
+import { deed, keepsEighth, lowers } from './virtue.ts';
 import { addStock, room, stockCap } from './stock.ts';
 
 /** Food is kept in hundredths of a ration, 9999 rations at most (Party._food). */
@@ -261,14 +261,8 @@ export const reagents: Shop = async (g, view) => {
           if (paid !== null) {
             const said = (text: string): void => log(g, text);
             if (paid < total) deed(g, 'reagentsShort', said);
-            // Classic: every purchase, a short one too (1985's). Story and Modern: once a visit to the town, never a
-            // short one (decision 2: one ash for 2gp, again and again, was honesty's farm; the owner's, after the
-            // pilot found one talk at the counter after another as cheap).
-            if (!easedKarma(g.options.rules)) deed(g, 'reagents', said);
-            else if (paid >= total && !g.virtue.reagents) {
-              deed(g, 'reagents', said);
-              g.virtue.reagents = true;
-            }
+            // Classic's numbers, in every mode: every purchase, a short one too (1985's).
+            deed(g, 'reagents', said);
             pay(g, view, paid);
             s.reagents[i] = addStock(s.reagents[i], n, stockCap(g.options.rules, 'consumable'));
             await say(g, l.veryGood);

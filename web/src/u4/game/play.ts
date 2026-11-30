@@ -61,6 +61,7 @@ import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
 import { easedKarma, keepsEighth, lowers, showVirtues } from './virtue.ts';
+import { syncKarma } from './karma/engine.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
@@ -1439,6 +1440,9 @@ export class U4Play implements MoveWorld {
     this.tick();
     autosave(g);
     for (;;) {
+      // The karma the game reads kept to the rules (karma/engine.ts): swapped where they were changed (the Pause menu's
+      // Gameplay); nothing otherwise.
+      syncKarma(g);
       // Below ground (DNG_main, dungeonPlay.ts) till out - saved on the dungeon's square, as from a place - or raised.
       if (g.inDungeon) {
         // A prompt standing goes below with the party, and comes back up with it (a cheat's Go to, Exit dungeon), so

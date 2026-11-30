@@ -25,7 +25,7 @@ import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord
 import type { U4Game } from './game.ts';
 import { musicForPlace } from './music.ts';
 import { DIRS, slowGround, walkable, type Dir } from './move.ts';
-import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
+import { deed, easedKarma, keepsEighth, lowers, marksCost } from './virtue.ts';
 import { raised } from './death.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PACE_MS, setAutoCombat } from './autocombat.ts';
@@ -187,10 +187,7 @@ export function reachFoe(g: U4Game, i: number, d: Dir): number {
   return -1;
 }
 
-/**
- * COM_DoDamage: the foe struck for `damage` - killed (the experience to the party, task 1's giveXp; in Modern the
- * innocent's death costs karma, virtue.ts's killCreature and killTownsman), or how hurt.
- */
+/** COM_DoDamage: the foe struck for `damage` - killed (the experience to the party, task 1's giveXp), or how hurt. */
 export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: number, damage: number): void {
   const b = g.battle!;
   const f = b.foes[foe]!;
@@ -199,9 +196,6 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   if (killer >= 0) b.harmed = true;
   if (f.base !== LORD_BRITISH && foeKilled(f.hp, damage)) {
     view.say(`${name} Killed!`);
-    // Modern: harm to the innocent felt (decision 6) - a townsman, or a creature not evil, killed by the party.
-    // (Only in a fight the party began: a rat that came at it may be killed - the owner's.)
-    if (killer >= 0 && b.provoked && notEvil(f.base)) deed(g, f.base < 0x80 ? 'killTownsman' : 'killCreature', (t) => view.say(t));
     if (killer >= 0) {
       const xp = killXp(g.data.exe.monsterHp[creatureIndex(f.base)]);
       giveXp(g.s, killer, xp, g.options.rules);
@@ -992,15 +986,9 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
       say('The foe stands beyond reach!');
       return;
     }
-    if (notEvil(b.foe)) {
-      // Story and Modern: only where none of them was harmed, once in a hundred moves (decision 2: rats and bats
-      // come to the party, and fleeing them paid every fight).
-      if (!easedKarma(g.options.rules)) deed(g, 'fledInnocent', say);
-      else if (!b.harmed && g.virtue.fled !== hundred(g.s)) {
-        deed(g, 'fledInnocent', say);
-        g.virtue.fled = hundred(g.s);
-      }
-    } else {
+    // Classic's numbers, in every mode: fleeing the innocent pays every fight, harmed or not (1985's).
+    if (notEvil(b.foe)) deed(g, 'fledInnocent', say);
+    else {
       say('Battle is lost!');
       deed(g, 'battleLost', say);
     }
@@ -1012,21 +1000,19 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
 }
 
 /**
- * A room left (the port's, `docs/u4-dungeon-audit.md` decisions 5 and 6): one begun with foes and left with none of them
- * on the field - killed or fled - is kept cleared for the trip under Story and Modern (roomFoes leaves it empty till the
- * party leaves the dungeon), so a room of foes not evil wounded till they flee (C_9C56's compassion and justice) is not
- * farmed again; and one whose foes were all evil and all killed - none fled - pays the Modern table's valor
- * (DEEDS.roomCleared: Modern's alone).
+ * A room left (the port's, `docs/u4-dungeon-audit.md` decision 5): one begun with foes and left with none of them on the
+ * field - killed or fled - is kept cleared for the trip under Story and Modern (roomFoes leaves it empty till the party
+ * leaves the dungeon), so a room of foes not evil wounded till they flee (C_9C56's compassion and justice) is not
+ * farmed again.
  */
-export function roomLeft(g: U4Game, b: Battle, say: (text: string) => void): void {
+export function roomLeft(g: U4Game, b: Battle): void {
   const r = b.room!;
   if (r.began.length === 0 || b.foes.some((f) => f !== null)) return;
   if (g.options.rules !== 'classic') g.dungeon!.cleared.add(r.number);
-  if (!r.fled && !b.cheated && r.began.every((t) => !notEvil(t))) deed(g, 'roomCleared', say);
 }
 
 /**
- * C_837A's room: "Leave Room!" - never "Victory!", no chest, nothing for fleeing (Modern's valor: roomLeft) - the party facing the way it
+ * C_837A's room: "Leave Room!" - never "Victory!", no chest, nothing for fleeing - the party facing the way it
  * left; out of an altar room's side into the dungeon it leads to (D_261A: "into Dungeon", its name, its map afresh as
  * C_3E94 reads it, its square the way out); and one cell on (C_87E2's loop takes it into the next room, if one).
  */
@@ -1035,7 +1021,7 @@ function leaveRoom(g: U4Game, view: CombatView): void {
   const b = g.battle!;
   const room = b.room!;
   const w = g.data.exe.dungeon.lines;
-  roomLeft(g, b, (t) => view.say(t));
+  roomLeft(g, b);
   view.say(w.leaveRoom);
   if (room.exitX) s.facing = room.exitX < 0 ? WEST : EAST;
   else if (room.exitY) s.facing = room.exitY < 0 ? NORTH : SOUTH;

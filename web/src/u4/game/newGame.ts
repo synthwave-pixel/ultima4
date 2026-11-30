@@ -24,6 +24,7 @@ import { consultGypsy, threadBeads } from './gypsyCards.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { storyArt } from '../ui/storyPicture.ts';
 import { StoryScreen } from './storyScreen.ts';
+import { syncKarma } from './karma/engine.ts';
 import { newKarmaRecord } from './karma/record.ts';
 
 /** Ultima IV came out in 1985: Classic plays it as it was then. */
@@ -209,6 +210,7 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   g.outMonsters = readNpcs(new Uint8Array(256));
   [g.shipX, g.shipY] = [0, 0]; // no ship left yet (U4Game.shipX)
   g.words.clear(); // a new Avatar knows what every one does (u4Lexicon.ts's starting words)
+  syncKarma(g); // the live numbers the rules': Story and Modern read the new model's meters from the start
   return true;
 }
 

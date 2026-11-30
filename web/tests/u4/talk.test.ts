@@ -207,17 +207,19 @@ describe('karma (karma_inc, karma_dec)', () => {
     const g = new U4Game(data, new FakePlatform());
     const p = g.s;
     p.karma[0] = 95;
-    karmaUp(p, 0, 10);
+    karmaUp(p.karma, 0, 10);
     expect(p.karma[0]).toBe(99);
     p.karma[1] = 0;
-    karmaUp(p, 1, 10);
+    karmaUp(p.karma, 1, 10);
     expect(p.karma[1]).toBe(0);
     p.karma[2] = 3;
-    karmaDown(g, 2, 5, () => {});
+    karmaDown(g, p.karma, 2, 5, () => {});
     expect(p.karma[2]).toBe(1);
     const said: string[] = [];
     p.karma[3] = 0;
-    karmaDown(g, 3, 5, (t) => said.push(t));
+    g.karma.elevated[3] = true;
+    karmaDown(g, p.karma, 3, 5, (t) => said.push(t));
+    expect(g.karma.elevated[3]).toBe(false); // the Eighth both systems shared
     // 99, less the 5; the line AVATAR.EXE's (karma_dec's, its status-area breaks a space in the log).
     expect([p.karma[3], said]).toEqual([94, [data.exe.shrine.lines.lostEighth]]);
     expect(data.exe.shrine.lines.lostEighth).toBe('Thou hast lost an Eighth!');

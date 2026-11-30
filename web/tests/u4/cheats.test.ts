@@ -448,6 +448,7 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
   it('Raise a virtue... by pad: to 99, then elevated; All eight a step each', async () => {
     const { g, p } = party(1);
     const virtues = g.data.exe.names.slice(151, 159);
+    g.options.rules = 'classic'; // g.s.karma as set (Story and Modern read the new model's meters into it)
     g.s.karma = [50, 50, 50, 50, 50, 50, 50, 99];
     script(g, p, [
       Pad.Start,

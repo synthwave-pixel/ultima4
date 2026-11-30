@@ -24,7 +24,7 @@ const STARTS = [20, 25, 30, 35, 20, 20, 25, 20];
 const CLASSIC = [50, 55, 60, 65, 50, 50, 55, 50];
 
 describe('the karma record (karma/record.ts)', () => {
-  it('starts empty: no ids, counters at 0, four vendors owed nothing, no mark, the new model live', () => {
+  it('starts empty: no ids, counters at 0, four vendors owed nothing, no mark, Classic live (g.s.karma holds its numbers)', () => {
     const r = newKarmaRecord(STARTS, CLASSIC);
     expect(r.starts).toEqual(STARTS);
     expect(r.classic).toEqual(CLASSIC);
@@ -38,7 +38,7 @@ describe('the karma record (karma/record.ts)', () => {
     expect(r.vendors).toEqual(Array.from({ length: 4 }, () => ({ owed: 0, honest: false })));
     expect(r.elevated).toEqual(Array(8).fill(false));
     expect(r.mark).toBe(0);
-    expect(r.live).toBe('new');
+    expect(r.live).toBe('classic');
   });
 
   it('keeps what is sound of a saved record, and drops junk', () => {
@@ -89,7 +89,7 @@ describe('the karma record (karma/record.ts)', () => {
     ]);
     expect(kept.elevated).toEqual(Array(8).fill(false));
     expect(kept.mark).toBe(0);
-    expect(kept.live).toBe('new');
+    expect(kept.live).toBe('classic');
   });
 
   it('is saved beside PARTY.SAV and taken up again', () => {
@@ -100,6 +100,7 @@ describe('the karma record (karma/record.ts)', () => {
     g.karma.vendors[2].owed = 10;
     g.karma.counts.victory = 3;
     const back = new U4Game(data, new FakePlatform());
+    back.options.rules = 'classic'; // the live system already the rules': taken up as saved (karmaEngine.test.ts swaps)
     restoreU4(back, parseU4(JSON.stringify(serializeU4(g))));
     expect(back.karma).toEqual(g.karma);
   });
@@ -115,7 +116,9 @@ describe('the karma record (karma/record.ts)', () => {
     expect(back.karma.starts).toEqual([20, 20, 20, 20, 20, 35, 20, 20]);
     expect(back.karma.classic).toEqual([60, 55, 50, 50, 50, 0, 70, 45]);
     expect(back.karma.done).toEqual([]);
+    // Synced to the rules (Modern's): the new model live, PARTY.SAV's Eighth kept as the record's.
     expect(back.karma.live).toBe('new');
+    expect(back.karma.elevated).toEqual([false, false, false, false, false, true, false, false]);
   });
 
   it("gives a new character's starts from the gypsy's picks, and Classic's her karma", () => {

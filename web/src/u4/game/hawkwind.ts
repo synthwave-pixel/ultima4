@@ -78,17 +78,14 @@ export const hawkwind: Shop = async (g) => {
     }
   }
   await sayAs(g, l.farewell);
-  // Classic: once in the shrine's hundred moves (Party.f_1ea, the shrine's own: the Apple II read the moves' units, a
-  // bug), so a farewell kept a party he sent to the shrines "still weary". Story and Modern: a hundred of his own
-  // (decision 7).
+  // Classic's numbers, in every mode: once in the shrine's hundred moves (Party.f_1ea, the shrine's own: the Apple II
+  // read the moves' units, a bug), so in Classic a farewell kept a party he sent to the shrines "still weary". Story
+  // and Modern keep f_1ea the shrine's alone (decision 7), Classic's throttle its own part of it beside (VirtueState).
   const said = (t: string): void => log(g, t);
-  if (easedKarma(g.options.rules)) {
-    if (hundred(s) !== g.virtue.hawkwind) {
-      deed(g, 'hawkwind', said);
-      g.virtue.hawkwind = hundred(s);
-    }
-  } else if (hundred(s) !== s.lastMeditation) {
+  const now = hundred(s);
+  if (now !== s.lastMeditation && (!easedKarma(g.options.rules) || now !== g.virtue.hawkwind)) {
     deed(g, 'hawkwind', said);
-    s.lastMeditation = hundred(s);
+    if (easedKarma(g.options.rules)) g.virtue.hawkwind = now;
+    else s.lastMeditation = now;
   }
 };

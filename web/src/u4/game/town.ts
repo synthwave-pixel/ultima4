@@ -140,7 +140,6 @@ export function enter(g: U4Game, say: (text: string) => void, before: () => void
   before();
   s.location = loc;
   entered(g, loc);
-  g.virtue.reagents = false; // a new visit to the town: its reagents may be paid for in karma again
   s.outX = s.x;
   s.outY = s.y;
   g.outMonsters = copyNpcs(g.monsters);

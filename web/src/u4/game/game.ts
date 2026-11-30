@@ -52,7 +52,7 @@ export class U4Game extends GameCore {
   /** The spell last mixed (mix.ts), and each member's last cast (magic.ts): where the spell list's bar starts. */
   lastMix = -1;
   lastSpell = new Map<number, number>();
-  /** The port's own throttles of Story's and Modern's deeds (virtue.ts), saved beside PARTY.SAV. */
+  /** The port's own state of the virtues' rules (virtue.ts VirtueState), saved beside PARTY.SAV. */
   virtue: VirtueState = newVirtueState();
   /**
    * Story's and Modern's karma (karma/record.ts), saved beside PARTY.SAV: a new character's from the gypsy's reading

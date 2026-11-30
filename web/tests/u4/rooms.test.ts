@@ -316,7 +316,7 @@ describe('rooms left cleared (decision 5: Story and Modern; Classic refills)', (
   });
 });
 
-describe('valor for a room (decision 6: Modern alone)', () => {
+describe('valor for a room (Classic has none)', () => {
   const valorAfter = (rules: Rules, foes?: (b: ReturnType<typeof beginRoom>) => void): number => {
     const it = onRoom(1, 0, 1, 0);
     it.g.options.rules = rules;
@@ -324,33 +324,8 @@ describe('valor for a room (decision 6: Modern alone)', () => {
     leaveRoom1(it, foes);
     return it.g.s.karma[2];
   };
-  it('Modern: a room of evil foes left with all of them dead pays valor +1 (the Modern table’s row)', () => {
-    expect(DEEDS.roomCleared.modern).toEqual([[2, 1]]);
-    expect([DEEDS.roomCleared.classic, DEEDS.roomCleared.story]).toEqual([[], []]);
-    expect(valorAfter('modern')).toBe(41);
-  });
-  it('pays nothing where a foe fled, one lives, or one was not evil; nor in Story or Classic', () => {
-    expect(
-      valorAfter('modern', (b) => {
-        b.foes.fill(null);
-        b.room!.fled = true;
-      }),
-    ).toBe(40);
-    expect(valorAfter('modern', (b) => b.foes.fill(null, 9))).toBe(40);
-    expect(
-      valorAfter('modern', (b) => {
-        b.room!.began = [...b.room!.began, 0x94]; // a bat among them: not evil
-        b.foes.fill(null);
-      }),
-    ).toBe(40);
-    expect(valorAfter('story')).toBe(40);
-    expect(valorAfter('classic')).toBe(40);
-  });
-  it('pays nothing for the room left again empty', () => {
-    const it = onRoom(1, 0, 1, 0);
-    it.g.s.karma[2] = 40;
-    leaveRoom1(it);
-    leaveRoom1(it);
-    expect(it.g.s.karma[2]).toBe(41);
+  it('moves no Classic number for a room of evil foes left all dead, in any mode (a room’s valor is the new model’s)', () => {
+    expect('roomCleared' in DEEDS).toBe(false);
+    for (const rules of ['classic', 'story', 'modern'] as const) expect(valorAfter(rules), rules).toBe(40);
   });
 });

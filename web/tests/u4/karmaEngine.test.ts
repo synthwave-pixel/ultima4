@@ -1,0 +1,384 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import type { Rules } from '../../src/game/settings.ts';
+import { Colour } from '../../src/ui/colours.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import {
+  atone,
+  atRisk,
+  count,
+  elevate,
+  forfeitWord,
+  pay,
+  putRight,
+  repeat,
+  skullAloft,
+  skullCast,
+  syncKarma,
+  wrong,
+} from '../../src/u4/game/karma/engine.ts';
+import { debtOf, meters } from '../../src/u4/game/karma/model.ts';
+import { buildSources } from '../../src/u4/game/karma/sources.ts';
+import { logMark, tintSince } from '../../src/u4/game/karma/tint.ts';
+import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { COMPASSION, deed, HONESTY, HONOR, JUSTICE, SACRIFICE, VALOR } from '../../src/u4/game/virtue.ts';
+import { FakePlatform } from '../helpers.ts';
+import { u4Files } from './helpers.ts';
+import { memoryStore } from './magicHelpers.ts';
+
+const data = loadU4Data(u4Files());
+const src = buildSources(data);
+beforeAll(() => {
+  useLexicon(u4Lexicon(data));
+  memoryStore();
+});
+afterAll(() => useStore());
+
+const LOST = 'Thou hast lost an Eighth!';
+
+/** A game under `rules`, Classic's numbers all 50, the live system synced to the rules; what is said kept. */
+function game(rules: Rules = 'story'): { g: U4Game; said: string[]; say: (t: string) => void } {
+  const g = new U4Game(data, new FakePlatform());
+  g.s.karma.fill(50);
+  g.karma.classic.fill(50);
+  g.options.rules = rules;
+  syncKarma(g);
+  const said: string[] = [];
+  return { g, said, say: (t) => void said.push(t) };
+}
+
+/** The new model's meters for the game's record. */
+const metersOf = (g: U4Game): number[] => meters(g.karma, src, g.s.members[0].cls);
+
+describe('the karma engine (karma/engine.ts): both systems side by side', () => {
+  it('starts a game with Classic live, and syncs the live system to the rules', () => {
+    const g = new U4Game(data, new FakePlatform());
+    expect(g.karma.live).toBe('classic');
+    expect(g.karma.classic).toEqual(g.s.karma);
+    const classic = g.s.karma.slice();
+    g.options.rules = 'story';
+    syncKarma(g);
+    expect(g.karma.live).toBe('new');
+    expect(g.karma.classic).toEqual(classic);
+    expect(g.s.karma).toEqual(metersOf(g));
+    // Nothing changed: a second sync does nothing.
+    const before = JSON.stringify(g.karma);
+    syncKarma(g);
+    expect(JSON.stringify(g.karma)).toBe(before);
+  });
+
+  it('moves both systems: a victory in Story pays Classic its coin and the live Valor 1', () => {
+    const { g, say } = game('story');
+    const valor = g.s.karma[VALOR];
+    g.random = () => 1; // the coin's 1
+    deed(g, 'victory', say);
+    repeat(g, 'victory', say);
+    expect(g.karma.classic[VALOR]).toBe(51);
+    expect(g.s.karma[VALOR]).toBe(valor + 1);
+    expect(g.karma.counts.victory).toBe(1);
+    // The coin's 0: Classic unmoved, the live Valor 1 more.
+    g.random = () => 0;
+    deed(g, 'victory', say);
+    repeat(g, 'victory', say);
+    expect([g.karma.classic[VALOR], g.s.karma[VALOR]]).toEqual([51, valor + 2]);
+  });
+
+  it('applies Classic’s column alone to g.s.karma while Classic is live, the record’s numbers untouched', () => {
+    const { g, say } = game('classic');
+    const before = metersOf(g);
+    g.random = () => 1;
+    deed(g, 'victory', say);
+    repeat(g, 'victory', say);
+    expect(g.s.karma[VALOR]).toBe(51);
+    // The record still counts it (both systems run); the game reads Classic's.
+    expect(g.karma.counts.victory).toBe(1);
+    expect(metersOf(g)[VALOR]).toBe(before[VALOR] + 1);
+    wrong(g, 'townChest', 'townChest', say);
+    expect(g.s.karma[HONESTY]).toBe(50);
+    expect(debtOf(g.karma, HONESTY)).toBe(3);
+  });
+
+  it('swaps the live numbers when the rules change, and back', () => {
+    const { g, say } = game('story');
+    deed(g, 'townChest', say); // Classic's -1 each, into the record's copy
+    const story = g.s.karma.slice();
+    g.options.rules = 'classic';
+    syncKarma(g);
+    expect(g.karma.live).toBe('classic');
+    expect(g.s.karma).toEqual([49, 50, 50, 49, 50, 49, 50, 50]);
+    g.options.rules = 'modern';
+    syncKarma(g);
+    expect(g.karma.live).toBe('new');
+    expect(g.s.karma).toEqual(story);
+    expect(g.karma.classic).toEqual([49, 50, 50, 49, 50, 49, 50, 50]);
+  });
+
+  it('shares the Eighths: one held under Story reads 0 under Classic, and a Classic penalty while Story is live leaves it', () => {
+    const { g, said, say } = game('story');
+    elevate(g, VALOR);
+    expect([g.s.karma[VALOR], g.karma.classic[VALOR], g.karma.elevated[VALOR]]).toEqual([0, 0, true]);
+    g.options.rules = 'classic';
+    syncKarma(g);
+    expect(g.s.karma[VALOR]).toBe(0);
+    g.options.rules = 'story';
+    syncKarma(g);
+    expect([g.s.karma[VALOR], g.karma.elevated[VALOR]]).toEqual([0, true]);
+    // Classic's "Battle is lost" (Valor -2), Classic not live: the inactive system leaves an Eighth alone.
+    deed(g, 'battleLost', say);
+    expect([g.karma.classic[VALOR], g.karma.elevated[VALOR], g.s.karma[VALOR]]).toEqual([0, true, 0]);
+    expect(said).toEqual([]);
+  });
+
+  it('loses a Classic Eighth by Classic’s karma_dec while Classic is live, and the record knows it', () => {
+    const { g, said, say } = game('classic');
+    elevate(g, VALOR);
+    deed(g, 'battleLost', say);
+    expect([g.s.karma[VALOR], g.karma.elevated[VALOR]]).toEqual([97, false]);
+    expect(said).toEqual([LOST]);
+    // The new model's wrongs, Classic live, never take one.
+    elevate(g, HONOR);
+    wrong(g, 'townChest', 'townChest', say);
+    expect([g.s.karma[HONOR], g.karma.elevated[HONOR]]).toEqual([0, true]);
+  });
+
+  it('loses an Eighth in Story when an act brings the computed meter down: the line said, Classic’s 0 made 99', () => {
+    const { g, said, say } = game('story');
+    elevate(g, VALOR);
+    wrong(g, 'fleeUnhurt', 'fleeUnhurt', say);
+    expect(said).toEqual([LOST]);
+    expect(g.karma.elevated[VALOR]).toBe(false);
+    expect(g.karma.classic[VALOR]).toBe(99);
+    expect(g.s.karma[VALOR]).toBe(metersOf(g)[VALOR]);
+    expect(g.s.karma[VALOR]).toBeGreaterThan(0);
+  });
+
+  it('keeps an Eighth through acts that do not lower that virtue, and through gains', () => {
+    const { g, said, say } = game('story');
+    // Elevated by Classic's rules at a meter far under 99 (switched to Story after): no act but a lowering one takes it.
+    elevate(g, VALOR);
+    repeat(g, 'victory', say); // a gain to Valor itself
+    repeat(g, 'mercy', say); // to Justice
+    wrong(g, 'townChest', 'townChest', say); // Honesty, Justice, Honor
+    pay(g, 'd:town:2', say);
+    expect(g.karma.elevated[VALOR]).toBe(true);
+    expect(g.s.karma[VALOR]).toBe(0);
+    expect(said).toEqual([]);
+  });
+
+  it('takes an Eighth by the skull’s mark uncovered, and leaves one the surplus covers', () => {
+    const { g, said, say } = game('story');
+    elevate(g, VALOR);
+    skullAloft(g, say);
+    expect(g.karma.mark).toBe(1);
+    expect(g.karma.elevated[VALOR]).toBe(false);
+    expect(said).toEqual([LOST]);
+    skullAloft(g, say); // once ever
+    expect(g.karma.mark).toBe(1);
+    skullCast(g, say);
+    expect(g.karma.mark).toBe(0);
+    expect(g.karma.done).toContain('d:skull');
+  });
+
+  it('names the elevated virtues an act would lose (atRisk), none under Classic', () => {
+    const { g } = game('story');
+    elevate(g, VALOR);
+    elevate(g, HONOR);
+    expect(atRisk(g, 'fleeUnhurt')).toEqual([VALOR]);
+    expect(atRisk(g, 'townChest')).toEqual([HONOR]);
+    expect(atRisk(g, 'boast')).toEqual([]);
+    expect(atRisk(g, 'mark').sort()).toEqual([VALOR, HONOR]);
+    // Nothing is changed by asking.
+    expect(g.karma.elevated[VALOR]).toBe(true);
+    expect(debtOf(g.karma, VALOR)).toBe(0);
+    g.options.rules = 'classic';
+    syncKarma(g);
+    expect(atRisk(g, 'fleeUnhurt')).toEqual([]);
+  });
+
+  it('pays a once-only source once; an unknown or forfeit one not at all', () => {
+    const { g, say } = game('story');
+    const before = g.s.karma[HONOR];
+    expect(pay(g, 'w:10.1', say)).toBe(true);
+    expect(pay(g, 'w:10.1', say)).toBe(false);
+    expect(g.s.karma[HONOR]).toBeGreaterThan(before);
+    expect(pay(g, 'w:no.such', say)).toBe(false);
+    forfeitWord(g, 'w:10.3');
+    expect(pay(g, 'w:10.3', say)).toBe(false);
+    expect(g.karma.forfeit).toEqual(['w:10.3']);
+    // A word already paid is not forfeit after.
+    forfeitWord(g, 'w:10.1');
+    expect(g.karma.forfeit).toEqual(['w:10.3']);
+  });
+
+  it('pays an action virtue’s debt first, then its earned value', () => {
+    const { g, say } = game('story');
+    wrong(g, 'attackInnocent', 'attackInnocent', say); // Compassion 8, Justice 5, Honor 5
+    expect(debtOf(g.karma, JUSTICE)).toBe(5);
+    repeat(g, 'thiefCaught', say); // Justice 2
+    expect([debtOf(g.karma, JUSTICE), g.karma.earned[JUSTICE]]).toEqual([3, 0]);
+    repeat(g, 'foeFlees', say); // Compassion 1, Justice 1
+    repeat(g, 'thiefCaught', say);
+    expect([debtOf(g.karma, JUSTICE), g.karma.earned[JUSTICE]]).toEqual([0, 0]);
+    repeat(g, 'thiefCaught', say);
+    expect(g.karma.earned[JUSTICE]).toBe(2);
+    // A quest virtue's debt is paid only by atonement: a new source of its own leaves it.
+    wrong(g, 'lie', 'lie:13.12', say);
+    pay(g, 'a:vendor:0', say);
+    expect(debtOf(g.karma, HONESTY)).toBe(3);
+  });
+
+  it('counts a stat without moving karma', () => {
+    const { g } = game('story');
+    const before = g.s.karma.slice();
+    count(g, 'townChests');
+    count(g, 'innocentKills', 2);
+    count(g, 'somethingNew');
+    expect([g.karma.counts.townChests, g.karma.counts.innocentKills, g.karma.counts.somethingNew]).toEqual([1, 2, 1]);
+    expect(g.s.karma).toEqual(before);
+  });
+
+  it('puts a wrong right: its entry gone in every virtue; the same key twice while open adds one entry', () => {
+    const { g, say } = game('story');
+    const honesty = g.s.karma[HONESTY];
+    wrong(g, 'lie', 'lie:13.12', say);
+    wrong(g, 'lie', 'lie:13.12', say);
+    expect(debtOf(g.karma, HONESTY)).toBe(3);
+    expect(g.karma.open).toEqual(['lie:13.12']);
+    expect(g.s.karma[HONESTY]).toBeLessThan(honesty);
+    putRight(g, 'lie:13.12', say);
+    expect(debtOf(g.karma, HONESTY)).toBe(0);
+    expect(g.karma.open).toEqual([]);
+    expect(g.s.karma[HONESTY]).toBe(honesty);
+    // A vendor owed: three virtues, one key.
+    wrong(g, 'vendor', 'vendor:2', say);
+    expect([HONESTY, JUSTICE, HONOR].map((v) => debtOf(g.karma, v))).toEqual([4, 2, 2]);
+    putRight(g, 'vendor:2', say);
+    expect([HONESTY, JUSTICE, HONOR].map((v) => debtOf(g.karma, v))).toEqual([0, 0, 0]);
+  });
+
+  it('adds an atoned wrong to its one entry each time; a once-only wrong (belied, Jude) lands once', () => {
+    const { g, say } = game('story');
+    wrong(g, 'townChest', 'townChest', say);
+    wrong(g, 'townChest', 'townChest', say);
+    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 6 });
+    wrong(g, 'belied', 'belied:11', say);
+    wrong(g, 'belied', 'belied:11', say);
+    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 6, 'belied:11': 5 });
+    wrong(g, 'judeBroken', 'judeBroken', say);
+    atone(g, HONOR, 10);
+    wrong(g, 'judeBroken', 'judeBroken', say);
+    expect(debtOf(g.karma, HONOR)).toBe(0);
+  });
+
+  it('never lets the debt take actions under -33', () => {
+    const { g, say } = game('story');
+    for (let i = 0; i < 100; i++) wrong(g, 'townChest', 'townChest', say);
+    const s = g.karma.starts[HONESTY];
+    expect(debtOf(g.karma, HONESTY)).toBe(s + 33);
+    atone(g, HONESTY, 1);
+    expect(debtOf(g.karma, HONESTY)).toBe(s + 30);
+  });
+
+  it('atones 3 a cycle off the debt, oldest entry first; with no debt nothing changes', () => {
+    const { g, say } = game('story');
+    wrong(g, 'lie', 'lie:13.12', say); // 3
+    wrong(g, 'vendor', 'vendor:0', say); // Honesty 4
+    wrong(g, 'lie', 'lie:13.13', say); // 3
+    expect(debtOf(g.karma, HONESTY)).toBe(10);
+    atone(g, HONESTY, 3);
+    expect(g.karma.debt[HONESTY]).toEqual({ 'lie:13.13': 1 });
+    expect(g.karma.debt[JUSTICE]).toEqual({ 'vendor:0': 2 }); // another virtue's part of the entry stands
+    const fresh = game('story').g;
+    const before = JSON.stringify(fresh.karma);
+    const meters = fresh.s.karma.slice();
+    atone(fresh, HONESTY, 3);
+    expect(JSON.stringify(fresh.karma)).toBe(before);
+    expect(fresh.s.karma).toEqual(meters);
+  });
+
+  it('never loses an Eighth by atoning', () => {
+    const { g, said, say } = game('classic');
+    wrong(g, 'townChest', 'townChest', say);
+    elevate(g, HONESTY);
+    g.options.rules = 'story';
+    syncKarma(g);
+    atone(g, HONESTY, 3);
+    expect([g.karma.elevated[HONESTY], g.s.karma[HONESTY], said]).toEqual([true, 0, []]);
+  });
+
+  it('keeps every Eighth through rules switched again and again (Review Focus 2)', () => {
+    const { g, said, say } = game('story');
+    elevate(g, VALOR);
+    g.options.rules = 'classic';
+    syncKarma(g);
+    // One elevated under Classic: its meter far under 99.
+    elevate(g, COMPASSION);
+    const classicOthers = g.s.karma.slice();
+    for (const rules of ['modern', 'classic', 'story', 'classic', 'story'] as const) {
+      g.options.rules = rules;
+      syncKarma(g);
+      expect([g.s.karma[VALOR], g.s.karma[COMPASSION]], rules).toEqual([0, 0]);
+      expect([g.karma.elevated[VALOR], g.karma.elevated[COMPASSION]], rules).toEqual([true, true]);
+      // A gain to another virtue changes nothing for them.
+      repeat(g, 'mercy', say);
+    }
+    expect(said).toEqual([]);
+    // Classic's own numbers came back as they were, each switch (the gains were the new model's).
+    g.options.rules = 'classic';
+    syncKarma(g);
+    expect(g.s.karma).toEqual(classicOthers);
+  });
+
+  it('keeps an Eighth held in a save from before the record, PARTY.SAV’s 0, through the first sync', () => {
+    const { g } = game('classic');
+    g.s.karma[SACRIFICE] = 0;
+    const saved = JSON.parse(JSON.stringify(serializeU4(g))) as Record<string, unknown>;
+    delete saved.karma;
+    const back = new U4Game(data, new FakePlatform());
+    back.options.rules = 'story';
+    restoreU4(back, parseU4(JSON.stringify(saved)));
+    expect(back.karma.live).toBe('new');
+    expect([back.karma.elevated[SACRIFICE], back.s.karma[SACRIFICE], back.karma.classic[SACRIFICE]]).toEqual([true, 0, 0]);
+    expect(back.karma.classic[HONESTY]).toBe(50);
+  });
+
+  it('restores a save made under Story into Classic, the live numbers swapped', () => {
+    const { g, say } = game('story');
+    deed(g, 'townChest', say);
+    elevate(g, VALOR);
+    const saved = parseU4(JSON.stringify(serializeU4(g)));
+    const back = new U4Game(data, new FakePlatform());
+    back.options.rules = 'classic';
+    restoreU4(back, saved);
+    expect(back.karma.live).toBe('classic');
+    expect(back.s.karma).toEqual([49, 50, 0, 49, 50, 49, 50, 50]);
+  });
+});
+
+describe('the karma tint (karma/tint.ts)', () => {
+  const cells = (g: U4Game): { fg: number; font: number }[][] => (g.text as unknown as { cells: { fg: number; font: number }[][] }).cells;
+  const inks = (g: U4Game): Set<number> => new Set(cells(g).flatMap((row) => row.filter((c) => c.font >= 0).map((c) => c.fg)));
+  const written = (rules: Rules, direction: number): Set<number> => {
+    const g = new U4Game(data, new FakePlatform());
+    g.options.rules = rules;
+    g.text.select(2);
+    g.print('Before\n');
+    const since = logMark(g);
+    g.print('The words\n');
+    tintSince(g, since, direction);
+    return inks(g);
+  };
+
+  it('tints the log’s words since the mark blue for a rise, red for a fall, in Story and Modern', () => {
+    expect(written('story', 1)).toEqual(new Set([Colour.brightWhite, Colour.virtueUp]));
+    expect(written('modern', -1)).toEqual(new Set([Colour.brightWhite, Colour.virtueDown]));
+  });
+
+  it('leaves them in Classic, and for no move', () => {
+    expect(written('classic', 1)).toEqual(new Set([Colour.brightWhite]));
+    expect(written('story', 0)).toEqual(new Set([Colour.brightWhite]));
+  });
+});

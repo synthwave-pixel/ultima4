@@ -29,6 +29,7 @@ import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
 import { log, matches, readWord, tell } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
+import { elevate } from './karma/engine.ts';
 import { cameTo, visionSeen } from './journal.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
@@ -210,7 +211,7 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
       await playEffect(g, 'avatarhood');
       await g.p.sleep(FLASH_MS);
     });
-    s.karma[v] = 0;
+    elevate(g, v); // an Eighth both systems share (karma/engine.ts)
     view.panel();
     await aKey(g, () => view.idle?.());
     await tell(g, l.vision);
