@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { waitsForKey } from '../../src/game/speech.ts';
 import type { Rules } from '../../src/game/settings.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
@@ -30,8 +31,15 @@ const [HONESTY, COMPASSION, , JUSTICE, SACRIFICE, HONOR, , HUMILITY] = [0, 1, 2,
 interface At {
   g: U4Game;
   p: FakePlatform;
-  /** The log's recolourings (karma/tint.ts tintSince), by the ink each turned the words to. */
+  /** The log's recolourings after the words (karma/tint.ts tintSince), by the ink each turned them to. */
   tints: number[];
+  /** Everything written, a character a cell (a newline a space). */
+  text: () => string;
+  /** The ink character `i` of `text` was written in, and the window it went to. */
+  inkAt: (i: number) => number;
+  windowAt: (i: number) => number;
+  /** The runs of words written in the tint's inks (karma/tint.ts inTint), in order: each run's ink. */
+  runs: () => number[];
 }
 
 /**
@@ -59,12 +67,28 @@ function at(where: number, who: number, rules: Rules = 'story'): At {
     tints.push(to);
     recolour(id, since, from, to);
   };
-  return { g, p, tints };
+  const chars: string[] = [];
+  const inks: number[] = [];
+  const wins: number[] = [];
+  const print = g.text.printChar.bind(g.text);
+  g.text.printChar = (ch: number) => {
+    chars.push(ch >= 0x20 && ch < 0x7f ? String.fromCharCode(ch) : ' ');
+    inks.push(g.text.win.fg);
+    wins.push(g.text.current);
+    print(ch);
+  };
+  const tinted = new Set<number>([Colour.virtueUp, Colour.virtueDown]);
+  const runs = (): number[] => inks.filter((k, i) => tinted.has(k) && inks[i - 1] !== k);
+  return { g, p, tints, text: () => chars.join(''), inkAt: (i) => inks[i], windowAt: (i) => wins[i], runs };
 }
 
-/** A conversation typed: each line its words and Enter, an empty line to leave. */
+/**
+ * A conversation typed: each line its words and Enter, an empty line to leave - and a key to each page of the speech
+ * box that waits for one (Dialog: Play), which takes none of the typed keys.
+ */
 async function talk(a: At, ...lines: string[]): Promise<void> {
-  a.p.keys.push(...keys(...lines.map((l) => `${l}\r`)), K.Enter);
+  const script = [...keys(...lines.map((l) => `${l}\r`)), K.Enter];
+  a.p.next = () => (waitsForKey(a.g) ? K.Space : script.shift());
   await talkTo(a.g, 'E');
 }
 
@@ -74,6 +98,22 @@ function topic(a: At, who: number): string {
   const t = r.questionAfter!;
   return (t === 'keyword1' ? r.keyword1 : t === 'keyword2' ? r.keyword2 : t).trim().toLowerCase();
 }
+
+/** The game in the Dialog setting's Play (the default, in play): the townsman's words in the speech window. */
+function playing(a: At): At {
+  a.g.options.dialog = 'play';
+  a.g.inPlay = true;
+  return a;
+}
+
+/** Where `word` is first written after `after` (-1: not at all). */
+const written = (text: string, after: string, word: string): number => {
+  const from = text.indexOf(after);
+  return from < 0 ? -1 : text.indexOf(word, from + after.length);
+};
+
+/** A text's first word, as it is written (the 1985 breaks spaces). */
+const firstWord = (t: string): string => t.trim().split(/\s+/)[0];
 
 const raw = (g: U4Game, v: number): number => readVirtue(g.karma, src, v, g.s.members[0].cls).word.raw;
 
@@ -129,12 +169,12 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     await talk(a, topic(a, 1), 'y');
     expect(a.g.karma.done).toContain('w:10.1');
     expect(raw(a.g, HONOR)).toBe(4);
-    expect(a.tints).toEqual([Colour.virtueUp]);
+    expect(a.runs()).toEqual([Colour.virtueUp]);
     const b = at(10, 1);
     await talk(b, topic(b, 1), 'n');
     expect(b.g.karma.done).not.toContain('w:10.1');
     expect(b.g.karma.forfeit).not.toContain('w:10.1');
-    expect(b.tints).toEqual([]);
+    expect(b.runs()).toEqual([]);
     await talk(b, topic(b, 1), 'y');
     expect(b.g.karma.done).toContain('w:10.1');
     expect(raw(b.g, HONOR)).toBe(4);
@@ -146,7 +186,7 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     await talk(a, ask, 'y');
     expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBe(4);
     expect(a.g.karma.forfeit).toContain('w:12.1');
-    expect(a.tints).toEqual([Colour.virtueDown]);
+    expect(a.runs()).toEqual([Colour.virtueDown]);
     await talk(a, ask, 'y'); // lying on: nothing more
     expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBe(4);
     await talk(a, ask, 'n');
@@ -154,12 +194,12 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     expect(a.g.karma.open).not.toContain('boast:12.1');
     expect(a.g.karma.forfeit).toContain('w:12.1');
     expect(a.g.karma.done).not.toContain('w:12.1');
-    expect(a.tints).toEqual([Colour.virtueDown, Colour.virtueUp]);
+    expect(a.runs()).toEqual([Colour.virtueDown, Colour.virtueUp]);
     await talk(a, ask, 'y'); // settled: nothing either way
     await talk(a, ask, 'n');
     expect(a.g.karma.debt[HUMILITY]).toEqual({});
     expect(a.g.karma.done).not.toContain('w:12.1');
-    expect(a.tints).toEqual([Colour.virtueDown, Colour.virtueUp]);
+    expect(a.runs()).toEqual([Colour.virtueDown, Colour.virtueUp]);
   });
 
   it('keeps Classic’s own boast and humble answer beside it (Classic’s numbers, the record’s while Story is live)', async () => {
@@ -182,7 +222,7 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     expect(rec.debt[HONESTY]).toEqual({});
     expect(raw(a.g, HONESTY)).toBe(0);
     // One lie landed, one put right: a red reply and a blue one, the rest untinted.
-    expect(a.tints).toEqual([Colour.virtueDown, Colour.virtueUp]);
+    expect(a.runs()).toEqual([Colour.virtueDown, Colour.virtueUp]);
     expect(a.g.karmaMoves).toEqual({ up: 1, down: 1 });
   });
 
@@ -234,7 +274,7 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     await talk(a, topic(a, 1), 'y');
     expect(a.g.karma.done).toContain('w:10.1');
     expect(a.g.s.karma).toEqual(karma);
-    expect(a.tints).toEqual([]);
+    expect(a.runs()).toEqual([]);
   });
 
   it('asks in Story before a lie would lose an Eighth, and asks the question again on No', async () => {
@@ -258,6 +298,57 @@ describe('a question answered: truth, or a lie and then the truth', () => {
   });
 });
 
+describe('the tint in the speech window (Dialog: Play, the default)', () => {
+  const SPEECH = 4;
+
+  it('tints a pledge’s reply blue where it is written, in the speech window', async () => {
+    const a = at(10, 1);
+    const w = playing(a);
+    const r = a.g.town!.talk[0]!;
+    await talk(a, topic(a, 1), 'y');
+    const i = written(w.text(), 'You say: Yes', firstWord(r.yes));
+    expect(i).toBeGreaterThan(0);
+    expect([w.windowAt(i), w.inkAt(i)]).toEqual([SPEECH, Colour.virtueUp]);
+    expect(a.tints).toEqual([]); // nothing recoloured after: the log's lines keep their own ink
+  });
+
+  it('tints a boast’s reply red', async () => {
+    const a = at(12, 1);
+    const w = playing(a);
+    const r = a.g.town!.talk[0]!;
+    await talk(a, topic(a, 1), 'y');
+    const i = written(w.text(), 'You say: Yes', firstWord(r.yes));
+    expect([w.windowAt(i), w.inkAt(i)]).toEqual([SPEECH, Colour.virtueDown]);
+  });
+
+  it('tints a lead’s answer, never the port’s “Journal updated”', async () => {
+    const a = at(7, 11);
+    const w = playing(a);
+    const r = a.g.town!.talk[10]!;
+    await talk(a, r.keyword2.trim().toLowerCase());
+    expect(a.g.karma.done).toContain('w:rune:2');
+    const i = written(w.text(), 'Your Interest:', firstWord(r.answer2));
+    expect([w.windowAt(i), w.inkAt(i)]).toEqual([SPEECH, Colour.virtueUp]);
+    const j = w.text().indexOf('Journal updated');
+    expect(j).toBeGreaterThan(i);
+    expect(w.inkAt(j)).toBe(Colour.brightWhite);
+    expect(a.tints).toEqual([]);
+  });
+
+  it('leaves the reply white where no karma moved, and in Classic', async () => {
+    const a = at(10, 1);
+    const w = playing(a);
+    const r = a.g.town!.talk[0]!;
+    await talk(a, topic(a, 1), 'n');
+    const i = written(w.text(), 'You say: No', firstWord(r.no));
+    expect(w.inkAt(i)).toBe(Colour.brightWhite);
+    const c = at(10, 1, 'classic');
+    const cw = playing(c);
+    await talk(c, topic(c, 1), 'y');
+    expect(cw.inkAt(written(cw.text(), 'You say: Yes', firstWord(r.yes)))).toBe(Colour.brightWhite);
+  });
+});
+
 describe('a lead asked', () => {
   it('pays Nostro’s rune keyword once, tinted blue', async () => {
     const a = at(7, 11);
@@ -265,7 +356,7 @@ describe('a lead asked', () => {
     await talk(a, rune, rune);
     expect(a.g.karma.done.filter((id) => id === 'w:rune:2')).toHaveLength(1);
     expect(raw(a.g, 2)).toBe(4);
-    expect(a.tints).toEqual([Colour.virtueUp]);
+    expect(a.runs()).toEqual([Colour.virtueUp]);
   });
 
   it('pays the candle once from either of its two askers', async () => {
@@ -308,6 +399,27 @@ describe('the beggars', () => {
     b.p.keys.push(...keys('give\r'), K.Up, Pad.A, K.Enter);
     await talkTo(b.g, 'E');
     expect(b.g.karma.earned[COMPASSION]).toBe(4);
+  });
+
+  it('pays as promised only where the plea’s Yes came before the first gift', async () => {
+    const give = (a: At): void => void a.p.keys.push(...keys('give\r'), K.Up, Pad.A, K.Enter);
+    // Give, then Yes, then give again: the alms were paid before the promise.
+    const a = at(6, SPRITE);
+    a.g.s.gold = 100;
+    give(a);
+    await talkTo(a.g, 'E');
+    a.p.keys.push(...keys(`${topic(a, SPRITE)}\r`, 'y\r', 'give\r'), K.Up, Pad.A, K.Enter);
+    await talkTo(a.g, 'E');
+    expect(a.g.karma.done).toContain('a:alms:6.16');
+    expect(a.g.karma.done).not.toContain('a:almsPromised:6.16');
+    // Yes, then give: as promised.
+    const b = at(6, SPRITE);
+    b.g.s.gold = 100;
+    b.p.keys.push(...keys(`${topic(b, SPRITE)}\r`, 'y\r'), K.Enter);
+    await talkTo(b.g, 'E');
+    give(b);
+    await talkTo(b.g, 'E');
+    expect(b.g.karma.done).toEqual(expect.arrayContaining(['a:alms:6.16', 'a:almsPromised:6.16']));
   });
 
   it('pays the last gold once', async () => {

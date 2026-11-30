@@ -18,11 +18,34 @@ const LOG = 2;
 export const logMark = (g: U4Game): number => g.text.windows[LOG].started;
 
 /**
- * The log's words since row `since` (logMark) tinted for a karma's move: up (`direction` > 0) blue, down red; nothing
- * for no move. Story and Modern alone, and in the Standard look alone (the PC look's EGA page draws the tint's own
- * white), as Ultima V's.
+ * The ink a karma's move tints the game's words in: up (`direction` > 0) blue, down red; null for no move. Story and
+ * Modern alone, and in the Standard look alone (the PC look's EGA page draws the tint's own white), as Ultima V's.
  */
+function inkFor(g: U4Game, direction: number): number | null {
+  if (direction === 0 || g.options.rules === 'classic' || !enhanced(g)) return null;
+  return direction > 0 ? Colour.virtueUp : Colour.virtueDown;
+}
+
+/** The log's words since row `since` (logMark) tinted for a karma's move (inkFor): recoloured where they stand. */
 export function tintSince(g: U4Game, since: number, direction: number): void {
-  if (direction === 0 || g.options.rules === 'classic' || !enhanced(g)) return;
-  g.text.recolourSince(LOG, since, Colour.brightWhite, direction > 0 ? Colour.virtueUp : Colour.virtueDown);
+  const ink = inkFor(g, direction);
+  if (ink !== null) g.text.recolourSince(LOG, since, Colour.brightWhite, ink);
+}
+
+/**
+ * `write` run with what it writes in the window written in now tinted for a karma's move already made (inkFor): the
+ * words written in the ink, in whichever window shows them - the log, or the Dialog setting's speech window, whose
+ * words are drawn into its box page by page as they are written (so a recolouring after would miss a page shown). The
+ * window's own ink back after, so what the game writes next (its "Journal updated") is its own.
+ */
+export async function inTint<T>(g: U4Game, direction: number, write: () => Promise<T>): Promise<T> {
+  const ink = inkFor(g, direction);
+  const w = g.text.win;
+  if (ink === null || w.fg !== Colour.brightWhite) return write();
+  w.fg = ink;
+  try {
+    return await write();
+  } finally {
+    w.fg = Colour.brightWhite;
+  }
 }
