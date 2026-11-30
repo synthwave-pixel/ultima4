@@ -869,3 +869,53 @@ nothing left to do, casting the skull at the Abyss lifts it, and that needs no e
 | Honor | 15.3 | - |
 | Spirituality | 13 | 16.2 |
 | Humility | 18 (nine boasts) | 7.3 |
+
+## Round 14: truth after a lie, learning lines, a start of 45, and Story against Modern (owner, 2026-11-29)
+
+**1985's answers.** Only the 21 humility questions touched karma:
+- a boast cost -5 every time it was said;
+- a humble answer paid +10 once in sixteen moves, so it could be farmed.
+
+Every other question was karma-free, and any question could be asked again with no memory of the last answer.
+
+**Decided.**
+- **The chain**: truth (word paid, settled), lie then truth (word forfeit, penalty cleared, settled), or a lie left
+  standing.
+- **Learning lines**, for firsts: the act's own words untinted, then "You feel... humbled." (and its fellows) once, in
+  blue.
+- **A start of 45 + 5 a pick** (45 / 50 / 55 / 60): every companion joins from the start, as in 1985. Pools are words
+  0, actions 20 + picks, deeds 25. That leaves 54 to earn: words 25, actions 17 less 5 a pick, deeds 12.
+
+**Story against Modern, from the code.** Both differ from Classic in the same ways:
+- poison stops at 1 hit point;
+- consumables stack higher;
+- a cleared dungeon room stays empty for the trip;
+- aboard ship the hull takes a whirlpool, twister or bomb, which never kill;
+- a parked ship is never destroyed;
+- camp heals by the plain roll;
+- a town's chest holds more gold;
+- a sleeping member wakes when struck;
+- a healer's cure clears poison;
+- torches add to the light left;
+- the orb's cost is told;
+- the Codex gives three tries;
+- the gypsy is their own;
+- townsfolk anger by the Apple II's margin, not the PC's;
+- each swamp reagent keeps its own find timer.
+
+Where the two differ:
+
+| | Story | Modern |
+|---|---|---|
+| Hunger | never hurts | takes members down to half their hit points |
+| A gremlin's theft | 5 hundredths of food, only with a blow that lands | 15 hundredths, with a blow that lands |
+| A fight's experience | the Avatar gets it whole; the companions share it again | split evenly among the living |
+| A companion's join | the Avatar's hit points | the Avatar's hit points, or the party's level |
+| A broadside aboard ship | never kills | can kill |
+| A parked ship struck | nothing | the hull -10 (never under 1) |
+| Yew's Vorpal | slow to anger (the Apple's margin) | quick (the PC's) |
+| Karma: an act that would lose an Eighth | asks first | doesn't ask |
+| Karma: killing the innocent | the attack's penalty only | the kill costs too, and fights mark it "Attack!" |
+| Karma: the cheats | free | cost Honesty, quietly |
+
+A dungeon room cleared pays Valor in Modern today. The new spec pays it in both, as an action virtue's repeatable.

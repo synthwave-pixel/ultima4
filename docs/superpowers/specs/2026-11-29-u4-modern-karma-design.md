@@ -26,7 +26,7 @@ make it harder". Gains should be few enough to feel significant, and deliberate 
   per place, or once per fight. The journal can show every one of them.
 - No soft lock: every virtue can always reach 99 again, whatever the player did before. Penalties are a debt that
   atonement at the virtue's own shrine always repays.
-- A new character's picked virtues reach the companions' 40 at once; the unpicked fall a pledge short.
+- A new character starts a little under 1985's, and every companion's virtue clears their 40 from the start, as in 1985.
 - The journal shows each pool as a band word; behind a hint button, what is still open, by person and town. The same
   computation, printed in full, is a report on any save.
 - The replies and acts that moved karma are tinted (Story and Modern).
@@ -65,23 +65,23 @@ make it harder". Gains should be few enough to feel significant, and deliberate 
 
 ### Pools, starts and the meter
 
-For virtue v, with p gypsy picks (one virtue has 3, one 2, two 1, four 0), the action start is `s = 17 + 5p`:
+For virtue v, with p gypsy picks (one virtue has 3, one 2, two 1, four 0), the action start is `s = 20 + 5p`:
 
 | Pool | Start | Full | Moves |
 |---|---|---|---|
 | Word | 0 | 25 | rises only; fills by share |
-| Action | s (17, 22, 27 or 32) | 37 | action virtues: a running value; quest virtues: fills by share; both less any debt |
-| Deed | 20 | 37 | rises only; fills by share |
+| Action | s (20, 25, 30 or 35) | 37 | action virtues: a running value; quest virtues: fills by share; both less any debt |
+| Deed | 25 | 37 | rises only; fills by share |
 
-A new character therefore starts at **37, 42, 47 or 52**, against 1985's 50, 55, 60 and 65:
-- The picked virtues clear the companions' 40.
-- The unpicked are 3 short. One pledge in the companion's own town makes that up (three humble answers in Magincia).
+A new character therefore starts at **45, 50, 55 or 60**, against 1985's 50, 55, 60 and 65:
+- Every virtue clears the companions' 40 by 5 or more, so every companion will join from the start, as in 1985.
+  One ordinary penalty (a boast, a chest, an owed vendor) leaves it over 40; attacking the innocent (Compassion -8)
+  does not.
 - The thrice-picked virtue is the Avatar's own class, whose companion never joins.
 - Every companion still needs the Avatar's experience (maximum hit points at least 100 x party size + 100), as today.
-- The unpicked start Wavering on the Virtues screen and in Hawkwind's counsel, where 1985's all start Seeking or
-  better.
+- Every start reads Seeking or Steadfast, as 1985's do.
 
-From the start to 99 is 62: words 25, actions 20 less 5 a pick, deeds 17.
+From the start to 99 is 54: words 25, actions 17 less 5 a pick, deeds 12.
 
 **Filling by share.** Each once-only source has raw points and a weight (default 1).
 - A pool is full when the player holds two thirds of what that virtue offers in it: `fill = raw / bar`, where
@@ -95,7 +95,7 @@ From the start to 99 is 62: words 25, actions 20 less 5 a pick, deeds 17.
   elevation. The Abyss's altars and the like don't count toward it, though they still pay.
 - Honor's finds and Valor's depths are **bonus** sources the same way: they pay, but don't count in `offered`.
   About 26 finds and 49 dungeon levels would otherwise raise those two thresholds past the rest of their quest.
-- What a pool holds above full is **surplus**: `25 x (fill - 1)` for words, `17 x (fill - 1)` for deeds, and
+- What a pool holds above full is **surplus**: `25 x (fill - 1)` for words, `12 x (fill - 1)` for deeds, and
   `(37 - s) x (fill - 1)` for a quest virtue's actions.
 
 **Actions.** `A = s + E - X`, never under -33:
@@ -121,7 +121,7 @@ From the start to 99 is 62: words 25, actions 20 less 5 a pick, deeds 17.
 
 Each pool's share of the meter:
 - words: `25 x min(1, fill)`;
-- deeds: `20 + 17 x min(1, fill)`;
+- deeds: `25 + 12 x min(1, fill)`;
 - actions: `min(37, A)` where `A >= 0`, else `min(0, A + surplus)`.
 
 **The skull's mark.** The skull is its own thing:
@@ -167,10 +167,17 @@ Courage: Valor, Sacrifice, Honor, Spirituality).
 | The Word's syllables | 2.1 truth, 3.1 love, 4.1 courage | +3 to each virtue of the principle |
 | The principle's things | the book 2.5; the candle 3.7, 3.16; the bell 4.9, 4.14 (once a thing) | +2 to each virtue of the principle |
 
-Rules:
-- A question pays its word only when its **first answer is true**. A false first answer forfeits the word for good;
-  the truth told later only clears the penalty.
-- A false answer pays no word, costs its penalty once (below), and leaves the question open.
+Rules: **truth, or a lie and then the truth.** 1985 had no lies: only the 21 humility questions touched karma (a
+boast -5 every time it was said, a humble answer +10 once in sixteen moves, so farmable), and any question could be
+asked again freely with no memory of the last answer. Here each question has a short history:
+- **A true first answer** pays its word, and the question is **settled**: later answers to that asker count for
+  nothing either way.
+- **A false first answer** (a boast, a lie) forfeits the word for good and costs its penalty, once. The question
+  stays **open**: the player may go on lying, at no further cost, or come back and tell the truth.
+- **The truth told later** clears the penalty and settles the question. So the paths are truth (word paid), lie then
+  truth (word lost, penalty cleared), or a lie left standing (word lost, penalty kept until put right).
+- Some truths change with play: "No" to 2.7 is true until the first Eighth, "Yes" after. A Yes once it has become true
+  puts an earlier lying Yes right.
 - The three humility-flagged questions not about pride (1.7 the prisoner, 14.4 Silver John, 7.14 X) pay nothing and
   cost nothing.
 
@@ -348,8 +355,26 @@ port's own words, never 1985's lines, and never shows a source after the virtue'
 The plain card shows only the band words. Karma is never shown as a number. The gold owed to a vendor is the one
 number a hint gives: it is money, and the player needs it to make amends.
 
-**Tint**: the game's own words for a reply or an act that moved karma are tinted blue (up) or red (down), as Ultima
-V's. No new line is said.
+**Tint**: the game's own words for a reply, a repeatable act or a penalty that moved karma are tinted blue (up) or
+red (down), as Ultima V's.
+
+**Learning lines**: a first-time act doesn't tint its own words. Many are misfortunes ("You've been robbed!",
+a member slain), and blue would cheer them. Instead, after the act's own lines, once, the virtue's learning line
+prints in blue:
+
+| Virtue | Line |
+|---|---|
+| Honesty | You feel... honest. |
+| Compassion | You feel... compassionate. |
+| Valor | You feel... valiant. |
+| Justice | You feel... just. |
+| Sacrifice | You feel... selfless. |
+| Honor | You feel... honorable. |
+| Spirituality | You feel... enlightened. |
+| Humility | You feel... humbled. |
+
+- An act that pays several virtues prints one line for each, in the virtues' order.
+- These eight are the only new lines. They are the port's own, as "Short!" is, and no conversation changes.
 
 The marks on costly acts stay ("Steal chest", "Attack!", "Skull!", "Flee!", and "Short!" in every mode). Classic
 shows none of the cards' lines, the hints or the tint.
@@ -372,8 +397,14 @@ shows none of the cards' lines, the hints or the tint.
 ## Modes
 
 - **Classic**: today's code path, untouched: `deed()` with the classic column and its throttles.
-- **Story and Modern**: the new model, one catalog. Story asks before an Eighth is lost and spares the
-  kill-the-innocent penalties; Modern charges them and the cheats.
+- **Story and Modern**: the new model, one catalog. Their karma differs in three things:
+  - **Story asks first**: before a boast, a short payment, a chest, an attack, the skull or anything else would lose
+    an Eighth ("Lose an Eighth?"), the act asked again on No. Modern doesn't ask.
+  - **Modern charges kills**: a creature not evil killed in a fight the party began, Compassion -2; a townsman,
+    Compassion -5 and Justice -5. Its fights mark such a foe's Attack "Attack!". Story charges only the attack itself.
+  - **Modern charges the cheats**, Honesty, quietly.
+
+  The rest of the two modes' differences are not karma (see the overview in the catalog's round 14).
 - Switching rules: the record is kept in every mode. Switching to Story or Modern computes from it and reconciles;
   switching to Classic leaves `g.s.karma` as it stands, and Classic's own changes run from then on.
 
@@ -385,7 +416,7 @@ shows none of the cards' lines, the hints or the tint.
 - A save without the record is rebuilt from what it holds:
   - deeds and many words come from PARTY.SAV (runes, stones, things), the journal (shrines, visions, dungeons
     entered, clues heard) and the vocabulary (words and keywords heard);
-  - actions start at 17 (the reading isn't saved);
+  - actions start at 20 (the reading isn't saved);
   - then the reconcile step's carried term makes each virtue read what PARTY.SAV had. (The owner: there are no saves
     but those made for testing.)
 
@@ -401,7 +432,8 @@ shows none of the cards' lines, the hints or the tint.
 
 ## Defaults the owner may still change
 
-- The base start of 37 and 5 a pick.
+- The base start of 45 and 5 a pick.
+- The learning lines' words.
 - The amounts: pledges +4, humble answers +2, and the rest as tabled; the penalties as tabled; a vendor repaid at
   twice the shortfall.
 - The fill share of two thirds, the guard, and Honor's finds and Valor's depths as bonus sources.
