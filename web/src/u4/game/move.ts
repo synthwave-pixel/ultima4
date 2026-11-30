@@ -76,6 +76,11 @@ export interface MoveWorld {
   hornSounding?: boolean;
   /** The gate of Felucca's phase `phase` travelled (play.ts: the new model's first, karma/engine.ts). */
   gated?(phase: number): void;
+  /**
+   * An open gate the step about to be said goes into (play.ts: its line one of its own, never folded with a step said
+   * again, so a karma's tint on it stays its own).
+   */
+  gateAhead?(): void;
   /** An effect the move sounds (audio/soundMap.ts), played once it is made (play.ts, sounding.ts moveSounds). */
   effect?(name: EffectName): void;
   /**
@@ -203,6 +208,8 @@ export function move(w: MoveWorld, d: Dir): Moved {
   if (d === 'W' && p.transport === HORSE_E) p.transport = HORSE_W;
   if (d === 'E' && p.transport === HORSE_W) p.transport = HORSE_E;
   w.effect?.(click(w)); // the command's click (U4_MAP.C:372), the step's to come
+  const a = w.around();
+  if ((d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west) === GATE_OPEN) w.gateAhead?.();
   w.say(DIR_NAME[d]);
   let moved = step(w, d);
   if (moved === 'moved' && w.gallop) {

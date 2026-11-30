@@ -119,19 +119,22 @@ export function enter(g: U4Game, say: (text: string) => void, before: () => void
       say(`Enter ${g.data.exe.items.common.cant}`);
       return false;
     }
+    const since = logMark(g);
     say(`Enter ${name}\n`);
     before();
     s.location = loc;
     [s.outX, s.outY] = [s.x, s.y];
-    return enterDungeon(g, say);
+    return enterDungeon(g, say, since);
   }
   // A dungeon (TIL_09): CMD_Enter's "dungeon!", its name, and C_3F03 (dungeon.ts).
   if (tile === 0x09 && loc > 16 && loc < ABYSS) {
+    // Its deed the first time (karma/engine.ts), these words tinted.
+    const since = logMark(g);
     say(`Enter ${g.data.exe.dungeon.lines.enterDungeon}\n\n${name}\n`);
     before();
     s.location = loc;
     [s.outX, s.outY] = [s.x, s.y];
-    return enterDungeon(g, say);
+    return enterDungeon(g, say, since);
   }
   if (kind === null || loc > 16) {
     // A shrine is U4Play's to enter (shrine.ts), before this is called: here it is only said.

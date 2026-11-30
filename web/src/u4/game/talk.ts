@@ -30,7 +30,7 @@ import { forfeitWord, misfortune, movedSince, movesMark, paid, pay } from './kar
 import { addOnce } from './karma/record.ts';
 import { buildSources } from './karma/sources.ts';
 import { inTint, logMark } from './karma/tint.ts';
-import { heard, journalNotice, refused, refusedNoMore } from './journal.ts';
+import { heard, journalNotice, mantrasHeard, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
 
@@ -105,15 +105,29 @@ async function wrapped(g: U4Game, text: string): Promise<void> {
 export async function says(g: U4Game, text: string, moved = 0): Promise<void> {
   if (speech.speechOn(g)) speech.speak(g);
   else toLog(g);
-  await inTint(g, moved, () => wrapped(g, flow(text)));
-  learnFrom(g, text);
+  // Its words learnt first: a mantra heard in them pays its deed now, the words written in its tint.
+  const before = movesMark(g);
+  learnWords(g, text);
+  await inTint(g, moved !== 0 ? moved : movedSince(g, before), () => wrapped(g, flow(text)));
+  takenDown(g, text);
 }
 
-/** What is said learnt from: its words heard (game/words.ts, u4Lexicon.ts), and the journal's clue taken down. */
+/** What is said learnt from: its words heard (learnWords), and the journal's clue taken down (takenDown). */
 export function learnFrom(g: U4Game, text: string): void {
+  learnWords(g, text);
+  takenDown(g, text);
+}
+
+/** Its words heard (game/words.ts, u4Lexicon.ts), and a mantra heard in them its deed (journal.ts mantrasHeard). */
+function learnWords(g: U4Game, text: string): void {
   g.words.learn(g, text);
   learnTurned(g, text);
   learnSpaced(g, text);
+  mantrasHeard(g);
+}
+
+/** The journal's clue taken down, and said in the log. */
+function takenDown(g: U4Game, text: string): void {
   heard(g, text);
   // A clue taken down (by anyone's words: the townsfolk's, a merchant's, Hawkwind's, Lord British's): said in the log,
   // so the player knows to look (Ultima V's). The window being written to is left as it was.

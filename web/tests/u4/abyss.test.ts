@@ -3,6 +3,8 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { ABYSS, EAST, leaveDungeon } from '../../src/u4/game/dungeon.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
+import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { Colour } from '../../src/ui/colours.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
@@ -176,6 +178,26 @@ describe('the altars (C_0311 at 0x18)', () => {
     await useItem(g, use, 'stones');
     const a = end.altar;
     expect(said).toEqual([`${a.approach}${a.of[0]}?`, VIRTUES[0], a.useStone, a.colour, COLOURS[0], a.changes]);
+  });
+
+  it('tints an altar’s change blue where its deed moves the virtue (Story and Modern)', async () => {
+    const { g, p, use } = onAltar(0);
+    g.options.rules = 'story';
+    syncKarma(g);
+    g.text.select(2);
+    const say = use.say;
+    use.say = (t) => {
+      say(t);
+      g.print(`${t}\n`);
+    };
+    script(g, p, [VIRTUES[0], COLOURS[0]]);
+    await useItem(g, use, 'stones');
+    expect(g.karma.done).toContain('d:altar:0');
+    const cells = (g.text as unknown as { cells: { ch: string; fg: number }[][] }).cells;
+    const changes = end.altar.changes.split('\n')[0].slice(0, 12);
+    const row = cells.find((r) => r.map((c) => c.ch).join('').includes(changes))!;
+    const at = row.map((c) => c.ch).join('').indexOf(changes);
+    expect(row[at].fg).toBe(Colour.virtueUp);
   });
 
   it('offers no Use stones on an altar with no stone held', async () => {

@@ -298,7 +298,7 @@ export function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): 
  * pride's (u4Lexicon.ts learnTurned), as the shrine and the journal take it - its deed paid in the new model
  * (`d:mantra:<v>`, karma/engine.ts, every mode; once).
  */
-function mantrasHeard(g: U4Game): void {
+export function mantrasHeard(g: U4Game): void {
   g.data.exe.shrine.mantras.forEach((_, v) => {
     if (mantraHeard(g, v)) pay(g, `d:mantra:${v}`, () => {});
   });

@@ -5,7 +5,7 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import type { Rules } from '../../src/game/settings.ts';
 import { openChest } from '../../src/u4/game/chest.ts';
-import { descend, ignite, setCell } from '../../src/u4/game/dungeon.ts';
+import { descend, ignite, intoHythloth, setCell } from '../../src/u4/game/dungeon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { atRisk, atRiskAll, elevate, pay, syncKarma } from '../../src/u4/game/karma/engine.ts';
 import { readVirtue } from '../../src/u4/game/karma/model.ts';
@@ -20,7 +20,7 @@ import { peer } from '../../src/u4/game/peer.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { search, type SearchView } from '../../src/u4/game/search.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
-import { learnFrom } from '../../src/u4/game/talk.ts';
+import { learnFrom, says } from '../../src/u4/game/talk.ts';
 import { readTalk } from '../../src/u4/data/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { TURNED_MANTRA, turnedMantra, u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -105,6 +105,57 @@ describe('karma in the world (Story and Modern)', () => {
     expect(g.karma.done).toContain(`d:mantra:${HONOR}`);
     learnFrom(g, trinsic[11 - 1]!.answer1);
     expect(times(g, `d:mantra:${HONOR}`)).toBe(1);
+  });
+
+  it('tints the words that teach a mantra blue, its deed paid with them, not after', async () => {
+    const { g } = live(party());
+    const trinsic = readTalk(data.files.get('TRINSIC.TLK'));
+    const text = trinsic[11 - 1]!.answer1; // Honor's mantra's lead (karma/sources.ts MANTRA_LEADS)
+    g.text.select(2);
+    await says(g, text);
+    expect(g.karma.done).toContain(`d:mantra:${HONOR}`);
+    const first = text.replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
+    expect(inkOf(g, first)).toEqual([Colour.virtueUp]);
+  });
+
+  it('tints a dungeon’s entry blue the first time: by its mouth, and down the ladder to Hythloth', () => {
+    const { g } = live(party());
+    g.text.select(2);
+    const say = (s: string): void => void g.print(`${s}\n`);
+    const name = data.exe.placeNames[DECEIT - 1];
+    [g.s.x, g.s.y] = data.exe.places[DECEIT - 1];
+    expect(enter(g, say)).toBe(true);
+    expect(g.karma.done).toContain(`d:dungeon:${HONESTY}`);
+    expect(inkOf(g, name)).toEqual([Colour.virtueUp]);
+    const hythloth = live(party()).g;
+    hythloth.text.select(2);
+    const said: string[] = [];
+    intoHythloth(hythloth, (s) => {
+      said.push(s);
+      hythloth.print(`${s}\n`);
+    });
+    expect(hythloth.karma.done).toContain('d:dungeon:7');
+    expect(inkOf(hythloth, said[0].split(' ')[0])).toEqual([Colour.virtueUp]);
+  });
+
+  it('tints a moongate’s first step blue, on a line of its own that no step folds into', () => {
+    const { g } = live(party());
+    const play = new U4Play(g);
+    g.text.select(2);
+    const ground = { here: 0, north: 0, south: 0, east: 0x04, west: 0 };
+    play.around = () => ground;
+    const stepEast = (gate: boolean): void => {
+      ground.east = gate ? GATE_OPEN : 0x04;
+      g.text.moving = true;
+      expect(move(play, 'E')).toBe('moved');
+      g.text.endTurn();
+    };
+    [g.s.trammel, g.s.felucca] = [0, 3];
+    stepEast(false);
+    stepEast(true);
+    stepEast(false);
+    expect(g.karma.done).toContain('a:gate:3');
+    expect(inkOf(g, 'East')).toEqual([Colour.brightWhite, Colour.virtueUp, Colour.brightWhite]);
   });
 
   it('pays a shrine’s entry, its first cycle and visions, and atones 3 a cycle of the virtue’s own debt', async () => {

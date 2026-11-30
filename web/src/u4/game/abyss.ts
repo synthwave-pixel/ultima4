@@ -25,7 +25,8 @@ import { choose } from '../../game/menu.ts';
 import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { codexChamber } from './codex.ts';
-import { pay } from './karma/engine.ts';
+import { movedSince, movesMark, pay } from './karma/engine.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 import { ITEM } from './search.ts';
 import { matches, readWord } from './talk.ts';
 import type { UseView } from './use.ts';
@@ -134,9 +135,13 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   if (c < 0) return view.say(noEffect);
   if (!(s.stones & (1 << c))) return view.say(t.none);
   if (c !== z) return view.say(noEffect);
-  // The altar of virtue z answered: its deed in the new model (karma/engine.ts; late, in no offer, but paid whenever).
+  // The altar of virtue z answered: its deed in the new model (karma/engine.ts; late, in no offer, but paid whenever),
+  // the altar's change tinted where it moved a virtue (one not elevated).
+  const before = movesMark(g);
   pay(g, `d:altar:${z}`, (text) => view.say(text));
   if (z === LAST) return codexChamber(g, view);
   setCell(g, z, s.x, s.y, LADDER_DOWN);
+  const since = logMark(g);
   view.say(t.changes);
+  tintSince(g, since, movedSince(g, before));
 }

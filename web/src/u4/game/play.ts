@@ -51,7 +51,7 @@ import { moveTownsfolk, passAside } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
 import { attackable, attackAt, attackRisk, costsKarma, takeFromMap, trollAt } from './attack.ts';
 import { shipBoarded, startFight, type CombatView, type Ending } from './combat.ts';
-import { logMark } from './karma/tint.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
 import { autoShown } from './autocombat.ts';
 import { Ctl } from '../../ui/text.ts';
@@ -62,7 +62,7 @@ import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
 import { easedKarma, keepsEighth, showVirtues } from './virtue.ts';
-import { pay, syncKarma } from './karma/engine.ts';
+import { movedSince, movesMark, pay, syncKarma } from './karma/engine.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
@@ -422,9 +422,19 @@ export class U4Play implements MoveWorld {
     const t = this.g.town;
     if (t?.left?.slot === slot) t.left = null;
   }
-  /** A moongate travelled (move.ts MoveWorld.gated): the gate's first, in the new model (karma/engine.ts). */
+  /**
+   * A moongate travelled (move.ts MoveWorld.gated): the gate's first, in the new model (karma/engine.ts), its step's line
+   * - the last the log holds, one of its own (gateAhead) - tinted.
+   */
   gated(phase: number): void {
-    pay(this.g, `a:gate:${phase}`, (t) => this.say(t));
+    const g = this.g;
+    const before = movesMark(g);
+    pay(g, `a:gate:${phase}`, (t) => this.say(t));
+    tintSince(g, logMark(g) - 1, movedSince(g, before));
+  }
+  /** A step into an open gate about to be said: its line folds with no other, nor another with it (ui/text.ts fold). */
+  gateAhead(): void {
+    this.g.text.moving = false;
   }
   /** The effects a move asked for (move.ts MoveWorld.effect), played once it is made (sounded). */
   private readonly asked: EffectName[] = [];

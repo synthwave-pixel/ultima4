@@ -238,30 +238,32 @@ export function loadDungeon(g: U4Game): void {
   g.monsters = readNpcs(new Uint8Array(256));
 }
 
-/** C_3EE4: the dungeon taken up, level 1, facing east. */
-function begin(g: U4Game): void {
+/** C_3EE4: the dungeon taken up, level 1, facing east; the words of its entry since `since` (logMark) tinted. */
+function begin(g: U4Game, since?: number): void {
   // Remastered's corridor fetched again if its sheet was not to be had (corridorArt.ts attachCorridor).
   g.remastered?.retryCorridor?.();
   loadDungeon(g);
   g.s.facing = EAST;
   g.s.z = 0;
   entered(g, g.s.location);
-  dungeonEntered(g);
+  dungeonEntered(g, since);
 }
 
 /**
  * The dungeon the party is in entered (karma/engine.ts, every mode): its virtue's deed the first time (the Abyss's,
- * late, in no offer, but paid whenever it is done).
+ * late, in no offer, but paid whenever it is done); given `since` (logMark), the entry's words since then tinted.
  */
-export function dungeonEntered(g: U4Game): void {
-  pay(g, `d:dungeon:${DUNGEON_VIRTUE[g.s.location - FIRST_DUNGEON]}`, () => {});
+export function dungeonEntered(g: U4Game, since?: number): void {
+  const id = `d:dungeon:${DUNGEON_VIRTUE[g.s.location - FIRST_DUNGEON]}`;
+  if (since === undefined) pay(g, id, () => {});
+  else paid(g, id, () => {}, since);
 }
 
 /**
  * C_3F03: into the dungeon whose square the party stands on (CMD_Enter has set the location and the way out) - on
  * foot only ("Only on foot!", and Britannia still); Britannia's creatures kept (OUTMONST.SAV), at (1,1).
  */
-export function enterDungeon(g: U4Game, say: (text: string) => void): boolean {
+export function enterDungeon(g: U4Game, say: (text: string) => void, since?: number): boolean {
   const s = g.s;
   if (s.transport !== ON_FOOT) {
     s.location = 0;
@@ -270,7 +272,7 @@ export function enterDungeon(g: U4Game, say: (text: string) => void): boolean {
   }
   [s.x, s.y] = [1, 1];
   g.outMonsters = copyNpcs(g.monsters);
-  begin(g);
+  begin(g, since);
   return true;
 }
 
@@ -280,12 +282,13 @@ export function enterDungeon(g: U4Game, say: (text: string) => void): boolean {
  */
 export function intoHythloth(g: U4Game, say: (text: string) => void): void {
   const s = g.s;
+  const since = logMark(g);
   say(`${words(g).descend} ${words(g).intoDepths}`);
   [s.outX, s.outY] = [0xef, 0xf0];
   [s.x, s.y] = [5, 5];
   s.location = 0x17;
   g.town = null;
-  begin(g);
+  begin(g, since);
 }
 
 /** C_2747: out of the dungeon to its square (town.ts leave: "Leaving...", the light out, the balloon by Hythloth). */
