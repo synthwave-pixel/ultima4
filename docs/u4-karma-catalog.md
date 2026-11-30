@@ -522,3 +522,159 @@ finds, 1985's mostly by the find.
   - Deeds: the rune's 3 and its find's 1. That is 4 of the 14 raw that make 12, so 3.4.
   - So 62 + 9.6 + 3.4 = 75.
 - **Humility after the boast: 49.** Lord British's virtue topic gives 0.6, plus 23 in actions and 25 in deeds.
+
+## Round 8: fewer, bigger sources; a lower start; the journal as hint and debugger (proposal, 2026-11-29)
+
+The owner asked for four things:
+- a journal that works both as an in-game hint and as a debugger, so a player short of 99 can see what's missing and
+  a save sent in can be analysed;
+- a few penalties raised;
+- perhaps a lower start, so gains feel bigger;
+- fewer word sources, each worth more.
+
+### Where the game reads karma (checked in the code)
+
+| Reads | Where | What it needs |
+|---|---|---|
+| A companion joins | talk.ts `join` | 40 or more in their virtue (or an Eighth); under 40: "not ... enough" |
+| Hawkwind's counsel | hawkwind.ts `counselBand` | bands under 20, under 40, under 60, under 99, 99 |
+| The Virtues screen, journal band | virtue.ts `bandWord` | the same cuts: Astray, Wavering, Seeking, Steadfast, Ready |
+| Elevation | shrine.ts | exactly 99, and three cycles |
+| Lord British's help, the Codex, the mystic arms, the Abyss | lordBritish.ts, codex.ts, search.ts | Eighths (0) only |
+| The floor | virtue.ts `karmaDown` | 1 |
+
+1985's starts are 50, plus 5 for each gypsy pick: 50, 55, 60 or 65. The two unpicked-or-once starts read Seeking; the
+twice- and thrice-picked read Steadfast. Every start is at least 10 above the companions' 40.
+
+### A lower start: the options
+
+The companions' 40 is the only line a lower start can cross: it decides whether a companion joins at first meeting.
+
+| Option | Start (0 / 1 / 2 / 3 picks) | Pools at the start (words / actions / deeds) | To earn | Above the companions' 40 |
+|---|---|---|---|---|
+| Today's spec | 50 / 55 / 60 / 62 (cushion 3) | 0 / 25 + picks / 25 | 49 | 10 or more |
+| **A** | 45 / 50 / 55 / 60 | 0 / 20 + picks / 25 | 54 (words 25, actions 17, deeds 12) | 5 or more |
+| B | 40 / 45 / 50 / 55 | 0 / 20 + picks / 20 | 59 (25, 17, 17) | 0 for the four unpicked virtues: one penalty and that companion refuses until it is earned back |
+| C | 30 / 35 / 40 / 45 | 0 / 15 + picks / 15 | 69 (25, 22, 22) | below for most: companions join only once their virtue is earned - a new order of play |
+
+**Proposed: A.** Gains count for a tenth more, the cushion goes (three picks reach 35 in actions, under 37), and no
+companion is put out of reach by the first boast. Every start still reads Seeking or Steadfast.
+
+### Penalties: deliberate wrongs weigh more
+
+The rule: the wrongs a player chooses, and which the menu marks, weigh more; those that come of a hard fight, or a
+typo, stay as they are. The floor stays -33.
+
+| Wrong | Spec now | Proposed |
+|---|---|---|
+| A boast to a humility question (once per asker) | Humility -2 | -4 |
+| A lie to a question the record can check (once per asker) | Honesty -1 | -3 |
+| A town's chest ("Steal chest") | Honesty, Justice, Honor -1 | -3 each |
+| Attacking the innocent ("Attack!") | Compassion -5, Justice -3, Honor -3 | -8, -5, -5 |
+| A confession belied (said No, then stole there) | Honesty -2 | -5 |
+| Jude's promise broken (the skull aloft after promising) | Honor -5 | -10 |
+| The skull held aloft ("Skull!") | every virtue -5 | -10 |
+| Reagents paid short (now warned "Short!") | Honesty, Justice, Honor -4 | as is |
+| Blood refused | Sacrifice -5 | as is |
+| A member fleeing unhurt; "Battle is lost" | Valor (and Sacrifice) -2 | as is |
+| A wrong mantra | Spirituality -3 | as is |
+
+### Words, trimmed: a choice made, or the quest's own conversation
+
+The dialog re-read (all 241 questions). A word source is kept when the player **chooses** something with the
+virtue's meaning, or **follows the quest's own thread**; one paying for mere browsing goes.
+
+**Kept** (amounts proposed):
+
+| Kind | Records | Pays |
+|---|---|---|
+| Pledges: Yes to "dost thou seek / strive for ..." | Honesty 2.2, 5.3, 5.8, 11.1; Compassion 3.2, 6.2, 16.11; Valor 1.12, 4.2, 4.6, 7.1, 7.2, 7.5, 7.15, 7.16; Justice 8.1, 8.14; Sacrifice 9.1, 9.9, 9.10; Honor 10.1, 10.3, 10.12, 10.14; Spirituality 5.4, 11.2, 11.11; Humility 12.13, 12.14 | +4 to its one virtue |
+| Humble answers: No to the 18 boasts | 1.4, 1.11, 2.8, 3.6, 3.9, 5.6, 6.14, 6.15, 7.6, 8.5, 8.6, 8.15, 11.12, 12.1, 12.5, 12.6, 12.7, 12.16 | Humility +2 |
+| An honest No where a lying Yes would pay (the reply gives a secret) | 2.7 partial avatar, 13.12 and 13.13 all eight | Honesty +3 (a true Yes later pays nothing more) |
+| An honest answer to a boast not flagged | 5.9 never lied (No); 11.3 always the right path (No) | Honesty +2; Spirituality +2 |
+| Promises | 9.6 Jude, 14.16 Sniflet | Honor +5 |
+| The record's questions (true by what the party has done) | intent to steal or trouble, No: 1.14, 2.14, 4.8, 13.1, 13.2, 14.5, 15.10, 15.16; 8.9 the felon's cell, No; 8.3 turn thyself in, answered truly; 6.9 kill non-evil creatures, No | Justice +2 each, 8.3 +5; 6.9 Compassion +2 |
+| The rune's lead (a chain pays once, at its end) | one a virtue | +4 |
+| The mantra's lead | one a virtue | +4 |
+| The stone's lead | the seven stone records (6.7, 9.7, 10.4, 11.16, 12.15, 16.3, 16.8), each to its stone's virtue | +2 |
+| The Word's syllables | 2.1 truth, 3.1 love, 4.1 courage | +3 to each virtue of the principle |
+| The principle's things | the book 2.5; the candle 3.7, 3.16; the bell 4.9, 4.14 (once a thing) | +2 to each virtue of the principle |
+
+**Dropped:**
+- **Lord British's virtue topics.** Everyone asks them in the first five minutes, so they tell nothing about the
+  player.
+- **Townsfolk's virtue topics** and **guards greeted**: browsing.
+- **The checkable truths** but the three above. They are fragile to map, and a truthful "No, I have not the rune"
+  is no choice.
+- **The other quest things, the chit-chat chains, the incidental Spirituality credits and virtue at large.**
+- **10.6 Aristotle**: the game praises Yes, so paying No would contradict it.
+- **3.3 Suzanna**: both answers are told to leave.
+- **The beggars' pleas.** A Yes now pays only through the gift: the action's +1 for the promise kept, already there.
+- **The principle rule for pledges.** A pledge pays its one virtue; only the syllables and the things, the quest's
+  own principle pieces, pay each virtue of their principle.
+
+| Virtue | Sources | Offered | Full at | One source, in the meter |
+|---|---|---|---|---|
+| Honesty | 13 | 42 | 28.0 | 1.8-3.6 |
+| Compassion | 9 | 29 | 19.3 | 2.6-5.2 |
+| Valor | 13 | 47 | 31.3 | 1.6-3.2 |
+| Justice | 19 | 51 | 34.0 | 1.5-3.7 |
+| Sacrifice | 10 | 32 | 21.3 | 2.3-4.7 |
+| Honor | 13 | 46 | 30.7 | 1.6-4.1 |
+| Spirituality | 13 | 39 | 26.0 | 1.9-3.8 |
+| Humility | 23 | 54 | 36.0 | 1.4-2.8 |
+
+About 110 sources in all, against round 7's several hundred. A source now moves the meter by 1.4 to 5 points, where a
+line moved it by a third to three quarters of a point. Every virtue fills from sources reachable before its
+elevation: its pledges, its rune and its mantra alone come within a source or two of full.
+
+The cost: with fewer sources the third that may be missed is only a handful. A player who never meets Compassion's
+three pledgers can't fill Compassion's words, which is the journal's job to show.
+
+### The journal: a hint for the player, a report for us
+
+**One source of truth.** Every card line is computed from the record: the sources' table, the ids done, the action
+log. The report on a save is that same computation, printed in full.
+
+**The card** (Story and Modern), each pool's band and, under 99, what is open:
+
+    Honor                      Steadfast
+      In word     Growing
+        Dupre's pledge, in Trinsic, not yet made
+        2 more with folk not yet met
+      In action   Exemplary
+      In deed     Begun
+        Its shrine, its companion, its dungeon
+
+The hint's rules:
+- People and places are **named only once the player has met or heard of them** (the journal already keeps who was
+  met and what was heard). The rest are counted. A source after the virtue's elevation is never listed.
+- The words are the port's own, never 1985's lines.
+- Actions under full name a repeatable that would raise them ("blood given at a healer").
+- No numbers, as now.
+
+**The record grows a log.** Today's design keeps actions as a running number, which can't say why it is low. The
+record would also keep the action events:
+- every penalty and once-only act in full, with the move it came on;
+- the repeatables as a count and last move per kind.
+
+That is small and bounded.
+
+**The report** (for us; a save sent in):
+- The cheats' Virtues line, or a dev panel, shows the full computation per virtue:
+  - the stored karma against the computed;
+  - each pool's raw value, fill and surplus;
+  - the cushion and the carried term;
+  - every source, done or open, with its amount;
+  - the action log.
+- A tool, `web/tools/u4/karma-report`, prints the same from a save file, so "why isn't Honor 99?" is answered from the
+  save alone. It also flags what can't happen: a computed value that disagrees with the stored one beyond the carried
+  term, an unknown source id, actions outside -33..37.
+
+### Questions for the owner
+
+1. **The start**: A (45), B (40) or C (30)?
+2. **The hints' spoilers**: name only who and what the player has met or heard of, counting the rest (proposed);
+   name everything; or counts only?
+3. **Lord British's topics**: dropped (proposed), or kept as one small first-hour source each?
+4. **The penalties** above: as proposed, or softer or harder?
