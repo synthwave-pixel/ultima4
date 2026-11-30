@@ -10,7 +10,7 @@
  */
 
 import type { U4Game } from '../game.ts';
-import { logMark, tintSince } from './tint.ts';
+import { sayInTint, tintSince } from './tint.ts';
 import { debtOf, readVirtue } from './model.ts';
 import { addOnce, type KarmaRecord } from './record.ts';
 import { buildSources, QUEST_VIRTUES, REPEATS, WRONGS, type Repeatable, type Sources, type Wrong } from './sources.ts';
@@ -334,8 +334,8 @@ export const MISFORTUNES: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * A misfortune that pays (id): paid, and - when it paid, outside Classic - its one line said and tinted blue (marked
- * before it, tinted after); the act's own words stay as they were: its rise is its line's alone, never counted in the
+ * A misfortune that pays (id): paid, and - when it paid, outside Classic - its one line said in blue (written in the
+ * tint, karma/tint.ts sayInTint: never recoloured from a mark, which may hold the act's own folded step); the act's own words stay as they were: its rise is its line's alone, never counted in the
  * karma's moves (movedSince), so the act's words, tinted by them (a hurt member's flight), are tinted by its other
  * moves only. In Classic the record keeps it and nothing is said.
  */
@@ -346,9 +346,7 @@ export function misfortune(g: U4Game, id: string, say: Say): void {
   if (!paidNow || g.options.rules === 'classic') return;
   const line = MISFORTUNES.get(id);
   if (!line) return;
-  const mark = logMark(g);
-  say(line);
-  tintSince(g, mark, 1);
+  sayInTint(g, 1, () => say(line));
 }
 
 /** A source paid (pay) for the act whose words began at `since` (logMark): those words tinted blue if the meter rose. */

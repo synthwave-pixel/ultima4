@@ -59,3 +59,20 @@ export function heldInk(g: U4Game): number | null {
   const fg = g.text.win.fg;
   return fg === Colour.virtueUp || fg === Colour.virtueDown ? fg : null;
 }
+
+/**
+ * `say` run with the log's ink the tint of a karma's move (inkFor): the words it says to the log written in it, rather
+ * than recoloured after from a mark - a mark taken while the log folds a step said again ("West (x2)", ui/text.ts) is
+ * the row that step is put back on, and would tint the act's words with the line's. The log's own ink back after.
+ */
+export function sayInTint(g: U4Game, direction: number, say: () => void): void {
+  const ink = inkFor(g, direction);
+  const w = g.text.windows[LOG];
+  if (ink === null || w.fg !== Colour.brightWhite) return say();
+  w.fg = ink;
+  try {
+    say();
+  } finally {
+    w.fg = Colour.brightWhite;
+  }
+}

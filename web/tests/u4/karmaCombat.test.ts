@@ -237,6 +237,21 @@ describe('karma in combat: flight', () => {
     expect(inkOf(f.g, HUMBLED)).toEqual([Colour.virtueUp]);
   });
 
+  it('tints a flight’s step red after steps that fold in the log, never blue with the humbled line', async () => {
+    // Steps said again fold into the turn before ("West (x2)", ui/text.ts): the flight's own step, folded and then
+    // taken back by the humbled line, is on the row the misfortune marks from.
+    const f = fightIn('story', [[8, 5]]);
+    f.b.party[0] = { x: 2, y: 5, prevX: 2, prevY: 5 };
+    f.g.text.select(2);
+    f.view.say = (t) => f.g.print(`${t}\n`);
+    f.p.keys.push(K.Left, K.Left, K.Left);
+    expect(await fight(f.g, f.view)).toBe('fled');
+    expect(debt(f.g, VALOR)).toEqual([2]);
+    expect(inkOf(f.g, HUMBLED)).toEqual([Colour.virtueUp]);
+    expect(inkOf(f.g, 'West')).not.toContain(Colour.virtueUp);
+    expect(inkOf(f.g, 'West').at(-1)).toBe(Colour.virtueDown);
+  });
+
   it('leaves the words of a hurt member’s first flight from orcs untinted: only the humbled line is blue', async () => {
     const f = fightIn('story', [[8, 5]]);
     f.b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
