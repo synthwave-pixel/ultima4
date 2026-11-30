@@ -759,3 +759,27 @@ The fastest way back, per virtue:
 - **Humility** has its shrine and Hawkwind, about 5.
 
 From the floor (-33) to full (37) is 70: about 1,400 moves for the slow virtues.
+
+## Round 10: two kinds of virtue, no timers (owner, 2026-11-29)
+
+Decided, and written into the spec (which now holds the whole model; it wins where earlier rounds differ):
+
+- **Two kinds of virtue.**
+  - Action virtues (Honesty, Compassion, Valor, Justice, Honor) keep repeatables that recur in ordinary play.
+  - Quest virtues (Sacrifice, Spirituality, Humility) rise only by words, deeds and first-time acts; their action
+    pools fill by share.
+  - Blood, meditation and Hawkwind become once-only: the first blood given; the first cycle at each shrine; each
+    virtue first asked of Hawkwind, and his first counsel. The first flight from an evil foe is a once-only Humility
+    act. The last gold given pays once.
+- **Penalties are a debt**, repaid by atonement: each cycle at the virtue's own shrine pays 3, and never earns.
+- **Dropped penalties in Story and Modern**:
+  - blood refused (morally awkward);
+  - the Sacrifice part of fleeing (fleeing is Valor's business);
+  - a wrong mantra (a puzzle solved clumsily is no wrong).
+
+  The quest virtues' only penalties left are the boast (Humility) and the skull aloft.
+- **No hundred-move timers.** Limits are once ever, once per kind, once per fight, or once a town visit. The creature
+  bonuses become once per kind (or once per place for Honor's patrol). 1985's own rest between meditations at a
+  shrine stays: it is the shrine's rule.
+- **The start: 37 + 5 a pick** (37 / 42 / 47 / 52); round 8's word list and penalties; hints behind a button, naming
+  person and town.

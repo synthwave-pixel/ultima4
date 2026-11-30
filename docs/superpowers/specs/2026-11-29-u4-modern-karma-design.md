@@ -1,243 +1,363 @@
 # Ultima IV modern karma: word, action and deed (Story and Modern)
 
-Owner-approved direction, 2026-11-29 (the conversation's decisions, in order, are in `docs/u4-karma-catalog.md`
-rounds 1-6; the findings behind them in `docs/u4-karma-analysis.md`). This spec is what a builder plans from; the
-catalog is the source list the code's table is built from.
+Owner-approved direction, 2026-11-29. The conversation's decisions, in order, are in `docs/u4-karma-catalog.md`
+rounds 1-9 and in this spec's revision of the same day; the findings behind them are in `docs/u4-karma-analysis.md`.
+This spec is what a builder plans from. Where the catalog's earlier rounds differ, this spec wins.
 
 ## Intent
 
-1985's karma is creaky: invisible, farmable by repeating the same act, and harsh in ways a player can't see coming
-(a member fleeing at full hit points quietly costs valor and sacrifice). The owner wants it modernized for Story and
-Modern as Ultima V's port did its own: karma moved by what the player **says** (word), **does** (action) and
-**achieves in the quest** (deed), most sources paying once - "moving from repeated actions to single actions" - and
-some of it shown. In the owner's words: model the old game's overall progression, "just bringing a bit more nuance
-and modern complexity", and "err slightly on the side of niceness for the player's experience, not make it harder".
+1985's karma is creaky. It is invisible, it can be farmed by repeating the same act, and it is harsh in ways a player
+can't see coming (a member fleeing at full hit points quietly costs valor and sacrifice). The owner wants it
+modernized for Story and Modern, as Ultima V's port did its own. Karma moves by what the player **says** (word),
+**does** (action) and **achieves in the quest** (deed). Most sources pay once - "moving from repeated actions to
+single actions" - and progress shows. In the owner's words: model the old game's overall progression, "just bringing
+a bit more nuance and modern complexity", and "err slightly on the side of niceness for the player's experience, not
+make it harder". Gains should be few enough to feel significant, and deliberate wrongs should weigh.
 
 ## Goals
 
-- Each of the eight virtues has a word, an action and a deed pool; the virtue's karma is computed from them.
-- Words and deeds rise only, each source once; actions rise and fall, with repeatable ways up for every virtue.
-- No soft lock: every virtue can always still reach 99, whatever the player did before.
-- A new character starts where 1985's did (50, plus the gypsy's reading).
-- The journal shows each pool as a band word; replies and acts that moved karma are tinted (Story and Modern).
+- Each of the eight virtues has a word, an action and a deed pool; its karma is computed from them.
+- Two kinds of virtue:
+  - **Action virtues** (Honesty, Compassion, Valor, Justice, Honor) also rise by acts that recur in ordinary play:
+    trade, mercy, combat, outlaws, the roads kept safe.
+  - **Quest virtues** (Sacrifice, Spirituality, Humility) rise only by words, deeds and acts done for the first time.
+- **No timers.** Nothing in the new model is limited by a count of moves; limits are once ever, once per kind, once
+  per fight, or once per visit to a town. The journal can show every one of them.
+- No soft lock: every virtue can always reach 99 again, whatever the player did before. Penalties are a debt that
+  atonement at the virtue's own shrine always repays.
+- A new character's picked virtues reach the companions' 40 at once; the unpicked fall a pledge short.
+- The journal shows each pool as a band word; behind a hint button, what is still open, by person and town. The same
+  computation, printed in full, is a report on any save.
+- The replies and acts that moved karma are tinted (Story and Modern).
 
 ## Non-goals and anti-goals
 
 - **No new dialog, no changed lines, no map changes.** Everything is instrumentation of what the game already has.
-  Never ship or quote Ultima IV's text in code comments, docs or tests beyond a few words to identify a line.
-- **Classic is untouched**: 1985's karma, the DEEDS table's classic column, its throttles, its display.
-- **No change to what reads karma**: the shrines (99), the companions' join (40), Lord British, Hawkwind, the Codex,
-  the mystic arms, the Virtues screen read `g.s.karma[v]` as today.
-- **No numbers shown** to the player (the cheats aside, as today).
+  Never ship or quote Ultima IV's text in code comments, docs, tests or hints beyond a few words to identify a line.
+- **Classic is untouched**: 1985's karma, the DEEDS table's classic column, its throttles and its display.
+- **No change to what reads karma.** The shrines (99), the companions' join (40), Hawkwind's counsel and the band
+  words (20, 40, 60, 99), and Lord British, the Codex, the mystic arms and the Abyss (Eighths only) read `g.s.karma[v]`
+  as today.
+- **No numbers shown** to the player, the cheats and the report aside.
 - Anti-goal: a player locked out of an Eighth, or out of the ending, by anything they did or missed.
-- Anti-goal: harder than 1985 overall.
+- Anti-goal: karma farmed by repeating an act that isn't ordinary play.
 
 ## Constraints
 
 - PARTY.SAV stays DOS's: `g.s.karma[8]` keeps 1985's meaning (1-99, 0 an Eighth) and is written from the pools.
-- The new record is the port's own, saved beside PARTY.SAV as the other port records are (`serializeU4`, optional
+- The new record is the port's own, saved beside PARTY.SAV as the other port records are (`serializeU4`, an optional
   field with a validator; no version bump).
-- Ultima IV code only (`web/src/u4`, `web/tests/u4`, docs). Nothing shared with Ultima V changes.
-- Rules policy: bug fixes in every mode; this is a rule change, so Story and Modern only.
+- Ultima IV code only (`web/src/u4`, `web/tests/u4`, `web/tools`, docs). Nothing shared with Ultima V changes.
+- Rules policy: bug fixes in every mode; this is a rule change, so it applies to Story and Modern only.
 
 ## Approaches considered
 
 1. **Keep today's deed table and tighten throttles** (what Story and Modern have now). Cheap, but karma stays
    invisible, mostly repeatable, and blind to dialog.
-2. **Ultima V's model as is**: four pools making one karma, virtues only tags. Doesn't fit: Ultima IV's eight
+2. **Ultima V's model as is**: four pools making one karma, with virtues only as tags. Doesn't fit: Ultima IV's eight
    virtues are each a gate (shrine, companion, Codex).
-3. **Per-virtue word, action and deed pools computed from a record of events** - **chosen**: eight readings for the
-   eight gates, Ultima V's word/deed idea, events stored rather than points so the tuning can change freely.
+3. **Per-virtue word, action and deed pools computed from a record of events** - **chosen**. It gives eight readings
+   for the eight gates and Ultima V's word/deed idea. Events are stored rather than points, so the tuning can change
+   freely and the journal and the report read the same record.
 
 ## The model
 
 ### Pools, starts and the meter
 
-Per virtue v:
+For virtue v, with p gypsy picks (one virtue has 3, one 2, two 1, four 0), the action start is `s = 17 + 5p`:
 
-| Pool | Start | Full | Moves | Stored as |
-|---|---|---|---|---|
-| Word | 0 | 25 | rises only, each source once | the set of word-source ids done |
-| Action | 25 + 5 for each gypsy pick of v | 37 | rises and falls | a running number, -33 at the least |
-| Deed | 25 | 37 | rises only, each source once | the set of deed-source ids done |
+| Pool | Start | Full | Moves |
+|---|---|---|---|
+| Word | 0 | 25 | rises only; fills by share |
+| Action | s (17, 22, 27 or 32) | 37 | action virtues: a running value; quest virtues: fills by share; both less any debt |
+| Deed | 20 | 37 | rises only; fills by share |
 
-(The owner's split "C": of the 49 to earn above 1985's start of 50, words 25, actions 12, deeds 12.)
+A new character therefore starts at **37, 42, 47 or 52**, against 1985's 50, 55, 60 and 65:
+- The picked virtues clear the companions' 40.
+- The unpicked are 3 short. One pledge in the companion's own town makes that up (three humble answers in Magincia).
+- The thrice-picked virtue is the Avatar's own class, whose companion never joins.
+- Every companion still needs the Avatar's experience (maximum hit points at least 100 x party size + 100), as today.
+- The unpicked start Wavering on the Virtues screen and in Hawkwind's counsel, where 1985's all start Seeking or
+  better.
 
-- **Word and deed fill by share.** Each source has raw points (and a weight, default 1). A pool is full when the
-  player holds two thirds of what that virtue offers in it: `fill = raw / (2/3 x offered)`. Word's share of the meter
-  is `25 x min(1, fill)`; deed's `25 + 12 x min(1, fill)`. For deeds, `offered` counts only sources reachable before
-  that virtue's own elevation (the Abyss's altars and the like don't count toward it, though they still pay). Honor's
-  finds and Valor's depths (below) are **bonus** sources the same way: they pay but don't count in `offered` - about
-  26 finds and 49 dungeon levels would otherwise raise those two thresholds past the rest of their quest. What a pool
-  holds above full is **surplus**: `25 x (fill - 1)` for words, `12 x (fill - 1)` for deeds.
-- **Actions count as they stand**, at most 37. The gypsy's reading may start a virtue's actions above 37 (the Avatar's
-  own: 40); the excess is a **cushion** spent first by penalties. Play never raises actions above 37 (the cushion is
-  the reading's alone).
-- **Forgiveness** (the owner's rule): where actions are below 0, word and deed surplus brings them back toward 0, never
-  above. Action's share of the meter: `min(37, A)` where `A >= 0`; else `min(0, A + surplus)`.
-- **The meter**: `round(word + action + deed + carried)` (carried: see reconciling; 0 for a new game), at most 99, at
-  least 1. 99 needs all three full (25 + 37 + 37), or within half a point of it, since the meter rounds.
-- **Rounding**: pools keep their fractions; only the meter is rounded.
-- **Eighths**: elevation at a shrine works as today (three cycles at 99) and writes 0, the record noting the virtue
-  elevated; its pools go on counting. An act that would bring the computed meter under 99 loses the Eighth as 1985's
-  karmaDown does ("Thou hast lost an Eighth!"), Story asking first (`keepsEighth`); a penalty the cushion absorbs
-  doesn't. Regaining it means 99 again and the shrine's three cycles.
+From the start to 99 is 62: words 25, actions 20 less 5 a pick, deeds 17.
 
-A new character, by gypsy picks (the reading is a knockout: one virtue three picks, one two, two one, four none):
-0 picks 50, 1 pick 55, 2 picks 60, 3 picks 62 with a cushion of 3 (1985: 50, 55, 60, 65).
+**Filling by share.** Each once-only source has raw points and a weight (default 1).
+- A pool is full when the player holds two thirds of what that virtue offers in it: `fill = raw / (2/3 x offered)`.
+- For deeds, and for a quest virtue's actions, `offered` counts only sources reachable before that virtue's own
+  elevation. The Abyss's altars and the like don't count toward it, though they still pay.
+- Honor's finds and Valor's depths are **bonus** sources the same way: they pay, but don't count in `offered`.
+  About 26 finds and 49 dungeon levels would otherwise raise those two thresholds past the rest of their quest.
+- What a pool holds above full is **surplus**: `25 x (fill - 1)` for words, `17 x (fill - 1)` for deeds, and
+  `(37 - s) x (fill - 1)` for a quest virtue's actions.
+
+**Actions.** `A = s + E - X`, never under -33:
+- `E` is what has been earned, from 0 to `37 - s`:
+  - **action virtues**: a running value, raised by their repeatables and once-only acts;
+  - **quest virtues**: `(37 - s) x min(1, fill)` over their once-only acts.
+- `X` is the **debt**, 0 or more. Every penalty adds to it, up to what would take A to -33.
+- An action virtue's gain pays its debt first, then raises E. A quest virtue's new source raises E by its share;
+  its debt is paid only by atonement and forgiveness.
+- **Atonement**: each cycle meditated at the virtue's own shrine pays 3 of its debt (and of a negative carried
+  term, below). It never earns: with no debt, a cycle pays nothing. 1985's own rest between meditations, one a
+  hundred moves ("weary"), still applies; it is the shrine's rule, not the model's.
+- **Forgiveness** (the owner's rule): while A is under 0, the virtue's surplus brings it back toward 0, never above.
+
+Each pool's share of the meter:
+- words: `25 x min(1, fill)`;
+- deeds: `20 + 17 x min(1, fill)`;
+- actions: `min(37, A)` where `A >= 0`, else `min(0, A + surplus)`.
+
+**The meter** is `round(words + actions + deeds + carried)`, at least 1 and at most 99. `carried` (see reconciling)
+is 0 for a new game. 99 needs all three pools full, or within half a point of it. Pools keep their fractions; only
+the meter is rounded.
+
+**Eighths.** Elevation at a shrine works as today (three cycles at 99) and writes 0; the record notes the virtue
+elevated, and its pools go on counting. An act that would bring the computed meter under 99 loses the Eighth, as
+1985's karmaDown does ("Thou hast lost an Eighth!"), with Story asking first (`keepsEighth`). Regaining it means 99
+again and the shrine's three cycles.
+
+The lowest a virtue can read is 1. Actions at -33 with full words and deeds and no surplus read 29; with a full
+surplus, around 41.
 
 ### Word sources
 
-From the game's own data; listed in the catalog (round 3), to be carried as a table in the code:
+Kept only where the player **chooses** something with the virtue's meaning, or **follows the quest's own thread**.
+Each pays its one virtue, except the Word's syllables and the principle's things, which pay each virtue of their
+principle (Truth: Honesty, Justice, Honor, Spirituality. Love: Compassion, Justice, Sacrifice, Spirituality.
+Courage: Valor, Sacrifice, Honor, Spirituality).
 
-1. **Lord British's virtue topics** (his topic list: the eight virtues, truth, love, courage, pride, virtue):
-   a virtue +2, a principle +1 to each of its virtues, pride +1 Humility, virtue +1 to all.
-2. **Townsfolk's virtue topics** (a keyword naming a virtue or principle), the first time asked: +1.
-3. **The yes/no questions** (241 records): pledges +3; an honest answer to a boast +2; a humble answer +2 (the 18
-   humility askers about pride); a beggar's plea answered Yes +1 Compassion and +2 Sacrifice; a promise made +3
-   (Jude, Sniflet); a checkable truth +1 Honesty (the game state says what is true: the rune held, the mantra known,
-   on the quest, partial avatar); a confession's No +1 Justice; Yew's turn-thyself-in answered truly +3 Justice.
-4. **Leads followed**: a keyword the person never introduces (not in their name, look, job, health or other answer),
-   so the player brought the word from someone else (the game offers it only once heard). 109 such topics; about 75
-   are quest leads, paid as the catalog lists (a rune +3, a mantra +3 and +1 Spirituality, a syllable +2 to each
-   virtue of its principle, the stones and quest things +1, Yew's court chain, the rest +1 to the place's virtue).
-5. **A guard greeted** in each of the 12 places with one: +1 Honor.
+| Kind | Records | Pays |
+|---|---|---|
+| Pledges: Yes to "dost thou seek / strive for ..." | Honesty 2.2, 5.3, 5.8, 11.1; Compassion 3.2, 6.2, 16.11; Valor 1.12, 4.2, 4.6, 7.1, 7.2, 7.5, 7.15, 7.16; Justice 8.1, 8.14; Sacrifice 9.1, 9.9, 9.10; Honor 10.1, 10.3, 10.12, 10.14; Spirituality 5.4, 11.2, 11.11; Humility 12.13, 12.14 | +4 |
+| Humble answers: No to the 18 boasts | 1.4, 1.11, 2.8, 3.6, 3.9, 5.6, 6.14, 6.15, 7.6, 8.5, 8.6, 8.15, 11.12, 12.1, 12.5, 12.6, 12.7, 12.16 | Humility +2 |
+| An honest answer where a lying Yes would pay (its reply gives a secret) | 2.7 partial avatar; 13.12 and 13.13 all eight | Honesty +3 |
+| An honest answer to a boast the game doesn't flag | 5.9 never lied (No); 11.3 always the right path (No) | Honesty +2; Spirituality +2 |
+| Promises | 9.6 Jude, 14.16 Sniflet | Honor +5 |
+| The record's questions (true by what the party has done) | intent to steal or make trouble, No: 1.14, 2.14, 4.8, 13.1, 13.2, 14.5, 15.10, 15.16; 8.9 the felon's cell, No; 8.3 turn thyself in, answered truly; 6.9 kill non-evil creatures, No | Justice +2 each, 8.3 +5; 6.9 Compassion +2 |
+| The rune's lead (a chain pays once, at its end) | one a virtue | +4 |
+| The mantra's lead | one a virtue | +4 |
+| The stone's lead | 6.7, 9.7, 10.4, 11.16, 12.15, 16.3, 16.8, each to its stone's virtue | +2 |
+| The Word's syllables | 2.1 truth, 3.1 love, 4.1 courage | +3 to each virtue of the principle |
+| The principle's things | the book 2.5; the candle 3.7, 3.16; the bell 4.9, 4.14 (once a thing) | +2 to each virtue of the principle |
 
 Rules:
-- A question pays on its **first true answer**. A false answer pays no word, costs its action once (below), and
-  leaves the question open.
-- A line about a principle pays each virtue made of it: Truth - Honesty, Justice, Honor, Spirituality; Love -
-  Compassion, Justice, Sacrifice, Spirituality; Courage - Valor, Sacrifice, Honor, Spirituality.
-  This holds for topics and pledges alike ("seek truth" pays all four of Truth's virtues +3), and a topic or pledge of
-  virtue at large pays +1 to all eight. (With this applied, the catalog's round 7 recounts each virtue's offer: 52 for
-  Valor to 109 for Spirituality.)
-- Incidental credits (the +1 Spirituality a mantra, syllable or stone lead pays) weigh half.
-- The three humility-flagged questions that aren't about pride (1.7 the prisoner, 14.4 Silver John, 7.14 X) pay
-  nothing and cost nothing.
+- A question pays on its **first true answer**.
+- A false answer pays no word, costs its penalty once (below), and leaves the question open.
+- The three humility-flagged questions not about pride (1.7 the prisoner, 14.4 Silver John, 7.14 X) pay nothing and
+  cost nothing.
+
+Not word sources:
+- Lord British's topics, townsfolk's virtue topics, guards greeted and the checkable truths other than those above;
+- the other quest things and the chit-chat chains;
+- 10.6, where the game praises Yes, and 3.3, where both answers are told to leave;
+- the beggars' pleas: a Yes pays only through the gift that follows.
+
+| Virtue | Sources | Offered | Full at | One source, in the meter |
+|---|---|---|---|---|
+| Honesty | 13 | 42 | 28.0 | 1.8-3.6 |
+| Compassion | 9 | 29 | 19.3 | 2.6-5.2 |
+| Valor | 13 | 47 | 31.3 | 1.6-3.2 |
+| Justice | 19 | 51 | 34.0 | 1.5-3.7 |
+| Sacrifice | 10 | 32 | 21.3 | 2.3-4.7 |
+| Honor | 13 | 46 | 30.7 | 1.6-4.1 |
+| Spirituality | 13 | 39 | 26.0 | 1.9-3.8 |
+| Humility | 23 | 54 | 36.0 | 1.4-2.8 |
 
 ### Action sources
 
-- **Repeatables** (every virtue has one; throttles as today's eased ones):
+**The action virtues' repeatables** (none timed):
 
-  | Virtue | Repeatable |
-  |---|---|
-  | Honesty, Justice, Honor | reagents paid in full, once a town visit |
-  | Compassion, Justice | fleeing non-evil foes with none harmed, once per hundred moves; a non-evil foe flees |
-  | Valor | a victory over evil foes; a room cleared (each once a trip) |
-  | Sacrifice | blood given, once per hundred moves |
-  | Spirituality | a cycle meditated, once per hundred moves; Hawkwind's counsel, once per hundred moves |
-  | Humility | Hawkwind's counsel, once per hundred moves |
-  | every virtue | a cycle at its own shrine +3 (as meditation's), once per hundred moves |
+| Act | Karma | Limit |
+|---|---|---|
+| Reagents paid in full | Honesty, Justice, Honor +2 | once each visit to a town; never with a short payment |
+| A victory over evil foes | Valor +1 | each fight |
+| A dungeon room of evil foes cleared | Valor +1 | each room once a trip |
+| All fled from non-evil foes, none of them harmed | Compassion, Justice +2 | each fight |
+| A non-evil foe flees | Compassion, Justice +1 | each foe |
+| A thief caught (a won fight with the rogue or gremlin that stole) | Justice +2 | each theft |
+| Mercy to the beaten (won, no blow struck at a fleeing foe) | Justice +1 | each fight |
+| A victory with no member fled | Honor +1 | each fight |
 
-- **Once-only acts**: alms to each of the 12 beggars (Compassion +3, +1 more where that beggar's plea was answered
-  Yes first; Sacrifice +1); Jude's promise kept (the skull cast at the Abyss after promising, Honor +3); and the
-  firsts, +1 each unless marked: from the catalog's round 2 - the first poisoning (Sacrifice), the first victory
-  with a companion dead (Sacrifice +2), a member's first death (Sacrifice), each healer service first paid for a
-  companion (Sacrifice), the first companion raised (Spirituality +2), each reagent first used in a mix
-  (Spirituality), each spell first cast (Spirituality, weight a third), the first sleep (Humility), the party's
-  first fall (Humility), the first time robbed (Humility), a companion's refusal first taken (Humility), Lord British
-  first asked for help (Humility), each beggar talked to (Humility), a companion's poison first cured and the first
-  Heal on another member (Compassion), the first fight won at sea and the first pirate ship taken (Valor), each of
-  Lord British's level raisings (Honor), the first alms to all 12 beggars (Justice +3), each prisoner talked to
-  (Justice); and from `docs/u4-karma-actions.md` - a gem first peered into and each moongate first travelled
-  (Spirituality), a ship first boarded and a torch first lit in a dungeon (Valor), a camp first made (Humility).
-- **Repeatables added in round 2** (throttled once per hundred moves each, as today's eased throttles): a thief
-  caught (a won fight with a rogue or gremlin that stole, Justice +2); mercy to the beaten (a fight won with no blow
-  at a fleeing foe, Justice +1); a victory with no member fled (Honor +1).
-- **Creatures by virtue** pay **in addition to** a victory's Valor +1, +1 to the creatures' virtue, once per hundred
-  moves per virtue: outlaws (rogues, pirates, gremlins) Justice; any evil foe near a town or castle (within 8
-  squares) Honor; the strongest kinds (daemons, dragons, balrons, hydras, liches, reapers, zorns, gazers, lava
-  lizards) or foes outnumbering the party, Valor; the undead (ghosts, phantoms, skeletons, liches, wisps)
-  Spirituality.
-- **Penalties** (all here, never in words or deeds): every DEEDS loss today (attacking the innocent, a town chest,
-  reagents paid short, fleeing unhurt, "Battle is lost", blood refused, a wrong mantra, the skull held aloft), the
-  boast (-2, once per asker, replacing -5), a false answer to a checkable question (-1, once per asker), a confession
-  belied (said No, then stole a chest in that place: -2 Honesty), Jude's promise broken (the skull held aloft after
-  promising: -5 Honor). Modern alone keeps its kill-the-innocent penalties and charges the cheats a little Honesty,
-  quietly.
-- Fleeing an evil foe also pays Humility +1 (once per hundred moves; never more than the Valor it costs).
+**The action virtues' once-only acts** (+1 unless marked):
+- **Honesty**: none beyond its repeatable. Trade is its act.
+- **Compassion**:
+  - alms to each of the 12 beggars +3, and +1 more where that beggar's plea was answered Yes first;
+  - a companion's poison first cured;
+  - the first Heal cast on another member.
+- **Valor**:
+  - each of the strongest kinds first beaten (daemon, dragon, balron, hydra, liche, reaper, zorn, gazer, lava lizard);
+  - the first fight won against foes outnumbering the party;
+  - the first fight won at sea, and the first pirate ship taken;
+  - the first ship boarded;
+  - the first torch lit in a dungeon.
+- **Justice**:
+  - each kind of outlaw first beaten (rogue, pirate, gremlin);
+  - alms given to all 12 beggars +3;
+  - each prisoner talked to.
+- **Honor**:
+  - an evil foe first beaten near each town and castle (within 8 squares), once a place;
+  - each of Lord British's level raisings;
+  - Jude's promise kept (the skull cast at the Abyss after promising) +3.
+
+**The quest virtues' acts**: once-only, filling the action pool by share.
+
+| Virtue | Acts | Offered |
+|---|---|---|
+| Sacrifice | the first blood given +5; the first time the last gold is given +3; a gift to each of the 12 beggars +1; the first poisoning; the first victory with a companion dead +2; a member's first death; each healer service (cure, heal, raise) first paid for a companion | about 27 |
+| Spirituality | the first cycle meditated at each of the 8 shrines; each virtue first asked of Hawkwind (8); each reagent first used in a mix (8); each spell first cast (26, a third each); each moongate first travelled (8); the first companion raised +2; the first gem peered into; each undead kind first beaten (ghost, phantom, skeleton, liche, wisp) | about 49 |
+| Humility | the first flight from an evil foe +2; Hawkwind's first counsel +2; each beggar talked to (12); the first sleep; the party's first fall; the first time robbed; a companion's refusal first taken; Lord British first asked for help; the first camp | about 22 |
+
+**Penalties** (all into the debt, never into words or deeds):
+
+| Wrong | Karma | Limit |
+|---|---|---|
+| A boast to a humility question | Humility -4 | once per asker |
+| A lie the record can check: Yes at 2.7, 13.12 or 13.13 when untrue; 8.3 or 6.9 answered falsely | Honesty -3 | once per asker |
+| A town's chest ("Steal chest", or Cast Open on it) | Honesty, Justice, Honor -3 | each chest |
+| Attacking the innocent ("Attack!"; the ship's cannon on a creature not evil) | Compassion -8, Justice -5, Honor -5 | each attack |
+| A confession belied (said No, then stole a chest in that place) | Honesty -5 | once per place |
+| Jude's promise broken (the skull aloft after promising) | Honor -10 | once |
+| The skull held aloft ("Skull!") | every virtue -10 | each time |
+| Reagents paid short ("Short!") | Honesty, Justice, Honor -4 | each time |
+| A member fleeing an evil foe unhurt; "Battle is lost" | Valor -2 | wandering fights, as 1985's |
+
+- Modern alone also charges a creature not evil killed in a fight the party began (Compassion -2), a townsman killed
+  (Compassion -5, Justice -5), and the cheats (Honesty, quietly).
+- **Dropped in Story and Modern**: blood refused (morally awkward), the Sacrifice part of fleeing (fleeing is Valor's
+  business) and a wrong mantra (a puzzle solved clumsily is no wrong).
+- So the quest virtues' only penalties are the boast (Humility) and the skull aloft (all three).
 
 ### Deed sources
 
-Once each (catalog "Common deeds"): its town first entered 1; its mantra first heard 2; its rune 3; its shrine first
-entered 2; its first and second visions 1 each; its companion joins 2; its dungeon first entered 2 (Hythloth for
-Humility; the Abyss for Spirituality, after elevation); its stone 3; each principle thing of it 2 (the book, candle,
-bell); its Abyss altar 2 (after); the skull cast 2. Before elevation that offers 17 (Humility), 19 (Honesty,
-Compassion, Valor) or 21 (the rest), full at 11.3, 12.7 or 14 raw: the mantra, rune and shrine a meditation needs
-anyway (7), the town, the two visions and the companion (12), and for most virtues one thing more - its principle's
-thing, its dungeon entered or its stone. Bonus (paying, not counted in `offered`): Honor, each thing found the first
-time 1; Valor, each level reached for the first time in each dungeon 1 (levels 2-8).
+Each pays once:
+
+| Deed | Points |
+|---|---|
+| Its town first entered | 1 |
+| Its mantra first heard | 2 |
+| Its rune | 3 |
+| Its shrine first entered | 2 |
+| Its first and second visions | 1 each |
+| Its companion joins | 2 |
+| Its dungeon first entered (Hythloth for Humility; the Abyss for Spirituality, after elevation) | 2 |
+| Its stone | 3 |
+| Each principle's thing of it (the book, candle, bell) | 2 |
+| Its Abyss altar (after elevation) | 2 |
+| The skull cast | 2 |
+
+- Before elevation that offers 17 (Humility), 19 (Honesty, Compassion, Valor) or 21 (the rest), full at 11.3, 12.7
+  or 14 raw.
+- What fills it: the mantra, rune and shrine that a meditation needs anyway (7), then the town, the two visions and
+  the companion (12). Most virtues need one thing more: the principle's thing, the dungeon entered or the stone.
+- Bonus, paying but not counted in `offered`:
+  - Honor: each thing found the first time 1.
+  - Valor: each level reached for the first time in each dungeon 1 (levels 2-8).
 
 ### Recording in every mode, and reconciling
 
-- **Every mode records events** (Classic too): the journal and the record stay whole, so a switch to Story or Modern
-  has a true history. Classic's karma still moves by Classic's own rules; the record does not drive it.
-- **One reconcile step**, run on loading a save, on switching into Story or Modern, and after the source table
-  changes: where the computed meter differs from `g.s.karma[v]` (a Classic stretch, a save played under DOS, a
-  retune, a save from before the record), **the stored karma wins**. A per-virtue **carried** term - kept in the
-  record, positive or negative - makes the computed meter read what PARTY.SAV holds:
-  - **positive** (the save is ahead of the record): penalties spend it before the cushion and actions; it is trimmed
-    whenever the meter's sum would pass 99, so it never acts as a second cushion;
-  - **negative** (the save is behind): action gains repay it before they raise actions, **even with actions full** -
-    so the repeatables always lead back to 99; word and deed gains raise their pools as usual and leave it alone (no
-    gain counts twice).
-- **An Eighth is never lost by reconciling**: a virtue at 0 is elevated; its carried term makes it compute to 99, and
-  only an act that lowers the computed meter takes the Eighth.
-- So no save, mode switch or retune loses ground; the kind reading of "never locked out".
+- **Every mode records events**, Classic too, so a switch to Story or Modern has a true history. Classic's karma still
+  moves by Classic's own rules; the record does not drive it.
+- **One reconcile step** runs on loading a save, on switching into Story or Modern, and after the source table
+  changes. Where the computed meter differs from `g.s.karma[v]`, **the stored karma wins**: a Classic stretch, a save
+  played under DOS, a retune, or a save from before the record. A per-virtue **carried** term, kept in the record,
+  makes the computed meter read what PARTY.SAV holds:
+  - **positive** (the save is ahead of the record): penalties spend it before adding debt. It is trimmed whenever
+    the meter's sum would pass 99, so it never acts as a cushion.
+  - **negative** (the save is behind): action gains and atonement repay it first, even with actions full, so a way
+    back to 99 is always open. Word and deed gains raise their pools and leave it alone, so nothing counts twice.
+- **An Eighth is never lost by reconciling**: a virtue at 0 is elevated, its carried term makes it compute to 99,
+  and only an act that lowers the computed meter takes the Eighth.
 
 ### Soft-lock rules (tests)
 
 1. Words and deeds only rise.
-2. Every penalty lands in actions; every virtue has at least one repeatable action up.
-3. For every virtue, the deed sources reachable before its elevation reach its deed threshold, and its word sources
-   reach its word threshold.
+2. Every penalty lands in the action debt. Atonement at the virtue's own shrine always repays it, and every shrine
+   stays reachable.
+3. For every virtue, the sources reachable before its elevation reach its word and deed thresholds. For a quest
+   virtue, its acts reachable before elevation reach its action threshold.
 4. Actions never go under -33.
-5. A test reads the real TLK files and fails if the source table names a record, question or keyword the files don't
+5. No source in Story or Modern is limited by a count of moves.
+6. A test reads the real TLK files and fails if the source table names a record, question or keyword the files don't
    have (as Ultima V's `modernkarma.test.ts` does).
 
 ## What the player sees (Story and Modern only)
 
-- **Journal**: each virtue's card gains three lines - in word, in action, in deed - each a band word. Words and deeds:
-  Untried, Begun, Growing, Strong, Full (fill 0, above 0, a third, two thirds, 1). Actions, Exemplary (37 or more)
-  checked first: Fallen (under 0), Faltering (under its counted start, at most 37), Steady, Upright (three quarters
-  of the way to 37), Exemplary. The virtue's own band stays as today (Astray, Wavering, Seeking, Steadfast, Ready; the ankh).
-- **Tint**: the game's own words for a reply or an act that moved karma are tinted blue (up) or red (down), as Ultima
-  V's. No new line is said.
-- The marks Story and Modern already put on costly acts stay.
-- Classic shows neither the cards' lines nor the tint.
+**The journal's virtue card** keeps the virtue's band (Astray, Wavering, Seeking, Steadfast, Ready; the ankh for an
+Eighth) and adds a line per pool:
+- words and deeds: Untried, Begun, Growing, Strong, Full (fill 0, above 0, a third, two thirds, 1);
+- actions: Fallen (under 0), Faltering (under its start), Steady, Upright (three quarters of the way to 37), Exemplary
+  (37). Exemplary is checked first.
+
+**The hint button** on a card lists, under 99, what is still open in each pool not full. It names the person and the
+town ("Dupre, in Trinsic"), or the thing and the place ("the rune, in Trinsic"; "the Shrine of Honor"). It is the
+port's own words, never 1985's lines, and never shows a source after the virtue's elevation.
+- Under debt it says to atone at the virtue's own shrine.
+- An action virtue under full names a repeatable that would raise it.
+- A quest virtue names its open first acts ("a beggar in Britain not yet given to").
+
+The plain card shows only the band words. No numbers either way.
+
+**Tint**: the game's own words for a reply or an act that moved karma are tinted blue (up) or red (down), as Ultima
+V's. No new line is said.
+
+The marks on costly acts stay ("Steal chest", "Attack!", "Skull!", "Flee!", and "Short!" in every mode). Classic
+shows none of the cards' lines, the hints or the tint.
+
+## The report: the same computation, for us
+
+- **The record keeps an action log**: every penalty, atonement and once-only act in full, with the move it came on,
+  and each repeatable as a count and last move per kind. It is small and bounded, and it explains a low pool where a
+  running number can't.
+- **The cheats' Virtues line or a dev panel** shows each virtue's full working:
+  - the stored karma against the computed;
+  - each pool's raw value, fill and surplus;
+  - the debt and the carried term;
+  - every source, done or open, with its amount;
+  - the action log.
+- **`web/tools/u4/karma-report`** prints the same from a save file, so a save sent in answers "why isn't Honor 99?"
+  on its own. It flags what can't happen: a computed meter that disagrees with the stored one beyond the carried
+  term, an unknown source id, actions outside -33 to 37.
 
 ## Modes
 
-- **Classic**: today's code path, untouched (`deed()` with the classic column and its throttles).
+- **Classic**: today's code path, untouched: `deed()` with the classic column and its throttles.
 - **Story and Modern**: the new model, one catalog. Story asks before an Eighth is lost and spares the
   kill-the-innocent penalties; Modern charges them and the cheats.
-- A save changing rules: the new record is kept in every mode, so switching to Story or Modern computes from it, and
-  to Classic leaves `g.s.karma` as it stands (from then on Classic's own changes).
+- Switching rules: the record is kept in every mode. Switching to Story or Modern computes from it and reconciles;
+  switching to Classic leaves `g.s.karma` as it stands, and Classic's own changes run from then on.
 
 ## Saves
 
-- The record (word and deed ids, actions, throttle stamps, elevated virtues) is an optional field beside PARTY.SAV.
-- A save without it: deeds and many words are rebuilt from what the save holds (runes, stones and things in
-  PARTY.SAV; shrines, visions, dungeons entered, clues heard in the journal; words and keywords heard in the
-  vocabulary); actions start at 25 (the reading is not saved); then the reconcile step's carried term makes each
-  virtue read what PARTY.SAV had. (The owner: there are no saves but those made for testing.)
+- The record is an optional field beside PARTY.SAV. It holds the word, action and deed ids, the action virtues'
+  earned values, the debts, the carried terms, the action log, the elevated virtues, and the per-visit and per-place
+  marks.
+- A save without the record is rebuilt from what it holds:
+  - deeds and many words come from PARTY.SAV (runes, stones, things), the journal (shrines, visions, dungeons
+    entered, clues heard) and the vocabulary (words and keywords heard);
+  - actions start at 17 (the reading isn't saved);
+  - then the reconcile step's carried term makes each virtue read what PARTY.SAV had. (The owner: there are no saves
+    but those made for testing.)
 
 ## Left to the builder
 
-- File and type names (a source table module and a karma-state module beside `virtue.ts` are the obvious split).
-- How each DEEDS call site routes to the new model in Story and Modern (likely: `deed()` dispatches by rules).
-- The tint's mechanism in Ultima IV's talk and message rendering.
-- Confirming every catalog entry record by record (which questions are checkable, and against what game state;
-  which leads are real), and dropping or adding entries where the data says so, the thresholds re-checked by the test.
-- Exact throttle keys (they follow today's `g.virtue` patterns).
+- File and type names. A source table module and a karma-state module beside `virtue.ts` are the obvious split.
+- How each DEEDS call site routes to the new model in Story and Modern; likely `deed()` dispatches by rules.
+- The tint's mechanism in Ultima IV's talk and message rendering, and the hint button's place on the card for the
+  controller.
+- Confirming every catalog entry record by record (which stone each stone lead names, which prisoners and beggars,
+  the healer services), and dropping or adding entries where the data says so, with the thresholds re-checked by
+  the test.
 
 ## Defaults the owner may still change
 
-Fill share two thirds; Honor's finds and Valor's depths as bonus sources; the own-shrine cycle +3; the band cuts;
-incidental credits at half; Hawkwind for Humility and meditation for each shrine's virtue;
-penalties' amounts; the firsts' amounts (+1, a few +2); the creatures' credit in addition to Valor's, once per
-hundred moves; events recorded in every mode; the stored karma winning a reconcile (the carried term); the pools'
-band words; the cushion not counting above 37.
+- The base start of 37 and 5 a pick.
+- The amounts: pledges +4, humble answers +2, and the rest as tabled; the penalties as tabled.
+- The fill share of two thirds, and Honor's finds and Valor's depths as bonus sources.
+- Atonement at +3 a cycle.
+- Which virtues are quest virtues.
+- The band words and their cuts.
+- Events recorded in every mode, and the stored karma winning a reconcile.
 
 ## Warnings and feedback (owner, 2026-11-29)
 
