@@ -66,14 +66,17 @@ Per virtue v:
 - **Word and deed fill by share.** Each source has raw points (and a weight, default 1). A pool is full when the
   player holds two thirds of what that virtue offers in it: `fill = raw / (2/3 x offered)`. Word's share of the meter
   is `25 x min(1, fill)`; deed's `25 + 12 x min(1, fill)`. For deeds, `offered` counts only sources reachable before
-  that virtue's own elevation (the Abyss's altars and the like don't count toward it, though they still pay). What a
-  pool holds above full is **surplus**: `25 x (fill - 1)` for words, `12 x (fill - 1)` for deeds.
+  that virtue's own elevation (the Abyss's altars and the like don't count toward it, though they still pay). Honor's
+  finds and Valor's depths (below) are **bonus** sources the same way: they pay but don't count in `offered` - about
+  26 finds and 49 dungeon levels would otherwise raise those two thresholds past the rest of their quest. What a pool
+  holds above full is **surplus**: `25 x (fill - 1)` for words, `12 x (fill - 1)` for deeds.
 - **Actions count as they stand**, at most 37. The gypsy's reading may start a virtue's actions above 37 (the Avatar's
   own: 40); the excess is a **cushion** spent first by penalties. Play never raises actions above 37 (the cushion is
   the reading's alone).
 - **Forgiveness** (the owner's rule): where actions are below 0, word and deed surplus brings them back toward 0, never
   above. Action's share of the meter: `min(37, A)` where `A >= 0`; else `min(0, A + surplus)`.
-- **The meter**: `round(word + action + deed)`, at most 99, at least 1. 99 needs all three full (25 + 37 + 37).
+- **The meter**: `round(word + action + deed + carried)` (carried: see reconciling; 0 for a new game), at most 99, at
+  least 1. 99 needs all three full (25 + 37 + 37), or within half a point of it, since the meter rounds.
 - **Rounding**: pools keep their fractions; only the meter is rounded.
 - **Eighths**: elevation at a shrine works as today (three cycles at 99) and writes 0, the record noting the virtue
   elevated; its pools go on counting. An act that would bring the computed meter under 99 loses the Eighth as 1985's
@@ -105,6 +108,9 @@ Rules:
   leaves the question open.
 - A line about a principle pays each virtue made of it: Truth - Honesty, Justice, Honor, Spirituality; Love -
   Compassion, Justice, Sacrifice, Spirituality; Courage - Valor, Sacrifice, Honor, Spirituality.
+  This holds for topics and pledges alike ("seek truth" pays all four of Truth's virtues +3), and a topic or pledge of
+  virtue at large pays +1 to all eight. (With this applied, the catalog's round 7 recounts each virtue's offer: 52 for
+  Valor to 109 for Spirituality.)
 - Incidental credits (the +1 Spirituality a mantra, syllable or stone lead pays) weigh half.
 - The three humility-flagged questions that aren't about pride (1.7 the prisoner, 14.4 Silver John, 7.14 X) pay
   nothing and cost nothing.
@@ -121,7 +127,7 @@ Rules:
   | Sacrifice | blood given, once per hundred moves |
   | Spirituality | a cycle meditated, once per hundred moves; Hawkwind's counsel, once per hundred moves |
   | Humility | Hawkwind's counsel, once per hundred moves |
-  | every virtue | a cycle at its own shrine, once per hundred moves |
+  | every virtue | a cycle at its own shrine +3 (as meditation's), once per hundred moves |
 
 - **Once-only acts**: alms to each of the 12 beggars (Compassion +3, +1 more where that beggar's plea was answered
   Yes first; Sacrifice +1); Jude's promise kept (the skull cast at the Abyss after promising, Honor +3); and the
@@ -156,8 +162,11 @@ Rules:
 Once each (catalog "Common deeds"): its town first entered 1; its mantra first heard 2; its rune 3; its shrine first
 entered 2; its first and second visions 1 each; its companion joins 2; its dungeon first entered 2 (Hythloth for
 Humility; the Abyss for Spirituality, after elevation); its stone 3; each principle thing of it 2 (the book, candle,
-bell); its Abyss altar 2 (after); the skull cast 2. Honor also: each thing found the first time 1. Valor also: each
-new deepest level reached in a dungeon 1 (8 dungeons, levels 2-8).
+bell); its Abyss altar 2 (after); the skull cast 2. Before elevation that offers 17 (Humility), 19 (Honesty,
+Compassion, Valor) or 21 (the rest), full at 11.3, 12.7 or 14 raw: the mantra, rune and shrine a meditation needs
+anyway (7), the town, the two visions and the companion (12), and for most virtues one thing more - its principle's
+thing, its dungeon entered or its stone. Bonus (paying, not counted in `offered`): Honor, each thing found the first
+time 1; Valor, each level reached for the first time in each dungeon 1 (levels 2-8).
 
 ### Recording in every mode, and reconciling
 
@@ -166,8 +175,12 @@ new deepest level reached in a dungeon 1 (8 dungeons, levels 2-8).
 - **One reconcile step**, run on loading a save, on switching into Story or Modern, and after the source table
   changes: where the computed meter differs from `g.s.karma[v]` (a Classic stretch, a save played under DOS, a
   retune, a save from before the record), **the stored karma wins**. A per-virtue **carried** term - kept in the
-  record, positive or negative - makes the computed meter read what PARTY.SAV holds. It is spent before the cushion by
-  penalties where positive, and repaid by gains where negative, until it is 0.
+  record, positive or negative - makes the computed meter read what PARTY.SAV holds:
+  - **positive** (the save is ahead of the record): penalties spend it before the cushion and actions; it is trimmed
+    whenever the meter's sum would pass 99, so it never acts as a second cushion;
+  - **negative** (the save is behind): action gains repay it before they raise actions, **even with actions full** -
+    so the repeatables always lead back to 99; word and deed gains raise their pools as usual and leave it alone (no
+    gain counts twice).
 - **An Eighth is never lost by reconciling**: a virtue at 0 is elevated; its carried term makes it compute to 99, and
   only an act that lowers the computed meter takes the Eighth.
 - So no save, mode switch or retune loses ground; the kind reading of "never locked out".
@@ -185,8 +198,9 @@ new deepest level reached in a dungeon 1 (8 dungeons, levels 2-8).
 ## What the player sees (Story and Modern only)
 
 - **Journal**: each virtue's card gains three lines - in word, in action, in deed - each a band word. Words and deeds:
-  Untried, Begun, Growing, Strong, Full. Actions: Fallen (under 0), Faltering (under its start), Steady, Upright,
-  Exemplary (full). The virtue's own band stays as today (Astray, Wavering, Seeking, Steadfast, Ready; the ankh).
+  Untried, Begun, Growing, Strong, Full (fill 0, above 0, a third, two thirds, 1). Actions, Exemplary (37 or more)
+  checked first: Fallen (under 0), Faltering (under its counted start, at most 37), Steady, Upright (three quarters
+  of the way to 37), Exemplary. The virtue's own band stays as today (Astray, Wavering, Seeking, Steadfast, Ready; the ankh).
 - **Tint**: the game's own words for a reply or an act that moved karma are tinted blue (up) or red (down), as Ultima
   V's. No new line is said.
 - The marks Story and Modern already put on costly acts stay.
@@ -219,7 +233,8 @@ new deepest level reached in a dungeon 1 (8 dungeons, levels 2-8).
 
 ## Defaults the owner may still change
 
-Fill share two thirds; incidental credits at half; Hawkwind for Humility and meditation for each shrine's virtue;
+Fill share two thirds; Honor's finds and Valor's depths as bonus sources; the own-shrine cycle +3; the band cuts;
+incidental credits at half; Hawkwind for Humility and meditation for each shrine's virtue;
 penalties' amounts; the firsts' amounts (+1, a few +2); the creatures' credit in addition to Valor's, once per
 hundred moves; events recorded in every mode; the stored karma winning a reconcile (the carried term); the pools'
 band words; the cushion not counting above 37.
