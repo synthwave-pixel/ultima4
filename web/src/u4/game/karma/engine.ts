@@ -204,6 +204,19 @@ export function atone(g: U4Game, v: number, cycles: number, say: Say = () => {})
   return change(g, say, () => want - payDebt(rec, v, want));
 }
 
+/**
+ * Virtue v's debt atoned in full at once (the development tier's Raise a virtue, the owner's, 2026-11-30): every entry of
+ * its debt gone, and a wrong to put right that now owes no virtue anything no longer asked for - but a vendor still owed
+ * gold, which only the gold settles. Never an earning, and so never an Eighth lost.
+ */
+export function atoneAll(g: U4Game, v: number, say: Say = () => {}): void {
+  const rec = g.karma;
+  change(g, say, () => {
+    rec.debt[v] = {};
+    rec.open = rec.open.filter((key) => key.startsWith('vendor:') || rec.debt.some((d) => key in d));
+  });
+}
+
 /** A word lost for good by a false first answer (the question's `w:` id); a word already paid stays paid. */
 export function forfeitWord(g: U4Game, id: string): void {
   const rec = g.karma;

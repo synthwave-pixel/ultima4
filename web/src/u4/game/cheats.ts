@@ -40,7 +40,7 @@ import { ITEM } from './search.ts';
 import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
 import { addStock, stockCap } from './stock.ts';
-import { classicKarma, elevate, wrong } from './karma/engine.ts';
+import { atoneAll, classicKarma, elevate, wrong } from './karma/engine.ts';
 import { virtueWorking } from './karma/report.ts';
 import { buildSources } from './karma/sources.ts';
 
@@ -315,14 +315,17 @@ function shipBerth(g: U4Game): [number, number] | null {
 }
 
 /**
- * One step up for virtue `v`: to 99, ready for its shrine; from 99, elevated (an Eighth of Avatarhood, shared by both
- * karma systems: karma/engine.ts elevate). The 99 is g.s.karma's alone: the new model, where live, reads its own
- * again at its next change.
+ * One step up for virtue `v`: from 99, elevated (an Eighth of Avatarhood, shared by both karma systems: karma/engine.ts
+ * elevate). Below it, Classic's to 99, ready for its shrine; Story's and Modern's a full atonement (the owner's,
+ * 2026-11-30: karma/engine.ts atoneAll) - its debt and wrongs gone, the meter what the new model reads then, never a
+ * 99 it would drop back from.
  */
 function raiseVirtue(g: U4Game, v: number): void {
   const k = g.s.karma;
   if (k[v] === 99) elevate(g, v);
-  else if (k[v] !== 0) k[v] = 99;
+  else if (k[v] === 0) return;
+  else if (g.karma.live === 'new') atoneAll(g, v);
+  else k[v] = 99;
 }
 
 /**

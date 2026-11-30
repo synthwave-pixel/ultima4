@@ -18,6 +18,10 @@ import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { field } from './fightHelpers.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { readTitleExe } from '../../src/u4/data/titleExe.ts';
+import { syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
+import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
 import { keys, type FakePlatform } from '../helpers.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
@@ -468,6 +472,33 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     ]);
     await ranOut(new U4Play(g).run());
     expect(g.s.karma).toEqual([99, 99, 0, 99, 99, 99, 99, 0]);
+  });
+
+  it('Raise a virtue... in Story and Modern: a full atonement - its debt and wrongs gone, never a 99 to drop back', async () => {
+    const { g, p } = party(1);
+    const virtues = g.data.exe.names.slice(151, 159);
+    const reading = readingFor(readTitleExe(data.files.get('TITLE.EXE')), 5, () => 0);
+    g.s.karma = reading.karma.slice();
+    g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+    g.options.rules = 'modern';
+    syncKarma(g);
+    const was = g.s.karma[0];
+    wrong(g, 'lie', 'lie:13.12', () => {}); // Honesty 3
+    wrong(g, 'townChest', 'townChest', () => {}); // Honesty, Justice, Honor 3 each
+    expect(g.s.karma[0]).toBeLessThan(was);
+    script(g, p, [Pad.Start, 'Cheats', 'Raise a virtue...', ...lineOf([...virtues, 'All eight'], 'Honesty'), Pad.A, Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(g.karma.debt[0]).toEqual({});
+    expect(g.karma.open).not.toContain('lie:13.12');
+    expect(g.s.karma[0]).toBe(was);
+    // Justice's share of the chest is its own: atoned only when Justice is raised.
+    expect(Object.keys(g.karma.debt[3])).toEqual(['townChest']);
+    // A virtue at 99 is elevated, as in Classic.
+    g.s.karma[1] = 99;
+    script(g, p, [Pad.Start, 'Cheats', 'Raise a virtue...', ...lineOf([...virtues, 'All eight'], 'Compassion'), Pad.A, Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(g.s.karma[1]).toBe(0);
+    expect(g.karma.elevated[1]).toBe(true);
   });
 
   it('Go to... from a town: a town’s square in Britannia, a dungeon gone into, the Abyss’s mouth', async () => {

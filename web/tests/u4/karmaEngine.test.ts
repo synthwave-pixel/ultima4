@@ -7,6 +7,7 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import {
   atone,
+  atoneAll,
   atRisk,
   count,
   elevate,
@@ -56,6 +57,17 @@ function game(rules: Rules = 'story'): { g: U4Game; said: string[]; say: (t: str
 const metersOf = (g: U4Game): number[] => meters(g.karma, src, g.s.members[0].cls);
 
 describe('the karma engine (karma/engine.ts): both systems side by side', () => {
+  it('atones a virtue in full at once: its debt gone, a lie no longer asked for, a vendor still owed his gold', () => {
+    const { g, say } = game('modern');
+    wrong(g, 'lie', 'lie:13.12', say);
+    wrong(g, 'vendor', 'vendor:0', say);
+    expect(g.karma.open).toEqual(['lie:13.12', 'vendor:0']);
+    atoneAll(g, HONESTY);
+    expect(debtOf(g.karma, HONESTY)).toBe(0);
+    expect(g.karma.open).toEqual(['vendor:0']);
+    expect(debtOf(g.karma, JUSTICE)).toBeGreaterThan(0); // the vendor's Justice and Honor are their own
+  });
+
   it('starts a game with Classic live, and syncs the live system to the rules', () => {
     const g = new U4Game(data, new FakePlatform());
     expect(g.karma.live).toBe('classic');
