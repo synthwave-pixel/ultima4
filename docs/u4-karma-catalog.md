@@ -316,11 +316,12 @@ and deeds hold above 33 brings a negative action back toward 0, never above).
 | Valor | 4 | 7 | 29 | 9 | - | 49 |
 | Justice | 5 | 11 | 22 | 12 | - | 50 |
 | Sacrifice | 5 | 3 | 28 | 13 | - | 49 |
-| Honor | 5 | 4 | 21 | 15 | 12 | 57 |
-| Spirituality | 6 | 7 | 17 | 27 | - | 57 |
+| Honor | 5 | 4 | 22 | 15 | 12 | 58 |
+| Spirituality | 6 | 7 | 17 | 49 | - | 79 |
 | Humility | 4 | 9 | 42 | 6 | - | 61 |
 
-(Leads include the town's-virtue +1s. Every pool now offers half again what it needs or more; the amounts are
+(Leads include the town's-virtue +1s; Spirituality's are many because every mantra, syllable, stone and quest thing
+pays it a little - it may want trimming. Every pool now offers half again what it needs or more; the amounts are
 still guesses to tune, and each checkable question and lead is to be confirmed record by record in the table the
 code will carry - a test reading the real TLK files, as Ultima V's does.)
 
