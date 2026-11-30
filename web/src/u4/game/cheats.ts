@@ -41,7 +41,7 @@ import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
 import { addStock, stockCap } from './stock.ts';
 import { classicKarma, elevate, wrong } from './karma/engine.ts';
-import { readVirtue, type PoolReading } from './karma/model.ts';
+import { virtueWorking } from './karma/report.ts';
 import { buildSources } from './karma/sources.ts';
 
 /** What a cheat did that may have done nothing (Add word with no word): its line, and whether it took effect. */
@@ -325,32 +325,13 @@ function raiseVirtue(g: U4Game, v: number): void {
   else if (k[v] !== 0) k[v] = 99;
 }
 
-/** A number for the working: whole, or to two places. */
-const fig = (n: number): string => (Number.isInteger(n) ? `${n}` : n.toFixed(2));
-const poolWorking = (name: string, p: PoolReading): string =>
-  `${name}: raw ${fig(p.raw)}, offered ${fig(p.offered)}, open ${fig(p.open)}, bar ${fig(p.bar)}, fill ${fig(p.fill)}, share ${fig(p.share)}, surplus ${fig(p.surplus)}.`;
-
 /**
  * Virtue v's karma worked out (Karma..., the development tier; the spec's "The report"): Classic's number beside the
  * new model's meter; each pool's raw, offer, bar, fill and surplus; the actions' A against the start, the debt's
- * entries, the skull's mark; and the record's counters.
+ * entries, the skull's mark; and the record's counters (karma/report.ts, which the report tool prints in full).
  */
 export function karmaWorking(g: U4Game, v: number): string {
-  const rec = g.karma;
-  const r = readVirtue(rec, buildSources(g.data), v, g.s.members[0].cls);
-  const a = r.action;
-  const debt = Object.entries(rec.debt[v] ?? {});
-  return [
-    `${g.data.exe.names[151 + v]}: Classic ${classicKarma(g)[v]}, meter ${r.meter}${rec.elevated[v] ? ' (elevated)' : ''}.`,
-    poolWorking('Word', r.word),
-    `Action: A ${fig(a.A)} (start ${rec.starts[v]}), share ${fig(a.share)}, debt ${fig(a.debt)}${a.fill === undefined ? `, earned ${fig(rec.earned[v])}` : `, fill ${fig(a.fill)}`}, surplus ${fig(a.surplus)}.`,
-    poolWorking('Deed', r.deed),
-    `Surplus left ${fig(r.surplus)}, mark ${r.mark}.`,
-    `Debt: ${debt.length ? debt.map(([k, n]) => `${k} ${fig(n)}`).join(', ') : 'none'}.`,
-    `Counters: ${Object.entries(rec.counts)
-      .map(([k, n]) => `${k} ${n}`)
-      .join(', ')}.`,
-  ].join(' ');
+  return virtueWorking(g.karma, buildSources(g.data), v, g.s.members[0].cls, g.data.exe.names[151 + v], classicKarma(g)[v]).join(' ');
 }
 
 /**
