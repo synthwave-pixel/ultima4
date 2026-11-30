@@ -8,9 +8,9 @@
  * both print it.
  */
 
-import { readVirtue, type PoolReading } from './model.ts';
+import { debtOf, readVirtue, type PoolReading } from './model.ts';
 import type { KarmaRecord } from './record.ts';
-import type { Sources } from './sources.ts';
+import { QUEST_VIRTUES, type Sources } from './sources.ts';
 
 /** A number for the working: whole, or to two places. */
 const fig = (n: number): string => (Number.isInteger(n) ? `${n}` : n.toFixed(2));
@@ -62,9 +62,19 @@ export function karmaFlags(rec: KarmaRecord, src: Sources, avatarClass: number, 
   for (let v = 0; v < 8; v++) {
     const r = readVirtue(rec, src, v, avatarClass);
     const n = names[v] ?? `virtue ${v}`;
-    if (r.action.A < -33 || r.action.A > 37) out.push(`${n}: actions ${fig(r.action.A)} outside -33..37`);
-    const ok = rec.elevated[v] ? r.meter === 0 : r.meter >= 1 && r.meter <= 99;
-    if (!ok) out.push(`${n}: meter ${r.meter} outside 1..99`);
+    // Worked out unclamped (readVirtue clamps what it reads): what the record holds, as it would add up.
+    const s = rec.starts[v];
+    const room = 37 - s;
+    if (!QUEST_VIRTUES.has(v) && (rec.earned[v] < 0 || rec.earned[v] > Math.max(0, room)))
+      out.push(`${n}: earned ${fig(rec.earned[v])} outside 0..${Math.max(0, room)}`);
+    const E = QUEST_VIRTUES.has(v) ? room * Math.min(1, r.action.fill ?? 1) : rec.earned[v];
+    const A = s + E - debtOf(rec, v);
+    if (A < -33 || A > 37) out.push(`${n}: actions ${fig(A)} outside -33..37`);
+    if (!rec.elevated[v]) {
+      const share = A >= 0 ? Math.min(37, A) : Math.min(0, A + r.action.surplus + r.word.surplus + r.deed.surplus);
+      const meter = Math.round(r.word.share + share + r.deed.share - r.mark);
+      if (meter < 1 || meter > 99) out.push(`${n}: meter ${meter} outside 1..99`);
+    }
     const chest = rec.debt[v]?.townChest ?? 0;
     const chests = rec.counts.townChests ?? 0;
     if (chest > 3 * chests) out.push(`${n}: townChest debt ${fig(chest)} over 3 x ${chests}`);

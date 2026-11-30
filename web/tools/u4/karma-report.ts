@@ -25,8 +25,8 @@ import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { parseU4 } from '../../src/u4/game/saves.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 
-/** The report on a save's text (`parseU4` throws, with its reason, on what is no save). */
-export function karmaReport(saveJson: string, data: U4Data): string {
+/** The report on a save's text, and the flags it ends with (`parseU4` throws, with its reason, on what is no save). */
+export function karmaCheck(saveJson: string, data: U4Data): { text: string; flags: string[] } {
   const d = parseU4(saveJson);
   const s = readParty(fromBase64(d.save));
   const cls = s.members[0].cls;
@@ -39,8 +39,11 @@ export function karmaReport(saveJson: string, data: U4Data): string {
   for (let v = 0; v < 8; v++) out.push(...virtueWorking(rec, src, v, cls, names[v], classic[v], true), '');
   const flags = karmaFlags(rec, src, cls, names);
   out.push(flags.length ? `Flags:\n${flags.map((f) => `  ${f}`).join('\n')}` : 'Flags: none.');
-  return out.join('\n');
+  return { text: out.join('\n'), flags };
 }
+
+/** The report on a save's text. */
+export const karmaReport = (saveJson: string, data: U4Data): string => karmaCheck(saveJson, data).text;
 
 /** Ultima IV's files at the top of gamedata/ultima4. */
 function gameData(): U4Data {
@@ -61,13 +64,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1].replac
     console.error('usage: node --import ./tools/node-ts.mjs tools/u4/karma-report.ts <save.json>');
     process.exit(2);
   }
-  let text: string;
+  let r: { text: string; flags: string[] };
   try {
-    text = karmaReport(readFileSync(path, 'utf8'), gameData());
+    r = karmaCheck(readFileSync(path, 'utf8'), gameData());
   } catch (e) {
     console.error(`${path}: ${(e as Error).message}`);
     process.exit(2);
   }
-  console.log(text);
-  process.exit(/\nFlags: none\.$/.test(text) ? 0 : 1);
+  console.log(r.text);
+  process.exit(r.flags.length ? 1 : 0);
 }

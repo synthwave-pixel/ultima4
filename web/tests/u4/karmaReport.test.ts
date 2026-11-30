@@ -9,7 +9,7 @@ import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
 import { serializeU4 } from '../../src/u4/game/saves.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { HONOR } from '../../src/u4/game/virtue.ts';
-import { karmaReport } from '../../tools/u4/karma-report.ts';
+import { karmaCheck, karmaReport } from '../../tools/u4/karma-report.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 
 beforeAll(() => {
@@ -69,17 +69,39 @@ describe('the karma report (tools/u4/karma-report.ts)', () => {
     expect(text).toMatch(/Flags:[\s\S]*unknown source id w:99\.99/);
   });
 
-  it('flags actions outside -33..37, a meter outside 1..99 and a townChest debt over 3 a chest', () => {
+  it('flags earned outside 0..37 less the start for an action virtue', () => {
     const g = fresh();
-    g.karma.starts[HONOR] = 37;
-    g.karma.earned[HONOR] = 50; // an action virtue's E is clamped by the model, so only the debt shows
+    g.karma.starts[HONOR] = 20;
+    g.karma.earned[HONOR] = 50;
+    expect(karmaReport(save(g), data)).toMatch(/earned 50 outside 0\.\.17/);
+  });
+
+  it('flags actions outside -33..37, worked out unclamped (a debt above s + E + 33)', () => {
+    const g = fresh();
+    g.karma.debt[HONOR] = { 'lie:13.12': 100 };
+    expect(karmaReport(save(g), data)).toMatch(/actions -65 outside -33\.\.37/);
+  });
+
+  it('flags a meter outside 1..99, worked out before the clamp', () => {
+    const g = fresh();
+    g.karma.debt[HONOR] = { 'lie:13.12': 100 };
+    expect(karmaReport(save(g), data)).toMatch(/meter -\d+ outside 1\.\.99/);
+  });
+
+  it('flags a townChest debt over 3 a chest, and nothing once it is within', () => {
+    const g = fresh();
     g.karma.debt[HONOR] = { townChest: 7 };
     g.karma.counts.townChests = 2;
-    const text = karmaReport(save(g), data);
-    expect(text).toMatch(/townChest debt 7 over 3 x 2/);
-    expect(text).not.toMatch(/actions? .* outside/);
-    g.karma.debt[HONOR] = {};
+    expect(karmaReport(save(g), data)).toMatch(/townChest debt 7 over 3 x 2/);
+    g.karma.debt[HONOR] = { townChest: 6 };
     expect(karmaReport(save(g), data)).toContain('Flags: none.');
+  });
+
+  it('hands back its flags for a caller to decide on', () => {
+    const g = fresh();
+    expect(karmaCheck(save(g), data).flags).toEqual([]);
+    g.karma.done.push('w:99.99');
+    expect(karmaCheck(save(g), data).flags).toEqual(['unknown source id w:99.99']);
   });
 
   it('rejects a file that is not a save', () => {
