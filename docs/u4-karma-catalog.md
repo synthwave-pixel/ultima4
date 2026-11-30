@@ -362,3 +362,45 @@ split three ways:
 
 A leans on dialog, the safest pool (it only rises); B gives acts and the quest an equal say, at the cost of the
 order-of-play worry coming back unless the deed share is set low enough; C is between.
+
+## Round 5: decisions so far, and the gypsy in actions (owner, 2026-11-29)
+
+**Decided.**
+
+- **Split C**: what is left to earn after 1985's start of 50 is split words 25, actions 12, deeds 12. Pools (start ->
+  full): words 0 -> 25, actions 25 -> 37, deeds 25 -> 37.
+- **The gypsy's reading counts in actions, not words** (the owner's reasoning: the choices are made blind at the start;
+  in words they would throw the word pool's tuning out of balance; actions are the pool that rises and falls in play
+  anyway, so the reading's weight softens there). The owner offered two ways - all of it in actions, or a minor bonus
+  spread over the three, actions most. **Proposed: all in actions** - words stay purely what is said in play and deeds
+  purely the quest, so each tunes alone, and the spread's small word and deed bonuses would buy little.
+- Penalties all land in actions; a true answer up in words, a lie down in actions; firsts (achievements) welcome;
+  Justice has its own sources (rounds 2 and 3).
+
+**The numbers with the gypsy in actions.** Each pick is +5 to that virtue's actions: 25 +5 per pick, up to 40 for
+the Avatar's own (three picks). The action pool's raw value may sit above its 37: the excess is a **cushion** that a
+penalty spends before the virtue's number drops - a starting store of good conduct in the virtues chosen, which play
+then moves like any other action. So a new character's virtues read:
+
+| Picks | Actions (raw) | Counts | Meter at the start | 1985's |
+|---|---|---|---|---|
+| 0 | 25 | 25 | 50 | 50 |
+| 1 | 30 | 30 | 55 | 55 |
+| 2 | 35 | 35 | 60 | 60 |
+| 3 (the Avatar's own) | 40 | 37, cushion 3 | 62 | 65 |
+
+1985's start, but for the Avatar's own virtue 3 short - its action pool already full, its cushion 3. (To match 65
+exactly, let a cushion count in the meter up to the pool's cap; I'd leave it: 62 is kind enough and keeps the cap a
+cap.)
+
+**Proposed for the rest** (the owner's to change):
+
+- **Fill share**: words and deeds full at two thirds of what the virtue offers in them; the excess is surplus for the
+  forgiveness rule.
+- **New repeatables**: Hawkwind's counsel pays Humility; a cycle at a virtue's own shrine pays that virtue.
+- **After an Eighth**: a penalty to that virtue takes the Eighth as 1985's does, Story asking first.
+- **Story and Modern share the catalog**, keeping today's split: Story asks before an Eighth is lost and spares the
+  kill-the-innocent penalties; Modern charges them and the cheats.
+- **Saves**: deeds and many words can be rebuilt from what a save already holds (runes, stones and things in
+  PARTY.SAV; shrines, visions, dungeons, clues and words heard in the journal and vocabulary); the action pool is then
+  set so each virtue's meter reads what the save had.
