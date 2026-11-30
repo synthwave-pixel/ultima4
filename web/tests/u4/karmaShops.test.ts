@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { K } from '../../src/game/io.ts';
+import { waitsForKey } from '../../src/game/speech.ts';
+import { Colour } from '../../src/ui/colours.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
@@ -244,5 +246,57 @@ describe('trades, healers and Hawkwind', () => {
     steps(b.g, b.p, ['Yes', 'Yes']);
     await talkTo(b.g, b.dir, fakeView()).catch(() => {});
     expect(b.g.karma.done).toContain('a:trade:6');
+  });
+});
+
+describe('a merchant’s tinted words in the speech box (Dialog: Play, the default)', () => {
+  /** Each character written while the game runs: its window and its ink. */
+  function inks(g: U4Game): { text: () => string; at: (i: number) => [number, number] } {
+    const chars: string[] = [];
+    const out: [number, number][] = [];
+    const print = g.text.printChar.bind(g.text);
+    g.text.printChar = (ch: number) => {
+      chars.push(ch >= 0x20 && ch < 0x7f ? String.fromCharCode(ch) : ' ');
+      out.push([g.text.current, g.text.win.fg]);
+      print(ch);
+    };
+    return { text: () => chars.join(''), at: (i) => out[i] };
+  }
+
+  /** `pay`gp for three Sulfur Ash in Play, each page of the box read: the words written, and where "Very" first is. */
+  async function buyPlaying(b: ReturnType<typeof atShop>, pay: number): Promise<{ at: [number, number]; rest: [number, number] }> {
+    b.g.options.dialog = 'play';
+    b.g.inPlay = true;
+    const w = inks(b.g);
+    const typed = [...KEY('YA3'), K.Enter, ...KEY(String(pay)), K.Enter, ...KEY('N')];
+    b.p.next = () => (waitsForKey(b.g) ? K.Space : typed.shift());
+    await talkTo(b.g, b.dir, fakeView());
+    const text = w.text();
+    // The reply to the payment: its first word, after the price asked ("... You pay:") and the party's sum.
+    const i = text.indexOf('Very', text.lastIndexOf('pay'));
+    // What the merchant says next ("Anything else?"), in the box's own ink.
+    const j = text.indexOf('Anything', i);
+    expect(i).toBeGreaterThan(0);
+    expect(j).toBeGreaterThan(i);
+    return { at: w.at(i), rest: w.at(j) };
+  }
+
+  const SPEECH = 4;
+
+  it('tints the reply to a first full payment blue in the box, and leaves the next words white', async () => {
+    const b = shop(MOONGLOW, 'reagents');
+    b.g.s.gold = 100;
+    const { at, rest } = await buyPlaying(b, 6);
+    expect(b.g.karma.done).toContain('a:vendor:0');
+    expect(at).toEqual([SPEECH, Colour.virtueUp]);
+    expect(rest).toEqual([SPEECH, Colour.brightWhite]);
+  });
+
+  it('tints the reply to a short payment red in the box', async () => {
+    const b = shop(MOONGLOW, 'reagents');
+    b.g.s.gold = 100;
+    const { at } = await buyPlaying(b, 1);
+    expect(moonglow(b.g).owed).toBe(10);
+    expect(at).toEqual([SPEECH, Colour.virtueDown]);
   });
 });

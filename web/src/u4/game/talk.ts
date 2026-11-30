@@ -134,11 +134,22 @@ export async function logged(g: U4Game, text: string): Promise<void> {
 
 /**
  * Lines to the speech box as `says` writes them there, each its own paragraph, wrapped and paged as the box fills
- * (merchantSpeech.ts: a merchant's words, their quotation marks about them); not learnt from.
+ * (merchantSpeech.ts: a merchant's words, their quotation marks about them); not learnt from. `inks`: each line's own
+ * ink where it has one (a karma's tint, karma/tint.ts heldInk, taken as the merchant said it), the box's after it.
  */
-export async function boxed(g: U4Game, lines: string[]): Promise<void> {
+export async function boxed(g: U4Game, lines: string[], inks: readonly (number | null)[] = []): Promise<void> {
   speech.speak(g);
-  for (const line of lines) await wrapped(g, line);
+  for (const [i, line] of lines.entries()) {
+    const w = g.text.win;
+    const was = w.fg;
+    const ink = inks[i] ?? null;
+    if (ink !== null) w.fg = ink;
+    try {
+      await wrapped(g, line);
+    } finally {
+      w.fg = was;
+    }
+  }
 }
 
 /** A record's or a shop's text as one paragraph (the reflow, `flow`). */

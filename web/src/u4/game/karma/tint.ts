@@ -49,3 +49,13 @@ export async function inTint<T>(g: U4Game, direction: number, write: () => Promi
     w.fg = Colour.brightWhite;
   }
 }
+
+/**
+ * The tint `inTint` has set on the window written in now, or null: for words held to be written later (a merchant's,
+ * merchantSpeech.ts, written for the speech box only when the party is next asked), so they keep the ink they were
+ * said in.
+ */
+export function heldInk(g: U4Game): number | null {
+  const fg = g.text.win.fg;
+  return fg === Colour.virtueUp || fg === Colour.virtueDown ? fg : null;
+}

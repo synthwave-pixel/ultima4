@@ -18,10 +18,14 @@
 
 import * as speech from '../../game/speech.ts';
 import type { U4Game } from './game.ts';
+import { heldInk } from './karma/tint.ts';
 import { boxed, learnFrom, logged, paragraph, says } from './talk.ts';
 
-/** The merchant's lines said and not yet written for the box, each one paragraph. */
-const held = new WeakMap<U4Game, string[]>();
+/**
+ * The merchant's lines said and not yet written for the box, each one paragraph, with the ink it was said in: a
+ * karma's tint (karma/tint.ts inTint, shops.ts tinted) is over before the words are written, so each keeps its own.
+ */
+const held = new WeakMap<U4Game, { words: string; ink: number | null }[]>();
 
 /** A line's lead, who speaks - to the first "says:" or "asks:" on its first line - and the words after it. */
 const LEAD = /^(.*?\b(?:says|asks):)\s*([\s\S]*)$/;
@@ -40,7 +44,7 @@ function hold(g: U4Game, words: string): void {
   const w = paragraph(words);
   if (!w) return;
   const h = held.get(g) ?? [];
-  h.push(w);
+  h.push({ words: w, ink: heldInk(g) });
   held.set(g, h);
 }
 
@@ -49,10 +53,14 @@ async function close(g: U4Game): Promise<void> {
   const h = held.get(g);
   held.delete(g);
   if (!h || h.length === 0) return;
-  const lines = [...h];
+  const lines = h.map((l) => l.words);
   lines[0] = `"${lines[0]}`;
   lines[lines.length - 1] += '"';
-  await boxed(g, lines);
+  await boxed(
+    g,
+    lines,
+    h.map((l) => l.ink),
+  );
 }
 
 /** Their words closed, and the box's window chosen where it holds some not yet shown: for speech.ts to show them. */
