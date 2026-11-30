@@ -89,6 +89,12 @@ export class U4Game extends GameCore {
    */
   shipX = 0;
   shipY = 0;
+  /**
+   * The ships beaten pirates left in Britannia (combat.ts leftBehind), by slot, each with its square ((y << 8) | x):
+   * the first boarded is the first pirate ship taken (combat.ts shipBoarded). Not saved: a ship left before a restore
+   * is a ship like any other.
+   */
+  prizes = new Map<number, number>();
   /** The development cheat Auto kill (cheats.ts): every foe falls at each member's turn while it is on (combat.ts). */
   autoKill = false;
   /** The effects a rule that cannot wait has started, each after the last (sounding.ts soundAfter): done when all are. */

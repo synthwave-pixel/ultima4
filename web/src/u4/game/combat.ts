@@ -21,12 +21,14 @@ import { promptKey } from './keyboardPad.ts';
 import { amount, type Item } from '../../game/menu.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom } from './battle.ts';
-import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
+import { FLEEING, foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { musicForPlace } from './music.ts';
-import { DIRS, slowGround, walkable, type Dir } from './move.ts';
+import { DIRS, isShip, slowGround, walkable, type Dir } from './move.ts';
 import { deed, easedKarma, keepsEighth, lowers, marksCost } from './virtue.ts';
 import { raised } from './death.ts';
+import { atRisk, count, misfortune, movedSince, movesMark, pay, repeat, wrong, type Say } from './karma/engine.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
@@ -194,8 +196,13 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   const name = creatureName(g.data.exe, f.tile);
   soundAfter(g, 'foeHit'); // target_hit's sound(6), and a spell's, a field's, Jinx's
   if (killer >= 0) b.harmed = true;
+  if (killer >= 0 && f.hp < FLEEING) b.struckFleeing = true; // no mercy shown (endFight)
   if (f.base !== LORD_BRITISH && foeKilled(f.hp, damage)) {
+    const since = logMark(g);
+    const before = movesMark(g);
     view.say(`${name} Killed!`);
+    if (killer >= 0 && notEvil(f.base)) innocentKilled(g, b, f.base, (t) => view.say(t));
+    tintSince(g, since, movedSince(g, before));
     if (killer >= 0) {
       const xp = killXp(g.data.exe.monsterHp[creatureIndex(f.base)]);
       giveXp(g.s, killer, xp, g.options.rules);
@@ -206,6 +213,17 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   }
   if (f.base !== LORD_BRITISH) f.hp -= damage;
   view.say(`${name} ${woundWord(f.hp, g.data.exe.monsterHp[creatureIndex(f.base)])}`);
+}
+
+/**
+ * A foe not evil killed by the party: counted in every mode (the record's question 6.9); Modern alone charges it (the
+ * spec's "Modes") - a townsman always, a creature in a fight the party began.
+ */
+function innocentKilled(g: U4Game, b: Battle, base: number, say: Say): void {
+  count(g, 'innocentKills');
+  if (g.options.rules !== 'modern') return;
+  if (base < 0x80) wrong(g, 'killTownsman', 'killTownsman', say);
+  else if (b.provoked) wrong(g, 'killCreature', 'killCreature', say);
 }
 
 /**
@@ -349,10 +367,12 @@ export function fleeCosts(g: U4Game, i: number): boolean {
  */
 export function fleeRisk(g: U4Game, i: number): number[] {
   const b = g.battle!;
-  const risk = fleeCosts(g, i) ? lowers(g, 'fleeUnhurt') : [];
+  // The live system's: Classic's column, or the new model's wrong as it would land (karma/engine.ts atRisk).
+  const risk = (kind: 'fleeUnhurt' | 'battleLost'): number[] => (g.karma.live === 'classic' ? lowers(g, kind) : atRisk(g, kind, kind));
+  const out = fleeCosts(g, i) ? risk('fleeUnhurt') : [];
   const last = b.party.every((p, j) => j === i || p === null);
-  if (last && !b.room && !notEvil(b.foe) && !beyondReach(g)) risk.push(...lowers(g, 'battleLost'));
-  return risk;
+  if (last && !b.room && !notEvil(b.foe) && !beyondReach(g)) out.push(...risk('battleLost'));
+  return out;
 }
 
 /** Whether member `i`'s step `d` takes them off the field (C_7AE3: fleeing). */
@@ -375,14 +395,24 @@ async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir): Promis
   return true;
 }
 
-/** C_7962: member `i` off the field - fled; valor and sacrifice down for fleeing an evil foe unhurt (fleeCosts). */
+/**
+ * C_7962: member `i` off the field - fled; valor and sacrifice down for fleeing an evil foe unhurt (fleeCosts), and
+ * the new model's Valor alone (the spec drops the Sacrifice part); the first flight from an evil foe (none from a
+ * room, nor from foes beyond reach) a misfortune that pays.
+ */
 function flee(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
+  const say = (t: string): void => view.say(t);
   const costs = fleeCosts(g, i);
+  const fromEvil = !b.room && !notEvil(b.enemy) && !beyondReach(g);
   soundAfter(g, 'flees');
   b.party[i] = null;
   if (b.solo === i) b.solo = null; // the one alone gone: the others fight on
-  if (costs) deed(g, 'fleeUnhurt', (t) => view.say(t));
+  if (costs) {
+    deed(g, 'fleeUnhurt', say);
+    wrong(g, 'fleeUnhurt', 'fleeUnhurt', say);
+  }
+  if (fromEvil) misfortune(g, 'a:fled', say);
 }
 
 /**
@@ -952,6 +982,7 @@ function leftBehind(g: U4Game, b: Battle): void {
   const put = (tile: number): void => {
     const i = tile === SHIP ? shipSlot(g) : freeSlot(g);
     if (i < 0) return;
+    if (tile === SHIP) g.prizes.set(i, square(from.x, from.y)); // a pirate's ship, taken (shipBoarded)
     const n = g.monsters;
     [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [
       tile,
@@ -970,32 +1001,100 @@ function leftBehind(g: U4Game, b: Battle): void {
   if (carries && !NO_CHEST.has(t) && walkable(from.ground)) put(CHEST);
 }
 
+/** A square of Britannia as one number (U4Game.prizes). */
+const square = (x: number, y: number): number => (y << 8) | x;
+
+/**
+ * A ship boarded from slot `slot` (move.ts board, -1 none found; its words begun at `since`, logMark): the first ship
+ * boarded, and - one a beaten pirate left in Britannia (leftBehind's prize) - the first pirate ship taken; the words
+ * tinted for what moved.
+ */
+export function shipBoarded(g: U4Game, slot: number, say: Say, since: number): void {
+  const prize = !g.town && slot >= 0 && g.prizes.get(slot) === square(g.s.x, g.s.y);
+  if (!g.town) g.prizes.delete(slot);
+  const before = movesMark(g);
+  pay(g, 'a:boarded', say);
+  if (prize) pay(g, 'a:pirateShip', say);
+  tintSince(g, since, movedSince(g, before));
+}
+
+/** The towns and castles (places 1-16) whose gate is within 8 squares of the party on Britannia's surface. */
+function placesNear(g: U4Game): number[] {
+  const s = g.s;
+  if (s.location !== 0 || g.town || g.inDungeon) return [];
+  const off = (a: number, b: number): number => Math.abs(((a - b + 128) & 0xff) - 128);
+  const near: number[] = [];
+  g.data.exe.places.slice(0, 16).forEach(([x, y], i) => {
+    if (Math.max(off(s.x, x), off(s.y, y)) <= 8) near.push(i + 1);
+  });
+  return near;
+}
+
+/** The kinds a fight's foes were of (Battle.kinds) - a pirate's by its ship, what came at the party, not its crew. */
+const kindsOf = (b: Battle): number[] => (b.foe === PIRATE_SHIP ? [PIRATE_SHIP, ...b.kinds.filter((k) => k !== b.enemy)] : b.kinds);
+
+/** The kinds' firsts a win or a room cleared pays: the strongest, the outlaws, the undead (unknown ids pay nothing). */
+function kindsBeaten(g: U4Game, kinds: readonly number[], say: Say): void {
+  for (const k of kinds) for (const what of ['strong', 'outlaw', 'undead']) pay(g, `a:${what}:${k}`, say);
+}
+
+/**
+ * The new model's victory over an evil foe (the spec's "Action sources"): Valor; Honor where no member fled; Justice
+ * for mercy (no blow at a fleeing foe) and for a thief caught; the firsts - against more foes than members, at sea, of
+ * each strong, outlaw and undead kind, near each town and castle - and, a companion dead, a misfortune that pays.
+ */
+function victory(g: U4Game, b: Battle, say: Say): void {
+  const s = g.s;
+  repeat(g, 'victory', say);
+  const fled = b.party.some((p, i) => p === null && i < s.size && s.members[i].status !== 'D');
+  if (!fled) repeat(g, 'noneFled', say);
+  if (!b.struckFleeing) repeat(g, 'mercy', say);
+  if (b.thief) repeat(g, 'thiefCaught', say);
+  if (b.startFoes > b.startMembers) pay(g, 'a:outnumbered', say);
+  if (s.location === 0 && !g.town && isShip(s.transport)) pay(g, 'a:seaWin', say);
+  kindsBeaten(g, kindsOf(b), say);
+  for (const place of placesNear(g)) pay(g, `a:patrol:${place}`, say);
+  if (s.members.slice(1, s.size).some((m) => m.status === 'D')) misfortune(g, 'a:wonWithDead', say);
+}
+
 /**
  * C_837A: the fight's end - fled (the members all gone from the field): compassion and justice up 2 for a foe not
  * evil, "Battle is lost!" and valor down 2 for an evil one; won (the foes gone, fled or killed): "Victory!", valor up 0
- * or 1 for an evil foe, and what it leaves (C_8283).
+ * or 1 for an evil foe, and what it leaves (C_8283). Beside Classic's deeds, the new model's (victory, fledInnocent
+ * where none was harmed, battleLost), the words tinted for what moved.
  */
 export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   const b = g.battle!;
   const say = (t: string): void => view.say(t);
   if (how === 'lost') return;
   if (b.room) return leaveRoom(g, view);
+  const since = logMark(g);
+  const before = movesMark(g);
   if (how === 'fled') {
     // Every foe beyond reach (Story and Modern): left free, no deed (the foes have had no turn since the last flight).
     if (beyondReach(g)) {
       say('The foe stands beyond reach!');
       return;
     }
-    // Classic's numbers, in every mode: fleeing the innocent pays every fight, harmed or not (1985's).
-    if (notEvil(b.foe)) deed(g, 'fledInnocent', say);
-    else {
+    // Classic's numbers, in every mode: fleeing the innocent pays every fight, harmed or not (1985's); the new
+    // model's only where none of them was harmed.
+    if (notEvil(b.foe)) {
+      deed(g, 'fledInnocent', say);
+      if (!b.harmed) repeat(g, 'fledInnocent', say);
+    } else {
       say('Battle is lost!');
       deed(g, 'battleLost', say);
+      wrong(g, 'battleLost', 'battleLost', say);
     }
+    tintSince(g, since, movedSince(g, before));
     return;
   }
   say('Victory!');
-  if (!notEvil(b.foe) && !b.cheated) deed(g, 'victory', say);
+  if (!notEvil(b.foe) && !b.cheated) {
+    deed(g, 'victory', say);
+    victory(g, b, say);
+  }
+  tintSince(g, since, movedSince(g, before));
   leftBehind(g, b);
 }
 
@@ -1005,10 +1104,16 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
  * leaves the dungeon), so a room of foes not evil wounded till they flee (C_9C56's compassion and justice) is not
  * farmed again.
  */
-export function roomLeft(g: U4Game, b: Battle): void {
+export function roomLeft(g: U4Game, b: Battle, say: Say = () => {}): void {
   const r = b.room!;
   if (r.began.length === 0 || b.foes.some((f) => f !== null)) return;
-  if (g.options.rules !== 'classic') g.dungeon!.cleared.add(r.number);
+  if (g.options.rules === 'classic') return;
+  g.dungeon!.cleared.add(r.number);
+  // The new model's (Story and Modern, once a trip as the room stays cleared): Valor for a room of evil foes cleared,
+  // none fled (decision 6), and the kinds beaten in it - none for a room a cheat won.
+  if (b.cheated) return;
+  if (!r.fled && r.began.some((t) => !notEvil(t))) repeat(g, 'roomCleared', say);
+  kindsBeaten(g, b.kinds, say);
 }
 
 /**
@@ -1021,8 +1126,11 @@ function leaveRoom(g: U4Game, view: CombatView): void {
   const b = g.battle!;
   const room = b.room!;
   const w = g.data.exe.dungeon.lines;
-  roomLeft(g, b);
+  const since = logMark(g);
+  const before = movesMark(g);
+  roomLeft(g, b, (t) => view.say(t));
   view.say(w.leaveRoom);
+  tintSince(g, since, movedSince(g, before));
   if (room.exitX) s.facing = room.exitX < 0 ? WEST : EAST;
   else if (room.exitY) s.facing = room.exitY < 0 ? NORTH : SOUTH;
   if (room.altar >= 0) {

@@ -275,8 +275,11 @@ export function xit(w: MoveWorld): boolean {
   return true;
 }
 
-/** C_4206: the thing boarded taken off the map (among the things' 24, a town's 32: at the party's square, of its kind). */
-function take(w: MoveWorld, kind: number, here: number): void {
+/**
+ * C_4206: the thing boarded taken off the map (among the things' 24, a town's 32: at the party's square, of its kind);
+ * its slot, or -1 where none was there.
+ */
+function take(w: MoveWorld, kind: number, here: number): number {
   const n = w.npcs;
   let i = 31;
   while (i >= lowest(w) && !(n.x[i] === w.p.x && n.y[i] === w.p.y && kind === (n.baseTile[i] & ~3))) i--;
@@ -285,18 +288,20 @@ function take(w: MoveWorld, kind: number, here: number): void {
     if (w.inTown) w.tookCraft?.(i);
   }
   w.p.transport = here;
+  return i >= lowest(w) ? i : -1;
 }
 
 /**
  * CMD_Board: a horse, the balloon or a ship where the party stands on foot - the one drawn there (1985's), or `want`,
- * the craft chosen from A's menu where two share the square (a horse left on a ship's, the balloon's).
+ * the craft chosen from A's menu where two share the square (a horse left on a ship's, the balloon's). A ship boarded,
+ * its slot (-1 none found: combat.ts shipBoarded); else null.
  */
-export function board(w: MoveWorld, want?: number): void {
+export function board(w: MoveWorld, want?: number): number | null {
   const p = w.p;
   const here = want ?? w.around().here;
   if (p.transport !== ON_FOOT) {
     w.say("Board: Can't!");
-    return;
+    return null;
   }
   if (here === HORSE_W || here === HORSE_E) {
     take(w, HORSE_W, here);
@@ -307,10 +312,12 @@ export function board(w: MoveWorld, want?: number): void {
     w.say('Board Balloon!');
     p.flying = 0;
   } else if (isShip(here)) {
-    take(w, SHIP_W, here);
+    const slot = take(w, SHIP_W, here);
     w.say('Board Frigate!');
     if (w.shipX !== p.x || w.shipY !== p.y) p.hull = 50;
+    return slot;
   } else w.say('Board What?');
+  return null;
 }
 
 /** CMD_Yell: on horseback, a gallop begun or ended. */

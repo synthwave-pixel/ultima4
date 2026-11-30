@@ -31,6 +31,8 @@ import {
 import { BLOW_MS, fall, fly, hurtShown, shownFor, stepBeat } from './fightShow.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
+import { misfortune, movedSince, movesMark, repeat } from './karma/engine.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
 import { auraIs, auraTurn, setAura } from './aura.ts';
 import { soundAfter } from './sounding.ts';
@@ -117,8 +119,9 @@ export function foeStep(g: U4Game, i: number, x: number, y: number): boolean {
 
 /**
  * C_96B9: foe `i`'s blow lands on member `m` - their row flashed about the hurt, with the missile's `tile` on them
- * (fightShow.ts) - killed, "<name> is Killed!" and sacrifice up one. In Story and Modern a sleeper it hurts and leaves
- * alive wakes (the owner's ruling, "Sleep in a fight"); 1985's hitChara never wakes one.
+ * (fightShow.ts) - killed, "<name> is Killed!" and sacrifice up one (a member's first death a misfortune that pays,
+ * the new model's). In Story and Modern a sleeper it hurts and leaves alive wakes (the owner's ruling, "Sleep in a
+ * fight"); 1985's hitChara never wakes one.
  */
 async function blow(g: U4Game, view: CombatView, m: number, i: number, tile = 0): Promise<void> {
   const f = g.battle!.foes[i]!;
@@ -130,6 +133,7 @@ async function blow(g: U4Game, view: CombatView, m: number, i: number, tile = 0)
     view.say(`${g.s.members[m].name} is Killed!`);
     soundAfter(g, 'death', g.s.members[m].sex.charCodeAt(0));
     deed(g, 'memberKilled', (t) => view.say(t));
+    misfortune(g, 'a:diedFirst', (t) => view.say(t));
     await fall(g, view, x, y, false);
   } else if (damage > 0 && g.s.members[m].status === 'S' && g.options.rules !== 'classic') wake(g, m);
   view.panel();
@@ -161,9 +165,17 @@ export function gremlinTakes(rules: Rules): number {
 }
 
 /** The gremlin's theft: the 'stolen' sound, and its rations gone (never below none). */
-function steal(g: U4Game): void {
+function steal(g: U4Game, view: CombatView): void {
   soundAfter(g, 'stolen');
+  const had = g.s.food;
   g.s.food = Math.max(g.s.food - gremlinTakes(g.options.rules), 0);
+  if (g.s.food < had) robbed(g, view);
+}
+
+/** Something taken from the party: the thief marked on the battle (thiefCaught, if beaten), the first a misfortune. */
+function robbed(g: U4Game, view: CombatView): void {
+  g.battle!.thief = true;
+  misfortune(g, 'a:robbed', (t) => view.say(t));
 }
 
 /** C_978C: foe `i`'s missile `kind` flies (dx, dy), drawn square by square, till it is stopped or finds a member. */
@@ -197,12 +209,18 @@ async function missile(g: U4Game, view: CombatView, i: number, kind: number, dx:
     view.say(`${m.name} Poisoned!`);
     await hurtShown(g, view, hit, kind, false); // C_9764: the row flashed, the field on them, whether it takes or not
     if (fails(() => m.status === 'G')) view.say('Failed.');
-    else m.status = 'P';
+    else {
+      m.status = 'P';
+      misfortune(g, 'a:poisoned', (t) => view.say(t));
+    }
   } else if (kind === 0x47) {
     view.say(`${m.name} Slept!`);
     await hurtShown(g, view, hit, kind, false);
     if (fails(() => sleepable(g, hit))) view.say('Failed.');
-    else m.status = 'S';
+    else {
+      m.status = 'S';
+      misfortune(g, 'a:slept', (t) => view.say(t));
+    }
   } else {
     const what: Partial<Record<number, string>> = { 0x45: 'Electrified!', 0x46: 'Fiery Hit!', 0x4c: 'Lava Hit!', 0x4e: 'Magical Hit!' };
     view.say(`${m.name} ${what[kind] ?? 'Hit!'}`);
@@ -211,13 +229,22 @@ async function missile(g: U4Game, view: CombatView, i: number, kind: number, dx:
   view.panel();
 }
 
-/** C_9C56: foe `i` off the field - "Flees!"; compassion and justice up one for a creature not evil; a room's marked fled. */
+/**
+ * C_9C56: foe `i` off the field - "Flees!"; compassion and justice up one for a creature not evil (Classic's, and the
+ * new model's, the words tinted for it); a room's marked fled.
+ */
 function flees(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
   const f = b.foes[i]!;
+  const since = logMark(g);
+  const before = movesMark(g);
   view.say(`${creatureName(g.data.exe, f.base)} Flees!`);
   soundAfter(g, 'flees');
-  if (notEvil(f.base)) deed(g, 'foeFlees', (t) => view.say(t));
+  if (notEvil(f.base)) {
+    deed(g, 'foeFlees', (t) => view.say(t));
+    repeat(g, 'foeFlees', (t) => view.say(t));
+  }
+  tintSince(g, since, movedSince(g, before));
   if (b.room) b.room.fled = true; // a room a foe fled pays no valor (decision 6)
   b.foes[i] = null;
 }
@@ -251,23 +278,28 @@ async function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: 
   }
   if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && !auraIs(g, 'N')) {
     soundAfter(g, 'foeSleep'); // no_range_attack's flash and sound(9, 0x80)
+    let slept = false;
     for (let j = g.s.size - 1; j >= 0; j--)
       if (b.party[j] && sleepable(g, j) && rand() & 1) {
         g.s.members[j].status = 'S';
         struck(g);
+        slept = true;
       }
+    if (slept) misfortune(g, 'a:slept', (t) => view.say(t));
     view.panel();
     return;
   }
   if (f.hp < FLEEING) [dx, dy] = [-dx, -dy];
   else if (dist < 2) {
     const classic = g.options.rules === 'classic';
-    if (f.base === GREMLIN && classic) steal(g);
+    if (f.base === GREMLIN && classic) steal(g, view);
     if (f.base === ROGUE && (rand() & 3) === 0) {
       soundAfter(g, 'stolen');
+      const had = g.s.gold;
       g.s.gold = Math.max(g.s.gold - (rand() & 0x3f), 0);
+      if (g.s.gold < had) robbed(g, view);
     }
-    if ((await melee(g, view, i, m)) && f.base === GREMLIN && !classic) steal(g);
+    if ((await melee(g, view, i, m)) && f.base === GREMLIN && !classic) steal(g, view);
     return;
   }
   if (f.base === MIMIC || f.base === REAPER) return;

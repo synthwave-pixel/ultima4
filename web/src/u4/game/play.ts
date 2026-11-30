@@ -49,8 +49,9 @@ import {
 import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
 import { moveTownsfolk, passAside } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
-import { attackable, attackAt, costsKarma, takeFromMap, trollAt } from './attack.ts';
-import { startFight, type CombatView, type Ending } from './combat.ts';
+import { attackable, attackAt, attackRisk, costsKarma, takeFromMap, trollAt } from './attack.ts';
+import { shipBoarded, startFight, type CombatView, type Ending } from './combat.ts';
+import { logMark } from './karma/tint.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
 import { autoShown } from './autocombat.ts';
 import { Ctl } from '../../ui/text.ts';
@@ -796,14 +797,14 @@ export class U4Play implements MoveWorld {
         if (this.npcs.x[i] === s.x && this.npcs.y[i] === s.y && isCraft(t) && !under.some((u) => sameCraft(u, t))) under.push(t);
       }
     if (s.transport === ON_FOOT)
-      for (const t of under) out.push({ label: t === HORSE_W || t === HORSE_E ? 'Mount horse' : 'Board', act: () => board(this, t) });
+      for (const t of under) out.push({ label: t === HORSE_W || t === HORSE_E ? 'Mount horse' : 'Board', act: () => this.boardCraft(t) });
     // On horseback on a ship's or the balloon's square (Ultima V's; the owner's, 2026-11-27): Board dismounts and
     // boards in one in Story and Modern - a turn saved, a rule; Classic boards only on foot, as 1985, its line greyed.
     const craftTile = under.find((t) => t !== HORSE_W && t !== HORSE_E);
     if (onHorse && craftTile !== undefined)
       out.push(
         easedKarma(this.g.options.rules)
-          ? { label: 'Board', act: () => (xit(this), board(this, craftTile)) }
+          ? { label: 'Board', act: () => (xit(this), this.boardCraft(craftTile)) }
           : { label: 'Board', enabled: false, note: 'Dismount first!', act: () => {} },
       );
     // Off a ship at open sea (the owner's, 2026-11-29): greyed where nothing beside it can be stood on - 1985 left the
@@ -1205,7 +1206,7 @@ export class U4Play implements MoveWorld {
       return true;
     }
     if (k === 0x42) {
-      board(this);
+      this.boardCraft();
       return true;
     }
     if (k === 0x58) {
@@ -1326,13 +1327,20 @@ export class U4Play implements MoveWorld {
   private async attack(d: Dir): Promise<true | 'held'> {
     const g = this.g;
     const at = this.p.flying ? -1 : attackable(g, d);
-    if (at >= 0 && costsKarma(g, at) && !(await keepsEighth(g, lowers(g, 'attackInnocent')))) {
+    if (at >= 0 && costsKarma(g, at) && !(await keepsEighth(g, attackRisk(g)))) {
       this.refresh();
       return 'held';
     }
     const slot = attackAt(g, d, (t) => this.say(t));
     if (slot !== null) await this.fightWith(slot, true);
     return true;
+  }
+
+  /** CMD_Board (move.ts board): a ship boarded, the karma's firsts of it (combat.ts shipBoarded). */
+  private boardCraft(want?: number): void {
+    const since = logMark(this.g);
+    const slot = board(this, want);
+    if (slot !== null) shipBoarded(this.g, slot, (t) => this.say(t), since);
   }
 
   /** C_7DFE: a fight with the one in `slot` (taken off the map), then the map again; `provoked`, the party began it. */

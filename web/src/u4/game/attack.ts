@@ -12,7 +12,8 @@ import { notEvil } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { worldTile } from '../data/maps.ts';
 import type { Dir } from './move.ts';
-import { deed } from './virtue.ts';
+import { deed, lowers } from './virtue.ts';
+import { atRisk, count, wrong } from './karma/engine.ts';
 import { playEffect } from '../audio/effects.ts';
 
 const STEP: Record<Dir, [number, number]> = { W: [-1, 0], N: [0, -1], E: [1, 0], S: [0, 1] };
@@ -41,7 +42,7 @@ export function attackable(g: U4Game, d: Dir): number {
 /**
  * CMD_Attack: the slot of the one attacked `d` of the party, or null - "Drift Only!" aloft, "Nothing to Attack!".
  * In a town every guard and Lord British turn on the party (and talk no more); in a town, or a creature not evil,
- * compassion down 5, justice 3, honor 3.
+ * compassion down 5, justice 3, honor 3 (Classic's), the new model's attack on the innocent, and the record's count.
  */
 export function attackAt(g: U4Game, d: Dir, say: (text: string) => void): number | null {
   const s = g.s;
@@ -60,8 +61,20 @@ export function attackAt(g: U4Game, d: Dir, say: (text: string) => void): number
     for (let j = 31; j >= 0; j--) if (n.baseTile[j] === GUARD || n.baseTile[j] === LORD_BRITISH) [n.movement[j], n.talk[j]] = [0xff, 0];
     g.town.turnedOn = true;
   }
-  if (costsKarma(g, i)) deed(g, 'attackInnocent', say);
+  if (costsKarma(g, i)) {
+    deed(g, 'attackInnocent', say);
+    wrong(g, 'attackInnocent', ATTACK, say);
+    count(g, 'innocentAttacks');
+  }
   return i;
+}
+
+/** The debt's key for attacking the innocent (atoned, so one entry the attacks add to). */
+const ATTACK = 'attackInnocent';
+
+/** The virtues attacking the innocent would lose an Eighth of, by the live system (Story's question: virtue.ts keepsEighth). */
+export function attackRisk(g: U4Game): number[] {
+  return g.karma.live === 'classic' ? lowers(g, 'attackInnocent') : atRisk(g, 'attackInnocent', ATTACK);
 }
 
 /**

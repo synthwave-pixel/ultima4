@@ -1,7 +1,7 @@
 /**
  * A fight set up for the tests: open grass, the members at (2, 5), (2, 6) ..., the foes where asked.
  */
-import { beginBattle, type Battle } from '../../src/u4/game/battle.ts';
+import { beginBattle, muster, type Battle } from '../../src/u4/game/battle.ts';
 import type { CombatView } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -39,6 +39,7 @@ export function field(foes: [number, number][], size = 1, weapon = SWORD, tile =
   foes.forEach(([x, y], i) => (b.foes[i] = { tile, base: tile, x, y, prevX: x, prevY: y, hp: 10, asleep: false }));
   b.party.fill(null);
   for (let i = 0; i < size; i++) b.party[i] = { x: 2, y: 5 + i, prevX: 2, prevY: 5 + i };
+  muster(b);
   g.random = () => 100;
   const said: string[] = [];
   const view: CombatView = { draw: () => {}, say: (t) => void said.push(t), idle: () => {}, panel: () => {} };

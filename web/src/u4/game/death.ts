@@ -6,7 +6,8 @@
  * carried and not readied, with 200 rations and 200 gold. The PC closed the TLK's handle where it meant the dungeon's
  * (C_0EB1's `File_TLK = 0`): no file is held open here, so nothing of that comes over. Story's and Modern's raising
  * is softer (the owner's): the gold and food are only ever topped up to 1985's 200 each, and the arms and armour
- * carried are kept; a death still costs the place, the dungeon and the aura. Classic takes it all, as 1985.
+ * carried are kept; a death still costs the place, the dungeon and the aura. Classic takes it all, as 1985. The
+ * party's first fall is a misfortune that pays (the new model's).
  */
 
 import type { Party } from '../state/party.ts';
@@ -16,6 +17,7 @@ import { isShip, ON_FOOT } from './move.ts';
 import { copyNpcs, load } from './town.ts';
 import { noAura } from './aura.ts';
 import { playEffect } from '../audio/effects.ts';
+import { misfortune } from './karma/engine.ts';
 
 /** C_10FD: no member left alive (asleep is alive). */
 export function partyDead(p: Party): boolean {
@@ -51,6 +53,7 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   s.flying = 0;
   load(g, 'LCB_2', 2);
   line(t.raisedSays);
+  misfortune(g, 'a:fell', say);
   for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['G', s.members[i].maxHp];
   if (g.options.rules !== 'classic') {
     s.food = Math.max(s.food, 20099);

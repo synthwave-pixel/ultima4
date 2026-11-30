@@ -74,6 +74,23 @@ export interface Battle {
   cheated?: boolean;
   /** The field's file (C_7C65's or C_7D50's pick); none for a dungeon's room. A ship's (SHIP_FIELDS) is drawn as one. */
   fieldName?: string;
+  /** The foes and the members on the field as it began (muster): a win against more foes than members (a:outnumbered). */
+  startFoes: number;
+  startMembers: number;
+  /** The foes' kinds as it began (their base tiles, each once): the kinds beaten by a win (a:strong, a:outlaw, a:undead). */
+  kinds: number[];
+  /** A rogue or a gremlin took something from the party (foes.ts): beaten, a thief caught (thiefCaught). */
+  thief: boolean;
+  /** The party struck a fleeing foe (under 24 hit points: combat.ts strikeFoe): no mercy shown by the win. */
+  struckFleeing: boolean;
+}
+
+/** The field as it begins counted (Battle.startFoes, startMembers, kinds): beginBattle's and beginRoom's, a test's. */
+export function muster(b: Battle): void {
+  const foes = b.foes.filter((f) => f !== null);
+  b.startFoes = foes.length;
+  b.startMembers = b.party.filter((p) => p !== null).length;
+  b.kinds = [...new Set(foes.map((f) => f.base))];
 }
 
 /** The fields fought aboard or against a pirate: their hull pieces are a ship's (viewArt.ts sceneTiles). */
@@ -231,7 +248,13 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
     provoked: false,
     room: null,
     fieldName: name,
+    startFoes: 0,
+    startMembers: 0,
+    kinds: [],
+    thief: false,
+    struckFleeing: false,
   };
+  muster(battle);
   g.battle = battle;
   return battle;
 }
@@ -327,7 +350,13 @@ export function beginRoom(g: U4Game, say: (text: string) => void): Battle {
       began: foes.flatMap((f) => (f ? [f.base] : [])),
       fled: false,
     },
+    startFoes: 0,
+    startMembers: 0,
+    kinds: [],
+    thief: false,
+    struckFleeing: false,
   };
+  muster(battle);
   g.battle = battle;
   return battle;
 }

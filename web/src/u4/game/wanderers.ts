@@ -25,6 +25,8 @@ import { groundFor } from './townsfolk.ts';
 import { playEffect } from '../audio/effects.ts';
 import { soundAfter } from './sounding.ts';
 import { isCraft } from './slots.ts';
+import { count, movedSince, movesMark, wrong } from './karma/engine.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 
 /** The 32x32 squares the game holds about the party: their corner, in sixteens (D_95A5). */
 export interface Window {
@@ -392,7 +394,9 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
 /**
  * CMD_Fire: the ship's cannon `d`, broadsides only (across the way she faces): three squares, through a whirlpool and
  * the balloon (the PC's), the first thing struck destroyed - a creature one time in four, never Lord British, and in
- * Story and Modern never a parked ship or horse (the owner's, after 12e: nothing unoccupied is shot away).
+ * Story and Modern never a parked ship or horse (the owner's, after 12e: nothing unoccupied is shot away). A creature
+ * not evil destroyed is an attack on the innocent: counted in every mode, charged in Story and Modern (the spec's
+ * "Warnings and feedback"), the words tinted for it.
  */
 export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
   const s = g.s;
@@ -401,6 +405,7 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
     return;
   }
   const facesAcross = d === 'E' || d === 'W' ? (s.transport & 1) === 1 : (s.transport & 1) === 0;
+  const since = logMark(g);
   say('Fire Cannon!');
   if (!facesAcross) {
     say('Broadsides Only!');
@@ -419,9 +424,21 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
     if ((hit < 8 && rnd(g) & 3) || n.baseTile[hit] === LORD_BRITISH) return;
     // Story and Modern (the owner's, after 12e): a parked ship or horse is never shot away - the shot stops there.
     if (g.options.rules !== 'classic' && isCraft(n.baseTile[hit])) return;
+    const struck = n.baseTile[hit];
     clear(g, hit);
+    if (struck >= 0x80 && notEvil(struck)) innocentShot(g, say, since);
     return;
   }
+}
+
+/** A creature not evil shot away (fire): counted as attacked and killed; Story's and Modern's attack on the innocent. */
+function innocentShot(g: U4Game, say: (text: string) => void, since: number): void {
+  count(g, 'innocentAttacks');
+  count(g, 'innocentKills');
+  if (g.options.rules === 'classic') return;
+  const before = movesMark(g);
+  wrong(g, 'attackInnocent', 'attackInnocent', say);
+  tintSince(g, since, movedSince(g, before));
 }
 
 /**

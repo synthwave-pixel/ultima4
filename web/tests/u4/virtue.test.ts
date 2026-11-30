@@ -576,9 +576,11 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     steps(a.g, a.p, [Pad.A, 'Attack! (east)', 'Yes, lose it']);
     await expect(new U4Play(a.g).run()).rejects.toThrow(/ran out of keys/);
     expect(a.p.log).toMatch(/\*\*\* Combat \*\*\*/);
-    // Story reads the new model (synced at the turn); Classic's -5, not live, leaves the Eighth its copy shares.
-    // (This pins the transitional state: the new model charges the attack from Task 8, which restores the loss here.)
-    expect([a.g.karma.live, a.g.karma.classic[COMPASSION]]).toEqual(['new', 0]);
+    // Story reads the new model (synced at the turn): its attack on the innocent loses the Eighth, said once, and
+    // Classic's copy (its 0 the shared Eighth) is 99 again.
+    expect(a.p.log.match(/Thou hast lost\s+an Eighth!/g)).toHaveLength(1);
+    expect([a.g.karma.live, a.g.karma.elevated[COMPASSION], a.g.karma.classic[COMPASSION]]).toEqual(['new', false, 99]);
+    expect(a.g.s.karma[COMPASSION]).toBeGreaterThan(0);
     // A town's own chest (Moonglow's).
     const p = new FakePlatform();
     const g = new U4Game(data, p);
