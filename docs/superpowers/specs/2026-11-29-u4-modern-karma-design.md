@@ -224,7 +224,30 @@ penalties' amounts; the firsts' amounts (+1, a few +2); the creatures' credit in
 hundred moves; events recorded in every mode; the stored karma winning a reconcile (the carried term); the pools'
 band words; the cushion not counting above 37.
 
-## Bugs found on the way (fix in Story and Modern whatever the model)
+## Warnings and feedback (owner, 2026-11-29)
 
-- Cast Open on a town's own chest is theft with no "Steal" mark and no Story question before an Eighth
-  (`docs/u4-karma-actions.md`, risk 1).
+**The test**: would a player reasonably expect this action to change karma? If so, no warning beforehand - the tint
+says afterwards that it was noticed. If not - it seems contextually fine, as Ultima V's Get on Iolo's crops did - a
+subtle mark beforehand, as "Steal chest" for Get and "Attack!" for an attack that costs karma or calls the guards.
+
+**No accidental karma loss by bumping.** Walking into things, people and creatures never does anything that costs
+karma; every such act stays in the command menu, chosen deliberately ("players will sort of cruise to be the Avatar,
+and have to kind of deliberately choose the actions that cost them karma").
+
+Applied:
+
+| Case | Decision |
+|---|---|
+| Cast Open on a town's own chest (theft) | no new mark: the menu already shows "Steal chest" before Cast; the act's words tinted red (Story, Modern) |
+| A boast to a humility question | no mark; the reply tinted red in the log |
+| A lie to a checkable question | no mark; tinted after |
+| Firing the ship's cannon on a creature not evil | no mark: a dramatic act; Story and Modern charge it as attacking the innocent and tint it after |
+| Reagents' "You pay" dial under the total | **"Short!" on the dial, in every mode** (important feedback whatever the rules) |
+| A bump on a locked town door | **no longer jimmies** (every mode): Jimmy from the menu only, a key spent only when chosen |
+| A bump on a creature not evil (Britannia) | already Blocked; stays |
+| A bump on a person in a town | already Talk; stays |
+| A town's chest | already the menu's Steal chest alone; stays |
+| A step into a foe in a fight | strikes, as now: a fight with the innocent comes only of a deliberate Attack!, and the kills' cost with it |
+| A step off the field (fleeing) | as now: fleeing is an act a player expects to touch valor, and Story and Modern warn at the edge |
+
+The marks "Steal chest", "Attack!" and "Skull!" stay in every mode, as the code has them.

@@ -93,3 +93,10 @@ first poisoning; and the rest), the review finds hooks for:
 | an altar's stone placed in the Abyss | its virtue | (deeds already: the altars) |
 
 Each keys on a flag in the new record (as `g.virtue`'s `alms` and `humble` do today).
+
+## Owner's decisions (2026-11-29)
+
+The spec's "Warnings and feedback" section has them: the test (would a player expect a karma change? then the tint
+after; if not, a subtle mark before), no karma loss from any bump (a locked door no longer jimmied by a bump), "Short!"
+on the reagents' dial in every mode, and the tint - not a mark - for Cast Open on a town chest, the boast, a lie and
+the cannon.
