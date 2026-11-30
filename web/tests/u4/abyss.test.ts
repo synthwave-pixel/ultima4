@@ -181,13 +181,12 @@ describe('the altars (C_0311 at 0x18)', () => {
   });
 
   it('tints an altar’s change blue where its deed moves the virtue (Story and Modern)', async () => {
-    const { g, p, use } = onAltar(0);
+    const { g, p, use, said } = onAltar(0);
     g.options.rules = 'story';
     syncKarma(g);
     g.text.select(2);
-    const say = use.say;
     use.say = (t) => {
-      say(t);
+      said.push(t);
       g.print(`${t}\n`);
     };
     script(g, p, [VIRTUES[0], COLOURS[0]]);
@@ -195,8 +194,16 @@ describe('the altars (C_0311 at 0x18)', () => {
     expect(g.karma.done).toContain('d:altar:0');
     const cells = (g.text as unknown as { cells: { ch: string; fg: number }[][] }).cells;
     const changes = end.altar.changes.split('\n')[0].slice(0, 12);
-    const row = cells.find((r) => r.map((c) => c.ch).join('').includes(changes))!;
-    const at = row.map((c) => c.ch).join('').indexOf(changes);
+    const row = cells.find((r) =>
+      r
+        .map((c) => c.ch)
+        .join('')
+        .includes(changes),
+    )!;
+    const at = row
+      .map((c) => c.ch)
+      .join('')
+      .indexOf(changes);
     expect(row[at].fg).toBe(Colour.virtueUp);
   });
 
