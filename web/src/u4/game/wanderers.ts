@@ -25,7 +25,7 @@ import { groundFor } from './townsfolk.ts';
 import { playEffect } from '../audio/effects.ts';
 import { soundAfter } from './sounding.ts';
 import { isCraft } from './slots.ts';
-import { count, movedSince, movesMark, wrong } from './karma/engine.ts';
+import { atRisk, count, movedSince, movesMark, wrong } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 
 /** The 32x32 squares the game holds about the party: their corner, in sixteens (D_95A5). */
@@ -395,8 +395,8 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
  * CMD_Fire: the ship's cannon `d`, broadsides only (across the way she faces): three squares, through a whirlpool and
  * the balloon (the PC's), the first thing struck destroyed - a creature one time in four, never Lord British, and in
  * Story and Modern never a parked ship or horse (the owner's, after 12e: nothing unoccupied is shot away). A creature
- * not evil destroyed is an attack on the innocent: counted in every mode, charged in Story and Modern (the spec's
- * "Warnings and feedback"), the words tinted for it.
+ * not evil destroyed is an attack on the innocent (the spec's "Warnings and feedback"): the new model's, kept in every
+ * mode as both systems run, the words tinted for it where it is live.
  */
 export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
   const s = g.s;
@@ -404,7 +404,7 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
     say('Fire What?');
     return;
   }
-  const facesAcross = d === 'E' || d === 'W' ? (s.transport & 1) === 1 : (s.transport & 1) === 0;
+  const facesAcross = across(s.transport, d);
   const since = logMark(g);
   say('Fire Cannon!');
   if (!facesAcross) {
@@ -414,30 +414,57 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
   }
   void playEffect(g, 'cannon');
   const n = g.monsters;
+  const hit = inLineOfFire(g, d);
+  if (hit < 0) return;
+  void playEffect(g, 'shotHit');
+  if ((hit < 8 && rnd(g) & 3) || n.baseTile[hit] === LORD_BRITISH) return;
+  // Story and Modern (the owner's, after 12e): a parked ship or horse is never shot away - the shot stops there.
+  if (g.options.rules !== 'classic' && isCraft(n.baseTile[hit])) return;
+  const struck = n.baseTile[hit];
+  clear(g, hit);
+  if (innocent(struck)) innocentShot(g, say, since);
+}
+
+/** Whether a ship (`transport`) fires `d` broadside on: across the way she faces. */
+const across = (transport: number, d: Dir): boolean => (d === 'E' || d === 'W' ? (transport & 1) === 1 : (transport & 1) === 0);
+
+/** The slot the cannon's shot `d` meets first (fire): three squares, through a whirlpool and the balloon; -1 none. */
+function inLineOfFire(g: U4Game, d: Dir): number {
+  const n = g.monsters;
   const [dx, dy] = STEP[d];
-  let [x, y] = [s.x, s.y];
+  let [x, y] = [g.s.x, g.s.y];
   for (let r = 1; r <= 3; r++) {
     [x, y] = [byte(x + dx), byte(y + dy)];
     const hit = slotAt(g, x, y);
-    if (hit < 0 || n.baseTile[hit] === WHIRLPOOL || n.baseTile[hit] === BALLOON) continue;
-    void playEffect(g, 'shotHit');
-    if ((hit < 8 && rnd(g) & 3) || n.baseTile[hit] === LORD_BRITISH) return;
-    // Story and Modern (the owner's, after 12e): a parked ship or horse is never shot away - the shot stops there.
-    if (g.options.rules !== 'classic' && isCraft(n.baseTile[hit])) return;
-    const struck = n.baseTile[hit];
-    clear(g, hit);
-    if (struck >= 0x80 && notEvil(struck)) innocentShot(g, say, since);
-    return;
+    if (hit >= 0 && n.baseTile[hit] !== WHIRLPOOL && n.baseTile[hit] !== BALLOON) return hit;
   }
+  return -1;
 }
 
-/** A creature not evil shot away (fire): counted as attacked and killed; Story's and Modern's attack on the innocent. */
+/** A creature not evil (not a townsman, a craft or a chest). */
+const innocent = (tile: number): boolean => tile >= 0x80 && notEvil(tile);
+
+/** The debt's key for attacking the innocent (attack.ts's own). */
+const ATTACK = 'attackInnocent';
+
+/**
+ * The virtues a Fire `d` would lose an Eighth of, where the new model is live (Story's question: virtue.ts
+ * keepsEighth): attacking the innocent, where a creature not evil is the first thing in the line of fire of a
+ * broadside. None in Classic, which never charged the cannon.
+ */
+export function fireRisk(g: U4Game, d: Dir): number[] {
+  const s = g.s;
+  if (g.karma.live === 'classic' || !isShip(s.transport)) return [];
+  const hit = across(s.transport, d) ? inLineOfFire(g, d) : -1;
+  return hit >= 0 && innocent(g.monsters.baseTile[hit]) ? atRisk(g, 'attackInnocent', ATTACK) : [];
+}
+
+/** A creature not evil shot away (fire): counted as attacked and killed, and the attack on the innocent. */
 function innocentShot(g: U4Game, say: (text: string) => void, since: number): void {
   count(g, 'innocentAttacks');
   count(g, 'innocentKills');
-  if (g.options.rules === 'classic') return;
   const before = movesMark(g);
-  wrong(g, 'attackInnocent', 'attackInnocent', say);
+  wrong(g, 'attackInnocent', ATTACK, say);
   tintSince(g, since, movedSince(g, before));
 }
 

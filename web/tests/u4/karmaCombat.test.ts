@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { K } from '../../src/game/io.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { useStore } from '../../src/game/keyStore.ts';
+import { K, Pad } from '../../src/game/io.ts';
+import { Colour } from '../../src/ui/colours.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
 import type { Rules } from '../../src/game/settings.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { attackAt } from '../../src/u4/game/attack.ts';
@@ -15,10 +18,14 @@ import { COMPASSION, HONOR, JUSTICE, SACRIFICE, VALOR } from '../../src/u4/game/
 import { fire } from '../../src/u4/game/wanderers.ts';
 import { FakePlatform } from '../helpers.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
+import { memoryStore } from './magicHelpers.ts';
 import { field, SWORD, type Fight } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
 
 const data = loadU4Data(u4Files());
+// A store and the saves' codec: play (U4Play) saves as it goes.
+beforeEach(memoryStore);
+afterEach(() => useStore());
 
 const ORC = 0xc0;
 const RAT = 0x90;
@@ -46,6 +53,17 @@ const LONELY: [number, number] = ((): [number, number] => {
   throw new Error('nowhere lonely');
 })();
 
+/** A square of open sea, four squares of it each way along both axes. */
+const SEA: [number, number] = ((): [number, number] => {
+  for (let y = 20; y < 236; y++)
+    for (let x = 20; x < 236; x++) {
+      let all = true;
+      for (let d = -4; d <= 4 && all; d++) all = worldTile(data.world, x + d, y) === 0 && worldTile(data.world, x, y + d) === 0;
+      if (all) return [x, y];
+    }
+  throw new Error('no sea');
+})();
+
 /** A fight (fightHelpers.ts field) under `rules`, the new model live (synced), on foot far from any place. */
 function fightIn(rules: Rules, foes: [number, number][], tile = ORC): Fight {
   const f = field(foes, 1, SWORD, tile);
@@ -55,6 +73,18 @@ function fightIn(rules: Rules, foes: [number, number][], tile = ORC): Fight {
   [f.g.s.location, f.g.s.x, f.g.s.y] = [0, ...LONELY];
   syncKarma(f.g);
   return f;
+}
+
+/** The ink of the first cell of each log row holding `needle`, by row (karmaTint.test.ts's). */
+function inkOf(g: U4Game, needle: string): number[] {
+  const cells = (g.text as unknown as { cells: { ch: string; fg: number }[][] }).cells;
+  return cells.flatMap((row) => {
+    const at = row
+      .map((c) => c.ch)
+      .join('')
+      .indexOf(needle);
+    return at >= 0 ? [row[at].fg] : [];
+  });
 }
 
 const debt = (g: U4Game, v: number): number[] => Object.values(g.karma.debt[v]);
@@ -183,6 +213,17 @@ describe('karma in combat: flight', () => {
     expect(f.said).toContain(HUMBLED);
   });
 
+  it('tints the words of a flight unhurt from orcs red in Story', async () => {
+    const f = fightIn('story', [[8, 5]]);
+    f.b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
+    f.g.text.select(2);
+    f.view.say = (t) => f.g.print(`${t}\n`);
+    f.p.keys.push(K.Left);
+    expect(await fight(f.g, f.view)).toBe('fled');
+    expect(inkOf(f.g, 'West')).toEqual([Colour.virtueDown]);
+    expect(inkOf(f.g, HUMBLED)).toEqual([Colour.virtueUp]);
+  });
+
   it('pays fleeing the harmless only where none was harmed; charges "Battle is lost" Valor 2', () => {
     for (const harmed of [false, true]) {
       const f = fightIn('story', [[8, 5]], RAT);
@@ -267,41 +308,64 @@ describe('karma in combat: harm to the innocent', () => {
     expect(c.s.karma).toEqual([50, 45, 50, 47, 50, 47, 50, 50]);
   });
 
-  it('charges Modern alone a non-evil creature killed in a fight the party began (Compassion 2); every mode counts it', async () => {
-    for (const rules of ['modern', 'story'] as const) {
-      const f = fightIn(rules, [[3, 5]], RAT);
-      f.b.provoked = true;
-      f.p.keys.push(K.Right);
-      expect(await fight(f.g, f.view)).toBe('won');
-      expect([rules, debt(f.g, COMPASSION)]).toEqual([rules, rules === 'modern' ? [2] : []]);
-      expect(f.g.karma.counts.innocentKills).toBe(1);
-    }
+  it('charges Modern alone a non-evil creature killed in a fight the party began (Compassion 2); every mode counts it, never one fought off', async () => {
+    for (const rules of ['modern', 'story', 'classic'] as const)
+      for (const provoked of [true, false]) {
+        const f = fightIn(rules, [[3, 5]], RAT);
+        f.b.provoked = provoked;
+        f.p.keys.push(K.Right);
+        expect(await fight(f.g, f.view)).toBe('won');
+        const charged = rules === 'modern' && provoked;
+        expect([rules, provoked, debt(f.g, COMPASSION), f.g.karma.counts.innocentKills]).toEqual([
+          rules,
+          provoked,
+          charged ? [2] : [],
+          provoked ? 1 : 0,
+        ]);
+      }
   });
 
-  it('charges a broadside that kills a non-evil creature as attacking the innocent in Story', () => {
-    const sea = ((): [number, number] => {
-      for (let y = 20; y < 236; y++)
-        for (let x = 20; x < 236; x++) {
-          let all = true;
-          for (let d = -4; d <= 4 && all; d++) all = worldTile(data.world, x + d, y) === 0 && worldTile(data.world, x, y + d) === 0;
-          if (all) return [x, y];
-        }
-      throw new Error('no sea');
-    })();
+  it('charges a broadside that kills a non-evil creature as attacking the innocent, recorded in Classic too', () => {
     for (const rules of ['story', 'classic'] as const) {
       const g = new U4Game(data, new FakePlatform());
       g.options.rules = rules;
       g.s.size = 1;
-      [g.s.location, g.s.x, g.s.y, g.s.transport] = [0, ...sea, SHIP_N];
+      [g.s.location, g.s.x, g.s.y, g.s.transport] = [0, ...SEA, SHIP_N];
+      g.s.karma.fill(50);
       const n = g.monsters;
       [n.baseTile[0], n.tile[0], n.x[0], n.y[0]] = [SEAHORSE, SEAHORSE, g.s.x + 2, g.s.y];
       syncKarma(g);
       g.random = () => 0; // the creature struck down
       fire(g, 'E', () => {});
       expect(n.baseTile[0]).toBe(0);
-      expect([rules, debt(g, COMPASSION), debt(g, JUSTICE), debt(g, HONOR)]).toEqual(
-        rules === 'story' ? [rules, [8], [5], [5]] : [rules, [], [], []],
-      );
+      // Both systems run in every mode: the new model's debt kept; Classic's numbers (never charged the cannon) as they were.
+      expect([rules, debt(g, COMPASSION), debt(g, JUSTICE), debt(g, HONOR)]).toEqual([rules, [8], [5], [5]]);
+      expect([g.karma.counts.innocentAttacks, g.karma.counts.innocentKills]).toEqual([1, 1]);
+      if (rules === 'classic') expect(g.s.karma).toEqual(Array<number>(8).fill(50));
     }
+  });
+
+  it('asks in Story before a Fire whose broadside would lose an Eighth: No fires nothing, no turn', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(data, p);
+    g.options.input = 'controller';
+    g.options.rules = 'story';
+    g.s.size = 1;
+    Object.assign(g.s.members[0], { status: 'G', hp: 100, maxHp: 100 });
+    [g.s.location, g.s.x, g.s.y, g.s.transport, g.s.moves] = [0, ...SEA, SHIP_N, 100];
+    const n = g.monsters;
+    [n.baseTile[0], n.tile[0], n.x[0], n.y[0], n.movement[0]] = [SEAHORSE, SEAHORSE, g.s.x + 2, g.s.y, 0];
+    syncKarma(g);
+    elevate(g, COMPASSION);
+    g.random = () => 0;
+    steps(g, p, [Pad.A, 'Fire (east)', 'No']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(p.log).not.toMatch(/Fire Cannon!/);
+    expect([n.baseTile[0], g.s.moves, g.karma.elevated[COMPASSION]]).toEqual([SEAHORSE, 100, true]);
+    steps(g, p, [Pad.A, 'Fire (east)', 'Yes, lose it']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(p.log).toMatch(/Fire Cannon!/);
+    // Shot (the turn after may fill its slot again): the attack charged, the Eighth lost.
+    expect([debt(g, COMPASSION), g.karma.elevated[COMPASSION]]).toEqual([[8], false]);
   });
 });

@@ -57,7 +57,7 @@ import { autoShown } from './autocombat.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
 import { chestUnder, deftest, openChest } from './chest.ts';
-import { afterStep, creaturesTurn, fire, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
+import { afterStep, creaturesTurn, fire, fireRisk, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
@@ -882,7 +882,7 @@ export class U4Play implements MoveWorld {
     // The cannon aboard ship: broadsides only, across the way she faces (CMD_Fire).
     if (onShip)
       for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
-        out.push({ label: `Fire (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => fire(this.g, d, say) });
+        out.push({ label: `Fire (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, run: () => this.fire(d) });
     // Whoever stands beside the party, to fight (CMD_Attack): offered last, by the way to them.
     if (!s.flying)
       for (const d of ['N', 'E', 'S', 'W'] as const)
@@ -1152,9 +1152,7 @@ export class U4Play implements MoveWorld {
         this.clockStill = true;
         return 'held';
       }
-      if (!ship) return this.attack(d);
-      fire(g, d, (t) => this.say(t));
-      return true;
+      return ship ? this.fire(d) : this.attack(d);
     }
     if (k === Pad.Y) return this.cast();
     if (k === 0x47) return this.getChest();
@@ -1175,8 +1173,7 @@ export class U4Play implements MoveWorld {
     if (k === MAP_KEY && g.hooks.showMap) return this.look('Map', () => this.worldMap());
     if (k === 0x46) {
       const d = await this.askDir('Fire Dir: ');
-      if (d) fire(g, d, (t) => this.say(t));
-      return d !== null;
+      return d ? this.fire(d) : false;
     }
     if (k === 0x41) {
       const d = await this.askDir('Attack: ');
@@ -1333,6 +1330,19 @@ export class U4Play implements MoveWorld {
     }
     const slot = attackAt(g, d, (t) => this.say(t));
     if (slot !== null) await this.fightWith(slot, true);
+    return true;
+  }
+
+  /**
+   * CMD_Fire `d`, Story's question first where its broadside on a creature not evil would lose an Eighth (virtue.ts
+   * keepsEighth): 'held' on No, nothing fired, no turn.
+   */
+  private async fire(d: Dir): Promise<true | 'held'> {
+    if (!(await keepsEighth(this.g, fireRisk(this.g, d)))) {
+      this.refresh();
+      return 'held';
+    }
+    fire(this.g, d, (t) => this.say(t));
     return true;
   }
 

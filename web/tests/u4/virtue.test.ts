@@ -474,7 +474,7 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
       const f = atEdge(rules);
       steps(f.g, f.p, [Pad.A, 'Flee! (west)']);
       expect(await fight(f.g, f.view)).toBe('fled');
-      expect(f.said).toContain('Fleeing now costs valor and sacrifice!');
+      expect(f.said).toContain('Fleeing now costs valor!');
       expect([f.g.s.karma[VALOR], f.g.s.karma[SACRIFICE]]).toEqual([48, 48]);
       // Hurt, a flee costs nothing: no mark.
       const hurt = atEdge(rules);
@@ -482,13 +482,13 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
       const shown = menus(hurt, [Pad.A, K.Escape, K.Left]);
       await fight(hurt.g, hurt.view);
       expect(shown[1]).not.toContain('Flee! (west)');
-      expect(hurt.said).not.toContain('Fleeing now costs valor and sacrifice!');
+      expect(hurt.said).not.toContain('Fleeing now costs valor!');
     }
     const c = atEdge('classic');
     const shown = menus(c, [Pad.A, K.Escape, K.Left]);
     expect(await fight(c.g, c.view)).toBe('fled');
     expect(shown[1].some((l) => l.startsWith('Flee'))).toBe(false);
-    expect(c.said).not.toContain('Fleeing now costs valor and sacrifice!');
+    expect(c.said).not.toContain('Fleeing now costs valor!');
     expect(c.g.s.karma[VALOR]).toBe(48);
   });
 

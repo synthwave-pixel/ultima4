@@ -216,14 +216,15 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
 }
 
 /**
- * A foe not evil killed by the party: counted in every mode (the record's question 6.9); Modern alone charges it (the
- * spec's "Modes") - a townsman always, a creature in a fight the party began.
+ * A foe not evil killed by the party in a fight it began (Battle.provoked: its Attack, or a town it turned on itself) -
+ * never one it fought off: counted in every mode (the record's question 6.9); Modern alone charges it (the spec's
+ * "Modes"), a townsman or a creature.
  */
 function innocentKilled(g: U4Game, b: Battle, base: number, say: Say): void {
+  if (!b.provoked) return;
   count(g, 'innocentKills');
-  if (g.options.rules !== 'modern') return;
-  if (base < 0x80) wrong(g, 'killTownsman', 'killTownsman', say);
-  else if (b.provoked) wrong(g, 'killCreature', 'killCreature', say);
+  const kind = base < 0x80 ? 'killTownsman' : 'killCreature';
+  if (g.options.rules === 'modern') wrong(g, kind, kind, say);
 }
 
 /**
@@ -350,7 +351,7 @@ export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir):
 }
 
 /**
- * Whether member `i` fleeing now costs valor and sacrifice (C_7962): unhurt, from an evil foe, in a wandering
+ * Whether member `i` fleeing now costs karma (C_7962: Classic's valor and sacrifice, the new model's valor): unhurt, from an evil foe, in a wandering
  * creature's fight - never a night's ambush (U4_COMBB.C:101's CurMode == MOD_COMBAT, the Apple II's
  * mode_combat_wandering; the port took it in every fight, a bug fixed); never from foes beyond reach (beyondReach).
  */
@@ -361,9 +362,9 @@ export function fleeCosts(g: U4Game, i: number): boolean {
 }
 
 /**
- * The virtues member `i` stepping off the field now would lower: valor and sacrifice for fleeing unhurt (fleeCosts),
- * and valor for "Battle is lost!" where they are the last on the field and the foe evil (C_837A) - neither where every
- * foe is beyond reach (beyondReach).
+ * The virtues member `i` stepping off the field now would lose an Eighth of, by the live system: for fleeing unhurt
+ * (fleeCosts) valor and sacrifice in Classic, valor alone in the new model; and valor for "Battle is lost!" where they
+ * are the last on the field and the foe evil (C_837A) - neither where every foe is beyond reach (beyondReach).
  */
 export function fleeRisk(g: U4Game, i: number): number[] {
   const b = g.battle!;
@@ -384,14 +385,18 @@ const offField = (b: Battle, i: number, d: Dir): boolean => {
 
 /**
  * Member `i`'s step `d`, Story's question first where it would flee and lose an Eighth (virtue.ts keepsEighth): false
- * where the question was answered No (no turn spent).
+ * where the question was answered No (no turn spent). A flight's words, said from `since` (logMark: the way stepped),
+ * tinted for the karma it moved.
  */
-async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir): Promise<boolean> {
+async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir, since: number): Promise<boolean> {
   if (offField(g.battle!, i, d) && !(await keepsEighth(g, fleeRisk(g, i)))) {
     view.draw();
     return false;
   }
-  if (stepMember(g, view, i, d) === 'foe') await attackDir(g, view, i, d);
+  const before = movesMark(g);
+  const step = stepMember(g, view, i, d);
+  if (step === 'foe') await attackDir(g, view, i, d);
+  else if (step === 'fled') tintSince(g, since, movedSince(g, before));
   return true;
 }
 
@@ -597,7 +602,7 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
     if (named.who !== i) g.text.endTurn();
     view.say(`${m.name} with ${g.data.exe.weaponNames[m.weapon]}`);
     // Story and Modern: at the field's edge, a flee that would cost karma is said (decision 5's marks).
-    if (marksCost(g) && fleeCosts(g, i) && DIRS.some((d) => offField(b, i, d))) view.say('Fleeing now costs valor and sacrifice!');
+    if (marksCost(g) && fleeCosts(g, i) && DIRS.some((d) => offField(b, i, d))) view.say('Fleeing now costs valor!');
     // The member's command a turn of the log's, begun after the member is named, as at Ultima V's prompt in a fight
     // (combat.ts, frame.ts commandPrompt): the same member named again, the turn before - with this name under it -
     // is the one it may fold into, so their name folds with the move made again before it, as Ultima V's.
@@ -638,11 +643,12 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   }
   const d = KEYS[raw];
   if (d) {
+    const since = logMark(g);
     if (!quiet) {
       g.text.moving = true; // a move: said again, it folds with a count (ui/text.ts), as Ultima V's movePlayer
       view.say(NAMES[d]);
     }
-    return stepAsked(g, view, i, d);
+    return stepAsked(g, view, i, d, since);
   }
   // Y: Cast (the owner's), as C; X without snap attacks: Attack, asking which way, as A (Ultima V's).
   const k = raw === Pad.Y ? 0x43 : raw === Pad.X ? 0x41 : upper(raw);
@@ -690,9 +696,10 @@ async function commandLine(g: U4Game, view: CombatView, i: number, line: Item & 
     view.say(`Attack: ${NAMES[line.d!]}`);
     await attackDir(g, view, i, line.d!);
   } else if (line.act === 'flee') {
+    const since = logMark(g);
     g.text.moving = true; // a step, as the d-pad's
     view.say(NAMES[line.d!]);
-    return stepAsked(g, view, i, line.d!);
+    return stepAsked(g, view, i, line.d!, since);
   } else if (line.act === 'ready') return ready(g, view, i, true);
   else if (line.act === 'chest') getChest(g, view, i);
   else if (line.act === 'cast') return castInFight(g, view, i, true);
