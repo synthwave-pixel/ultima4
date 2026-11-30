@@ -179,6 +179,19 @@ The music and the effects each have their own level.
   word itself. Its last line, Tips, is for a new player.
 - **Virtues** (A → Virtues; no turn): the eight, each with how far you
   have come in it in a word, and an ankh for an Eighth won. Never a number.
+- **Karma for Story and Modern (2026-11-30).** Each virtue rises by what
+  you say, what you do and what you achieve in the quest, and most of it
+  pays once: no repeating an act for karma, and no timers. Compassion,
+  Valor, Justice and Honor also rise by the fights, mercy and roads of
+  ordinary play. A first answer is the one that counts; a lie or a boast
+  can be put right by the truth later. A wrong is a debt that atonement
+  at the virtue's shrine always repays, so no Eighth is ever out of
+  reach. A short payment to a reagent seller is owed back at twice the
+  shortfall. The replies and acts that moved karma are tinted. Each
+  virtue's journal card shows its progress in words and counts of what
+  you have done, and behind a Hint button, what is still open, by person
+  and town. Classic keeps 1985's karma; both are kept with the save, so
+  changing the rules keeps your Eighths.
 - **The world map** (A → Map, or `#`; no turn; anywhere but a fight), Ultima V's
   map made for Ultima IV: Britannia's coasts drawn in ink on paper from
   your own WORLD.MAP, and painted over it, in the look's own colours, every
@@ -218,7 +231,7 @@ the Apple II's.
 | Fleeing foes no one can reach                                        | Costs nothing                                                                                                               | Costs nothing                                         | 1985's cost                                                                   |
 | Reagents, torches, gems, keys, thrown arms                           | Up to 999                                                                                                                   | Up to 999                                             | Up to 99                                                                      |
 | A night's rest                                                       | The PC's healing                                                                                                            | The PC's healing                                      | The Apple II's                                                                |
-| The virtue farms (a beggar, a boast, a reagent seller, giving blood) | Once in a while                                                                                                             | Once in a while                                       | 1985's                                                                        |
+| The virtue farms (a beggar, a boast, a reagent seller, giving blood) | Pay once (the new karma)                                                                                                    | Pay once (the new karma)                              | 1985's                                                                        |
 | A victory over evil                                                  | Always valor                                                                                                                | Always valor                                          | 1985's                                                                        |
 | Killing the innocent in a fight you began                            | 1985's                                                                                                                      | Costs compassion (and justice, for a townsman)        | 1985's                                                                        |
 | Someone wandering in your way in a town                              | Steps aside at your second Pass in a row                                                                                    | As Story                                              | 1985's: wait them out                                                         |
@@ -254,8 +267,9 @@ found.
 
 ## Cheats
 
-Pause → Cheats, for those who would rather skip the grind, and none of
-them costs karma: Full restore, Return to castle, Summon a ship, gold,
+Pause → Cheats, for those who would rather skip the grind. None of them
+costs karma in Story or Classic; in Modern each that takes effect costs a
+point of Honesty, quietly: Full restore, Return to castle, Summon a ship, gold,
 food, gems, keys, torches and reagents, and Add word (a word for talk you
 know from elsewhere). The development cheats (`?dev` on the address, or
 the `--dev` option on the desktop) add more, shown in red; they can break

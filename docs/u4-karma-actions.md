@@ -66,6 +66,11 @@ V's port's ("what costs karma says so"), while the virtue audit's decision 5 say
 
 ## Labels and marks to propose (Story and Modern; no new dialog - the port's own menu words)
 
+**Superseded (2026-11-30).** The proposals below and the first uses after them were settled by the owner's
+answers and built as `docs/superpowers/specs/2026-11-29-u4-modern-karma-design.md` says (plan
+`docs/superpowers/plans/2026-11-30-u4-modern-karma.md`; the pilot in `docs/u4-karma-pilot.md`). Where this table and
+the spec differ, the spec is what the game does. Kept as the review's record.
+
 | Where | Proposal |
 |---|---|
 | Cast > Open on a town chest | "Open (steal chest)" or the spell line marked as Steal chest is; Story's Eighth question (risk 1) |
