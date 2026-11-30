@@ -187,3 +187,62 @@ Amounts are first guesses. "Asked" = the answer to that person's own question, t
 5. **Lies and promises**: a false answer to a checkable question, a confession belied, Jude's promise broken - in?
 6. **Hawkwind for Humility, meditation for each shrine's own virtue**: the two new repeatables. Agreed?
 7. **Story and Modern alike**, or Story kinder (today Story skips the kill penalties and Modern pays a cleared room)?
+
+## Round 2 (owner, 2026-11-29, and riffs on it)
+
+**Owner's direction.** The gypsy's reading counts in the word pool alone. Honesty pays both ways: a true answer goes
+up in words, a lie goes down in actions - a player who does both keeps the word, loses the action and can earn it
+back. Achievement-style firsts are welcome. Justice needs ideas of its own, not other virtues' leftovers. Creatures
+could carry virtues of their own.
+
+**Where firsts go (my proposal).** A one-time first that is an act - the first poisoning, the first raise - goes in
+the action pool as a once-only rise; quest milestones stay deeds. That fills the action pools from both sides
+(repeatables and firsts), and Humility's thin acts most of all.
+
+**Facts checked.** Ultima IV has four member states - good, poisoned, asleep, dead - and **no charm**; sleep is the
+nearest. Guards with their own conversation stand in 12 places (not Moonglow, Skara Brae, Magincia or Cove). The
+game counts as not evil: the seahorse, rats, bats, spiders, insects and pythons (and every person). The rogue steals
+gold and the gremlin food.
+
+**Creatures by virtue** (a victory's virtue by the foes' kind, small and repeatable - or once per kind as a bestiary
+first):
+
+| Virtue | Foes | The idea |
+|---|---|---|
+| Justice | rogues, pirates (ships and crews), gremlins | outlaws and thieves brought to justice |
+| Honor | any evil foe beaten near a town or castle on the surface | the patrol: keeping the roads safe for the people |
+| Valor | daemons, dragons, balrons, hydras, liches, reapers, zorns, gazers, lava lizards; or any fight where the foes outnumber the party | the fights that take courage |
+| Spirituality | ghosts, phantoms, skeletons, liches, wisps | the restless dead laid to rest |
+| Compassion | the non-evil kinds, let flee unharmed (as today) | mercy |
+
+**The owner's ideas and more, by virtue** (once-only firsts unless marked repeatable):
+
+- **Honesty**: a true answer up (words), a lie down (actions); the first completed purchase at each merchant (every
+  shop in every town - a merchants' round, its count to take from the shop table); in Modern, a cheat used (quietly).
+- **Compassion**: a companion's poison first cured (a healer's cure or the spell); the first Heal cast on another
+  member; Yes to a beggar's plea then the gift (the beggars' line).
+- **Valor**: fleeing an evil foe down (as now); each dungeon's deepest level reached so far (a deed: going deeper);
+  the first fight won at sea; the first pirate ship taken; a victory when outnumbered (repeatable, Ultima V's +2).
+- **Justice** (its own at last):
+  - outlaws beaten (the table above);
+  - **a thief caught**: a fight with a rogue or gremlin that has stolen, won - "justice served" (once per hundred
+    moves);
+  - **fairness**: alms given to every one of the 12 beggars (an achievement on top of each beggar's own);
+  - **the condemned heard**: talking to each prisoner (Castle Britannia's cells, Yew's cells);
+  - **the court**: a true answer to Yew's court guard (8.2) and to the turn-thyself-in guard (8.3);
+  - **mercy to the beaten**: a fight won without a blow struck at a foe fleeing (repeatable, throttled).
+- **Honor**: a guard greeted in each of the 12 places that have one; the patrol victories; each of Lord British's level
+  raisings reported to him (8); promises kept (Jude, Sniflet); a victory with no member fled.
+- **Sacrifice**: the first victory with a companion lying dead; the first poisoning; a member's first death (1985's
+  memberKilled, made a first); each healer service first paid for a companion (cure, heal, raise).
+- **Spirituality**: the first companion raised (a healer or the spell); each reagent first used in a mix (8); each
+  spell first cast (26 - perhaps a point each third); each moongate first travelled (8); the undead victories; Hawkwind
+  asked about every virtue.
+- **Humility**: fleeing an evil foe - Valor down, Humility up (the owner's; throttled, once per hundred moves, so a
+  flee isn't a Humility farm); the first time the party falls asleep (charm's stand-in); the whole party's first
+  fall (Lord British's rescue); the first time robbed; a companion's refusal ("not ... enough") first taken; Lord
+  British first asked for help; talking to each beggar (the lowly, heard - not given to); Magincia's ruins entered.
+
+**Two cautions.** Fleeing that pays Humility is a trade a player can feel: it should never pay more Humility than it
+costs Valor, and a throttle keeps it from being a farm. And the firsts are fun but invisible unless something says
+so - a reason to settle how karma is shown (question 7 of the analysis).
