@@ -571,6 +571,12 @@ Take the tiles from `monsterNames`/the creature table by name.
   - stones: `d:stone:<v>`;
   - the book, candle and bell: `d:thing:<x>`.
 - Modify: `abyss.ts:112`: `d:altar:<v>`.
+- Modify: `chest.ts` (`openChest`, the town's own chest, the `deed(g,'townChest')` site, reached by Get and by Cast
+  Open):
+  - call `wrong('townChest','townChest')` and `count('townChests')`;
+  - where an intent asker in this place was answered No (`w:<place>.<record>` done, for the eight intent askers),
+    call `wrong('belied','belied:<place>')`, once per place;
+  - tint the act's words red.
 - Modify: `use.ts:159-189`:
   - `skullAloft`, with Story's `keepsEighth(atRisk(g,'mark'))`;
   - Jude's promise broken (`w:9.6` done) calls `wrong('judeBroken','judeBroken')`;
@@ -597,6 +603,8 @@ Take the tiles from `monsterNames`/the creature table by name.
   - **A spell.** A first Cure on another member pays `a:curedOther` and `a:spell:2`.
   - **A mix.** A mix of ash and ginseng pays `a:mix:0` and `a:mix:1` once.
   - **A moongate** pays `a:gate:<n>` once per gate.
+  - **A town chest** taken in Paws after 13.1 was answered No: Honesty, Justice and Honor debt 3 each, plus Honesty 5
+    for belied, once; a second chest there adds 3 each and no second belied.
   - Classic's shrine, skull and search tests stay green.
 - [ ] **Step 2: Run them to see them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
