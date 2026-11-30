@@ -246,7 +246,14 @@ function begin(g: U4Game): void {
   g.s.facing = EAST;
   g.s.z = 0;
   entered(g, g.s.location);
-  // Its dungeon first entered: the virtue's deed (karma/engine.ts; the Abyss's paid after Spirituality's elevation).
+  dungeonEntered(g);
+}
+
+/**
+ * The dungeon the party is in entered (karma/engine.ts, every mode): its virtue's deed the first time (the Abyss's,
+ * late, in no offer, but paid whenever it is done).
+ */
+export function dungeonEntered(g: U4Game): void {
   pay(g, `d:dungeon:${DUNGEON_VIRTUE[g.s.location - FIRST_DUNGEON]}`, () => {});
 }
 

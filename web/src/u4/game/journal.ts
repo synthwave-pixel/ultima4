@@ -19,6 +19,7 @@ import { syllables } from '../data/codexText.ts';
 import type { TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import { pay } from './karma/engine.ts';
+import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 
 /** A note: who said it, where (a place 1-16, a shrine 0x19-0x20, 0 Britannia), the move, and the clue words in it. */
 export interface JournalNote {
@@ -293,12 +294,14 @@ export function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): 
 }
 
 /**
- * Each mantra heard by now, whole (journalPages.ts's own test: Mu is not "much"), its deed paid in the new model
+ * Each mantra heard by now, whole (journalPages.ts's own test: Mu is not "much") - Humility's heard turned about, as
+ * pride's (u4Lexicon.ts learnTurned), as the shrine and the journal take it - its deed paid in the new model
  * (`d:mantra:<v>`, karma/engine.ts, every mode; once).
  */
 function mantrasHeard(g: U4Game): void {
   g.data.exe.shrine.mantras.forEach((m, v) => {
-    if (g.words.forStub(m, true) !== null) pay(g, `d:mantra:${v}`, () => {});
+    const turned = v === TURNED_MANTRA && g.words.forStub(turnedMantra(g.data), true) !== null;
+    if (turned || g.words.forStub(m, true) !== null) pay(g, `d:mantra:${v}`, () => {});
   });
 }
 

@@ -7,7 +7,11 @@ import type { Rules } from '../../src/game/settings.ts';
 import { openChest } from '../../src/u4/game/chest.ts';
 import { descend, ignite, setCell } from '../../src/u4/game/dungeon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
-import { elevate, pay, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { atRisk, atRiskAll, elevate, pay, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { readVirtue } from '../../src/u4/game/karma/model.ts';
+import { buildSources } from '../../src/u4/game/karma/sources.ts';
+import { beginRoom } from '../../src/u4/game/battle.ts';
+import { endFight, stepMember, type CombatView } from '../../src/u4/game/combat.ts';
 import { levelUp } from '../../src/u4/game/lordBritish.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
 import { GATE_OPEN } from '../../src/u4/game/moons.ts';
@@ -19,8 +23,8 @@ import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
 import { learnFrom } from '../../src/u4/game/talk.ts';
 import { readTalk } from '../../src/u4/data/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
-import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
+import { TURNED_MANTRA, turnedMantra, u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { ABYSS_MOUTH, useCommand, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { hundred } from '../../src/u4/game/virtue.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { steps } from './helpers.ts';
@@ -324,5 +328,98 @@ describe('karma in the world (Story and Modern)', () => {
     g.town!.map[10 * 32 + 10] = CHEST;
     openChest(g, 0, () => {});
     expect(g.karma.debt[HONESTY]).toEqual({ townChest: 3 });
+  });
+
+  it('pays Humility’s mantra, heard only turned about (Magincia’s ghost)', () => {
+    const { g } = live(party());
+    const magincia = readTalk(data.files.get('MAGINCIA.TLK'));
+    learnFrom(g, magincia[5 - 1]!.answer2); // Humility's mantra's lead (karma/sources.ts MANTRA_LEADS)
+    expect(g.words.forStub(t.mantras[TURNED_MANTRA], true)).toBeNull();
+    expect(g.words.forStub(turnedMantra(data), true)).not.toBeNull();
+    expect(g.karma.done).toContain(`d:mantra:${TURNED_MANTRA}`);
+  });
+
+  it('asks Story before Cast Open on a town’s chest would lose an Eighth: No spends nothing', async () => {
+    for (const answer of ['No', 'Yes, lose it']) {
+      const { g, p, view } = live(party());
+      [g.s.x, g.s.y] = data.exe.places[PAWS - 1];
+      enter(g, () => {});
+      [g.s.x, g.s.y] = [10, 10];
+      g.town!.map[10 * 32 + 10] = CHEST;
+      elevate(g, HONESTY);
+      g.s.mixtures[SP.Open] = 1;
+      const mp = g.s.members[0].mp;
+      const asked: string[] = [];
+      const keys = [answer];
+      steps(g, p, keys);
+      const next = p.next;
+      p.next = () => {
+        if (g.menuShown) asked.push(g.menuShown.title);
+        return next?.();
+      };
+      const cast = await castSpell(g, view, 0, SP.Open);
+      expect(asked).toContain('Lose an Eighth?');
+      if (answer === 'No') {
+        expect(cast).toBe('unasked');
+        expect([g.s.mixtures[SP.Open], g.s.members[0].mp]).toEqual([1, mp]);
+        expect(g.town!.map[10 * 32 + 10]).toBe(CHEST);
+        expect(g.karma.elevated[HONESTY]).toBe(true);
+      } else {
+        expect(cast).toBe('cast');
+        expect(g.town!.map[10 * 32 + 10]).not.toBe(CHEST);
+        expect(g.karma.elevated[HONESTY]).toBe(false);
+      }
+    }
+  });
+
+  it('pays the dungeon an altar room leads into, and its level reached', () => {
+    const { g, said } = live(inDungeon(DECEIT));
+    [g.s.z, g.s.x, g.s.y, g.s.facing] = [7, 1, 1, 2]; // Deceit's level 8, room 15: the Altar Room of Truth
+    const view: CombatView = { draw: () => {}, say: (s) => void said.push(s), idle: () => {}, panel: () => {} };
+    const b = beginRoom(g, (s) => void said.push(s));
+    b.foes.fill(null);
+    b.party[0] = { x: 10, y: 5, prevX: 10, prevY: 5 };
+    stepMember(g, view, 0, 'E');
+    endFight(g, view, 'fled');
+    expect(g.s.location).toBe(0x16); // Shame: Honor's
+    expect(g.karma.done).toEqual(expect.arrayContaining([`d:dungeon:${HONOR}`, 'd:depth:5:8']));
+  });
+
+  /**
+   * Honor elevated, its actions under 0 and its surplus covering them with 10.5 to spare: the skull's mark alone is
+   * covered, Jude's promise broken alone (10) leaves the actions forgiven - but both leave half the mark uncovered.
+   */
+  function onTheEdge(): ReturnType<typeof party> {
+    const it = live(party());
+    const { g } = it;
+    for (const src of buildSources(data).all)
+      if (src.pool !== 'action' && !src.bonus && !src.late && src.pays.some(([v]) => v === HONOR)) g.karma.done.push(src.id);
+    g.karma.earned[HONOR] = 0;
+    const surplus = readVirtue(g.karma, buildSources(data), HONOR, g.s.members[0].cls).surplus;
+    g.karma.debt[HONOR] = { old: g.karma.starts[HONOR] - (10.5 - surplus) };
+    elevate(g, HONOR);
+    return it;
+  }
+
+  it('warns of two wrongs together that lose an Eighth neither loses alone (atRiskAll)', async () => {
+    const { g, p, said } = onTheEdge();
+    expect(g.karma.done).toContain('w:9.6'); // Jude's promise made
+    expect(atRisk(g, 'mark')).toEqual([]);
+    expect(atRisk(g, 'judeBroken', 'judeBroken')).toEqual([]);
+    expect(atRiskAll(g, [['mark'], ['judeBroken', 'judeBroken']])).toEqual([HONOR]);
+    // At the skull's line, Story asks; No holds it, nothing done.
+    g.s.items = SKULL;
+    const asked: string[] = [];
+    const keys = ['Skull!', 'No'];
+    steps(g, p, keys);
+    const next = p.next;
+    p.next = () => {
+      if (g.menuShown) asked.push(g.menuShown.title);
+      return next?.();
+    };
+    await useCommand(g, { say: (s) => void said.push(s), panel: () => {}, draw: () => {} });
+    expect(asked).toContain('Lose an Eighth?');
+    expect(g.karma.mark).toBe(0);
+    expect(g.karma.elevated[HONOR]).toBe(true);
   });
 });

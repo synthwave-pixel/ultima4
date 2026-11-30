@@ -244,12 +244,24 @@ export function elevate(g: U4Game, v: number): void {
   g.s.karma[v] = 0;
 }
 
+/** An act atRiskAll weighs: a wrong under its key (none: as a new entry), or the skull's mark. */
+export type Risked = readonly [kind: Wrong | 'mark', key?: string];
+
 /**
  * The elevated virtues the wrong `kind` (or the skull's mark) would lose, the new model live: for Story's question
  * before the act (virtue.ts keepsEighth). With `key`, the wrong as it would land under it (none where its key is
  * open); without, as a new entry. Classic live, none: only the live system loses an Eighth.
  */
 export function atRisk(g: U4Game, kind: Wrong | 'mark', key = `?${kind}`): number[] {
+  return atRiskAll(g, [[kind, key]]);
+}
+
+/**
+ * The elevated virtues the `acts` landing together would lose (atRisk's, each on the one copy of the record in turn):
+ * two wrongs of one act - the skull's mark and Jude's promise broken, a town's chest and a confession belied - can
+ * lose an Eighth that neither loses alone.
+ */
+export function atRiskAll(g: U4Game, acts: readonly Risked[]): number[] {
   if (!newLive(g)) return [];
   const real = g.karma;
   if (!real.elevated.some((e) => e)) return [];
@@ -257,12 +269,10 @@ export function atRisk(g: U4Game, kind: Wrong | 'mark', key = `?${kind}`): numbe
   const src = sourcesOf(g);
   const cls = avatarClass(g);
   const before = elevatedMeters(rec, src, cls);
-  if (kind === 'mark') {
-    if (rec.mark === 1 || rec.done.includes('d:skull')) return [];
-    rec.mark = 1;
-  } else {
-    if (!lands(rec, kind, key)) return [];
-    land(rec, src, cls, kind, key);
+  for (const [kind, key = `?${kind}`] of acts) {
+    if (kind === 'mark') {
+      if (rec.mark !== 1 && !rec.done.includes('d:skull')) rec.mark = 1;
+    } else if (lands(rec, kind, key)) land(rec, src, cls, kind, key);
   }
   return lostBy(rec, src, cls, before);
 }

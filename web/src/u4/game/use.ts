@@ -27,7 +27,7 @@ import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
 import { ABYSS_MOUTH, abyssAltar, atMouth, onAbyssAltar, USED } from './abyss.ts';
 import { soundAfter } from './sounding.ts';
-import { atRisk, movedSince, movesMark, pay, skullAloft, skullCast, wrong } from './karma/engine.ts';
+import { atRiskAll, movedSince, movesMark, pay, skullAloft, skullCast, wrong } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 
 /** What Use needs of the screen: the log, the party panel, the view. */
@@ -162,11 +162,11 @@ const BROKEN = 'judeBroken';
 
 /**
  * The Eighths the skull held aloft would lose, in the live system: Classic's column, or the new model's mark and, the
- * promise made, Jude's promise broken (karma/engine.ts atRisk).
+ * promise made, Jude's promise broken, landing together (karma/engine.ts atRiskAll).
  */
 function aloftRisk(g: U4Game): number[] {
   if (g.karma.live === 'classic') return lowers(g, 'skullAloft');
-  return [...new Set([...atRisk(g, 'mark'), ...(promised(g) ? atRisk(g, 'judeBroken', BROKEN) : [])])];
+  return atRiskAll(g, promised(g) ? [['mark'], ['judeBroken', BROKEN]] : [['mark']]);
 }
 
 /**

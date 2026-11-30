@@ -11,7 +11,7 @@
 import { burn } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { deed, lowers } from './virtue.ts';
-import { atRisk, count, movedSince, movesMark, wrong } from './karma/engine.ts';
+import { atRiskAll, count, movedSince, movesMark, wrong } from './karma/engine.ts';
 import { ASKERS } from './karma/sources.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { harmFor, partyHit } from './wanderers.ts';
@@ -67,12 +67,20 @@ function beliedHere(g: U4Game): string | null {
 
 /**
  * The Eighths a town's chest taken here would lose, in the live system: Classic's column, or the new model's chest
- * and, where a confession here would be belied, that (karma/engine.ts atRisk, by their real keys).
+ * and, where a confession here would be belied, that, landing together (karma/engine.ts atRiskAll, by their real keys).
  */
 export function chestRisk(g: U4Game): number[] {
   if (g.karma.live === 'classic') return lowers(g, 'townChest');
   const belied = beliedHere(g);
-  return [...new Set([...atRisk(g, 'townChest', TOWN_CHEST), ...(belied ? atRisk(g, 'belied', belied) : [])])];
+  return atRiskAll(
+    g,
+    belied
+      ? [
+          ['townChest', TOWN_CHEST],
+          ['belied', belied],
+        ]
+      : [['townChest', TOWN_CHEST]],
+  );
 }
 
 /** C_722F, C_7150, C_70F1: the chest underfoot opened by member `opener` (-1: no one, every trap evaded). */

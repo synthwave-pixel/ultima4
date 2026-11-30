@@ -24,7 +24,8 @@ import type { MagicLine } from '../data/magicText.ts';
 import { auraIs, setAura, type AuraKind } from './aura.ts';
 import type { Foe } from './battle.ts';
 import { FLEEING } from './blows.ts';
-import { chestInFight, openChest } from './chest.ts';
+import { chestInFight, chestRisk, chestUnder, openChest } from './chest.ts';
+import { keepsEighth } from './virtue.ts';
 import { foeAt, nextSquare, strikeShown, wake, type CombatView } from './combat.ts';
 import { fly, sleptShown } from './fightShow.ts';
 import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
@@ -458,7 +459,12 @@ const HANDLERS: Handler[] = [
   /* L Light */ { refuse: dungeonOnly, run: (g) => (light(g), true) },
   /* M Magic Missile */ missile(0x4d, (r) => (r % 64) | 16),
   /* N Negate */ aura('N'),
-  /* O Open */ { run: open },
+  /* O Open */ {
+    // Story's question before a town's own chest would lose an Eighth (virtue.ts keepsEighth), as Get's (play.ts):
+    // No, the cast backed out of ('unasked'), nothing spent.
+    ask: async (g) => (!g.battle && chestUnder(g) === 'map' && !(await keepsEighth(g, chestRisk(g))) ? null : 0),
+    run: open,
+  },
   /* P Protection */ aura('P'),
   /* Q Quickness */ aura('Q'),
   /* R Resurrect */ mend('D', (g) => (inFight(g) ? 'failed' : null)),

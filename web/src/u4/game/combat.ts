@@ -38,7 +38,7 @@ import { classMay, readyArm } from './arms.ts';
 import { auraIs } from './aura.ts';
 import { castInFight, watchMana } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
-import { EAST, here, loadDungeon, NORTH, setCell, SOUTH, stepFrom, WEST } from './dungeon.ts';
+import { dungeonEntered, EAST, here, loadDungeon, NORTH, reached, setCell, SOUTH, stepFrom, WEST } from './dungeon.ts';
 import { entered } from './journal.ts';
 import { chestInFight } from './chest.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
@@ -1143,10 +1143,17 @@ function leaveRoom(g: U4Game, view: CombatView): void {
   if (room.altar >= 0) {
     s.location = ALTAR_LINKS[room.altar][(s.facing - 1) & 3];
     [s.outX, s.outY] = g.data.exe.places[s.location - 1];
-    view.say(w.intoDungeon);
-    view.say(g.data.exe.placeNames[s.location - 1]);
+    const into = logMark(g);
+    const was = movesMark(g);
+    const say = (t: string): void => view.say(t);
+    say(w.intoDungeon);
+    say(g.data.exe.placeNames[s.location - 1]);
     loadDungeon(g);
     entered(g, s.location);
+    // The new model's (karma/engine.ts): the dungeon led into first entered, and its level first reached there.
+    dungeonEntered(g);
+    reached(g, say, into);
+    tintSince(g, into, movedSince(g, was));
   }
   [s.x, s.y] = stepFrom(s.x, s.y, s.facing);
 }
