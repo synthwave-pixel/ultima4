@@ -345,7 +345,8 @@ function goTo(g: U4Game, loc: number): void {
   if (!g.outdoors) leave(g, () => {});
   const [x, y] = loc === ABYSS ? ABYSS_MOUTH : g.data.exe.places[loc - 1];
   [s.x, s.y, s.z, s.flying] = [x, y, 0, 0];
-  if (loc < FIRST_DUNGEON || loc === ABYSS) return;
+  // A town's, the Abyss's or a shrine's square (25-32, past the dungeons): no dungeon of its own to go into.
+  if (loc < FIRST_DUNGEON || loc === ABYSS || loc >= FIRST_SHRINE) return;
   g.restoreWorld(); // the dungeon's in the window's place (play.ts enter)
   s.location = loc;
   [s.outX, s.outY] = [x, y];
