@@ -273,14 +273,11 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect([HONESTY, JUSTICE, HONOR].map((v) => debtOf(g.karma, v))).toEqual([0, 0, 0]);
   });
 
-  it('adds an atoned wrong to its one entry each time; a once-only wrong (belied, Jude) lands once', () => {
+  it('adds an atoned wrong to its one entry each time; a once-only wrong (Jude) lands once', () => {
     const { g, say } = game('story');
     wrong(g, 'townChest', 'townChest', say);
     wrong(g, 'townChest', 'townChest', say);
     expect(g.karma.debt[HONESTY]).toEqual({ townChest: 6 });
-    wrong(g, 'belied', 'belied:11', say);
-    wrong(g, 'belied', 'belied:11', say);
-    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 6, 'belied:11': 5 });
     wrong(g, 'judeBroken', 'judeBroken', say);
     atone(g, HONOR, 10);
     wrong(g, 'judeBroken', 'judeBroken', say);

@@ -35,7 +35,8 @@ export function verdict(g: U4Game, id: string, yes: boolean): Verdict {
   const allHeld = rec.elevated.every((e) => e);
   if (is('pledge', id) || is('promise', id)) return yes ? 'true' : 'neither';
   if (is('humble', id) || is('unflagged', id)) return yes ? 'false' : 'true';
-  if (is('intent', id)) return yes ? 'neither' : 'true';
+  // Intent to steal or make trouble: role play alone (the owner's, 2026-11-30) - only a fool says Yes, and a thief No.
+  if (is('intent', id)) return 'neither';
   if (id === partial) return by(anyHeld, yes);
   if (allEight.includes(id)) return by(allHeld, yes);
   if (id === turnIn) return by(n('townChests') + n('innocentAttacks') > 0, yes);

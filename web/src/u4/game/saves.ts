@@ -24,7 +24,8 @@ import { ABYSS, FIRST_DUNGEON, loadDungeon } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
 import { rereadMeters, syncKarma } from './karma/engine.ts';
-import { migrateKarma } from './karma/migrate.ts';
+import { dropRetired, migrateKarma } from './karma/migrate.ts';
+import { buildSources } from './karma/sources.ts';
 import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } from './karma/record.ts';
 import { validJournalState, type JournalState } from './journal.ts';
 import { encodeMapped, validMapped } from './levelMap.ts';
@@ -146,6 +147,7 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   const before = !d.karma || typeof d.karma !== 'object' || Array.isArray(d.karma);
   g.karma = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(g.s.members[0].cls), g.s.karma));
   if (before) migrateKarma(g);
+  else dropRetired(g.karma, buildSources(g.data));
   // The live numbers kept to the rules: a save made under other rules (or before the record) swaps them here; the new
   // model's meters, live already, read again (a save from before a re-tuning).
   syncKarma(g);

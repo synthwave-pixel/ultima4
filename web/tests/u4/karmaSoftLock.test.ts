@@ -195,7 +195,7 @@ describe("karma's soft-lock rules", () => {
     const talks = PLACE_FILES.map((f) => readTalk(data.files.get(`${f}.TLK`)));
     const rec = (where: number, who: number): TalkRecord | null => talks[where - 1][who - 1];
     const questions = src.all.filter((s) => /^w:\d+\.\d+$/.test(s.id));
-    expect(questions.length).toBeGreaterThan(60);
+    expect(questions.length).toBe(57); // (the eight askers of intent role play alone, 2026-11-30)
     for (const s of questions) {
       const r = rec(s.where!, s.who!);
       expect(r, s.id).not.toBeNull();

@@ -337,21 +337,20 @@ describe('karma in the world (Story and Modern)', () => {
     expect(raised.map((r) => r.levels)).toEqual([[2, 3, 4]]);
   });
 
-  it('charges a town’s chest, and the confession belied once a place', () => {
+  it('charges a town’s chest, and nothing more where an asker of intent was answered (role play alone)', () => {
     const { g, said } = live(party());
     [g.s.x, g.s.y] = data.exe.places[PAWS - 1];
     enter(g, () => {});
-    pay(g, 'w:13.1', () => {}); // No to intent, answered
     [g.s.x, g.s.y] = [10, 10];
     const say = (s: string): void => void said.push(s);
     g.town!.map[10 * 32 + 10] = CHEST;
     openChest(g, 0, say);
-    expect([owed(g, HONESTY), owed(g, JUSTICE), owed(g, HONOR)]).toEqual([8, 3, 3]);
-    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 3, 'belied:13': 5 });
+    expect([owed(g, HONESTY), owed(g, JUSTICE), owed(g, HONOR)]).toEqual([3, 3, 3]);
+    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 3 });
     expect(g.karma.counts.townChests).toBe(1);
     g.town!.map[10 * 32 + 10] = CHEST;
     openChest(g, 0, say);
-    expect([owed(g, HONESTY), owed(g, JUSTICE), owed(g, HONOR)]).toEqual([11, 6, 6]);
+    expect([owed(g, HONESTY), owed(g, JUSTICE), owed(g, HONOR)]).toEqual([6, 6, 6]);
     expect(g.karma.counts.townChests).toBe(2);
   });
 

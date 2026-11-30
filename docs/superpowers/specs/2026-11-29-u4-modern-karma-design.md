@@ -122,7 +122,7 @@ below are weighted sums: points times weight (a spell first cast weighs a third)
     pays only when the first answer was true. Repaying a vendor clears theirs (below). So a lie told for a secret
     (13.12 and 13.13 tell where the mystic arms lie) costs a little for good, which the pool's third of slack
     absorbs, and the guard keeps even a habitual boaster able to fill it.
-  - **Atoned**: the rest (a town's chest, attacking the innocent, a confession belied, Jude's promise broken,
+  - **Atoned**: the rest (a town's chest, attacking the innocent, Jude's promise broken,
     Modern's kills) stay in the debt until atonement pays them, or, for an action virtue, its gains.
   - **The mark**: the skull, below.
 - **Forgiveness** (the owner's rule): while A is under 0, the virtue's surplus brings it back toward 0, never above.
@@ -167,7 +167,7 @@ Courage: Valor, Sacrifice, Honor, Spirituality).
 | An honest answer where a lying Yes would pay (its reply gives a secret) | 2.7 partial avatar; 13.12 and 13.13 all eight | Honesty +3 |
 | An honest answer to a boast the game doesn't flag | 5.9 never lied (No); 11.3 always the right path (No) | Honesty +2; Spirituality +2 |
 | Promises | 9.6 Jude, 14.16 Sniflet | Honor +5 |
-| The record's questions (true by what the party has done) | intent to steal or make trouble, No: 1.14, 2.14, 4.8, 13.1, 13.2, 14.5, 15.10, 15.16; 8.9 the felon's cell, No; 8.3 turn thyself in, answered truly; 6.9 kill non-evil creatures, No | Justice +2 each, 8.3 +5; 6.9 Compassion +2 |
+| The record's questions (true by what the party has done) | 8.9 the felon's cell, No; 8.3 turn thyself in, answered truly; 6.9 kill non-evil creatures, No. (Intent to steal or make trouble - 1.14, 2.14, 4.8, 13.1, 13.2, 14.5, 15.10, 15.16 - is role play alone: owner, 2026-11-30) | Justice +2, 8.3 +5; 6.9 Compassion +2 |
 | The rune's lead (a chain pays once, at its end) | one a virtue | +4 |
 | The mantra's lead | one a virtue | +4 |
 | The stone's lead | 6.7, 9.7, 10.4, 11.16, 12.15, 16.3, 16.8, each to its stone's virtue: seven for eight virtues, so one virtue has none and offers 2 less than tabled (the builder confirms which) | +2 |
@@ -189,8 +189,8 @@ asked again freely with no memory of the last answer. Here each question has a s
 - **A pledge or a promise** is neither true nor false. A No pays nothing, costs nothing, forfeits nothing, and
   leaves it open for a Yes later.
 - **The record's questions** are judged by the record's counters:
-  - **an intent-to-steal asker**: No pays at once. A chest stolen in that place later is the confession belied, with
-    its own penalty; the word, once paid, stays. Yes pays and costs nothing.
+  - **an intent-to-steal asker**: role play alone (owner, 2026-11-30): neither answer pays or costs, and a chest
+    stolen there after costs only the chest. A thief would say No, and so would the honest; only a fool says Yes.
   - **8.3, turn thyself in**: Yes is true if the record counts a town's chest stolen or an attack on the innocent, and
     No otherwise.
   - **8.9, the felon's cell**: No is true unless the record counts an attack on the innocent.
@@ -268,7 +268,6 @@ Not word sources:
 | A lie the record can check (6 askers): Yes at 2.7, 13.12 or 13.13 when untrue; 8.3, 8.9 or 6.9 answered falsely | Honesty -3 | once per asker; cleared by a true answer to the same asker later |
 | A town's chest ("Steal chest", or Cast Open on it) | Honesty, Justice, Honor -3 | each chest |
 | Attacking the innocent ("Attack!"; the ship's cannon on a creature not evil) | Compassion -8, Justice -5, Honor -5 | each attack |
-| A confession belied (said No to intent to steal, then stole a chest there: Castle Britannia, the Lycaeum, Serpent's Hold, Paws, Buccaneer's Den, Vesper) | Honesty -5 | once per place |
 | Jude's promise broken (the skull aloft after promising) | Honor -10 | once |
 | A reagent vendor owed (paid short, "Short!") | Honesty -4, Justice -2, Honor -2 | fixed per vendor while owed, however much; cleared when the vendor is repaid |
 | A member fleeing an evil foe unhurt; "Battle is lost" | Valor -2 | wandering fights, as 1985's |
@@ -280,7 +279,7 @@ Not word sources:
 - The skull held aloft ("Skull!") is no penalty in this table: it is the mark, above.
 - So the quest virtues' penalties are these:
   - Humility: the boast, put right by a humble answer.
-  - Honesty: the lie and the owed vendor, put right; and the town's chest, the confession belied and Modern's
+  - Honesty: the lie and the owed vendor, put right; and the town's chest and Modern's
     cheats, atoned at the Shrine of Honesty.
   - Sacrifice and Spirituality: none.
 
@@ -497,7 +496,8 @@ bonus (its offer the four vendors), and Humility takes a bonus from the bell, bo
 grouped by place (above). The development tier's Raise a virtue is, in Story and Modern, a full atonement of the
 virtue's debt - its wrongs no longer asked for, a vendor still owed his gold - never a 99 the model would read back
 down; at 99 it elevates, as Classic's does. The tint covers a mantra first heard, a dungeon first entered, a moongate
-first stepped into (its step a line of its own) and an Abyss altar.
+first stepped into (its step a line of its own) and an Abyss altar. The askers of intent to steal or make trouble are
+role play alone, and the confession belied is gone with them; a save holding either has it dropped on restore.
 
 ## Warnings and feedback (owner, 2026-11-29)
 

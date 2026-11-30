@@ -88,7 +88,6 @@ export type Wrong =
   | 'vendor'
   | 'townChest'
   | 'attackInnocent'
-  | 'belied'
   | 'judeBroken'
   | 'killCreature'
   | 'killTownsman'
@@ -127,7 +126,6 @@ export const WRONGS: Record<Wrong, { pays: readonly Pay[]; mend: 'putRight' | 'a
     ],
     mend: 'atoned',
   },
-  belied: { pays: [[HONESTY, -5]], mend: 'atoned' },
   judeBroken: { pays: [[HONOR, -10]], mend: 'atoned' },
   killCreature: { pays: [[COMPASSION, -2]], mend: 'atoned' },
   killTownsman: {
@@ -187,7 +185,7 @@ export const ASKERS: Readonly<Record<AskerKind, readonly string[]>> = {
   unflagged: ['5.9', '11.3'],
   /** Jude's and Sniflet's: Yes pays Honor 5. */
   promise: ['9.6', '14.16'],
-  /** Intent to steal or make trouble: No pays Justice 2 (and a chest stolen there after is the confession belied). */
+  /** Intent to steal or make trouble: role play alone, no karma either way (the owner's, 2026-11-30); no source. */
   intent: ['1.14', '2.14', '4.8', '13.1', '13.2', '14.5', '15.10', '15.16'],
   /** True by the record's counters: 8.3 turn thyself in (Justice 5), 8.9 the felon's cell (Justice 2), 6.9 (Compassion 2). */
   record: ['8.3', '8.9', '6.9'],
@@ -420,7 +418,6 @@ export function buildSources(data: U4Data): Sources {
   question('5.9', [[HONESTY, 2]], 'An honest answer');
   question('11.3', [[SPIRITUALITY, 2]], 'An honest answer');
   ASKERS.promise.forEach((id) => question(id, [[HONOR, 5]], 'A promise'));
-  ASKERS.intent.forEach((id) => question(id, [[JUSTICE, 2]], 'An honest answer'));
   question('8.3', [[JUSTICE, 5]], 'An honest answer');
   question('8.9', [[JUSTICE, 2]], 'An honest answer');
   question('6.9', [[COMPASSION, 2]], 'An honest answer');

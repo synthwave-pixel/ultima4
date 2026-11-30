@@ -8,6 +8,7 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { pay, syncKarma } from '../../src/u4/game/karma/engine.ts';
 import { meters } from '../../src/u4/game/karma/model.ts';
 import { buildSources, QUEST_VIRTUES } from '../../src/u4/game/karma/sources.ts';
+import type { KarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { ITEM } from '../../src/u4/game/search.ts';
 import { PLACE_FILES } from '../../src/u4/game/town.ts';
@@ -153,6 +154,22 @@ describe('a save from before the record (saves.ts restoreU4, karma/migrate.ts)',
     back.options.rules = 'story';
     restoreU4(back, parseU4(JSON.stringify(saved)));
     expect([back.karma.done, back.karma.forfeit]).toEqual([[], []]);
+  });
+
+  it('drops what a save holds of the intent askers and a confession belied, now role play alone (2026-11-30)', () => {
+    const g = new U4Game(data, new FakePlatform());
+    g.options.rules = 'story';
+    syncKarma(g);
+    const saved = JSON.parse(JSON.stringify(serializeU4(g))) as { karma: KarmaRecord };
+    saved.karma.done.push('w:1.14', 'w:13.1', 'x:belied:13', 'w:10.1');
+    saved.karma.forfeit.push('w:2.14');
+    saved.karma.debt[0] = { townChest: 3, 'belied:13': 5 };
+    const back = new U4Game(data, new FakePlatform());
+    back.options.rules = 'story';
+    restoreU4(back, parseU4(JSON.stringify(saved)));
+    expect(back.karma.done).toEqual(['w:10.1']);
+    expect(back.karma.forfeit).toEqual([]);
+    expect(back.karma.debt[0]).toEqual({ townChest: 3 });
   });
 
   it('leaves a save with a record as it was saved: nothing marked from its state', () => {

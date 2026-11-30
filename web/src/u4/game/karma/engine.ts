@@ -22,8 +22,8 @@ const ACTION_FULL = 37;
 const ACTION_FLOOR = -33;
 /** What a cycle meditated at the virtue's own shrine pays of its debt. */
 const ATONE_A_CYCLE = 3;
-/** The wrongs that land once ever per key (a place's confession belied, Jude's promise broken), marked in `done`. */
-const ONCE: ReadonlySet<Wrong> = new Set(['belied', 'judeBroken']);
+/** The wrongs that land once ever per key (Jude's promise broken), marked in `done`. */
+const ONCE: ReadonlySet<Wrong> = new Set(['judeBroken']);
 const EPSILON = 1e-9;
 
 const sourcesOf = (g: U4Game): Sources => buildSources(g.data);
@@ -150,9 +150,9 @@ export function count(g: U4Game, stat: string, n = 1): void {
 }
 
 /**
- * A wrong (sources.ts WRONGS) into the debt under `key`: "lie:13.12", "vendor:2", "townChest", "belied:11". One to
- * put right lands once while its key is open (record.open), whatever is paid of it meanwhile; an atoned one adds to
- * its entry each time, but a confession belied (once a place) or Jude's promise broken (once) lands once ever. No
+ * A wrong (sources.ts WRONGS) into the debt under `key`: "lie:13.12", "vendor:2", "townChest". One to put right
+ * lands once while its key is open (record.open), whatever is paid of it meanwhile; an atoned one adds to its entry
+ * each time, but Jude's promise broken lands once ever. No
  * entry takes the actions under -33. True if it landed.
  */
 export function wrong(g: U4Game, kind: Wrong, key: string, say: Say): boolean {
@@ -271,7 +271,7 @@ export function atRisk(g: U4Game, kind: Wrong | 'mark', key = `?${kind}`): numbe
 
 /**
  * The elevated virtues the `acts` landing together would lose (atRisk's, each on the one copy of the record in turn):
- * two wrongs of one act - the skull's mark and Jude's promise broken, a town's chest and a confession belied - can
+ * two wrongs of one act - the skull's mark and Jude's promise broken - can
  * lose an Eighth that neither loses alone.
  */
 export function atRiskAll(g: U4Game, acts: readonly Risked[]): number[] {

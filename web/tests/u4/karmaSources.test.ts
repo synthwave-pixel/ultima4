@@ -39,7 +39,7 @@ describe('the karma source table (karma/sources.ts)', () => {
 
   it('names a TLK record with a question for every w:<place>.<record>', () => {
     const questions = src.all.filter((s) => /^w:\d+\.\d+$/.test(s.id));
-    expect(questions.length).toBeGreaterThan(60);
+    expect(questions.length).toBe(57); // (the eight askers of intent role play alone, 2026-11-30)
     for (const s of questions) {
       const [where, who] = s.id.slice(2).split('.').map(Number);
       expect([s.where, s.who]).toEqual([where, who]);
@@ -123,7 +123,9 @@ describe('the karma source table (karma/sources.ts)', () => {
   });
 
   it("offers each virtue's words as the spec tables them, less 2 for the one virtue without a stone's lead", () => {
-    const tabled = [42, 29, 47, 51, 32, 46, 39, 54];
+    // Justice's 51 less the eight askers of intent's 16: role play alone (the owner's, 2026-11-30), no source.
+    expect(ASKERS.intent.filter((id) => src.byId.has(`w:${id}`))).toEqual([]);
+    const tabled = [42, 29, 47, 35, 32, 46, 39, 54];
     const leadless = ALL.filter((v) => !src.all.some((s) => s.id.startsWith('w:stone:') && s.pays.some(([pv]) => pv === v)));
     expect(leadless).toHaveLength(1);
     const expected = tabled.map((n, v) => (v === leadless[0] ? n - 2 : n));
@@ -185,7 +187,6 @@ describe('the karma source table (karma/sources.ts)', () => {
         [JUSTICE, -5],
         [HONOR, -5],
       ],
-      belied: [[HONESTY, -5]],
       judeBroken: [[HONOR, -10]],
       killCreature: [[COMPASSION, -2]],
       killTownsman: [

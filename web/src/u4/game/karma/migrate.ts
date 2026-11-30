@@ -16,7 +16,8 @@ import { mantraHeard } from '../journal.ts';
 import { holdsMystic, ITEM } from '../search.ts';
 import { PLACE_FILES } from '../town.ts';
 import { forfeitWord, pay } from './engine.ts';
-import { buildSources, type Lead } from './sources.ts';
+import type { KarmaRecord } from './record.ts';
+import { buildSources, type Lead, type Sources } from './sources.ts';
 
 const VIRTUES = 8;
 const FIRST_TOWN = 5;
@@ -99,4 +100,16 @@ export function provenForfeit(g: U4Game): string[] {
 export function migrateKarma(g: U4Game): void {
   for (const id of provenDone(g)) pay(g, id, () => {});
   for (const id of provenForfeit(g)) forfeitWord(g, id);
+}
+
+/**
+ * What a save holds of what no longer pays (the owner's, 2026-11-30: the askers of intent role play alone) dropped: an id
+ * no source table holds, done or forfeit, and a confession belied - its `x:` mark and its debt. Kept, a belied debt
+ * would be one the player could not see the cause of; the ids, read by nothing, would be flagged by the report.
+ */
+export function dropRetired(rec: KarmaRecord, src: Sources): void {
+  const kept = (id: string): boolean => (id.startsWith('x:') ? !id.startsWith('x:belied:') : src.byId.has(id));
+  rec.done = rec.done.filter(kept);
+  rec.forfeit = rec.forfeit.filter(kept);
+  for (const d of rec.debt) for (const key of Object.keys(d)) if (key.startsWith('belied:')) delete d[key];
 }

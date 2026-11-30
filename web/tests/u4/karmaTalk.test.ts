@@ -127,7 +127,7 @@ describe('the verdicts (karma/answers.ts verdict)', () => {
     expect(v('12.1')).toEqual(['false', 'true']); // a boast
     expect(v('5.9')).toEqual(['false', 'true']); // unflagged
     expect(v('11.3')).toEqual(['false', 'true']);
-    expect(v('1.14')).toEqual(['neither', 'true']); // intent
+    expect(v('1.14')).toEqual(['neither', 'neither']); // intent: role play alone (the owner's, 2026-11-30)
     expect(v('1.7')).toEqual(['neither', 'neither']); // the prisoner's humility question: nothing
     // 2.7: any Eighth held; 13.12 and 13.13: all eight.
     expect([v('2.7'), v('13.12')]).toEqual([

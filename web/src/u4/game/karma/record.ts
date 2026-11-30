@@ -14,9 +14,8 @@ export interface KarmaRecord {
   /** 8: each virtue's action start s (20 + 5 x the gypsy's picks). */
   starts: number[];
   /**
-   * The once-only source ids done (words, deeds, firsts, per-place marks), and the once-only wrongs landed: `x:<key>`
-   * for a confession belied in a place ("x:belied:11") and Jude's promise broken ("x:judeBroken"), which no source
-   * table holds; and a beggar's plea answered Yes ("x:plea:6.16", karma/answers.ts pleaMark), which his alms read.
+   * The once-only source ids done (words, deeds, firsts, per-place marks), and the once-only wrong landed: `x:<key>`
+   * for Jude's promise broken ("x:judeBroken"), which no source table holds; and a beggar's plea answered Yes ("x:plea:6.16", karma/answers.ts pleaMark), which his alms read.
    */
   done: string[];
   /** The word ids forfeit by a false first answer. */
