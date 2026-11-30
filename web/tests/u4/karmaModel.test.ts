@@ -68,6 +68,30 @@ describe('the karma model (karma/model.ts)', () => {
     expect(fillBy('a:spell:0') / fillBy('a:gate:0')).toBeCloseTo(1 / 3);
   });
 
+  it("counts a source's bonus pays in the raw of the virtue they pay, never in its offer", () => {
+    const rec = record();
+    const before = readVirtue(rec, real, HUMILITY, PALADIN).deed;
+    rec.done = ['d:thing:book'];
+    const after = readVirtue(rec, real, HUMILITY, PALADIN).deed;
+    expect(after.raw).toBe(before.raw + 2);
+    expect(after.offered).toBe(before.offered);
+    expect(after.open).toBe(before.open);
+  });
+
+  it("leaves Honesty's and Humility's 99 room for one thing missed (the owner's easing, 2026-11-30)", () => {
+    // Humility: its town, mantra, rune, shrine, a vision and its companion, and the book - the pilot's, and a point
+    // more besides: the second vision may be missed too.
+    const humble = record();
+    humble.done = ['d:town:7', 'd:mantra:7', 'd:rune:7', 'd:shrine:7', 'd:vision1:7', 'd:companion:7', 'd:thing:book'];
+    expect(readVirtue(humble, real, HUMILITY, PALADIN).deed.fill).toBeGreaterThanOrEqual(1.1);
+    // Honesty: three of the four reagent vendors paid in full fill its actions, the honest trades a surplus.
+    const honest = record();
+    honest.done = ['a:vendor:0', 'a:vendor:1', 'a:vendor:2'];
+    expect(readVirtue(honest, real, HONESTY, PALADIN).action.fill).toBeGreaterThanOrEqual(1);
+    honest.done = ['a:vendor:0', 'a:vendor:1', 'a:trade:5', 'a:trade:6'];
+    expect(readVirtue(honest, real, HONESTY, PALADIN).action.fill).toBeGreaterThanOrEqual(1);
+  });
+
   it("leaves the Avatar's own class companion out of that virtue's deed offer and open", () => {
     const rec = record();
     expect(readVirtue(rec, syn, VALOR, VALOR).deed).toMatchObject({ offered: 3, open: 3 });

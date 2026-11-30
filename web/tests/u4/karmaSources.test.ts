@@ -142,11 +142,15 @@ describe('the karma source table (karma/sources.ts)', () => {
     expect(src.byId.get('d:skull')!.pays.map(([v]) => v)).toEqual(ALL);
     expect(ids('d:altar:').every((id) => src.byId.get(id)!.late)).toBe(true);
     expect(src.byId.get(`d:dungeon:${SPIRITUALITY}`)!.late).toBe(true);
+    // Humility, of no principle, takes a bonus of 2 from each of the bell, book and candle (the owner's, 2026-11-30).
+    for (const t of ['bell', 'book', 'candle']) expect(src.byId.get(`d:thing:${t}`)!.bonusPays).toEqual([[HUMILITY, 2]]);
   });
 
   it("offers the quest virtues' acts as the spec has them", () => {
     expect([...QUEST_VIRTUES].sort()).toEqual([HONESTY, SACRIFICE, SPIRITUALITY, HUMILITY]);
-    expect(offered('action', HONESTY)).toBe(23);
+    // Honesty's offer is the four reagent vendors (the owner's, 2026-11-30: an honest trade a place is a bonus).
+    expect(offered('action', HONESTY)).toBe(8);
+    expect(ids('a:trade:').every((id) => src.byId.get(id)!.bonus)).toBe(true);
     expect(offered('action', SACRIFICE)).toBe(27);
     expect(offered('action', SPIRITUALITY)).toBeCloseTo(48.67, 2);
     expect(offered('action', HUMILITY)).toBe(22);

@@ -45,10 +45,12 @@ export function virtueWorking(
   if (!withSources) return lines;
   lines.push('Sources:');
   for (const s of src.all) {
-    const pay = s.pays.find(([pv]) => pv === v);
+    const own = s.pays.find(([pv]) => pv === v);
+    const extra = s.bonusPays?.find(([pv]) => pv === v);
+    const pay = own ?? extra;
     if (!pay) continue;
     const state = rec.done.includes(s.id) ? 'done' : rec.forfeit.includes(s.id) ? 'forfeit' : 'open';
-    const notes = [s.pool, ...(s.bonus ? ['bonus'] : []), ...(s.late ? ['late'] : [])].join(', ');
+    const notes = [s.pool, ...(s.bonus || !own ? ['bonus'] : []), ...(s.late ? ['late'] : [])].join(', ');
     lines.push(`  [${state}] ${s.id} ${fig(pay[1] * (s.weight ?? 1))} (${notes}) ${s.label}`);
   }
   return lines;

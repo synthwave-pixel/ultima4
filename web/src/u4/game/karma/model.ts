@@ -52,7 +52,7 @@ export function debtOf(rec: KarmaRecord, v: number): number {
 }
 
 /**
- * Pool `pool` of virtue v: raw (every source done, bonus and late ones too), offered (neither bonus nor late), open
+ * Pool `pool` of virtue v: raw (every source done, bonus and late ones too, and bonus pays), offered (neither bonus nor late), open
  * (offered, neither done nor forfeit), each weighted, and the bar `min(2/3 x offered, raw + open)`. The Avatar's own
  * class companion never joins, so it is in no offer. A bar of 0 (nothing held and nothing left) is full by the guard.
  */
@@ -70,6 +70,9 @@ function fillOf(
   let open = 0;
   for (const s of src.all) {
     if (s.pool !== pool) continue;
+    // A bonus pay (Humility's of the bell, book and candle): raw alone, as a bonus source's.
+    const extra = s.bonusPays?.find(([pv]) => pv === v);
+    if (extra && done.has(s.id)) raw += extra[1] * (s.weight ?? 1);
     const pay = s.pays.find(([pv]) => pv === v);
     if (!pay) continue;
     const pts = pay[1] * (s.weight ?? 1);

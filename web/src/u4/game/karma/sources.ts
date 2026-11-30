@@ -40,6 +40,11 @@ export interface Source {
   late?: boolean;
   /** Paid, but in no offer (Honor's finds, Valor's depths, the skull cast). */
   bonus?: boolean;
+  /**
+   * What it pays besides, as a bonus to virtues outside its offer (paid, in no offer): Humility's share of the bell, book
+   * and candle, the virtue of no principle (the owner's, 2026-11-30).
+   */
+  bonusPays?: readonly Pay[];
   /** The port's own words for it (the journal's hints, the report). */
   label: string;
   /** The place (1-16) it is had in. */
@@ -475,10 +480,12 @@ export function buildSources(data: U4Data): Sources {
     const where = reagents.indexOf(n + 1) + 1;
     act(`vendor:${n}`, [[HONESTY, 2]], `A reagent vendor paid in full: ${placeName(where)}`, { where });
   }
+  // An honest trade a place is a bonus (the owner's, 2026-11-30): Honesty's offer is the four vendors, as 1985's
+  // Honesty rose by reagents paid for in full; the trades fill it besides, and their surplus forgives.
   const shops = data.exe.shops;
   for (let where = 1; where <= PLACES; where++)
     if (SHOP_KINDS.some((k) => shops[k].byPlace[where - 1] > 0))
-      act(`trade:${where}`, [[HONESTY, 1]], `An honest trade: ${placeName(where)}`, { where });
+      act(`trade:${where}`, [[HONESTY, 1]], `An honest trade: ${placeName(where)}`, { where, bonus: true });
   for (let v = 0; v < 8; v++) {
     act(`shrine:${v}`, [[SPIRITUALITY, 1]], `A cycle at the Shrine of ${virtueName(v)}`);
     act(`hawkwind:${v}`, [[SPIRITUALITY, 1]], `Hawkwind asked of ${virtueName(v)}`);
@@ -541,6 +548,7 @@ export function buildSources(data: U4Data): Sources {
       `thing:${t}`,
       PRINCIPLES[principle].map((v) => [v, 2] as const),
       `The ${t} of ${principle}`,
+      { bonusPays: [[HUMILITY, 2]] },
     );
   deed(
     'skull',

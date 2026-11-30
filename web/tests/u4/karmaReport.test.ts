@@ -55,6 +55,14 @@ describe('the karma report (tools/u4/karma-report.ts)', () => {
     expect(text).toContain('victory 1');
   });
 
+  it("lists a bonus pay among the sources of the virtue it pays: Humility's of the book", () => {
+    const g = fresh();
+    pay(g, 'd:thing:book', nothing);
+    const text = karmaReport(save(g), data);
+    const humility = text.slice(text.indexOf(`${data.exe.names[158]}: Classic`));
+    expect(humility).toMatch(/\[done\] d:thing:book 2 \(deed, bonus\)/);
+  });
+
   it('shows the debt’s entries', () => {
     const g = fresh();
     wrong(g, 'townChest', 'townChest', nothing);
