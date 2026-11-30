@@ -501,6 +501,9 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     expect([g.s.location, g.s.z, g.dungeon !== null]).toEqual([0x12, 0, true]);
     await goTo(g, names[23]);
     expect([g.s.location, g.s.x, g.s.y, g.dungeon]).toEqual([0, ...ABYSS_MOUTH, null]);
+    // A shrine: its square in Britannia, entered as any shrine is (no dungeon of its own to go into).
+    await goTo(g, 'Shrine of Valor');
+    expect([g.s.location, g.s.x, g.s.y, g.dungeon]).toEqual([0, ...g.data.exe.places[26], null]);
   });
 
   it('A ship: beside the water on foot, aboard one on it', async () => {

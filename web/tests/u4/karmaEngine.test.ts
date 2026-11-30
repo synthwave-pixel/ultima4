@@ -347,6 +347,19 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect(back.karma.classic[HONESTY]).toBe(50);
   });
 
+  it('rewrites the meters at a restore where the new model is live: a save’s stale numbers (a re-tuning since) read again', () => {
+    const { g, say } = game('story');
+    repeat(g, 'victory', say);
+    const fresh = metersOf(g);
+    g.s.karma[HONESTY] = 77; // as a save made before a re-tuning holds it: not what the model reads now
+    g.s.karma[VALOR] = 12;
+    const back = new U4Game(data, new FakePlatform());
+    back.options.rules = 'story';
+    restoreU4(back, parseU4(JSON.stringify(serializeU4(g))));
+    expect(back.karma.live).toBe('new');
+    expect(back.s.karma).toEqual(fresh);
+  });
+
   it('restores a save made under Story into Classic, the live numbers swapped', () => {
     const { g, say } = game('story');
     deed(g, 'townChest', say);

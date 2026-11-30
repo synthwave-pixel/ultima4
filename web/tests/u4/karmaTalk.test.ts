@@ -10,6 +10,7 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { answered, answerRisk, verdict } from '../../src/u4/game/karma/answers.ts';
 import { syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
 import { readVirtue } from '../../src/u4/game/karma/model.ts';
+import { openHints } from '../../src/u4/game/karma/hints.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
@@ -481,5 +482,44 @@ describe('the companions', () => {
     await talk(a, 'join');
     expect(a.p.log).toMatch(/honored to join/);
     expect(a.g.karma.done).toContain(`d:companion:${COMPASSION}`);
+  });
+
+  /** Jhelom's companion (record 1, the valiant's), whose own question is a pledge to Valor (w:7.1). */
+  function jhelom(): At {
+    const a = at(7, 1);
+    a.g.s.members[0].cls = HUMILITY;
+    a.g.s.members[0].maxHp = 800;
+    a.g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
+    syncKarma(a.g);
+    return a;
+  }
+  const VALOR = 2;
+  /** Geoffrey's own question's hint: him as the hints name him (his joining's hint, less its words), once open. */
+  const geoffrey = (a: At): string => {
+    const hints = openHints(a.g, VALOR);
+    const joining = hints.find((h) => h.endsWith(', to join the party')) ?? '';
+    const word = joining.replace(/, to join the party$/, '');
+    return hints.includes(word) ? word : '';
+  };
+
+  it('forfeits a companion’s own question unanswered as he joins: no longer open, never to be asked', async () => {
+    const a = jhelom();
+    const hint = geoffrey(a);
+    expect(hint).not.toBe('');
+    await talk(a, 'join');
+    expect(a.p.log).toMatch(/honored to join/);
+    expect([a.g.karma.forfeit.includes('w:7.1'), a.g.karma.done.includes('w:7.1')]).toEqual([true, false]);
+    expect(openHints(a.g, VALOR)).not.toContain(hint);
+  });
+
+  it('changes nothing for a companion’s question answered before he joins', async () => {
+    const a = jhelom();
+    await talk(a, topic(a, 1), 'y');
+    expect(a.g.karma.done).toContain('w:7.1');
+    const forfeit = a.g.karma.forfeit.slice();
+    await talk(a, 'join');
+    expect(a.p.log).toMatch(/honored to join/);
+    expect(a.g.karma.forfeit).toEqual(forfeit);
+    expect(a.g.karma.done).toContain('w:7.1');
   });
 });

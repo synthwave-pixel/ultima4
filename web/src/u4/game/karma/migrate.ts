@@ -1,0 +1,102 @@
+/**
+ * karma/migrate.ts
+ *
+ * A save from before the record (the spec's "Two systems": its record begun empty) has its record filled in from what
+ * its own state proves was done: a source the party can never do again (a rune found, a companion joined) left open
+ * would hold its pool's bar up for good, so a mid-game save could never reach 99. Each source the save proves is
+ * marked done (paid, as the engine pays it, while Classic is live and nothing is said); each question that can never
+ * be asked again, its asker joined, is forfeit (the guard lowers the bar by it). What the save cannot prove stays open.
+ */
+
+import { readTown } from '../../data/maps.ts';
+import { readParty } from '../../state/party.ts';
+import { DUNGEON_VIRTUE, FIRST_DUNGEON } from '../dungeon.ts';
+import type { U4Game } from '../game.ts';
+import { mantraHeard } from '../journal.ts';
+import { holdsMystic, ITEM } from '../search.ts';
+import { PLACE_FILES } from '../town.ts';
+import { forfeitWord, pay } from './engine.ts';
+import { buildSources, type Lead } from './sources.ts';
+
+const VIRTUES = 8;
+const FIRST_TOWN = 5;
+/** The companion's slot in a town's map (talk.ts join: the town's companion leaves it empty once joined). */
+const COMPANION_SLOT = 31;
+/** The things found by their item bits (search.ts ITEM), and the principles' things among them. */
+const FOUND = ['skull', 'candle', 'book', 'bell', 'horn', 'wheel'] as const;
+const THINGS: ReadonlySet<string> = new Set(['book', 'candle', 'bell']);
+
+/** Each map of place `where` (Castle Britannia's two floors), its slots' TLK records. */
+function talkOf(g: U4Game, where: number): Uint8Array[] {
+  const file = PLACE_FILES[where - 1];
+  return (where === 1 ? ['LCB_1', 'LCB_2'] : [file]).map((f) => readTown(g.data.files.get(`${f}.ULT`)).npcs.talk);
+}
+
+/** Whether lead `l`'s keyword was asked of its giver and answered (talk.ts markHeard, by the giver's slot). */
+function leadHeard(g: U4Game, l: Lead): boolean {
+  return talkOf(g, l.where).some((talk) => [...talk].some((who, slot) => who === l.who && g.words.wasHeard(l.where, slot, l.topic)));
+}
+
+/** The source ids the save's state proves done. */
+export function provenDone(g: U4Game): string[] {
+  const s = g.s;
+  const j = g.journal;
+  const out: string[] = [];
+  const has = (bit: number): boolean => (s.items & (1 << bit)) !== 0;
+  const runes = g.data.exe.items.search.runes;
+  const elevated = (v: number): boolean => s.karma[v] === 0;
+  for (let v = 0; v < VIRTUES; v++) {
+    // A rune held (an elevation needs it at the shrine).
+    if (s.runes & runes[v].bit || elevated(v)) out.push(`d:rune:${v}`, `d:find:rune${v}`);
+    if (s.stones & (1 << v)) out.push(`d:stone:${v}`, `d:find:stone${v}`);
+    // A vision is had meditating at the shrine, an elevation too: both the shrine entered and a cycle there.
+    const visions = j.visions.filter((n) => Math.floor(n / 3) === v).length;
+    if (visions >= 1 || elevated(v)) out.push(`d:shrine:${v}`, `a:shrine:${v}`);
+    if (visions >= 1) out.push(`d:vision1:${v}`);
+    if (visions >= 2) out.push(`d:vision2:${v}`);
+    if (mantraHeard(g, v) || elevated(v)) out.push(`d:mantra:${v}`);
+  }
+  for (const t of FOUND)
+    if (has(ITEM[t]) || (t === 'skull' && has(ITEM.castSkull))) {
+      out.push(`d:find:${t}`);
+      if (THINGS.has(t)) out.push(`d:thing:${t}`);
+    }
+  if (has(ITEM.castSkull)) out.push('d:skull');
+  if (holdsMystic(g, 'armour')) out.push('d:find:mysticArmour');
+  if (holdsMystic(g, 'weapon')) out.push('d:find:mysticWeapons');
+  for (const m of s.members.slice(1, s.size)) out.push(`d:companion:${m.cls}`);
+  for (const loc of j.entered) {
+    if (loc >= FIRST_TOWN && loc < FIRST_TOWN + VIRTUES) out.push(`d:town:${loc - FIRST_TOWN}`);
+    const d = loc - FIRST_DUNGEON;
+    if (d >= 0 && d < DUNGEON_VIRTUE.length) out.push(`d:dungeon:${DUNGEON_VIRTUE[d]}`);
+  }
+  // Lord British alone raises a level: the Avatar's, past the level its class began at (PARTY.NEW's of the class).
+  const cls = s.members[0].cls;
+  const began = readParty(g.data.files.get('PARTY.NEW')).members.find((m) => m.cls === cls);
+  const level = (hp: number): number => Math.max(1, Math.floor(hp / 100));
+  if (began) for (let n = level(began.maxHp) + 1; n <= level(s.members[0].maxHp); n++) out.push(`a:lbRaise:${n}`);
+  // The leads asked of their givers.
+  for (const x of buildSources(g.data).all) if (x.leads?.some((l) => leadHeard(g, l))) out.push(x.id);
+  return out;
+}
+
+/** The question ids that can never be asked again: a companion's own, once they have joined (their slot left empty). */
+export function provenForfeit(g: U4Game): string[] {
+  const src = buildSources(g.data);
+  const out: string[] = [];
+  for (const m of g.s.members.slice(1, g.s.size)) {
+    const where = m.cls + FIRST_TOWN;
+    const who = talkOf(g, where)[0][COMPANION_SLOT];
+    if (src.byId.has(`w:${where}.${who}`)) out.push(`w:${where}.${who}`);
+  }
+  return out;
+}
+
+/**
+ * The record of a save from before it (just begun, Classic live: restoreU4) filled in from the save: the sources its
+ * state proves done paid, the questions that can never be asked forfeit.
+ */
+export function migrateKarma(g: U4Game): void {
+  for (const id of provenDone(g)) pay(g, id, () => {});
+  for (const id of provenForfeit(g)) forfeitWord(g, id);
+}

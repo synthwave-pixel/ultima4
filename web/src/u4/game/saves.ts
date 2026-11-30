@@ -23,7 +23,8 @@ import { readDungeonState, writeDungeonState } from '../state/objects.ts';
 import { ABYSS, FIRST_DUNGEON, loadDungeon } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
-import { syncKarma } from './karma/engine.ts';
+import { rereadMeters, syncKarma } from './karma/engine.ts';
+import { migrateKarma } from './karma/migrate.ts';
 import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } from './karma/record.ts';
 import { validJournalState, type JournalState } from './journal.ts';
 import { encodeMapped, validMapped } from './levelMap.ts';
@@ -137,12 +138,18 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   const made = typeof d.companions === 'object' && d.companions !== null ? Object.entries(d.companions) : [];
   g.companionLooks = new Map(made.map(([name, look]) => [name, validAppearance(look)]));
   g.virtue = validVirtueState(d.virtue);
-  // A save from before the record (the spec's "Two systems"): empty, the Avatar's class's virtue starting at 35, the
-  // rest at 20, and Classic's numbers PARTY.SAV's.
-  g.karma = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(g.s.members[0].cls), g.s.karma));
-  // The live numbers kept to the rules: a save made under other rules (or before the record) swaps them here.
-  syncKarma(g);
   g.journal = validJournalState(d.journal);
+  // A save from before the record (the spec's "Two systems"): begun empty, the Avatar's class's virtue starting at 35,
+  // the rest at 20, and Classic's numbers PARTY.SAV's; then filled in from what the save's state proves was done (the
+  // runes and stones found, the companions joined, the journal's places and visions: karma/migrate.ts), which no play
+  // can do again. The journal and the words read first.
+  const before = !d.karma || typeof d.karma !== 'object' || Array.isArray(d.karma);
+  g.karma = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(g.s.members[0].cls), g.s.karma));
+  if (before) migrateKarma(g);
+  // The live numbers kept to the rules: a save made under other rules (or before the record) swaps them here; the new
+  // model's meters, live already, read again (a save from before a re-tuning).
+  syncKarma(g);
+  rereadMeters(g);
   // The maps as Ultima V's restore keeps them (ultima5Saves.ts): the save's added to what is known, never put in its
   // place - going back to a save does not unlearn the towns and levels walked since. A character taken up from the
   // title (`fresh`) begins anew first.

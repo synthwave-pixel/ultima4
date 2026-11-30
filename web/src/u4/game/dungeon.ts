@@ -32,7 +32,7 @@ export const DUNGEON_FILES = ['DECEIT', 'DESPISE', 'DESTARD', 'WRONG', 'COVETOUS
 export const FIRST_DUNGEON = 0x11;
 export const ABYSS = 0x18;
 /** Each dungeon's virtue, Deceit's Honesty in virtue order but the last two: Hythloth Humility's, the Abyss Spirituality's. */
-const DUNGEON_VIRTUE = [0, 1, 2, 3, 4, 5, HUMILITY, SPIRITUALITY];
+export const DUNGEON_VIRTUE = [0, 1, 2, 3, 4, 5, HUMILITY, SPIRITUALITY];
 
 /**
  * The level the party stands on reached (karma/engine.ts, in every mode): each of a dungeon's levels 2-8 first reached

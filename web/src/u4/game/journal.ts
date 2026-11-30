@@ -299,10 +299,15 @@ export function whoIs(g: U4Game, place: number, record: number, r: TalkRecord): 
  * (`d:mantra:<v>`, karma/engine.ts, every mode; once).
  */
 function mantrasHeard(g: U4Game): void {
-  g.data.exe.shrine.mantras.forEach((m, v) => {
-    const turned = v === TURNED_MANTRA && g.words.forStub(turnedMantra(g.data), true) !== null;
-    if (turned || g.words.forStub(m, true) !== null) pay(g, `d:mantra:${v}`, () => {});
+  g.data.exe.shrine.mantras.forEach((_, v) => {
+    if (mantraHeard(g, v)) pay(g, `d:mantra:${v}`, () => {});
   });
+}
+
+/** Whether virtue v's mantra has been heard, whole (Humility's turned about too): what its deed is paid for. */
+export function mantraHeard(g: U4Game, v: number): boolean {
+  const turned = v === TURNED_MANTRA && g.words.forStub(turnedMantra(g.data), true) !== null;
+  return turned || g.words.forStub(g.data.exe.shrine.mantras[v], true) !== null;
 }
 
 /**

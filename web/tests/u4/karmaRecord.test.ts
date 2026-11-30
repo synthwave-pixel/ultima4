@@ -105,7 +105,7 @@ describe('the karma record (karma/record.ts)', () => {
     expect(back.karma).toEqual(g.karma);
   });
 
-  it("starts a save from before the record empty: 35 for the Avatar's class's virtue, 20 the rest, Classic's the save's karma", () => {
+  it("starts a save from before the record anew: 35 for the Avatar's class's virtue, 20 the rest, Classic's the save's karma", () => {
     const g = new U4Game(data, new FakePlatform());
     g.s.members[0].cls = 5; // a paladin
     g.s.karma = [60, 55, 50, 50, 50, 0, 70, 45];
@@ -115,7 +115,9 @@ describe('the karma record (karma/record.ts)', () => {
     restoreU4(back, parseU4(JSON.stringify(old)));
     expect(back.karma.starts).toEqual([20, 20, 20, 20, 20, 35, 20, 20]);
     expect(back.karma.classic).toEqual([60, 55, 50, 50, 50, 0, 70, 45]);
-    expect(back.karma.done).toEqual([]);
+    // Begun empty, then filled in from what the save proves (karma/migrate.ts): Honor's Eighth its rune, shrine, cycle and
+    // mantra; nothing else.
+    expect([...back.karma.done].sort()).toEqual(['a:shrine:5', 'd:find:rune5', 'd:mantra:5', 'd:rune:5', 'd:shrine:5']);
     // Synced to the rules (Modern's): the new model live, PARTY.SAV's Eighth kept as the record's.
     expect(back.karma.live).toBe('new');
     expect(back.karma.elevated).toEqual([false, false, false, false, false, true, false, false]);

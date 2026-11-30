@@ -94,6 +94,14 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(openHints(g, HONOR).join(' ')).not.toMatch(/altar|\d/i);
   });
 
+  it('names each asker as a name, never with the record’s own full stop before “, in”', () => {
+    // Some records' names end in a full stop ("a poor beggar.", "the gate guard."): a hint names them without it.
+    for (const v of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const g = newCharacter(v);
+      for (const w of [0, 1, 2, 3, 4, 5, 6, 7]) for (const line of openHints(g, w)) expect(line).not.toMatch(/\.,/);
+    }
+  });
+
   it('names the gold owed to a vendor, the one number a hint gives, and the shrine to atone at', () => {
     const g = newCharacter(HONOR);
     const shop = data.exe.shops.reagents.byPlace[PAWS - 1] - 1;

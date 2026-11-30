@@ -5,7 +5,8 @@ import type { Rules } from '../../src/game/settings.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { misfortune, paid, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { MISFORTUNES, misfortune, movedSince, movesMark, paid, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { logMark } from '../../src/u4/game/karma/tint.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -55,6 +56,21 @@ describe('the misfortune lines (karma/engine.ts misfortune)', () => {
     const { g, say } = game('modern');
     misfortune(g, 'a:poisoned', say);
     expect(inkOf(g, 'You feel... selfless.')).toEqual([Colour.virtueUp]);
+  });
+
+  it('names only real sources: every MISFORTUNES key is a source id of the table', () => {
+    const ids = buildSources(data).byId;
+    const keys = [...MISFORTUNES.keys()];
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.filter((id) => !ids.has(id))).toEqual([]);
+  });
+
+  it('counts its own rise in no move: the act’s words, tinted by movedSince, are not tinted by it', () => {
+    const { g, say } = game('story');
+    const before = movesMark(g);
+    misfortune(g, 'a:fled', say);
+    expect(g.karma.done).toContain('a:fled');
+    expect(movedSince(g, before)).toBe(0);
   });
 
   it('says nothing in Classic, but the record keeps the act', () => {

@@ -105,50 +105,88 @@ function eight<T>(x: unknown, ok: (e: unknown) => e is T): T[] | null {
   return Array.isArray(x) && x.length === VIRTUES && x.every(ok) ? x.slice() : null;
 }
 
-/** A list of ids: its strings, each once. */
-function ids(x: unknown): string[] | null {
+/** A value as the report says it: as saved. */
+const shown = (x: unknown): string => (x === undefined ? 'undefined' : JSON.stringify(x));
+
+/** A list of ids: its strings, each once; what else it held said in `faults`. */
+function ids(x: unknown, name: string, faults: string[]): string[] | null {
   if (!Array.isArray(x)) return null;
   const out: string[] = [];
-  for (const e of x) if (typeof e === 'string') addOnce(out, e);
+  for (const e of x) if (typeof e !== 'string' || !addOnce(out, e)) faults.push(`${name} ${shown(e)} not kept`);
   return out;
 }
 
-/** A table of names to numbers `ok` accepts, the rest left out. */
-function table(x: unknown, ok: (n: unknown) => n is number): Record<string, number> | null {
+/** A table of names to numbers `ok` accepts, the rest left out (and said in `faults`). */
+function table(x: unknown, ok: (n: unknown) => n is number, name: string, faults: string[]): Record<string, number> | null {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
-  return Object.fromEntries(Object.entries(x as Record<string, unknown>).filter((e): e is [string, number] => ok(e[1])));
+  const out: Record<string, number> = {};
+  for (const [k, n] of Object.entries(x as Record<string, unknown>))
+    if (ok(n)) out[k] = n;
+    else faults.push(`${name} ${k} ${shown(n)} not kept`);
+  return out;
 }
 
 /**
  * A save's record as far as it is sound (Story's and Modern's karma): each field of the right shape kept, each that is
  * not the fallback's, any other field left out. No record at all (a save from before it) is the fallback whole.
+ * `faults`, if given, is told each thing the save held that was not kept (the report flags them: karma-report.ts),
+ * as saved - a field missing from a record is the fallback's, and no fault.
  */
-export function validKarmaRecord(d: unknown, fallback: () => KarmaRecord): KarmaRecord {
+export function validKarmaRecord(d: unknown, fallback: () => KarmaRecord, faults: string[] = []): KarmaRecord {
   const r = fallback();
-  if (!d || typeof d !== 'object' || Array.isArray(d)) return r;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) {
+    if (d !== undefined) faults.push(`record ${shown(d)} not kept`);
+    return r;
+  }
   const o = d as Partial<Record<keyof KarmaRecord, unknown>>;
+  /** A field of the save's not kept whole: said, unless the save has none. */
+  const whole = (name: keyof KarmaRecord): void => {
+    if (o[name] !== undefined) faults.push(`${name} ${shown(o[name])} not kept`);
+  };
   const isStart = (x: unknown): x is number => isCount(x) && x <= 37;
   const isKarma = (x: unknown): x is number => isCount(x) && x <= 99;
   const isLeft = (x: unknown): x is number => isNum(x) && x >= 0;
-  r.starts = eight(o.starts, isStart) ?? r.starts;
-  r.done = ids(o.done) ?? r.done;
-  r.forfeit = ids(o.forfeit) ?? r.forfeit;
-  r.open = ids(o.open) ?? r.open;
-  r.earned = eight(o.earned, (x): x is number => isNum(x) && x >= 0) ?? r.earned;
-  if (Array.isArray(o.debt) && o.debt.length === VIRTUES) r.debt = o.debt.map((e, v) => table(e, isLeft) ?? r.debt[v]);
-  const counts = table(o.counts, isCount);
+  const isEarned = (x: unknown): x is number => isNum(x) && x >= 0;
+  const kept = <T>(name: keyof KarmaRecord, x: T | null, or: T): T => (x === null ? (whole(name), or) : x);
+  r.starts = kept('starts', eight(o.starts, isStart), r.starts);
+  r.done = kept('done', ids(o.done, 'done', faults), r.done);
+  r.forfeit = kept('forfeit', ids(o.forfeit, 'forfeit', faults), r.forfeit);
+  r.open = kept('open', ids(o.open, 'open', faults), r.open);
+  const earned = eight(o.earned, isEarned);
+  if (earned) r.earned = earned;
+  else if (Array.isArray(o.earned) && o.earned.length === VIRTUES)
+    o.earned.forEach((e, v) => {
+      if (!isEarned(e)) faults.push(`earned[${v}] ${shown(e)} not kept (the eight read as none)`);
+    });
+  else whole('earned');
+  if (Array.isArray(o.debt) && o.debt.length === VIRTUES)
+    r.debt = o.debt.map((e, v) => {
+      const t = table(e, isLeft, `debt[${v}]`, faults);
+      if (!t) faults.push(`debt[${v}] ${shown(e)} not kept`);
+      return t ?? r.debt[v];
+    });
+  else whole('debt');
+  const counts = table(o.counts, isCount, 'counts', faults);
   if (counts) r.counts = { ...r.counts, ...counts };
+  else whole('counts');
   if (Array.isArray(o.vendors) && o.vendors.length === VENDORS)
     r.vendors = o.vendors.map((e, i) => {
       const x = e as { owed?: unknown; honest?: unknown } | null;
-      return x && typeof x === 'object' && isCount(x.owed) && typeof x.honest === 'boolean'
-        ? { owed: x.owed, honest: x.honest }
-        : r.vendors[i];
+      if (x && typeof x === 'object' && isCount(x.owed) && typeof x.honest === 'boolean') return { owed: x.owed, honest: x.honest };
+      faults.push(`vendors[${i}] ${shown(e)} not kept`);
+      return r.vendors[i];
     });
-  r.elevated = eight(o.elevated, (x): x is boolean => typeof x === 'boolean') ?? r.elevated;
+  else whole('vendors');
+  r.elevated = kept(
+    'elevated',
+    eight(o.elevated, (x): x is boolean => typeof x === 'boolean'),
+    r.elevated,
+  );
   if (o.mark === 0 || o.mark === 1) r.mark = o.mark;
-  r.classic = eight(o.classic, isKarma) ?? r.classic;
+  else whole('mark');
+  r.classic = kept('classic', eight(o.classic, isKarma), r.classic);
   if (o.live === 'classic' || o.live === 'new') r.live = o.live;
+  else whole('live');
   return r;
 }
 

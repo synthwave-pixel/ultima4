@@ -76,6 +76,20 @@ describe('the karma report (tools/u4/karma-report.ts)', () => {
     expect(karmaReport(save(g), data)).toMatch(/earned 50 outside 0\.\.17/);
   });
 
+  it('flags what the saved record holds that restoring it drops: a negative earned, a negative debt entry, a bad mark', () => {
+    const g = fresh();
+    g.karma.earned[HONOR] = -5;
+    g.karma.debt[HONOR] = { 'lie:13.12': -2, townChest: 3 };
+    g.karma.counts.townChests = 1;
+    (g.karma as { mark: number }).mark = 7;
+    const { flags } = karmaCheck(save(g), data);
+    expect(flags).toContainEqual(expect.stringMatching(/earned.*-5/));
+    expect(flags).toContainEqual(expect.stringMatching(/debt.*lie:13\.12 -2/));
+    expect(flags).toContainEqual(expect.stringMatching(/mark 7/));
+    // What is sound is kept, and flags nothing of its own.
+    expect(flags.filter((f) => /townChest/.test(f))).toEqual([]);
+  });
+
   it('flags actions outside -33..37, worked out unclamped (a debt above s + E + 33)', () => {
     const g = fresh();
     g.karma.debt[HONOR] = { 'lie:13.12': 100 };

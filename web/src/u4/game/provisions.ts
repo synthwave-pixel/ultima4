@@ -264,7 +264,9 @@ export const reagents: Shop = async (g, view) => {
           // Story asks before a short payment would lose an Eighth (decision 5), the price dialled again on No.
           let paid: number | null;
           for (;;) {
-            do paid = await dial(g, 0, s.gold, start, 'You pay', (k) => payCaption(k, total, owedTo(g, shop)));
+            // What is owed is the new model's ledger: Classic has none, so its dial says Short! alone.
+            const owed = g.options.rules === 'classic' ? 0 : owedTo(g, shop);
+            do paid = await dial(g, 0, s.gold, start, 'You pay', (k) => payCaption(k, total, owed));
             while (paid === 0);
             // Classic's numbers lose the Eighth (virtue.ts lowers); Story and Modern's, the new model's (karma/engine.ts).
             const risk = g.karma.live === 'classic' ? lowers(g, 'reagentsShort') : atRisk(g, 'vendor', `vendor:${shop}`);
@@ -279,7 +281,8 @@ export const reagents: Shop = async (g, view) => {
             // The new model's: the vendor's ledger and the place's trade, the merchant's words in the tint of the move.
             const before = mark(g);
             ledger(g, shop, paid, total, said);
-            trade(g);
+            // The place's honest trade is a full payment's: a short one is no honest trade.
+            if (paid >= total) trade(g);
             s.reagents[i] = addStock(s.reagents[i], n, stockCap(g.options.rules, 'consumable'));
             await tinted(g, before, () => say(g, l.veryGood));
           }
