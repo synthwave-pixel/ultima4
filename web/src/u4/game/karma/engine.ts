@@ -10,6 +10,7 @@
  */
 
 import type { U4Game } from '../game.ts';
+import { logMark, tintSince } from './tint.ts';
 import { debtOf, readVirtue } from './model.ts';
 import { addOnce, type KarmaRecord } from './record.ts';
 import { buildSources, QUEST_VIRTUES, REPEATS, WRONGS, type Repeatable, type Sources, type Wrong } from './sources.ts';
@@ -301,4 +302,32 @@ export function syncKarma(g: U4Game): void {
     for (let v = 0; v < VIRTUES; v++) k[v] = rec.elevated[v] ? 0 : rec.classic[v] || 99;
     rec.live = 'classic';
   }
+}
+
+/** The misfortunes that pay (the spec's "misfortunes that pay"): the line each says, by what it is the first of. */
+const HUMBLED = 'You feel... humbled.';
+const SELFLESS = 'You feel... selfless.';
+const MISFORTUNES: ReadonlyMap<string, string> = new Map([
+  ...['a:fled', 'a:slept', 'a:fell', 'a:robbed', 'a:refused'].map((id): [string, string] => [id, HUMBLED]),
+  ...['a:poisoned', 'a:diedFirst', 'a:wonWithDead'].map((id): [string, string] => [id, SELFLESS]),
+]);
+
+/**
+ * A misfortune that pays (id): paid, and - when it paid, outside Classic - its one line said and tinted blue (marked
+ * before it, tinted after); the act's own words stay as they were. In Classic the record keeps it and nothing is said.
+ */
+export function misfortune(g: U4Game, id: string, say: Say): void {
+  if (!pay(g, id, say) || g.options.rules === 'classic') return;
+  const line = MISFORTUNES.get(id);
+  if (!line) return;
+  const mark = logMark(g);
+  say(line);
+  tintSince(g, mark, 1);
+}
+
+/** A source paid (pay) for the act whose words began at `since` (logMark): those words tinted blue if the meter rose. */
+export function paid(g: U4Game, id: string, say: Say, since: number): void {
+  const before = movesMark(g);
+  pay(g, id, say);
+  tintSince(g, since, movedSince(g, before));
 }
