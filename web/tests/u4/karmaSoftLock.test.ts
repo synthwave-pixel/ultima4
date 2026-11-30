@@ -139,6 +139,10 @@ describe("karma's soft-lock rules", () => {
     const words = offeredTo(HUMILITY, 'word', 0);
     expect(words.length).toBeGreaterThan(5);
     const keep = words.slice(0, 5);
+    const weight = (list: typeof words): number =>
+      list.reduce((n, s) => n + s.pays.find(([pv]) => pv === HUMILITY)![1] * (s.weight ?? 1), 0);
+    // The kept five fall short of 2/3 of the offer, so only the guard can fill the pool.
+    expect(weight(keep)).toBeLessThan((2 / 3) * weight(words));
     for (const s of words.slice(5)) forfeitWord(g, s.id);
     expect(readVirtue(g.karma, src, HUMILITY, 0).word.fill).toBe(0);
     for (const s of keep) pay(g, s.id, say);
@@ -194,7 +198,8 @@ describe("karma's soft-lock rules", () => {
     expect(questions.length).toBeGreaterThan(60);
     for (const s of questions) {
       const r = rec(s.where!, s.who!);
-      expect(r?.questionAfter, s.id).not.toBeNull();
+      expect(r, s.id).not.toBeNull();
+      expect(r!.questionAfter, s.id).not.toBeNull();
       expect(r!.question.trim(), s.id).not.toBe('');
     }
     for (const s of src.all.filter((x) => x.leads)) {
