@@ -404,3 +404,58 @@ cap.)
 - **Saves**: deeds and many words can be rebuilt from what a save already holds (runes, stones and things in
   PARTY.SAV; shrines, visions, dungeons, clues and words heard in the journal and vocabulary); the action pool is then
   set so each virtue's meter reads what the save had.
+
+## Round 6: what the player sees, and a starting character both ways (owner, 2026-11-29)
+
+**Decided: cards and tint, in Story and Modern only.** Each virtue's journal card gains three lines - in word, in
+action, in deed - each a band word, no number. The game's own words for a reply or an act that moved karma are tinted
+(blue up, red down), as Ultima V's. Classic shows neither: it keeps 1985's karma, the band word per virtue and the
+ankh, as today.
+
+**Band words for the pools** (proposed; the virtue's own bands stay Astray, Wavering, Seeking, Steadfast, Ready, the
+ankh for an Eighth). Words and deeds by how far from their start to full: Untried (none yet), Begun, Growing, Strong,
+Full. Actions, which fall as well as rise: Fallen (below 0), Faltering (below its start), Steady (from its start),
+Upright (most of the way), Exemplary (full).
+
+**The example.** The gypsy's seven questions are a knockout (four questions, two of their winners, the last two): one
+virtue is chosen three times (the Avatar's own), one twice, two once, four never. A paladin, then: Honor three
+times, Valor twice, Compassion and Honesty once.
+
+At the start:
+
+| Virtue | Picks | 1985 / Classic | New: words | actions (raw) | deeds | New meter | Band (both) |
+|---|---|---|---|---|---|---|---|
+| Honesty | 1 | 55 | 0 | 30 | 25 | 55 | Seeking |
+| Compassion | 1 | 55 | 0 | 30 | 25 | 55 | Seeking |
+| Valor | 2 | 60 | 0 | 35 | 25 | 60 | Steadfast |
+| Justice | 0 | 50 | 0 | 25 | 25 | 50 | Seeking |
+| Sacrifice | 0 | 50 | 0 | 25 | 25 | 50 | Seeking |
+| Honor | 3 | 65 | 0 | 40 (37 and a cushion of 3) | 25 | 62 | Steadfast |
+| Spirituality | 0 | 50 | 0 | 25 | 25 | 50 | Seeking |
+| Humility | 0 | 50 | 0 | 25 | 25 | 50 | Seeking |
+
+The Virtues screen reads the same in both; only the journal's cards say more in the new. Honor's card:
+
+    Honor              Steadfast
+      In word          Untried
+      In action        Exemplary
+      In deed          Untried
+
+Justice's: Seeking; in word Untried, in action Steady, in deed Untried.
+
+The first hour, both ways (words filling by share: full at two thirds of the virtue's offer - Honor's 58 offered,
+full at about 39 raw, so each raw point is worth about 0.65 of the meter; pools kept with their fractions, the meter
+rounded):
+
+| Act | 1985 / Classic | New (Story, Modern) |
+|---|---|---|
+| Lord British asked of honor, truth, courage and virtue | nothing | Honor words +5 raw (about +3); the replies tinted blue; Honesty, Valor, Justice, Spirituality and the rest +1 to +2 raw each |
+| A beggar in Britain: his plea answered Yes, then gold given | Compassion +2 (Classic once a 16-move tier; Story and Modern once per hundred moves per beggar) | the Yes: Compassion words +1 raw, Sacrifice +2 raw; the gift: Compassion actions +3, +1 more for the promise kept - this beggar once; tinted |
+| A humility asker answered Yes (a boast) | Humility -5 | Humility actions -2 (25 to 23: meter 48, Seeking); the question stays open - a humble answer later still pays its words; tinted red |
+| A member flees orcs unhurt | Valor -2, Sacrifice -2 | Valor actions -2, Sacrifice actions -2, Humility actions +1 (once per hundred moves); the flee's warning as today |
+| The rune of Honor found in Trinsic | Honor +5 (a find) | Honor deeds +3 (Honor's deed pool: Begun) and +1 for a thing found |
+| Trinsic's pledges said (four, Yes) | nothing | Honor words +12 raw (about +8): Honor's card in word: Growing |
+
+After that hour the paladin's Honor reads about 62 + 3 + 8 + 2 = 75 in the new (Steadfast; its card: in word
+Growing, in action Exemplary, in deed Begun), where 1985's would read 70 - the new rises by what the player says and
+finds, 1985's mostly by the find.
