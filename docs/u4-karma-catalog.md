@@ -330,3 +330,35 @@ half (17 and 16), below 1985's 50 to 65. To keep 1985's start - the owner's "mod
 deed pools could start at 25 each: 0 + 25 + 25 = 50, plus the gypsy's fives = 1985's 50 to 65 exactly. Actions and
 deeds would then need only 8 more each to fill, which also settles the order-of-play worry (question 2): a virtue's
 deeds would no longer demand its dungeon and stone first.
+
+## Round 4: store what happened, compute the points (owner's questions, 2026-11-29)
+
+The owner asked whether the 33 spread should be rebalanced, and whether tracking everything for the journal makes
+multipliers easy (say, Spirituality's dialog counting half, since it comes up so often).
+
+**Store the events, not the points.** Every word and deed source is a named entry in a table the code carries (id,
+pool, virtues and amounts, a weight). The save keeps only which ids have happened - a set, as Ultima V's `done` -
+and the journal reads the same set. Each pool's points are computed from the set every time. So amounts, weights
+and multipliers can be tuned at any time without touching a save, and a test can recompute every pool's offer. Only
+the action pool is a running value (its repeatables and penalties depend on order, and the -33 floor with them),
+with its throttles' stamps as today's `g.virtue` keeps them.
+
+**Fill by share, not by raw points** (my proposal). A pool is full when the player has done a set share of what
+that virtue offers in it - say two thirds - whatever the raw total: `fill = earned / (share x offered)`, at most 1,
+the excess kept as surplus for the forgiveness rule. Virtues rich in sources (Spirituality's 79) and lean ones
+(Valor's 49) then take the same effort; a source added or removed later moves the threshold with it instead of
+breaking the balance. Multipliers stay for the cases that want them: a credit that is incidental - the +1
+Spirituality on every mantra, syllable and stone - can weigh half, so the virtue's own lines matter more.
+
+**Rebalancing the spread.** With fills by share, the pools' sizes are only their weights. Starting at 1985's 50 (words
+0, the gypsy's fives on top; actions and deeds holding the other 50 at the start), what is left to earn - 49 - can be
+split three ways:
+
+| Split | Words earn | Actions earn | Deeds earn | Pools (start -> full) |
+|---|---|---|---|---|
+| A, words-heavy (round 3) | 33 | 8 | 8 | 0->33, 25->33, 25->33 |
+| B, even | 17 | 16 | 16 | 0->17, 25->41, 25->41 |
+| C, between | 25 | 12 | 12 | 0->25, 25->37, 25->37 |
+
+A leans on dialog, the safest pool (it only rises); B gives acts and the quest an equal say, at the cost of the
+order-of-play worry coming back unless the deed share is set low enough; C is between.
