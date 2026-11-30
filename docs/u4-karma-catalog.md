@@ -678,3 +678,84 @@ That is small and bounded.
    name everything; or counts only?
 3. **Lord British's topics**: dropped (proposed), or kept as one small first-hour source each?
 4. **The penalties** above: as proposed, or softer or harder?
+
+## Round 9: the owner's answers to round 8, and the start redrawn (2026-11-29)
+
+**Decided.**
+- **Lord British's topics are dropped** from words.
+- **Hints sit behind a hint button** on the journal's card, and name the town and the person outright: "Dupre, in
+  Trinsic". Never 1985's line, and never a source after the virtue's elevation. The plain card shows only the band
+  words.
+
+**The start, redrawn.** The owner's aim: a new character's picked virtues reach the companions' 40 at once, and the
+unpicked fall a few points short.
+
+What the code shows:
+- The start numbers include the gypsy's picks.
+- The Avatar's own class companion never joins ("I cannot join thee": talk.ts `companion`), so the thrice-picked
+  virtue has no companion to win.
+- Every companion also needs experience: the Avatar's maximum hit points at least 100 x the party's size + 100. The
+  first therefore joins at level 2, the second at level 3, and so on. No companion joins at the very start in any
+  mode; karma decides only whether one joins once the Avatar is ready.
+
+**Proposed: a base of 37, +5 a pick.**
+
+| Picks | Start | Pools (words / actions / deeds) | The companion |
+|---|---|---|---|
+| 0 (four virtues) | 37 | 0 / 17 / 20 | 3 short: one pledge in the companion's own town makes it up |
+| 1 (two virtues) | 42 | 0 / 22 / 20 | joins |
+| 2 (one virtue) | 47 | 0 / 27 / 20 | joins |
+| 3 (the Avatar's own) | 52 | 0 / 32 / 20 | none (the Avatar's class) |
+
+Left to earn are 62: words 25, actions 20 (17 to 37), deeds 17 (20 to 37).
+
+Every companion's town holds its virtue's pledges, so the 3 points are a small first errand:
+- Moonglow 5.3 and 5.8, Britain 6.2, Jhelom 7.1-7.16, Yew 8.1 and 8.14, Minoc 9.1, 9.9 and 9.10, Trinsic 10.1-10.14,
+  and Skara Brae 11.2 and 11.11 each have pledges.
+- Magincia has its four humble answers (12.1, 12.5-12.7), and three of them make 3.
+- Several companions ask the pledge themselves: Geoffrey, Jaana, Julia and Dupre ask a pledge, and Katrina the
+  humble question.
+- One pledge is +2.9 (Justice) to +5.2 (Compassion), so 37 becomes 40 in every virtue but Humility, which needs three
+  humble answers.
+
+A base of 35 would leave a once-picked virtue exactly at 40, so any penalty there would turn the companion away. 36
+needs two pledges in Justice's case.
+
+One change in tone: the unpicked virtues start Wavering (under 40) on the Virtues screen and in Hawkwind's counsel,
+where 1985's all start Seeking or better.
+
+**The repeatable actions** (every one that moves karma more than once; Story and Modern):
+
+| Act | Karma | Throttle |
+|---|---|---|
+| Reagents paid in full | Honesty, Justice, Honor +2 | once a town visit, never with a short payment |
+| A victory over evil foes | Valor +1 | none |
+| A room of evil foes cleared (dungeon) | Valor +1 | each room once a trip |
+| All fled from non-evil foes, none of them harmed | Compassion, Justice +2 | once in a hundred moves |
+| A non-evil foe flees | Compassion, Justice +1 | none |
+| Blood given at a healer | Sacrifice +5 | asked once in a hundred moves |
+| A cycle meditated, any shrine | Spirituality +3 | once in a hundred moves |
+| A cycle at a virtue's own shrine | that virtue +3 | once in a hundred moves |
+| Hawkwind's counsel | Spirituality +3, Humility +2 | once in a hundred moves |
+| A thief caught (a won fight with the rogue or gremlin that stole) | Justice +2 | once in a hundred moves |
+| Mercy to the beaten (won, no blow at a fleeing foe) | Justice +1 | once in a hundred moves |
+| A victory with no member fled | Honor +1 | once in a hundred moves |
+| Outlaws beaten (rogues, pirates, gremlins) | Justice +1, on top of the victory's | once in a hundred moves |
+| An evil foe beaten within 8 squares of a town or castle | Honor +1, on top | once in a hundred moves |
+| The strongest kinds beaten, or foes outnumbering the party | Valor +1, on top | once in a hundred moves |
+| The undead beaten | Spirituality +1, on top | once in a hundred moves |
+| A member fleeing an evil foe | Humility +1 (with Valor and Sacrifice -2 when unhurt) | once in a hundred moves, never more than the Valor lost |
+
+The repeatable losses: reagents short, a town chest, attacking the innocent, fleeing unhurt, "Battle is lost", blood
+refused, a wrong mantra and the skull aloft. A boast and a lie are once per asker.
+
+The fastest way back, per virtue:
+- **Valor, Compassion and Justice** are quick: fights, and foes let flee, are unthrottled.
+- **Honesty** has only its shrine and reagents, and reagents cost gold. It is the slowest back from a theft, about 5
+  a hundred moves.
+- **Sacrifice** is blood +5 and its shrine +3, about 8 a hundred moves.
+- **Spirituality** is meditation, its shrine and Hawkwind, about 9.
+- **Honor** gets its shrine and its patrol and no-flee victories, about 5.
+- **Humility** has its shrine and Hawkwind, about 5.
+
+From the floor (-33) to full (37) is 70: about 1,400 moves for the slow virtues.
