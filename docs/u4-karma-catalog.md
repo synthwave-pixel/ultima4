@@ -13,7 +13,7 @@ it is. Dialog is named `place.record` and person; no line is added or changed, a
 read - is their sum, at most 99, written back after every change (PARTY.SAV stays DOS's). An elevated virtue (an
 Eighth) still reads 0 as 1985's does; its pools keep counting.
 
-**Where a new character starts** (my proposal; the owner's call). 1985 starts every virtue at 50 and the gypsy adds 5
+**Where a new character starts** (owner-approved 2026-11-29: "Half, gypsy in words"). 1985 starts every virtue at 50 and the gypsy adds 5
 to the virtue chosen at each of seven questions (the Avatar's own ends at 65). Pools starting at 0 would start every
 meter at 0, and no companion would join (40 needed) until much later. So: each pool starts at about half - word
 17, action 17, deed 16 (50, as 1985) - and the gypsy's fives go into the word pool (the reading is the first thing
@@ -176,8 +176,7 @@ Amounts are first guesses. "Asked" = the answer to that person's own question, t
 
 ## Questions for the owner
 
-1. **Starting point**: pools at about half (the meter at 50, as 1985, the gypsy's fives in words), or at 0 with the
-   join gate (40) and Hawkwind's bands rethought?
+1. ~~Starting point~~ - settled: word 17 plus the gypsy's fives, action 17, deed 16.
 2. **Deeds and the order of play**: is it right that a virtue can't reach 99 without its town, mantra, rune, shrine,
    companion, dungeon and stone - tying karma to the quest - or should the deed pool start higher (or need less) so
    the old orders of play still work?
