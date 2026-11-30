@@ -101,6 +101,8 @@ From the start to 99 is 62: words 25, actions 20 less 5 a pick, deeds 17.
 - **Atonement**: each cycle meditated at the virtue's own shrine pays 3 of its debt (and of a negative carried
   term, below). It never earns: with no debt, a cycle pays nothing. 1985's own rest between meditations, one a
   hundred moves ("weary"), still applies; it is the shrine's rule, not the model's.
+- **Correction**: a boast or a lie leaves its question open; answering the same asker truly later pays the word and
+  clears that asker's penalty from the debt. Owning up is the boast's and the lie's own atonement.
 - **Forgiveness** (the owner's rule): while A is under 0, the virtue's surplus brings it back toward 0, never above.
 
 Each pool's share of the meter:
@@ -108,7 +110,17 @@ Each pool's share of the meter:
 - deeds: `20 + 17 x min(1, fill)`;
 - actions: `min(37, A)` where `A >= 0`, else `min(0, A + surplus)`.
 
-**The meter** is `round(words + actions + deeds + carried)`, at least 1 and at most 99. `carried` (see reconciling)
+**The skull's mark.** The skull is its own thing:
+- The first time it is held aloft, every virtue takes a **mark of 1**, once ever. Holding it aloft again adds
+  nothing. The mark is not a debt, and no shrine atones it.
+- The mark is covered by the virtue's surplus (what is left after forgiveness). Only what the surplus can't cover
+  comes off the meter.
+- It never blocks 99. With less than 1 of surplus, over a third of the virtue's word sources are still open, so one
+  more covers it.
+- Casting the skull into the Abyss, the game's own end for it, lifts the mark.
+- For an elevated virtue, an uncovered mark takes the Eighth, as 1985's skull did, with Story asking first.
+
+**The meter** is `round(words + actions + deeds + carried - uncovered mark)`, at least 1 and at most 99. `carried` (see reconciling)
 is 0 for a new game. 99 needs all three pools full, or within half a point of it. Pools keep their fractions; only
 the meter is rounded.
 
@@ -212,13 +224,12 @@ Not word sources:
 
 | Wrong | Karma | Limit |
 |---|---|---|
-| A boast to a humility question | Humility -4 | once per asker |
-| A lie the record can check: Yes at 2.7, 13.12 or 13.13 when untrue; 8.3 or 6.9 answered falsely | Honesty -3 | once per asker |
+| A boast to a humility question (18 askers) | Humility -4 | once per asker; cleared by a humble answer to the same asker later |
+| A lie the record can check (6 askers): Yes at 2.7, 13.12 or 13.13 when untrue; 8.3, 8.9 or 6.9 answered falsely | Honesty -3 | once per asker; cleared by a true answer to the same asker later |
 | A town's chest ("Steal chest", or Cast Open on it) | Honesty, Justice, Honor -3 | each chest |
 | Attacking the innocent ("Attack!"; the ship's cannon on a creature not evil) | Compassion -8, Justice -5, Honor -5 | each attack |
-| A confession belied (said No, then stole a chest in that place) | Honesty -5 | once per place |
+| A confession belied (said No to intent to steal, then stole a chest there: Castle Britannia, the Lycaeum, Serpent's Hold, Paws, Buccaneer's Den, Vesper) | Honesty -5 | once per place |
 | Jude's promise broken (the skull aloft after promising) | Honor -10 | once |
-| The skull held aloft ("Skull!") | every virtue -10 | each time |
 | Reagents paid short ("Short!") | Honesty, Justice, Honor -4 | each time |
 | A member fleeing an evil foe unhurt; "Battle is lost" | Valor -2 | wandering fights, as 1985's |
 
@@ -226,7 +237,9 @@ Not word sources:
   (Compassion -5, Justice -5), and the cheats (Honesty, quietly).
 - **Dropped in Story and Modern**: blood refused (morally awkward), the Sacrifice part of fleeing (fleeing is Valor's
   business) and a wrong mantra (a puzzle solved clumsily is no wrong).
-- So the quest virtues' only penalties are the boast (Humility) and the skull aloft (all three).
+- The skull held aloft ("Skull!") is no penalty in this table: it is the mark, above.
+- So the quest virtues' only penalty is the boast (Humility), and a humble answer to the same asker clears it. They
+  never need a shrine's atonement, but it works for them as for any virtue.
 
 ### Deed sources
 
@@ -239,7 +252,7 @@ Each pays once:
 | Its rune | 3 |
 | Its shrine first entered | 2 |
 | Its first and second visions | 1 each |
-| Its companion joins | 2 |
+| Its companion joins (none for the Avatar's own class, whose companion never joins: not in that virtue's offer) | 2 |
 | Its dungeon first entered (Hythloth for Humility; the Abyss for Spirituality, after elevation) | 2 |
 | Its stone | 3 |
 | Each principle's thing of it (the book, candle, bell) | 2 |
@@ -251,7 +264,7 @@ Each pays once:
 - What fills it: the mantra, rune and shrine that a meditation needs anyway (7), then the town, the two visions and
   the companion (12). Most virtues need one thing more: the principle's thing, the dungeon entered or the stone.
 - Bonus, paying but not counted in `offered`:
-  - Honor: each thing found the first time 1.
+  - Honor: each thing found the first time 1 (the swamp's nightshade and mandrake once each, not once a tier).
   - Valor: each level reached for the first time in each dungeon 1 (levels 2-8).
 
 ### Recording in every mode, and reconciling

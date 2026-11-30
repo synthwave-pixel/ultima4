@@ -783,3 +783,29 @@ Decided, and written into the spec (which now holds the whole model; it wins whe
   shrine stays: it is the shrine's rule.
 - **The start: 37 + 5 a pick** (37 / 42 / 47 / 52); round 8's word list and penalties; hints behind a button, naming
   person and town.
+
+## Round 11: the skull's mark, owning up, and the Avatar's own companion (owner, 2026-11-29)
+
+- **The skull is its own thing.** Its first holding aloft gives every virtue a mark of 1, once ever. Later holdings
+  add nothing.
+  - The mark is no debt, and no shrine atones it. Surplus covers it; only what surplus can't cover comes off the
+    meter.
+  - Casting the skull into the Abyss, already the game's own redemption for it, lifts the mark.
+  - It can't block 99: with under 1 of surplus, over a third of the virtue's word sources are still open.
+- **Owning up.** A boast or a lie leaves its question open, so answering the same asker truly later clears that
+  asker's penalty. The quest virtues' one penalty, the boast, needs no shrine.
+- **Counts.**
+  - 18 boasts, Humility -4 each.
+  - 6 lies the record can check, Honesty -3 each: a lying Yes at 2.7, 13.12 or 13.13, and a false answer at 8.3,
+    8.9 or 6.9.
+  - 6 places where a confession can be belied (the intent-to-steal askers), Honesty -5 once a place: Castle
+    Britannia 1.14, the Lycaeum 2.14, Serpent's Hold 4.8, Paws 13.1 and 13.2, Buccaneer's Den 14.5, Vesper 15.10 and
+    15.16.
+- **Once a town visit**: only reagents paid in full (Honesty, Justice, Honor +2), at the four reagent shops. A visit
+  begins on entering the town, so stepping out and in again starts a new one. It is the one repeatable that gold can
+  buy. (Its dungeon cousin, a room cleared, is once a room a trip.)
+- **The Avatar's own companion.** The journal's companion list already leaves out the Avatar's own class:
+  - journalPages.ts `companionLines` skips it, and the count reads n/7.
+  - The town's clues still count that companion's talk, since they can be talked to. Only Join is refused.
+  - The new model must do the same in deeds: "its companion joins" is not in the Avatar's own virtue's offer, so
+    that virtue's deed pool fills without it. That is now in the spec.
