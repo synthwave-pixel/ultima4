@@ -314,6 +314,14 @@ export function syncKarma(g: U4Game): void {
   }
 }
 
+/**
+ * The meters read again into g.s.karma where the new model is live (syncKarma leaves them be where it already was): at
+ * a restore, so a save's numbers from before a re-tuning of the model read as the model now has them.
+ */
+export function rereadMeters(g: U4Game): void {
+  if (newLive(g)) writeMeters(g);
+}
+
 const HUMBLED = 'You feel... humbled.';
 const SELFLESS = 'You feel... selfless.';
 /**
