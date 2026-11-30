@@ -33,7 +33,9 @@ disk and keeps the run: evaluate it from there,
 
     (0, eval)(await (await fetch('http://localhost:5199/bot.js')).text())
 
-and an edit to `bot.js` mid-run does not reload the game (a script fetched
+(`PORT=5296 node web/tools/pilot/u4/serve.mjs` serves it on another port: set
+`window.botServer = 'http://localhost:5296'` before evaluating the bot, so its
+keeping goes there too), and an edit to `bot.js` mid-run does not reload the game (a script fetched
 through the dev server joins its module graph, and an edit to it reloads the
 page). `bot.keep(name)` and `bot.keepLog()` post the saved game and the
 log to `screenshots/u4-pilot/<name>.json` (out of git), the run's save chain;
@@ -296,6 +298,11 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   middle square (`bot.useKeyStones(part)`). `bot.stoneAt(loc)`,
   `bot.keyParts()` (Hythloth from the castle, its eighth level's altar
   rooms).
+- **Keys and rooms.** Cove's candle and the key's parts go by Hythloth's
+  ladder in Lord British's castle, behind a locked door: keys are bought first
+  at each guild in turn (a bump never jimmies; Jimmy from the menu spends one).
+  A room walked back into three times with its foes standing (Hythloth's
+  level 6) is ended by Slay every foe with the grind cheats.
 - **The leg.** `bot.below({ keep })` plays the steps in turn, each skipped
   once had, a save kept after each, the seconds, moves and deaths in
   `bot.log.leg`. `bot.status()` says where the run stands.
@@ -375,6 +382,31 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
 - **Watching.** The bot posts `bot.status()` with `bot.task` to serve.mjs every
   half minute (`screenshots/u4-pilot/status.json`), for a watcher outside the
   page.
+
+- **Story's and Modern's karma.** Their karma is the record's word, action
+  and deed pools (`docs/superpowers/specs/2026-11-29-u4-modern-karma-design.md`):
+  most sources pay once, so the rounds above raise nothing there. Talk answers
+  each question truly first (`karma/answers.ts` verdict: a pledge's Yes, a
+  boast's and an intent asker's No, a secret's truth as the Eighths stand), the
+  other only when asked again. `bot.reading(v)` is the game's own reading of a
+  virtue (`karma/model.ts`), `bot.hints(v)` the journal's hint button
+  (`karma/hints.ts`), `bot.karmaOpen(v)` the sources still open in a pool not
+  full, `bot.karmaState()` all eight. `bot.karmaQuest({ keep })` plays them:
+  each pass a virtue at 99 is elevated at its shrine (a save
+  `<keep>-eighth-<v>`), else `bot.karmaTasks()`'s best for the moves - a
+  townsman talked to (questions, leads, beggars, prisoners; `bot.talkAt`), a
+  vendor paid in full, an honest trade (`bot.tradeAt`), Hawkwind, the blood,
+  the last gold to a beggar, a shrine meditated for its first cycle and a
+  vision not yet seen (one cycle, then two) or to atone a debt, a town, a
+  companion, a dungeon's mouth (`bot.dungeonPeek`), the book, the moongates,
+  first mixes and casts (`bot.firstSpells`), a gem (`bot.peer`), a camp
+  (`bot.camp`), and fights for the action virtues. A task that twice does
+  nothing new is let be. `bot.fullRun` plays it as the raise and the shrines
+  in Story and Modern, and again after `bot.below` (`karma2`); Story's grind
+  takes the levels alone (no valor by the cheat). Modern charges the players'
+  tier of cheats to Honesty (and an Eighth with it), so there the bot takes
+  none (Food, Gold, Full restore: `bot.playerCheats()`), buying and fighting
+  instead.
 
 ## The run's log
 

@@ -12,6 +12,8 @@
   const SC = U.screen;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const LOG_KEY = 'pilot.u4.log';
+  /** serve.mjs's address: `window.botServer` where it runs on another port (PORT=5296), else 5199. */
+  const SERVER = window.botServer ?? 'http://localhost:5199';
 
   const B = (window.bot = { gen: (window.bot?.gen ?? 0) + 1 });
   const gen = B.gen;
@@ -364,10 +366,23 @@
    * Pause menu left. The answer's rows.
    */
   /**
+   * The players' tier of cheats (cheats.ts CHEATS: Full restore ... Add word) costs Modern's Honesty a point each
+   * (applyCheat), and an Eighth with it: never taken in Modern (noted), the play's way instead (bot.playerCheats).
+   */
+  const PLAYER_CHEATS = /^\^?(Full restore|Return to castle|Summon a ship|Gold|Food|Gems|Reagents|Add word)/;
+  const cheatBarred = (label) => {
+    if (g.options.rules !== 'modern' || !PLAYER_CHEATS.test(String(label).replace(/^\//, ''))) return false;
+    B.note('cheat barred', { label: String(label) });
+    return true;
+  };
+  /** Whether the grind cheats of the players' tier (food, gold, Full restore) are taken: never in Modern. */
+  B.playerCheats = () => B.grindCheats && g.options.rules !== 'modern';
+  /**
    * A cheat from where the game waits now - a fight's turn too - by Pause, Cheats, its line (bot.cheat waits for the
    * prompt first, which in a fight plays the fight: never from inside one). The answer's box closed, the menus left.
    */
   B.cheatHere = async (label) => {
+    if (cheatBarred(label)) return false;
     await B.closeMenus();
     await B.ready();
     B.key('Start');
@@ -384,6 +399,7 @@
     return ok;
   };
   B.cheat = async (label, ...then) => {
+    if (cheatBarred(label)) return null;
     // A page left waiting (a vision's, a message's) turned first: Start would be taken by it.
     if (g.inPlay) await B.toPrompt(3000);
     await B.closeMenus();
@@ -1644,6 +1660,9 @@
   B.log.seer ??= [];
 
   /** The townsfolk with a conversation on this floor: [slot, x, y, record number]. */
+  /** karma/answers.ts: which answer is true (Story's and Modern's talk). */
+  let answersMod = null;
+  void import('/src/u4/game/karma/answers.ts').then((m) => (answersMod = m));
   B.people = () => {
     const n = g.monsters;
     const out = [];
@@ -1685,6 +1704,19 @@
       if (m.title === 'You say') {
         const a = (B.log.asked[who] ??= {});
         if (r.humility) return 'No';
+        // Story's and Modern's karma (karma/answers.ts): the first answer is the one that counts - the true one (a
+        // pledge's Yes, an intent asker's No, a secret's truth as the Eighths stand), the other only when asked again.
+        if (g.options.rules !== 'classic' && answersMod) {
+          const yes = answersMod.verdict(g, who, true);
+          const no = answersMod.verdict(g, who, false);
+          const first = yes === 'true' ? 'Yes' : no === 'true' ? 'No' : yes === 'false' ? 'No' : 'Yes';
+          if (!a.first) {
+            a.first = first;
+            st.again = st.topic;
+            return first;
+          }
+          return first === 'Yes' ? 'No' : 'Yes';
+        }
         if (!a.yes) {
           a.yes = true;
           st.again = st.topic;
@@ -2027,7 +2059,7 @@
   /** The run's log and a saved game posted to serve.mjs (screenshots/u4-pilot/<name>.json), beside the page's storage. */
   B.post = async (name, text) => {
     try {
-      await fetch(`http://localhost:5199/keep?name=${encodeURIComponent(name)}`, { method: 'POST', body: text });
+      await fetch(`${SERVER}/keep?name=${encodeURIComponent(name)}`, { method: 'POST', body: text });
       return true;
     } catch {
       return false;
@@ -2035,7 +2067,7 @@
   };
   B.keepLog = (name = 'log') => B.post(name, JSON.stringify(B.log, null, 1));
   /** A saved game kept by serve.mjs read back, to be put back by the title's Manage Saves (its text). */
-  B.fetchKept = async (name) => (await fetch(`http://localhost:5199/keep?name=${encodeURIComponent(name)}`)).text();
+  B.fetchKept = async (name) => (await fetch(`${SERVER}/keep?name=${encodeURIComponent(name)}`)).text();
 
   // --- Tours (plan 12b): places in turn, the revisits, Lord British.
   /** The square in Britannia of location `loc` (1-32), AVATAR.EXE's. */
@@ -2393,7 +2425,9 @@
     const what =
       before.k !== 0 && s.karma[v] === 0
         ? 'elevated'
-        : s.karma[6] > before.spirit || (v === 6 && s.karma[6] !== before.spirit)
+        : s.karma[6] > before.spirit ||
+            (v === 6 && s.karma[6] !== before.spirit) ||
+            (g.options.rules !== 'classic' && s.lastMeditation === hundredNow() && before.last !== s.lastMeditation)
           ? 'meditated'
           : before.last === hundredNow() && s.lastMeditation === before.last
             ? 'weary'
@@ -2564,8 +2598,8 @@
   B.fed = async ({ low = 5000, buy = true } = {}) => {
     const s = g.s;
     if (s.food >= low || g.battle || !alive()) return s.food;
-    if (!B.grindCheats && buy && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
-    for (let i = 0; i < 4 && s.food < low && B.grindCheats && !g.battle; i++) await B.cheat(/^Food \+100$/);
+    if (!B.playerCheats() && buy && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
+    for (let i = 0; i < 4 && s.food < low && B.playerCheats() && !g.battle; i++) await B.cheat(/^Food \+100$/);
     if (s.food < low) B.note('hungry', { food: Math.floor(s.food / 100), gold: s.gold });
     return s.food;
   };
@@ -2590,6 +2624,11 @@
     // The poisoned cured by Cure where it is mixed, before a healer's gold.
     if (B.cureAll && s.members.slice(0, s.size).some((m) => m.status === 'P')) await B.cureAll();
     const mem = () => s.members.slice(0, s.size);
+    // Story's dead raised by a healer with the Gold cheat's purse where it is short (Story charges no cheat; Modern's
+    // purse comes of its fights, bot.karmaQuest's; Classic's path as it was).
+    const dead = mem().filter((m) => m.status === 'D').length;
+    if (dead && g.options.rules === 'story' && B.playerCheats() && s.gold < 300 * dead)
+      await B.funds({ low: 300 * dead, want: 300 * dead + 100, keep: 'mend-funds' });
     const needs = () => mem().some((m) => m.status === 'D' || m.status === 'P');
     const low = () => mem().some((m) => m.status !== 'D' && m.hp < m.maxHp * below);
     if (!needs() && !low()) return 'well';
@@ -2825,6 +2864,11 @@
    * reagents (Paws, the nearest shop on the mainland: Ruling 2), then the rounds. `rounds` at most. The karma after.
    */
   B.raise = async ({ want = [0, 1, 3, 4, 5, 6], rounds = 30, keep = 'raise' } = {}) => {
+    // Story's and Modern's karma is played, never cheated: the karma quest (bot.karmaQuest) reads what is open.
+    if (g.options.rules !== 'classic') {
+      if (!B.karmaQuest) throw new Error('no karma quest in this bot');
+      return B.karmaQuest({ keep });
+    }
     if (B.grindCheats) return B.cheatVirtues(want, keep);
     const reagentsWanted = () => [0, 3, 5].some((v) => want.includes(v) && wants(v));
     // Tried again where the way there or a visit was given up (a fight on the road, a raising), or the purse ran
@@ -2861,6 +2905,488 @@
     B.note('raise done', { tries, karma: [...g.s.karma], gold: g.s.gold });
     return [...g.s.karma];
   };
+  // --- Story's and Modern's karma (task 13 of the karma plan): what is still open to each virtue read from the game's own
+  // model (karma/model.ts readVirtue, karma/sources.ts, the journal's hint button karma/hints.ts openHints), and played -
+  // never cheated. Nothing of the model is worked out here: the bot asks the game's modules.
+  let K = null;
+  const kReady = Promise.all([
+    import('/src/u4/game/karma/model.ts'),
+    import('/src/u4/game/karma/sources.ts'),
+    import('/src/u4/game/karma/hints.ts'),
+    import('/src/u4/game/karma/engine.ts'),
+  ]).then(([model, sources, hints, engine]) => (K = { model, sources, hints, engine }));
+  const kSources = () => K.sources.buildSources(g.data);
+  /** Virtue v's reading (karma/model.ts): its pools, debt and meter. */
+  B.reading = (v) => K.model.readVirtue(g.karma, kSources(), v, g.s.members[0].cls);
+  /** The journal's hint button for virtue v (karma/hints.ts openHints): what is still open, in the port's words. */
+  B.hints = (v) => K.hints.openHints(g, v);
+  /** Every virtue's meter, elevation and the hints' lines, for the log. */
+  B.karmaState = () =>
+    virtueNames().map((name, v) => {
+      const r = B.reading(v);
+      return {
+        name,
+        meter: g.s.karma[v],
+        elevated: g.karma.elevated[v],
+        word: +r.word.fill.toFixed(2),
+        action: +r.action.A.toFixed(1),
+        actionFill: r.action.fill === undefined ? null : +r.action.fill.toFixed(2),
+        deed: +r.deed.fill.toFixed(2),
+        debt: +r.action.debt.toFixed(1),
+        hints: B.hints(v),
+      };
+    });
+  /** Whether virtue v's pool still wants filling (the hints' own test: a pool under full, actions under 37). */
+  const poolWants = (r, pool, v) => {
+    if (pool === 'word') return r.word.fill < 1;
+    if (pool === 'deed') return r.deed.fill < 1;
+    return K.sources.QUEST_VIRTUES.has(v) ? (r.action.fill ?? 1) < 1 : r.action.A < 37;
+  };
+  /**
+   * The sources still open to virtue v in a pool that wants them (hints.ts open(): in the virtue's offer - neither late
+   * nor bonus, not the Avatar's own calling's companion, no misfortune - and neither done nor forfeit).
+   */
+  B.karmaOpen = (v) => {
+    const rec = g.karma;
+    const r = B.reading(v);
+    if (rec.elevated[v]) return [];
+    return kSources().all.filter(
+      (s) =>
+        !s.late &&
+        !s.bonus &&
+        s.pays.some(([pv]) => pv === v) &&
+        s.id !== `d:companion:${g.s.members[0].cls}` &&
+        !K.engine.MISFORTUNES.has(s.id) &&
+        !rec.done.includes(s.id) &&
+        !rec.forfeit.includes(s.id) &&
+        poolWants(r, s.pool, v),
+    );
+  };
+  /** The visions of virtue v seen (journal.ts: v * 3 + cycles - 1), as the cycles that gave them. */
+  const visionsOf = (v) => (g.journal?.visions ?? []).filter((n) => Math.floor(n / 3) === v).map((n) => (n % 3) + 1);
+  /** Townsman record `rec` of place `loc` talked to (Lord British's castle's two floors both looked on). What came of it. */
+  B.talkAt = async (loc, rec, { policy } = {}) => {
+    if (!(await B.into(loc))) return 'not reached';
+    for (const floor of loc === 1 ? [1, 2] : [null]) {
+      if (floor && !(await B.toFloor(floor))) continue;
+      const hit = B.people().find(([, , , r]) => r === rec);
+      if (hit) return B.talkTo(hit[0], policy ? { policy } : {});
+    }
+    return 'not here';
+  };
+  /** The talk's answers for the last gold given (Sacrifice's once): the plea's Yes, then Give and the whole purse. */
+  const lastGoldPolicy = () => (m, st) => {
+    if (m.title === 'Your Interest') {
+      if (!st.gave && g.s.gold >= 1) return ((st.gave = true), 'Give');
+      st.done = true;
+      return 'Take leave';
+    }
+    if (m.title === 'How much?') return { dial: g.s.gold };
+    if (m.title === 'You say') return 'Yes';
+    return null;
+  };
+  /** Into place `where` and a first honest trade there: the cheapest of what its shops sell, paid in full. */
+  B.tradeAt = async (where) => {
+    if (!(await B.into(where))) return 'not reached';
+    const shops = g.data.exe.shops;
+    const kinds = ['food', 'reagents', 'guild', 'inn', 'healer'].filter((k) => shops[k]?.byPlace?.[where - 1] > 0);
+    for (const floor of where === 1 ? [1, 2] : [null]) {
+      if (floor && !(await B.toFloor(floor))) continue;
+      for (const kind of kinds) {
+        if (g.karma.done.includes(`a:trade:${where}`)) return 'traded';
+        if (!B.counters(kind).length) continue;
+        const goods = g.data.exe.shops.guild.goods;
+        const want =
+          kind === 'food'
+            ? { packs: 1 }
+            : kind === 'reagents'
+              ? { cheapest: true }
+              : kind === 'guild'
+                ? { goods: [new RegExp(`^${goods[0]}`, 'i')] }
+                : kind === 'inn'
+                  ? { stay: true }
+                  : {};
+        const r = await B.shop(kind, want);
+        B.note('trade', { where, kind, r: typeof r === 'object' ? 'shopped' : r, traded: g.karma.done.includes(`a:trade:${where}`) });
+      }
+    }
+    return g.karma.done.includes(`a:trade:${where}`) ? 'traded' : 'no trade';
+  };
+  /** A dungeon's mouth entered and left by its own ladder (its deed, `d:dungeon`). Whether entered. */
+  B.dungeonPeek = async (loc) => {
+    await B.mend();
+    if (!(await B.enterDungeon(loc))) return 'not entered';
+    await B.dungeon([{ out: true, locs: [loc] }]);
+    await B.toPrompt();
+    return g.inDungeon ? 'still below' : 'entered';
+  };
+  /** A gem peered into (bought at the nearest guild where none is held). */
+  B.peer = async () => {
+    if (!g.s.gems) {
+      const goods = g.data.exe.shops.guild.goods;
+      for (const loc of shopsOf('guild').slice(0, 2)) {
+        if (!(await B.into(loc))) continue;
+        await B.shop('guild', { goods: [new RegExp(`^${goods[1]}`, 'i')] });
+        if (g.s.gems) break;
+      }
+      if (g.town) await B.leave();
+    }
+    if (!g.s.gems) return 'no gem';
+    await B.toPrompt();
+    if (!(await B.cmd(/^Peer at a gem/))) return 'no peer';
+    await B.drive(() => null, { max: 20 });
+    await B.toPrompt();
+    return 'peered';
+  };
+  /** The first camp: out in Britannia, off the horse, Hole up. */
+  B.camp = async () => {
+    await B.toPrompt();
+    if (g.town) await B.leave();
+    if (g.s.location !== 0 || B.ship()) return 'not here';
+    if (B.onHorse()) await B.cmd(/^Dismount$/);
+    await B.toPrompt();
+    if (Math.floor(g.s.moves / 100) === g.s.lastCamp) await B.toNextHundred();
+    await B.cmd(/^Hole up$/);
+    await B.toPrompt();
+    return 'camped';
+  };
+  /**
+   * Spells a first time (Spirituality's): each reagent first mixed (a spell with it, of the reagents held or sold), each
+   * spell first cast that works at the prompt in Britannia (an aura, the winds; Heal where one is hurt). `mixes` and
+   * `casts` the source ids open. What was done.
+   */
+  const CAST_HERE = ['Winds', 'Protection', 'Quickness', 'Jinx', 'Heal', 'View', 'Negate'];
+  B.firstSpells = async ({ mixes = [], casts = [] } = {}) => {
+    const out = [];
+    const sold = [0, 1, 2, 3, 4, 5];
+    const can = (sp) => recipeOf(sp).every((r) => sold.includes(r) || g.s.reagents[r] > 0);
+    const plan = [];
+    // A spell for each reagent not yet mixed, the fewest reagents first.
+    for (const id of mixes) {
+      const r = Number(id.slice(id.lastIndexOf(':') + 1));
+      const sps = [...Array(26).keys()]
+        .filter((sp) => recipeOf(sp).includes(r) && can(sp))
+        .sort((a, b) => recipeOf(a).length - recipeOf(b).length);
+      if (sps.length && !plan.some((sp) => recipeOf(sp).includes(r))) plan.push(sps[0]);
+    }
+    // The spells to cast that work here (Negate last: it bars the rest).
+    const toCast = CAST_HERE.map((n) => B.spellIndex(n)).filter((sp) => sp >= 0 && casts.includes(`a:spell:${sp}`) && can(sp));
+    for (const sp of toCast) if (!plan.includes(sp)) plan.push(sp);
+    const need = {};
+    for (const sp of plan) for (const r of recipeOf(sp)) if (sold.includes(r)) need[r] = (need[r] ?? 0) + 1;
+    const lack = Object.entries(need)
+      .map(([r, n]) => [Number(r), n - g.s.reagents[r]])
+      .filter(([, n]) => n > 0);
+    if (lack.length) {
+      for (const loc of shopsOf('reagents')
+        .filter((l) => l !== 14)
+        .slice(0, 2)) {
+        if (!(await B.into(loc))) continue;
+        await B.shop('reagents', { each: lack });
+        break;
+      }
+      if (g.town) await B.leave();
+    }
+    for (const sp of plan) {
+      const name = g.data.exe.spellNames[sp];
+      if (recipeOf(sp).some((r) => g.s.reagents[r] < 1)) continue;
+      // Mixed again where a reagent of it is still to be mixed a first time (a mixture held already: the cheat's).
+      const firstMix = recipeOf(sp).some((r) => mixes.includes(`a:mix:${r}`));
+      if (g.s.mixtures[sp] < 1 || firstMix) await B.mix(name, 1);
+      out.push(`mixed ${name}`);
+    }
+    if (g.town) await B.leave();
+    for (const sp of toCast) {
+      const name = g.data.exe.spellNames[sp];
+      if (g.s.mixtures[sp] < 1) continue;
+      if (/^Heal/i.test(name) && !g.s.members.slice(0, g.s.size).some((m) => m.status !== 'D' && m.hp < m.maxHp)) continue;
+      // The magic waited for where the casters have too little (a turn a point).
+      if (casterFor(sp) < 0) await B.pass(Math.min(60, g.data.exe.spellMp[sp] * 2));
+      const target = /^Heal/i.test(name) ? g.s.members.findIndex((m, i) => i < g.s.size && m.status !== 'D' && m.hp < m.maxHp) : null;
+      const ok = await B.cast(name, { dir: 'up', target });
+      out.push(`cast ${name} ${ok}`);
+    }
+    return out;
+  };
+  /**
+   * The task that would do source `s` (a source id of sources.ts): its key (one task may do several sources), what it
+   * costs (rough moves) and how it is played - or null where the bot has no way to it (yet).
+   */
+  const taskFor = (s) => {
+    const id = s.id;
+    const far = (loc) => (loc ? worldFar(...B.square(loc)) : 0);
+    const talk = (where, who) => ({
+      key: `talk ${where}.${who}`,
+      cost: 30 + far(where),
+      run: () => B.talkAt(where, who),
+    });
+    // Words: a question's asker, or a lead's teller (the first of them).
+    if (id.startsWith('w:')) return s.where && s.who ? talk(s.where, s.who) : null;
+    const [kind, what] = [id.split(':')[1], id.slice(id.indexOf(':', 2) + 1)];
+    if (id.startsWith('a:')) {
+      if (['alms', 'almsPromised', 'beggarHeard', 'prisoner'].includes(kind)) {
+        const [where, who] = what.split('.').map(Number);
+        return talk(where, who);
+      }
+      if (kind === 'vendor')
+        return {
+          key: `vendor ${s.where}`,
+          cost: 60 + far(s.where),
+          run: async () => (await B.into(s.where)) && B.shop('reagents', { cheapest: true }),
+        };
+      if (kind === 'trade') return { key: `trade ${s.where}`, cost: 60 + far(s.where), run: () => B.tradeAt(s.where) };
+      if (kind === 'shrine') return shrineTask(Number(what));
+      if (kind === 'hawkwind' || id === 'a:hawkwindFirst')
+        return { key: 'hawkwind', cost: 40 + far(1), run: async () => (await B.into(1)) && (await B.toFloor(1)) && B.shop('hawkwind') };
+      if (kind === 'lbHelp') return { key: 'lord british', cost: 40 + far(1), run: () => B.lordBritish() };
+      if (kind === 'gate') {
+        const to = Number(what);
+        return { key: `gate ${to}`, cost: 300, run: async () => (g.town && (await B.leave()), B.gate(to)) };
+      }
+      if (kind === 'mix' || kind === 'spell') {
+        const r = kind === 'mix' ? Number(what) : null;
+        if (r !== null && r > 5 && !g.s.reagents[r]) return null; // nightshade and mandrake: found, never sold
+        return { key: 'spells', cost: 150, run: () => B.firstSpells({ mixes: openIds('a:mix:'), casts: openIds('a:spell:') }) };
+      }
+      if (kind === 'peer') return { key: 'peer', cost: 120, run: () => B.peer() };
+      if (kind === 'camp') return { key: 'camp', cost: 40, run: () => B.camp() };
+      if (kind === 'bloodFirst')
+        return {
+          key: 'blood',
+          cost: 60 + far(1),
+          run: async () => {
+            if (g.s.members[0].hp < 400) await B.lordBritish();
+            return (await B.into(1)) && (await B.toFloor(1)) && B.bloodAt();
+          },
+        };
+      // The last gold: a gift is 99 at most (talk.ts give), so only where the purse holds no more.
+      if (kind === 'lastGold' && (g.s.gold < 1 || g.s.gold > 99)) return null;
+      if (kind === 'lastGold')
+        return {
+          key: 'last gold',
+          cost: 80 + far(6),
+          run: async () => {
+            if (!(await B.into(6))) return 'not reached';
+            const b = B.people().find(([sl]) => beggar(sl));
+            return b ? B.talkTo(b[0], { policy: lastGoldPolicy }) : 'no beggar';
+          },
+        };
+      if (kind === 'healer') {
+        // A companion healed by a healer, paid (the first): where one is hurt and the purse holds 200.
+        const hurtOne = g.s.members.slice(1, g.s.size).some((m) => m.status !== 'D' && m.hp < m.maxHp);
+        if (what !== 'heal' || !hurtOne || g.s.gold < 250) return null;
+        return {
+          key: 'healer',
+          cost: 80 + far(6),
+          run: async () => {
+            for (const loc of shopsOf('healer').slice(0, 2))
+              if ((await B.into(loc)) && typeof (await B.shop('healer')) === 'object') return 'healed';
+            return 'no healer';
+          },
+        };
+      }
+      return null;
+    }
+    if (id.startsWith('d:')) {
+      const v = Number(what);
+      if (kind === 'town') return { key: `town ${s.where}`, cost: 30 + far(s.where), run: () => B.into(s.where) };
+      if (kind === 'shrine' || kind === 'vision1' || kind === 'vision2') return shrineTask(v);
+      if (kind === 'companion')
+        return B.companions().some((c) => c.virtue === v && c.now)
+          ? { key: `join ${5 + v}`, cost: 60 + far(5 + v), run: () => B.join(5 + v) }
+          : null;
+      if (kind === 'dungeon') {
+        const loc = v === 7 ? 0x17 : 0x11 + v;
+        return { key: `dungeon ${loc}`, cost: 250 + far(loc), run: () => B.dungeonPeek(loc) };
+      }
+      if (kind === 'thing') {
+        if (what === 'book')
+          return { key: 'book', cost: 200 + far(B.thingRows().find((r) => r.what === 'book')?.place ?? 0), run: () => B.searchAt('book') };
+        if (what === 'bell') return { key: 'bell', cost: 1500, run: () => B.searchAt('bell') };
+        return null;
+      }
+      if (kind === 'rune') {
+        const row = B.runeRows()[v];
+        return row && !row.held ? { key: `rune ${row.place}`, cost: 200 + far(row.place), run: () => B.findRune(row.place) } : null;
+      }
+      if (kind === 'stone' && v < 6) return { key: `stone ${0x11 + v}`, cost: 3000, run: () => B.stoneAt(0x11 + v) };
+      return null;
+    }
+    return null;
+  };
+  const openIds = (prefix) =>
+    kSources()
+      .all.filter((s) => s.id.startsWith(prefix) && !g.karma.done.includes(s.id))
+      .map((s) => s.id);
+  /**
+   * A meditation at virtue v's shrine for what it pays before the elevation: its first entry and cycle, and a vision not
+   * yet seen (one cycle, then two). Its weariness (one meditation a hundred moves) weighed in the cost.
+   */
+  const shrineTask = (v) => {
+    if (!(g.s.runes & (1 << v))) return null;
+    if (v === 7 && !(g.s.items & (1 << 8)) && (B.log.hornTries ?? 0) >= 2) return null;
+    const seen = visionsOf(v);
+    const cycles = [1, 2, 3].find((c) => !seen.includes(c)) ?? 1;
+    const at = v === 6 ? [B.gates()[4].x, B.gates()[4].y] : shrineSquare(v);
+    const weary = g.s.lastMeditation === hundredNow() ? 100 : 0;
+    return {
+      key: `shrine ${v}`,
+      cost: 120 + worldFar(...at) + weary + (v === 7 ? 400 : v === 6 ? 300 : 0),
+      run: () => shrineVisit(v, cycles),
+    };
+  };
+  /** Virtue v's shrine meditated `cycles` (Humility's horn fetched first). What came of it. */
+  const shrineVisit = async (v, cycles) => {
+    if (v === 7 && !(g.s.items & (1 << 8))) {
+      B.log.hornTries = (B.log.hornTries ?? 0) + 1;
+      if (!(await B.fetchHorn())) return 'no horn';
+    }
+    const r = await B.shrine(v, { cycles });
+    await B.toPrompt();
+    if (g.town) await B.leave();
+    return r;
+  };
+  /** The action virtues' fights (Compassion, Valor, Justice, Honor: victories, mercy, none fled) - the grind's. */
+  const fightTask = (vs) => ({
+    key: 'fights',
+    cost: 400,
+    run: () =>
+      B.grind({
+        until: () => vs.every((v) => g.karma.elevated[v] || B.reading(v).action.A >= 37),
+        max: 1500,
+        keep: 'karma-fights',
+      }),
+  });
+  /**
+   * The tasks for every open source of the virtues `left` (indices), each weighed by the points it pays those virtues,
+   * the best (points for the moves) first: { key, cost, value, ids, run }.
+   */
+  B.karmaTasks = (left = [...Array(VIRTUE_COUNT).keys()].filter((v) => !g.karma.elevated[v])) => {
+    const tries = (B.log.karmaTries ??= {});
+    const tasks = new Map();
+    for (const v of left) {
+      const r = B.reading(v);
+      // A debt to atone at the virtue's own shrine (a wrong to put right is its asker's or vendor's: talk below).
+      if (r.action.debt > 0.01 && Object.keys(g.karma.debt[v] ?? {}).some((k) => !g.karma.open.includes(k))) {
+        const t = shrineTask(v);
+        if (t) {
+          const had = tasks.get(t.key) ?? { ...t, run: () => shrineVisit(v, 3), value: 0, ids: [] };
+          had.value += 6;
+          had.ids.push(`atone ${v}`);
+          tasks.set(t.key, had);
+        }
+      }
+      for (const s of B.karmaOpen(v)) {
+        const t = taskFor(s);
+        if (!t || (tries[t.key] ?? 0) >= 2) continue;
+        const pts = s.pays.find(([pv]) => pv === v)[1] * (s.weight ?? 1);
+        const had = tasks.get(t.key) ?? { ...t, value: 0, ids: [] };
+        had.value += pts;
+        if (!had.ids.includes(s.id)) had.ids.push(s.id);
+        tasks.set(t.key, had);
+      }
+      // An action virtue's actions short of full: its fights.
+      if (!K.sources.QUEST_VIRTUES.has(v) && r.action.A < 37 && (tries.fights ?? 0) < 6) {
+        const t = fightTask(left.filter((x) => !K.sources.QUEST_VIRTUES.has(x)));
+        const had = tasks.get(t.key) ?? { ...t, value: 0, ids: [] };
+        had.value += Math.min(4, 37 - r.action.A);
+        had.ids.push(`actions ${v}`);
+        tasks.set(t.key, had);
+      }
+    }
+    return [...tasks.values()].sort((a, b) => b.value / b.cost - a.value / a.cost);
+  };
+  /**
+   * Story's and Modern's virtues raised and elevated by what is still open to them (the hint button's list, read
+   * through the game's model): each pass, a virtue at 99 is elevated at its shrine; else the task that does the most
+   * open sources for the virtues still short, for the least travel, is played - talk (questions, leads, beggars,
+   * prisoners), the shops (vendors, honest trades, Hawkwind, the blood), the shrines (first cycles, the visions,
+   * atonement), the deeds (a town, a companion, a dungeon's mouth, the book), the firsts (gates, spells, a gem, a camp)
+   * and fights for the action virtues. A task tried twice with nothing new is let be. A save kept at each elevation
+   * (`<keep>-eighth-<v>`, for the karma report) and every few tasks. What stands at the end, by virtue.
+   */
+  B.karmaQuest = async ({ keep = 'karma', max = 160 } = {}) => {
+    await kReady;
+    await mods;
+    const tries = (B.log.karmaTries ??= {});
+    const steps = (B.log.karmaSteps ??= []);
+    const short = () => [...Array(VIRTUE_COUNT).keys()].filter((v) => !g.karma.elevated[v]);
+    for (let n = 0; n < max && alive(); n++) {
+      await B.toPrompt();
+      if (g.battle) await B.fight();
+      const left = short();
+      if (!left.length) break;
+      // The dead raised by a healer (300 each): the purse filled first where it is short (Story's cheat, Modern's fights).
+      const dead = g.s.members.slice(0, g.s.size).filter((m) => m.status === 'D').length;
+      // One raising's at a time, the grind kept short (it raises the dead itself as the gold comes): the tasks go on.
+      if (dead && g.s.gold < 300) await B.funds({ low: 300, want: 320, max: 1500, keep: `${keep}-funds` });
+      await B.mend();
+      await B.fed();
+      // A virtue at 99: elevated at its shrine (three cycles), the nearest first.
+      const ready = left.filter((v) => g.s.karma[v] === 99 && g.s.runes & (1 << v) && (tries[`eighth ${v}`] ?? 0) < 3);
+      if (ready.length) {
+        const at = (v) => (v === 6 ? [B.gates()[4].x, B.gates()[4].y] : shrineSquare(v));
+        ready.sort((a, b) => worldFar(...at(a)) - worldFar(...at(b)));
+        const v = ready[0];
+        tries[`eighth ${v}`] = (tries[`eighth ${v}`] ?? 0) + 1;
+        const r = await shrineVisit(v, 3);
+        steps.push([g.s.moves, `eighth ${virtueNames()[v]}`, r]);
+        B.note('karma eighth', { virtue: virtueNames()[v], r, elevated: g.karma.elevated[v] });
+        if (g.karma.elevated[v]) {
+          // Saved where it can be (not in a town or a fight), so the kept save is this elevation's, not an older one.
+          for (let k = 0; k < 6 && !(await B.save()) && alive(); k++) {
+            await B.toPrompt();
+            if (g.battle) await B.fight();
+            if (g.town) await B.leave();
+            else await B.pass(1);
+          }
+          await B.keep(`${keep}-eighth-${v}`);
+          await B.keepLog();
+        }
+        continue;
+      }
+      const tasks = B.karmaTasks(left);
+      if (!tasks.length) {
+        B.note('karma quest: nothing open the bot can do', { left: left.map((v) => virtueNames()[v]) });
+        break;
+      }
+      const best = tasks[0];
+      const before = g.karma.done.length + g.karma.forfeit.length;
+      const meters = [...g.s.karma];
+      let r;
+      try {
+        r = await best.run();
+      } catch (e) {
+        r = `error: ${e.message}`;
+      }
+      await B.toPrompt();
+      if (g.town) await B.leave();
+      const gained = g.karma.done.length + g.karma.forfeit.length - before;
+      const moved = g.s.karma.some((k, v) => k !== meters[v]);
+      // A task that did nothing new counts against it; one that did is tried again while open.
+      tries[best.key] = gained || moved ? 0 : (tries[best.key] ?? 0) + 1;
+      if (best.key === 'fights') tries.fights = (tries.fights ?? 0) + 1;
+      const row = [
+        g.s.moves,
+        best.key,
+        typeof r === 'object' ? JSON.stringify(r)?.slice(0, 80) : r,
+        gained,
+        best.ids.slice(0, 6).join(' '),
+      ];
+      steps.push(row);
+      if (steps.length > 400) steps.splice(0, steps.length - 400);
+      B.note('karma task', { task: best.key, r: row[2], gained, karma: g.s.karma.join(',') });
+      if (n % 6 === 5) {
+        await B.save();
+        await B.keep(`${keep}-quest`);
+        await B.keepLog();
+      }
+    }
+    const out = B.karmaState();
+    void B.post(`${keep}-state`, JSON.stringify(out, null, 1));
+    B.note('karma quest done', { karma: g.s.karma.join(','), elevated: g.karma.elevated.join(',') });
+    return out.map((x) => `${x.name} ${x.elevated ? 'Eighth' : x.meter}`);
+  };
   /**
    * Gold for the virtues' buying (the reagents' honesty, justice and honor, the alms' compassion), in every mode: where
    * the purse holds under `low`, the grind's fights beside Lord British's castle (B.grind: auto combat, the chests
@@ -2870,7 +3396,7 @@
   B.funds = async ({ low = 40, want = 400, keep = 'funds', max = 6000 } = {}) => {
     if (g.s.gold >= low || !alive()) return null;
     B.note('funds', { gold: g.s.gold, want });
-    if (B.grindCheats) {
+    if (B.playerCheats()) {
       for (let i = 0; i < 4 && g.s.gold < want; i++) await B.cheat(/^Gold \+500$/);
       B.note('funds done', { gold: g.s.gold, by: 'cheat' });
       return { gold: g.s.gold, by: 'cheat' };
@@ -2903,7 +3429,8 @@
   };
   /** Classic's grind by the cheats: valor to 99, the levels till the Avatar's hit points are `maxHp`. What came of it. */
   B.cheatGrind = async ({ valor = 99, maxHp = 800, keep = 'grind' } = {}) => {
-    if (g.s.karma[2] !== 0 && g.s.karma[2] < valor) await B.cheat(/^Raise a virtue/, new RegExp(`^${virtueNames()[2]}$`));
+    if (g.options.rules === 'classic' && g.s.karma[2] !== 0 && g.s.karma[2] < valor)
+      await B.cheat(/^Raise a virtue/, new RegExp(`^${virtueNames()[2]}$`));
     for (let i = 0; i < 8 && g.s.members[0].maxHp < maxHp; i++) {
       const hp = g.s.members[0].maxHp;
       await B.cheat(/^Raise every level$/);
@@ -2982,11 +3509,14 @@
     while (turns < max && alive() && !until()) {
       await B.toPrompt();
       const mem = s().members.slice(0, s().size);
-      if (levelDue() || mem.some((m) => m.status === 'D' || m.hp < m.maxHp * 0.5)) {
-        if (mem.some((m) => m.status === 'D' || m.status === 'P')) await B.mend();
+      // The dead are gone to a healer for only with a raising's gold (300): broke, the fights go on to earn it (Modern
+      // takes no Gold cheat - a grind for gold with two dead went to Lord British and back for ever).
+      const deadPaid = mem.some((m) => m.status === 'D') && s().gold >= 300;
+      if (levelDue() || deadPaid || mem.some((m) => m.status !== 'D' && m.hp < m.maxHp * 0.5)) {
+        if (deadPaid || mem.some((m) => m.status === 'P')) await B.mend();
         const hp0 = s().members[0].maxHp;
         // Lord British not reached a while ago (his floor's way shut): the grind goes on, resting outside, a while.
-        if (s().moves < lbAfter && !mem.some((m) => m.status === 'D')) {
+        if (s().moves < lbAfter && !deadPaid) {
           if (g.town) await B.leave();
           if (!(await B.rest(0.5))) await B.pass(1);
           turns++;
@@ -3111,11 +3641,11 @@
     // Cure mixed ahead (`cures` of them): Modern's poison stops at one hit point, but nothing mends while it lasts.
     if (cures && s.mixtures[B.spellIndex('Cure')] < cures / 2 && s.gold > reserve + 100) out.cure = await B.readySpell('Cure', cures);
     // With the grind cheats, food by the cheat alone (the owner's: the grocer is a sink of gold, nothing to test).
-    if (B.grindCheats) {
+    if (B.playerCheats()) {
       for (let i = 0; i < 12 && s.food < food * 100 && !g.battle; i++) await B.cheat(/^Food \+100$/);
       out.food = { cheat: Math.floor(s.food / 100) };
     }
-    const packs = B.grindCheats ? 0 : Math.min(99, Math.ceil((food * 100 - s.food) / 2500));
+    const packs = B.playerCheats() ? 0 : Math.min(99, Math.ceil((food * 100 - s.food) / 2500));
     // The nearest grocer's, the next where its merchant is not met across the counter.
     for (const loc of packs > 0 && s.gold > reserve ? shopsOf('food').slice(0, 3) : []) {
       if (!(await B.into(loc))) continue;
@@ -3665,6 +4195,8 @@
   /** The goals below now (bot.dungeon's), and the first of them not met. */
   let dList = [];
   const curGoal = () => dList.find((x) => !goalMet(x)) ?? null;
+  /** Rooms come into below, by square ("loc,z,x,y"), for roomFight's back and forth: kept across its fights. */
+  const roomBacks = {};
   /**
    * In a room's fight (combat.ts): Auto combat plays while foes stand and none of the party is badly hurt (a member
    * awake under a quarter of their hit points: Ruling 5); then - or handed back - each member's turn is the bot's:
@@ -3690,18 +4222,32 @@
     let asked = 0;
     /** The room in play ("loc,z,x,y"): walked straight into the next room, the fight goes on - its own stall, Slay and way out. */
     let roomAt = null;
+    // Rooms walked into, by square, across fights (roomBacks): two rooms walked between for ever (Hythloth's level 6,
+    // rooms 7, 8 and 9), or one fled from and come back to each move (its dragon, level 3).
+    const roomVisits = roomBacks;
     for (let n = 0; n < 6000 && g.battle && alive(); n++) {
       const b = g.battle;
       const s = g.s;
       const here = `${s.location},${s.z},${s.x},${s.y}`;
+      if (b.room && roomAt === null) roomVisits[here] = (roomVisits[here] ?? 0) + 1;
       if (b.room && here !== roomAt) {
         // Level 6's rooms 39 and 40 (water and void between their halves): "out by any side" kept from a room before,
         // each left by the side the party came in by, back into the other, for ever.
         if (roomAt !== null) B.note('room: into the next', { from: roomAt, to: here, room: b.room.number });
+        if (roomAt !== null) roomVisits[here] = (roomVisits[here] ?? 0) + 1;
         roomAt = here;
         [stall, stallSig, leaving, slain, planSide] = [0, '', false, false, null];
       }
       const foes = b.foes.some(Boolean);
+      // A room come back to again and again with its foes standing (walked out of each time, weak or handed back): with
+      // the grind cheats, Slay every foe (development tier, no karma), recorded as the Abyss's stalls are.
+      if (b.room && foes && !slain && B.grindCheats && (roomVisits[here] ?? 0) >= 3 && B.waiting() && b.turn >= 0) {
+        slain = true;
+        B.note('room: back and forth, slain', { room: b.room.number, at: here, visits: roomVisits[here] });
+        roomVisits[here] = 0;
+        await B.cheatHere(/^Slay every foe$/);
+        continue;
+      }
       // Badly hurt: the party still on the field has under a third of its hit points left (Ruling 5).
       const onField = s.members.slice(0, s.size).filter((m, i) => b.party[i]);
       // In the Abyss a room is fought out (plan 12e: walking out under the foes' blows cost three members at once, the
@@ -4612,7 +5158,7 @@
       // with the grind cheats, Full restore, each recorded (bot.restoreReport) for tests of those losses later.
       if (
         goal.abyss !== undefined &&
-        B.grindCheats &&
+        B.playerCheats() &&
         restoredAt !== s.moves &&
         !raiseable() &&
         (restoredAt = s.moves) >= 0 &&
@@ -4758,7 +5304,13 @@
     const here = B.region(...(g.town ? B.square(g.s.location) : [g.s.x, g.s.y]));
     const local = [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].find((l) => B.region(...B.square(l)) === here);
     // Below already (taken up there): on from where the party stands.
-    if (!g.inDungeon && (local ? !(await B.enterDungeon(local)) : !(await intoHythloth()))) return 'not below';
+    // Tried again where a fight on the way or the horse turned the party from the door (Story's and Modern's runs gave
+    // up here twice, a step from Despise's).
+    for (let t = 0; t < 3 && !g.inDungeon && alive(); t++) {
+      if (local) await B.enterDungeon(local);
+      else await intoHythloth();
+    }
+    if (!g.inDungeon) return 'not below';
     const r = await B.dungeon([...parts.map((p) => ({ key: p })), { out: true, locs: B.goodExits() }]);
     B.note('key parts', { r, items: g.s.items });
     return r;
@@ -5238,7 +5790,10 @@
     const all = (f) => s().karma.every(f);
     // Classic's humility by the raise's humble answers too (B.round), where 12b's places left it short.
     const raiseWant = () => (g.options.rules === 'classic' ? [0, 1, 3, 4, 5, 6, 7] : [0, 1, 3, 4, 5, 6]);
-    const grindDone = () => (s().karma[2] >= B.grindTarget.valor || s().karma[2] === 0) && s().members[0].maxHp >= B.grindTarget.maxHp;
+    // Classic's valor by the grind too; Story's is played (the karma quest's victories), the grind its levels alone.
+    const grindDone = () =>
+      (g.options.rules !== 'classic' || s().karma[2] >= B.grindTarget.valor || s().karma[2] === 0) &&
+      s().members[0].maxHp >= B.grindTarget.maxHp;
     const steps = [
       [
         'title',
@@ -5295,10 +5850,15 @@
       [
         'raise',
         // Valor and humility come by the fights and the humble answers on the way (12b's); the rest by the hub's rounds.
-        () => raiseWant().every((v) => s().karma[v] >= 99 || s().karma[v] === 0),
+        // Story's and Modern's: the karma quest (bot.karmaQuest), which elevates each virtue as it reaches 99.
+        () => (g.options.rules === 'classic' ? raiseWant().every((v) => s().karma[v] >= 99 || s().karma[v] === 0) : all((k) => k === 0)),
         () => B.raise({ want: raiseWant(), rounds: 60, keep: `${keep}-raise` }),
       ],
-      ['shrines', () => all((k) => k === 0), () => B.shrineTour({ keep: `${keep}-shrine` })],
+      [
+        'shrines',
+        () => all((k) => k === 0),
+        () => (g.options.rules === 'classic' ? B.shrineTour({ keep: `${keep}-shrine` }) : B.karmaQuest({ keep: `${keep}-karma` })),
+      ],
       ['join2', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
       [
         'below',
@@ -5320,6 +5880,8 @@
           return [r, B.wordsNeeded()];
         },
       ],
+      // Story's and Modern's virtues still short after below (its things, depths and fights fill some): the quest again.
+      ['karma2', () => all((k) => k === 0), () => B.karmaQuest({ keep: `${keep}-karma` })],
       ['end', () => false, () => B.end({ keep: `${keep}-e` })],
     ];
     const out = [];
@@ -5386,6 +5948,17 @@
    */
   B.below = async ({ keep = 'b', only = null } = {}) => {
     const s = () => g.s;
+    // Each guild tried in turn (provision's nearest-reachable pick missed Buccaneer's Den's, by ship), the keys alone.
+    const keysFirst = async () => {
+      const goods = g.data.exe.shops.guild.goods;
+      const guilds = g.data.exe.shops.guild.byPlace.map((h, i) => (h ? i + 1 : 0)).filter(Boolean);
+      for (const loc of guilds) {
+        if (s().keys >= 2 || s().gold < 50) break;
+        if (await B.into(loc)) await B.shop('guild', { goods: [new RegExp(`^${goods[2]}`, 'i')] });
+      }
+      if (g.town) await B.leave();
+      B.note('keys', { keys: s().keys });
+    };
     const has = (b) => holds(b);
     const steps = [
       ['means', () => false, async () => (await B.mend(), await B.provision({ cures: 8, ranged: 4 }))],
@@ -5420,9 +5993,11 @@
         async () => (await B.provision({ food: 400, torches: 8, keys: 4, cures: 8 }), await B.stoneAt(loc, { keep: `${keep}-stone` })),
       ]),
       ['balloon', () => (s().stones & 0x40) !== 0, () => B.whiteStone()],
-      ['cove', () => has(ITEMS.candle), () => B.cove()],
+      // Hythloth's ladder in Lord British's castle is behind a locked door: keys bought first where none are held (a
+      // bump never jimmies, Jimmy from the menu spends one; the means' purse may have bought none).
+      ['cove', () => has(ITEMS.candle), async () => (await keysFirst(), await B.cove())],
       ['blackStone', () => (s().stones & 0x80) !== 0, () => B.blackStone()],
-      ['key', () => [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(has), () => B.keyParts()],
+      ['key', () => [ITEMS.keyT, ITEMS.keyL, ITEMS.keyC].every(has), async () => (await keysFirst(), await B.keyParts())],
     ];
     const out = [];
     B.log.leg ??= [];
