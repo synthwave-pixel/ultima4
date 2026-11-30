@@ -843,3 +843,29 @@ Decided, and written into the spec (which now holds the whole model; it wins whe
   | Horses | 1 | Paws |
 
   That is 46 shops in 15 places (all but Magincia).
+
+## Round 13: the owner's answers to round 12, and a lock found and closed (2026-11-29)
+
+**Decided.**
+- **Owning up** clears the penalty, but the question's word is forfeit: a word pays only on a true first answer.
+- **Hints show the gold owed** to a vendor: the one number they show.
+- **An owed vendor** costs Honesty -4, Justice -2, Honor -2.
+
+**A lock found, and closed.** Forfeit words never come back, so enough boasts could put a word pool past filling.
+Humility's words fill at 36 of 54; ten boasts would leave 34. The spec now has a **guard**:
+`bar = min(2/3 x offered, raw + open)`. The bar never rises above what is still to be had. The forfeiter fills the
+pool by doing everything left: a cost, never a lock. The skull's mark is covered by surplus. With no surplus and
+nothing left to do, casting the skull at the Abyss lifts it, and that needs no elevation.
+
+**The slack before the guard**, a third of each offer:
+
+| Virtue | Words | Quest actions |
+|---|---|---|
+| Honesty | 14 | 7.7 |
+| Compassion | 9.7 | - |
+| Valor | 15.7 | - |
+| Justice | 17 | - |
+| Sacrifice | 10.7 | 9 |
+| Honor | 15.3 | - |
+| Spirituality | 13 | 16.2 |
+| Humility | 18 (nine boasts) | 7.3 |

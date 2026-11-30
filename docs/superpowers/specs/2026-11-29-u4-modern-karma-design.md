@@ -84,7 +84,13 @@ A new character therefore starts at **37, 42, 47 or 52**, against 1985's 50, 55,
 From the start to 99 is 62: words 25, actions 20 less 5 a pick, deeds 17.
 
 **Filling by share.** Each once-only source has raw points and a weight (default 1).
-- A pool is full when the player holds two thirds of what that virtue offers in it: `fill = raw / (2/3 x offered)`.
+- A pool is full when the player holds two thirds of what that virtue offers in it: `fill = raw / bar`, where
+  `bar = min(2/3 x offered, raw + open)`.
+  - `open` is what is still to be had: sources neither done nor forfeit, and reachable (before elevation, for deeds
+    and a quest virtue's actions).
+  - The second term is the **guard**: the bar never rises above what is left. A player who has forfeited or missed
+    too much to reach two thirds fills the pool by doing everything still open. That costs more, but it never locks
+    them out.
 - For deeds, and for a quest virtue's actions, `offered` counts only sources reachable before that virtue's own
   elevation. The Abyss's altars and the like don't count toward it, though they still pay.
 - Honor's finds and Valor's depths are **bonus** sources the same way: they pay, but don't count in `offered`.
@@ -104,7 +110,10 @@ From the start to 99 is 62: words 25, actions 20 less 5 a pick, deeds 17.
   hundred moves ("weary"), still applies; it is the shrine's rule, not the model's.
 - **Three kinds of wrong**, by how each is mended:
   - **Put right**: a boast, a lie and a vendor paid short are penalties only until the player makes them good.
-    Answering the same asker truly later clears that asker's penalty; repaying a vendor clears theirs (below).
+    Answering the same asker truly later clears that asker's penalty, but the question's word is **forfeit**: a word
+    pays only when the first answer was true. Repaying a vendor clears theirs (below). So a lie told for a secret
+    (13.12 and 13.13 tell where the mystic arms lie) costs a little for good, which the pool's third of slack
+    absorbs, and the guard keeps even a habitual boaster able to fill it.
   - **Atoned**: the rest (a town's chest, attacking the innocent, a confession belied, Jude's promise broken,
     Modern's kills) stay in the debt until atonement or the action virtues' gains pay them.
   - **The mark**: the skull, below.
@@ -120,8 +129,8 @@ Each pool's share of the meter:
   nothing. The mark is not a debt, and no shrine atones it.
 - The mark is covered by the virtue's surplus (what is left after forgiveness). Only what the surplus can't cover
   comes off the meter.
-- It never blocks 99. With less than 1 of surplus, over a third of the virtue's word sources are still open, so one
-  more covers it.
+- It never blocks 99 for good. Any source done past full covers it. Where nothing is left to do (a pool filled by
+  the guard, below), casting the skull at the Abyss lifts it, and that needs no elevation.
 - Casting the skull into the Abyss, the game's own end for it, lifts the mark.
 - For an elevated virtue, an uncovered mark takes the Eighth, as 1985's skull did, with Story asking first.
 
@@ -159,7 +168,8 @@ Courage: Valor, Sacrifice, Honor, Spirituality).
 | The principle's things | the book 2.5; the candle 3.7, 3.16; the bell 4.9, 4.14 (once a thing) | +2 to each virtue of the principle |
 
 Rules:
-- A question pays on its **first true answer**.
+- A question pays its word only when its **first answer is true**. A false first answer forfeits the word for good;
+  the truth told later only clears the penalty.
 - A false answer pays no word, costs its penalty once (below), and leaves the question open.
 - The three humility-flagged questions not about pride (1.7 the prisoner, 14.4 Silver John, 7.14 X) pay nothing and
   cost nothing.
@@ -311,7 +321,8 @@ Each pays once:
    stays reachable. A wrong to put right can also be cleared by the act it names: the asker and the vendors stay
    where they are.
 3. For every virtue, the sources reachable before its elevation reach its word and deed thresholds. For a quest
-   virtue, its acts reachable before elevation reach its action threshold.
+   virtue, its acts reachable before elevation reach its action threshold. With the guard, a pool can always be
+   filled by doing everything still open, whatever was forfeit or missed.
 4. Actions never go under -33.
 5. No source in Story or Modern is limited by a count of moves.
 6. A test reads the real TLK files and fails if the source table names a record, question or keyword the files don't
@@ -334,7 +345,8 @@ port's own words, never 1985's lines, and never shows a source after the virtue'
 - An action virtue under full names a repeatable that would raise it.
 - A quest virtue names its open first acts ("a beggar in Britain not yet given to").
 
-The plain card shows only the band words. No numbers either way.
+The plain card shows only the band words. Karma is never shown as a number. The gold owed to a vendor is the one
+number a hint gives: it is money, and the player needs it to make amends.
 
 **Tint**: the game's own words for a reply or an act that moved karma are tinted blue (up) or red (down), as Ultima
 V's. No new line is said.
@@ -392,7 +404,7 @@ shows none of the cards' lines, the hints or the tint.
 - The base start of 37 and 5 a pick.
 - The amounts: pledges +4, humble answers +2, and the rest as tabled; the penalties as tabled; a vendor repaid at
   twice the shortfall.
-- The fill share of two thirds, and Honor's finds and Valor's depths as bonus sources.
+- The fill share of two thirds, the guard, and Honor's finds and Valor's depths as bonus sources.
 - Atonement at +3 a cycle.
 - Which virtues are quest virtues.
 - The band words and their cuts.
