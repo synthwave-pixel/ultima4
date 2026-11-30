@@ -456,6 +456,7 @@ rounded):
 | The rune of Honor found in Trinsic | Honor +5 (a find) | Honor deeds +3 (Honor's deed pool: Begun) and +1 for a thing found |
 | Trinsic's pledges said (four, Yes) | nothing | Honor words +12 raw (about +8): Honor's card in word: Growing |
 
-After that hour the paladin's Honor reads about 62 + 3 + 8 + 2 = 75 in the new (Steadfast; its card: in word
+After that hour the paladin's Honor reads about 62 + 3 + 8 + 3 = 76 in the new (the deeds' 4 raw worth about 3: Honor's
+deeds full at two thirds of its 21 before elevation, about 14 raw for 12; Steadfast; its card: in word
 Growing, in action Exemplary, in deed Begun), where 1985's would read 70 - the new rises by what the player says and
 finds, 1985's mostly by the find.
