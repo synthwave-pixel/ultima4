@@ -809,3 +809,37 @@ Decided, and written into the spec (which now holds the whole model; it wins whe
   - The town's clues still count that companion's talk, since they can be talked to. Only Join is refused.
   - The new model must do the same in deeds: "its companion joins" is not in the Avatar's own virtue's offer, so
     that virtue's deed pool fills without it. That is now in the spec.
+
+## Round 12: the vendors' ledger; Honesty a quest virtue (owner, 2026-11-29)
+
+- **Boasts and lies are put right by the truth.** They are penalties only until the same asker hears the true
+  answer.
+- **Reagents: a ledger per vendor**, the owner's design.
+  - The four vendors are Moonglow, Skara Brae, Paws and Buccaneer's Den.
+  - A vendor is honest once paid in full and while owed nothing.
+  - A short payment owes twice the shortfall, under one fixed penalty (Honesty -4, Justice -2, Honor -2) while
+    anything is owed.
+  - Overpaying repays it.
+  - Stealing reagents is a short gain, and the way back costs double.
+  - The pay dial already allows paying over the price, from nothing up to all the party's gold. While owed, the dial
+    marks "Amends" over the price and "Square" at the clearing amount.
+- **The repeatable goes**: "reagents paid in full, once a town visit" was the one karma gold could buy.
+  - Honesty, with no repeatable left, becomes a **quest virtue**. Its acts fill by share: each vendor first paid in
+    full +2, and the first honest trade in each of the 15 places with a shop +1 (the owner's round 2 merchants' idea,
+    a place at a time so it isn't 46 errands).
+  - Justice and Honor keep their fight repeatables.
+- **Shops, from the shop tables**:
+
+  | Kind | Count | Places |
+  |---|---|---|
+  | Weapons | 6 | 6, 7, 9, 10, 14, 15 |
+  | Armour | 5 | 6, 7, 10, 13, 14 |
+  | Food | 5 | 5, 6, 8, 11, 13 |
+  | Pubs | 6 | 6, 7, 10, 13, 14, 15 |
+  | Reagents | 4 | 5, 11, 13, 14 |
+  | Healers | 10 | 1-8, 11, 16 |
+  | Inns | 7 | 5, 6, 7, 9, 10, 11, 15 |
+  | Guilds | 2 | 14, 15 |
+  | Horses | 1 | Paws |
+
+  That is 46 shops in 15 places (all but Magincia).

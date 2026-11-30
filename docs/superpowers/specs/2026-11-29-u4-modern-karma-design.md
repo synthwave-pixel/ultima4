@@ -18,11 +18,12 @@ make it harder". Gains should be few enough to feel significant, and deliberate 
 
 - Each of the eight virtues has a word, an action and a deed pool; its karma is computed from them.
 - Two kinds of virtue:
-  - **Action virtues** (Honesty, Compassion, Valor, Justice, Honor) also rise by acts that recur in ordinary play:
-    trade, mercy, combat, outlaws, the roads kept safe.
-  - **Quest virtues** (Sacrifice, Spirituality, Humility) rise only by words, deeds and acts done for the first time.
+  - **Action virtues** (Compassion, Valor, Justice, Honor) also rise by acts that recur in ordinary play: the
+    fights, and the mercy, outlaws and roads they bring.
+  - **Quest virtues** (Honesty, Sacrifice, Spirituality, Humility) rise only by words, deeds and acts done for the
+    first time. Honesty's trade is a relationship with each vendor, not a repeatable.
 - **No timers.** Nothing in the new model is limited by a count of moves; limits are once ever, once per kind, once
-  per fight, or once per visit to a town. The journal can show every one of them.
+  per place, or once per fight. The journal can show every one of them.
 - No soft lock: every virtue can always reach 99 again, whatever the player did before. Penalties are a debt that
   atonement at the virtue's own shrine always repays.
 - A new character's picked virtues reach the companions' 40 at once; the unpicked fall a pledge short.
@@ -101,8 +102,12 @@ From the start to 99 is 62: words 25, actions 20 less 5 a pick, deeds 17.
 - **Atonement**: each cycle meditated at the virtue's own shrine pays 3 of its debt (and of a negative carried
   term, below). It never earns: with no debt, a cycle pays nothing. 1985's own rest between meditations, one a
   hundred moves ("weary"), still applies; it is the shrine's rule, not the model's.
-- **Correction**: a boast or a lie leaves its question open; answering the same asker truly later pays the word and
-  clears that asker's penalty from the debt. Owning up is the boast's and the lie's own atonement.
+- **Three kinds of wrong**, by how each is mended:
+  - **Put right**: a boast, a lie and a vendor paid short are penalties only until the player makes them good.
+    Answering the same asker truly later clears that asker's penalty; repaying a vendor clears theirs (below).
+  - **Atoned**: the rest (a town's chest, attacking the innocent, a confession belied, Jude's promise broken,
+    Modern's kills) stay in the debt until atonement or the action virtues' gains pay them.
+  - **The mark**: the skull, below.
 - **Forgiveness** (the owner's rule): while A is under 0, the virtue's surplus brings it back toward 0, never above.
 
 Each pool's share of the meter:
@@ -182,7 +187,6 @@ Not word sources:
 
 | Act | Karma | Limit |
 |---|---|---|
-| Reagents paid in full | Honesty, Justice, Honor +2 | once each visit to a town; never with a short payment |
 | A victory over evil foes | Valor +1 | each fight |
 | A dungeon room of evil foes cleared | Valor +1 | each room once a trip |
 | All fled from non-evil foes, none of them harmed | Compassion, Justice +2 | each fight |
@@ -192,7 +196,6 @@ Not word sources:
 | A victory with no member fled | Honor +1 | each fight |
 
 **The action virtues' once-only acts** (+1 unless marked):
-- **Honesty**: none beyond its repeatable. Trade is its act.
 - **Compassion**:
   - alms to each of the 12 beggars +3, and +1 more where that beggar's plea was answered Yes first;
   - a companion's poison first cured;
@@ -216,6 +219,7 @@ Not word sources:
 
 | Virtue | Acts | Offered |
 |---|---|---|
+| Honesty | each reagent vendor first paid in full +2 (Moonglow, Skara Brae, Paws, Buccaneer's Den); the first honest trade in each of the 15 places with a shop | about 23 |
 | Sacrifice | the first blood given +5; the first time the last gold is given +3; a gift to each of the 12 beggars +1; the first poisoning; the first victory with a companion dead +2; a member's first death; each healer service (cure, heal, raise) first paid for a companion | about 27 |
 | Spirituality | the first cycle meditated at each of the 8 shrines; each virtue first asked of Hawkwind (8); each reagent first used in a mix (8); each spell first cast (26, a third each); each moongate first travelled (8); the first companion raised +2; the first gem peered into; each undead kind first beaten (ghost, phantom, skeleton, liche, wisp) | about 49 |
 | Humility | the first flight from an evil foe +2; Hawkwind's first counsel +2; each beggar talked to (12); the first sleep; the party's first fall; the first time robbed; a companion's refusal first taken; Lord British first asked for help; the first camp | about 22 |
@@ -230,7 +234,7 @@ Not word sources:
 | Attacking the innocent ("Attack!"; the ship's cannon on a creature not evil) | Compassion -8, Justice -5, Honor -5 | each attack |
 | A confession belied (said No to intent to steal, then stole a chest there: Castle Britannia, the Lycaeum, Serpent's Hold, Paws, Buccaneer's Den, Vesper) | Honesty -5 | once per place |
 | Jude's promise broken (the skull aloft after promising) | Honor -10 | once |
-| Reagents paid short ("Short!") | Honesty, Justice, Honor -4 | each time |
+| A reagent vendor owed (paid short, "Short!") | Honesty -4, Justice -2, Honor -2 | fixed per vendor while owed, however much; cleared when the vendor is repaid |
 | A member fleeing an evil foe unhurt; "Battle is lost" | Valor -2 | wandering fights, as 1985's |
 
 - Modern alone also charges a creature not evil killed in a fight the party began (Compassion -2), a townsman killed
@@ -240,6 +244,24 @@ Not word sources:
 - The skull held aloft ("Skull!") is no penalty in this table: it is the mark, above.
 - So the quest virtues' only penalty is the boast (Humility), and a humble answer to the same asker clears it. They
   never need a shrine's atonement, but it works for them as for any virtue.
+
+### The vendors' ledger
+
+Each of the four reagent vendors keeps a ledger in the record:
+- **Honest**: the first full payment pays Honesty's once-only act. Every vendor not owed is honest.
+- **Owed**: a short payment adds **twice the shortfall** to what that vendor is owed, and the vendor's fixed penalty
+  stands while anything is owed. Shorting again adds to the sum, not to the penalty.
+- **Repaid**: paying over the price takes the overpayment off what is owed. At 0 the vendor is honest again and the
+  penalty is cleared. Overpaying a vendor owed nothing is a gift, worth nothing in karma.
+
+So stealing reagents is a short-term gain, and getting back into good graces costs double. The pay dial already runs
+from nothing to all the party's gold, starting at the price.
+- It keeps "Short!" below the price.
+- While the vendor is owed, it marks amounts over the price "Amends", and "Square" at the amount that clears the
+  debt (the port's own words, a mark as "Short!" is).
+- Story asks before a short payment would lose an Eighth, as now.
+
+Classic keeps 1985's: every purchase pays, every short payment costs.
 
 ### Deed sources
 
@@ -286,7 +308,8 @@ Each pays once:
 
 1. Words and deeds only rise.
 2. Every penalty lands in the action debt. Atonement at the virtue's own shrine always repays it, and every shrine
-   stays reachable.
+   stays reachable. A wrong to put right can also be cleared by the act it names: the asker and the vendors stay
+   where they are.
 3. For every virtue, the sources reachable before its elevation reach its word and deed thresholds. For a quest
    virtue, its acts reachable before elevation reach its action threshold.
 4. Actions never go under -33.
@@ -305,7 +328,9 @@ Eighth) and adds a line per pool:
 **The hint button** on a card lists, under 99, what is still open in each pool not full. It names the person and the
 town ("Dupre, in Trinsic"), or the thing and the place ("the rune, in Trinsic"; "the Shrine of Honor"). It is the
 port's own words, never 1985's lines, and never shows a source after the virtue's elevation.
-- Under debt it says to atone at the virtue's own shrine.
+- A wrong to put right names it: the asker to answer truly ("Dupre, in Trinsic"), or the vendor owed, with the gold
+  still owed ("the reagent shop in Paws: 24gp").
+- An atoned debt says to atone at the virtue's own shrine.
 - An action virtue under full names a repeatable that would raise it.
 - A quest virtue names its open first acts ("a beggar in Britain not yet given to").
 
@@ -343,7 +368,7 @@ shows none of the cards' lines, the hints or the tint.
 ## Saves
 
 - The record is an optional field beside PARTY.SAV. It holds the word, action and deed ids, the action virtues'
-  earned values, the debts, the carried terms, the action log, the elevated virtues, and the per-visit and per-place
+  earned values, the debts, the carried terms, the action log, the elevated virtues, the vendors' ledgers and the per-place
   marks.
 - A save without the record is rebuilt from what it holds:
   - deeds and many words come from PARTY.SAV (runes, stones, things), the journal (shrines, visions, dungeons
@@ -365,7 +390,8 @@ shows none of the cards' lines, the hints or the tint.
 ## Defaults the owner may still change
 
 - The base start of 37 and 5 a pick.
-- The amounts: pledges +4, humble answers +2, and the rest as tabled; the penalties as tabled.
+- The amounts: pledges +4, humble answers +2, and the rest as tabled; the penalties as tabled; a vendor repaid at
+  twice the shortfall.
 - The fill share of two thirds, and Honor's finds and Valor's depths as bonus sources.
 - Atonement at +3 a cycle.
 - Which virtues are quest virtues.
