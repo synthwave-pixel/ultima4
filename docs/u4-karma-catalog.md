@@ -946,3 +946,16 @@ A dungeon room cleared pays Valor in Modern today. The new spec pays it in both,
 | The weight was in no formula | raw, offered and open are weighted sums |
 | "Around 41" with full surplus; "54 to earn"; "49 dungeon levels" | about 47 or more; 54 less 5 a pick; 56 |
 | The action log "small" yet listing every chest | repeatables (atoned wrongs too) kept as counts per kind; bounded by the table |
+
+## Round 16: two systems side by side; values, not a log; stats on the cards (owner, 2026-11-30)
+
+- **Both karma systems are kept at once, stored apart.** Every act moves Classic's eight numbers by 1985's rules, and
+  the new model's record by its own. The mode only picks which the game reads, and a switch swaps them. Eighths are
+  shared. The reconcile step and the carried term are gone.
+- **Importing a DOS save is not a goal.** The rebuild of a save without the record is gone: such a save (test saves
+  only) starts the record empty.
+- **The record stores values, not events.** It keeps ids of the once-only sources, a counter per repeatable kind
+  ("victories" and a count, not each fight), the debt per kind, the ledgers and marks. The rolling list of recent
+  changes isn't needed. The record's size is fixed by the source table, and a test holds it there.
+- **Stats on each virtue's card**: the counts the record keeps, as extra lines for the virtue they belong to (for
+  example, victories and rooms cleared under Valor; beggars given to under Compassion), in Story and Modern.

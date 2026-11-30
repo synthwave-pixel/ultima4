@@ -27,7 +27,7 @@ make it harder". Gains should be few enough to feel significant, and deliberate 
 - No soft lock: every virtue can always reach 99 again, whatever the player did before. Penalties are a debt that
   atonement at the virtue's own shrine always repays.
 - A new character starts a little under 1985's, and every companion's virtue clears their 40 from the start, as in 1985.
-- The journal shows each pool as a band word; behind a hint button, what is still open, by person and town. The same
+- The journal shows each pool as a band word, and each virtue's stats (counts of acts); behind a hint button, what is still open, by person and town. The same
   computation, printed in full, is a report on any save.
 - The replies and acts that moved karma are tinted (Story and Modern).
 
@@ -40,12 +40,14 @@ make it harder". Gains should be few enough to feel significant, and deliberate 
   words (20, 40, 60, 99), and Lord British, the Codex, the mystic arms and the Abyss (Eighths only) read `g.s.karma[v]`
   as today.
 - **No numbers shown** to the player, the cheats and the report aside.
+- **Importing a DOS save is not a goal.**
 - Anti-goal: a player locked out of an Eighth, or out of the ending, by anything they did or missed.
 - Anti-goal: karma farmed by repeating an act that isn't ordinary play.
 
 ## Constraints
 
-- PARTY.SAV stays DOS's: `g.s.karma[8]` keeps 1985's meaning (1-99, 0 an Eighth) and is written from the pools.
+- PARTY.SAV keeps DOS's format: `g.s.karma[8]` holds the active system's eight numbers in 1985's meaning (1-99, 0 an
+  Eighth).
 - The new record is the port's own, saved beside PARTY.SAV as the other port records are (`serializeU4`, an optional
   field with a validator; no version bump).
 - Ultima IV code only (`web/src/u4`, `web/tests/u4`, `web/tools`, docs). Nothing shared with Ultima V changes.
@@ -112,8 +114,7 @@ below are weighted sums: points times weight (a spell first cast weighs a third)
   credited twice.
 - A vendor's penalty is one entry while anything is owed to them. Shorting again while owed adds no entry, even if
   that entry has been paid off. Once the vendor is square, a new short payment makes a new one.
-- **Atonement**: each cycle meditated at the virtue's own shrine pays 3 of its debt (and of a negative carried
-  term, below). It never earns: with no debt, a cycle pays nothing. 1985's own rest between meditations, one a
+- **Atonement**: each cycle meditated at the virtue's own shrine pays 3 of its debt. It never earns: with no debt, a cycle pays nothing. 1985's own rest between meditations, one a
   hundred moves ("weary"), still applies; it is the shrine's rule, not the model's.
 - **Three kinds of wrong**, by how each is mended:
   - **Put right**: a boast, a lie and a vendor paid short are penalties only until the player makes them good.
@@ -141,8 +142,7 @@ Each pool's share of the meter:
 - Casting the skull into the Abyss, the game's own end for it, lifts the mark.
 - For an elevated virtue, an uncovered mark takes the Eighth, as 1985's skull did, with Story asking first.
 
-**The meter** is `round(words + actions + deeds + carried - uncovered mark)`, at least 1 and at most 99. `carried` (see reconciling)
-is 0 for a new game. 99 needs all three pools full, or within half a point of it. Pools keep their fractions; only
+**The meter** is `round(words + actions + deeds - uncovered mark)`, at least 1 and at most 99. 99 needs all three pools full, or within half a point of it. Pools keep their fractions; only
 the meter is rounded.
 
 **Eighths.** Elevation at a shrine works as today (three cycles at 99) and writes 0; the record notes the virtue
@@ -188,13 +188,13 @@ asked again freely with no memory of the last answer. Here each question has a s
   puts an earlier lying Yes right.
 - **A pledge or a promise** is neither true nor false. A No pays nothing, costs nothing, forfeits nothing, and
   leaves it open for a Yes later.
-- **The record's questions** are judged by the action log:
+- **The record's questions** are judged by the record's counters:
   - **an intent-to-steal asker**: No pays at once. A chest stolen in that place later is the confession belied, with
     its own penalty; the word, once paid, stays. Yes pays and costs nothing.
-  - **8.3, turn thyself in**: Yes is true if the log holds a town's chest stolen or an attack on the innocent, and
+  - **8.3, turn thyself in**: Yes is true if the record counts a town's chest stolen or an attack on the innocent, and
     No otherwise.
-  - **8.9, the felon's cell**: No is true unless the log holds an attack on the innocent.
-  - **6.9, killing non-evil creatures**: No is true unless the log holds a creature not evil killed by the party,
+  - **8.9, the felon's cell**: No is true unless the record counts an attack on the innocent.
+  - **6.9, killing non-evil creatures**: No is true unless the record counts a creature not evil killed by the party,
     in any mode. Every mode records the kills; only Modern charges them.
 - Any false first answer forfeits its word. Only the lie table's answers (below) also cost a penalty.
 - The three humility-flagged questions not about pride (1.7 the prisoner, 14.4 Silver John, 7.14 X) pay nothing and
@@ -331,21 +331,38 @@ Each pays once:
 - "Before elevation" means before the virtue's first elevation. After an Eighth is lost, the same sources count,
   and the hints list what is open again.
 
-### Recording in every mode, and reconciling
+### Two systems, side by side
 
-- **Every mode records events**, Classic too, so a switch to Story or Modern has a true history. Classic's karma still
-  moves by Classic's own rules; the record does not drive it.
-- **One reconcile step** runs on loading a save, on switching into Story or Modern, and after the source table
-  changes. Where the computed meter differs from `g.s.karma[v]`, **the stored karma wins**: a Classic stretch, a save
-  played under DOS, a retune, or a save from before the record. A per-virtue **carried** term, kept in the record,
-  makes the computed meter read what PARTY.SAV holds:
-  - **positive** (the save is ahead of the record): it stays as it is, and penalties add debt as anywhere, so
-    atonement always repays them. It is trimmed whenever the meter's sum would pass 99, so it never acts as a
-    cushion.
-  - **negative** (the save is behind): action gains and atonement repay it first, even with actions full, so a way
-    back to 99 is always open. Word and deed gains raise their pools and leave it alone, so nothing counts twice.
-- **An Eighth is never lost by reconciling**: a virtue at 0 is elevated, its carried term makes it compute to 99,
-  and only an act that lowers the computed meter takes the Eighth.
+- **Both karma systems run in every mode**, each by its own rules, and are stored apart:
+  - **Classic's**: 1985's eight numbers, moved by the DEEDS table's classic column and its throttles, exactly as
+    Classic plays today;
+  - **the new model's**: the record (below), computed into eight meters.
+- **The mode picks which one the game reads.** `g.s.karma` (PARTY.SAV) holds the active system's numbers, and the
+  record holds the other's. A mode switch swaps them; nothing is reconciled.
+- **Eighths are shared.** An elevation under either system holds under both: Classic's number reads 0, and the
+  record notes the virtue elevated. Only the active system can lose an Eighth, and while a virtue is elevated the
+  inactive one leaves it alone.
+- **A switch can make a virtue jump** (Classic 85 against Story 70), so a companion may join under one and refuse
+  under the other. That is accepted: the mode is chosen at the start, and switches are rare.
+- Today's Story and Modern DEEDS columns retire: Story and Modern read the new model.
+- A port save from before the record (there are only test saves) starts the record empty: starts of 35 for the
+  Avatar's own class's virtue and 20 for the rest.
+
+### The record: values, not a log
+
+The record stores what the model needs as values, never as a list of events:
+- the ids of the once-only sources done, and of the questions forfeit;
+- each asker's state (open or settled);
+- the four vendors' ledgers;
+- the per-place marks;
+- a **counter per repeatable kind**: a victory adds 1 to "victories", a chest taken 1 to "town chests", a foe let go
+  1 to "foes let go";
+- the debt's entries;
+- each virtue's start, the action virtues' earned values, the elevated virtues and the skull's mark;
+- Classic's eight numbers.
+
+Its size is fixed by the source table. Playing longer changes the values, never the size: a test plays thousands of
+fights, chests and short payments and checks that the saved record's length stays the same.
 
 ### Soft-lock rules (tests)
 
@@ -385,6 +402,22 @@ number a hint gives: it is money, and the player needs it to make amends.
 V's, firsts included. The colour is the whole of the feedback: no line is added to say what moved. A first with no
 words of its own (a moongate travelled, say) shows only in the journal.
 
+**Stats**: each virtue's card, under its pool lines, shows the counts the record keeps for that virtue. They are
+counts of acts, never karma:
+
+| Virtue | Stats lines |
+|---|---|
+| Honesty | vendors dealt with honestly, of 4; places traded in, of 15; vendors owed |
+| Compassion | beggars given to, of 12; foes let go; fled from the harmless, none harmed |
+| Valor | victories; rooms cleared; the strongest kinds beaten, of 9; dungeon levels reached, of 56 |
+| Justice | outlaw kinds beaten, of 3; thieves caught; mercy shown; prisoners heard |
+| Sacrifice | blood given; beggars given to, of 12; healer services paid for a companion, of 3 |
+| Honor | victories with none fled; towns and castles kept safe, of 16; things found; Lord British's raisings, of 7 |
+| Spirituality | shrines meditated at, of 8; virtues asked of Hawkwind, of 8; moongates travelled, of 8; spells cast, of 26; reagents mixed, of 8; undead kinds laid to rest, of 5 |
+| Humility | humble answers, of 18; beggars heard, of 12 |
+
+The "of N" totals are the journal's own habit ("Companions 4/7").
+
 **The one exception: misfortunes that pay.** A few firsts are bad luck that the model rewards, and blue on their own
 words would read as cheering them. Those keep their words untinted, and once, after them, a single line prints in
 blue (the port's own words; no conversation changes):
@@ -395,29 +428,23 @@ blue (the port's own words; no conversation changes):
 | Sacrifice: the first poisoning; a member's first death; the first victory with a companion dead | You feel... selfless. |
 
 The marks on costly acts stay ("Steal chest", "Attack!", "Skull!", "Flee!", and "Short!" in every mode). Classic
-shows none of the cards' lines, the hints or the tint.
+shows none of the cards' lines, the stats, the hints or the tint.
 
 ## The report: the same computation, for us
 
-- **The record keeps an action log**, bounded by the source table, not by play:
-  - every once-only act, wrong put right and vendor's change in full, with the move it came on;
-  - every repeatable, gains and atoned wrongs alike (chests, attacks), as a count and last move per kind;
-  - the debt's entries as they stand.
-
-  It explains a low pool where a running number can't.
 - **The cheats' Virtues line or a dev panel** shows each virtue's full working:
-  - the stored karma against the computed;
+  - Classic's number and the new meter, side by side;
   - each pool's raw value, fill and surplus;
-  - the debt and the carried term;
+  - the debt's entries;
   - every source, done or open, with its amount;
-  - the action log.
+  - the counters.
 - **`web/tools/u4/karma-report`** prints the same from a save file, so a save sent in answers "why isn't Honor 99?"
-  on its own. It flags what can't happen: a computed meter that disagrees with the stored one beyond the carried
-  term, an unknown source id, actions outside -33 to 37.
+  on its own. It flags what can't happen: an unknown source id, actions outside -33 to 37, a meter outside 1-99, or a
+  debt larger than its counter allows (a chest debt over 3 a chest counted).
 
 ## Modes
 
-- **Classic**: today's code path, untouched: `deed()` with the classic column and its throttles.
+- **Classic**: reads Classic's system, whose code path is today's, untouched.
 - **Story and Modern**: the new model, one catalog. Their karma differs in three things:
   - **Story asks first**: before a boast, a short payment, a chest, an attack, the skull or anything else would lose
     an Eighth ("Lose an Eighth?"), the act asked again on No. Modern doesn't ask.
@@ -426,26 +453,18 @@ shows none of the cards' lines, the hints or the tint.
   - **Modern charges the cheats**, Honesty, quietly.
 
   The rest of the two modes' differences are not karma (see the overview in the catalog's round 14).
-- Switching rules: the record is kept in every mode. Switching to Story or Modern computes from it and reconciles;
-  switching to Classic leaves `g.s.karma` as it stands, and Classic's own changes run from then on.
+- Switching rules swaps which system the game reads (see "Two systems, side by side").
 
 ## Saves
 
-- The record is an optional field beside PARTY.SAV. It holds each virtue's start (the gypsy's picks), the word,
-  action and deed ids, the action virtues'
-  earned values, the debts, the carried terms, the action log, the elevated virtues, the vendors' ledgers and the per-place
-  marks.
-- A save without the record is rebuilt from what it holds:
-  - deeds and many words come from PARTY.SAV (runes, stones, things), the journal (shrines, visions, dungeons
-    entered, clues heard) and the vocabulary (words and keywords heard);
-  - actions start at 35 for the Avatar's own class's virtue and 20 for the rest (the other picks aren't saved);
-  - then the reconcile step's carried term makes each virtue read what PARTY.SAV had. (The owner: there are no saves
-    but those made for testing.)
+- The record is an optional field beside PARTY.SAV (`serializeU4`, a validator, no version bump), holding what "The
+  record: values, not a log" lists.
 
 ## Left to the builder
 
 - File and type names. A source table module and a karma-state module beside `virtue.ts` are the obvious split.
-- How each DEEDS call site routes to the new model in Story and Modern; likely `deed()` dispatches by rules.
+- How each DEEDS call site feeds both systems; likely `deed()` applies Classic's column and records the event for
+  the new model, every time.
 - The tint's mechanism in Ultima IV's talk and message rendering, and the hint button's place on the card for the
   controller.
 - Confirming every catalog entry record by record (which stone each stone lead names, which prisoners and beggars,
@@ -462,7 +481,8 @@ shows none of the cards' lines, the hints or the tint.
 - Atonement at +3 a cycle.
 - Which virtues are quest virtues.
 - The band words and their cuts.
-- Events recorded in every mode, and the stored karma winning a reconcile.
+- Both systems kept side by side, with Eighths shared.
+- Which stats each card shows.
 
 ## Warnings and feedback (owner, 2026-11-29)
 
