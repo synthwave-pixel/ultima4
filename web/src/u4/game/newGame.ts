@@ -24,6 +24,7 @@ import { consultGypsy, threadBeads } from './gypsyCards.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { storyArt } from '../ui/storyPicture.ts';
 import { StoryScreen } from './storyScreen.ts';
+import { newKarmaRecord } from './karma/record.ts';
 
 /** Ultima IV came out in 1985: Classic plays it as it was then. */
 export const CLASSIC_YEAR = 1985;
@@ -95,6 +96,12 @@ export function gypsy(t: TitleTables, pick: (a: number, b: number) => number, ra
 export function readingFor(t: TitleTables, virtue: number, rand: (n: number) => number): Reading {
   return gypsy(t, (a, b) => (a === virtue ? a : b === virtue ? b : rand(2) === 0 ? a : b), rand);
 }
+
+/**
+ * Story's and Modern's action starts from a reading (the spec's "Pools, starts and the meter"): 20 and 5 a pick, the
+ * picks each virtue's gypsy's fives ((karma - 50) / 5).
+ */
+export const startsOf = (r: Reading): number[] => r.karma.map((k) => 20 + 5 * ((k - 50) / 5));
 
 /** The new party (C_2E04): PARTY.NEW's, made the Avatar's as the reading and the answers say. */
 export function newParty(partyNew: Uint8Array, t: TitleTables, name: string, address: number, r: Reading): Party {
@@ -196,6 +203,8 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   const { reading, pic } = await theReading(g, t, story);
   await farewell(t, story, pic);
   g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address!, reading);
+  // Both karmas from the reading: Classic's hers, as PARTY.SAV has it; Story's and Modern's record started by her picks.
+  g.karma = newKarmaRecord(startsOf(reading), reading.karma);
   g.monsters = readNpcs(new Uint8Array(256));
   g.outMonsters = readNpcs(new Uint8Array(256));
   [g.shipX, g.shipY] = [0, 0]; // no ship left yet (U4Game.shipX)

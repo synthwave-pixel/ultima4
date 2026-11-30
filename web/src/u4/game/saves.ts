@@ -23,6 +23,7 @@ import { readDungeonState, writeDungeonState } from '../state/objects.ts';
 import { ABYSS, FIRST_DUNGEON, loadDungeon } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
+import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } from './karma/record.ts';
 import { validJournalState, type JournalState } from './journal.ts';
 import { encodeMapped, validMapped } from './levelMap.ts';
 import { seedFog } from './britFog.ts';
@@ -42,6 +43,8 @@ export interface U4SaveData extends StoredSave {
   companions?: Record<string, unknown>;
   /** The throttles of Story's and Modern's deeds (virtue.ts); older saves have none. */
   virtue?: VirtueState;
+  /** Story's and Modern's karma (karma/record.ts); older saves have none, and an empty one. */
+  karma?: KarmaRecord;
   /** What the journal remembers (journal.ts); older saves have none, and an empty journal. */
   journal?: JournalState;
   /** What the party has seen below (levelMap.ts): a level 64 digits by "<location>.<z>"; older saves have none. */
@@ -72,6 +75,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     appearance: g.appearance,
     companions: Object.fromEntries(g.companionLooks),
     virtue: g.virtue,
+    karma: g.karma,
     journal: g.journal,
     mapped: encodeMapped(g.mapped),
     fog: g.fog.encode(),
@@ -131,6 +135,9 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   const made = typeof d.companions === 'object' && d.companions !== null ? Object.entries(d.companions) : [];
   g.companionLooks = new Map(made.map(([name, look]) => [name, validAppearance(look)]));
   g.virtue = validVirtueState(d.virtue);
+  // A save from before the record (the spec's "Two systems"): empty, the Avatar's class's virtue starting at 35, the
+  // rest at 20, and Classic's numbers PARTY.SAV's.
+  g.karma = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(g.s.members[0].cls), g.s.karma));
   g.journal = validJournalState(d.journal);
   // The maps as Ultima V's restore keeps them (ultima5Saves.ts): the save's added to what is known, never put in its
   // place - going back to a save does not unlearn the towns and levels walked since. A character taken up from the

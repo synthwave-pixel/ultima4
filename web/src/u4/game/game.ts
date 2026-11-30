@@ -20,6 +20,7 @@ import type { TownState } from './town.ts';
 import type { DungeonState } from './dungeon.ts';
 import { Vocabulary } from '../../game/words.ts';
 import { newVirtueState, type VirtueState } from './virtue.ts';
+import { newKarmaRecord, startsForClass, type KarmaRecord } from './karma/record.ts';
 import { newJournalState, type JournalState } from './journal.ts';
 import type { MappedState } from './levelMap.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
@@ -53,6 +54,11 @@ export class U4Game extends GameCore {
   lastSpell = new Map<number, number>();
   /** The port's own throttles of Story's and Modern's deeds (virtue.ts), saved beside PARTY.SAV. */
   virtue: VirtueState = newVirtueState();
+  /**
+   * Story's and Modern's karma (karma/record.ts), saved beside PARTY.SAV: a new character's from the gypsy's reading
+   * (newGame.ts), a save's as it was.
+   */
+  karma: KarmaRecord;
   /** What the journal remembers (journal.ts), saved beside PARTY.SAV. */
   journal: JournalState = newJournalState();
   /** What the party has seen below, by dungeon and level (levelMap.ts), saved beside PARTY.SAV. */
@@ -95,6 +101,7 @@ export class U4Game extends GameCore {
   ) {
     super(p);
     this.s = party ?? readParty(data.files.get('PARTY.NEW'));
+    this.karma = newKarmaRecord(startsForClass(this.s.members[0].cls), this.s.karma);
     knowClasses(data.exe.names); // the classes' names for the saves' cards (saves.ts cardDetail)
     // How the Avatar is addressed, for the page's settings (pageHooks.ts draws the Avatar in its look by it).
     this.play = { ...this.play, avatarLady: () => avatarLady(this) };
