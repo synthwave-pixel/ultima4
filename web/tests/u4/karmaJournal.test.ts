@@ -87,7 +87,7 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
   it('names who is still to ask on the hint button: "Dupre, in Trinsic" while his pledge is open', () => {
     const g = newCharacter(HONOR);
     expect(openHints(g, HONOR)).toContain('Dupre, in Trinsic');
-    expect(card(g, HONOR).hint).toMatch(/\nTrinsic: (.+\. )?Dupre[.]/);
+    expect(card(g, HONOR).hint).toMatch(/\n\nTrinsic:\n(.+\. )?Dupre[.]/);
     pay(g, 'w:10.1', nothing);
     expect(openHints(g, HONOR)).not.toContain('Dupre, in Trinsic');
     // Never a source after the virtue's elevation (the Abyss's altars), and never a karma number.
@@ -126,8 +126,8 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     const castle = groups.find((x) => x.title.endsWith("'s castle"));
     expect(hintGroups(g, HUMILITY)[0].lines).toEqual(expect.arrayContaining(["Hawkwind's counsel", 'Lord British first asked for help']));
     expect(castle === undefined || castle === groups[1]).toBe(true);
-    // The card's hint: a line a group, its title first.
-    expect(card(g, HONOR).hint).toMatch(/^Still open:\nTo put right: Atone at the Shrine of [A-Za-z]+\.\n/);
+    // The card's hint: a group a paragraph, its heading on a line of its own, a blank line between.
+    expect(card(g, HONOR).hint).toMatch(/^Still open:\n\nTo put right:\nAtone at the Shrine of [A-Za-z]+\.\n\n/);
   });
 
   it('says where each deed still open lies: the shrine, the dungeon, its stone, the things and who tells of them', () => {
