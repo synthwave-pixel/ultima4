@@ -24,7 +24,12 @@ import type { U4Game } from './game.ts';
 import { levelFor, lordBritish } from './lordBritish.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
-import { deed, keepsEighth, lowers } from './virtue.ts';
+import { deed, keepsEighth } from './virtue.ts';
+import { answered, answerRisk, isPlea, leadOf, pleaMark } from './karma/answers.ts';
+import { misfortune, movedSince, movesMark, paid, pay } from './karma/engine.ts';
+import { addOnce } from './karma/record.ts';
+import { buildSources } from './karma/sources.ts';
+import { logMark, tintSince } from './karma/tint.ts';
 import { heard, journalNotice, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
@@ -152,24 +157,34 @@ const talkTier = (g: U4Game): number => (g.s.moves >>> 4) & 0xffff;
 /** Whether the tier has turned since the timer was last set (the PC compares the moves unmasked). */
 const tierTurned = (g: U4Game): boolean => g.s.moves >> 4 !== g.s.lastKarmaTalk;
 
+/** Townsman `slot`'s asker id in the karma's source table (karma/sources.ts): "<place>.<record>". */
+const askerOf = (g: U4Game, slot: number): string => `${g.s.location}.${g.monsters.talk[slot]}`;
+
 /**
  * C_A163: the record's question, and the party's Yes or No - humility weighed where the record says: a boast -5, a
  * humble answer +10 once in the tier (Classic's numbers, in every mode). The timer is the Apple II's (TALK.s:633-659,
  * decision 9 of the virtue audit, every mode): a boast sets it, and a humble answer that pays; any other answer leaves
- * it (the PC reset it after every answer, so a plain question answered kept the next alms back).
+ * it (the PC reset it after every answer, so a plain question answered kept the next alms back). And Story's and
+ * Modern's karma (karma/answers.ts): truth, or a lie and then the truth, the reply tinted for the karma it moved; a
+ * beggar's plea answered Yes kept for the alms that follow.
  */
-async function question(g: U4Game, r: TalkRecord): Promise<void> {
+async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   await says(g, r.question);
-  // Story asks before a boast would lose an Eighth (decision 5), the question asked again on No.
+  const id = askerOf(g, slot);
+  // Story asks before a boast or a lie would lose an Eighth (decision 5), the question asked again on No.
   let yes: boolean | null;
   for (;;) {
     yes = await yesNo(g);
     if (yes === null) return;
-    if (!yes || !r.humility || (await keepsEighth(g, lowers(g, 'boast')))) break;
+    if (await keepsEighth(g, answerRisk(g, id, yes))) break;
   }
   log(g, `You say: ${yes ? 'Yes' : 'No'}`);
   const s = g.s;
   const say = (t: string): void => log(g, t);
+  const mark = logMark(g);
+  const before = movesMark(g);
+  answered(g, id, yes, say);
+  if (yes && isPlea(g, id, r.humility)) addOnce(g.karma.done, pleaMark(id));
   if (yes) {
     if (r.humility) {
       deed(g, 'boast', say);
@@ -180,6 +195,7 @@ async function question(g: U4Game, r: TalkRecord): Promise<void> {
     if (r.humility && tierPays(g)) deed(g, 'humble', say);
     await says(g, r.no);
   }
+  tintSince(g, mark, movedSince(g, before));
 }
 
 /**
@@ -370,9 +386,11 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
     await says(g, `${r.pronoun} says: I cannot join thee.`);
     return false;
   }
+  const say = (t: string): void => log(g, t);
   if (s.karma[cls] < 40 && s.karma[cls] !== 0) {
     await says(g, `Thou art not ${VIRTUES[cls]} enough for me to join thee.`);
     refused(g, cls);
+    misfortune(g, 'a:refused', say);
     return false;
   }
   // (Not refused for the virtue now, whatever the journal kept of before.)
@@ -381,7 +399,9 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
     await says(g, 'Thou art not experienced enough for me to join thee.');
     return false;
   }
+  const mark = logMark(g);
   await says(g, 'I am honored to join thee!');
+  paid(g, `d:companion:${cls}`, say, mark);
   const n = g.monsters;
   n.baseTile[31] = n.tile[31] = n.movement[31] = n.talk[31] = 0;
   let from = 7;
@@ -391,10 +411,15 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   return true;
 }
 
+/** The alms' sources (karma/sources.ts): a beggar's gift `a:alms:<asker>`. */
+const ALMS = 'a:alms:';
+
 /**
  * TLK_give: gold to a beggar (0x58), 99 at most - compassion up 2 once in the tier (the timer then set: the Apple
  * II's, TALK.s:561-565); and the last of the party's gold, sacrifice up 3 (the vision's "To give thy last gold piece
  * unto the needy", and HINTS.TXT's: the PC gave nothing, the Apple honor - both versions' bug, fixed in every mode).
+ * Classic's numbers, in every mode; and Story's and Modern's karma, each once: the beggar's alms, as promised where his
+ * plea was answered Yes, the last gold, and alms to every beggar - the thanks tinted for it.
  */
 async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
   if (g.monsters.baseTile[slot] !== BEGGAR) {
@@ -410,10 +435,20 @@ async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
     return;
   }
   s.gold -= n;
+  const mark = logMark(g);
+  const before = movesMark(g);
   await says(g, `${r.pronoun} says: Oh, Thank thee! I shall never forget thy kindness!`);
   const say = (t: string): void => log(g, t);
   if (s.gold === 0) deed(g, 'lastGold', say);
   if (tierPays(g)) deed(g, 'alms', say);
+  const id = askerOf(g, slot);
+  const rec = g.karma;
+  pay(g, ALMS + id, say);
+  if (rec.done.includes(pleaMark(id))) pay(g, `a:almsPromised:${id}`, say);
+  if (s.gold === 0) pay(g, 'a:lastGold', say);
+  const alms = buildSources(g.data).all.filter((x) => x.id.startsWith(ALMS));
+  if (alms.every((x) => rec.done.includes(x.id))) pay(g, 'a:almsAll', say);
+  tintSince(g, mark, movedSince(g, before));
 }
 
 /** The answer to a topic, as its TLK_ handler prints it. */
@@ -427,10 +462,19 @@ async function answer(g: U4Game, r: TalkRecord, said: Exclude<Said, 'none' | 'by
 
 const TOPIC_OF: Partial<Record<Said, Topic>> = { job: 'job', health: 'health', keyword1: 'keyword1', keyword2: 'keyword2' };
 
-/** C_A4B4: the conversation with townsman `slot`, whose record is `r`. */
+/**
+ * C_A4B4: the conversation with townsman `slot`, whose record is `r`. Story's and Modern's karma: a beggar or a prisoner
+ * heard as he is met, a lead's keyword asked of the one who gives it - each once, the words tinted for it.
+ */
 async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<void> {
   const look = flow(r.look);
+  const id = askerOf(g, slot);
+  const say = (t: string): void => log(g, t);
+  const met = logMark(g);
   log(g, `\nYou meet ${look.charAt(0).toLowerCase()}${look.slice(1)}`);
+  // (Sources not in the table pay nothing: only a beggar's and a prisoner's ids are there.)
+  if (g.monsters.baseTile[slot] === BEGGAR) paid(g, `a:beggarHeard:${id}`, say, met);
+  paid(g, `a:prisoner:${id}`, say, met);
   g.words.learn(g, r.look);
   speech.begin(g);
   if (g.random(0, 255) & 1) {
@@ -460,8 +504,13 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
     if (said === 'join') {
       if (await join(g, r, slot)) return;
     } else if (said === 'give') await give(g, r, slot);
-    else await answer(g, r, said);
-    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r);
+    else {
+      const mark = logMark(g);
+      await answer(g, r, said);
+      const lead = TOPIC_OF[said] && leadOf(g, id, TOPIC_OF[said]);
+      if (lead) paid(g, lead, say, mark);
+    }
+    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r, slot);
   }
   await says(g, 'Bye.');
 }

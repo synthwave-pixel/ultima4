@@ -8,6 +8,7 @@ import { endFight, fight, startFight, strikeFoe } from '../../src/u4/game/combat
 import { attackAt } from '../../src/u4/game/attack.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
+import { syncKarma } from '../../src/u4/game/karma/engine.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
@@ -533,14 +534,16 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     steps(h.g, h.p, ['No', 'No!', 'No', 'Yes']);
     await talkTo(h.g, h.dir, fakeView());
     expect([h.g.s.karma[SACRIFICE], h.g.s.members[0].hp]).toEqual([0, 300]);
-    // A boast: asked again on No.
+    // A boast: asked again on No. (Story's karma is the new model's: its Eighth, the record's, is what a boast risks.)
     const j = beside(14);
     j.g.options.rules = 'story';
+    syncKarma(j.g);
     j.g.words.learn(j.g, 'nature');
+    j.g.karma.elevated[HUMILITY] = true;
     j.g.s.karma[HUMILITY] = 0;
     steps(j.g, j.p, ['nature', 'Yes', 'No', 'No', K.Escape]);
     await talkTo(j.g, 'E');
-    expect(j.g.s.karma[HUMILITY]).toBe(0);
+    expect([j.g.s.karma[HUMILITY], j.g.karma.elevated[HUMILITY]]).toEqual([0, true]);
     expect(j.p.log).toMatch(/You say: No/);
     // Paying short: dialled again on No.
     const r = atShop(data, 5, 'reagents');

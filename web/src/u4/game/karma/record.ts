@@ -16,7 +16,7 @@ export interface KarmaRecord {
   /**
    * The once-only source ids done (words, deeds, firsts, per-place marks), and the once-only wrongs landed: `x:<key>`
    * for a confession belied in a place ("x:belied:11") and Jude's promise broken ("x:judeBroken"), which no source
-   * table holds.
+   * table holds; and a beggar's plea answered Yes ("x:plea:6.16", karma/answers.ts pleaMark), which his alms read.
    */
   done: string[];
   /** The word ids forfeit by a false first answer. */
