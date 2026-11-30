@@ -11,7 +11,8 @@
  */
 
 import type { U4Game } from './game.ts';
-import { ask, say, sayAs, type Shop } from './shops.ts';
+import { pay as earn } from './karma/engine.ts';
+import { ask, mark, say, sayAs, tinted, type Shop } from './shops.ts';
 import { asked, merchantPause } from './merchantSpeech.ts';
 import { log, matches, readLine } from './talk.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
@@ -64,14 +65,18 @@ export const hawkwind: Shop = async (g) => {
       await sayAs(g, l.notSubject);
       continue;
     }
+    // The virtue asked pays Spirituality's once-only act (a partial Avatar's too: it is the asking).
+    const before = mark(g);
+    earn(g, `a:hawkwind:${v}`, (t) => log(g, t));
     if (s.karma[v] === 0) {
-      await sayAs(g, l.partial);
+      await tinted(g, before, () => sayAs(g, l.partial));
       continue;
     }
     const band = counselBand(s.karma[v]);
     // Taken down whole (the journal's, the audit's section 6), his name his own words' (D_3D29's "I am Hawkwind").
     noteSaid(g, /I am (\w+)/.exec(l.intro)?.[1] ?? '', t.counsel[band][v]);
-    await say(g, t.counsel[band][v]);
+    earn(g, 'a:hawkwindFirst', (t) => log(g, t));
+    await tinted(g, before, () => say(g, t.counsel[band][v]));
     if (band === 4) {
       await say(g, l.shrine);
       await merchantPause(g);

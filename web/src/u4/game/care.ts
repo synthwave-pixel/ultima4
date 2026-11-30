@@ -12,7 +12,8 @@ import { startFight } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, ON_FOOT } from './move.ts';
-import { ask, letter, narrate, pay, say, sayAs, shopIndex, yesNo, type Shop, type ShopView } from './shops.ts';
+import { pay as earn } from './karma/engine.ts';
+import { ask, letter, mark, narrate, pay, say, sayAs, shopIndex, tinted, trade, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log } from './talk.ts';
 import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
 import { warble } from './sounding.ts';
@@ -49,6 +50,12 @@ async function willPay(g: U4Game, view: ShopView | null, price: number): Promise
   return yes === true;
 }
 
+/** A service paid for (`kind`: cure, heal, raise): the place's honest trade, and for a companion the healer's first of it. */
+function paidFor(g: U4Game, member: number, kind: string): void {
+  trade(g);
+  if (member > 0) earn(g, `a:healer:${kind}`, (t) => log(g, t));
+}
+
 /** C_DAA2, C_DB29, C_DB93: one of the three, for the member chosen. */
 async function treat(g: U4Game, view: ShopView | null, keeper: string, what: number): Promise<void> {
   const l = g.data.exe.shops.healer.lines;
@@ -64,6 +71,7 @@ async function treat(g: U4Game, view: ShopView | null, keeper: string, what: num
       await say(g, l.purse);
       await say(g, l.free);
     } else if (!(await willPay(g, view, CURE))) return;
+    else paidFor(g, i, 'cure');
     m.status = 'G';
   } else if (what === 1) {
     // C_DB29: hit points made whole; not for the healthy (the Apple II took 200gp for nothing).
@@ -71,6 +79,7 @@ async function treat(g: U4Game, view: ShopView | null, keeper: string, what: num
     await say(g, l.healCost);
     if (s.gold < HEAL) return say(g, l.purseNo);
     if (!(await willPay(g, view, HEAL))) return;
+    paidFor(g, i, 'heal');
     m.hp = m.maxHp;
   } else {
     // C_DB93: the dead raised, their hit points as death left them (both 1985 versions).
@@ -78,6 +87,8 @@ async function treat(g: U4Game, view: ShopView | null, keeper: string, what: num
     await say(g, l.raiseCost);
     if (s.gold < RAISE) return say(g, l.purseNo);
     if (!(await willPay(g, view, RAISE))) return;
+    paidFor(g, i, 'raise');
+    if (i > 0) earn(g, 'a:raised', (t) => log(g, t));
     m.status = 'G';
   }
   await warble(g, 'healed'); // C_DA79: flashed, sound(9, 0xC0)
@@ -92,20 +103,24 @@ async function blood(g: U4Game, view: ShopView | null): Promise<void> {
   const l = g.data.exe.shops.healer.lines;
   const s = g.s;
   await say(g, l.blood);
-  // Story and Modern: the No marked as costing (decision 5); Story asks again where it would lose an Eighth.
+  // Classic's numbers live under Story's or Modern's rules: the No marked as costing (decision 5) and, in Story, asked
+  // again where it would lose an Eighth. The new model's refusal costs nothing: a plain No.
+  const costs = g.karma.live === 'classic';
   let yes: boolean | null;
   for (;;) {
     do
       yes = await ask(g, 'You say', [
         { label: 'Yes', key: letter('Y') },
-        { label: marksCost(g) ? 'No!' : 'No', key: letter('N') },
+        { label: costs && marksCost(g) ? 'No!' : 'No', key: letter('N') },
       ]).then((i) => (i < 0 ? null : i === 0));
     while (yes === null);
-    if (yes || (await keepsEighth(g, lowers(g, 'bloodRefused')))) break;
+    if (yes || !costs || (await keepsEighth(g, lowers(g, 'bloodRefused')))) break;
   }
   if (yes) {
     deed(g, 'blood', (t) => log(g, t));
-    await say(g, l.greatHelp);
+    const before = mark(g);
+    earn(g, 'a:bloodFirst', (t) => log(g, t));
+    await tinted(g, before, () => say(g, l.greatHelp));
     s.members[0].hp -= BLOOD;
   } else deed(g, 'bloodRefused', (t) => log(g, t));
   view?.panel();
@@ -140,8 +155,9 @@ export const healer: Shop = async (g, view) => {
       t.services.map((label, n) => ({ label, key: letter('A') + n })),
     );
     if (i < 0) break;
+    const before = mark(g);
     await treat(g, view, keeper, i);
-    await sayAs(g, `${keeper}${l.more}`);
+    await tinted(g, before, () => sayAs(g, `${keeper}${l.more}`));
   }
   if (g.s.members[0].status !== 'D' && g.s.members[0].hp >= BLOOD_AT && asksBlood(g)) await blood(g, view); // never of the dead
   view?.panel();
@@ -241,7 +257,9 @@ export const inn: Shop = async (g, view) => {
     return;
   }
   pay(g, view, price);
-  await say(g, l.pleasant);
+  const before = mark(g);
+  trade(g);
+  await tinted(g, before, () => say(g, l.pleasant));
   if ((g.random(0, 255) & 3) === 0) await say(g, l.rats);
   await night(g, view, shop, x, y);
 };

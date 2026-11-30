@@ -26,6 +26,8 @@ import { healer, inn } from './care.ts';
 import { hawkwind } from './hawkwind.ts';
 import { food, guild, pub, reagents } from './provisions.ts';
 import { classMay, readyArm, type ArmKind } from './arms.ts';
+import { movedSince, movesMark, pay as earn } from './karma/engine.ts';
+import { inTint } from './karma/tint.ts';
 import { log } from './talk.ts';
 import { asked, narrate, say, sayAs, visitDropped, visitEnds } from './merchantSpeech.ts';
 import { addStock, room, stockCap, weaponKind } from './stock.ts';
@@ -138,6 +140,21 @@ export function pay(g: U4Game, view: ShopView | null, gold: number): void {
   view?.panel();
 }
 
+/** An honest trade made here (`a:trade:<place>`, Honesty +1 once a place): the karma kept, nothing said. */
+export function trade(g: U4Game): void {
+  earn(g, `a:trade:${g.s.location}`, (t) => log(g, t));
+}
+
+/**
+ * `words` said in the tint of what karma moved since `before` (movesMark): the merchant's words after a deed that paid
+ * (or cost) karma, blue or red in whichever window shows them; untinted where nothing moved, and in Classic.
+ */
+export const tinted = <T>(g: U4Game, before: { up: number; down: number }, words: () => Promise<T>): Promise<T> =>
+  inTint(g, movedSince(g, before), words);
+
+/** The karma's moves so far, for tinted (karma/engine.ts movesMark). */
+export const mark = (g: U4Game): { up: number; down: number } => movesMark(g);
+
 /** SHP_horse: a horse for 100 gold a member of the party - the party mounted at once. */
 export const horses: Shop = async (g, view) => {
   const t = g.data.exe.shops.horses;
@@ -159,7 +176,9 @@ export const horses: Shop = async (g, view) => {
     return;
   }
   pay(g, view, 100 * s.size);
-  await say(g, t.breed);
+  const before = mark(g);
+  trade(g);
+  await tinted(g, before, () => say(g, t.breed));
   s.transport = HORSE;
 };
 
@@ -293,8 +312,10 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
       else if (n !== null) {
         // C_CD1D and C_D16D: paid in whole numbers (the PC's 16-bit total wrapped), no more than the cap held.
         pay(g, view, price * n);
+        const before = mark(g);
+        trade(g);
         a.held[ware] = addStock(a.held[ware], n, cap(g, a, ware));
-        await sayAs(g, `${keeper}${l.fine}`);
+        await tinted(g, before, () => sayAs(g, `${keeper}${l.fine}`));
         await offerReady(g, view, a, ware);
       }
     }

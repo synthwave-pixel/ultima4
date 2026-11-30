@@ -16,17 +16,22 @@ import {
   dialStart,
   letter,
   MOST,
+  mark,
   narrate,
   pay,
   priced,
   say,
   sayAs,
   shopIndex,
+  tinted,
+  trade,
   yesNo,
   type Shop,
   type ShopView,
 } from './shops.ts';
 import { asked } from './merchantSpeech.ts';
+import { atRisk } from './karma/engine.ts';
+import { ledger, owedTo } from './karma/vendors.ts';
 import { log, readLine } from './talk.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { addStock, room, stockCap } from './stock.ts';
@@ -90,7 +95,9 @@ export const food: Shop = async (g, view) => {
     }
     s.food += PACK * n;
     pay(g, view, price * n);
-    await say(g, l.thanks);
+    const before = mark(g);
+    trade(g);
+    await tinted(g, before, () => say(g, l.thanks));
     if ((await yesNo(g)) !== true) break;
   }
   await say(g, l.bye);
@@ -112,6 +119,7 @@ async function plates(g: U4Game, view: ShopView | null, shop: number): Promise<b
   if (!n) return true;
   s.food += RATION * n;
   pay(g, view, price * n);
+  trade(g);
   return false;
 }
 
@@ -161,8 +169,10 @@ async function ale(g: U4Game, view: ShopView | null, shop: number, drinks: { n: 
     return 'leave';
   }
   pay(g, view, paid);
+  const before = mark(g);
+  trade(g);
   if (paid >= ASKING) {
-    await say(g, l.know);
+    await tinted(g, before, () => say(g, l.know));
     // Each pub knows its own topic only (the Apple II's: the PC's let a pub answer every topic from its own on).
     if ((await topic(g)) !== shop) await say(g, l.cantHelp);
     else {
@@ -179,7 +189,7 @@ async function ale(g: U4Game, view: ShopView | null, shop: number, drinks: { n: 
       await sayAs(g, `${keeper}${l.says}${t.rumours[shop]}`);
     }
   }
-  await say(g, l.anythin);
+  await tinted(g, before, () => say(g, l.anythin));
   return (await yesNo(g)) === true ? 'again' : 'leave';
 }
 
@@ -254,9 +264,11 @@ export const reagents: Shop = async (g, view) => {
           // Story asks before a short payment would lose an Eighth (decision 5), the price dialled again on No.
           let paid: number | null;
           for (;;) {
-            do paid = await dial(g, 0, s.gold, start, 'You pay', (k) => payCaption(k, total, 0));
+            do paid = await dial(g, 0, s.gold, start, 'You pay', (k) => payCaption(k, total, owedTo(g, shop)));
             while (paid === 0);
-            if (paid === null || paid >= total || (await keepsEighth(g, lowers(g, 'reagentsShort')))) break;
+            // Classic's numbers lose the Eighth (virtue.ts lowers); Story and Modern's, the new model's (karma/engine.ts).
+            const risk = g.karma.live === 'classic' ? lowers(g, 'reagentsShort') : atRisk(g, 'vendor', `vendor:${shop}`);
+            if (paid === null || paid >= total || (await keepsEighth(g, risk))) break;
           }
           if (paid !== null) {
             const said = (text: string): void => log(g, text);
@@ -264,8 +276,12 @@ export const reagents: Shop = async (g, view) => {
             // Classic's numbers, in every mode: every purchase, a short one too (1985's).
             deed(g, 'reagents', said);
             pay(g, view, paid);
+            // The new model's: the vendor's ledger and the place's trade, the merchant's words in the tint of the move.
+            const before = mark(g);
+            ledger(g, shop, paid, total, said);
+            trade(g);
             s.reagents[i] = addStock(s.reagents[i], n, stockCap(g.options.rules, 'consumable'));
-            await say(g, l.veryGood);
+            await tinted(g, before, () => say(g, l.veryGood));
           }
         }
       } else await say(g, l.iSee);
@@ -325,7 +341,9 @@ export const guild: Shop = async (g, view) => {
       else if (i === 2) s.keys = n;
       else if (i === SEXTANT) s.sextants = n;
       pay(g, view, t.prices[i]);
-      await say(g, l.fine);
+      const before = mark(g);
+      trade(g);
+      await tinted(g, before, () => say(g, l.fine));
     }
     await sayAs(g, `${keeper}${l.seeMore}`);
   }
