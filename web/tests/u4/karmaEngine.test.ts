@@ -11,6 +11,8 @@ import {
   count,
   elevate,
   forfeitWord,
+  movedSince,
+  movesMark,
   pay,
   putRight,
   repeat,
@@ -355,6 +357,48 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     restoreU4(back, saved);
     expect(back.karma.live).toBe('classic');
     expect(back.s.karma).toEqual([49, 50, 0, 49, 50, 49, 50, 50]);
+  });
+});
+
+describe('the karma’s moves (engine.ts movesMark, movedSince): which way an act moved the live meters', () => {
+  it('counts a rise, a fall, and nothing for an act that moves no meter', () => {
+    const { g, say } = game('story');
+    let m = movesMark(g);
+    repeat(g, 'victory', say);
+    expect(movedSince(g, m)).toBe(1);
+    // Valor full, no debt: a victory counts, but no meter moves.
+    g.karma.earned[VALOR] = 37 - g.karma.starts[VALOR];
+    repeat(g, 'mercy', say); // (Justice: the meters written again)
+    m = movesMark(g);
+    repeat(g, 'victory', say);
+    expect(movedSince(g, m)).toBe(0);
+    // A wrong that lowers.
+    m = movesMark(g);
+    wrong(g, 'fleeUnhurt', 'fleeUnhurt', say);
+    expect(movedSince(g, m)).toBe(-1);
+    // A wrong at the -33 floor lands no debt: nothing moves.
+    for (let i = 0; i < 100; i++) wrong(g, 'townChest', 'townChest', say);
+    m = movesMark(g);
+    wrong(g, 'townChest', 'townChest', say);
+    expect(movedSince(g, m)).toBe(0);
+  });
+
+  it('weighs a fall over a rise, and returns a copy', () => {
+    const { g, say } = game('story');
+    const m = movesMark(g);
+    repeat(g, 'victory', say);
+    wrong(g, 'lie', 'lie:13.12', say);
+    expect(movedSince(g, m)).toBe(-1);
+    expect(movesMark(g)).not.toBe(g.karmaMoves);
+  });
+
+  it('counts nothing while Classic is live, and is never saved', () => {
+    const { g, say } = game('classic');
+    const m = movesMark(g);
+    repeat(g, 'victory', say);
+    wrong(g, 'lie', 'lie:13.12', say);
+    expect(movedSince(g, m)).toBe(0);
+    expect(JSON.stringify(serializeU4(g))).not.toContain('karmaMoves');
   });
 });
 

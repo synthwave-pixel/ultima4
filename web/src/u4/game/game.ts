@@ -55,6 +55,11 @@ export class U4Game extends GameCore {
   /** The port's own state of the virtues' rules (virtue.ts VirtueState), saved beside PARTY.SAV. */
   virtue: VirtueState = newVirtueState();
   /**
+   * How often the live new model's meters have risen and fallen (karma/engine.ts movesMark, movedSince: the tint's
+   * direction), as Ultima V's Game.karmaMoves; never saved.
+   */
+  karmaMoves = { up: 0, down: 0 };
+  /**
    * Story's and Modern's karma (karma/record.ts), saved beside PARTY.SAV: a new character's from the gypsy's reading
    * (newGame.ts), a save's as it was.
    */

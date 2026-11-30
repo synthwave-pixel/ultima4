@@ -19,7 +19,7 @@ import { bandWord, DEEDS, deed, newVirtueState, type DeedName } from '../../src/
 import { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
-import { atShop, fakeView } from './shopHelpers.ts';
+import { atShop, fakeView, said } from './shopHelpers.ts';
 import { memoryStore, party } from './magicHelpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -195,7 +195,7 @@ describe('the deed table (virtue.ts DEEDS)', () => {
   it('keeps the virtues’ state in the save, passing over an older save’s retired throttles', () => {
     const g = new U4Game(data, new FakePlatform());
     expect(g.virtue).toEqual(newVirtueState());
-    Object.assign(g.virtue, { hawkwind: 5, found: [16, 32] });
+    Object.assign(g.virtue, { hawkwind: 5, blood: 4, found: [16, 32] });
     const saved = parseU4(JSON.stringify(serializeU4(g)));
     const back = new U4Game(data, new FakePlatform());
     restoreU4(back, saved);
@@ -211,7 +211,7 @@ describe('the deed table (virtue.ts DEEDS)', () => {
       found: [16, 32],
     };
     restoreU4(back, saved);
-    expect(back.virtue).toEqual({ hawkwind: 5, found: [16, 32] });
+    expect(back.virtue).toEqual({ hawkwind: 5, blood: 4, found: [16, 32] });
     // An older save, none kept: a fresh state.
     delete (saved as { virtue?: unknown }).virtue;
     restoreU4(back, saved);
@@ -274,7 +274,7 @@ describe('Classic’s throttles, in every mode (Classic’s column runs beside t
     }
   });
 
-  it('asks for blood at every goodbye', async () => {
+  it('asks for blood at every goodbye in Classic, once in a hundred moves in Story and Modern (an asking cadence)', async () => {
     for (const rules of RULES) {
       const { g, p, dir } = atShop(data, 6, 'healer'); // Britain's
       g.options.rules = rules;
@@ -282,8 +282,17 @@ describe('Classic’s throttles, in every mode (Classic’s column runs beside t
       Object.assign(g.s.members[0], { hp: 800, maxHp: 800, status: 'G' });
       g.s.karma.fill(50);
       g.s.moves = 250;
-      steps(g, p, ['No', 'Yes', 'No', 'Yes']);
+      // No help; blood given; then, the second goodbye: asked again in Classic (given), not in Story or Modern.
+      steps(g, p, rules === 'classic' ? ['No', 'Yes', 'No', 'Yes'] : ['No', 'Yes', 'No']);
       await talkTo(g, dir, fakeView());
+      await talkTo(g, dir, fakeView());
+      expect(said(p).match(/give 100pts of thy blood/g), rules).toHaveLength(rules === 'classic' ? 2 : 1);
+      expect([g.s.members[0].hp, g.s.karma[SACRIFICE]], rules).toEqual(rules === 'classic' ? [600, 60] : [700, 55]);
+      if (rules === 'classic') continue;
+      expect(g.virtue.blood).toBe(2);
+      // A new hundred: asked again.
+      g.s.moves = 300;
+      steps(g, p, ['No', 'Yes']);
       await talkTo(g, dir, fakeView());
       expect([g.s.members[0].hp, g.s.karma[SACRIFICE]], rules).toEqual([600, 60]);
     }
@@ -565,6 +574,7 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     await expect(new U4Play(a.g).run()).rejects.toThrow(/ran out of keys/);
     expect(a.p.log).toMatch(/\*\*\* Combat \*\*\*/);
     // Story reads the new model (synced at the turn); Classic's -5, not live, leaves the Eighth its copy shares.
+    // (This pins the transitional state: the new model charges the attack from Task 8, which restores the loss here.)
     expect([a.g.karma.live, a.g.karma.classic[COMPASSION]]).toEqual(['new', 0]);
     // A town's own chest (Moonglow's).
     const p = new FakePlatform();

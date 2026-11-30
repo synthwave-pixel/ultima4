@@ -45,6 +45,10 @@ function elevatedMeters(rec: KarmaRecord, src: Sources, cls: number): Map<number
   return out;
 }
 
+/** Every virtue's computed meter now (computed), in virtue order. */
+const allMeters = (rec: KarmaRecord, src: Sources, cls: number): number[] =>
+  Array.from({ length: VIRTUES }, (_, v) => computed(rec, src, v, cls));
+
 /** The elevated virtues an act lowered under 99: `before` their meters before it (elevatedMeters). */
 function lostBy(rec: KarmaRecord, src: Sources, cls: number, before: ReadonlyMap<number, number>): number[] {
   const lost: number[] = [];
@@ -64,17 +68,22 @@ function writeMeters(g: U4Game): void {
 }
 
 /**
- * A change to the record, then - where the new model is live - its consequence: each elevated virtue it brought down
- * under 99 loses its Eighth (the line said; Classic's 0 there made 99, as karma_dec makes it), and the meters written.
- * Classic live, the record alone changes.
+ * A change to the record, then - where the new model is live - its consequence: the karma's moves counted (a rise of
+ * any virtue's meter up, a fall down: g.karmaMoves, for the tint), each elevated virtue it brought down under 99 loses
+ * its Eighth (the line said; Classic's 0 there made 99, as karma_dec makes it), and the meters written. Classic live,
+ * the record alone changes, and nothing is counted.
  */
 function change<T>(g: U4Game, say: Say, act: () => T): T {
   if (!newLive(g)) return act();
   const src = sourcesOf(g);
   const cls = avatarClass(g);
   const before = elevatedMeters(g.karma, src, cls);
+  const was = allMeters(g.karma, src, cls);
   const out = act();
   const rec = g.karma;
+  const now = allMeters(rec, src, cls);
+  if (now.some((m, v) => m > was[v] + EPSILON)) g.karmaMoves.up++;
+  if (now.some((m, v) => m < was[v] - EPSILON)) g.karmaMoves.down++;
   for (const v of lostBy(rec, src, cls, before)) {
     say(g.data.exe.shrine.lines.lostEighth);
     rec.elevated[v] = false;
@@ -255,6 +264,18 @@ export function atRisk(g: U4Game, kind: Wrong | 'mark', key = `?${kind}`): numbe
     land(rec, src, cls, kind, key);
   }
   return lostBy(rec, src, cls, before);
+}
+
+/** The karma's moves so far (U4Game.karmaMoves), a copy: the mark movedSince reads from. */
+export const movesMark = (g: U4Game): { up: number; down: number } => ({ ...g.karmaMoves });
+
+/**
+ * Which way the live new model's meters moved since `before` (movesMark), as Ultima V's movedSince: -1 a fall (which
+ * outweighs a rise), 1 a rise, 0 neither - always 0 while Classic is live (no tint in Classic).
+ */
+export function movedSince(g: U4Game, before: { up: number; down: number }): -1 | 0 | 1 {
+  const m = g.karmaMoves;
+  return m.down > before.down ? -1 : m.up > before.up ? 1 : 0;
 }
 
 /** Classic's eight numbers now: g.s.karma while Classic is live, else the record's. */

@@ -174,17 +174,22 @@ export interface VirtueState {
    */
   hawkwind: number;
   /**
+   * The hundred moves the healer last asked for blood in, under Story and Modern (-1: never): they ask once in a
+   * hundred moves (decision 2's asking cadence, not a karma limit); Classic at every goodbye, as 1985.
+   */
+  blood: number;
+  /**
    * Story's and Modern's tier (moves & 0xF0) each of nightshade and mandrake was last found in, -1 never (the owner's
    * ruling after 12d: each its own; Classic keeps PARTY.SAV's one, search.ts reagentReady).
    */
   found: [nightshade: number, mandrake: number];
 }
 
-export const newVirtueState = (): VirtueState => ({ hawkwind: -1, found: [-1, -1] });
+export const newVirtueState = (): VirtueState => ({ hawkwind: -1, blood: -1, found: [-1, -1] });
 
 /**
  * A save's virtue state as far as it is sound; a fresh one for what is not (older saves have none). An older save's
- * throttles of Story's and Modern's deeds (alms, humble, blood, fled, reagents: retired with those columns) are passed
+ * throttles of Story's and Modern's deeds (alms, humble, fled, reagents: retired with those columns) are passed
  * over.
  */
 export function validVirtueState(d: unknown): VirtueState {
@@ -193,6 +198,7 @@ export function validVirtueState(d: unknown): VirtueState {
   const o = d as Partial<Record<keyof VirtueState, unknown>>;
   const num = (x: unknown): number => (typeof x === 'number' && Number.isInteger(x) ? x : -1);
   v.hawkwind = num(o.hawkwind);
+  v.blood = num(o.blood);
   if (Array.isArray(o.found)) v.found = [num(o.found[0]), num(o.found[1])];
   return v;
 }
