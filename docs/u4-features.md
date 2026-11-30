@@ -189,8 +189,8 @@ The music and the effects each have their own level.
   reach. A short payment to a reagent seller is owed back at twice the
   shortfall. The replies and acts that moved karma are tinted. Each
   virtue's journal card shows its progress in words and counts of what
-  you have done, and behind a Hint button, what is still open, by person
-  and town. Classic keeps 1985's karma; both are kept with the save, so
+  you have done, and behind a Hint button, what is still open, grouped by
+  place: who to ask, and where each shrine, dungeon and stone lies. Classic keeps 1985's karma; both are kept with the save, so
   changing the rules keeps your Eighths.
 - **The world map** (A → Map, or `#`; no turn; anywhere but a fight), Ultima V's
   map made for Ultima IV: Britannia's coasts drawn in ink on paper from

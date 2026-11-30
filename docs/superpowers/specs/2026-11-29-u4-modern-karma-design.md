@@ -255,7 +255,7 @@ Not word sources:
 
 | Virtue | Acts | Offered |
 |---|---|---|
-| Honesty | each reagent vendor first paid in full +2 (Moonglow, Skara Brae, Paws, Buccaneer's Den); the first honest trade in each of the 15 places with a shop | about 23 |
+| Honesty | each reagent vendor first paid in full +2 (Moonglow, Skara Brae, Paws, Buccaneer's Den); the first honest trade in each of the 15 places with a shop +1, a bonus (owner, 2026-11-30: in no offer) | 8 |
 | Sacrifice | the first blood given +5; the first time the last gold is given +3; a gift to each of the 12 beggars +1; the first poisoning; the first victory with a companion dead +2; a member's first death; each healer service (cure, heal, raise) first paid for a companion | about 27 |
 | Spirituality | the first cycle meditated at each of the 8 shrines; each virtue first asked of Hawkwind (8); each reagent first used in a mix (8); each spell first cast (26, a third each); each moongate first travelled (8); the first companion raised +2; the first gem peered into; each undead kind first beaten (ghost, phantom, skeleton, liche, wisp) | about 49 |
 | Humility | the first flight from an evil foe +2; Hawkwind's first counsel +2; each beggar talked to (12); the first sleep; the party's first fall; the first time robbed; a companion's refusal first taken; Lord British first asked for help; the first camp | about 22 |
@@ -316,7 +316,7 @@ Each pays once:
 | Its companion joins (none for the Avatar's own class, whose companion never joins: not in that virtue's offer) | 2 |
 | Its dungeon first entered (Hythloth for Humility; the Abyss for Spirituality, after elevation) | 2 |
 | Its stone | 3 |
-| Each principle's thing of it (the book, candle, bell) | 2 |
+| Each principle's thing of it (the book, candle, bell); Humility, of no principle, takes 2 from each as a bonus (owner, 2026-11-30) | 2 |
 | Its Abyss altar (after elevation) | 2 |
 | The skull cast (every virtue; a bonus, in no offer) | 2 |
 
@@ -391,7 +391,10 @@ Eighth) and adds a line per pool:
 
 **The hint button** on a card lists, under 99, what is still open in each pool not full. It names the person and the
 town ("Dupre, in Trinsic"), or the thing and the place ("the rune, in Trinsic"; "the Shrine of Honor"). It is the
-port's own words, never 1985's lines, and never shows a source after the virtue's elevation.
+port's own words, never 1985's lines, and never shows a source after the virtue's elevation. (Owner, 2026-11-30: the
+list is grouped by place - what to put right first, then each place in the places' order with its own heading, then
+the rest - and a deed says where it is had: a shrine and its visions, a dungeon and its stone by the nearest town, the
+white and black stones and the bell, book and candle by who tells of them.)
 - A wrong to put right names it: the asker to answer truly ("Dupre, in Trinsic"), or the vendor owed, with the gold
   still owed ("the reagent shop in Paws: 24gp").
 - An atoned debt says to atone at the virtue's own shrine.
@@ -486,6 +489,15 @@ shows none of the cards' lines, the stats, the hints or the tint.
 - The band words and their cuts.
 - Both systems kept side by side, with Eighths shared.
 - Which stats each card shows.
+
+## After the pilot (owner, 2026-11-30)
+
+The pilot reached Honesty's and Humility's 99 by under half a point, so both were eased: Honesty's honest trades are a
+bonus (its offer the four vendors), and Humility takes a bonus from the bell, book and candle (above). The hints are
+grouped by place (above). The development tier's Raise a virtue is, in Story and Modern, a full atonement of the
+virtue's debt - its wrongs no longer asked for, a vendor still owed his gold - never a 99 the model would read back
+down; at 99 it elevates, as Classic's does. The tint covers a mantra first heard, a dungeon first entered, a moongate
+first stepped into (its step a line of its own) and an Abyss altar.
 
 ## Warnings and feedback (owner, 2026-11-29)
 
