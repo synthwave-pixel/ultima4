@@ -973,18 +973,14 @@ export class U4Play implements MoveWorld {
       await this.talk(d);
       return true;
     }
-    // And into a door east or west, opens it - a locked one jimmied with a key where there is one, else Open says why
-    // not (Ultima V's town.ts bump, the owner's, 2026-11-27). The PC opens sideways only (town.ts STEP).
+    // And into a door east or west, opens it - a locked one says why not, Open's "Can't!": the key is spent by the
+    // Jimmy command alone, never by a bump (Ultima V's town.ts bump, the owner's, 2026-11-27). The PC opens sideways
+    // only (town.ts STEP).
     if ((d === 'E' || d === 'W') && this.g.town) {
       const x = this.p.x + (d === 'E' ? 1 : -1);
       const t = x >= 0 && x <= 0x1f ? this.g.town.map[this.p.y * 32 + x] : -1;
       const way = d === 'E' ? 'East' : 'West';
       const say = (text: string): void => this.say(text);
-      if (t === 0x3a && this.p.keys > 0) {
-        say(`Jimmy lock! Dir: ${way}`);
-        jimmy(g, d, say);
-        return true;
-      }
       if (t === 0x3a || t === 0x3b) {
         say(`Open: ${way}`);
         open(g, d, say);

@@ -219,7 +219,7 @@ const LOG_BEFORE: Record<string, string> = {
   'healer-cure': '35e8289d23c8a443a4668f20beafe0c64a655d15',
   'weapons-sell': '5729925f103c1ba7cf7dd80eda0d159d2fd2f4a8',
   'pub-rumour': 'e7bd13229ccf4b4d6807943f95d36573a8d3b9fb',
-  'reagents-buy': '6a18a7970d944f89286d6e4a597f938360aa49c2',
+  'reagents-buy': '3c24645d359ab7c977d04978038e94d9cc1c972c', // (the pay dial's box a line taller since, for its Short! caption)
   'guild-buy': '317d9c41ad1ef1aef2d797affee1a0eb7e76805e',
   'hawkwind-counsel': '60823d050d1d8e52aac71f234f7a6386bd484b16',
   'hawkwind-asleep': '0b44dad0b415ef8d1f26fceed0dc5e4fc26ee734',

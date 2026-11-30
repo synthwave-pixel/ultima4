@@ -51,6 +51,14 @@ const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** The four letters the Apple II matches a pub's topic on (SHP3.s match_input_inline). */
 const stub = (s: string): string => key(s).slice(0, 4);
 
+/** What the "You pay" dial says of the sum under its cursor: Short! under the price; with something owed, Amends over it, Square once it is made good. */
+export function payCaption(paid: number, total: number, owed: number): string {
+  if (paid < total) return 'Short!';
+  if (owed > 0 && paid - total >= owed) return 'Square';
+  if (owed > 0 && paid > total) return 'Amends';
+  return '';
+}
+
 /** SHP_food: packs of 25 rations, so many a time as the gold and the larder allow. */
 export const food: Shop = async (g, view) => {
   const t = g.data.exe.shops.food;
@@ -246,7 +254,7 @@ export const reagents: Shop = async (g, view) => {
           // Story asks before a short payment would lose an Eighth (decision 5), the price dialled again on No.
           let paid: number | null;
           for (;;) {
-            do paid = await dial(g, 0, s.gold, start, 'You pay');
+            do paid = await dial(g, 0, s.gold, start, 'You pay', (k) => payCaption(k, total, 0));
             while (paid === 0);
             if (paid === null || paid >= total || (await keepsEighth(g, lowers(g, 'reagentsShort')))) break;
           }

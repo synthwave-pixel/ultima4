@@ -103,8 +103,9 @@ describe('walking into someone in a town', () => {
 });
 
 /**
- * Walking into a door east or west opens it (Ultima V's town.ts bump, the owner's, 2026-11-27): a locked one jimmied
- * with a key where there is one, else Open's "Can't!". The PC opens sideways only, so north and south are Blocked.
+ * Walking into a door east or west opens it (Ultima V's town.ts bump, the owner's, 2026-11-27): a locked one says
+ * Open's "Can't!", a key or none (the Jimmy command spends it, karmaUx.test.ts). The PC opens sideways only, so north
+ * and south are Blocked.
  */
 describe('walking into a door in a town', () => {
   /** Britain, nobody about, the party west of a door (`tile`: 0x3B a door, 0x3A locked) with open ground under it. */
@@ -125,13 +126,6 @@ describe('walking into a door in a town', () => {
     expect(log(p).some((r) => r.endsWith('Open: East'))).toBe(true);
     expect(log(p)).toContain('Opened!');
     expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3e);
-  });
-
-  it('jimmies a locked door with a key, the key spent', async () => {
-    const { g, p } = await inBritain([], atDoor(0x3a, 2), 1);
-    expect(log(p).some((r) => r.includes('Jimmy lock!'))).toBe(true);
-    expect(g.s.keys).toBe(1);
-    expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3b);
   });
 
   it('says why a locked door will not open without a key', async () => {
