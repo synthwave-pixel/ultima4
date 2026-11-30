@@ -327,10 +327,15 @@ export const MISFORTUNES: ReadonlyMap<string, string> = new Map([
 
 /**
  * A misfortune that pays (id): paid, and - when it paid, outside Classic - its one line said and tinted blue (marked
- * before it, tinted after); the act's own words stay as they were. In Classic the record keeps it and nothing is said.
+ * before it, tinted after); the act's own words stay as they were: its rise is its line's alone, never counted in the
+ * karma's moves (movedSince), so the act's words, tinted by them (a hurt member's flight), are tinted by its other
+ * moves only. In Classic the record keeps it and nothing is said.
  */
 export function misfortune(g: U4Game, id: string, say: Say): void {
-  if (!pay(g, id, say) || g.options.rules === 'classic') return;
+  const up = g.karmaMoves.up;
+  const paidNow = pay(g, id, say);
+  g.karmaMoves.up = up;
+  if (!paidNow || g.options.rules === 'classic') return;
   const line = MISFORTUNES.get(id);
   if (!line) return;
   const mark = logMark(g);

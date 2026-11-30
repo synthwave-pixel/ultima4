@@ -1119,7 +1119,7 @@ export function roomLeft(g: U4Game, b: Battle, say: Say = () => {}): void {
   // The new model's (Story and Modern, once a trip as the room stays cleared): Valor for a room of evil foes cleared,
   // none fled (decision 6), and the kinds beaten in it - none for a room a cheat won.
   if (b.cheated) return;
-  if (!r.fled && r.began.some((t) => !notEvil(t))) repeat(g, 'roomCleared', say);
+  if (!r.fled && r.began.every((t) => !notEvil(t))) repeat(g, 'roomCleared', say);
   kindsBeaten(g, b.kinds, say);
 }
 

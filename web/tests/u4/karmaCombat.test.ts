@@ -150,6 +150,19 @@ describe('karma in combat: victories', () => {
     expect([it.g.karma.earned[VALOR], it.g.karma.counts.roomCleared]).toEqual([1, 1]);
     expect(it.g.karma.done).toContain(`a:undead:${tileNamed('Wisp')}`);
   });
+
+  it('pays no Valor for a room whose foes were not all evil: a room of evil foes only', () => {
+    const it = inDungeon(DECEIT);
+    it.g.options.rules = 'story';
+    syncKarma(it.g);
+    [it.g.s.z, it.g.s.x, it.g.s.y, it.g.s.facing] = [1, 0, 1, 0]; // room 1: wisps
+    const view: CombatView = { draw: () => {}, say: () => {}, idle: () => {}, panel: () => {} };
+    const b = beginRoom(it.g, () => {});
+    b.room!.began = [...b.room!.began, 0x94]; // a bat among them: not evil
+    b.foes.fill(null);
+    endFight(it.g, view, 'won');
+    expect([it.g.karma.earned[VALOR], it.g.karma.counts.roomCleared]).toEqual([0, 0]);
+  });
 });
 
 describe('karma in combat: the victories’ firsts', () => {
@@ -221,6 +234,19 @@ describe('karma in combat: flight', () => {
     f.p.keys.push(K.Left);
     expect(await fight(f.g, f.view)).toBe('fled');
     expect(inkOf(f.g, 'West')).toEqual([Colour.virtueDown]);
+    expect(inkOf(f.g, HUMBLED)).toEqual([Colour.virtueUp]);
+  });
+
+  it('leaves the words of a hurt member’s first flight from orcs untinted: only the humbled line is blue', async () => {
+    const f = fightIn('story', [[8, 5]]);
+    f.b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
+    f.g.s.members[0].hp = f.g.s.members[0].maxHp - 1; // hurt: no Valor cost
+    f.g.text.select(2);
+    f.view.say = (t) => f.g.print(`${t}\n`);
+    f.p.keys.push(K.Left);
+    expect(await fight(f.g, f.view)).toBe('fled');
+    expect(f.g.karma.done).toContain('a:fled');
+    expect(inkOf(f.g, 'West')).toEqual([Colour.brightWhite]);
     expect(inkOf(f.g, HUMBLED)).toEqual([Colour.virtueUp]);
   });
 
