@@ -346,7 +346,10 @@ Each pays once:
   under the other. That is accepted: the mode is chosen at the start, and switches are rare.
 - Today's Story and Modern DEEDS columns retire: Story and Modern read the new model.
 - A port save from before the record (there are only test saves) starts the record empty: starts of 35 for the
-  Avatar's own class's virtue and 20 for the rest.
+  Avatar's own class's virtue and 20 for the rest. Then every source the save's own state proves done is marked done
+  (the runes, stones and things held, the companions in the party, the places entered and visions seen as the journal
+  has them, the mantras and leads heard, an Eighth's shrine), and a joined companion's own question forfeit: what can
+  never be done again must not hold a pool's bar up for good (the final review's finding, 2026-11-30).
 
 ### The record: values, not a log
 

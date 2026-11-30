@@ -47,7 +47,7 @@ const MYSTIC_COUNT = 8;
  * II's towne/SEAR.s:186, 211), or readied by a member - both versions counted the stock alone, so arms readied could
  * be found again, eight more and 400 experience each time (the virtue audit's A7: a bug fixed, every mode).
  */
-function holdsMystic(g: U4Game, kind: 'armour' | 'weapon'): boolean {
+export function holdsMystic(g: U4Game, kind: 'armour' | 'weapon'): boolean {
   const s = g.s;
   const at = MYSTIC[kind];
   if ((kind === 'armour' ? s.armours : s.weapons)[at]) return true;
