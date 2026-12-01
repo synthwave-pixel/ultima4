@@ -92,6 +92,15 @@ The music and the effects each have their own level.
   only to a town's companion, and only once you have asked their Job: 8 of
   the 256 conversations can join. Typed with Classic input, Join can still
   be asked of anyone, as in 1985.
+- **One press to cross rough ground.** Swamp, scrub, forest and hills can
+  slow a step, and the wind can hold a ship sailing into it. In 1985 the
+  step was lost and you pressed again. Now the step goes on by itself once
+  the lost turn has passed, its chance taken afresh each time, until you
+  get there: the turns cost what they did, only the presses go. The log
+  shows the way once and the slows below it, counted ("North",
+  "Slowed! (x2)"). It stops, leaving you where you stand, if anything
+  happens in the lost turn (a word said, a hurt, something on the square
+  ahead) or you press another command. Every mode, every input.
 - **Walk into someone to talk, or into a door to open it.** In a town,
   walking into someone with something to say, or into a shop's counter,
   talks to them, as Talk does; anyone else is still in the way. Walking

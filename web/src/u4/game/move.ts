@@ -89,6 +89,11 @@ export interface MoveWorld {
    * South!", "Slow progress!"), which a count cuts to their first word.
    */
   foldWords?: boolean;
+  /**
+   * A press's slow about to be said, its way already said (play.ts: the way's line a turn of its own in the log, so the
+   * slows said again as the step goes on by itself fold with a count: "Slowed! (x2)", ui/text.ts).
+   */
+  slowing?(): void;
 }
 
 /** The hold of the wind or the ground (C_2A5A, C_2B19's slowed), in either interface's words (MoveWorld.foldWords). */
@@ -96,9 +101,10 @@ const slow = (w: MoveWorld): string => (w.foldWords ? 'Slowed!' : 'Slow progress
 
 /**
  * What came of a move: 'shrine' where both moons were full at the gate (the Shrine of Spirituality, plan to come);
- * 'left' where a step took the party past a place's edge (C_2B19 and its fellows: C_2747 to follow).
+ * 'left' where a step took the party past a place's edge (C_2B19 and its fellows: C_2747 to follow); 'slowed' where the
+ * ground or the wind held the party where it stood, the turn spent (play.ts makes the step again by itself).
  */
-export type Moved = 'moved' | 'stayed' | 'shrine' | 'left';
+export type Moved = 'moved' | 'stayed' | 'shrine' | 'left' | 'slowed';
 
 /** C_2999: whether a party on foot or horse, or a townsman, may stand on `t`. */
 export const walkable = (t: number): boolean => WALKABLE.has(t);
@@ -154,8 +160,14 @@ function moongate(w: MoveWorld, t: number): Moved | null {
   return 'moved';
 }
 
-/** C_2B19 and its fellows: a step on foot or horse. */
-function step(w: MoveWorld, d: Dir): Moved {
+/** The press's slow said: its way's line a turn of its own first, but for a step made again (MoveWorld.slowing). */
+function slowedSay(w: MoveWorld, again: boolean): void {
+  if (!again) w.slowing?.();
+  w.say(slow(w));
+}
+
+/** C_2B19 and its fellows: a step on foot or horse (`again`: made again by itself, after a slow). */
+function step(w: MoveWorld, d: Dir, again: boolean): Moved {
   const a = w.around();
   const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
   if (d === 'N' && (a.here === CASTLE_MIDDLE || (t !== CASTLE_MIDDLE && !WALKABLE.has(t)))) {
@@ -167,8 +179,8 @@ function step(w: MoveWorld, d: Dir): Moved {
     return 'stayed';
   }
   if (slowed(w, t)) {
-    w.say(slow(w));
-    return 'moved';
+    slowedSay(w, again);
+    return 'slowed';
   }
   w.effect?.(click(w));
   go(w, d);
@@ -178,8 +190,12 @@ function step(w: MoveWorld, d: Dir): Moved {
   return moongate(w, t) ?? 'moved';
 }
 
-/** A direction pressed (CMDDIR_Up and its fellows). The turn passes whatever came of it. */
-export function move(w: MoveWorld, d: Dir): Moved {
+/**
+ * A direction pressed (CMDDIR_Up and its fellows). The turn passes whatever came of it. `again`: the step or sail a slow
+ * held made again by itself (play.ts, every mode: the owner's, 2026-11-30) - its chance taken afresh, as a press would,
+ * but its way and the command's click unsaid, so the log shows the way once and the slows folded below it.
+ */
+export function move(w: MoveWorld, d: Dir, again = false): Moved {
   const p = w.p;
   const n = DIR_NUM[d];
   if (p.transport === BALLOON) {
@@ -192,12 +208,14 @@ export function move(w: MoveWorld, d: Dir): Moved {
       w.say(`Turn ${DIR_NAME[d]}!`);
       return 'stayed';
     }
-    w.say(w.foldWords ? DIR_NAME[d] : `Sail ${DIR_NAME[d]}!`);
+    if (!again) w.say(w.foldWords ? DIR_NAME[d] : `Sail ${DIR_NAME[d]}!`);
     const a = w.around();
     const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
     if (!sailable(t)) blocked(w);
-    else if (!windAllows(w, n)) w.say(slow(w));
-    else {
+    else if (!windAllows(w, n)) {
+      slowedSay(w, again);
+      return 'slowed';
+    } else {
       go(w, d);
       if (d === 'E' && p.x === 0xdd && p.y === 0xe0) pirates(w.npcs);
       return 'moved';
@@ -207,16 +225,19 @@ export function move(w: MoveWorld, d: Dir): Moved {
   // A horse faces the way it last went east or west.
   if (d === 'W' && p.transport === HORSE_E) p.transport = HORSE_W;
   if (d === 'E' && p.transport === HORSE_W) p.transport = HORSE_E;
-  w.effect?.(click(w)); // the command's click (U4_MAP.C:372), the step's to come
+  if (!again) w.effect?.(click(w)); // the command's click (U4_MAP.C:372), the step's to come
   const a = w.around();
   if ((d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west) === GATE_OPEN) w.gateAhead?.();
-  w.say(DIR_NAME[d]);
-  let moved = step(w, d);
-  if (moved === 'moved' && w.gallop) {
+  if (!again) w.say(DIR_NAME[d]);
+  const [x, y] = [p.x, p.y];
+  let moved = step(w, d, again);
+  if ((moved === 'moved' || moved === 'slowed') && w.gallop) {
     w.tick();
     w.effect?.(click(w));
-    moved = step(w, d);
+    moved = step(w, d, true);
   }
+  // A gallop slowed on one of its two steps but through on the other has moved.
+  if (moved === 'slowed' && (p.x !== x || p.y !== y)) moved = 'moved';
   // C_2C8A: the daemons on the Isle of Deeds' way south, but where the horn is sounding (C_27D9).
   if (d === 'S' && !w.inTown && !w.hornSounding && p.x >= 0xe5 && p.x < 0xea && p.y >= 0xd4 && p.y < 0xd9) daemons(w.npcs, p.y);
   return moved;

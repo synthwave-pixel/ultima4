@@ -214,17 +214,77 @@ describe("a ship's lines fold whole (Enhanced)", () => {
     return { ...it, play };
   }
 
-  it('Enhanced: "South" and "Slowed!", each counted whole', async () => {
-    const { p, play } = atSea('standard');
+  it('Enhanced: one press sails on through the wind, "Slowed!" counted whole on a line of its own', async () => {
+    const { g, p, play } = atSea('standard');
+    const y = g.s.y;
+    p.keys.push(K.Down);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect(log(p).slice(-3)).toEqual([`${PROMPT}South`, 'Slowed! (x3)', PROMPT]);
+    expect(g.s.y).toBe(y + 1);
+  });
+
+  it('a press made again while the wind holds the ship is the one the sail goes on for, not a second sail', async () => {
+    const { g, p, play } = atSea('standard');
+    const y = g.s.y;
     p.keys.push(K.Down, K.Down, K.Down);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
-    expect(log(p).slice(-3)).toEqual([`${PROMPT}South (x3)`, 'Slowed! (x3)', PROMPT]);
+    expect(log(p).slice(-3)).toEqual([`${PROMPT}South`, 'Slowed! (x3)', PROMPT]);
+    expect(g.s.y).toBe(y + 1);
   });
 
   it('Retro: 1985’s words', async () => {
     const { p, play } = atSea('original');
     p.keys.push(K.Down);
     await expect(play.run()).rejects.toThrow(/ran out of keys/);
-    expect(log(p).slice(-3)).toEqual(['\x10Sail South!', 'Slow progress!', '\x10']);
+    expect(log(p).slice(-3)).toEqual(['\x10Sail South!', 'Slow (x3)', '\x10']);
+  });
+});
+
+/**
+ * A step slowed (move.ts C_29EF) is made again by itself once its turn has passed, its chance taken afresh, till the
+ * party is through: one press for the square aimed at, every lost turn still a turn. Its "Slowed!" lines fold as a
+ * move's do: "Slowed! (x2)". Anything that happens in the lost turn - a word said, a hurt, something on the square -
+ * leaves the party where it stands, the prompt back.
+ */
+describe('a slowed step goes on by itself', () => {
+  const HILLS = 0x07;
+  /** On grass, hills north; slowed while `slowed` says so (the turn's own random draws all 0x11, else 0x10). */
+  function belowHills(slowed: (g: U4Game) => boolean): ReturnType<typeof party> {
+    const it = onGrass((at) => at(0, 0) === GRASS && at(0, -1) === HILLS);
+    it.g.options.tileSet = 'standard';
+    it.g.random = (_lo, hi) => (hi === 255 ? (slowed(it.g) ? 0x11 : 0x10) : 1);
+    return it;
+  }
+
+  it('one press: the way, "Slowed! (x2)", and the party on the hills', async () => {
+    let moves = -1;
+    const { g, p } = belowHills((g) => g.s.moves < moves + 2);
+    moves = g.s.moves;
+    const y = g.s.y;
+    p.keys.push(K.Up);
+    await play(g);
+    expect(log(p).slice(-3)).toEqual([`${PROMPT}North`, 'Slowed! (x2)', PROMPT]);
+    expect(g.s.y).toBe(y - 1);
+    expect(g.s.moves - moves).toBe(3);
+  });
+
+  it('a word said in the lost turn leaves the party where it stands', async () => {
+    const { g, p } = belowHills(() => true);
+    g.options.rules = 'classic';
+    g.s.food = 0; // "Starving!!!" at the turn's end (Classic's hunger)
+    const y = g.s.y;
+    p.keys.push(K.Up);
+    await play(g);
+    expect(log(p).slice(-3)).toEqual(['Slowed!', 'Starving!!!', PROMPT]);
+    expect(g.s.y).toBe(y);
+  });
+
+  it('another command pressed in the lost turn is the one made', async () => {
+    const { g, p } = belowHills(() => true);
+    const y = g.s.y;
+    p.keys.push(K.Up, K.Space);
+    await play(g);
+    expect(log(p).slice(-2)).toEqual([`${PROMPT}Pass`, PROMPT]);
+    expect(g.s.y).toBe(y);
   });
 });

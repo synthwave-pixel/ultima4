@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readNpcs, worldTile } from '../../src/u4/data/maps.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { GATE_OPEN, Moons } from '../../src/u4/game/moons.ts';
-import { awake, board, endTurn, move, ON_FOOT, SHIP_W, windTurn, xit, type MoveWorld } from '../../src/u4/game/move.ts';
+import { awake, board, endTurn, HORSE_W, move, ON_FOOT, SHIP_W, windTurn, xit, type MoveWorld } from '../../src/u4/game/move.ts';
 import { around, layThings, raycast, UNSEEN, worldWindow } from '../../src/u4/game/view.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 import { u4Files } from './helpers.ts';
@@ -181,9 +181,57 @@ describe('going about (U4_MAP.C)', () => {
     expect(w.said.at(-1)).toBe('Turn North!');
     w.wind = 1; // from the north: into it, only one move in four
     w.p.moves = 1;
-    expect(move(w, 'N')).toBe('stayed');
+    expect(move(w, 'N')).toBe('slowed');
     expect(w.said.at(-1)).toBe('Slow progress!');
     w.p.moves = 4;
+    expect(move(w, 'N')).toBe('moved');
+    expect(w.p.y).toBe(99);
+  });
+
+  it('says a step slowed, the party where it stood, its way its own turn in the log before the slow (slowing)', () => {
+    const map = grass();
+    map[4 * 11 + 5] = 0x07; // hills north: slowed one time in two (C_29EF), every time with rand 1
+    let split = 0;
+    const w = world(map, { slowing: () => void split++ });
+    expect(move(w, 'N')).toBe('slowed');
+    expect([w.p.x, w.p.y]).toEqual([100, 100]);
+    expect(w.said).toEqual(['North', 'Slow progress!']);
+    expect(split).toBe(1);
+  });
+
+  it('steps again where a step was slowed, its way unsaid: the slow alone, or the step', () => {
+    const map = grass();
+    map[4 * 11 + 5] = 0x07;
+    let split = 0;
+    const w = world(map, { slowing: () => void split++ });
+    expect(move(w, 'N', true)).toBe('slowed');
+    expect(w.said).toEqual(['Slow progress!']);
+    w.rand = () => 0;
+    expect(move(w, 'N', true)).toBe('moved');
+    expect(w.p.y).toBe(99);
+    expect(w.said).toEqual(['Slow progress!']);
+    expect(split).toBe(0);
+  });
+
+  it('sails again where the wind held the ship, its way unsaid', () => {
+    const w = world(new Uint8Array(121).fill(0x01));
+    w.p.transport = SHIP_W + 1; // facing north
+    w.wind = 1;
+    w.p.moves = 1;
+    expect(move(w, 'N', true)).toBe('slowed');
+    expect(w.said).toEqual(['Slow progress!']);
+    w.p.moves = 4;
+    expect(move(w, 'N', true)).toBe('moved');
+    expect(w.p.y).toBe(99);
+    expect(w.said).toEqual(['Slow progress!']);
+  });
+
+  it('a gallop slowed on its first step and through on its second has moved', () => {
+    const map = grass();
+    map[4 * 11 + 5] = 0x07;
+    let n = 0;
+    const w = world(map, { gallop: true, rand: () => (n++ === 0 ? 1 : 0) });
+    w.p.transport = HORSE_W;
     expect(move(w, 'N')).toBe('moved');
     expect(w.p.y).toBe(99);
   });

@@ -15,7 +15,7 @@
 import { autosave } from '../../game/storage.ts';
 import { K, Pad, type Figure } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
-import { promptKey } from './keyboardPad.ts';
+import { padKey, promptKey } from './keyboardPad.ts';
 import type { Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { U4_OWN } from '../ui/fonts.ts';
@@ -44,6 +44,7 @@ import {
   xit,
   yell,
   type Dir,
+  type Moved,
   type MoveWorld,
 } from './move.ts';
 import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
@@ -149,6 +150,27 @@ const still = (tiles: Uint8Array): ViewScene => ({
   party: null,
 });
 const clamp = (n: number, hi: number): number => Math.max(0, Math.min(hi, n));
+/** A step or sail a slow held (U4Play.again): its way, and the party and the square ahead as they were then. */
+interface Again {
+  d: Dir;
+  x: number;
+  y: number;
+  location: number;
+  transport: number;
+  /** The square `d` of the party, as the view had it (view.ts around). */
+  ahead: number;
+  /** The log's line count after the slow was said (karma/tint.ts logMark): anything said since stops the step. */
+  mark: number;
+  /** The party's hit points, together: any lost stop it. */
+  hp: number;
+}
+
+/** The beat between a slowed step's turn and the step made again: long enough to see "Slowed!" said. */
+const AGAIN_MS = 150;
+
+/** The key of each way (the arrows, as a pad's are read: keyboardPad.ts padKey). */
+const DIR_KEY: Record<Dir, number> = { N: K.Up, S: K.Down, W: K.Left, E: K.Right };
+
 /** The fights fought on this page, by their number: each its own scene for the screen's glide. */
 const fights = new WeakMap<Battle, number>();
 let fightCount = 0;
@@ -339,6 +361,10 @@ export class U4Play implements MoveWorld {
   private passed = false;
   /** A creature's frame in the view below (C_AD6A's D_8CFA), rolled again as the view goes on. */
   private frame4 = 0;
+  /** A step or sail a slow held (move.ts 'slowed'): made again by itself once its turn is done, if nothing changed. */
+  private again: Again | null = null;
+  /** A key pressed while a slowed step waited, other than its own way: the command the prompt makes next. */
+  private typed: number | null = null;
 
   constructor(private readonly g: U4Game) {
     this.moons = new Moons(g.s, g.data.exe.moongates);
@@ -435,6 +461,18 @@ export class U4Play implements MoveWorld {
   /** A step into an open gate about to be said: its line folds with no other, nor another with it (ui/text.ts fold). */
   gateAhead(): void {
     this.g.text.moving = false;
+  }
+  /**
+   * A press's slow about to be said (move.ts MoveWorld.slowing): its way's line a turn of its own, so the slows said as
+   * the step goes on by itself fold below it - "North", "Slowed! (x2)" - and not "North" again over each.
+   */
+  slowing(): void {
+    const t = this.g.text;
+    const was = t.current;
+    t.select(MESSAGES);
+    t.endTurn();
+    t.moving = true;
+    t.select(was);
   }
   /** The effects a move asked for (move.ts MoveWorld.effect), played once it is made (sounded). */
   private readonly asked: EffectName[] = [];
@@ -972,6 +1010,67 @@ export class U4Play implements MoveWorld {
 
   /** A key: whether it was a command (the turn passes) or not. */
   /** A command: true, the turn passes; false, no such command ("Bad command!"); 'held', backed out of, nothing said. */
+  /** The square `d` of the party as the view has it now, its creatures and the gate on it (view.ts around). */
+  private ahead(d: Dir): number {
+    const a = this.near;
+    return d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
+  }
+
+  /** What follows a move made (`ahead`: the square `d` of the party before it): a slow kept to be made again. */
+  private async afterMove(d: Dir, moved: Moved, ahead: number): Promise<void> {
+    const g = this.g;
+    const s = this.p;
+    // (a step slowed spent its turn as a step does, C_2B19's; a sail held never stepped)
+    if (moved === 'moved' || (moved === 'slowed' && !isShip(s.transport))) afterStep(g, d);
+    if (moved === 'slowed') {
+      const hp = s.members.slice(0, s.size).reduce((n, m) => n + m.hp, 0);
+      this.again = { d, x: s.x, y: s.y, location: s.location, transport: s.transport, ahead, mark: logMark(g), hp };
+    }
+    // C_2A91: both moons full, the gate is the Shrine of Spirituality's door (the screen flashed, Gra_09).
+    if (moved === 'shrine') {
+      // (sounding.ts flash: in Enhanced a moment's pulse, the sound going on, as Ultima V's)
+      await flash(g, async () => {
+        await playEffect(g, 'moongate');
+        await g.p.sleep(FLASH_MS);
+      });
+      await shrine(g, this.shrineView, SPIRITUALITY_SHRINE);
+    }
+    if (moved === 'left') {
+      leave(g, (t) => this.say(t));
+      autosave(g); // as Ultima V saves each time the party comes out of a place (run.ts)
+    }
+  }
+
+  /**
+   * Whether the step a slow held goes on by itself, its turn done (the owner's, 2026-11-30, every mode): the party
+   * where it stood, as it was, nothing said or suffered meanwhile, the square still as it was - and, a beat after, no
+   * other command pressed. A press of its own way meanwhile is the one it goes on for (dropped); another key is kept for
+   * the prompt (typed).
+   */
+  private async goesOn(a: Again): Promise<boolean> {
+    const g = this.g;
+    const s = this.p;
+    if (g.inDungeon || !awake(s) || s.location !== a.location || s.x !== a.x || s.y !== a.y || s.transport !== a.transport) return false;
+    const hp = s.members.slice(0, s.size).reduce((n, m) => n + m.hp, 0);
+    if (logMark(g) !== a.mark || hp < a.hp || this.ahead(a.d) !== a.ahead) return false;
+    await g.p.sleep(AGAIN_MS);
+    const raw = g.p.pollKey();
+    if (raw === 0) return true;
+    const k = padKey(g, raw);
+    if (k === 0 || k === DIR_KEY[a.d]) return true;
+    this.typed = k;
+    return false;
+  }
+
+  /** The step or sail a slow held, made again (move.ts move's `again`): a move of its own, folding as one. */
+  private async stepAgain(a: Again): Promise<void> {
+    const g = this.g;
+    g.text.moving = true;
+    const moved = move(this, a.d, true);
+    await this.sounded();
+    await this.afterMove(a.d, moved, a.ahead);
+  }
+
   private async command(raw: number): Promise<boolean | 'held' | Back> {
     const g = this.g;
     // Start, Select, Escape, a lost focus: the Pause menu (pause.ts) - no turn, the clock held, the prompt standing.
@@ -1035,22 +1134,10 @@ export class U4Play implements MoveWorld {
       // A move - a step, a ship's turn or sail, the balloon's "Drift Only!": said again, it folds with a count (ui/text.ts),
       // as Ultima V's outdoors.ts and town.ts move.
       g.text.moving = true;
+      const ahead = this.ahead(d);
       const moved = move(this, d);
       await this.sounded();
-      if (moved === 'moved') afterStep(g, d);
-      // C_2A91: both moons full, the gate is the Shrine of Spirituality's door (the screen flashed, Gra_09).
-      if (moved === 'shrine') {
-        // (sounding.ts flash: in Enhanced a moment's pulse, the sound going on, as Ultima V's)
-        await flash(g, async () => {
-          await playEffect(g, 'moongate');
-          await g.p.sleep(FLASH_MS);
-        });
-        await shrine(g, this.shrineView, SPIRITUALITY_SHRINE);
-      }
-      if (moved === 'left') {
-        leave(g, (t) => this.say(t));
-        autosave(g); // as Ultima V saves each time the party comes out of a place (run.ts)
-      }
+      await this.afterMove(d, moved, ahead);
       return true;
     }
     const k = upper(raw);
@@ -1508,23 +1595,36 @@ export class U4Play implements MoveWorld {
         // A turn begins at its prompt, as at Ultima V's (frame.ts commandPrompt): the last one's lines are those this
         // one may fold into (ui/text.ts endTurn) - but for a prompt still standing, whose turn goes on.
         if (!this.prompted) t.endTurn();
-        t.font = 0;
-        if (!this.prompted) printPrompt(g); // the prompt (still standing after a menu backed out of): enhanced.ts
-        const prompt = logCursor(g);
-        g.promptAt = prompt; // (the screen laid out again meanwhile draws it again: relayout)
-        // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
-        g.awaitingCommand = true;
-        const k = await promptKey(g, () => this.idle()).finally(() => (g.awaitingCommand = false));
-        this.passed = false;
-        const got = await this.command(k).finally(() => (g.promptAt = null));
-        const done = got === BACK ? 'held' : got; // (no command asked from the prompt backs to a menu)
-        await this.sounded();
-        if (done === false) this.say('Bad command!');
-        if (done === false) void playEffect(g, 'badCommand');
-        // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
-        this.prompted = done === 'held' && logCursor(g) === prompt;
-        // Into a dungeon (Enter, Lord British's ladder): no turn of Britannia's or the town's (C_3EE4 goes to DNG_main).
-        turn = done === true && !g.inDungeon;
+        // A step a slow held, made again by itself - no prompt, no key - its turn a turn as any.
+        const again = this.again;
+        this.again = null;
+        if (again && (await this.goesOn(again))) {
+          this.passed = false;
+          this.prompted = false;
+          await this.stepAgain(again);
+          turn = !g.inDungeon;
+        } else {
+          t.font = 0;
+          if (!this.prompted) printPrompt(g); // the prompt (still standing after a menu backed out of): enhanced.ts
+          const prompt = logCursor(g);
+          g.promptAt = prompt; // (the screen laid out again meanwhile draws it again: relayout)
+          // A command waited for: a lost focus opens the Pause menu (Auto Pause, ui/pageHooks.ts).
+          g.awaitingCommand = true;
+          const typed = this.typed;
+          this.typed = null;
+          const k = typed ?? (await promptKey(g, () => this.idle()).finally(() => (g.awaitingCommand = false)));
+          g.awaitingCommand = false;
+          this.passed = false;
+          const got = await this.command(k).finally(() => (g.promptAt = null));
+          const done = got === BACK ? 'held' : got; // (no command asked from the prompt backs to a menu)
+          await this.sounded();
+          if (done === false) this.say('Bad command!');
+          if (done === false) void playEffect(g, 'badCommand');
+          // Nothing said and no turn (a menu backed out of, the Pause menu): the prompt stands where it was.
+          this.prompted = done === 'held' && logCursor(g) === prompt;
+          // Into a dungeon (Enter, Lord British's ladder): no turn of Britannia's or the town's (C_3EE4 goes to DNG_main).
+          turn = done === true && !g.inDungeon;
+        }
       } else {
         this.passed = false;
         this.prompted = false;
