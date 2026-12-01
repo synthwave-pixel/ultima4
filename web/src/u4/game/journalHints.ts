@@ -15,6 +15,7 @@ import { dungeonSpells, type CalledSpell } from './dungeonSpells.ts';
 import { gremlinTakes } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { flow } from './journal.ts';
+import { poisonKills, starvation } from '../../game/settings.ts';
 import { PLACE_FILES } from './town.ts';
 
 /** Who tells of a thing: a place (1-16) and its conversation's record (1-16). */
@@ -313,6 +314,149 @@ export interface Tip {
   detail: string;
 }
 
+/** The towns a shop stands in (its byPlace row: a place's shop numbered, 0 for none), as a list said: "a, b and c". */
+function shopTowns(g: U4Game, byPlace: readonly number[]): string {
+  const towns = byPlace.flatMap((n, i) => (n ? [placeCalled(g, i + 1)] : []));
+  return towns.length < 2 ? (towns[0] ?? '') : `${towns.slice(0, -1).join(', ')} and ${towns[towns.length - 1]}`;
+}
+
+/**
+ * The Tips' basics, before the advice for the way (the owner's, 2026-11-30: Ultima V's Tips the starting point, made
+ * Ultima IV's): each true of the code - camp.ts, move.ts endTurn and manaCap, lordBritish.ts levelFor, shops.ts,
+ * saves.ts canAutosave, moons.ts - the shops' towns, the spells', classes' and Lord British's names from the files,
+ * hunger and poison by the rules in play. No clue given away.
+ */
+function basics(g: U4Game): Tip[] {
+  const exe = g.data.exe;
+  const shops = exe.shops;
+  const lord = exe.names[92];
+  const [cure, gate, heal, light, resurrect] = [2, 6, 7, 11, 17].map((i) => exe.spellNames[i]);
+  const cls = exe.classNames;
+  const rules = g.options.rules;
+  const hunger = starvation({ rules });
+  return [
+    {
+      title: 'First steps',
+      note: "Set out from thy virtue's town; talk to everyone.",
+      detail:
+        'The party sets out beside the town of the virtue chosen at the start. Enter it and talk to everyone: what ' +
+        `they say is the way forward, and the journal keeps the clues heard. ${lord}'s castle, beside Britain, is ` +
+        'worth the journey early: he heals the party and raises the levels it has earned.',
+    },
+    {
+      title: 'Talking',
+      note: 'Ask Name, Job and Health, then any word they use.',
+      detail:
+        'Everyone answers Name, Job and Health, and Look shows them. Ask about the words they use: each word heard is ' +
+        'offered to say, greyed once asked. Some ask a question back, to be answered Yes or No. Give is for ' +
+        'beggars; Join, for one who would travel with the party.',
+    },
+    {
+      title: 'Food',
+      note: 'Each member eats a ration every hundred moves.',
+      detail:
+        `Each member eats a ration every hundred moves. Grocers sell rations, in ${shopTowns(g, shops.food.byPlace)}. ` +
+        (hunger === 'deadly'
+          ? 'Out of food, every member loses hit points each move, and can starve to death (the Classic rules).'
+          : hunger === 'damage'
+            ? 'Out of food, every member loses hit points each move, down to half their hit points (the Modern rules).'
+            : 'Out of food, hunger never hurts with the Story rules (Rules, in Gameplay).'),
+    },
+    {
+      title: 'Healing',
+      note: `Healers, ${lord}, camping and spells.`,
+      detail:
+        `Healers cure poison, heal, and raise the dead, for gold: in ${shopTowns(g, shops.healer.byPlace)}. ` +
+        `${lord} heals the whole party for nothing, when told that not all are well. ${heal}, ${cure} and ${resurrect} do the ` +
+        'same by magic, and a rest in camp heals too.',
+    },
+    {
+      title: 'Camping',
+      note: 'Hole up on foot: a rest heals, once in a hundred moves.',
+      detail:
+        'Hole up and camp on foot, in Britannia or below ground. A rest heals every member alive and fills their mana, ' +
+        'once in each hundred moves: camping again sooner does nothing. One camp in eight is ambushed, so camp ' +
+        'with hit points to spare.',
+    },
+    {
+      title: 'Poison',
+      note: `Each move costs hit points till cured: ${cure}, or a healer.`,
+      detail:
+        'Some foes poison with their blows, as do traps on chests, and poisonous ground underfoot in a fight. A poisoned ' +
+        `member loses hit points each move until cured by ${cure} or a healer. ` +
+        (poisonKills({ rules })
+          ? 'With the Classic rules poison can kill.'
+          : 'With the Story and Modern rules it stops at one hit point (Rules, in Gameplay).'),
+    },
+    {
+      title: 'Magic',
+      note: 'Mix a spell from reagents first; casting spends mana.',
+      detail:
+        "A spell is mixed before it is cast: Mix makes it from reagents, and the spell's card shows its recipe and " +
+        `what is in the pack. Apothecaries sell reagents, in ${shopTowns(g, shops.reagents.byPlace)}; not every ` +
+        `reagent is sold. Casting spends mana, which returns a point each move. ${cls[0]}s have the most, then ` +
+        `${cls[3].toLowerCase()}s; ${cls[1].toLowerCase()}s, ${cls[5].toLowerCase()}s and ${cls[6].toLowerCase()}s ` +
+        `some, ${cls[4].toLowerCase()}s a little, ${cls[2].toLowerCase()}s and ${cls[7].toLowerCase()}s none.`,
+    },
+    {
+      title: 'Levels',
+      note: `Experience from fights; ${lord} raises the levels.`,
+      detail:
+        'Experience comes from fights. A level is earned at 100, 200, 400 and so on, doubling up to 6400 for the ' +
+        `eighth and last. ${lord} raises each member who has earned one when the party sees him: a hundred hit ` +
+        'points a level, and a little more strength, dexterity and intelligence.',
+    },
+    {
+      title: 'Virtue',
+      note: 'Eight virtues, each raised by its own deeds.',
+      detail:
+        'The Avatar is measured by eight virtues, each raised by its own deeds and lowered by its misdeeds. The Seer in ' +
+        `${lord}'s castle tells how far each has come, and the journal's Virtues page follows them. At a virtue's ` +
+        'height, meditate at its shrine.',
+    },
+    {
+      title: 'Doors and chests',
+      note: 'Jimmy a locked door with a key; Get a chest.',
+      detail:
+        'Walk east or west into a door to open it. A locked one is opened with Jimmy, which spends a key: the guilds ' +
+        'sell them. ' +
+        "Get opens a chest underfoot; some are trapped, and a chest in a town is someone else's, and taking it is " +
+        'no virtue.',
+    },
+    {
+      title: 'Dungeons',
+      note: `Dark below: light a torch, or cast ${light}.`,
+      detail:
+        `Dungeons are dark: Ignite a torch, or cast ${light}. The guilds sell torches, keys and gems, in ` +
+        `${shopTowns(g, shops.guild.byPlace)}; Peer at a gem to see a level's map. Ladders go up and down. Rooms ` +
+        "hold foes and treasure, and the journal's Dungeons page tells what each calls for.",
+    },
+    {
+      title: 'Travel',
+      note: 'Horses, ships and moongates.',
+      detail:
+        `A horse is bought at the stables in ${placeCalled(g, 13)}: Yell, and it gallops two squares a move. A ship is had by ` +
+        'beating a pirate ship: board the ship it leaves. Sailing into the wind is slow. Moongates open with the ' +
+        `moons: where the first moon's phase says, to where the second's does. ${gate} takes the party to one. Swamp, ` +
+        'scrub, forest and hills slow a step.',
+    },
+    {
+      title: 'Saving',
+      note: 'In Britannia or below ground, never in a town.',
+      detail:
+        'The game is saved in Britannia or below ground, never in a town or a fight, as in 1985. It saves itself each ' +
+        'time the party comes out of a place.',
+    },
+    {
+      title: 'The Quest',
+      note: 'Become the Avatar, and reach the Codex.',
+      detail:
+        'Become an Avatar in all eight virtues, gather what the journal shows still to be found, and go down into ' +
+        `${placeCalled(g, 24)} for the Codex. The journal's top lines track each part of it.`,
+    },
+  ];
+}
+
 /**
  * The journal's Tips (the owner's, after 12e), in the port's words, the spells' and creatures' names from the files;
  * each true of the code (pinned: fightMagic.test, foes.test, rooms.test, dungeonSpells.test). The gremlin's by the
@@ -326,6 +470,7 @@ export function tips(g: U4Game): Tip[] {
   const rules = g.options.rules;
   const rations = gremlinTakes(rules) / 100;
   return [
+    ...basics(g),
     {
       title: tremor,
       note: 'Reaches every foe on the field, even one in rock.',

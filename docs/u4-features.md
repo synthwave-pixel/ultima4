@@ -58,8 +58,9 @@ Britannia (Return to the view) is drawn in the look chosen: Remastered's
 art, or a period look's own tiles; PC EGA keeps 1985's picture.
 
 **Your own Avatar.** In the Remastered look a new character chooses a
-figure, skin, hair and clothes before a mirror, and Mirror on the command
-menu changes them again in any town.
+figure, skin, hair and clothes before a mirror, and Party looks on the
+Pause menu changes them again, anywhere but a fight. Ultima IV has no
+mirror in its world, so the command menu offers none.
 
 ## Sound and music
 
@@ -101,6 +102,10 @@ The music and the effects each have their own level.
   "Slowed! (x2)"). It stops, leaving you where you stand, if anything
   happens in the lost turn (a word said, a hurt, something on the square
   ahead) or you press another command. Every mode, every input.
+- **What is said begins with a capital.** A few of 1985's lines begin
+  with a lowercase "'tis" or "'bout", and the game's built-in speech is
+  pieced together from parts, some beginning lowercase: the first letter
+  of what is said, and of the words after "says:", is a capital.
 - **Walk into someone to talk, or into a door to open it.** In a town,
   walking into someone with something to say, or into a shop's counter,
   talks to them, as Talk does; anyone else is still in the way. Walking
@@ -185,7 +190,11 @@ The music and the effects each have their own level.
   you have met; and the clues you have heard, each with who said it, where
   and when. A line shows nothing until you have found or heard it. Y on a
   line gives a hint: where to go and whom to ask, never the mantra or the
-  word itself. Its last line, Tips, is for a new player.
+  word itself. Its last line, Tips, is for a new player: the basics first
+  (first steps, talking, food, healing, camping, poison, magic, levels,
+  virtue, doors and chests, dungeons, travel, saving, the quest), the
+  shops' towns from your game files and hunger and poison by the rules
+  you play, then advice for the way.
 - **Virtues** (A → Virtues; no turn): the eight, each with how far you
   have come in it in a word, and an ankh for an Eighth won. Never a number.
 - **Karma for Story and Modern (2026-11-30).** Each virtue rises by what

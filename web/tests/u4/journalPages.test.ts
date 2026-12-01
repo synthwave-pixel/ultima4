@@ -102,6 +102,24 @@ function barred(place: number): (x: number, y: number) => 'key' | 'keyAndFields'
   return (x, y) => (open.has(y * 32 + x) ? undefined : key.has(y * 32 + x) ? 'key' : all.has(y * 32 + x) ? 'keyAndFields' : undefined);
 }
 
+/** The Tips' basics, before the advice for the way (journalHints.ts tips). */
+const BASICS = [
+  'First steps',
+  'Talking',
+  'Food',
+  'Healing',
+  'Camping',
+  'Poison',
+  'Magic',
+  'Levels',
+  'Virtue',
+  'Doors and chests',
+  'Dungeons',
+  'Travel',
+  'Saving',
+  'The Quest',
+];
+
 describe('what bars a rune or a companion (journalHints.ts RUNES_BARRED, COMPANIONS_BARRED)', () => {
   it('is what the places’ maps put between the way in and each, and the hints say so', () => {
     const { g } = party(1);
@@ -323,7 +341,7 @@ describe("the journal's pages (journalPages.ts)", () => {
       'Dungeons          0/8',
       'Companions        0/7',
       'Clues heard         0',
-      'Tips                8',
+      'Tips               22',
     ]);
     expect(journalTop(g).every((l) => l.label.length === 21)).toBe(true);
   });
@@ -333,6 +351,7 @@ describe("the journal's pages (journalPages.ts)", () => {
     const tips = page(g, 'Tips');
     const n = exe.spellNames;
     expect(tips.map((t) => t.label.trim())).toEqual([
+      ...BASICS,
       n[19],
       n[20],
       n[3],
@@ -376,6 +395,43 @@ describe("the journal's pages (journalPages.ts)", () => {
     expect(gremlins('modern')).toMatch(/lands/);
     expect(gremlins('story')).toMatch(/5 rations/);
     for (const rules of ['story', 'modern', 'classic'] as const) expect(gremlins(rules)).toContain(creatureName(exe, 0xa8));
+  });
+
+  it("leads the Tips with the basics, Ultima IV's own, the shops' towns from the files and the rules in play (the owner's, 2026-11-30)", () => {
+    const { g } = party(1);
+    const tip = (title: string): string =>
+      page(g, 'Tips')
+        .find((t) => t.label.trim() === title)!
+        .read!.map((r) => r.text)
+        .join(' ');
+    const called = (loc: number): string => (loc === 1 ? `${exe.names[92]}'s castle` : exe.placeNames[loc - 1].replace(/^The /, 'the '));
+    const towns = (byPlace: readonly number[]): string[] => byPlace.flatMap((n, i) => (n ? [called(i + 1)] : []));
+    const shops = exe.shops;
+    for (const town of towns(shops.food.byPlace)) expect(tip('Food')).toContain(town);
+    for (const town of towns(shops.healer.byPlace)) expect(tip('Healing')).toContain(town);
+    for (const town of towns(shops.reagents.byPlace)) expect(tip('Magic')).toContain(town);
+    for (const town of towns(shops.guild.byPlace)) expect(tip('Dungeons')).toContain(town);
+    expect(tip('Healing')).toContain(exe.names[92]);
+    expect(tip('Levels')).toMatch(/6400/);
+    expect(tip('Levels')).toContain(exe.names[92]);
+    expect(tip('Travel')).toContain(called(13)); // the stables, Paws
+    expect(tip('Saving')).toMatch(/never in a town/);
+    // Hunger and poison by the rules in play.
+    const both = (rules: 'story' | 'modern' | 'classic'): string => {
+      g.options.rules = rules;
+      return `${tip('Food')} ${tip('Poison')}`;
+    };
+    expect(both('classic')).toMatch(/can starve to death/);
+    expect(both('classic')).toMatch(/poison can kill/);
+    expect(both('modern')).toMatch(/half their hit points/);
+    expect(both('modern')).toMatch(/one hit point/);
+    expect(both('story')).toMatch(/never hurts/);
+    expect(both('story')).toMatch(/one hit point/);
+    // Nothing of Ultima V's: no shop hours, no shipwrights, no levels at camp.
+    const all = page(g, 'Tips')
+      .flatMap((t) => t.read!.map((r) => r.text))
+      .join(' ');
+    expect(all).not.toMatch(/shipwright|shop hours|at night|Iolo's hut|Blackthorn/i);
   });
 
   it('keeps a virtue’s shrine, rune, mantra, visions and rune letter till they are earned', () => {
