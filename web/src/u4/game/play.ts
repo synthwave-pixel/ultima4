@@ -55,6 +55,7 @@ import { shipBoarded, startFight, type CombatView, type Ending } from './combat.
 import { logMark, tintSince } from './karma/tint.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
 import { autoShown } from './autocombat.ts';
+import { INPUT_PACES } from '../../ui/holds.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
 import { chestRisk, chestUnder, deftest, openChest } from './chest.ts';
@@ -165,8 +166,11 @@ interface Again {
   hp: number;
 }
 
-/** The beat between a slowed step's turn and the step made again: long enough to see "Slowed!" said. */
-const AGAIN_MS = 150;
+/**
+ * The beat between a slowed step's turn and the step made again, and the rest after that step before a key is read: a
+ * held key's pace (Max input, ui/holds.ts), so a walk held across rough ground keeps its even step and its glide.
+ */
+const pace = (g: U4Game): number => INPUT_PACES[g.options.maxInput];
 
 /** The key of each way (the arrows, as a pad's are read: keyboardPad.ts padKey). */
 const DIR_KEY: Record<Dir, number> = { N: K.Up, S: K.Down, W: K.Left, E: K.Right };
@@ -365,6 +369,12 @@ export class U4Play implements MoveWorld {
   private again: Again | null = null;
   /** A key pressed while a slowed step waited, other than its own way: the command the prompt makes next. */
   private typed: number | null = null;
+  /**
+   * A step made again by itself (stepAgain): the prompt rests a held key's pace before it reads one. A key held repeats
+   * only while the game waits (ui/holds.ts), and the step made again kept it from waiting: its pace long gone, it would
+   * repeat at once, and the next step glide in a blink after this one.
+   */
+  private rest = false;
 
   constructor(private readonly g: U4Game) {
     this.moons = new Moons(g.s, g.data.exe.moongates);
@@ -1053,7 +1063,7 @@ export class U4Play implements MoveWorld {
     if (g.inDungeon || !awake(s) || s.location !== a.location || s.x !== a.x || s.y !== a.y || s.transport !== a.transport) return false;
     const hp = s.members.slice(0, s.size).reduce((n, m) => n + m.hp, 0);
     if (logMark(g) !== a.mark || hp < a.hp || this.ahead(a.d) !== a.ahead) return false;
-    await g.p.sleep(AGAIN_MS);
+    await g.p.sleep(pace(g));
     const raw = g.p.pollKey();
     if (raw === 0) return true;
     const k = padKey(g, raw);
@@ -1069,6 +1079,7 @@ export class U4Play implements MoveWorld {
     const moved = move(this, a.d, true);
     await this.sounded();
     await this.afterMove(a.d, moved, a.ahead);
+    this.rest = moved === 'moved';
   }
 
   private async command(raw: number): Promise<boolean | 'held' | Back> {
@@ -1604,6 +1615,8 @@ export class U4Play implements MoveWorld {
           await this.stepAgain(again);
           turn = !g.inDungeon;
         } else {
+          if (this.rest) await g.p.sleep(pace(g));
+          this.rest = false;
           t.font = 0;
           if (!this.prompted) printPrompt(g); // the prompt (still standing after a menu backed out of): enhanced.ts
           const prompt = logCursor(g);
