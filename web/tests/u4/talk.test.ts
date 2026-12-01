@@ -4,7 +4,7 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { RULES, type Rules } from '../../src/game/settings.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { angerMargin, karmaDown, karmaUp, talkTo, VIRTUES } from '../../src/u4/game/talk.ts';
+import { angerMargin, capitalised, karmaDown, karmaUp, says, talkTo, VIRTUES } from '../../src/u4/game/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -334,5 +334,33 @@ describe('Join on the menu', () => {
     p.keys.push(...[...'join\r\r'].map((c) => c.charCodeAt(0)));
     await talkTo(g, 'E');
     expect(p.log).toMatch(/I cannot join thee/);
+  });
+});
+
+/**
+ * What is said begins with a capital, and so do the words after its lead ("He says:"): 1985's own lines begin some
+ * with a lowercase "'tis" or "'bout", and the game's built-in speech is pieced together from fragments - a part said
+ * after a pause, a line of several - that begin lowercase (the owner's, 2026-11-30).
+ */
+describe('what is said begins with a capital', () => {
+  it('capitalises the first letter, past an opening quote or apostrophe', () => {
+    expect(capitalised("'tis an honour!")).toBe("'Tis an honour!");
+    expect(capitalised('"and so it ends."')).toBe('"And so it ends."');
+    expect(capitalised('  well met')).toBe('  Well met');
+    expect(capitalised('Already so.')).toBe('Already so.');
+    expect(capitalised('...and then')).toBe('...and then');
+  });
+
+  it("capitalises the words after a lead's says: or asks:", () => {
+    expect(capitalised("He says: 'bout the same.")).toBe("He says: 'Bout the same.");
+    expect(capitalised('the smith asks: how many?')).toBe('The smith asks: How many?');
+  });
+
+  it("prints it so in the log (Log's setting)", async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(data, p);
+    g.options.dialog = 'log';
+    await says(g, "she says: 'tis so");
+    expect(p.rows.map((r) => r.join('')).join('\n')).toContain("She says: 'Tis so");
   });
 });

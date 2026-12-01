@@ -108,8 +108,22 @@ export async function says(g: U4Game, text: string, moved = 0): Promise<void> {
   // Its words learnt first: a mantra heard in them pays its deed now, the words written in its tint.
   const before = movesMark(g);
   learnWords(g, text);
-  await inTint(g, moved !== 0 ? moved : movedSince(g, before), () => wrapped(g, flow(text)));
+  await inTint(g, moved !== 0 ? moved : movedSince(g, before), () => wrapped(g, capitalised(flow(text))));
   takenDown(g, text);
+}
+
+/** The first letter of `text` a capital, past any spaces, quotes or apostrophe before it ("'tis" as "'Tis"). */
+const upFirst = (text: string): string => text.replace(/^([\s'"(]*)([a-z])/, (_, before: string, c: string) => before + c.toUpperCase());
+
+/**
+ * What is said, its first letter a capital, and the first of the words after its lead ("He says:", "The smith asks:")
+ * too: 1985's own lines begin some with a lowercase "'tis" or "'bout", and the game's built-in speech is pieced
+ * together from fragments - a part said after a pause, a line of several - some beginning lowercase (the owner's,
+ * 2026-11-30). A line begun with an ellipsis goes on from the last, lowercase as it is.
+ */
+export function capitalised(text: string): string {
+  const m = /^(.*?\b(?:says|asks):\s*)([\s\S]*)$/.exec(text);
+  return m ? upFirst(m[1]) + upFirst(m[2]) : upFirst(text);
 }
 
 /** What is said learnt from: its words heard (learnWords), and the journal's clue taken down (takenDown). */

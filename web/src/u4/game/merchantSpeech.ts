@@ -19,7 +19,7 @@
 import * as speech from '../../game/speech.ts';
 import type { U4Game } from './game.ts';
 import { heldInk } from './karma/tint.ts';
-import { boxed, learnFrom, logged, paragraph, says } from './talk.ts';
+import { boxed, capitalised, learnFrom, logged, paragraph, says } from './talk.ts';
 
 /**
  * The merchant's lines said and not yet written for the box, each one paragraph, with the ink it was said in: a
@@ -73,7 +73,7 @@ async function ready(g: U4Game): Promise<void> {
 export async function say(g: U4Game, words: string): Promise<void> {
   if (!speech.speechOn(g)) return says(g, words);
   learnFrom(g, words);
-  hold(g, words);
+  hold(g, capitalised(words));
 }
 
 /**
@@ -84,7 +84,7 @@ export async function say(g: U4Game, words: string): Promise<void> {
 export async function sayAs(g: U4Game, line: string, told = false): Promise<void> {
   if (!speech.speechOn(g)) return says(g, line);
   learnFrom(g, line);
-  const { lead, words } = parted(line);
+  const { lead, words } = parted(capitalised(line));
   let spoken = words;
   let after = '';
   if (told) {
@@ -103,7 +103,7 @@ export async function sayAs(g: U4Game, line: string, told = false): Promise<void
 export async function narrate(g: U4Game, text: string): Promise<void> {
   if (!speech.speechOn(g)) return says(g, text);
   learnFrom(g, text);
-  await tell(g, text);
+  await tell(g, capitalised(text));
 }
 
 /** A told line to the log, the box's words before it shown and read first (a key): the log's order the story's. */

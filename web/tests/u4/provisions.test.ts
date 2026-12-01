@@ -63,7 +63,7 @@ describe('the pub (SHP_pub)', () => {
     steps(g, p, ['Ale', K.Right, K.Right, Pad.A, Pad.B, 'No']);
     await talkTo(g, dir, fakeView());
     expect(g.menuShown).toBeNull();
-    expect(said(p)).toMatch(/'fraid I can't help ya there friend!/);
+    expect(said(p)).toMatch(/'Fraid I can't help ya there friend!/);
     const known = atShop(data, BRITAIN, 'pub');
     known.g.s.gold = 100;
     known.g.words.add('black');
@@ -93,7 +93,7 @@ describe('the pub (SHP_pub)', () => {
     g.words.add('sextant');
     steps(g, p, ['Ale', K.Right, K.Right, K.Right, Pad.A, 'Sextant', 'No']);
     await talkTo(g, dir, fakeView());
-    expect(said(p)).toMatch(/'fraid I can't help ya there friend!/);
+    expect(said(p)).toMatch(/'Fraid I can't help ya there friend!/);
     expect(said(p)).not.toMatch(/For navigation/);
     expect(g.s.gold).toBe(68);
   });
