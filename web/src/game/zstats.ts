@@ -36,15 +36,45 @@ export function wears(g: Game, m: number, item: number): boolean {
 }
 
 /** ZSTATS_056c: the previous index before `i` with any held (or, with `m`, worn by member m). */
-export function prevHeld(g: Game, i: number, counts: ArrayLike<number>, m = 0xff): number {
-  while (--i >= 0) if (counts[i] !== 0 || (m !== 0xff && wears(g, m, i))) return i;
+export function prevHeld(g: Game, i: number, counts: ArrayLike<number>, m = 0xff, order?: readonly number[]): number {
+  const held = (j: number): boolean => counts[j] !== 0 || (m !== 0xff && wears(g, m, j));
+  if (order) {
+    for (let p = i >= order.length ? order.length : order.indexOf(i); --p >= 0; ) if (held(order[p])) return order[p];
+    return -1;
+  }
+  while (--i >= 0) if (held(i)) return i;
   return -1;
 }
 
-/** ZSTATS_05a4: the next index after `i` below `n`. */
-export function nextHeld(g: Game, i: number, n: number, counts: ArrayLike<number>, m = 0xff): number {
-  while (++i < n) if (counts[i] !== 0 || (m !== 0xff && wears(g, m, i))) return i;
+/** ZSTATS_05a4: the next index after `i` below `n`; with `order`, the next in that order instead. */
+export function nextHeld(g: Game, i: number, n: number, counts: ArrayLike<number>, m = 0xff, order?: readonly number[]): number {
+  const held = (j: number): boolean => counts[j] !== 0 || (m !== 0xff && wears(g, m, j));
+  if (order) {
+    for (let p = i < 0 ? -1 : order.indexOf(i); ++p < order.length; ) if (held(order[p])) return order[p];
+    return -1;
+  }
+  while (++i < n) if (held(i)) return i;
   return -1;
+}
+
+/**
+ * The party's items as the Story and Modern rules list them (discussion #91): the things carried to be used
+ * (carpet, spyglass, sextant, pocket watch, Skull Keys), then the quest's (regalia, badge, plans, box, shards,
+ * moonstones), then potions and scrolls, which can be many. Classic keeps 1988's order: scrolls first.
+ */
+const run = (from: number, n: number): number[] => Array.from({ length: n }, (_, i) => from + i);
+const MODERN_ITEM_ORDER: readonly number[] = [
+  ...[0x10, 0x20, 0x22, 0x23, 0x11], // carpet, spyglass, sextant, pocket watch, Skull Keys
+  ...[0x12, 0x13, 0x14, 0x24, 0x21, 0x25], // Amulet, Crown, Sceptre, Black Badge, HMS Cape plans, sandalwood box
+  ...run(0x1d, 3), // shards
+  ...run(0x15, 8), // moonstones
+  ...run(0x08, 8), // potions
+  ...run(0x00, 8), // scrolls
+];
+
+/** The order the party's items are listed in (Z-stats and Use): undefined for 1988's. */
+export function itemOrder(g: Game): readonly number[] | undefined {
+  return eased(g.options) ? MODERN_ITEM_ORDER : undefined;
 }
 
 /** ZSTATS_05e2: one line of a list: the count (or "--"), a mark, and the name (with the rune prefixes some names use). */
@@ -250,11 +280,18 @@ export function itemCounts(g: Game): Uint8Array {
 }
 
 /** ZSTATS_06e8: a scrolling list; returns the key that left it. */
-async function listPage(g: Game, title: string, n: number, counts: ArrayLike<number>, names: string[]): Promise<number> {
+async function listPage(
+  g: Game,
+  title: string,
+  n: number,
+  counts: ArrayLike<number>,
+  names: string[],
+  order?: readonly number[],
+): Promise<number> {
   const t = g.text;
   borderTitle(g, title);
   listBox(g, 8);
-  let top = nextHeld(g, -1, n, counts);
+  let top = nextHeld(g, -1, n, counts, 0xff, order);
   if (top === -1) {
     listBox(g, 8);
     t.moveTo(1, 4);
@@ -267,14 +304,14 @@ async function listPage(g: Game, title: string, n: number, counts: ArrayLike<num
     t.select(1);
     t.moveTo(1, 1);
     let last = top;
-    for (; last !== -1; last = nextHeld(g, last, n, counts)) {
+    for (; last !== -1; last = nextHeld(g, last, n, counts, 0xff, order)) {
       listLine(g, last, counts, names, 0x2d);
       t.moveTo(1, t.win.y);
       if (t.win.y === 8) break;
     }
     let arrows = 0;
-    if (prevHeld(g, top, counts) !== -1) arrows = 2;
-    if (last !== -1 && nextHeld(g, last, n, counts) !== -1) arrows++;
+    if (prevHeld(g, top, counts, 0xff, order) !== -1) arrows = 2;
+    if (last !== -1 && nextHeld(g, last, n, counts, 0xff, order) !== -1) arrows++;
     if (arrows === 0) clearBorderChar(g);
     else borderChar(g, [0, 0x19, 0x18, 0x12][arrows]);
     t.select(2);
@@ -282,23 +319,24 @@ async function listPage(g: Game, title: string, n: number, counts: ArrayLike<num
     switch (k) {
       case K.Up:
       case PgUp:
-        for (let i = 0; i < (k === PgUp ? 7 : 1); i++) if (prevHeld(g, top, counts) !== -1) top = prevHeld(g, top, counts);
+        for (let i = 0; i < (k === PgUp ? 7 : 1); i++)
+          if (prevHeld(g, top, counts, 0xff, order) !== -1) top = prevHeld(g, top, counts, 0xff, order);
         break;
       case K.Down:
       case PgDn:
         for (let i = 0; i < (k === PgDn ? 7 : 1); i++) {
-          if (last !== -1 && nextHeld(g, last, n, counts) !== -1) {
-            top = nextHeld(g, top, n, counts);
-            last = nextHeld(g, last, n, counts);
+          if (last !== -1 && nextHeld(g, last, n, counts, 0xff, order) !== -1) {
+            top = nextHeld(g, top, n, counts, 0xff, order);
+            last = nextHeld(g, last, n, counts, 0xff, order);
           }
         }
         break;
       case Home:
-        top = nextHeld(g, -1, n, counts);
+        top = nextHeld(g, -1, n, counts, 0xff, order);
         break;
       case End:
-        top = prevHeld(g, n, counts);
-        for (let i = 0; i < 6 && prevHeld(g, top, counts) !== -1; i++) top = last;
+        top = prevHeld(g, n, counts, 0xff, order);
+        for (let i = 0; i < 6 && prevHeld(g, top, counts, 0xff, order) !== -1; i++) top = last;
         break;
       case K.Left:
       case K.Right:
@@ -374,7 +412,7 @@ async function ztats(g: Game): Promise<number> {
     } else if (page === 0xe) {
       k = await listPage(g, g.t(0x97b6), 0x30, s.mixtures, g.data.table(0x19e2, 0x31));
     } else if (page === 0xf) {
-      k = await listPage(g, g.t(0x97be), 0x26, items, g.data.table(0x1916, 0x26));
+      k = await listPage(g, g.t(0x97be), 0x26, items, g.data.table(0x1916, 0x26), itemOrder(g));
     } else {
       k = await listPage(g, g.t(0x97c4), 0x30, armCounts(g), shortArmNames(g));
     }
@@ -393,6 +431,13 @@ async function ztats(g: Game): Promise<number> {
 function refuse(g: Game, address: number): void {
   g.say(0x97d4); // "\n\n"
   g.say(address);
+  g.say(0x97d8); // "\n\nItem: "
+}
+
+/** What Ready did besides, said as a refusal is (the port's): what was packed to make room. */
+function noted(g: Game, text: string): void {
+  g.say(0x97d4); // "\n\n"
+  g.print(text);
   g.say(0x97d8); // "\n\nItem: "
 }
 
@@ -552,16 +597,43 @@ export function wornWhere(g: Game, m: number, item: number): number[] {
 }
 
 /**
+ * The places to be emptied to ready `item` from the pack (the port's): those it would go to (placesFor), and - where
+ * what is left would still be more than the member can carry - the other hand's too, its weapon or shield. Never the
+ * armour, the helm, the amulet or the ring, which the player takes off himself. Null where even that is too heavy.
+ */
+export function packedFor(g: Game, m: number, item: number): number[] | null {
+  const e = g.s.members[m].equips;
+  const weight = g.data.bytes(0x1aae, 0x30);
+  const out = placesFor(g, m, item).filter((k) => e[k] !== 0xff);
+  const carried = (): number => {
+    let n = weight[item];
+    for (let k = 0; k < 6; k++) if (e[k] !== 0xff && !out.includes(k)) n += weight[e[k]];
+    return n;
+  };
+  const str = g.s.members[m].str;
+  for (const k of [2, 3]) {
+    if (carried() <= str) break;
+    if (e[k] !== 0xff && !out.includes(k)) out.push(k);
+  }
+  return carried() <= str ? out.sort((a, b) => a - b) : null;
+}
+
+/**
  * Ready an armament out of the pack, putting back whatever is in its way first (the port's; the original
  * refused - "Both hands must be free" - until the player had taken each piece off himself, which on a
  * controller is a walk through the list for every one of them). Nothing is moved where the game itself says
  * no: armour in a fight, a weapon without its ammunition (Classic), more than the member can carry. False, and nothing
  * changed, in that case; `tell` prints the refusal as a list's row would, or as a shop's line does.
  */
-export async function readyFromPack(g: Game, m: number, item: number, tell: (at: number) => void): Promise<boolean> {
+export async function readyFromPack(
+  g: Game,
+  m: number,
+  item: number,
+  tell: (at: number) => void,
+  note: (text: string) => void = (text) => g.print(`\n${text}\n`),
+): Promise<boolean> {
   const s = g.s;
-  const member = s.members[m];
-  const e = member.equips;
+  const e = s.members[m].equips;
   if (s.equipment[item] === 0 || wears(g, m, item)) return false;
   const inFight = s.mapId > 0x7f && s.battleWon === 0;
   if (item >= 9 && item <= 0xf && inFight) {
@@ -572,26 +644,30 @@ export async function readyFromPack(g: Game, m: number, item: number, tell: (at:
     tell(0x981c); // "Thou hast no ammunition for that weapon!"
     return false;
   }
-  const out = placesFor(g, m, item).filter((k) => e[k] !== 0xff);
+  const packed = packedFor(g, m, item);
   // What is worn cannot be taken off in a fight either, so it is not put back to make room in one.
-  if (inFight && out.some((k) => k <= 1)) {
+  if (inFight && (packed ?? placesFor(g, m, item).filter((k) => e[k] !== 0xff)).some((k) => k <= 1)) {
     tell(0x97e2); // "Thou canst not change armour in heated battle!"
     return false;
   }
-  const weight = g.data.bytes(0x1aae, 0x30);
-  let carried = weight[item];
-  for (let k = 0; k < 6; k++) if (e[k] !== 0xff && !out.includes(k)) carried += weight[e[k]];
-  if (carried > member.str) {
+  if (!packed) {
     tell(0x9942); // "Thou art not strong enough!"
     return false;
   }
-  for (const k of out) {
+  const names = g.data.table(0x17f6, 0x30);
+  const gone: number[] = [];
+  for (const k of packed) {
     const old = e[k];
+    gone.push(old);
     unequip(g, m, old);
     if (s.equipment[old] < 99) s.equipment[old]++;
   }
   await equip(g, m, item);
-  return wears(g, m, item);
+  const done = wears(g, m, item);
+  // What was put back for it, in the log: "Glass Sword equipped. Long Sword unequipped. Large Shield unequipped."
+  const name = (i: number): string => (names[i] ?? '').trim();
+  if (done && gone.length) note([`${name(item)} equipped.`, ...gone.map((i) => `${name(i)} unequipped.`)].join(' '));
+  return done;
 }
 
 // --- Switch: the best arms at hand -------------------------------------------------------------------
@@ -633,21 +709,16 @@ export const unloadedRefused = (g: Game, item: number): boolean => !eased(g.opti
 /**
  * Whether the game would let this member ready an armament from the pack now, or put away one they have on (as
  * readyFromPack and equip decide): not arrows or quarrels, nor a bow without them under the Classic rules, nor armour
- * on or off in a fight, nor more than the member can carry once what is in its way is packed.
+ * on or off in a fight, nor more than the member can carry once what is in its way is packed (packedFor).
  */
 export function canReady(g: Game, m: number, item: number): boolean {
   const s = g.s;
-  const e = s.members[m].equips;
   const inFight = s.mapId > 0x7f && s.battleWon === 0;
   if (item >= 9 && item <= 0xf && inFight) return false;
   if (wears(g, m, item)) return true;
   if (item === 0x1b || item === 0x1d || unloadedRefused(g, item)) return false;
-  const out = placesFor(g, m, item).filter((k) => e[k] !== 0xff);
-  if (inFight && out.some((k) => k <= 1)) return false;
-  const weight = g.data.bytes(0x1aae, 0x30);
-  let carried = weight[item];
-  for (let k = 0; k < 6; k++) if (e[k] !== 0xff && !out.includes(k)) carried += weight[e[k]];
-  return carried <= s.members[m].str;
+  const packed = packedFor(g, m, item);
+  return !!packed && !(inFight && packed.some((k) => k <= 1));
 }
 
 /** An armament just bought, readied at once (the port's): what is in its way goes back to the pack first. */
@@ -672,6 +743,7 @@ export async function pickItem(g: Game, first: number, m: number, mode: number):
   if (g.options.input === 'controller') return pickFromMenu(g, m, mode);
   const counts = mode === 0x52 ? armCounts(g) : itemCounts(g);
   const n = mode === 0x52 ? 0x30 : 0x26;
+  const ord = mode === 0x52 ? undefined : itemOrder(g);
   const armNames = shortArmNames(g);
   const itemNames = g.data.table(0x1916, 0x26);
   const marks = g.data.bytes(0x1ae8, 0x30);
@@ -695,16 +767,16 @@ export async function pickItem(g: Game, first: number, m: number, mode: number):
       t.moveTo(1, t.win.y);
       if (t.win.y - 1 === row) g.print(Ctl.inverse);
       if (t.win.y === 8) break;
-      at = nextHeld(g, at, n, counts, m);
+      at = nextHeld(g, at, n, counts, m, ord);
     }
     let arrows = 0;
-    if (prevHeld(g, first, counts, m) !== -1) arrows = 2;
-    if (at !== -1 && nextHeld(g, at, n, counts, m) !== -1) arrows++;
+    if (prevHeld(g, first, counts, m, ord) !== -1) arrows = 2;
+    if (at !== -1 && nextHeld(g, at, n, counts, m, ord) !== -1) arrows++;
     if (arrows === 0) clearBorderChar(g);
     else borderChar(g, [0, 0x19, 0x18, 0x12][arrows]);
     // What is shown, for whoever looks at the game from outside (the tests' controller player): the whole list.
     const held: number[] = [];
-    for (let i = nextHeld(g, -1, n, counts, m); i !== -1; i = nextHeld(g, i, n, counts, m)) held.push(i);
+    for (let i = nextHeld(g, -1, n, counts, m, ord); i !== -1; i = nextHeld(g, i, n, counts, m, ord)) held.push(i);
     const names = mode === 0x52 ? armNames : itemNames;
     const label = (i: number): string =>
       mode === 0x52 ? names[i].trim() : i < 8 ? scrollShort(g, i) : i < 0x10 ? POTION_EFFECTS[i - 8] : names[i].trim();
@@ -724,7 +796,7 @@ export async function pickItem(g: Game, first: number, m: number, mode: number):
       case PgUp:
         for (let i = 0; i < (k === PgUp ? 7 : 1); i++) {
           if (row === 4 || row === 1) {
-            if (prevHeld(g, first, counts, m) !== -1) first = prevHeld(g, first, counts, m);
+            if (prevHeld(g, first, counts, m, ord) !== -1) first = prevHeld(g, first, counts, m, ord);
             else if (row === 4) row--;
           } else {
             row--;
@@ -736,9 +808,9 @@ export async function pickItem(g: Game, first: number, m: number, mode: number):
       case PgDn:
         for (let i = 0; i < (k === PgDn ? 7 : 1); i++) {
           if (row === 4 || row === 7 || row >= rows) {
-            if (at !== -1 && nextHeld(g, at, n, counts, m) !== -1) {
-              first = nextHeld(g, first, n, counts, m);
-              at = nextHeld(g, at, n, counts, m);
+            if (at !== -1 && nextHeld(g, at, n, counts, m, ord) !== -1) {
+              first = nextHeld(g, first, n, counts, m, ord);
+              at = nextHeld(g, at, n, counts, m, ord);
             } else if (row === 4 && rows > 4) {
               row++;
             }
@@ -755,7 +827,14 @@ export async function pickItem(g: Game, first: number, m: number, mode: number):
         }
         // Ready: what is worn comes off; what is packed goes on, over whatever is in its way, which is packed for it.
         if (wears(g, m, picked)) done = await equip(g, m, picked);
-        else await readyFromPack(g, m, picked, (at) => refuse(g, at));
+        else
+          await readyFromPack(
+            g,
+            m,
+            picked,
+            (at) => refuse(g, at),
+            (text) => noted(g, text),
+          );
         break;
       }
       case K.Escape:
@@ -764,13 +843,13 @@ export async function pickItem(g: Game, first: number, m: number, mode: number):
         picked = -1;
         break;
       case Home:
-        first = nextHeld(g, -1, n, counts, m);
+        first = nextHeld(g, -1, n, counts, m, ord);
         row = 1;
         break;
       case End:
-        first = prevHeld(g, n, counts, m);
+        first = prevHeld(g, n, counts, m, ord);
         for (row = 1; row < 7; row++) {
-          picked = prevHeld(g, first, counts, m);
+          picked = prevHeld(g, first, counts, m, ord);
           if (picked === -1) break;
           first = picked;
         }
@@ -842,6 +921,7 @@ async function pickFromMenu(g: Game, m: number, mode: number): Promise<number> {
   const countsNow = (): ArrayLike<number> => (mode === 0x52 ? armCounts(g) : itemCounts(g));
   let counts = countsNow();
   const n = mode === 0x52 ? 0x30 : 0x26;
+  const ord = mode === 0x52 ? undefined : itemOrder(g);
   const before = readied(g, m, mode);
   let at = 0;
   let picked = -1;
@@ -870,7 +950,7 @@ async function pickFromMenu(g: Game, m: number, mode: number): Promise<number> {
     for (;;) {
       counts = countsNow();
       held = [];
-      for (let i = nextHeld(g, -1, n, counts, m); i !== -1; i = nextHeld(g, i, n, counts, m)) held.push(i);
+      for (let i = nextHeld(g, -1, n, counts, m, ord); i !== -1; i = nextHeld(g, i, n, counts, m, ord)) held.push(i);
       if (held.length === 0) break;
       // Ready in the Standard look: what cannot be readied now greyed, below the rest, the bar still resting on it
       // for its card to say why; the bar kept on the armament it was on, wherever the list moved it.
@@ -899,7 +979,14 @@ async function pickFromMenu(g: Game, m: number, mode: number): Promise<number> {
       // on over whatever is in its way, which is packed for it (as the letters' list has it).
       let done = false;
       if (wears(g, m, picked)) done = await equip(g, m, picked);
-      else await readyFromPack(g, m, picked, (a) => refuse(g, a));
+      else
+        await readyFromPack(
+          g,
+          m,
+          picked,
+          (a) => refuse(g, a),
+          (text) => noted(g, text),
+        );
       drawVitals(g);
       if (done) break;
       picked = -1;
