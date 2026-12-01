@@ -279,6 +279,25 @@ export function itemCounts(g: Game): Uint8Array {
   return c;
 }
 
+/**
+ * What can never work in a fight, whatever the party's state (targets.ts whyNotHere): Wind change, View and
+ * Resurrect scrolls ("Not here!"), Awaken (the sleeping take no turn to drink it) and See all potions, the carpet,
+ * moonstones, shards (only at their flame), spyglass, sextant and box - and the Amulet and Black Badge, for the
+ * Underworld's dark and Blackthorn's gate, and the pocket watch, which only tells the time at the cost of a turn.
+ */
+const NEVER_IN_A_FIGHT: readonly number[] = [1, 4, 6, 8, 15, 0x10, 0x12, ...run(0x15, 11), 0x20, 0x22, 0x23, 0x24, 0x25];
+
+/**
+ * The items Use lists: all the party holds, but in a fight under the Story and Modern rules not what could never work
+ * there (discussion #91), which only crowds a busy list; what might, given the party's state, stays (greyed where it
+ * would not now). Ztats shows them all, and out of a fight Use does.
+ */
+export function useCounts(g: Game): Uint8Array {
+  const c = itemCounts(g);
+  if (eased(g.options) && g.s.mapId > 0x7f) for (const i of NEVER_IN_A_FIGHT) c[i] = 0;
+  return c;
+}
+
 /** ZSTATS_06e8: a scrolling list; returns the key that left it. */
 async function listPage(
   g: Game,
@@ -741,7 +760,7 @@ export async function readyPurchase(g: Game, m: number, item: number): Promise<b
 export async function pickItem(g: Game, first: number, m: number, mode: number): Promise<number> {
   const t = g.text;
   if (g.options.input === 'controller') return pickFromMenu(g, m, mode);
-  const counts = mode === 0x52 ? armCounts(g) : itemCounts(g);
+  const counts = mode === 0x52 ? armCounts(g) : useCounts(g);
   const n = mode === 0x52 ? 0x30 : 0x26;
   const ord = mode === 0x52 ? undefined : itemOrder(g);
   const armNames = shortArmNames(g);
@@ -891,7 +910,7 @@ export function itemLabel(g: Game, i: number, mode: number, m: number, count: nu
   const table = g.data.table(0x1916, 0x26)[i]?.trim() ?? '';
   const name = LONG_ITEM_NAMES[table] ?? table;
   // A count of 0xff is the file's mark for a thing simply had (a shard, the spyglass), not a number of them.
-  return { label: `${name}${many}` };
+  return { label: `${name}${many}${i === 0x23 && g.watchWorn ? ' (worn)' : ''}` };
 }
 
 /** The file's abbreviated names written out, for the menu's width. */
@@ -918,7 +937,7 @@ async function pickFromMenu(g: Game, m: number, mode: number): Promise<number> {
   const { playRows, playWidth } = await import('./offers.ts');
   const width = playWidth(g, false);
   // The counts as the lists show them, each pass afresh: readying one moves them (the ammunition's whole: ammo.ts).
-  const countsNow = (): ArrayLike<number> => (mode === 0x52 ? armCounts(g) : itemCounts(g));
+  const countsNow = (): ArrayLike<number> => (mode === 0x52 ? armCounts(g) : useCounts(g));
   let counts = countsNow();
   const n = mode === 0x52 ? 0x30 : 0x26;
   const ord = mode === 0x52 ? undefined : itemOrder(g);
@@ -955,6 +974,9 @@ async function pickFromMenu(g: Game, m: number, mode: number): Promise<number> {
       // Ready in the Standard look: what cannot be readied now greyed, below the rest, the bar still resting on it
       // for its card to say why; the bar kept on the armament it was on, wherever the list moved it.
       if (card) held = [...held.filter((i) => canReady(g, m, i)), ...held.filter((i) => !canReady(g, m, i))];
+      // Use with the Story and Modern rules: what would do nothing here greyed below the rest (discussion #91), as
+      // Ready's is, wherever the party is; Classic keeps 1988's order, the greyed where they fall.
+      else if (mode !== 0x52 && ord) held = [...held.filter((i) => usableHere(g, i)), ...held.filter((i) => !usableHere(g, i))];
       at = held.includes(onItem) ? held.indexOf(onItem) : Math.min(at, held.length - 1);
       // Used, an item that would do nothing here is greyed (targets.ts): a scroll or a skull key is not spent for it.
       const items = held.map((i) => ({

@@ -898,8 +898,21 @@ other hurt in the game kills as it always did.
   and Ztats' Items page lead with the things carried to be used - magic
   carpet, spyglass, sextant, pocket watch, Skull Keys - then the quest's
   (the regalia, the Black Badge, the plans, the box, the shards and the
-  moonstones), then potions and scrolls, which can run long. Classic keeps
-  1988's order, scrolls first.
+  moonstones), then potions and scrolls, which can run long. On a
+  controller, what would do nothing where the party stands is greyed below
+  the rest, in a fight as anywhere. In a fight Use leaves out what can
+  never work there (the carpet, spyglass, sextant, pocket watch,
+  moonstones, shards, box, Amulet and Black Badge; Wind change, View and
+  Resurrect scrolls; Awaken and See all potions) and keeps what might
+  given the party's state. Ztats, and Use out of a fight, list
+  everything. Classic keeps 1988's order, scrolls first, the greyed where
+  they fall, and lists everything in a fight.
+- **The pocket watch worn.** Use on the pocket watch tells the time and
+  puts it on, or takes it off. Worn, the time shows where the date is (the
+  bottom line, or the party panel in the 1988 interface), kept up as the
+  minutes pass. With the watch held, the command menu's bar on Use item
+  shows the other: the time where the date is, or the date to one wearing
+  it. Saves keep it worn. All three rule sets.
 - **Ready makes room.** Readying an armament puts back what is in its
   way, and - where the member could still not carry it - the other hand's
   weapon or shield too, never the armour or helm. The log says what moved:

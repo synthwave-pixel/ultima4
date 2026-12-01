@@ -9,12 +9,12 @@
 import { landNearby, talkingHorseBeside } from './cmds.ts';
 import { actor, actorTileAt, party } from './actors.ts';
 import { foesAbout } from './bumpAct.ts';
-import { drawVitals } from './frame.ts';
+import { drawClock, drawVitals } from './frame.ts';
 import { CF, Game } from './game.ts';
 import { besideHarpsichord } from './harpsichord.ts';
 import { HARPSICHORD, K, Pad, SOLO, SOLO_OFF } from './io.ts';
 import { somethingBeside } from './items.ts';
-import { itemCounts, nextHeld, unloaded } from './zstats.ts';
+import { nextHeld, unloaded, useCounts } from './zstats.ts';
 import { fieldWon, turnMember } from './turn.ts';
 import { holdFullPanel } from './layout.ts';
 import { drawSwitchCard } from './readyCard.ts';
@@ -323,7 +323,7 @@ function everything(g: Game): Item[] {
     ...offered({ label: 'Get', key: c('G') }, member(getOffer(g))),
     ...offered({ label: 'Steal', key: STEAL }, member(stealOffer(g))),
     ...offered({ label: 'Cast', key: c('C') }, member(has(s.mixtures.some((n) => n !== 0)))),
-    ...offered({ label: 'Use item', key: c('U') }, member(only(nextHeld(g, -1, 0x26, itemCounts(g), 0xff) !== -1))),
+    ...offered({ label: 'Use item', key: c('U') }, member(only(nextHeld(g, -1, 0x26, useCounts(g), 0xff) !== -1))),
     ...offered({ label: 'Ready', key: c('R') }, member('show')),
     { label: 'Ztats', key: c('Z') },
     ...offered({ label: 'Mix reagents', key: c('M') }, combat ? 'hide' : has(s.reagents.some((r) => r !== 0))),
@@ -498,6 +498,12 @@ export async function commandMenu(g: Game): Promise<number> {
       return;
     }
     unCard();
+    // On Use item with the pocket watch held, the date's place shows the other of the date and the time (frame.ts).
+    const time = items[at]?.key === c('U') && g.s.pocketWatch !== 0;
+    if (time !== g.panelTime) {
+      g.panelTime = time;
+      drawClock(g);
+    }
     // And on Ztats, experience toward the next level (frame.ts standardLine).
     const mana = magic(items[at]?.key);
     const xp = items[at]?.key === c('Z');
@@ -512,6 +518,10 @@ export async function commandMenu(g: Game): Promise<number> {
   } finally {
     g.choiceWatch = watch;
     unCard();
+    if (g.panelTime) {
+      g.panelTime = false;
+      drawClock(g);
+    }
     if (g.panelMana || g.panelXp) {
       g.panelMana = g.panelXp = false;
       drawVitals(g);

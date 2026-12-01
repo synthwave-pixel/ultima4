@@ -46,6 +46,7 @@ import {
   clearBorderChar,
   clearBorderTitle,
   clearSpellBar,
+  drawClock,
   drawVitals,
   invertMember,
   borderTitle,
@@ -66,7 +67,7 @@ import { Status } from './save.ts';
 import { eased, effectsOf } from './settings.ts';
 import { resurrect } from './shops.ts';
 import { A, T } from './tiles.ts';
-import { itemCounts, itemOrder, listBox, nextHeld, pickItem } from './zstats.ts';
+import { itemOrder, listBox, nextHeld, pickItem, useCounts } from './zstats.ts';
 import { buildView, drawView, overlayActors, tileAt, tileCell } from './world.ts';
 import { Colour } from '../ui/colours.ts';
 
@@ -2049,7 +2050,7 @@ export async function useCommand(g: Game): Promise<number> {
 async function useItem(g: Game): Promise<number> {
   const s = g.s;
   let ok = 1;
-  const counts = itemCounts(g);
+  const counts = useCounts(g);
   const first = nextHeld(g, -1, 0x26, counts, 0xff, itemOrder(g));
   if (first === -1) {
     g.say(0x489f); // "No usable items!\n"
@@ -2172,6 +2173,12 @@ async function useItem(g: Game): Promise<number> {
         g.printChar(':');
         g.printNumber(s.minute, 2, '0');
         g.say(s.hour > 0xb ? 0x4a4f : 0x4a55); // " PM.\n" : " AM.\n"
+        // Worn, or taken off (the port's): worn, its time shows where the date is (frame.ts showsTime).
+        if (g.watchWorn)
+          g.say(0x4895); // "Removed!\n"
+        else g.print('Watch worn!\n');
+        g.watchWorn = !g.watchWorn;
+        drawClock(g);
         break;
       }
       case 0x24:
