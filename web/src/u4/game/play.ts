@@ -96,7 +96,7 @@ import {
   type TrailAt,
   type ViewScene,
 } from './viewArt.ts';
-import { logCursor, logInSight, mirrorOffered, printPrompt, remastered } from './enhanced.ts';
+import { logCursor, logInSight, printPrompt, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
 import { drawChamber, inChamber } from './codex.ts';
 import { drawDungeon } from './dungeonView.ts';
@@ -1013,7 +1013,6 @@ export class U4Play implements MoveWorld {
     if (this.g.hooks.showMap) out.push({ label: 'Map', act: () => {}, run: () => this.look('Map', () => this.worldMap()) });
     // The mirror (mirror.ts, plan 8g): Ultima IV's world has none to look at, so its place's own line - in a castle,
     // town or village, where Ultima V's hang - in Remastered; a look, no turn.
-    if (town && mirrorOffered(this.g)) out.push({ label: 'Mirror', act: () => {}, run: () => this.look('Mirror', () => this.mirror()) });
     out.push({ label: 'Pass', act: () => this.pass() });
     return out;
   }
@@ -1368,14 +1367,6 @@ export class U4Play implements MoveWorld {
     this.clockStill = true;
     await show();
     return 'held';
-  }
-
-  /** The mirror (mirror.ts): the Appearance screen over the whole screen, the view and panel again after it. */
-  private async mirror(): Promise<void> {
-    const { atMirror } = await import('./mirror.ts');
-    await atMirror(this.g);
-    this.refresh();
-    this.panel();
   }
 
   /** The world map over the screen (the page's: worldMap.ts), till it is closed. */

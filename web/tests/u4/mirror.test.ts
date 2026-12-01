@@ -219,7 +219,7 @@ describe('the mirror in a town, by controller alone', () => {
   it('changes a companion’s colours, kept by their class’s companion, no turn spent', async () => {
     const s = inBritain(true);
     // Whose reflection? Jaana; down to Clothes, one on; down to Done.
-    lines(s, [Pad.A, 'Mirror', 'Jaana', K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
+    lines(s, [K.Escape, 'Party looks', 'Jaana', K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
     await run(s.g);
     expect(s.titles).toContain('Whose reflection?');
     expect(s.titles).toContain('Jaana');
@@ -238,7 +238,7 @@ describe('the mirror in a town, by controller alone', () => {
     ] as const) {
       const s = inBritain(true);
       Object.assign(s.g.s.members[1], { name, cls, sex: '\x0b' });
-      lines(s, [Pad.A, 'Mirror', name, Pad.B]);
+      lines(s, [K.Escape, 'Party looks', name, Pad.B]);
       await run(s.g);
       expect(s.avatars.some(([, lady, b]) => lady === false && b === base)).toBe(true);
     }
@@ -247,14 +247,14 @@ describe('the mirror in a town, by controller alone', () => {
   it('keeps a companion’s look by class, whatever they are called', async () => {
     const s = inBritain(true);
     s.g.s.members[1].name = 'Member1'; // a druid not named Jaana
-    lines(s, [Pad.A, 'Mirror', 'Member1', K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
+    lines(s, [K.Escape, 'Party looks', 'Member1', K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
     await run(s.g);
     expect([...s.g.companionLooks.keys()]).toEqual(['Jaana']);
   });
 
   it('goes straight to the Avatar’s screen for a party of one, and keeps the look', async () => {
     const s = inBritain(false);
-    lines(s, [Pad.A, 'Mirror', K.Right, K.Up, Pad.A]);
+    lines(s, [K.Escape, 'Party looks', K.Right, K.Up, Pad.A]);
     await run(s.g);
     expect(s.titles).not.toContain('Whose reflection?');
     expect(s.titles).toContain('Appearance');
@@ -264,32 +264,35 @@ describe('the mirror in a town, by controller alone', () => {
 
   it('leaves the look as it was on B', async () => {
     const s = inBritain(true);
-    lines(s, [Pad.A, 'Mirror', 'Jaana', K.Right, Pad.B]);
+    lines(s, [K.Escape, 'Party looks', 'Jaana', K.Right, Pad.B]);
     await run(s.g);
     expect(s.g.companionLooks.size).toBe(0);
     expect(s.g.appearance).toEqual(DEFAULT_APPEARANCE);
   });
 
-  it('offers no Mirror in Britannia, in PC EGA, or while Remastered is not made', async () => {
-    const offered = async (s: ReturnType<typeof inBritain>): Promise<string[]> => {
+  it("is the Pause menu's Party looks, in a town or in Britannia - never A's menu, Ultima IV having no mirror (the owner's, 2026-11-30)", async () => {
+    /** The labels of the menu `key` opens. */
+    const offered = async (s: ReturnType<typeof inBritain>, key: number): Promise<string[]> => {
       let labels: string[] = [];
       let n = 0;
       s.p.next = () => {
-        if (n++ === 0) return Pad.A;
+        if (n++ === 0) return key;
         labels = s.g.menuShown?.labels ?? [];
         return undefined;
       };
       await run(s.g);
       return labels;
     };
-    expect(await offered(inBritain(false))).toContain('Mirror');
-    expect(await offered(inBritain(false, false))).not.toContain('Mirror');
+    expect(await offered(inBritain(false), Pad.A)).not.toContain('Mirror');
+    expect(await offered(inBritain(false), Pad.A)).not.toContain('Party looks');
+    expect(await offered(inBritain(false), K.Escape)).toContain('Party looks');
+    expect(await offered(inBritain(false, false), K.Escape)).toContain('Party looks');
     const ega = inBritain(false);
     ega.g.options.tiles = 'pc-ega';
-    expect(await offered(ega)).not.toContain('Mirror');
+    expect(await offered(ega, K.Escape)).not.toContain('Party looks');
     const unmade = inBritain(false);
     unmade.g.remastered = null;
-    expect(await offered(unmade)).not.toContain('Mirror');
+    expect(await offered(unmade, K.Escape)).not.toContain('Party looks');
   });
 });
 

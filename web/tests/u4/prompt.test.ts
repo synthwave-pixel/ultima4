@@ -67,7 +67,6 @@ describe('the prompt after a look that spends no turn', () => {
   for (const [name, script] of [
     ['Virtues', [Pad.A, 'Virtues', Pad.B]],
     ['Journal', [Pad.A, 'Journal', Pad.B]],
-    ['Mirror', [Pad.A, 'Mirror', Pad.B]],
     ['Ztats', [Pad.A, 'Stats', Pad.B]],
   ] as const)
     it(`${name}: says its name, the next prompt on a line of its own, no clock turned`, async () => {
