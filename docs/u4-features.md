@@ -107,8 +107,11 @@ The music and the effects each have their own level.
   by controller, "Which way?" on the party box's border, as Ultima V does.
 - **Locate** (L, or A's menu): 1985's command, which the port had left
   out - with a sextant, in Britannia, the party's latitude and longitude.
-- **Into Lord British's castle.** Standing on its gate, North goes in, in
-  Enhanced; 1985 blocks that step (E is the way in), as Retro still does.
+- **Lord British's castle's gate is an ordinary square.** In Story and
+  Modern you walk onto and off its gate from any open side and Enter it,
+  as any towne. 1985 lets you onto it only from the south and blocks North
+  off it - the one square in Britannia with a rule of its own - and Classic
+  keeps that.
 - **Talk by the words you have heard.** Instead of typing a keyword, you
   choose from the words you have heard in the game, so a controller is
   enough. Cheats can add a word you know from elsewhere; Classic input

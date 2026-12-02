@@ -87,9 +87,9 @@ function markParty(px: Uint32Array, cx: number, cy: number, cell: number): void 
   fillRect(px, cx - (inner >> 1), cy - (inner >> 1), inner, inner, 0xff5050ff);
 }
 
-/** A town's floor as its file has it (`<PLACE>.ULT`; the castle's second floor LCB_2.ULT). */
+/** A town's floor as its file has it (`<PLACE>.ULT`; the castle's floors LCB_1.ULT and LCB_2.ULT, as town.ts loads them). */
 function townMap(g: U4Game, location: number, floor: number): Uint8Array {
-  const file = location === CASTLE && floor === 2 ? 'LCB_2' : PLACE_FILES[location - 1];
+  const file = location === CASTLE ? `LCB_${floor}` : PLACE_FILES[location - 1];
   return readTown(g.data.files.get(`${file}.ULT`)).map;
 }
 

@@ -28,7 +28,7 @@ export const isShip = (t: number): boolean => t >= SHIP_W && t <= SHIP_S;
 export const HORSE_W = 0x14;
 export const HORSE_E = 0x15;
 export const BALLOON = 0x18;
-/** Lord British's castle's middle (C_2B19): entered from the south only. */
+/** Lord British's castle's middle (C_2B19): entered from the south only, and never left north - but where MoveWorld.ordinaryCastle. */
 const CASTLE_MIDDLE = 0x0e;
 
 /** C_2999's list (D_0904): the squares a party on foot or horse may step onto. */
@@ -72,6 +72,11 @@ export interface MoveWorld {
   tick(): void;
   /** In a castle, town or village (32 squares each way, not wrapping): a step past its edge leaves it. */
   inTown?: boolean;
+  /**
+   * Lord British's castle's gate an ordinary square, walked onto and off any way as a towne's (Story and Modern: the
+   * owner's, 2026-12-02); Classic keeps 1985's (C_2B19: in from the south only, never off it north).
+   */
+  ordinaryCastle?: boolean;
   /** The silver horn sounding (use.ts: spell_sta 1): the Isle of Deeds' daemons kept away (C_27D9). */
   hornSounding?: boolean;
   /** The gate of Felucca's phase `phase` travelled (play.ts: the new model's first, karma/engine.ts). */
@@ -206,12 +211,12 @@ function slowedSay(w: MoveWorld, again: boolean): void {
 function step(w: MoveWorld, d: Dir, again: boolean): Moved {
   const a = w.around();
   const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
-  if (d === 'N' && (a.here === CASTLE_MIDDLE || (t !== CASTLE_MIDDLE && !WALKABLE.has(t)))) {
-    blocked(w, a.here === CASTLE_MIDDLE ? -1 : t);
-    return 'stayed';
-  }
-  if (d !== 'N' && !WALKABLE.has(t)) {
-    blocked(w, t);
+  // C_2B19: the castle's middle entered from the south only and never left north; an ordinary square where the rules
+  // make it one (MoveWorld.ordinaryCastle), as any towne's.
+  const gateNorth = d === 'N' && a.here === CASTLE_MIDDLE && !w.ordinaryCastle;
+  const walkable = WALKABLE.has(t) || (t === CASTLE_MIDDLE && (d === 'N' || !!w.ordinaryCastle));
+  if (gateNorth || !walkable) {
+    blocked(w, gateNorth ? -1 : t);
     return 'stayed';
   }
   if (slowed(w, t)) {

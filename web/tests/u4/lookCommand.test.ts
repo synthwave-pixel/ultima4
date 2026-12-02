@@ -168,23 +168,38 @@ describe('Locate (CMD_Locate), with a sextant', () => {
   });
 });
 
-describe("Lord British's castle's gate, North (the owner's, 2026-12-01)", () => {
+describe("Lord British's castle's gate, an ordinary square in Story and Modern (the owner's, 2026-12-02)", () => {
   const [gx, gy] = data.exe.places[0];
 
-  it('stands on the castle’s middle square', () => {
+  it('stands on the castle’s middle square, grassland north and south of it', () => {
     expect(worldTile(data.world, gx, gy)).toBe(0x0e);
+    expect(worldTile(data.world, gx, gy - 1)).toBe(0x04);
+    expect(worldTile(data.world, gx, gy + 1)).toBe(0x04);
   });
 
-  it('goes in, in Enhanced; Retro keeps 1985’s Blocked!', async () => {
-    const enhanced = outdoors(gx, gy);
-    enhanced.p.keys.push(K.Up);
-    await expect(new U4Play(enhanced.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(enhanced.g.s.location).toBe(1);
-    const retro = outdoors(gx, gy);
-    retro.g.options.tileSet = 'original';
-    retro.p.keys.push(K.Up);
-    await expect(new U4Play(retro.g).run()).rejects.toThrow(/ran out of keys/);
-    expect(retro.g.s.location).toBe(0);
-    expect(retro.p.log).toMatch(/Blocked!/);
+  it('in Modern, North off the gate walks on and South from there walks back onto it - never into the castle', async () => {
+    const off = outdoors(gx, gy);
+    off.p.keys.push(K.Up);
+    await expect(new U4Play(off.g).run()).rejects.toThrow(/ran out of keys/);
+    expect([off.g.s.location, off.g.s.x, off.g.s.y]).toEqual([0, gx, gy - 1]);
+    expect(off.p.log).not.toMatch(/Blocked!/);
+    const on = outdoors(gx, gy - 1);
+    on.p.keys.push(K.Down);
+    await expect(new U4Play(on.g).run()).rejects.toThrow(/ran out of keys/);
+    expect([on.g.s.location, on.g.s.x, on.g.s.y]).toEqual([0, gx, gy]);
+  });
+
+  it('in Classic keeps 1985’s: in from the south only, North off it Blocked!', async () => {
+    const off = outdoors(gx, gy);
+    off.g.options.rules = 'classic';
+    off.p.keys.push(K.Up);
+    await expect(new U4Play(off.g).run()).rejects.toThrow(/ran out of keys/);
+    expect([off.g.s.location, off.g.s.y]).toEqual([0, gy]);
+    expect(off.p.log).toMatch(/Blocked!/);
+    const on = outdoors(gx, gy - 1);
+    on.g.options.rules = 'classic';
+    on.p.keys.push(K.Down);
+    await expect(new U4Play(on.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(on.g.s.y).toBe(gy - 1);
   });
 });

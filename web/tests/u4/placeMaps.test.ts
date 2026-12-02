@@ -79,6 +79,14 @@ describe('a town’s picture', () => {
     expect(drawn).toBeGreaterThan(10);
   });
 
+  it('draws Lord British’s castle’s first floor from LCB_1.ULT (the owner’s crash, 2026-12-02: "Missing game file LCB.ULT")', async () => {
+    const s = await inTown(1);
+    const tiles = new Uint8Array(256 * 128).fill(0x11);
+    const px = townPicture(s.g, 1, 1, tiles, null, false);
+    const [x, y] = [s.g.s.x, s.g.s.y];
+    expect(corner(px, x, y, 32)).not.toBe(DARK);
+  });
+
   it('marks the party where it stands while lit (it blinks), not when not', async () => {
     const s = await inTown(6);
     const tiles = new Uint8Array(256 * 128);

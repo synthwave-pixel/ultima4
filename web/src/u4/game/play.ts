@@ -120,9 +120,6 @@ type Offer = Item & {
   run?: () => Promise<boolean | 'held' | Back>;
 };
 
-/** Lord British's castle's gate, the middle of its three squares on Britannia (move.ts CASTLE_MIDDLE). */
-const CASTLE_GATE = 0x0e;
-
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
 const STATS = 1;
 const MESSAGES = 2;
@@ -546,6 +543,11 @@ export class U4Play implements MoveWorld {
     t.setWindow(STATS, 0x18, 1, 0x27, 8);
     t.setWindow(MESSAGES, 0x18, LOG_TOP, LOG_RIGHT, 0x17); // inside START's right border (LOG_RIGHT)
     t.select(MESSAGES);
+  }
+
+  /** Lord British's castle's gate an ordinary square but in Classic (move.ts). */
+  get ordinaryCastle(): boolean {
+    return this.g.options.rules !== 'classic';
   }
 
   /** In a castle, town or village (town.ts). */
@@ -1152,19 +1154,6 @@ export class U4Play implements MoveWorld {
         this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[d]}`);
         return this.attack(d);
       }
-    }
-    // North on Lord British's castle's gate goes in, in Enhanced (the owner's, 2026-12-01): 1985 blocks that step - the
-    // castle's middle is left by any way but north (move.ts CASTLE_MIDDLE), E the way in - as Retro keeps it.
-    if (
-      d === 'N' &&
-      enhanced(g) &&
-      !g.town &&
-      this.p.location === 0 &&
-      this.p.transport !== BALLOON &&
-      worldTile(g.world, this.p.x, this.p.y) === CASTLE_GATE
-    ) {
-      await this.enter();
-      return true;
     }
     // A step off a town's edge asks first in Enhanced (Ultima V's town.ts, the owner's, 2026-11-27): Stay, or B, keeps
     // the party where it stood, no turn. The keys held let go, so a direction held does not ask again and again.
