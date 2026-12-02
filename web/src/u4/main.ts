@@ -36,6 +36,7 @@ import { appQuit, appVersion } from '../ui/platform.ts';
 import { Screen } from '../ui/screen.ts';
 import { PcSound } from '../ui/sound.ts';
 import { u4Effects, useU4Sound } from './audio/effects.ts';
+import { rangedLine } from './game/ranged.ts';
 import { useU4SettingWords } from './game/settingWords.ts';
 import { loadU4Data } from './game/data.ts';
 import { U4Game } from './game/game.ts';
@@ -116,6 +117,8 @@ async function start(): Promise<void> {
   g.hooks.update = updateHook(capacitor);
   const version = await appVersion(capacitor);
   g.hooks.version = () => version;
+  // Ranged (ranged.ts): Ultima IV's own Gameplay line, after Snap targets.
+  g.hooks.gameplayLines = () => [rangedLine(g)];
   g.hooks.note = steamNote;
   g.hooks.quit = appQuit(location.protocol, () => window.close(), capacitor);
   // The development hook (the pilot's, web/tools/pilot/u4): the game, the screen, and the play screen once the title is
