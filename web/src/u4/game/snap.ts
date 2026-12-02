@@ -9,10 +9,13 @@
 import type { Dir } from './move.ts';
 import { DIRS } from './move.ts';
 import { reachFoe } from './combat.ts';
+import { freeTargets } from './freeAim.ts';
+import { rangedU5 } from './ranged.ts';
 import type { U4Game } from './game.ts';
 
 export interface SnapTarget {
-  d: Dir;
+  /** The way struck (Ranged: Ultima IV); none in Ranged: Ultima V, where the foe's square is struck (freeAim.ts). */
+  d?: Dir;
   foe: number;
 }
 
@@ -21,6 +24,7 @@ export function snapTargets(g: U4Game, i: number): SnapTarget[] {
   const b = g.battle!;
   const at = b.party[i];
   if (!at) return [];
+  if (rangedU5(g)) return freeTargets(g, i).map((foe) => ({ foe }));
   const out: SnapTarget[] = [];
   for (const d of DIRS) {
     const foe = reachFoe(g, i, d);

@@ -30,6 +30,8 @@ import { raised } from './death.ts';
 import { atRisk, count, misfortune, movedSince, movesMark, pay, repeat, wrong, type Say } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
+import { aimedAt, attackAt, crosshair, freeTargets, reachOf } from './freeAim.ts';
+import { rangedU5 } from './ranged.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { opensPause } from './pause.ts';
@@ -158,7 +160,7 @@ export function beyondReach(g: U4Game): boolean {
  * Ultima V's Story and Modern easing: the party's last dagger or flask of oil kept - struck at arm's length, never
  * thrown away.
  */
-function keepsLast(g: U4Game, i: number): boolean {
+export function keepsLast(g: U4Game, i: number): boolean {
   const w = g.s.members[i].weapon;
   return g.options.rules !== 'classic' && (w === DAGGER || w === OIL) && g.s.weapons[w] === 0;
 }
@@ -254,20 +256,23 @@ export async function strikeShown(
 }
 
 /** w_missed: "Missed!" - and oil sets the ground where it fell alight; what was flown taken off the view. */
-function missed(g: U4Game, view: CombatView, i: number, x: number, y: number): void {
+export function missed(g: U4Game, view: CombatView, i: number, x: number, y: number): void {
   view.say('Missed!');
   const b = g.battle!;
   if (g.s.members[i].weapon === OIL && b.field[y * 11 + x] >= 0x03) b.field[y * 11 + x] = FIRE;
   view.show?.clear();
 }
 
-/** TryDamage: member `i`'s blow on `foe` - missed (the Abyss's lesser weapons always), or struck for its damage. */
-async function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): Promise<void> {
+/**
+ * TryDamage: member `i`'s blow on `foe` - missed (the Abyss's lesser weapons always), or struck for its damage. `sure`:
+ * the roll to hit already made (Ranged: Ultima V's shot, freeAim.ts attackAt).
+ */
+export async function tryDamage(g: U4Game, view: CombatView, i: number, foe: number, sure = false): Promise<void> {
   const m = g.s.members[i];
   const b = g.battle!;
   const f = b.foes[foe]!;
   if (g.s.location === ABYSS && m.weapon < MAGIC_AXE) return missed(g, view, i, f.x, f.y);
-  if (!memberHits(m.dex, g.random(0, 255))) return missed(g, view, i, f.x, f.y);
+  if (!sure && !memberHits(m.dex, g.random(0, 255))) return missed(g, view, i, f.x, f.y);
   if (m.weapon === OIL && b.field[f.y * 11 + f.x] >= 0x03) b.field[f.y * 11 + f.x] = FIRE;
   const damage = memberDamage(m.str, g.data.exe.weaponValues[m.weapon], () => g.random(0, 255));
   await strikeShown(g, view, foe, i, damage, m.weapon === MAGIC_WAND ? MAGIC_TILE : HIT_TILE, false);
@@ -278,7 +283,7 @@ async function tryDamage(g: U4Game, view: CombatView, i: number, foe: number): P
  * DrawBlow: the magic axe thrown two squares or more comes back - 0x4D drawn from (x, y), where it ended, `flown`
  * squares toward member `i` (the last on their own square), then taken off the view.
  */
-async function axeBack(g: U4Game, view: CombatView, i: number, x: number, y: number, flown: number): Promise<void> {
+export async function axeBack(g: U4Game, view: CombatView, i: number, x: number, y: number, flown: number): Promise<void> {
   const at = g.battle!.party[i];
   if (!view.show || !at || g.s.members[i].weapon !== MAGIC_AXE || flown < 2) return;
   const [dx, dy] = [Math.sign(at.x - x), Math.sign(at.y - y)];
@@ -530,13 +535,17 @@ async function askDir(key: () => Promise<number>): Promise<Dir | null> {
 function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
   const b = g.battle!;
-  for (const d of DIRS) {
-    const foe = reachFoe(g, i, d);
-    // Modern: killing the innocent in a fight the party began costs (decision 6), so striking one is Attack!
-    // (decision 5's marks).
-    const word = foe >= 0 && g.options.rules === 'modern' && b.provoked && notEvil(b.foes[foe]!.base) ? 'Attack!' : 'Attack';
-    if (foe >= 0) out.push({ label: `${word} (${NAMES[d].toLowerCase()})`, act: 'attack', d });
-  }
+  // Ranged: Ultima V (ranged.ts): one Attack, its crosshair on any foe in reach (freeAim.ts), where one is.
+  if (rangedU5(g)) {
+    if (freeTargets(g, i).length) out.push({ label: 'Attack', act: 'aim' });
+  } else
+    for (const d of DIRS) {
+      const foe = reachFoe(g, i, d);
+      // Modern: killing the innocent in a fight the party began costs (decision 6), so striking one is Attack!
+      // (decision 5's marks).
+      const word = foe >= 0 && g.options.rules === 'modern' && b.provoked && notEvil(b.foes[foe]!.base) ? 'Attack!' : 'Attack';
+      if (foe >= 0) out.push({ label: `${word} (${NAMES[d].toLowerCase()})`, act: 'attack', d });
+    }
   // Story and Modern: a flee that costs karma, marked (decision 5) - offered where the member stands at the edge.
   if (marksCost(g) && fleeCosts(g, i))
     for (const d of DIRS) if (offField(b, i, d)) out.push({ label: `Flee! (${NAMES[d].toLowerCase()})`, act: 'flee', d });
@@ -631,6 +640,13 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
       view.say('Out of reach!');
       return false;
     }
+    if (!t.d) {
+      // Ranged: Ultima V: at the foe's square, its name said (freeAim.ts).
+      const f = g.battle!.foes[t.foe]!;
+      view.say(`Attack: ${aimedAt(g, f.x, f.y)}`);
+      await attackAt(g, view, i, f.x, f.y);
+      return true;
+    }
     view.say(`Attack: ${NAMES[t.d]}`); // the way struck said, as Britannia's Attack says it
     await attackDir(g, view, i, t.d);
     return true;
@@ -673,7 +689,7 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
         unwatch();
       }
       if (at < 0) return false;
-      const done = await commandLine(g, view, i, lines[at]);
+      const done = await commandLine(g, view, i, lines[at], key);
       if (done !== BACK) return done;
       start = at;
     }
@@ -689,10 +705,38 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   return lettered(g, view, i, k, raw, key);
 }
 
+/**
+ * Ranged: Ultima V's Attack for member `i` (freeAim.ts): "Attack: " and the crosshair, from the snap target (else the
+ * nearest foe in reach, else the member); the square chosen named and struck. False where it was backed out of: the
+ * line ended, nothing struck, the turn kept.
+ */
+async function aimAttack(g: U4Game, view: CombatView, i: number, key: () => Promise<number>): Promise<boolean> {
+  ask(view, 'Attack: ');
+  const t = snapTarget(g, i);
+  const f = t && g.battle!.foes[t.foe];
+  const at = await crosshair(g, view, i, reachOf(g, i), key, f ? [f.x, f.y] : null);
+  if (!at) {
+    view.say('');
+    return false;
+  }
+  view.say(aimedAt(g, at[0], at[1]));
+  await attackAt(g, view, i, at[0], at[1]);
+  return true;
+}
+
 /** A line of the fight's Commands menu done for member `i`, as memberTurn answers - or BACK, that menu again. */
-async function commandLine(g: U4Game, view: CombatView, i: number, line: Item & { act: string; d?: Dir }): Promise<boolean | Back> {
+async function commandLine(
+  g: U4Game,
+  view: CombatView,
+  i: number,
+  line: Item & { act: string; d?: Dir },
+  key: () => Promise<number>,
+): Promise<boolean | Back> {
   const m = g.s.members[i];
-  if (line.act === 'attack') {
+  if (line.act === 'aim') {
+    // B out of the crosshair: Commands again, the turn kept.
+    if (!(await aimAttack(g, view, i, key))) return BACK;
+  } else if (line.act === 'attack') {
     view.say(`Attack: ${NAMES[line.d!]}`);
     await attackDir(g, view, i, line.d!);
   } else if (line.act === 'flee') {
@@ -724,6 +768,10 @@ async function commandLine(g: U4Game, view: CombatView, i: number, line: Item & 
 
 /** The fight's other keys for member `i`: Classic input's letters (1985's), and X's and Y's (as A and C). */
 async function lettered(g: U4Game, view: CombatView, i: number, k: number, raw: number, key: () => Promise<number>): Promise<boolean> {
+  if (k === 0x41 && rangedU5(g)) {
+    // Ranged: Ultima V: the crosshair; backed out of, the turn kept (Ultima V's).
+    return aimAttack(g, view, i, key);
+  }
   if (k === 0x41) {
     // "Attack: " and the way on one line, as Britannia's (play.ts askDir); backed out of, the line ends there.
     ask(view, 'Attack: ');

@@ -114,7 +114,7 @@ function strikes(g: U4Game, i: number): Dir[] {
   return snapTargets(g, i)
     .filter((t) => !spared(b, b.foes[t.foe]!))
     .filter((t) => !near || Math.abs(b.foes[t.foe]!.x - at.x) + Math.abs(b.foes[t.foe]!.y - at.y) === 1)
-    .map((t) => t.d);
+    .flatMap((t) => (t.d ? [t.d] : []));
 }
 
 /**
