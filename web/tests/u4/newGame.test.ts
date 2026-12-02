@@ -149,6 +149,8 @@ describe('a new game, by controller alone', () => {
     expect(adventure).toContain(`Classic (as in ${CLASSIC_YEAR})`);
     expect(virtues).toEqual(['Honesty', 'Compassion', 'Valor', 'Justice', 'Sacrifice', 'Honor', 'Spirituality', 'Humility']);
     expect(g.options.rules).toBe('modern');
+    // Ranged as the rules have it (the owner's, 2026-12-02): Ultima V's fights for Modern and Story.
+    expect((g.options as unknown as { ranged: string }).ranged).toBe('u5');
     expect(g.s.members[0].name.length).toBeGreaterThan(0);
     expect(g.s.members[0].sex.charCodeAt(0)).toBe(0x0b);
     expect([g.s.x, g.s.y]).toEqual([t.startX[1], t.startY[1]]); // beside Britain
@@ -224,6 +226,7 @@ describe('a new game’s reading, by controller alone', () => {
     const s = play([...NAME, K.Down, Pad.A, ...SKIP_STORY, ...cards(Pad.A), ...FAREWELL]); // Thine Adventure: Classic
     expect(await s.made()).toBe(true);
     expect(s.g.options.rules).toBe('classic');
+    expect((s.g.options as unknown as { ranged: string }).ranged).toBe('u4'); // 1985's fights for Classic
     expect(s.menus.map((m) => m.title)).not.toContain('The Reading');
     expect(s.menus.map((m) => m.title)).not.toContain('Thy Virtue');
     expect(Math.max(...s.g.s.karma)).toBe(65);
@@ -251,6 +254,7 @@ describe('a new game’s reading, by controller alone', () => {
     const s = play([...NAME, K.Down, K.Down, Pad.A, ...SKIP_STORY, Pad.A, ...cards(Pad.B), ...FAREWELL]); // Thine Adventure: Story
     expect(await s.made()).toBe(true);
     expect(s.g.options.rules).toBe('story');
+    expect((s.g.options as unknown as { ranged: string }).ranged).toBe('u5');
     expect(s.menus.map((m) => m.title)).toContain('The Reading');
     expect(s.menus.map((m) => m.title)).not.toContain('Thy Virtue');
     expect(Math.max(...classicKarma(s.g))).toBe(65);

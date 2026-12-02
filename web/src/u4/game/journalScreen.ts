@@ -41,16 +41,24 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
     if (fits(text)) view.say(`\n${text}`);
     else await showText(g, name, wrap(text));
   };
-  /** A page to read (JournalLine.read), each line wrapped, the greyed ones dark grey. */
-  const readPage = async (name: string, read: NonNullable<JournalLine['read']>): Promise<void> => {
-    const lines: string[] = [];
-    const colours: (number | undefined)[] = [];
-    for (const l of read)
-      for (const w of l.text ? wrap(l.text) : ['']) {
-        lines.push(w);
-        colours.push(l.dim ? Colour.darkGray : undefined);
-      }
-    await showText(g, name, lines, colours);
+  /**
+   * A page to read (JournalLine.read), each line wrapped, the greyed ones dark grey. Where it has more (JournalLine.more:
+   * a virtue's counts), Y there shows it, in place of the page's last two lines ("Y: Hint" and the gap before it).
+   */
+  const readPage = async (name: string, read: NonNullable<JournalLine['read']>, more?: JournalLine['more']): Promise<void> => {
+    let page = read;
+    for (;;) {
+      const lines: string[] = [];
+      const colours: (number | undefined)[] = [];
+      for (const l of page)
+        for (const w of l.text ? wrap(l.text) : ['']) {
+          lines.push(w);
+          colours.push(l.dim ? Colour.darkGray : undefined);
+        }
+      const k = await showText(g, name, lines, colours);
+      if (!more || page !== read || (k !== Pad.Y && k !== 0x59 && k !== 0x79)) return;
+      page = [...read.slice(0, -2), ...more];
+    }
   };
   /** A hint too long for the log, asked for in a list (Y): shown once the list has been left for it. */
   let pending: { name: string; text: string; at: number } | null = null;
@@ -129,7 +137,7 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
   /** A line chosen: its own lines opened, its page read, or its state said in the log. */
   const act = async (line: JournalLine): Promise<void> => {
     if (line.open) await openPage(line.open);
-    else if (line.read) await readPage(nameOf(line), line.read);
+    else if (line.read) await readPage(nameOf(line), line.read, line.more);
     else await tell(nameOf(line), line.note ?? '');
   };
   /** A part's own lines, A on one of them its own in turn. */

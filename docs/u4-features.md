@@ -187,10 +187,12 @@ The music and the effects each have their own level.
 - **Snap attacks.** In a fight, X strikes the foe marked for the member
   whose turn it is, without aiming; LB and RB mark another, and the mark
   stays on that foe while it stands.
-- **Ranged: Ultima IV or Ultima V** (Gameplay). With **Ultima IV** (the
-  default), fights play as in 1985: blows and shots go north, south,
-  east or west only. With **Ultima V**, fights work the way Ultima V's
-  do, for the party and the foes alike:
+- **Ranged: Ultima IV or Ultima V** (Gameplay). A new game starts on
+  **Ultima V** in Modern and Story and on **Ultima IV** in Classic; the
+  Gameplay line changes it any time. With **Ultima IV**, fights play as
+  in 1985: blows and shots go north, south, east or west only. With
+  **Ultima V**, fights work the way Ultima V's do, for the party and the
+  foes alike:
   - **Aiming:** one Attack opens a crosshair on any foe in range. Ranges
     are Ultima V's: a bow 7, a sling 4, and 15, the whole field, for the
     magic bow, wand and axe and for attack spells.
@@ -200,8 +202,7 @@ The music and the effects each have their own level.
   - **Melee:** blows reach all 8 neighbours, diagonals included.
   - **Foes:** foes that shoot aim at the nearest member they can reach,
     within Ultima V's reach for them. In Story, armour can turn a foe's
-    shot. In Modern and Classic, a shot that reaches always lands, as in
-    1985.
+    shot. In Modern and Classic, a shot that reaches always lands, as in 1985.
   - **Dispel** stays beside you.
 - **Auto combat** (Pause menu): All fights the battle for the whole party,
   Allies for everyone but the Avatar while you play the Avatar yourself;
@@ -263,8 +264,9 @@ The music and the effects each have their own level.
   at the virtue's shrine always repays, so no Eighth is ever out of
   reach. A short payment to a reagent seller is owed back at twice the
   shortfall. The replies and acts that moved karma are tinted. Each
-  virtue's journal card shows its progress in words and counts of what
-  you have done, and behind a Hint button, what is still open, grouped by
+  virtue's journal card shows its progress in words; on its page, Y
+  (Hint) shows the counts of what you have done (vendors dealt with,
+  victories and so on). Behind the list's Hint button is what is still open, grouped by
   place: who to ask, and where each shrine, dungeon and stone lies. Classic keeps 1985's karma; both are kept with the save, so
   changing the rules keeps your Eighths.
 - **The world map** (A → Map, or `#`; no turn; anywhere but a fight), Ultima V's

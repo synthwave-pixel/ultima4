@@ -32,6 +32,30 @@ const pack = (text: string): string => text.replace(/\s+/g, '');
 const top = (g: ReturnType<typeof party>['g'], name: string): string => journalTop(g).find((l) => l.label.startsWith(name))!.label;
 
 describe("the journal's screen (journalScreen.ts)", () => {
+  it('keeps a virtue’s counts behind Y on its page, as the list keeps its hints (the owner’s, 2026-12-02)', async () => {
+    const { g, p } = inBritannia();
+    syncKarma(g);
+    const virtues = top(g, 'Virtues');
+    const honesty = journalTop(g).find((l) => l.label.startsWith('Virtues'))!.open!.lines[0].label;
+    const pages: string[] = [];
+    steps(g, p, [Pad.A, 'Journal', virtues, honesty, Pad.Y, Pad.B, Pad.B, Pad.B]);
+    const next = p.next!;
+    p.next = () => {
+      pages.push(p.rows.map((r) => r.join('')).join('\n'));
+      return next();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    // The page as A opens it (read at the Y): its pools, "Y: Hint", no counts; after Y, the counts.
+    const opened = pages.findIndex((t) => pack(t).includes(pack('In word:')));
+    const before = pages[opened];
+    const after = pages[opened + 1];
+    expect(pack(before)).toContain(pack('In word:'));
+    expect(pack(before)).toContain(pack('Y: Hint'));
+    expect(pack(before)).not.toContain(pack('Vendors dealt'));
+    expect(pack(after)).toContain(pack('Vendors dealt'));
+    expect(g.s.moves).toBe(300);
+  });
+
   it('opens from A’s menu by controller alone, no turn: a part opened, a hint asked, B out', async () => {
     const { g, p } = inBritannia();
     const runes = top(g, 'Runes');

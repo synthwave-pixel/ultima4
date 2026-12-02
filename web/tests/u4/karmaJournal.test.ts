@@ -196,7 +196,10 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     const g = newCharacter(HONOR);
     for (let i = 0; i < 3; i++) repeat(g, 'victory', nothing);
     expect(statLines(g, VALOR)).toContain('Victories: 3');
-    expect(reads(g, VALOR)).toContain('Victories: 3');
+    // Behind Y on its page (the owner's, 2026-12-02): the counts its hint shows, "Y: Hint" at the page's foot.
+    expect(reads(g, VALOR)).not.toContain('Victories: 3');
+    expect(reads(g, VALOR).at(-1)).toBe('Y: Hint');
+    expect(card(g, VALOR).more!.map((r) => r.text)).toContain('Victories: 3');
     expect(statLines(g, VALOR)).toContain(`Dungeon levels reached: 0 of 56`);
   });
 
@@ -205,6 +208,8 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     for (let i = 0; i < 3; i++) repeat(g, 'victory', nothing);
     const all = [...reads(g, HONOR), ...reads(g, VALOR)].join(' | ');
     expect(all).not.toMatch(/In word|In action|In deed|Victories/);
+    expect(all).not.toContain('Y: Hint');
+    expect(card(g, HONOR).more).toBeUndefined();
     expect(card(g, HONOR).hint).not.toContain('Dupre, in Trinsic');
     expect(card(g, HONOR).hint).toMatch(/^It rises/);
   });

@@ -11,6 +11,7 @@
  * about.
  */
 
+import type { Ranged } from './ranged.ts';
 import { DEFAULT_APPEARANCE, LADY } from '../../game/appearance.ts';
 import { askAddress, askName } from '../../game/characterQuestions.ts';
 import { choose } from '../../game/menu.ts';
@@ -47,6 +48,9 @@ async function askAdventure(g: U4Game): Promise<void> {
   if (i < 0) return;
   const o = g.options;
   o.rules = i === 1 ? 'classic' : i === 0 ? 'modern' : 'story';
+  // Ranged as the rules have it (the owner's, 2026-12-02): 1985's fights for Classic, Ultima V's for Modern and Story -
+  // Gameplay's Ranged line changes it after.
+  (o as typeof o & { ranged?: Ranged }).ranged = o.rules === 'classic' ? 'u4' : 'u5';
   g.hooks.applyOptions?.(o);
 }
 

@@ -52,6 +52,8 @@ export interface JournalLine {
   open?: { title: string; lines: JournalLine[] };
   /** A page of its own to read (a virtue's visions, a place's clues): each line's text, and whether it is greyed. */
   read?: { text: string; dim: boolean }[];
+  /** More of the page, shown when Y asks for it there (journalScreen.ts): a virtue's counts. Its page ends "Y: Hint". */
+  more?: { text: string; dim: boolean }[];
   /** Nothing to open or hint (a list with nothing in it yet). */
   enabled?: boolean;
   /** The map's mark to open the map on (X: View), for a place the party has entered (worldMap.ts u4Marks' key). */
@@ -137,7 +139,9 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   ];
   // Story's and Modern's karma (karma/hints.ts): its three pools in words, and the counts of its acts - never a number
   // of karma. Classic's card shows neither.
+  // Its counts behind Y, as the list's hints are (the owner's, 2026-12-02): "Y: Hint" at the page's foot.
   const karma = g.options.rules !== 'classic';
+  const stats = karma ? statLines(g, v) : [];
   if (karma) {
     const bands = poolBands(readVirtue(g.karma, buildSources(g.data), v, s.members[0].cls), g.karma.starts[v]);
     read.push(
@@ -145,12 +149,12 @@ function virtueLine(g: U4Game, v: number): JournalLine {
       { text: `In word: ${bands.word}`, dim: false },
       { text: `In action: ${bands.action}`, dim: false },
       { text: `In deed: ${bands.deed}`, dim: false },
-      { text: '', dim: false },
-      ...statLines(g, v).map((text) => ({ text, dim: false })),
     );
   }
   for (const c of seen) read.push({ text: '', dim: false }, { text: g.data.exe.shrine.visions[v][c - 1], dim: false });
   if (elevated) read.push({ text: '', dim: false }, { text: `Elevated. Its rune: ${runeLetter(g.data.exe.codex, v)}.`, dim: false });
+  const more = stats.length ? [{ text: '', dim: false }, ...stats.map((text) => ({ text, dim: false }))] : undefined;
+  if (more) read.push({ text: '', dim: false }, { text: 'Y: Hint', dim: true });
   const band = elevated ? 'Elevated' : (bandWord(s.karma[v]) ?? '');
   const line = row(virtueName(g, v), band);
   // (Too long beside its name - Spirituality, Steadfast - the band leads the note.)
@@ -163,6 +167,7 @@ function virtueLine(g: U4Game, v: number): JournalLine {
     note: state.length ? state.join(' ') : 'Nothing yet known of its shrine.',
     hint: virtueHint(g, v, karma ? hintGroups(g, v) : undefined),
     read,
+    ...(more ? { more } : {}),
     ...((found || told) && shrine !== SPIRITUALITY ? { view: `place:${shrine}` } : {}),
   };
 }
