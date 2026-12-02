@@ -73,11 +73,17 @@ Ultima IV's difficulty. It was run on Modern, Ultima V mode only, on the same se
 - **The party's side:** the party gains reach and diagonals, which cost foes
   about what their own exact aim gains them.
 
-## Proposal (the owner's call)
+## Decided: the armour roll for Story alone (the owner's, 2026-12-02)
 
-To keep difficulty the same, drop the armour roll from foes' shots in Ultima V mode:
-- a shot aimed at a member lands, as 1985's do;
-- poison and sleep keep their resist roll;
-- misses still scatter, through the party's own hit roll only.
+The armour turns a foe's shot in Story only. In Modern and Classic, a shot that
+reaches a member lands. The full run again, as built (12,960 fights, none broken):
 
-The alternative is to keep it as built. Ultima V mode would then be about 10% easier, mostly in the early game (the Early L3 party against the Dragon most of all).
+| Rules | Cost, Ultima IV | Cost, Ultima V | Ultima V ÷ Ultima IV | Wins, Ultima IV | Wins, Ultima V |
+|---|---|---|---|---|---|
+| Story | 0.229 | 0.206 | 0.90 | 87.1% | 89.1% |
+| Modern | 0.229 | 0.233 | 1.02 | 87.1% | 87.0% |
+| Classic | 0.233 | 0.237 | 1.02 | 86.9% | 86.8% |
+
+The only matchup that still moves more than 25% and 0.05 is Story's Dragon
+against the Early (L3) party. Its cost goes from 0.51 to 0.38, and its wins from
+92% to 100%. That is Story's ease, as chosen.

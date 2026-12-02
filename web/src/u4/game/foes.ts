@@ -270,8 +270,8 @@ function besideAny(g: U4Game, i: number): number {
 }
 
 /**
- * Ranged: Ultima V: foe `i`'s shot of `kind` at member `j` (Ultima V's COMBAT_014e and missileAt): turned by the
- * member's armour (C_9BE5's roll), it lands on a square beside (ranged.ts scatter); flown there, up to ground that
+ * Ranged: Ultima V: foe `i`'s shot of `kind` at member `j` (Ultima V's COMBAT_014e and missileAt): in Story turned by
+ * the member's armour (C_9BE5's roll), it lands on a square beside (ranged.ts scatter); flown there, up to ground that
  * stops it - a member there struck as aimed at (shotLands), another foe struck by the shooter's blow (a sleep shot puts
  * it to sleep), no one: lava where it fell.
  */
@@ -280,7 +280,9 @@ async function shotAtMember(g: U4Game, view: CombatView, i: number, kind: number
   const f = b.foes[i]!;
   const at = b.party[j]!;
   soundAfter(g, 'foeFire'); // do_foe_range_attack's sound(3)
-  const turned = armourTurns(g.data.exe.armourValues[g.s.members[j].armour], g.random(0, 255));
+  // The armour's roll on a shot: Story's alone (the owner's, 2026-12-02: the balance run's); in Modern and Classic a
+  // shot that reaches a member lands, as 1985's do.
+  const turned = g.options.rules === 'story' && armourTurns(g.data.exe.armourValues[g.s.members[j].armour], g.random(0, 255));
   const [tx, ty] = turned ? scatter(b, at.x, at.y, f.x, f.y, () => g.random(0, 255)) : [at.x, at.y];
   const flown = flightSquares(b, f.x, f.y, tx, ty);
   await fly(g, view, flown, kind);

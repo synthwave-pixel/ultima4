@@ -9,6 +9,7 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { fight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { freeTargets, reachOf } from '../../src/u4/game/freeAim.ts';
+import { lineSquares } from '../../src/u4/game/ranged.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { field, rolls, type Fight } from './fightHelpers.ts';
@@ -211,5 +212,103 @@ describe('Ranged: Ultima IV, as it was', () => {
     off.p.keys.push(Pad.X);
     await play(off.g, off);
     expect(off.said).toContain('Out of reach!');
+  });
+});
+
+describe('Ranged: Ultima V, the small things (the owner’s, 2026-12-02)', () => {
+  /** A bow's miss scattered onto the second member, beside the orc at (2, 1). */
+  function stray(): Fight {
+    const f = u5([[2, 1]], 2, W.bow);
+    f.b.party[1] = { x: 2, y: 2, prevX: 2, prevY: 2 };
+    f.g.options.input = 'letters';
+    f.p.keys.push(0x41, K.Enter);
+    return f;
+  }
+
+  it('a stray shot that kills a member is heard: their death’s sound', async () => {
+    const f = stray();
+    Object.assign(f.g.s.members[1], { hp: 1, sex: '\x0c' });
+    const heard: [string, number | undefined][] = [];
+    f.p.sound.named = (name, arg) => (heard.push([name, arg]), Promise.resolve());
+    rolls(f.g, [255, 1, 2, 100]);
+    await play(f.g, f);
+    expect(f.said).toContain(`${f.g.s.members[1].name} is Killed!`);
+    expect(heard).toContainEqual(['death', 0x0c]);
+  });
+
+  it('a stray shot that hurts a sleeper wakes them in Story and Modern, not in Classic', async () => {
+    for (const [rules, after] of [
+      ['modern', 'G'],
+      ['story', 'G'],
+      ['classic', 'S'],
+    ] as const) {
+      const f = stray();
+      f.g.options.rules = rules;
+      f.g.s.members[1].status = 'S';
+      rolls(f.g, [255, 1, 2, 100]);
+      await play(f.g, f);
+      expect(f.g.s.members[1].hp).toBeLessThan(100);
+      expect(f.g.s.members[1].status).toBe(after);
+    }
+  });
+
+  it('“Last Dagger kept” is said only where the blow finds no foe, as Ultima IV’s', async () => {
+    const hit = u5([[3, 5]], 1, W.dagger);
+    hit.g.options.rules = 'story';
+    hit.g.s.weapons[W.dagger] = 0;
+    hit.g.options.input = 'letters';
+    hit.p.keys.push(0x41, K.Enter);
+    await fight(hit.g, hit.view);
+    expect(hit.said).not.toContain('Last Dagger kept');
+    const swing = u5([[8, 8]], 1, W.dagger);
+    swing.g.options.rules = 'story';
+    swing.g.s.weapons[W.dagger] = 0;
+    swing.g.options.input = 'letters';
+    swing.p.keys.push(0x41, K.Right, K.Enter); // at the empty square east
+    await play(swing.g, swing);
+    expect(swing.said).toContain('Last Dagger kept');
+  });
+
+  it('the last oil thrown in Classic sets nothing alight, as Ultima IV’s', async () => {
+    const f = u5([[4, 7]], 1, W.oil);
+    f.g.options.rules = 'classic';
+    f.g.s.weapons[W.oil] = 0;
+    f.b.foes[0]!.hp = 200;
+    f.g.options.input = 'letters';
+    f.p.keys.push(0x41, K.Enter);
+    await play(f.g, f);
+    expect(f.said).toContain('Last one!');
+    expect(f.b.field[7 * 11 + 4]).toBe(0x04);
+  });
+
+  it('takes a change of Ranged between two members’ turns', async () => {
+    const f = u5([[5, 1]], 2, W.bow);
+    f.b.foes[0]!.hp = 200;
+    const menus: string[][] = [];
+    let n = 0;
+    f.p.next = () => {
+      if (f.g.menuShown?.title === 'Commands') menus.push([...f.g.menuShown.labels]);
+      const k = [Pad.A, Pad.B, K.Space, Pad.A][n++];
+      // After the first member passes: Ranged: Ultima IV, the Gameplay line's other way.
+      if (n === 4) (f.g.options as unknown as { ranged: string }).ranged = 'u4';
+      return k;
+    };
+    await play(f.g, f);
+    expect(menus[0]).toContain('Attack');
+    expect(menus.at(-1)).not.toContain('Attack');
+    expect(menus.at(-1)!.some((l) => l.startsWith('Attack'))).toBe(false); // (5, 1) is on neither member's four lines
+  });
+
+  it('the magic axe comes back along the line it flew', async () => {
+    const f = u5([[5, 4]], 1, 11);
+    f.b.foes[0]!.hp = 200;
+    const tiles: [number, number, number][] = [];
+    f.view.show = { tile: (x, y, t) => void tiles.push([x, y, t]), view: () => {}, clear: () => {}, row: () => {} };
+    f.g.options.input = 'letters';
+    f.p.keys.push(0x41, K.Enter);
+    await play(f.g, f);
+    const back = lineSquares(5, 4, 2, 5);
+    const drawn = tiles.filter(([, , t]) => t === 0x4d).map(([x, y]) => [x, y]);
+    expect(drawn.slice(-back.length)).toEqual(back);
   });
 });

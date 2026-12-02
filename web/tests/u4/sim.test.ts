@@ -15,6 +15,11 @@ describe('the Ultima IV fight simulator', () => {
     expect(await u4Fight(STAGES[2], 0xc0, 'classic', 7)).toEqual(one);
   });
 
+  it('sets the party’s Ranged as asked, Ultima IV unasked', () => {
+    expect((partyAt(STAGES[2], 'modern', 7, 'u5').g.options as unknown as { ranged: string }).ranged).toBe('u5');
+    expect((partyAt(STAGES[2], 'modern', 7).g.options as unknown as { ranged: string }).ranged).toBe('u4');
+  });
+
   it('plays a fight to its end in Ranged: Ultima V too, the same from the same seed', async () => {
     const one = await u4Fight(STAGES[2], 0xa4, 'modern', 7, undefined, 'u5');
     expect(['won', 'lost', 'fled']).toContain(one.how);

@@ -93,8 +93,10 @@ The owner's calls, for foes with no Ultima V match:
 **How a foe shoots:** it shoots when a party member is within its reach with a
 clear line. It aims at that member's square.
 
-**Whether it hits:** the member's armour can turn it, using the roll Ultima IV
-already makes for a foe's blow (armourTurns). Ultima V rolls dexterity against
+**Whether it hits:** in Story, the member's armour can turn it, using the roll
+Ultima IV already makes for a foe's blow (armourTurns). In Modern and Classic,
+a shot that reaches a member always lands, as 1985's do. The owner decided this
+on 2026-12-02, after the balance run. Ultima V rolls dexterity against
 dexterity, but Ultima IV's foes have none, so this is the owner's call.
 - A turned shot scatters.
 - Poison and sleep keep Ultima IV's own chance to resist.
@@ -191,9 +193,10 @@ dexterity, but Ultima IV's foes have none, so this is the owner's call.
    - **A foe's miss:**
      - Onto a member: that member is struck as if aimed at.
      - Onto a foe: a foe's blow's damage; a sleep shot puts it to sleep (builder's call).
-4. **The armour roll applies to every foe shot**, poison and sleep included.
-   Poison and sleep then still roll Ultima IV's resist. If the simulator shows
-   that makes foes clearly weaker, report it (builder's call).
+4. **The armour roll applies to every foe shot in Story**, poison and sleep
+   included. Poison and sleep then still roll Ultima IV's resist. In Modern and
+   Classic there is no armour roll on a shot. The owner's call, after the
+   balance run showed the roll made fights about 10% easier.
 5. **A foe's turn:**
    - It rolls its 1-in-4 shot only when a member is in its reach with a clear line.
      Otherwise it moves or strikes in melee as today.

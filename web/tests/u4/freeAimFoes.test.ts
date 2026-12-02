@@ -28,7 +28,7 @@ function u5(foes: [number, number][], tile: number, size = 1): Fight {
 describe('Ranged: Ultima V, a foe’s shot', () => {
   it('a foe that shoots aims at a member in its reach off the four lines', async () => {
     const f = u5([[5, 2]], TROLL); // distance 4 from (2, 5): the troll's reach 5
-    rolls(f.g, [0, 100, 40]); // the 1-in-4 shot; the armour (skin, 0) passed; the blow
+    rolls(f.g, [0, 40]); // the 1-in-4 shot (Modern: no armour roll, it lands); the blow
     await foesTurn(f.g, f.view);
     expect(f.said.some((t) => / Hit!$/.test(t))).toBe(true);
     expect(f.g.s.members[0].hp).toBeLessThan(100);
@@ -57,6 +57,7 @@ describe('Ranged: Ultima V, a foe’s shot', () => {
       ],
       TROLL,
     );
+    f.g.options.rules = 'story'; // the armour's roll on a shot: Story's alone (the owner's, 2026-12-02)
     // The second an orc, which shoots nothing, beside the member on the slant, standing its ground (200 hit points).
     Object.assign(f.b.foes[1]!, { tile: ORC, base: ORC, hp: 200 });
     // foesTurn goes from the sixteenth down: the orc first - the Balron's roll (1), its blow past the armour (100), 30;
@@ -70,11 +71,31 @@ describe('Ranged: Ultima V, a foe’s shot', () => {
 
   it('poison and sleep roll the armour, then Ultima IV’s resist', async () => {
     const f = u5([[5, 3]], GAZER); // distance 3, the gazer's reach 5: a sleep shot
+    f.g.options.rules = 'story';
     rolls(f.g, [0, 100, 1]); // shot; not turned; the resist (odd: fails to take)
     await foesTurn(f.g, f.view);
     expect(f.said).toContain(`${f.g.s.members[0].name} Slept!`);
     expect(f.said).toContain('Failed.');
     expect(f.g.s.members[0].status).toBe('G');
+  });
+});
+
+describe('Ranged: Ultima V, the armour’s roll by the rules', () => {
+  it('in Modern and Classic a shot that reaches a member lands, however good the armour; in Story it may be turned', async () => {
+    for (const rules of ['modern', 'classic'] as const) {
+      const f = u5([[5, 2]], TROLL);
+      f.g.options.rules = rules;
+      // The shot, then 0, 2, 2: as an armour roll a 0 turns it and the scatter's (2, 2) would carry it to (3, 6), clear
+      // of the member; with no armour roll, the 0 is the blow's.
+      rolls(f.g, [0, 0, 2, 2], 100);
+      await foesTurn(f.g, f.view);
+      expect(f.said.some((t) => / Hit!$/.test(t))).toBe(true);
+    }
+    const story = u5([[5, 2]], TROLL);
+    story.g.options.rules = 'story';
+    rolls(story.g, [0, 0, 2, 2], 100); // the shot; turned (a 0); scattered to (3, 6)
+    await foesTurn(story.g, story.view);
+    expect(story.said.some((t) => / Hit!$/.test(t))).toBe(false);
   });
 });
 

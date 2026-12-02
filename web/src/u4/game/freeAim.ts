@@ -11,15 +11,16 @@
 import { creatureName } from '../data/avatarExe.ts';
 import { K, Pad } from '../../game/io.ts';
 import { memberDamage, memberHits } from './blows.ts';
-import { axeBack, foeAt, hurtMember, keepsLast, memberAt, missed, tryDamage, unstruck, type CombatView } from './combat.ts';
+import { foeAt, hurtMember, keepsLast, memberAt, missed, tryDamage, unstruck, wake, type CombatView } from './combat.ts';
 import { BLOW_MS, fall, fly, hurtShown } from './fightShow.ts';
 import type { U4Game } from './game.ts';
-import { clearLine, distance, flightSquares, scatter, WEAPON_RANGE } from './ranged.ts';
+import { clearLine, distance, flightSquares, lineSquares, scatter, WEAPON_RANGE } from './ranged.ts';
 import { soundAfter } from './sounding.ts';
 
 const DAGGER = 2;
 const OIL = 9;
 const HALBERD = 10;
+const MAGIC_AXE = 11;
 const MAGIC_WAND = 14;
 const BLOW_TILE = 0x4d;
 const MAGIC_TILE = 0x4e;
@@ -123,16 +124,17 @@ export async function attackAt(g: U4Game, view: CombatView, i: number, x: number
   const m = g.s.members[i];
   const w = m.weapon;
   const kept = keepsLast(g, i);
-  if (kept && (w === OIL || w === DAGGER)) view.say(`Last ${g.data.exe.weaponNames[w]} kept`);
+  if (kept && w === OIL) view.say(`Last ${g.data.exe.weaponNames[w]} kept`);
   const d = distance(at.x, at.y, x, y);
   const shot = !kept && (w === DAGGER ? d > 1 : g.data.exe.weaponRanged[w] !== 0);
   if (!shot) {
     view.show?.tile(x, y, BLOW_TILE);
     if (view.show) await g.p.sleep(BLOW_MS);
     // Ground no blow enters (a zorn on a mountain): missed, as 1985's nextSquare - the crosshair may rest anywhere.
-    if (!strikable(g, x, y)) return missed(g, view, i, x, y);
-    const f = foeAt(b, x, y);
+    const f = strikable(g, x, y) ? foeAt(b, x, y) : -1;
     if (f >= 0) return tryDamage(g, view, i, f);
+    // As C_61D1's: the last dagger kept said where the blow finds no foe.
+    if (w === DAGGER && kept) view.say(`Last ${g.data.exe.weaponNames[w]} kept`);
     return missed(g, view, i, x, y);
   }
   if (w === DAGGER || w === OIL) {
@@ -147,16 +149,24 @@ export async function attackAt(g: U4Game, view: CombatView, i: number, x: number
   const [lx, ly] = squares.at(-1) ?? [at.x, at.y];
   await fly(g, view, squares, w === MAGIC_WAND ? MAGIC_TILE : BLOW_TILE);
   const flown = squares.length;
-  if (w === OIL && b.field[ly * 11 + lx] >= 0x03) b.field[ly * 11 + lx] = FIRE;
+  // The weapon as it is now: the last oil thrown in Classic leaves the hand empty, and sets nothing alight (C_60F1's).
+  if (m.weapon === OIL && b.field[ly * 11 + lx] >= 0x03) b.field[ly * 11 + lx] = FIRE;
   const foe = foeAt(b, lx, ly);
   const member = memberAt(b, lx, ly);
   if (foe >= 0) await tryDamage(g, view, i, foe, true);
   else if (member >= 0 && member !== i) await stray(g, view, i, member);
   else missed(g, view, i, lx, ly);
-  await axeBack(g, view, i, lx, ly, flown);
+  // The magic axe back along the line it flew (DrawBlow's, two squares or more).
+  if (view.show && m.weapon === MAGIC_AXE && flown >= 2) {
+    await fly(g, view, lineSquares(lx, ly, at.x, at.y), BLOW_TILE);
+    view.show.clear();
+  }
 }
 
-/** A member's stray shot on member `j`: the weapon's blow on them - "<name> Hit!", killed "<name> is Killed!" - nothing more. */
+/**
+ * A member's stray shot on member `j`: the weapon's blow on them - "<name> Hit!", killed "<name> is Killed!" and their
+ * death's sound, a sleeper hurt woken in Story and Modern - no karma, no experience: an accident.
+ */
 async function stray(g: U4Game, view: CombatView, i: number, j: number): Promise<void> {
   const m = g.s.members[i];
   const hurt = g.s.members[j];
@@ -167,8 +177,9 @@ async function stray(g: U4Game, view: CombatView, i: number, j: number): Promise
   const { x, y } = g.battle!.party[j]!;
   if (hurtMember(g, j, damage)) {
     view.say(`${hurt.name} is Killed!`);
+    soundAfter(g, 'death', hurt.sex.charCodeAt(0));
     await fall(g, view, x, y, false);
-  }
+  } else if (damage > 0 && hurt.status === 'S' && g.options.rules !== 'classic') wake(g, j); // as a foe's blow (foes.ts)
   view.panel();
 }
 

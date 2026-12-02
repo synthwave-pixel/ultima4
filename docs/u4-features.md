@@ -199,7 +199,9 @@ The music and the effects each have their own level.
     and hit whoever is there.
   - **Melee:** blows reach all 8 neighbours, diagonals included.
   - **Foes:** foes that shoot aim at the nearest member they can reach,
-    within Ultima V's reach for them, and armour can turn a shot.
+    within Ultima V's reach for them. In Story, armour can turn a foe's
+    shot. In Modern and Classic, a shot that reaches always lands, as in
+    1985.
   - **Dispel** stays beside you.
 - **Auto combat** (Pause menu): All fights the battle for the whole party,
   Allies for everyone but the Avatar while you play the Avatar yourself;
