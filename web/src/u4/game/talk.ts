@@ -454,7 +454,13 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
     await says(g, `${r.pronoun} says: I cannot join thee.`);
     // The place's companion of the Avatar's own class (the port's words, the owner's, 2026-12-01): the Avatar took
     // that place in the party when the reading made them one (newGame.ts newParty), and 1985 says no more why.
-    if (placeCompanion(g, slot)) log(g, `Thou art the party's ${g.data.exe.classNames[cls].toLowerCase()} thyself.`);
+    // Written where the refusal was - the speech box with Dialog on Play, its pages after it, else the log - never
+    // the log behind an open box, whose page would carry it on into the next answer.
+    if (placeCompanion(g, slot)) {
+      const why = `Thou art the party's ${g.data.exe.classNames[cls].toLowerCase()} thyself.`;
+      if (speech.speechOn(g)) await boxed(g, [why]);
+      else await logged(g, why);
+    }
     return false;
   }
   const say = (t: string): void => log(g, t);

@@ -98,12 +98,24 @@ const useName = (g: U4Game, what: string): string => cap(g.data.exe.items.use.wo
 
 // --- The virtues -------------------------------------------------------------------------------------------------
 
+/**
+ * The newest note that tells where virtue `v`'s shrine is: a clue about a shrine (journal.ts CLUES) that names the
+ * virtue ("the shrine of compassion east across 2 bridges") - the owner's, 2026-12-01: heard, the virtue's page says so.
+ */
+export function shrineHeard(g: U4Game, v: number): JournalNote | null {
+  const name = new RegExp(`\\b${virtueName(g, v)}\\b`, 'i');
+  const notes = g.journal.notes;
+  for (let i = notes.length - 1; i >= 0; i--) if (notes[i].words.includes('shrine') && name.test(notes[i].text)) return notes[i];
+  return null;
+}
+
 /** A virtue's line: its band at the right (the Virtues screen's word, virtue.ts), its state, its page, its hint. */
 function virtueLine(g: U4Game, v: number): JournalLine {
   const j = g.journal;
   const s = g.s;
   const elevated = s.karma[v] === 0;
   const found = j.shrines.includes(v);
+  const told = found ? null : shrineHeard(g, v);
   const rune = (s.runes & (1 << v)) !== 0;
   const mantra = mantraHeard(g, v);
   // Humility's heard only turned about, as pride's (u4Lexicon.ts learnTurned): shown as heard, never as it is.
@@ -111,13 +123,18 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   const seen = [1, 2, 3].filter((c) => sawVision(g, v, c));
   const state: string[] = [];
   if (found) state.push('Shrine found.');
+  else if (told) state.push('Shrine: heard where.');
   if (rune) state.push('Rune held.');
   if (mantra) state.push(`Mantra: ${mantra.toUpperCase()}.`);
   else if (turned) state.push(`Mantra heard: ${turned.toUpperCase()}.`);
   if (seen.length) state.push(`Visions seen: ${seen.length}.`);
   if (elevated) state.push(`Elevated: its rune ${runeLetter(g.data.exe.codex, v)}.`);
   const read: { text: string; dim: boolean }[] = [
-    { text: found ? 'Its shrine: found.' : 'Its shrine: not yet found.', dim: !found },
+    {
+      text: found ? 'Its shrine: found.' : told ? 'Its shrine: not yet found, but heard of:' : 'Its shrine: not yet found.',
+      dim: !found && !told,
+    },
+    ...(told ? [{ text: `${told.text} (${told.who}, ${placeName(g, told.place)})`, dim: false }] : []),
     { text: rune ? 'Its rune: held.' : 'Its rune: not held.', dim: !rune },
     {
       text: mantra

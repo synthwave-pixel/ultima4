@@ -6,7 +6,7 @@ import { syllables } from '../../src/u4/data/codexText.ts';
 import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { CLUE_STEMS, clueFields, flow, heard, MAX_NOTES, newJournalState, VISION } from '../../src/u4/game/journal.ts';
-import { journalTop, placeCount } from '../../src/u4/game/journalPages.ts';
+import { journalTop, placeCount, shrineHeard } from '../../src/u4/game/journalPages.ts';
 import { forgetCharacter } from '../../src/u4/game/title.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
@@ -292,5 +292,29 @@ describe("the journal's state (journal.ts)", () => {
     forgetCharacter(g);
     expect(g.journal).toEqual(newJournalState());
     expect(g.notes).toEqual([]);
+  });
+});
+
+describe('a shrine’s whereabouts heard (journalPages.ts shrineHeard; the owner’s, 2026-12-01)', () => {
+  it('shows Shapero’s directions on Compassion’s page once he tells them, till the shrine is found', async () => {
+    const { g, p, slot } = talkingTo(BRITAIN, 13); // Shapero: Julio, then the quest, Yes
+    [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+    g.random = () => 0xfe;
+    const compassion = (): ReturnType<typeof journalTop>[number] =>
+      journalTop(g).find((l) => l.label.startsWith('Virtues'))!.open!.lines[1];
+    expect(compassion().note).toBe('Nothing yet known of its shrine.');
+    steps(g, p, ['Job', 'Julio', 'Yes', 'Take leave']);
+    await talkTo(g, 'E');
+    const told = shrineHeard(g, 1);
+    expect(told?.text).toMatch(/shrine of compassion/i);
+    expect(compassion().note).toContain('Shrine: heard where.');
+    const read = compassion().read!.map((r) => r.text);
+    expect(read[0]).toBe('Its shrine: not yet found, but heard of:');
+    expect(read[1]).toContain(told!.text);
+    // Found, it says so, the heard-of gone.
+    g.journal.shrines.push(1);
+    expect(compassion().read![0].text).toBe('Its shrine: found.');
+    expect(compassion().note).not.toContain('heard where');
+    expect(shrineHeard(g, 0)).toBeNull();
   });
 });

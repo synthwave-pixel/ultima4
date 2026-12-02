@@ -130,7 +130,8 @@ The music and the effects each have their own level.
   one. "Blocked!" lets go the keys you typed ahead, and a door shutting is
   heard only where you can see it. In Enhanced, the line under "Blocked!"
   says what is in the way where the game can name it - "Mountains.", "A
-  wall.", "A locked door.", "A sign." - and Retro says "Blocked!" alone.
+  wall.", "A locked door.", "A sign.", "Someone asleep." for the sleepers
+  drawn in beds - and Retro says "Blocked!" alone.
 - **A held direction stops at a new place.** Entering or leaving a town,
   a castle floor, a dungeon level, a fight starting or ending, or a
   moongate's jump lets go of the keys held down, so you don't walk on
@@ -142,7 +143,8 @@ The music and the effects each have their own level.
   worst off, and Cast (Light) in a dungeon's dark - cast without asking
   who. "Who opens?" at a chest starts on the most dexterous member.
 - **"Journal updated"** in the log when someone tells you something the
-  journal takes down. On a place or dungeon you have entered, X in the
+  journal takes down. Where someone tells you where a virtue's shrine
+  lies, that virtue's page says so, with their words, until you find it. On a place or dungeon you have entered, X in the
   journal opens the map on it.
 - **Camp when it would heal.** A's menu leads with Camp (1985's Hole up)
   when a camp now would mend someone - hurt, short of magic or asleep -

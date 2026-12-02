@@ -8,6 +8,7 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
+import { SPEECH } from '../../src/game/speech.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -136,6 +137,26 @@ describe('JOIN (TLK_join)', () => {
     expect(bard.p.log).toMatch(/He says: I\s+cannot join thee\./);
     expect(bard.p.log.replace(/\s+/g, ' ')).toMatch(/Thou art the party's bard thyself\./);
     expect(bard.g.s.size).toBe(1);
+  });
+
+  it('says why, with Dialog on Play, in the speech box after the refusal - not in the log behind it (the owner’s, 2026-12-01)', async () => {
+    const { g, p } = beside(1, (g) => {
+      g.s.members[0].cls = 1;
+      g.options.dialog = 'play';
+      g.inPlay = true;
+    });
+    const printed: [number, string][] = [];
+    const print = g.print.bind(g);
+    g.print = (text: string) => {
+      printed.push([g.text.current, text]);
+      print(text);
+    };
+    steps(g, p, ['Join', K.Escape]);
+    // (The box's last page waits for a key the script has no more of.)
+    await talkTo(g, 'E').catch((e: Error) => expect(e.message).toMatch(/ran out of keys/));
+    const where = (word: string): number[] => printed.filter(([, t]) => t.includes(word)).map(([w]) => w);
+    expect(where('thyself.')).toEqual([SPEECH]);
+    expect(where('cannot')).toEqual([SPEECH]);
   });
 
   it('never takes a ninth, nor one already in the party', async () => {

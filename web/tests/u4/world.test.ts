@@ -341,6 +341,8 @@ describe('Blocked! and what is in the way (move.ts blockedWords; the owner’s, 
     expect(blockedWords(0x39, true)).toBe('Blocked!\nA wall.');
     expect(blockedWords(0x3a, true)).toBe('Blocked!\nA locked door.');
     expect(blockedWords(0x61, true)).toBe('Blocked!\nA sign.');
+    // The sleeper drawn in a bed, no townsman to talk to (Britain's healer's).
+    expect(blockedWords(0x38, true)).toBe('Blocked!\nSomeone asleep.');
     expect(blockedWords(0x08, false)).toBe('Blocked!');
     // Anything it cannot name - a person, the grass a ship runs onto - is 1985's word alone.
     expect(blockedWords(0x52, true)).toBe('Blocked!');

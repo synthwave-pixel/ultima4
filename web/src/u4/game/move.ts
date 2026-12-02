@@ -151,6 +151,8 @@ const IN_THE_WAY: Record<number, string> = {
   0x0f: 'Castle wall.',
   0x30: 'A pillar.',
   0x37: 'Boulders.',
+  // A sleeper drawn in a bed, no townsman (Britain's healer's, Jhelom's, Yew's): what the port's Look would say.
+  0x38: 'Someone asleep.',
   0x39: 'A wall.',
   0x3a: 'A locked door.',
   0x3b: 'A door.',
