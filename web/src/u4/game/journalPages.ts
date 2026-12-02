@@ -13,7 +13,8 @@
 import { runeLetter, syllables } from '../data/codexText.ts';
 import { readTalk } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
-import { clueFields, placeName, VISION, whoIs, type JournalNote } from './journal.ts';
+import { clueFields, placeName, shrineHeard, VISION, whoIs, type JournalNote } from './journal.ts';
+import { FIRST_SHRINE, SPIRITUALITY } from './britFog.ts';
 import {
   companionHint,
   hints,
@@ -98,17 +99,6 @@ const useName = (g: U4Game, what: string): string => cap(g.data.exe.items.use.wo
 
 // --- The virtues -------------------------------------------------------------------------------------------------
 
-/**
- * The newest note that tells where virtue `v`'s shrine is: a clue about a shrine (journal.ts CLUES) that names the
- * virtue ("the shrine of compassion east across 2 bridges") - the owner's, 2026-12-01: heard, the virtue's page says so.
- */
-export function shrineHeard(g: U4Game, v: number): JournalNote | null {
-  const name = new RegExp(`\\b${virtueName(g, v)}\\b`, 'i');
-  const notes = g.journal.notes;
-  for (let i = notes.length - 1; i >= 0; i--) if (notes[i].words.includes('shrine') && name.test(notes[i].text)) return notes[i];
-  return null;
-}
-
 /** A virtue's line: its band at the right (the Virtues screen's word, virtue.ts), its state, its page, its hint. */
 function virtueLine(g: U4Game, v: number): JournalLine {
   const j = g.journal;
@@ -165,11 +155,15 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   const line = row(virtueName(g, v), band);
   // (Too long beside its name - Spirituality, Steadfast - the band leads the note.)
   if (!line.label.endsWith(band)) state.unshift(`${band}.`);
+  // X: View, the world map on its shrine, once it is found or heard of (the owner's, 2026-12-01) - but Spirituality's,
+  // which stands on no land of Britannia (worldMap.ts u4Marks).
+  const shrine = FIRST_SHRINE + v;
   return {
     ...line,
     note: state.length ? state.join(' ') : 'Nothing yet known of its shrine.',
     hint: virtueHint(g, v, karma ? hintGroups(g, v) : undefined),
     read,
+    ...((found || told) && shrine !== SPIRITUALITY ? { view: `place:${shrine}` } : {}),
   };
 }
 

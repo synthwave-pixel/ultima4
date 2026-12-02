@@ -5,8 +5,9 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { syllables } from '../../src/u4/data/codexText.ts';
 import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { CLUE_STEMS, clueFields, flow, heard, MAX_NOTES, newJournalState, VISION } from '../../src/u4/game/journal.ts';
-import { journalTop, placeCount, shrineHeard } from '../../src/u4/game/journalPages.ts';
+import { CLUE_STEMS, clueFields, flow, heard, MAX_NOTES, newJournalState, shrineHeard, VISION } from '../../src/u4/game/journal.ts';
+import { journalTop, placeCount } from '../../src/u4/game/journalPages.ts';
+import { knowsU4 } from '../../src/u4/ui/worldMap.ts';
 import { forgetCharacter } from '../../src/u4/game/title.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
@@ -303,6 +304,8 @@ describe('a shrine’s whereabouts heard (journalPages.ts shrineHeard; the owner
     const compassion = (): ReturnType<typeof journalTop>[number] =>
       journalTop(g).find((l) => l.label.startsWith('Virtues'))!.open!.lines[1];
     expect(compassion().note).toBe('Nothing yet known of its shrine.');
+    expect(compassion().view).toBeUndefined();
+    expect(knowsU4(g, 'place:26')).toBe(false);
     steps(g, p, ['Job', 'Julio', 'Yes', 'Take leave']);
     await talkTo(g, 'E');
     const told = shrineHeard(g, 1);
@@ -311,6 +314,10 @@ describe('a shrine’s whereabouts heard (journalPages.ts shrineHeard; the owner
     const read = compassion().read!.map((r) => r.text);
     expect(read[0]).toBe('Its shrine: not yet found, but heard of:');
     expect(read[1]).toContain(told!.text);
+    // X: View, the world map on Compassion's shrine (place 26), named there now, not "Shrine?".
+    expect(compassion().view).toBe('place:26');
+    expect(knowsU4(g, 'place:26')).toBe(true);
+    expect(knowsU4(g, 'place:25')).toBe(false);
     // Found, it says so, the heard-of gone.
     g.journal.shrines.push(1);
     expect(compassion().read![0].text).toBe('Its shrine: found.');

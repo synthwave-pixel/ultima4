@@ -230,6 +230,18 @@ function note(g: U4Game, who: string, place: number, text: string, words: string
   noted.add(g);
 }
 
+/**
+ * The newest note that tells where virtue `v`'s shrine is: a clue about a shrine (CLUES) that names the virtue ("the
+ * shrine of compassion east across 2 bridges") - the owner's, 2026-12-01: heard, the virtue's journal page says so and
+ * the world map names it (journalPages.ts virtueLine, worldMap.ts knowsU4).
+ */
+export function shrineHeard(g: U4Game, v: number): JournalNote | null {
+  const name = new RegExp(`\\b${g.data.exe.names[151 + v]}\\b`, 'i');
+  const notes = g.journal.notes;
+  for (let i = notes.length - 1; i >= 0; i--) if (notes[i].words.includes('shrine') && name.test(notes[i].text)) return notes[i];
+  return null;
+}
+
 /** The games a note was taken in since it was last told (journalNotice), and the move it was last told in. */
 const noted = new WeakSet<U4Game>();
 const told = new WeakMap<U4Game, number>();

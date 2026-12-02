@@ -144,7 +144,9 @@ The music and the effects each have their own level.
   who. "Who opens?" at a chest starts on the most dexterous member.
 - **"Journal updated"** in the log when someone tells you something the
   journal takes down. Where someone tells you where a virtue's shrine
-  lies, that virtue's page says so, with their words, until you find it. On a place or dungeon you have entered, X in the
+  lies, that virtue's page says so, with their words, until you find it;
+  X: View opens the world map on the shrine, named there now, not
+  "Shrine?". On a place or dungeon you have entered, X in the
   journal opens the map on it.
 - **Camp when it would heal.** A's menu leads with Camp (1985's Hole up)
   when a camp now would mend someone - hurt, short of magic or asleep -

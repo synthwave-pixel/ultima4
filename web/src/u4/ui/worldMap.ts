@@ -25,6 +25,7 @@ import { remastered } from '../game/enhanced.ts';
 import type { U4Game } from '../game/game.ts';
 import { padKey } from '../game/keyboardPad.ts';
 import { FIRST_SHRINE, SPIRITUALITY } from '../game/britFog.ts';
+import { shrineHeard } from '../game/journal.ts';
 import { charsetFont } from './fonts.ts';
 import { herePlace, placeMap } from './placeMaps.ts';
 
@@ -78,11 +79,16 @@ export function u4Marks(g: U4Game): Mark[] {
   return spread(marks);
 }
 
-/** Whether the party has learnt a place's name (Mark.key "place:<n>"): entered (journal.entered), or a shrine come to. */
+/**
+ * Whether the party has learnt a place's name (Mark.key "place:<n>"): entered (journal.entered), or a shrine come to or
+ * told of (journal.ts shrineHeard: drawn in the paper's ink, named, till its square is seen).
+ */
 export function knowsU4(g: U4Game, key: string): boolean {
   const loc = Number(/^place:(\d+)$/.exec(key)?.[1] ?? NaN);
   if (!Number.isInteger(loc)) return false;
-  return loc >= FIRST_SHRINE ? g.journal.shrines.includes(loc - FIRST_SHRINE) : g.journal.entered.includes(loc);
+  if (loc < FIRST_SHRINE) return g.journal.entered.includes(loc);
+  const v = loc - FIRST_SHRINE;
+  return g.journal.shrines.includes(v) || shrineHeard(g, v) !== null;
 }
 
 /** The paper drawn once for a world (drawParchment takes a moment): the player's WORLD.MAP never changes. */
