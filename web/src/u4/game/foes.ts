@@ -28,6 +28,7 @@ import {
   wake,
   type CombatView,
 } from './combat.ts';
+import { clearLine, distance, flightSquares, foeReach, rangedU5, scatter } from './ranged.ts';
 import { BLOW_MS, fall, fly, hurtShown, shownFor, stepBeat } from './fightShow.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
@@ -200,6 +201,11 @@ async function missile(g: U4Game, view: CombatView, i: number, kind: number, dx:
     view.show?.clear();
     return;
   }
+  await shotLands(g, view, i, kind, hit);
+}
+
+/** Foe `i`'s shot of `kind` landed on member `hit` (C_9764's): poisoned, slept, or struck by its blow, as the kind is. */
+async function shotLands(g: U4Game, view: CombatView, i: number, kind: number, hit: number): Promise<void> {
   const m = g.s.members[hit];
   // Resisted one time in two, or not Good; the sleep too by one woken with their turn to come (sleepable).
   const fails = (good: () => boolean): boolean => (g.random(0, 255) & 1) !== 0 || !good();
@@ -227,6 +233,76 @@ async function missile(g: U4Game, view: CombatView, i: number, kind: number, dx:
     await blow(g, view, hit, i, kind);
   }
   view.panel();
+}
+
+/**
+ * Ranged: Ultima V: the member foe `i` shoots at - the nearest within its reach (ranged.ts foeReach) with a clear line
+ * to them - or -1.
+ */
+export function shotAt(g: U4Game, i: number): number {
+  const b = g.battle!;
+  const f = b.foes[i]!;
+  const reach = foeReach(f.base);
+  let best = -1;
+  let bestD = Infinity;
+  for (let j = g.s.size - 1; j >= 0; j--) {
+    const at = b.party[j];
+    if (!at || g.s.members[j].status === 'D') continue;
+    const d = distance(f.x, f.y, at.x, at.y);
+    if (d <= reach && d < bestD && clearLine(b, f.x, f.y, at.x, at.y)) [best, bestD] = [j, d];
+  }
+  return best;
+}
+
+/** Ranged: Ultima V: the member beside foe `i` on any of its eight sides, the nearest by steps first, or -1. */
+function besideAny(g: U4Game, i: number): number {
+  const b = g.battle!;
+  const f = b.foes[i]!;
+  for (let j = g.s.size - 1; j >= 0; j--) {
+    const at = b.party[j];
+    if (at && g.s.members[j].status !== 'D' && distance(f.x, f.y, at.x, at.y) <= 1 && (at.x === f.x || at.y === f.y)) return j;
+  }
+  for (let j = g.s.size - 1; j >= 0; j--) {
+    const at = b.party[j];
+    if (at && g.s.members[j].status !== 'D' && distance(f.x, f.y, at.x, at.y) <= 1) return j;
+  }
+  return -1;
+}
+
+/**
+ * Ranged: Ultima V: foe `i`'s shot of `kind` at member `j` (Ultima V's COMBAT_014e and missileAt): turned by the
+ * member's armour (C_9BE5's roll), it lands on a square beside (ranged.ts scatter); flown there, up to ground that
+ * stops it - a member there struck as aimed at (shotLands), another foe struck by the shooter's blow (a sleep shot puts
+ * it to sleep), no one: lava where it fell.
+ */
+async function shotAtMember(g: U4Game, view: CombatView, i: number, kind: number, j: number): Promise<void> {
+  const b = g.battle!;
+  const f = b.foes[i]!;
+  const at = b.party[j]!;
+  soundAfter(g, 'foeFire'); // do_foe_range_attack's sound(3)
+  const turned = armourTurns(g.data.exe.armourValues[g.s.members[j].armour], g.random(0, 255));
+  const [tx, ty] = turned ? scatter(b, at.x, at.y, f.x, f.y, () => g.random(0, 255)) : [at.x, at.y];
+  const flown = flightSquares(b, f.x, f.y, tx, ty);
+  await fly(g, view, flown, kind);
+  const [x, y] = flown.at(-1) ?? [f.x, f.y];
+  const member = memberAt(b, x, y);
+  if (member >= 0) return shotLands(g, view, i, kind, member);
+  const other = foeAt(b, x, y);
+  if (other >= 0 && other !== i) {
+    if (kind === 0x47) b.foes[other]!.asleep = true;
+    else
+      strikeFoe(
+        g,
+        view,
+        other,
+        -1,
+        foeBlow(g.data.exe.monsterHp[creatureIndex(f.base)], () => g.random(0, 255)),
+      );
+    view.show?.clear();
+    return;
+  }
+  if (kind === 0x4c && flown.length) b.field[y * 11 + x] = 0x4c; // lava where it fell
+  view.show?.clear();
 }
 
 /**
@@ -272,10 +348,19 @@ async function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: 
     f.tile = dist >= 5 ? CHEST : MIMIC;
     shoots = dist < 5;
   }
-  if (shoots && (rand() & 3) === 0) {
+  const u5 = rangedU5(g);
+  if (u5) {
+    // Ranged: Ultima V: a shot only at a member in its reach, past nothing that blocks; melee on all eight sides.
+    const target = shotAt(g, i);
+    if (shoots && target >= 0 && (rand() & 3) === 0) {
+      const kind = missileOf(f.base, rand);
+      if (kind && (kind !== 0x4e || !auraIs(g, 'N'))) return shotAtMember(g, view, i, kind, target);
+    }
+  } else if (shoots && (rand() & 3) === 0) {
     const kind = missileOf(f.base, rand);
     if (kind && (kind !== 0x4e || !auraIs(g, 'N'))) return missile(g, view, i, kind, dx, dy);
   }
+  const beside = u5 ? besideAny(g, i) : dist < 2 ? m : -1;
   if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && !auraIs(g, 'N')) {
     soundAfter(g, 'foeSleep'); // no_range_attack's flash and sound(9, 0x80)
     let slept = false;
@@ -290,7 +375,8 @@ async function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: 
     return;
   }
   if (f.hp < FLEEING) [dx, dy] = [-dx, -dy];
-  else if (dist < 2) {
+  else if (beside >= 0) {
+    m = beside;
     const classic = g.options.rules === 'classic';
     if (f.base === GREMLIN && classic) steal(g, view);
     if (f.base === ROGUE && (rand() & 3) === 0) {
@@ -324,7 +410,7 @@ async function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: 
     if (to[0] < 0 || to[1] < 0 || to[0] > 10 || to[1] > 10) flees(g, view, i);
     return;
   }
-  if (dist < 2) await melee(g, view, i, m);
+  if (beside >= 0) await melee(g, view, i, beside);
 }
 
 /** C_9F7B's square: fire and lava burn a foe 0-127 (not the lava lizard, nor the great ones from 0xF0); poison too; sleep takes one weaker than a roll (the Apple II), never the undead. */

@@ -114,6 +114,16 @@ function stops(b: Battle, x: number, y: number): boolean {
   return unstruck(t);
 }
 
+/** The squares a shot flies from (x1, y1) toward (x2, y2), up to the first whose ground stops it: the last its landing. */
+export function flightSquares(b: Battle, x1: number, y1: number, x2: number, y2: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [x, y] of lineSquares(x1, y1, x2, y2)) {
+    if (stops(b, x, y)) break;
+    out.push([x, y]);
+  }
+  return out;
+}
+
 /**
  * Whether a shot from (x1, y1) reaches (x2, y2) (Ultima V's clearShot): no square between it stopped by, and the end
  * itself ground a blow enters. Those standing between never block it: it flies over them.

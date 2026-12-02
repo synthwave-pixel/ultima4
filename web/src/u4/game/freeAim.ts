@@ -14,7 +14,7 @@ import { memberDamage, memberHits } from './blows.ts';
 import { axeBack, foeAt, hurtMember, keepsLast, memberAt, missed, tryDamage, unstruck, type CombatView } from './combat.ts';
 import { BLOW_MS, fall, fly, hurtShown } from './fightShow.ts';
 import type { U4Game } from './game.ts';
-import { clearLine, distance, lineSquares, scatter, WEAPON_RANGE } from './ranged.ts';
+import { clearLine, distance, flightSquares, scatter, WEAPON_RANGE } from './ranged.ts';
 import { soundAfter } from './sounding.ts';
 
 const DAGGER = 2;
@@ -106,16 +106,6 @@ export async function crosshair(
   }
 }
 
-/** The squares a shot flies from (x1, y1) toward (x2, y2), up to where ground stops it - the last of them its landing. */
-function flight(g: U4Game, x1: number, y1: number, x2: number, y2: number): [number, number][] {
-  const out: [number, number][] = [];
-  for (const [x, y] of lineSquares(x1, y1, x2, y2)) {
-    if (!strikable(g, x, y) && !(foeAt(g.battle!, x, y) >= 0 || memberAt(g.battle!, x, y) >= 0)) break;
-    out.push([x, y]);
-  }
-  return out;
-}
-
 /**
  * Member `i`'s strike at (x, y), Ultima V's way. A blow - a weapon held, a dagger beside, the halberd's reach, a last
  * weapon kept: on the square, 1985's TryDamage on the foe there, else "Missed!". A shot - the sling, the bows, the
@@ -148,7 +138,7 @@ export async function attackAt(g: U4Game, view: CombatView, i: number, x: number
   }
   const hits = memberHits(m.dex, g.random(0, 255));
   const [tx, ty] = hits ? [x, y] : scatter(b, x, y, at.x, at.y, () => g.random(0, 255));
-  const squares = flight(g, at.x, at.y, tx, ty);
+  const squares = flightSquares(b, at.x, at.y, tx, ty);
   const [lx, ly] = squares.at(-1) ?? [at.x, at.y];
   await fly(g, view, squares, w === MAGIC_WAND ? MAGIC_TILE : BLOW_TILE);
   const flown = squares.length;
