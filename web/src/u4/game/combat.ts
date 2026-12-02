@@ -35,7 +35,7 @@ import { rangedU5 } from './ranged.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { opensPause } from './pause.ts';
-import { enhanced, logCursor } from './enhanced.ts';
+import { boxTitle, clearBoxTitle, enhanced, logCursor } from './enhanced.ts';
 import { classMay, readyArm } from './arms.ts';
 import { auraIs } from './aura.ts';
 import { castInFight, watchMana } from './magic.ts';
@@ -537,7 +537,10 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const b = g.battle!;
   // Ranged: Ultima V (ranged.ts): one Attack, its crosshair on any foe in reach (freeAim.ts), where one is.
   if (rangedU5(g)) {
-    if (freeTargets(g, i).length) out.push({ label: 'Attack', act: 'aim' });
+    // Modern: an innocent in reach, in a fight the party began, and Attack! (decision 5's marks), as Ultima IV's lines.
+    const reach = freeTargets(g, i);
+    const word = reach.some((j) => innocent(g, j)) ? 'Attack!' : 'Attack';
+    if (reach.length) out.push({ label: word, act: 'aim' });
   } else
     for (const d of DIRS) {
       const foe = reachFoe(g, i, d);
@@ -714,7 +717,18 @@ async function aimAttack(g: U4Game, view: CombatView, i: number, key: () => Prom
   ask(view, 'Attack: ');
   const t = snapTarget(g, i);
   const f = t && g.battle!.foes[t.foe];
-  const at = await crosshair(g, view, i, reachOf(g, i), key, f ? [f.x, f.y] : null);
+  // Modern: Attack! on the party box's border while the crosshair rests on an innocent (Enhanced's), as its menu line.
+  let titled = false;
+  const rest = (x: number, y: number): void => {
+    if (!enhanced(g)) return;
+    const j = foeAt(g.battle!, x, y);
+    const warn = j >= 0 && innocent(g, j);
+    if (warn) boxTitle(g, 'Attack!');
+    else if (titled) clearBoxTitle(g);
+    titled = warn;
+  };
+  const at = await crosshair(g, view, i, reachOf(g, i), key, f ? [f.x, f.y] : null, undefined, rest);
+  if (titled) clearBoxTitle(g);
   if (!at) {
     view.say('');
     return false;
@@ -722,6 +736,13 @@ async function aimAttack(g: U4Game, view: CombatView, i: number, key: () => Prom
   view.say(aimedAt(g, at[0], at[1]));
   await attackAt(g, view, i, at[0], at[1]);
   return true;
+}
+
+/** Whether striking foe `j` costs karma: Modern, a fight the party began, the foe not evil (decision 6). */
+function innocent(g: U4Game, j: number): boolean {
+  const b = g.battle!;
+  const f = b.foes[j];
+  return !!f && g.options.rules === 'modern' && b.provoked && notEvil(f.base);
 }
 
 /** A line of the fight's Commands menu done for member `i`, as memberTurn answers - or BACK, that menu again. */

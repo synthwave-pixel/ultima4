@@ -69,7 +69,8 @@ const MOVES: Partial<Record<number, [number, number]>> = { [K.Up]: [0, -1], [K.D
 /**
  * Ultima V's crosshair (COMSUBS_0504), from member `i`: a square chosen within `range` of them, from `start` (else their
  * own) - the d-pad or arrows moving it, never past the range nor off the field; LB and RB to the last or next of
- * `targets` (foe indexes); A, Enter or X choosing it; B, Escape or Space none. Drawn with the fight's target mark.
+ * `targets` (foe indexes); A, Enter or X choosing it; B, Escape or Space none. Drawn with the fight's target mark;
+ * `rest` told of each square it rests on (combat.ts aimAttack: Modern's Attack! on an innocent).
  */
 export async function crosshair(
   g: U4Game,
@@ -79,6 +80,7 @@ export async function crosshair(
   key: () => Promise<number>,
   start: [number, number] | null,
   targets: number[] = freeTargets(g, i),
+  rest?: (x: number, y: number) => void,
 ): Promise<[number, number] | null> {
   const b = g.battle!;
   const at = b.party[i]!;
@@ -86,6 +88,7 @@ export async function crosshair(
   for (;;) {
     view.draw();
     g.draw.aim?.(x, y);
+    rest?.(x, y);
     const k = await key();
     if (k === Pad.A || k === K.Enter || k === Pad.X) return [x, y];
     if (k === Pad.B || k === K.Escape || k === K.Space) return null;
@@ -126,6 +129,8 @@ export async function attackAt(g: U4Game, view: CombatView, i: number, x: number
   if (!shot) {
     view.show?.tile(x, y, BLOW_TILE);
     if (view.show) await g.p.sleep(BLOW_MS);
+    // Ground no blow enters (a zorn on a mountain): missed, as 1985's nextSquare - the crosshair may rest anywhere.
+    if (!strikable(g, x, y)) return missed(g, view, i, x, y);
     const f = foeAt(b, x, y);
     if (f >= 0) return tryDamage(g, view, i, f);
     return missed(g, view, i, x, y);

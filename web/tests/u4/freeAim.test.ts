@@ -99,6 +99,43 @@ describe('Ranged: Ultima V, the party’s reach', () => {
   });
 });
 
+describe('Ranged: Ultima V, what the crosshair may strike (the final review’s)', () => {
+  it('a blow at a foe on ground no blow enters misses, as 1985’s nextSquare does', async () => {
+    const f = u5([[3, 4]]); // on the slant beside (2, 5), a sword
+    f.b.field[4 * 11 + 3] = 0x08; // a mountain: a zorn's, say
+    expect(freeTargets(f.g, 0)).toEqual([]);
+    f.p.keys.push(0x41, K.Right, K.Up, K.Enter);
+    f.g.options.input = 'letters';
+    await play(f.g, f);
+    expect(f.b.foes[0]!.hp).toBe(10);
+    expect(f.said).toContain('Missed!');
+  });
+
+  it('warns Attack! in Modern where an innocent stands in reach, and on the border while the crosshair rests on one', async () => {
+    const RAT = 0x90; // not evil (blows.ts notEvil)
+    const f = u5([[4, 3]], 1, W.bow);
+    Object.assign(f.b.foes[0]!, { tile: RAT, base: RAT });
+    f.g.options.rules = 'modern';
+    f.b.provoked = true;
+    const menus: string[][] = [];
+    // The rows reading Attack! at each key: the menu's line stays among them; the border's comes and goes.
+    const titled: number[][] = [];
+    steps(f.g, f.p, [Pad.A, 'Attack!', K.Up, Pad.B]);
+    const next = f.p.next!;
+    f.p.next = () => {
+      if (f.g.menuShown?.title === 'Commands') menus.push([...f.g.menuShown.labels]);
+      titled.push(f.p.rows.flatMap((r, k) => (r.join('').includes('Attack!') ? [k] : [])));
+      return next();
+    };
+    await play(f.g, f);
+    expect(menus[0]).toContain('Attack!');
+    // On the rat (the third key): a row reading Attack! the menu had not; moved off it (up), that row no longer does.
+    const border = titled[2].filter((k) => !titled[1].includes(k));
+    expect(border.length).toBeGreaterThan(0);
+    for (const k of border) expect(titled[3]).not.toContain(k);
+  });
+});
+
 describe('Ranged: Ultima V, a shot', () => {
   it('a miss scatters: onto a member it hurts them, no XP, no karma', async () => {
     const f = u5([[2, 1]], 2, W.bow); // members at (2, 5) and (2, 6); the orc north, in line
