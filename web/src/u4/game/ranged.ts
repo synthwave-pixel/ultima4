@@ -23,8 +23,8 @@ type RangedOptions = Options & { ranged?: Ranged };
 export const rangedU5 = (g: GameCore): boolean => (g.options as RangedOptions).ranged === 'u5';
 
 const NOTES: Record<Ranged, string> = {
-  u4: 'Fights as 1985’s: a weapon or spell strikes north, south, east or west.',
-  u5: 'Fights as Ultima V’s: aim at any square in range, past nothing that blocks; a miss may land beside.',
+  u4: "Fights as 1985's: a weapon or spell strikes north, south, east or west.",
+  u5: "Fights as Ultima V's: aim at any square in range, past nothing that blocks; a miss may land beside.",
 };
 
 /** The Gameplay line (GameHooks.gameplayLines): Ranged: Ultima IV or Ultima V, a press going round both. */
