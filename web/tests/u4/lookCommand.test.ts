@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { SPEECH } from '../../src/game/speech.ts';
+import { worldTile } from '../../src/u4/data/maps.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { lookAt, squareWords } from '../../src/u4/game/look.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { enter } from '../../src/u4/game/town.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { FakePlatform } from '../helpers.ts';
+import { steps, u4Files } from './helpers.ts';
+
+const data = loadU4Data(u4Files());
+
+beforeEach(() => {
+  const m = new Map<string, string>();
+  useStore({
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  });
+  useSaves(ultima4Saves);
+  useLexicon(u4Lexicon(data));
+});
+afterEach(() => useStore());
+
+/** A game in Britain with Julio (record 14) east of the party, its people still. */
+function besideJulio(): { g: U4Game; p: FakePlatform } {
+  const p = new FakePlatform();
+  const g = new U4Game(data, p);
+  g.options.input = 'controller';
+  g.s.size = 1;
+  g.s.gems = 1; // (the bar steps over a grey line: none on the way)
+  [g.s.x, g.s.y] = data.exe.places[5];
+  enter(g, () => {});
+  const n = g.monsters;
+  for (let i = 0; i < 32; i++) n.movement[i] = 0;
+  const julio = n.talk.indexOf(14);
+  [g.s.x, g.s.y] = [n.x[julio] - 1, n.y[julio]];
+  g.random = () => 0xfe;
+  return { g, p };
+}
+
+/** A game in Britannia at (x, y), on foot. */
+function outdoors(x: number, y: number): { g: U4Game; p: FakePlatform } {
+  const p = new FakePlatform();
+  const g = new U4Game(data, p);
+  g.options.input = 'controller';
+  g.s.size = 1;
+  g.s.gems = 1; // (the bar steps over a grey line: none on the way)
+  [g.s.x, g.s.y] = [x, y];
+  g.random = () => 0xfe;
+  return { g, p };
+}
+
+const flat = (s: string): string => s.replace(/\s+/g, ' ');
+
+describe("Look (look.ts; the owner's, 2026-12-01)", () => {
+  it('is on A’s menu: a way asked, what is there said in the log - a townsman as his LOOK answers - no turn spent', async () => {
+    const { g, p } = besideJulio();
+    const julio = g.town!.talk[13]!;
+    const printed: [number, string][] = [];
+    const print = g.print.bind(g);
+    g.print = (text: string) => {
+      printed.push([g.text.current, text]);
+      print(text);
+    };
+    const moves = g.s.moves;
+    steps(g, p, [Pad.A, 'Look', K.Right]);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    const said = `You see ${julio.look.charAt(0).toLowerCase()}${flat(julio.look.slice(1))}`;
+    expect(flat(p.log)).toContain(flat(said).replace(/\.$/, ''));
+    expect(flat(p.log)).toMatch(/Look:.{0,40}East/);
+    expect(g.s.moves).toBe(moves);
+    // In the log, never the speech box.
+    expect(printed.some(([w, t]) => w === SPEECH && t.includes('solemn'))).toBe(false);
+  });
+
+  it('says the square where no one stands, and B backs out with nothing said', async () => {
+    const { g } = besideJulio();
+    // A square where no one stands, by the map's words.
+    const n = g.monsters;
+    const free = (['N', 'S', 'W'] as const).find((d) => {
+      const [x, y] = { N: [g.s.x, g.s.y - 1], S: [g.s.x, g.s.y + 1], W: [g.s.x - 1, g.s.y] }[d];
+      return x >= 0 && y >= 0 && !Array.from({ length: 32 }, (_, i) => i).some((i) => n.baseTile[i] && n.x[i] === x && n.y[i] === y);
+    })!;
+    const [fx, fy] = { N: [g.s.x, g.s.y - 1], S: [g.s.x, g.s.y + 1], W: [g.s.x - 1, g.s.y] }[free];
+    expect(lookAt(g, free)).toBe(`You see ${squareWords(g.town!.map[fy * 32 + fx])}.`);
+    // Off the town's edge: the way out.
+    [g.s.x, g.s.y] = [0, 10];
+    expect(lookAt(g, 'W')).toBe('You see the way out.');
+    expect(squareWords(0x39)).toBe('a wall');
+    // A secret door looks a wall.
+    expect(squareWords(0x49)).toBe('a wall');
+    const back = besideJulio();
+    steps(back.g, back.p, [Pad.A, 'Look', Pad.B]);
+    await expect(new U4Play(back.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(back.p.log).not.toMatch(/You see/);
+  });
+
+  it('names a creature in Britannia by its 1985 name', () => {
+    const { g } = outdoors(86, 110);
+    const n = g.monsters;
+    n.baseTile[0] = n.tile[0] = 0x80; // the first creature's tile
+    [n.x[0], n.y[0]] = [87, 110];
+    const name = data.exe.names[1].trim().toLowerCase();
+    expect(lookAt(g, 'E')).toBe(`You see ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}.`);
+  });
+
+  it('is gone from a townsman’s talk menu; typed, LOOK is answered still', async () => {
+    const { g, p } = besideJulio();
+    const menus: string[][] = [];
+    const next = (): void => {
+      const was = p.next!;
+      p.next = () => {
+        if (g.menuShown?.title === 'Your Interest') menus.push([...g.menuShown.labels]);
+        return was();
+      };
+    };
+    steps(g, p, [Pad.A, 'Talk (east)', 'Take leave']);
+    next();
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(menus.length).toBeGreaterThan(0);
+    for (const m of menus) expect(m).not.toContain('Look');
+  });
+
+  it('asks its way as Ultima V does in Enhanced: arrows out from the party, "Which way?" on the border', async () => {
+    const { g, p } = besideJulio();
+    const aims: unknown[][] = [];
+    g.draw.aim = (...a: unknown[]) => void aims.push(a);
+    steps(g, p, [Pad.A, 'Look', K.Right]);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(aims.some((a) => a[0] === 5 && a[1] === 5 && a[2] === 'direction')).toBe(true);
+    expect(p.log).toContain('Which way?');
+    // Taken off the border once the way is given.
+    expect(p.rows.some((r) => r.join('').includes('Which way?'))).toBe(false);
+  });
+});
+
+describe('Locate (CMD_Locate), with a sextant', () => {
+  it('says the latitude and longitude as 1985 does, two letters each; "What?" without one; not in a town', async () => {
+    const { g, p } = outdoors(0x56, 0x6b);
+    g.s.sextants = 1;
+    steps(g, p, [Pad.A, 'Locate']);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    // y 0x6b: G'L; x 0x56: F'G.
+    expect(flat(p.log)).toMatch(/Locate position with sextant Latitude: G'L" ?Longitude: F'G"/);
+    const none = outdoors(0x56, 0x6b);
+    none.g.options.input = 'letters';
+    none.p.keys.push(0x4c);
+    await expect(new U4Play(none.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(flat(none.p.log)).toMatch(/Locate position with What\?/);
+    // No sextant, no line on A's menu.
+    const menu = outdoors(0x56, 0x6b);
+    steps(menu.g, menu.p, [Pad.A]);
+    await expect(new U4Play(menu.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(menu.g.menuShown?.labels ?? []).not.toContain('Locate');
+  });
+});
+
+describe("Lord British's castle's gate, North (the owner's, 2026-12-01)", () => {
+  const [gx, gy] = data.exe.places[0];
+
+  it('stands on the castle’s middle square', () => {
+    expect(worldTile(data.world, gx, gy)).toBe(0x0e);
+  });
+
+  it('goes in, in Enhanced; Retro keeps 1985’s Blocked!', async () => {
+    const enhanced = outdoors(gx, gy);
+    enhanced.p.keys.push(K.Up);
+    await expect(new U4Play(enhanced.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(enhanced.g.s.location).toBe(1);
+    const retro = outdoors(gx, gy);
+    retro.g.options.tileSet = 'original';
+    retro.p.keys.push(K.Up);
+    await expect(new U4Play(retro.g).run()).rejects.toThrow(/ran out of keys/);
+    expect(retro.g.s.location).toBe(0);
+    expect(retro.p.log).toMatch(/Blocked!/);
+  });
+});

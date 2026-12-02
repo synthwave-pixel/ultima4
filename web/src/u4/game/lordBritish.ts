@@ -153,8 +153,10 @@ async function asked(g: U4Game, bar: { asks: number | null }): Promise<number> {
     { label: 'Help', asks: HELP, dim: heard(HELP) },
     { label: 'Health', asks: HEALTH, dim: heard(HEALTH) },
   ];
+  // (No Look: A's menu's Look says how he looks, in the log - look.ts; the owner's, 2026-12-01. Typed, it is answered.)
   for (let i = ANSWERED; i < topics.length; i++)
-    if (i < ANSWERED + 3 || g.words.forStub(topics[i]) !== null) lines.push({ label: named(i), asks: i, dim: heard(i) });
+    if (topics[i] !== 'look' && (i < ANSWERED + 3 || g.words.forStub(topics[i]) !== null))
+      lines.push({ label: named(i), asks: i, dim: heard(i) });
   // What has not been asked first, Help and Health leading; the bar on the first line (talk.ts unaskedFirst, Ultima V's).
   const shown = unaskedFirst(
     lines,

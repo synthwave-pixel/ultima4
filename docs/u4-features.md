@@ -92,9 +92,23 @@ The music and the effects each have their own level.
   where you stand: Enter at a town's gate, Board on a ship's square or the
   balloon's (Mount horse on a horse's), Open or Jimmy beside a door, Talk
   beside someone, Get chest on a chest, Climb or Descend on a ladder, and
-  always Cast, Peer at a gem (greyed without one), Mix, Search, Use, Camp,
-  Ready, Wear, Stats, Journal and Map. B passes a turn, so the menu has no
-  Pass; the virtues are the Journal's Virtues page.
+  always Cast, Peer at a gem (greyed without one), Mix, Search, Look,
+  Locate (in Britannia, with a sextant), Use, Camp, Ready, Wear, Stats,
+  Journal and Map. B passes a turn, so the menu has no Pass; the virtues
+  are the Journal's Virtues page.
+- **Look.** Ultima IV has none; here it is a command of A's menu in a town
+  or Britannia. It asks which way and says in the log what is there - a
+  townsman as their conversation's LOOK describes them ("You see a solemn
+  bard."), Lord British as his does, a creature by its name, else the
+  square ("You see a counter.") - and spends no turn. The talk menus have
+  no Look line now; typed with Classic input, LOOK is still answered.
+- **Which way?** In Enhanced, a command that asks a way (Talk, Look,
+  Open, Jimmy, Attack, Fire) draws white arrows out from the party and,
+  by controller, "Which way?" on the party box's border, as Ultima V does.
+- **Locate** (L, or A's menu): 1985's command, which the port had left
+  out - with a sextant, in Britannia, the party's latitude and longitude.
+- **Into Lord British's castle.** Standing on its gate, North goes in, in
+  Enhanced; 1985 blocks that step (E is the way in), as Retro still does.
 - **Talk by the words you have heard.** Instead of typing a keyword, you
   choose from the words you have heard in the game, so a controller is
   enough. Cheats can add a word you know from elsewhere; Classic input

@@ -98,11 +98,23 @@ export interface ItemTables {
   camp: { lines: Record<CampLine, string>; ambushers: number[]; fields: { dungeon: string; outdoors: string } };
   /** w_NotHere, w_OnlyOnFoot, w_DriftOnly, w_What, w_Cant_t. */
   common: { notHere: string; onlyOnFoot: string; driftOnly: string; what: string; cant: string };
+  /** CMD_Locate's words: the latitude's and longitude's letters go between them. */
+  locate: { with: string; sextant: string; longitude: string };
   /** D_0884: the stones, Blue to Black (Party.mStones' bits 0-7). */
   stoneColours: string[];
 }
 
 /** The line at D_`d`: its newlines and cursor bytes gone. */
+/** The NUL-terminated line at data offset `d`, its line breaks kept (`line` drops them). */
+function withBreaks(image: Uint8Array, d: number): string {
+  let end = DS + d;
+  while (image[end] !== 0) end++;
+  return [...image.subarray(DS + d, end)]
+    .filter((c) => c >= 0x20 || c === 0x0a)
+    .map((c) => String.fromCharCode(c))
+    .join('');
+}
+
 function line(image: Uint8Array, d: number): string {
   let end = DS + d;
   while (image[end] !== 0) end++;
@@ -188,6 +200,9 @@ export function readItems(image: Uint8Array): ItemTables {
       fields: { dungeon: line(image, 0x26d0), outdoors: line(image, 0x26d9) },
     },
     common: lines(image, { notHere: 0x606, onlyOnFoot: 0x61c, driftOnly: 0x933, what: 0x5f7, cant: 0x5fe }),
+    // CMD_Locate's (the sextant's): "Locate position with ", "sextant\n Latitude: ", "\"\nLongitude: " - their line
+    // breaks kept, each coordinate on its own line as 1985 prints it.
+    locate: { with: withBreaks(image, 0x22ea), sextant: withBreaks(image, 0x2300), longitude: withBreaks(image, 0x2314) },
     stoneColours: Array.from({ length: 8 }, (_, i) => line(image, word(image, 0x884 + 2 * i))),
   };
 }

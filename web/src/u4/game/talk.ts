@@ -366,9 +366,10 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
       .split(/[^a-z']+/),
   );
   const heard = (n: string): boolean => g.words.wasHeard(g.s.location, slot, n);
+  // No Look: A's menu's Look says how anyone looks, in the log (look.ts; the owner's, 2026-12-01). Typed, LOOK is
+  // answered still, as 1985.
   const lines: (Item & { said: Said })[] = [
     { label: 'Name', said: 'name', dim: heard('name') },
-    { label: 'Look', said: 'look', dim: heard('look') },
     { label: 'Job', said: 'job', dim: heard('job') },
   ];
   // Health where it leads somewhere (healthLeads): most answer only that they are well (the owner's, 2026-12-01).

@@ -103,20 +103,19 @@ function talkMenusLabelled(g: U4Game, p: FakePlatform, keys: number[]): { title:
 }
 
 describe('the talk menus put what has not been asked first (Ultima V’s sayMenu, the owner’s, 2026-11-27)', () => {
-  it("a townsman's: Look asked, the next opens on the first not asked, Look dimmed below them; no Health that says only he is well, no Give for one not a beggar (the owner's, 2026-12-01)", async () => {
+  it("a townsman's: Job asked, the next opens on the first not asked, Job dimmed below them; no Look (A's menu's), no Health that says only he is well, no Give for one not a beggar (the owner's, 2026-12-01)", async () => {
     const { g, p } = beside();
     const shown = talkMenusLabelled(g, p, [K.Down, Pad.A, K.Escape]);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     const asks = shown.filter((m) => m.title === 'Your Interest');
-    expect(asks[0].labels.slice(0, 3)).toEqual(['Name', 'Look', 'Job']);
-    for (const m of asks) expect(m.labels).not.toEqual(expect.arrayContaining(['Health']));
-    for (const m of asks) expect(m.labels).not.toEqual(expect.arrayContaining(['Give']));
+    expect(asks[0].labels.slice(0, 2)).toEqual(['Name', 'Job']);
+    for (const word of ['Look', 'Health', 'Give']) for (const m of asks) expect(m.labels).not.toContain(word);
     const next = asks[1];
     expect(next.at).toBe(0);
-    expect(next.labels.slice(0, 2)).toEqual(['Name', 'Job']);
-    const look = next.labels.indexOf('Look');
-    expect(next.dim[look]).toBe(true);
-    expect(look).toBeGreaterThan(next.dim.indexOf(false));
+    expect(next.labels[0]).toBe('Name');
+    const job = next.labels.indexOf('Job');
+    expect(next.dim[job]).toBe(true);
+    expect(job).toBeGreaterThan(next.dim.indexOf(false));
     expect(next.labels.at(-1)).toBe('Take leave');
     // Nothing dimmed above anything not.
     const firstDim = next.dim.indexOf(true);

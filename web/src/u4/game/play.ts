@@ -102,7 +102,8 @@ import { drawChamber, inChamber } from './codex.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
-import { drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
+import { boxTitle, clearBoxTitle, drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
+import { lookAt } from './look.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import { BACK, bounced, chooseInPlay, counted, type Back } from './playList.ts';
@@ -118,6 +119,9 @@ type Offer = Item & {
   /** A command that answers as `command` does: true, the turn passes; 'held', backed out of; BACK, this menu again. */
   run?: () => Promise<boolean | 'held' | Back>;
 };
+
+/** Lord British's castle's gate, the middle of its three squares on Britannia (move.ts CASTLE_MIDDLE). */
+const CASTLE_GATE = 0x0e;
 
 /** The text windows (frame.ts Win): the screen, the party's panel, the messages. */
 const STATS = 1;
@@ -359,6 +363,8 @@ export class U4Play implements MoveWorld {
   };
   /** The clock held for the next prompt (a look that spent no time: Ztats). */
   private clockStill = false;
+  /** A way being asked (askDir): its arrows drawn round the party with each view. */
+  private directing = false;
   /** The prompt stands on the screen still (A's menu backed out of): not printed again. */
   private prompted = false;
   /** The command just done was a Pass (B, Space, or A's Pass): in a place, two in a row move someone aside (passAside). */
@@ -701,8 +707,12 @@ export class U4Play implements MoveWorld {
    * art (viewArt.ts).
    */
   private drawView(): void {
-    // A fight's marks with every view of it (Ultima V's drawCombatMarks): never wiped by the idle's.
-    drawSquares(this.g, this.scene, () => fightMarks(this.g));
+    // A fight's marks with every view of it (Ultima V's drawCombatMarks): never wiped by the idle's; and while a way is
+    // asked (askDir), its arrows round the party, at the view's middle.
+    drawSquares(this.g, this.scene, () => {
+      fightMarks(this.g);
+      if (this.directing) this.g.draw.aim?.(5, 5, 'direction');
+    });
   }
 
   /**
@@ -826,20 +836,38 @@ export class U4Play implements MoveWorld {
   private async askDir(prompt: string): Promise<Dir | null> {
     const g = this.g;
     const t = g.text;
-    t.select(2);
-    g.print(prompt);
     const ways: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const names: Record<Dir, string> = { N: 'North', S: 'South', W: 'West', E: 'East' };
-    for (;;) {
-      const k = await promptKey(g, () => this.idle());
-      const d = ways[k];
-      if (d) {
-        g.print(`${names[d]}\n`);
-        return d;
+    // Ultima V's way asked (input.ts selectDirection, directing): in Enhanced, white arrows pointing out from the party
+    // and "Which way?" on the party box's border, for a player who was not told the d-pad answers it (the owner's,
+    // 2026-12-01) - kept through the view's redraws (drawView), taken away after.
+    const shown = enhanced(g) && !g.battle;
+    if (shown) {
+      this.directing = true;
+      this.drawView();
+      if (g.options.input === 'controller') boxTitle(g, 'Which way?');
+    }
+    t.select(2);
+    g.print(prompt);
+    try {
+      for (;;) {
+        const k = await promptKey(g, () => this.idle());
+        const d = ways[k];
+        if (d) {
+          g.print(`${names[d]}\n`);
+          return d;
+        }
+        if (k === Pad.B || k === K.Escape || k === K.Space) {
+          g.print('\n');
+          return null;
+        }
       }
-      if (k === Pad.B || k === K.Escape || k === K.Space) {
-        g.print('\n');
-        return null;
+    } finally {
+      if (shown) {
+        this.directing = false;
+        this.drawView();
+        if (g.options.input === 'controller') clearBoxTitle(g);
+        this.panel();
       }
     }
   }
@@ -999,6 +1027,10 @@ export class U4Play implements MoveWorld {
     // saying where it would heal no one.
     if (!town && !leadCamp) out.push(campRested(this.g) || !camp.enabled ? camp : { ...camp, note: NO_REST_YET });
     if (!hint) out.push(searchLine);
+    // Look (look.ts, the port's: the owner's, 2026-12-01): a way asked, what is there said in the log, no turn.
+    out.push({ label: 'Look', act: () => {}, run: () => this.lookCommand() });
+    // Locate (CMD_Locate): in Britannia, with a sextant.
+    if (!town && s.sextants > 0) out.push({ label: 'Locate', act: () => {}, run: async () => (this.locate(), true) });
     // Ready and Wear (CMD_Ready, CMD_Wear: arms.ts): who, then what from the stock. (New Order is the Pause menu's
     // Party order, and N.)
     out.push({ label: 'Ready weapon', act: () => {}, run: () => readyCommand(this.g, this.useView, 'weapon', true) });
@@ -1120,6 +1152,19 @@ export class U4Play implements MoveWorld {
         this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[d]}`);
         return this.attack(d);
       }
+    }
+    // North on Lord British's castle's gate goes in, in Enhanced (the owner's, 2026-12-01): 1985 blocks that step - the
+    // castle's middle is left by any way but north (move.ts CASTLE_MIDDLE), E the way in - as Retro keeps it.
+    if (
+      d === 'N' &&
+      enhanced(g) &&
+      !g.town &&
+      this.p.location === 0 &&
+      this.p.transport !== BALLOON &&
+      worldTile(g.world, this.p.x, this.p.y) === CASTLE_GATE
+    ) {
+      await this.enter();
+      return true;
     }
     // A step off a town's edge asks first in Enhanced (Ultima V's town.ts, the owner's, 2026-11-27): Stay, or B, keeps
     // the party where it stood, no turn. The keys held let go, so a direction held does not ask again and again.
@@ -1271,6 +1316,7 @@ export class U4Play implements MoveWorld {
     if (k === 0x53) return (await search(g, this.searchView)) || 'held';
     if (k === 0x55) return (await useCommand(g, this.useView)) || 'held';
     if (k === 0x48) return this.holeUp();
+    if (k === 0x4c) return (this.locate(), true);
     if (k === 0x5a) return this.ztats();
     // R, W and N (CMD_Ready, CMD_Wear, CMD_NewOrder: arms.ts).
     if (k === 0x52) return readyCommand(g, this.useView, 'weapon');
@@ -1365,6 +1411,30 @@ export class U4Play implements MoveWorld {
     this.clockStill = true;
     await show();
     return 'held';
+  }
+
+  /** Look (look.ts): a way asked, what is there said in the log; no turn - B backs out, nothing said but the way. */
+  private async lookCommand(): Promise<'held' | Back> {
+    this.clockStill = true;
+    const d = await this.askDir('Look: ');
+    if (!d) return BACK;
+    this.say(lookAt(this.g, d));
+    return 'held';
+  }
+
+  /**
+   * CMD_Locate: "Locate position with sextant", the party's latitude and longitude, each two letters A-P (the square's
+   * sixteens, then its ones: y, then x) - in Britannia with a sextant; without one "What?", elsewhere "Not Here!".
+   */
+  private locate(): void {
+    const g = this.g;
+    const s = this.p;
+    const l = g.data.exe.items.locate;
+    const letter = (n: number): string => String.fromCharCode(0x41 + (n & 0x0f));
+    const pair = (v: number): string => `${letter(v >> 4)}'${letter(v)}`;
+    if (s.location !== 0 || g.inDungeon) return this.say(g.data.exe.items.common.notHere);
+    if (s.sextants <= 0) return this.say(`${l.with}${g.data.exe.items.common.what}`);
+    this.say(`${l.with}${l.sextant}${pair(s.y)}${l.longitude}${pair(s.x)}"`);
   }
 
   /** The world map over the screen (the page's: worldMap.ts), till it is closed. */

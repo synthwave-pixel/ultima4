@@ -84,15 +84,19 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     expect(named.p.log).toMatch(/He says: I am\s+Julio/);
   });
 
-  it('answers Name, Look, Job and Health as C_A4B4 prints them', async () => {
+  it('answers Name and Job as C_A4B4 prints them; LOOK typed, as 1985 (the menu has none: A’s Look, look.ts)', async () => {
     const { g, p } = beside(14);
-    // Name, Look, Job: each the first line in turn (what has not been asked comes first, the bar on it).
-    drive(g, p, [Pad.A, Pad.A, Pad.A, ...LEAVE]);
+    // Name, Job: each the first line in turn (what has not been asked comes first, the bar on it).
+    drive(g, p, [Pad.A, Pad.A, ...LEAVE]);
     await talkTo(g, 'E');
     expect(p.log).toMatch(/He says: I am\s+Julio/);
-    expect(p.log).toMatch(/You see a solemn\s+bard\./);
     expect(p.log).toMatch(/I seek the\s+true nature\s+of things!/);
     expect(p.log).toMatch(/Bye\./);
+    const typed = beside(14);
+    typed.g.options.input = 'letters';
+    typed.p.keys.push(...[...'look\r\r'].map((c) => c.charCodeAt(0)));
+    await talkTo(typed.g, 'E');
+    expect(typed.p.log).toMatch(/You see a solemn\s+bard\./);
   });
 
   it('offers his own two words only once learnt, labelled as heard', async () => {
@@ -100,17 +104,17 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     const shown = drive(g, p, LEAVE);
     await talkTo(g, 'E');
     // His second word (COMP) a virtue every Avatar knows from the start: compassion, offered from the first.
-    expect(shown[0]).toEqual(['Name', 'Look', 'Job', 'Compassion', 'Take leave']);
+    expect(shown[0]).toEqual(['Name', 'Job', 'Compassion', 'Take leave']);
     g.words.learn(g, 'the true nature of things');
     const again = drive(g, p, LEAVE);
     await talkTo(g, 'E');
-    expect(again[0]).toEqual(['Name', 'Look', 'Job', 'Nature', 'Compassion', 'Take leave']);
+    expect(again[0]).toEqual(['Name', 'Job', 'Nature', 'Compassion', 'Take leave']);
   });
 
   it('learns the words the game answers to from what is said', async () => {
     const { g, p } = beside(14);
     expect(g.words.knows('nature')).toBe(false);
-    drive(g, p, [K.Down, K.Down, Pad.A, ...LEAVE]); // Job: "I seek the true nature of things!"
+    drive(g, p, [K.Down, Pad.A, ...LEAVE]); // Job: "I seek the true nature of things!"
     await talkTo(g, 'E');
     expect(g.words.knows('nature')).toBe(true);
   });
@@ -120,7 +124,7 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     g.words.learn(g, 'nature');
     g.s.karma[7] = 50;
     // Nature (the question's topic), then Yes.
-    drive(g, p, [K.Down, K.Down, K.Down, Pad.A, Pad.A, ...LEAVE]);
+    drive(g, p, [K.Down, K.Down, Pad.A, Pad.A, ...LEAVE]);
     await talkTo(g, 'E');
     expect(p.log).toMatch(/You say:\s*Yes/);
     expect(g.s.karma[7]).toBe(45);
@@ -132,7 +136,7 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     g.s.karma[7] = 50;
     g.s.moves = 32;
     g.s.lastKarmaTalk = 0;
-    const no = [K.Down, K.Down, K.Down, Pad.A, K.Down, Pad.A];
+    const no = [K.Down, K.Down, Pad.A, K.Down, Pad.A];
     drive(g, p, [...no, ...no, ...LEAVE]);
     await talkTo(g, 'E');
     expect(g.s.karma[7]).toBe(60);

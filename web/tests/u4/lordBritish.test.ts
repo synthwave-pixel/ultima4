@@ -164,7 +164,8 @@ describe('Lord British (C_E59B)', () => {
       return see();
     };
     await lordBritish(g);
-    expect(labels.slice(0, 5)).toEqual(['Help', 'Health', 'Name', 'Look', 'Job']);
+    expect(labels.slice(0, 4)).toEqual(['Help', 'Health', 'Name', 'Job']);
+    expect(labels).not.toContain('Look');
     expect(labels).toContain('Honesty'); // the virtues known from the start
     expect(labels).toContain('Abyss');
     expect(labels).not.toContain('Mondain');
