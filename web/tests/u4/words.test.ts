@@ -9,7 +9,6 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { healthLeads, talkTo } from '../../src/u4/game/talk.ts';
 import { PLACE_FILES } from '../../src/u4/game/town.ts';
-import { PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { memoryStore } from './magicHelpers.ts';
 import { u4Files } from './helpers.ts';
