@@ -329,6 +329,22 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.4
+
+A pre-release for testers.
+
+- **Ranged** in Gameplay: Ultima IV, fights as in 1985, or Ultima V, where
+  the party and foes alike aim at any square in reach, past nothing that
+  blocks, with melee on all eight sides and a missed shot landing beside.
+  New Story and Modern games start in Ultima V, Classic in Ultima IV.
+- Lord British's castle is entered like any town in Story and Modern, and
+  its map no longer fails to open.
+- A ship boarded from horseback, the horse left ashore.
+- The journal: a virtue's counts sit behind Y: Hint; a shrine you have
+  heard of shows on its virtue's page and on the world map.
+- Look on A's menu, Locate with a sextant, Use leaving out what cannot
+  work in a fight, the pocket watch's time, and playtest fixes throughout.
+
 ### v1.0.1
 
 The first release of Ultima IV on this engine, for the web, Windows, macOS,
