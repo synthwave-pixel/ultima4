@@ -27,6 +27,9 @@ import { FLEEING } from './blows.ts';
 import { chestInFight, chestRisk, chestUnder, openChest } from './chest.ts';
 import { keepsEighth } from './virtue.ts';
 import { foeAt, nextSquare, strikeShown, wake, type CombatView } from './combat.ts';
+import { crosshair } from './freeAim.ts';
+import { promptKey } from './keyboardPad.ts';
+import { clearLine, distance, lineSquares, rangedU5, SPELL_RANGE } from './ranged.ts';
 import { fly, sleptShown } from './fightShow.ts';
 import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
 import type { Mark } from './shops.ts';
@@ -44,7 +47,13 @@ import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
 
 /** A spell's question answered: a member, a way, a phase, a field and a way - or null, backed out of (B). */
-type Answer = number | Dir | { field: number; d: Dir } | null;
+type Answer = number | Dir | { field: number; d: Dir } | Aimed | { field: number; at: [number, number] } | null;
+
+/** A square chosen with Ranged: Ultima V's crosshair (freeAim.ts). */
+interface Aimed {
+  at: [number, number];
+}
+const aimed = (a: Answer): a is Aimed | { field: number; at: [number, number] } => typeof a === 'object' && a !== null && 'at' in a;
 
 interface Handler {
   /** Where it will not work (asked before anything else, the cost paid as the Apple's): the line said, or 'failed'. */
@@ -293,6 +302,50 @@ function missilePath(g: U4Game, caster: number, d: Dir): { squares: [number, num
   }
 }
 
+/**
+ * Ranged: Ultima V's question for a spell (freeAim.ts crosshair): a square within SPELL_RANGE of the caster, from the
+ * nearest foe in a clear line (else the caster's own), LB and RB going round those foes.
+ */
+async function aimSpell(g: U4Game, view: MagicView, caster: number): Promise<Aimed | null> {
+  const b = g.battle!;
+  const at = b.party[caster]!;
+  const targets = b.foes
+    .map((f, j) => (f && distance(at.x, at.y, f.x, f.y) <= SPELL_RANGE && clearLine(b, at.x, at.y, f.x, f.y) ? j : -1))
+    .filter((j) => j >= 0)
+    .sort((j, k) => distance(at.x, at.y, b.foes[j]!.x, b.foes[j]!.y) - distance(at.x, at.y, b.foes[k]!.x, b.foes[k]!.y));
+  const first = targets.length ? b.foes[targets[0]]! : null;
+  const fv = fightView(view);
+  const square = await crosshair(g, fv, caster, SPELL_RANGE, () => promptKey(g, () => view.idle?.()), first && [first.x, first.y], targets);
+  view.draw();
+  return square && { at: square };
+}
+
+/**
+ * A spell's flight to a square chosen (Ranged: Ultima V): the squares crossed up to it - stopped short by ground no
+ * blow enters, and then none struck - the foe on it struck, never missed (Ultima V's attack spells).
+ */
+function aimedPath(g: U4Game, caster: number, [x, y]: [number, number]): { squares: [number, number][]; foe: number } {
+  const b = g.battle!;
+  const from = b.party[caster]!;
+  const squares = lineSquares(from.x, from.y, x, y);
+  if (!clearLine(b, from.x, from.y, x, y)) {
+    const k = squares.findIndex(([sx, sy]) => !clearLine(b, from.x, from.y, sx, sy));
+    return { squares: squares.slice(0, Math.max(0, k)), foe: -1 };
+  }
+  return { squares, foe: foeAt(b, x, y) };
+}
+
+/** SPL_Energy at a square chosen (Ranged: Ultima V): laid where a clear line reaches and the ground takes it. */
+function energyAt(g: U4Game, view: MagicView, caster: number, a: { field: number; at: [number, number] }): boolean {
+  const b = g.battle!;
+  const from = b.party[caster]!;
+  const [x, y] = a.at;
+  if ((x === from.x && y === from.y) || !clearLine(b, from.x, from.y, x, y) || !walkable(b.field[y * 11 + x])) return false;
+  b.field[y * 11 + x] = a.field;
+  view.draw();
+  return true;
+}
+
 /** The foe a missile from member `caster` flies to, the way `d`, or -1. */
 const missileFoe = (g: U4Game, caster: number, d: Dir): number => missilePath(g, caster, d).foe;
 
@@ -305,9 +358,12 @@ const missileFoe = (g: U4Game, caster: number, d: Dir): number => missilePath(g,
  */
 const missile = (tile: number, damage: (roll: number) => number): Handler => ({
   refuse: combatOnly,
-  ask: (g, view, caster) => askWay(g, view, 'Dir', (['N', 'E', 'S', 'W'] as Dir[]).find((d) => missileFoe(g, caster, d) >= 0) ?? 'N'),
+  ask: (g, view, caster) =>
+    rangedU5(g)
+      ? aimSpell(g, view, caster)
+      : askWay(g, view, 'Dir', (['N', 'E', 'S', 'W'] as Dir[]).find((d) => missileFoe(g, caster, d) >= 0) ?? 'N'),
   run: async (g, view, caster, d) => {
-    const { squares, foe } = missilePath(g, caster, d as Dir);
+    const { squares, foe } = aimed(d) ? aimedPath(g, caster, d.at) : missilePath(g, caster, d as Dir);
     const fv = fightView(view);
     await fly(g, fv, squares, tile);
     if (foe < 0) {
@@ -421,15 +477,21 @@ const HANDLERS: Handler[] = [
   },
   /* E Energy */ {
     refuse: (g) => (inFight(g) || inDungeon(g) ? null : 'failed'),
-    ask: async (g, view) => {
+    ask: async (g, view, caster) => {
       const field = await askField(g, view);
       if (field === null) return null;
       if (inDungeon(g)) return { field, d: 'N' };
+      if (rangedU5(g)) {
+        const a = await aimSpell(g, view, caster);
+        return a && { field, at: a.at };
+      }
       const d = await askWay(g, view, 'Dir');
       return d && { field, d };
     },
     run: (g, view, caster, a) => {
-      const done = energy(g, view, caster, a as { field: number; d: Dir });
+      const done = aimed(a)
+        ? energyAt(g, view, caster, a as { field: number; at: [number, number] })
+        : energy(g, view, caster, a as { field: number; d: Dir });
       if (done) void playEffect(g, 'energyField');
       return done;
     },
