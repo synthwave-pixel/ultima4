@@ -24,7 +24,8 @@ import type { U4Game } from './game.ts';
 import { padKey } from './keyboardPad.ts';
 import { opensPause } from './pause.ts';
 import { DIRS, walkable, type Dir } from './move.ts';
-import { snapTargets } from './snap.ts';
+import { snapTargets, type SnapTarget } from './snap.ts';
+import { distance, rangedU5 } from './ranged.ts';
 
 /** How long each turn played waits, that the fight can be followed (ms). */
 export const PACE_MS = 120;
@@ -106,16 +107,19 @@ const spared = (b: Battle, f: { base: number }): boolean => b.provoked && notEvi
  * The foes member `i` would strike from where they stand: snap.ts's, a dagger or oil at arm's length alone, the
  * innocent spared.
  */
-function strikes(g: U4Game, i: number): Dir[] {
+function strikes(g: U4Game, i: number): SnapTarget[] {
   const b = g.battle!;
   const at = b.party[i]!;
   const w = g.s.members[i].weapon;
   const near = w === DAGGER || w === OIL;
   return snapTargets(g, i)
     .filter((t) => !spared(b, b.foes[t.foe]!))
-    .filter((t) => !near || Math.abs(b.foes[t.foe]!.x - at.x) + Math.abs(b.foes[t.foe]!.y - at.y) === 1)
-    .flatMap((t) => (t.d ? [t.d] : []));
+    .filter((t) => !near || beside(g, at, b.foes[t.foe]!));
 }
+
+/** Whether `f` stands beside `at`: a step away (Ranged: Ultima IV), or on any of the eight sides (Ultima V: ranged.ts). */
+const beside = (g: U4Game, at: { x: number; y: number }, f: { x: number; y: number }): boolean =>
+  rangedU5(g) ? distance(at.x, at.y, f.x, f.y) <= 1 : Math.abs(f.x - at.x) + Math.abs(f.y - at.y) === 1;
 
 /**
  * A breadth-first search of the field from member `i`'s square, over those they can step onto (and, unless `harm`,
@@ -273,10 +277,16 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   const m = g.s.members[i];
   if (m.weapon === OIL && !(g.options.rules !== 'classic' && g.s.weapons[OIL] === 0)) return [];
   const ways = strikes(g, i);
-  if (ways.length) return [0x41, DIR_KEY[ways[0]]];
+  if (ways.length) {
+    const d = ways[0].d;
+    if (d) return [0x41, DIR_KEY[d]];
+    // Ranged: Ultima V: A's crosshair opens on the snap target, Enter strikes it (combat.ts aimAttack).
+    b.snap = ways[0].foe;
+    return [0x41, K.Enter];
+  }
   // A foe beside and none to strike (a halberd reaches two squares, not one): backing away, it would only follow.
   const at = g.battle!.party[i]!;
-  if (b.foes.some((f) => f && !spared(b, f) && Math.abs(f.x - at.x) + Math.abs(f.y - at.y) === 1)) return [];
+  if (b.foes.some((f) => f && !spared(b, f) && beside(g, at, f))) return [];
   const step = firstStep(g, i, false) ?? firstStep(g, i, true);
   return step ? [DIR_KEY[step]] : [K.Space];
 }

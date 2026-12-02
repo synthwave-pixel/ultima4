@@ -51,6 +51,16 @@ function roomCell(g: U4Game, n: number): void {
 }
 
 describe('auto combat', () => {
+  it('in Ranged: Ultima V strikes a foe off the four lines without stepping, the crosshair on it', async () => {
+    const { g, b, view } = field([[4, 2]], 1, BOW);
+    (g.options as unknown as { ranged: string }).ranged = 'u5';
+    setAutoCombat(g, 'all');
+    expect(autoKeys(g, 0)).toEqual([0x41, K.Enter]);
+    expect(b.snap).toBe(0);
+    expect(await fight(g, view)).toBe('won');
+    expect(b.party[0]).toMatchObject({ x: 2, y: 5 });
+  });
+
   it('strikes the foe beside', () => {
     const { g } = field([[3, 5]]);
     g.options.autoCombat = 'all';

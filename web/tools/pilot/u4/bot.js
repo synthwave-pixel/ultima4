@@ -894,7 +894,7 @@
         if (
           m &&
           !tried.has(g.battle.turn) &&
-          !m.labels.some((l) => /^Attack \(/.test(l)) &&
+          !m.labels.some((l) => /^Attack( \(|$)/.test(l)) &&
           ranged >= 0 &&
           (await B.pick(/^Ready weapon$/))
         ) {
@@ -907,6 +907,13 @@
         }
         // A plain Attack only: "Attack!" is the innocent's, in a fight the party began (combat.ts offers).
         if (await B.pick(/^Attack \(/)) continue;
+        // Ranged: Ultima V's one Attack (ranged.ts): its crosshair opens on the snap target, A strikes it.
+        if (await B.pick(/^Attack$/)) {
+          await sleep(60);
+          B.key('A');
+          await sleep(60);
+          continue;
+        }
         // None in reach: a step toward the nearest foe not innocent (handed back, the fight would stand still), else Pass.
         const b = g.battle;
         const at = b?.party[b.turn];

@@ -187,6 +187,20 @@ The music and the effects each have their own level.
 - **Snap attacks.** In a fight, X strikes the foe marked for the member
   whose turn it is, without aiming; LB and RB mark another, and the mark
   stays on that foe while it stands.
+- **Ranged: Ultima IV or Ultima V** (Gameplay). With **Ultima IV** (the
+  default), fights play as in 1985: blows and shots go north, south,
+  east or west only. With **Ultima V**, fights work the way Ultima V's
+  do, for the party and the foes alike:
+  - **Aiming:** one Attack opens a crosshair on any foe in range. Ranges
+    are Ultima V's: a bow 7, a sling 4, and 15, the whole field, for the
+    magic bow, wand and axe and for attack spells.
+  - **Blocking:** a mountain or a wall in the way blocks a shot.
+  - **Misses:** a missed shot can land on the square beside the target,
+    and hit whoever is there.
+  - **Melee:** blows reach all 8 neighbours, diagonals included.
+  - **Foes:** foes that shoot aim at the nearest member they can reach,
+    within Ultima V's reach for them, and armour can turn a shot.
+  - **Dispel** stays beside you.
 - **Auto combat** (Pause menu): All fights the battle for the whole party,
   Allies for everyone but the Avatar while you play the Avatar yourself;
   B twice, quickly, stops it. It spares the innocent.

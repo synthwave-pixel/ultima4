@@ -14,6 +14,12 @@ describe('the Ultima IV fight simulator', () => {
     expect(one.lost).toBeLessThanOrEqual(1);
     expect(await u4Fight(STAGES[2], 0xc0, 'classic', 7)).toEqual(one);
   });
+
+  it('plays a fight to its end in Ranged: Ultima V too, the same from the same seed', async () => {
+    const one = await u4Fight(STAGES[2], 0xa4, 'modern', 7, undefined, 'u5');
+    expect(['won', 'lost', 'fled']).toContain(one.how);
+    expect(await u4Fight(STAGES[2], 0xa4, 'modern', 7, undefined, 'u5')).toEqual(one);
+  });
 });
 
 describe('the Ultima IV fuzzer’s checks', () => {

@@ -7,6 +7,7 @@
  * No spells: Ultima IV's magic is a later plan's.
  */
 
+import type { Ranged } from '../../src/u4/game/ranged.ts';
 import { K } from '../../src/game/io.ts';
 import { FakePlatform } from '../../tests/helpers.ts';
 import { u4Files } from '../../tests/u4/helpers.ts';
@@ -92,11 +93,11 @@ function grass(d: U4Data): [number, number] {
 }
 
 /** A game with `stage`'s party, whole, standing on grass, under `rules`, its rolls from `seed`. */
-export function partyAt(stage: Stage, rules: Rules, seed: number): { g: U4Game; p: FakePlatform } {
+export function partyAt(stage: Stage, rules: Rules, seed: number, ranged: Ranged = 'u4'): { g: U4Game; p: FakePlatform } {
   const d = u4Data();
   const p = new FakePlatform();
   const g = new U4Game(d, p);
-  Object.assign(g.options, { input: 'controller', rules, autoCombat: 'all', autoAim: true });
+  Object.assign(g.options, { input: 'controller', rules, autoCombat: 'all', autoAim: true, ranged });
   const rand = seeded(seed);
   g.random = (low: number, high: number) => low + Math.floor(rand() * (high - low + 1));
   const s = g.s;
@@ -121,9 +122,9 @@ export interface Result {
 
 const quiet: CombatView = { draw() {}, say() {}, idle() {}, panel() {} };
 
-/** One fight of `stage` against `foe` under `rules` from `seed`, played by auto combat to its end. */
-export async function u4Fight(stage: Stage, foe: number, rules: Rules, seed: number, view = quiet): Promise<Result> {
-  const { g, p } = partyAt(stage, rules, seed);
+/** One fight of `stage` against `foe` under `rules` from `seed`, played by auto combat to its end - aimed as `ranged` (ranged.ts). */
+export async function u4Fight(stage: Stage, foe: number, rules: Rules, seed: number, view = quiet, ranged: Ranged = 'u4'): Promise<Result> {
+  const { g, p } = partyAt(stage, rules, seed, ranged);
   // The player: a turn auto combat leaves to them (oil, a halberd with a foe beside) passed, as Ultima V's armour.ts
   // passes; a fight handed back, played no further.
   let presses = 0;
