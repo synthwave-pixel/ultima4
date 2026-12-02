@@ -370,21 +370,24 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
     { label: 'Name', said: 'name', dim: heard('name') },
     { label: 'Look', said: 'look', dim: heard('look') },
     { label: 'Job', said: 'job', dim: heard('job') },
-    { label: 'Health', said: 'health', dim: heard('health') },
   ];
+  // Health where it leads somewhere (healthLeads): most answer only that they are well (the owner's, 2026-12-01).
+  if (healthLeads(r)) lines.push({ label: 'Health', said: 'health', dim: heard('health') });
   for (const [k, said] of [
     [k1, 'keyword1'],
     [k2, 'keyword2'],
   ] as const) {
-    const label = key(k) ? g.words.forStub(k, false, { own }) : null;
-    if (label) lines.push({ label, said, dim: heard(said) });
+    const word = key(k) ? g.words.forStub(k, false, { own }) : null;
+    if (word) lines.push({ label: capitalWord(word), said, dim: heard(said) });
   }
   // Join for the place's companion alone, once his Job has been asked (the owner's, 2026-11-28, every mode: 8 of the
   // 256 conversations can join; Job, which everyone answers, keeps a little of the mystery) - lit, a refusal for want
-  // of virtue or experience may go otherwise later. Typed, as 1985, anyone may be asked. Give greys once one who is not
-  // a beggar has said he needs no gold (the owner's, 2026-11-27); a beggar's stays lit.
-  if (companion(g, slot) && heard('job')) lines.push({ label: 'Join', said: 'join' });
-  lines.push({ label: 'Give', said: 'give', dim: heard('give') && g.monsters.baseTile[slot] !== BEGGAR });
+  // of virtue or experience may go otherwise later. Typed, as 1985, anyone may be asked.
+  // (Once anything of his has been asked - his Job, or the question that offers to join (Iolo's) - and for the
+  // companion of the Avatar's own class too, whose refusal says why: the owner's, 2026-12-01.)
+  if (placeCompanion(g, slot) && (heard('job') || heard('keyword1') || heard('keyword2'))) lines.push({ label: 'Join', said: 'join' });
+  // Give for a beggar alone, whose gold is his (give): to anyone else it is only refused (the owner's, 2026-12-01).
+  if (g.monsters.baseTile[slot] === BEGGAR) lines.push({ label: 'Give', said: 'give' });
   const shown = unaskedFirst(
     lines,
     (l) => STANDARD_TOPICS.includes(l.said),
@@ -406,10 +409,35 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
  */
 const partyLevel = (s: U4Game['s']): number => levelFor(s.members.slice(0, s.size).reduce((n, m) => n + m.xp, 0));
 
-/** TLK_join's first test: townsman `slot` is the place's companion (its record the first), of a class not the Avatar's. */
-function companion(g: U4Game, slot: number): boolean {
+/** Townsman `slot` is the place's companion: its record the first, in one of the eight classes' towns. */
+function placeCompanion(g: U4Game, slot: number): boolean {
   const cls = g.s.location - 5;
-  return g.monsters.talk[slot] === 1 && cls >= 0 && cls < 8 && cls !== g.s.members[0].cls;
+  return g.monsters.talk[slot] === 1 && cls >= 0 && cls < 8;
+}
+
+/** TLK_join's first test: townsman `slot` is the place's companion, of a class not the Avatar's. */
+function companion(g: U4Game, slot: number): boolean {
+  return placeCompanion(g, slot) && g.s.location - 5 !== g.s.members[0].cls;
+}
+
+/**
+ * A keyword as a menu's line: its first letter a capital, the rest small, as Ultima V's (talkMenus.ts sayMenu) - the
+ * words are kept small as heard (words.ts learn); a name spelt with full stops as it is written.
+ */
+export const capitalWord = (word: string): string =>
+  word.includes('.') ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+
+/**
+ * Whether a townsman's Health is worth a line of the menu: their question follows it, or the answer says one of
+ * their own keywords (Sprite's starving, Shazom's dying) - 33 of the 256 conversations; the rest answer that they
+ * are well, and Health is still theirs to type.
+ */
+export function healthLeads(r: TalkRecord): boolean {
+  if (r.questionAfter === 'health') return true;
+  const words = flow(r.health)
+    .split(/[^A-Za-z']+/)
+    .filter(Boolean);
+  return [trimmed(r.keyword1), trimmed(r.keyword2)].some((k) => k && words.some((w) => matches(k, w)));
 }
 
 /** A beggar's tile: Give's gold is his (TLK_give). */
@@ -424,6 +452,9 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   const cls = s.location - 5;
   if (!companion(g, slot)) {
     await says(g, `${r.pronoun} says: I cannot join thee.`);
+    // The place's companion of the Avatar's own class (the port's words, the owner's, 2026-12-01): the Avatar took
+    // that place in the party when the reading made them one (newGame.ts newParty), and 1985 says no more why.
+    if (placeCompanion(g, slot)) log(g, `Thou art the party's ${g.data.exe.classNames[cls].toLowerCase()} thyself.`);
     return false;
   }
   const say = (t: string): void => log(g, t);

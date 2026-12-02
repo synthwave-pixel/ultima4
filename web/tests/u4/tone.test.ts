@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dungeonTone, OVERWORLD, SHRINE } from '../../src/game/chromeTone.ts';
-import { u4ChromeTone } from '../../src/u4/game/tone.ts';
+import { COPPER, inTone, TITLE_BASE, u4ChromeTone } from '../../src/u4/game/tone.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import type { ShrineView } from '../../src/u4/game/shrine.ts';
 import { field } from './fightHelpers.ts';
@@ -11,6 +11,7 @@ describe("the frame's tone where the party is", () => {
   const at = (location: number, z = 0) => {
     const { g } = seen();
     Object.assign(g.s, { location, z });
+    g.inPlay = true;
     return g;
   };
 
@@ -32,6 +33,7 @@ describe("the frame's tone where the party is", () => {
 
   it('is where a fight is fought: Britannia’s blue on its grass, a dungeon’s grey in its rooms', () => {
     const f = field([[5, 2]]);
+    f.g.inPlay = true;
     f.g.s.location = 0;
     expect(u4ChromeTone(f.g)).toEqual(OVERWORLD);
     Object.assign(f.g.s, { location: 0x12, z: 2 });
@@ -52,5 +54,36 @@ describe("the frame's tone where the party is", () => {
     view.show(null);
     expect(g.chromePlace).toBeNull();
     expect(u4ChromeTone(g)).toEqual(OVERWORLD);
+  });
+
+  it('is grey before play, at the title and a new character’s questions, whose own boxes are blue over it (the owner’s, 2026-12-01)', () => {
+    const { g } = seen();
+    g.inPlay = false;
+    expect(u4ChromeTone(g)).toEqual(TITLE_BASE);
+    expect(TITLE_BASE.sat).toBe(0);
+    g.inPlay = true;
+    expect(u4ChromeTone(g)).toEqual(OVERWORLD);
+  });
+});
+
+describe('a dialog in a tone of its own (tone.ts inTone)', () => {
+  it('frames each box asked within it in its tone, and leaves the screen’s own frame and what follows as they were', async () => {
+    const { g } = seen();
+    const calls: unknown[][] = [];
+    const chrome = (...a: unknown[]): void => void calls.push(a);
+    g.draw.chrome = chrome;
+    const box: [number, number, number, number] = [1, 2, 3, 4];
+    const said = await inTone(g, COPPER, async () => {
+      g.draw.chrome?.(true, 0, box, OVERWORLD);
+      g.draw.chrome?.(true, 3);
+      return 'chosen';
+    });
+    expect(said).toBe('chosen');
+    expect(calls).toEqual([
+      [true, 0, box, COPPER],
+      [true, 3, undefined, undefined],
+    ]);
+    g.draw.chrome?.(true, 0, box, OVERWORLD);
+    expect(calls[2]).toEqual([true, 0, box, OVERWORLD]);
   });
 });

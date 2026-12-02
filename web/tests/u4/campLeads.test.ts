@@ -65,10 +65,10 @@ describe('A’s menu', () => {
     a.g.s.members[1].hp -= 50;
     a.g.s.moves = 500;
     a.g.s.lastCamp = 4;
-    expect((await firstLine(a.g, a.p))[0]).toBe('Hole up');
+    expect((await firstLine(a.g, a.p))[0]).toBe('Camp');
     const b = party(2, 0);
     rested(b.g);
-    expect((await firstLine(b.g, b.p))[0]).not.toBe('Hole up');
+    expect((await firstLine(b.g, b.p))[0]).not.toBe('Camp');
   });
 
   it('below: Hole up first when it would heal (light lit, nothing underfoot)', () => {
@@ -82,10 +82,10 @@ describe('A’s menu', () => {
     g.s.moves = 500;
     g.s.lastCamp = 4;
     const screen = { say: () => {}, panel: () => {}, draw: () => {}, idle: () => {} } as never;
-    expect(dungeonOffers(g, screen)[0].label).toBe('Hole up');
+    expect(dungeonOffers(g, screen)[0].label).toBe('Camp');
     g.s.lastCamp = 5;
     const lines = dungeonOffers(g, screen);
-    expect(lines[0].label).not.toBe('Hole up');
-    expect(lines.find((o) => o.label === 'Hole up')?.note).toMatch(/heal/i);
+    expect(lines[0].label).not.toBe('Camp');
+    expect(lines.find((o) => o.label === 'Camp')?.note).toMatch(/heal/i);
   });
 });

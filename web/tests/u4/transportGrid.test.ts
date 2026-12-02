@@ -129,6 +129,6 @@ describe('what the craft may not do, said on the line', () => {
     expect(onHorse.enabled[at]).toBe(false);
     const foot = await menuOf(setUp('foot', 'dungeon', 'story', 'controller'));
     expect(foot.enabled[foot.labels.indexOf('Enter')]).toBe(true);
-    expect(onHorse.enabled[onHorse.labels.indexOf('Hole up')]).toBe(false);
+    expect(onHorse.enabled[onHorse.labels.indexOf('Camp')]).toBe(false);
   });
 });

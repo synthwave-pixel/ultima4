@@ -5,6 +5,8 @@ import { CELL, OUTLINE_COLOUR, type Manifest } from '../../src/ui/standardArt.ts
 import { ART_MAP, ASHORE, standIns } from '../../src/u4/ui/artMap.ts';
 import {
   LETTER_INK,
+  LETTER_LIGHT,
+  LETTER_SHADE,
   MIRROR_FIGURES,
   READS,
   bakedTiles,
@@ -251,21 +253,37 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     for (const row of ART_MAP) if (row.source.kind === 'plate') expect(plain.art.figure(plain.tileOf[row.u4])).toEqual(board);
   });
 
-  it("letters each sign on the plain board's square, in the letters' ink (plan 8f)", () => {
+  it("letters each sign on the plain board's square in the letters' gilt, lit above and shaded below, its shadow on the wood (plan 8f; the owner's, 2026-12-01)", () => {
     const board = r.art.figure(r.tileOf[0x7a]);
     const font = r.art.font ?? new Uint8Array();
+    const gilt = [LETTER_INK, LETTER_LIGHT, LETTER_SHADE].map(rgba);
     for (const row of ART_MAP) {
       if (row.source.kind !== 'plate') continue;
       const code = row.source.glyph.charCodeAt(0);
       const glyph = font.subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
+      const on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < 32 && y < 32 && glyph[y * 32 + x] !== 0;
       const a = r.art.figure(r.tileOf[row.u4]);
-      let ink = 0;
+      const seen = new Set<number>();
+      let [ink, shadow] = [0, 0];
       for (let i = 0; i < CELL * CELL; i++) {
-        const on = glyph[((i / CELL) >> 1) * 32 + ((i % CELL) >> 1)] !== 0;
-        if (on) ink++;
-        expect(a[i], `${row.name} (${i % CELL}, ${Math.floor(i / CELL)})`).toBe(on ? rgba(LETTER_INK) : board[i]);
+        const [x, y] = [(i % CELL) >> 1, Math.floor(i / CELL) >> 1];
+        const at = `${row.name} (${i % CELL}, ${Math.floor(i / CELL)})`;
+        if (on(x, y)) {
+          ink++;
+          expect(gilt, at).toContain(a[i]);
+          seen.add(a[i]);
+          // Its top edge lit, as the frame's bevel.
+          if (!on(x, y - 1)) expect(a[i], at).toBe(rgba(LETTER_LIGHT));
+        } else if (board[i] >>> 24 === 0xff && (on(x - 1, y - 1) || on(x, y - 1) || on(x - 1, y))) {
+          shadow++;
+          // The wood in the letter's shadow: darker than the board, never the board itself.
+          const lum = (c: number): number => (c & 0xff) + ((c >>> 8) & 0xff) + ((c >>> 16) & 0xff);
+          expect(lum(a[i]), at).toBeLessThanOrEqual(lum(board[i]));
+        } else expect(a[i], at).toBe(board[i]);
       }
       expect(ink, row.name).toBeGreaterThan(40);
+      expect(shadow, row.name).toBeGreaterThan(10);
+      expect(seen.size, `${row.name}: light, gilt and shade`).toBe(3);
     }
   });
 

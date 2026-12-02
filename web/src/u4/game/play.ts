@@ -63,7 +63,7 @@ import { afterStep, creaturesTurn, fire, fireRisk, follow, hazards, inWindow, sp
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
-import { easedKarma, keepsEighth, showVirtues } from './virtue.ts';
+import { easedKarma, keepsEighth } from './virtue.ts';
 import { movedSince, movesMark, pay, syncKarma } from './karma/engine.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
@@ -966,9 +966,9 @@ export class U4Play implements MoveWorld {
       else out.push(use);
     }
     // A camp that would heal (camp.ts campWanted, Ultima V's): after what the place itself offers, at the head of the
-    // rest. Else Hole up in its own place, below.
+    // rest. Else Camp in its own place, below.
     const camp: Offer = {
-      label: 'Hole up',
+      label: 'Camp',
       enabled: s.transport === ON_FOOT,
       ...(s.transport === ON_FOOT ? {} : { note: this.g.data.exe.items.common.onlyOnFoot }),
       act: () => {},
@@ -1005,15 +1005,13 @@ export class U4Play implements MoveWorld {
     out.push({ label: 'Wear armour', act: () => {}, run: () => readyCommand(this.g, this.useView, 'armour', true) });
     // Ztats (CMD_Ztats, ztats.ts): the party's pages - no turn, the clock still (the owner's).
     out.push({ label: plainName(this.g, 'Ztats'), act: () => {}, run: () => this.ztats(true) });
-    // The eight virtues' bands (virtue.ts, decision 4): a look, no turn.
-    out.push({ label: 'Virtues', act: () => {}, run: () => this.look('Virtues', () => showVirtues(this.g, this.visionView)) });
+    // The eight virtues' bands are the journal's Virtues page (journalPages.ts): no line of their own (the owner's,
+    // 2026-12-01).
     // The journal (journalScreen.ts, the port's): a look, no turn.
     out.push({ label: 'Journal', act: () => {}, run: () => this.look('Journal', () => journalScreen(this.g, this.journalView)) });
     // The world map (worldMap.ts, Ultima V's): a look, no turn - wherever the page has one (none below ground).
     if (this.g.hooks.showMap) out.push({ label: 'Map', act: () => {}, run: () => this.look('Map', () => this.worldMap()) });
-    // The mirror (mirror.ts, plan 8g): Ultima IV's world has none to look at, so its place's own line - in a castle,
-    // town or village, where Ultima V's hang - in Remastered; a look, no turn.
-    out.push({ label: 'Pass', act: () => this.pass() });
+    // No Pass: B passes (the owner's, 2026-12-01).
     return out;
   }
 

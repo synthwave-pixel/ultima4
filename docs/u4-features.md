@@ -57,6 +57,18 @@ as a ship's planks; the ship fights keep their deck. The title's view of
 Britannia (Return to the view) is drawn in the look chosen: Remastered's
 art, or a period look's own tiles; PC EGA keeps 1985's picture.
 
+**Playtest fixes (2026-12-01).** Before play, the title's box is grey and
+the questions asked over it (how you are addressed, Thine Adventure) are
+blue, to draw the eye to them. In Story and Modern the gypsy's table asks
+The Reading in the frame's copper, and Thy Virtue opens over it in blue.
+Choose thy virtue makes the virtue you name win each of the gypsy's
+questions it is in (three, in her knockout of seven); the others she sets
+against each other fall by chance. Each win raises that virtue and adds
+its gifts to strength, dexterity or intelligence, so the virtue you name
+starts strongest and the Avatar, of its class, sets out from its town. In Remastered
+the signs' letters are gilt cut into the board, lit above and shaded
+below, where they were one flat yellow.
+
 **Your own Avatar.** In the Remastered look a new character chooses a
 figure, skin, hair and clothes before a mirror, and Party looks on the
 Pause menu changes them again, anywhere but a fight. Ultima IV has no
@@ -80,19 +92,24 @@ The music and the effects each have their own level.
   where you stand: Enter at a town's gate, Board on a ship's square or the
   balloon's (Mount horse on a horse's), Open or Jimmy beside a door, Talk
   beside someone, Get chest on a chest, Climb or Descend on a ladder, and
-  always Cast, Peer at a gem (greyed without one), Mix, Search, Use, Ready,
-  Wear, Stats, Virtues, Journal, Map and Pass.
+  always Cast, Peer at a gem (greyed without one), Mix, Search, Use, Camp,
+  Ready, Wear, Stats, Journal and Map. B passes a turn, so the menu has no
+  Pass; the virtues are the Journal's Virtues page.
 - **Talk by the words you have heard.** Instead of typing a keyword, you
   choose from the words you have heard in the game, so a controller is
   enough. Cheats can add a word you know from elsewhere; Classic input
   lets you type anything, as in 1985. What you have not asked yet comes
-  first, Name, Look, Job and Health leading it; what you have heard is
-  greyed below, and Take leave comes first once you have heard it all.
-  Name greys when someone tells you their name on meeting, and Give once
-  someone who is not a beggar has said they need no gold. Join is offered
-  only to a town's companion, and only once you have asked their Job: 8 of
-  the 256 conversations can join. Typed with Classic input, Join can still
-  be asked of anyone, as in 1985.
+  first, Name, Look and Job leading it; what you have heard is greyed
+  below, and Take leave comes first once you have heard it all. The words
+  begin with a capital, as Ultima V's do. Name greys when someone tells
+  you their name on meeting. Health is offered only where it leads
+  somewhere - their question follows it, or their answer names one of
+  their own words - 33 of the 256 conversations; the rest only say they
+  are well. Give is offered only to the 12 beggars: anyone else only
+  refuses gold. Join is offered only to a town's companion, once you have
+  asked them anything; the companion of your own class cannot join, since
+  you took that place in the party, and says so. Typed with Classic input,
+  Health, Give and Join can still be asked of anyone, as in 1985.
 - **One press to cross rough ground.** Swamp, scrub, forest and hills can
   slow a step, and the wind can hold a ship sailing into it. In 1985 the
   step was lost and you pressed again. Now the step goes on by itself once
@@ -111,7 +128,9 @@ The music and the effects each have their own level.
   talks to them, as Talk does; anyone else is still in the way. Walking
   into a door opens it, and a locked one is jimmied with a key if you have
   one. "Blocked!" lets go the keys you typed ahead, and a door shutting is
-  heard only where you can see it.
+  heard only where you can see it. In Enhanced, the line under "Blocked!"
+  says what is in the way where the game can name it - "Mountains.", "A
+  wall.", "A locked door.", "A sign." - and Retro says "Blocked!" alone.
 - **A held direction stops at a new place.** Entering or leaving a town,
   a castle floor, a dungeon level, a fight starting or ending, or a
   moongate's jump lets go of the keys held down, so you don't walk on
@@ -125,9 +144,10 @@ The music and the effects each have their own level.
 - **"Journal updated"** in the log when someone tells you something the
   journal takes down. On a place or dungeon you have entered, X in the
   journal opens the map on it.
-- **Hole up when it would heal.** A's menu leads with Hole up when a camp
-  now would mend someone - hurt, short of magic or asleep - and says when
-  it would heal no one (one camp a hundred moves heals).
+- **Camp when it would heal.** A's menu leads with Camp (1985's Hole up)
+  when a camp now would mend someone - hurt, short of magic or asleep -
+  and says when it would heal no one (one camp a hundred moves heals).
+  Like 1985's, a camp asks for no number of hours.
 - **Walk into an evil creature in Britannia to attack it**, on foot or
   horseback; one that is not evil is still in the way, so no karma is lost
   by a bump.

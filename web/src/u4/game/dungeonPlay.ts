@@ -9,7 +9,7 @@
  * Controller first: the d-pad as 1985's arrows - up Advance, down Retreat, left and right turn (free: no turn passes) -
  * or, with the whole map up, by the compass (compassStep);
  * A opens what can be done here (Klimb or Descend on a ladder, Search first where something lies, Get chest, Ignite,
- * Use, Cast, Mix, Peer, Hole up, the map, Ztats, Virtues, Journal, Pass); B passes; Y casts; X, the attack, has none to
+ * Use, Cast, Mix, Peer, Camp, the map, Ztats, Journal); B passes; Y casts; X, the attack, has none to
  * make here. With Controller input a keyboard is that controller (keyboardPad.ts, the owner's): W A S D, Z, X, Q / C,
  * E / V, any other letter nothing. With Classic input the keyboard's letters as DNG_main's: C, D, G, H, I, K, M, P, S, U,
  * Z and Space; A B E F J L O T X Y "Not Here!" (a turn); anything else "Bad command" (none).
@@ -64,7 +64,6 @@ import { byCompass, MAP_NAMES } from './levelMap.ts';
 import { dungeonMapSource } from '../../game/dungeonMap.ts';
 
 import { corridorOf, slide } from './corridorView.ts';
-import { showVirtues } from './virtue.ts';
 import { enhanced, logCursor, printPrompt } from './enhanced.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
@@ -160,7 +159,7 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   if (hint) out.push(searchLine);
   if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen, true) });
   // A camp that would heal (camp.ts campWanted, Ultima V's): after what the cell offers, at the head of the rest.
-  const camp: Offer = { label: 'Hole up', run: async () => (await holeUp(g, screen.camp), true) };
+  const camp: Offer = { label: 'Camp', run: async () => (await holeUp(g, screen.camp), true) };
   const leadCamp = campWanted(g);
   if (leadCamp) out.push(camp);
   out.push({ label: counted('Ignite torch', s.torches), enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
@@ -204,12 +203,10 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
     });
   out.push({ label: plainName(g, 'Ztats'), run: () => ztatsCommand(g, screen.ztats, true) });
   // Looks that spend no turn, named in the log as Britannia's are (play.ts look), so the next prompt has a line of its own.
-  out.push({ label: 'Virtues', run: async () => (say('Virtues'), await showVirtues(g, screen.vision), 'held') });
   out.push({ label: 'Journal', run: async () => (say('Journal'), await journalScreen(g, screen.journal), 'held') });
   // The maps (worldMap.ts, Ultima V's), this level's the first page (placeMaps.ts, #84): a look, no turn.
   if (g.hooks.showMap) out.push({ label: 'Map', run: async () => (say('Map'), await g.hooks.showMap?.(false), 'held') });
-  // A move, as B's Pass (command): passed again, it folds with a count.
-  out.push({ label: 'Pass', run: async () => ((g.text.moving = true), say(g.data.exe.dungeon.lines.pass), true) });
+  // No Pass: B passes (command), folding with a count (the owner's, 2026-12-01).
   // In the dark with a torch to light, the torch first (Ultima V's offers.ts, the owner's, 2026-11-27): A twice is not
   // Klimb and out of the dungeon just entered on its ladder.
   if (s.flying === 0 && s.torches > 0) {

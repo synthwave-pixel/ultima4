@@ -127,7 +127,7 @@ describe('mana in sight: the bar on Cast or Mix in the Commands menu (Ultima Vâ€
       const { g, p } = party(2);
       g.options.tileSet = tileSet;
       const panels: Record<string, string> = {};
-      const seen = script(g, p, [Pad.A, 'Pass']); // the bar walked down past Cast and Mix
+      const seen = script(g, p, [Pad.A, 'Journal']); // the bar walked down past Cast and Mix
       const next = p.next!;
       p.next = () => {
         const m = g.menuShown;
@@ -147,7 +147,7 @@ describe('mana in sight: the bar on Cast or Mix in the Commands menu (Ultima Vâ€
         expect(panels.Mix).toContain('50/60');
       } else expect(panels.Cast).toContain('M:50');
       expect(panels.Cast, tileSet).toMatch(/M1 +(M: )?-/);
-      expect(panels.Search ?? panels.Pass).not.toContain('Mana');
+      expect(panels.Search ?? panels.Journal).not.toContain('Mana');
       expect(panels.Search ?? panels.Pass).toContain('100');
     }
   });

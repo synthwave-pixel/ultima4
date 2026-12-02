@@ -21,6 +21,7 @@ import { FakePlatform } from '../helpers.ts';
 import { field } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
 import { atShop, fakeView, said } from './shopHelpers.ts';
+import { script } from './menuScript.ts';
 import { memoryStore, party } from './magicHelpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -169,7 +170,7 @@ describe('the deed table (virtue.ts DEEDS)', () => {
     g.words.learn(g, 'bard');
     g.s.moves = 32;
     g.s.lastKarmaTalk = 0;
-    steps(g, p, ['bard', 'No', K.Escape]);
+    steps(g, p, ['Bard', 'No', K.Escape]);
     await talkTo(g, 'E');
     expect(p.log).toMatch(/You say: No/);
     expect(g.s.lastKarmaTalk).toBe(0);
@@ -179,7 +180,7 @@ describe('the deed table (virtue.ts DEEDS)', () => {
     h.g.words.learn(h.g, 'nature');
     h.g.s.moves = 32;
     h.g.s.lastKarmaTalk = 0;
-    steps(h.g, h.p, ['nature', 'No', 'nature', 'No', K.Escape]);
+    steps(h.g, h.p, ['Nature', 'No', 'Nature', 'No', K.Escape]);
     await talkTo(h.g, 'E');
     expect([h.g.s.karma[HUMILITY], h.g.s.lastKarmaTalk]).toEqual([60, 2]);
     // A boast sets it too (TALK.s:640-642): the No after it in the tier pays nothing.
@@ -188,7 +189,7 @@ describe('the deed table (virtue.ts DEEDS)', () => {
     b.g.words.learn(b.g, 'nature');
     b.g.s.moves = 32;
     b.g.s.lastKarmaTalk = 0;
-    steps(b.g, b.p, ['nature', 'Yes', 'nature', 'No', K.Escape]);
+    steps(b.g, b.p, ['Nature', 'Yes', 'Nature', 'No', K.Escape]);
     await talkTo(b.g, 'E');
     expect([b.g.s.karma[HUMILITY], b.g.s.lastKarmaTalk]).toEqual([45, 2]);
   });
@@ -222,7 +223,7 @@ describe('the deed table (virtue.ts DEEDS)', () => {
 
 describe('Classic’s throttles, in every mode (Classic’s column runs beside the new model)', () => {
   const RULES = ['classic', 'story', 'modern'] as const;
-  const no = ['nature', 'No'];
+  const no = ['Nature', 'No'];
 
   it('pays a humble answer once in the talk tier, the same townsman again in the next', async () => {
     for (const rules of RULES) {
@@ -541,7 +542,7 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     j.g.words.learn(j.g, 'nature');
     j.g.karma.elevated[HUMILITY] = true;
     j.g.s.karma[HUMILITY] = 0;
-    steps(j.g, j.p, ['nature', 'Yes', 'No', 'No', K.Escape]);
+    steps(j.g, j.p, ['Nature', 'Yes', 'No', 'No', K.Escape]);
     await talkTo(j.g, 'E');
     expect([j.g.s.karma[HUMILITY], j.g.karma.elevated[HUMILITY]]).toEqual([0, true]);
     expect(j.p.log).toMatch(/You say: No/);
@@ -627,29 +628,13 @@ describe('the virtues shown (decision 4)', () => {
     ]);
   });
 
-  it('shows the eight from A’s menu by controller alone, no turn, no numbers', async () => {
+  it('has no line of its own on A’s menu: the journal’s Virtues page shows the eight (the owner’s, 2026-12-01)', async () => {
     const { g, p } = beside(14);
-    g.options.rules = 'classic'; // g.s.karma as set (Story and Modern read the new model's meters into it)
-    g.s.karma = [0, 10, 25, 45, 70, 99, 50, 98];
-    g.s.moves = 100;
-    g.s.gems = 1; // (the bar steps over a grey line: none on the way)
-    steps(g, p, [Pad.A, 'Virtues', Pad.B]);
+    g.s.gems = 1;
+    const seen = script(g, p, [Pad.A, Pad.B]);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect(g.s.moves).toBe(100);
-    const rows = p.rows.map((r) => r.slice(1, 23).join(''));
-    const names = data.exe.names.slice(151, 159);
-    const words = ['\0', 'Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready', 'Seeking', 'Steadfast'];
-    // Each band on the line under its virtue, a space clear of the frame: "Spirituality" and "Steadfast" side by side
-    // were the view's whole width, run together and onto its edge.
-    names.forEach((name, v) => {
-      const at = rows.findIndex((r) => r.trimStart().startsWith(name));
-      expect(at, name).toBeGreaterThan(0);
-      expect(rows[at].trim()).toBe(name);
-      expect(rows[at + 1].trim()).toBe(words[v]);
-      for (const r of [rows[at], rows[at + 1]]) {
-        expect(r).not.toMatch(/\d/);
-        expect([r[0], r[21]], name).toEqual([' ', ' ']); // nothing against the frame, left or right
-      }
-    });
+    const commands = seen.find((m) => m.labels.includes('Journal'));
+    expect(commands?.labels).toBeDefined();
+    expect(commands?.labels).not.toContain('Virtues');
   });
 });

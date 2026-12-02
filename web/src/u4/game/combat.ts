@@ -553,7 +553,7 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const at = b.party[i];
   out.push({ label: 'Get chest', act: 'chest', enabled: !!at && b.field[at.y * 11 + at.x] === CHEST });
   out.push({ label: plainName(g, 'Ztats'), act: 'ztats' });
-  out.push({ label: 'Pass', act: 'pass' });
+  // No Pass: B passes the member's turn (the owner's, 2026-12-01).
   return out;
 }
 

@@ -100,11 +100,11 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     const shown = drive(g, p, LEAVE);
     await talkTo(g, 'E');
     // His second word (COMP) a virtue every Avatar knows from the start: compassion, offered from the first.
-    expect(shown[0]).toEqual(['Name', 'Look', 'Job', 'Health', 'compassion', 'Give', 'Take leave']);
+    expect(shown[0]).toEqual(['Name', 'Look', 'Job', 'Compassion', 'Take leave']);
     g.words.learn(g, 'the true nature of things');
     const again = drive(g, p, LEAVE);
     await talkTo(g, 'E');
-    expect(again[0]).toEqual(['Name', 'Look', 'Job', 'Health', 'nature', 'compassion', 'Give', 'Take leave']);
+    expect(again[0]).toEqual(['Name', 'Look', 'Job', 'Nature', 'Compassion', 'Take leave']);
   });
 
   it('learns the words the game answers to from what is said', async () => {
@@ -119,8 +119,8 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     const { g, p } = beside(14);
     g.words.learn(g, 'nature');
     g.s.karma[7] = 50;
-    // nature (the question's topic), then Yes.
-    drive(g, p, [K.Down, K.Down, K.Down, K.Down, Pad.A, Pad.A, ...LEAVE]);
+    // Nature (the question's topic), then Yes.
+    drive(g, p, [K.Down, K.Down, K.Down, Pad.A, Pad.A, ...LEAVE]);
     await talkTo(g, 'E');
     expect(p.log).toMatch(/You say:\s*Yes/);
     expect(g.s.karma[7]).toBe(45);
@@ -132,7 +132,7 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     g.s.karma[7] = 50;
     g.s.moves = 32;
     g.s.lastKarmaTalk = 0;
-    const no = [K.Down, K.Down, K.Down, K.Down, Pad.A, K.Down, Pad.A];
+    const no = [K.Down, K.Down, K.Down, Pad.A, K.Down, Pad.A];
     drive(g, p, [...no, ...no, ...LEAVE]);
     await talkTo(g, 'E');
     expect(g.s.karma[7]).toBe(60);
@@ -266,12 +266,11 @@ describe('the standard topics greyed', () => {
     expect(shown[0].get('Name')).toBe(true);
   });
 
-  it('greys Give once he needs no gold', async () => {
+  it('offers Give to a beggar alone, and keeps it lit after a gift (the owner’s, 2026-12-01)', async () => {
     const { g, p } = beside(14);
-    const shown = driveDim(g, p, ['Give', ...LEAVE]);
+    const shown = driveDim(g, p, LEAVE);
     await talkTo(g, 'E');
-    expect(p.log).toMatch(/I do not need thy gold/);
-    expect(shown[1].get('Give')).toBe(true);
+    expect(shown[0].has('Give')).toBe(false);
   });
 });
 
@@ -320,12 +319,14 @@ describe('Join on the menu', () => {
     expect(p.log).toMatch(/not experienced enough/);
   });
 
-  it('is not offered to the companion of the Avatar’s own class', async () => {
+  it('is offered to the companion of the Avatar’s own class too, whose refusal says why (the owner’s, 2026-12-01)', async () => {
     const { g, p } = beside(1);
     g.s.members[0].cls = 1; // a bard: Britain's companion is the bard
-    const shown = labels(g, p, ['Job', ...LEAVE]);
+    const shown = labels(g, p, ['Job', 'Join', ...LEAVE]);
     await talkTo(g, 'E');
-    expect(shown.every((l) => !l.includes('Join'))).toBe(true);
+    expect(shown.some((l) => l.includes('Join'))).toBe(true);
+    expect(p.log.replace(/\s+/g, ' ')).toMatch(/I cannot join thee\. .*Thou art the party's bard thyself\./);
+    expect(g.s.size).toBe(1);
   });
 
   it('may still be typed to anyone with letters input, as 1985', async () => {

@@ -139,10 +139,19 @@ describe("Ultima IV's log folds a walk", () => {
     const { g, p } = onGrass((at) => at(0, 0) === GRASS && at(0, -1) === GRASS && at(0, -2) === GRASS && at(0, -3) === MOUNTAINS);
     await held(g, p, [PAD.Up], 3);
     await play(g);
-    expect(log(p)).toEqual([`${PROMPT}North (x2)`, `${PROMPT}North`, 'Blocked!', PROMPT]);
+    // What is in the way said under it (move.ts blockedWords, the owner's, 2026-12-01).
+    expect(log(p)).toEqual([`${PROMPT}North (x2)`, `${PROMPT}North`, 'Blocked!', 'Mountains.', PROMPT]);
     const cells = (g.text as unknown as { cells: { cap: number }[][] }).cells;
     expect(cells[rowOf(p, `${PROMPT}North`)][0x18].cap).toBe(2);
     expect(cells[rowOf(p, `${PROMPT}North (x2)`)][0x18].cap).toBe(2);
+  });
+
+  it('folds bumps into the same mountains, Blocked! and what is in the way each with the count (Enhanced)', async () => {
+    const { g, p } = onGrass((at) => at(0, 0) === GRASS && at(0, -1) === MOUNTAINS);
+    p.keys.push(K.Up, K.Up, K.Up);
+    await play(g);
+    const rows = log(p);
+    expect(rows).toEqual([`${PROMPT}North (x3)`, 'Blocked! (x3)', 'Mountains. (x3)', PROMPT]);
   });
 
   it('folds a pass made again, B held', async () => {
@@ -162,12 +171,11 @@ describe("Ultima IV's log folds below ground", () => {
     expect(log(p).filter((r) => r.includes(left))).toEqual([`${PROMPT}${left} (x3)`]);
   });
 
-  it("folds a Pass chosen from A's menu as B's: one run of passes", async () => {
+  it("folds B's passes, A's menu having no Pass of its own (the owner's, 2026-12-01): one run of passes", async () => {
     const { g, p } = inDungeon();
     const pass = g.data.exe.dungeon.lines.pass.trim();
     g.s.flying = 200; // a torch's light left: no dark said between the passes
-    // B; A's menu, up from its first line round to its last (Pass), A; B.
-    p.keys.push(Pad.B, Pad.A, K.Up, Pad.A, Pad.B);
+    p.keys.push(Pad.B, Pad.B, Pad.B);
     await play(g);
     expect(log(p).filter((r) => r.includes(pass))).toEqual([`${PROMPT}${pass} (x3)`]);
   });

@@ -12,7 +12,6 @@
 import { choose } from '../../game/menu.ts';
 import type { Rules } from '../../game/settings.ts';
 import type { Party } from '../state/party.ts';
-import { U4_OWN } from '../ui/fonts.ts';
 import type { U4Game } from './game.ts';
 
 export const HONESTY = 0;
@@ -211,48 +210,4 @@ export function validVirtueState(d: unknown): VirtueState {
 export function bandWord(karma: number): string | null {
   if (karma === 0) return null;
   return ['Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready'][karma < 20 ? 0 : karma < 40 ? 1 : karma < 60 ? 2 : karma < 99 ? 3 : 4];
-}
-
-/** Ultima IV's own ankh (CHARSET's 0, in U4_OWN: the font the moons and the prompt are drawn in). */
-const ANKH = 0x00;
-/** The view's text cells (8 pixels each, inside the frame). */
-const VIEW = { left: 1, top: 1, right: 22, bottom: 22 };
-/**
- * Each virtue's name at column 2 and its band under it, indented: the longest name and band side by side
- * ("Spirituality", "Steadfast") would be the view's whole width, run together and onto the frame.
- */
-const NAME_AT = 2;
-const WORD_AT = 4;
-const TITLE_ROW = 2;
-const FIRST_ROW = 4;
-
-/**
- * The Virtues (the port's, decision 4: from A's menu, every mode, no turn): the eight in the view, each with its band
- * word or the ankh of an Eighth, till a key is pressed; then the view again.
- */
-export async function showVirtues(g: U4Game, view: { draw(): void; idle?(): void }): Promise<void> {
-  const t = g.text;
-  const was = t.current;
-  t.select(0);
-  t.clearArea(VIEW.left, VIEW.top, VIEW.right, VIEW.bottom);
-  const title = 'Virtues';
-  t.moveTo(VIEW.left + ((VIEW.right - VIEW.left + 1 - title.length) >> 1), TITLE_ROW);
-  g.print(title);
-  ALL.forEach((v) => {
-    const row = FIRST_ROW + v * 2;
-    t.moveTo(NAME_AT, row);
-    g.print(g.data.exe.names[151 + v]);
-    t.moveTo(WORD_AT, row + 1);
-    const word = bandWord(g.s.karma[v]);
-    if (word !== null) g.print(word);
-    else {
-      t.font = U4_OWN;
-      g.printChar(ANKH);
-      t.font = 0;
-    }
-  });
-  t.select(was);
-  g.p.flushKeys();
-  await g.p.waitKey(() => view.idle?.());
-  view.draw();
 }

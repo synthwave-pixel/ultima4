@@ -7,7 +7,8 @@ import { applyPatches, TALK_FIXES } from '../../src/u4/data/patches.ts';
 import { readTalk } from '../../src/u4/data/talk.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
-import { talkTo } from '../../src/u4/game/talk.ts';
+import { healthLeads, talkTo } from '../../src/u4/game/talk.ts';
+import { PLACE_FILES } from '../../src/u4/game/town.ts';
 import { PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { memoryStore } from './magicHelpers.ts';
@@ -64,17 +65,17 @@ describe('words heard as C_A4B4 hears them', () => {
     expect(learnt(g, 'Thou mayst beg; use it.')).toEqual(expect.arrayContaining(['beg', 'use', 'it']));
   });
 
-  it('offers Sprite’s BEG only once beg itself is heard, as beg', async () => {
+  it('offers Sprite’s BEG only once beg itself is heard, as Beg', async () => {
     const sprite = readTalk(data.files.get('BRITAIN.TLK')).find((r) => r?.keyword1.trim() === 'BEG' || r?.keyword2.trim() === 'BEG')!;
     const name = sprite.name.replace(/\s+/g, ' ');
     const early = await topics(BRITAIN, name, ['Beggars, begone!']);
     expect(early.filter((l) => /^beg/i.test(l))).toEqual([]);
-    expect(await topics(BRITAIN, name, ['Beggars, begone! Thou mayst beg.'])).toContain('beg');
+    expect(await topics(BRITAIN, name, ['Beggars, begone! Thou mayst beg.'])).toContain('Beg');
   });
 
-  it('offers Brigant’s IT as it, never items', async () => {
-    expect(await topics(DEN, 'Brigant', ['Such items, and it.'])).toContain('it');
-    expect(await topics(DEN, 'Brigant', ['Such items as these.'])).not.toContain('items');
+  it('offers Brigant’s IT as It, never Items', async () => {
+    expect(await topics(DEN, 'Brigant', ['Such items, and it.'])).toContain('It');
+    expect(await topics(DEN, 'Brigant', ['Such items as these.'])).not.toContain('Items');
   });
 
   it('hears a long word by its first four letters (Lord British’s health by heal), a four-letter keyword as before', () => {
@@ -135,17 +136,17 @@ describe('a keyword the health topic masked (C_A4B4 matches name, look, job and 
     });
   }
 
-  it('offers Calabrini’s HEAL by controller on a line of its own beside Health, once healing is heard', async () => {
+  it('offers Calabrini’s HEAL by controller on a line of its own, once healing is heard - not Health, which says only how she is (talk.ts healthLeads)', async () => {
     const { loc, r } = whereIs('Calabrini');
     const lines = await topics(loc, 'Calabrini', [r.question]);
-    expect(lines).toContain('Health');
-    expect(lines).toContain('healing');
+    expect(lines).toContain('Healing');
+    expect(lines).not.toContain('Health');
   });
 
   it('hears Estro’s first keyword by the research he names (RESE: the PC’s REAS a slip, the remasters’ fix)', async () => {
     const { loc, r } = whereIs('Estro');
     expect(r.keyword1).toBe('RESE');
-    expect(await topics(loc, 'Estro', [r.job])).toContain('research');
+    expect(await topics(loc, 'Estro', [r.job])).toContain('Research');
     expect(await typedTo('Estro', 'research')).toContain(said(r.answer1));
     // A file with another byte there (a mod's) is left as it is, as every patch leaves one.
     const tlk = u4Files().get('LYCAEUM.TLK').slice();
@@ -158,5 +159,17 @@ describe('a keyword the health topic masked (C_A4B4 matches name, look, job and 
   it('still gives the health of anyone with no such keyword to heal typed', async () => {
     const { r } = whereIs('Shawn');
     expect(await typedTo('Shawn', 'heal')).toContain(said(r.health));
+  });
+});
+
+describe('Health offered where it leads somewhere (talk.ts healthLeads; the owner’s, 2026-12-01)', () => {
+  const all = PLACE_FILES.flatMap((base) => readTalk(data.files.get(`${base}.TLK`)).filter((r) => r !== null));
+  it('offers it to the 33 whose question follows it or whose answer says a keyword of theirs, of the 256', () => {
+    expect(all).toHaveLength(256);
+    const leads = all.filter(healthLeads);
+    expect(leads).toHaveLength(33);
+    for (const r of all.filter((x) => x.questionAfter === 'health')) expect(healthLeads(r), r.name).toBe(true);
+    // Sprite's health is her starving, a keyword of hers.
+    expect(healthLeads(all.find((r) => r.name.trim() === 'Sprite')!)).toBe(true);
   });
 });

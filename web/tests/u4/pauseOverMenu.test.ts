@@ -125,7 +125,7 @@ describe("Start in Britannia's command menu", () => {
       if (s?.title === 'Paused') return PAD.B;
       if (s?.title === 'Commands' && !back) {
         back = s;
-        // Up from the top: the last line, Pass.
+        // Up from the top: the last line, the Journal (no Pass: B passes).
         return PAD.Up;
       }
       if (s?.title === 'Commands') return PAD.A;
@@ -134,8 +134,8 @@ describe("Start in Britannia's command menu", () => {
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(seen.some((s) => s?.title === 'Paused')).toBe(true);
     expect(back!.at).toBe(seen[1].at);
-    expect(seen.at(-2)?.labels[seen.at(-2)!.at]).toBe('Pass');
-    expect(p.log).toContain('Pass');
+    expect(seen.at(-2)?.labels[seen.at(-2)!.at]).toBe('Journal');
+    expect(p.log).toContain('Journal');
   });
 
   it("at the prompt itself Start's Pause saves, where 1985 saves (Britannia)", async () => {

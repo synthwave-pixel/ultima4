@@ -212,6 +212,26 @@ function plate(p: { glyph: string; left: boolean; right: boolean }, font: Uint8A
 
 /** The letters' ink on the board (plan 8f): the toned yellow, gilt on the dark wood (and on 1985's plate, where it stands in). */
 export const LETTER_INK = TONED[14];
+/**
+ * The gilt's light and shade (the owner's, 2026-12-01: the letters were flat): its top and left edges lit, its foot
+ * and right edges in shade, as the frame's copper is bevelled - and the board under a letter's lower right in its
+ * shadow, so each letter stands carved and gilt on the wood rather than painted flat.
+ */
+export const LETTER_LIGHT = 0xf8ecb0;
+export const LETTER_SHADE = 0xa8822e;
+/** How much of the board's light its letters' shadow leaves. */
+const SHADOW = 0.4;
+
+/**
+ * A colour (RGBA in memory order) darkened to `k` of its light - never quite black, the figures' outline's colour
+ * (standardArt.ts OUTLINE_COLOUR), which a sign has none of.
+ */
+const dimmed = (c: number, k: number): number =>
+  (0xff000000 |
+    (Math.max(1, Math.round(((c >>> 16) & 0xff) * k)) << 16) |
+    (Math.max(1, Math.round(((c >>> 8) & 0xff) * k)) << 8) |
+    Math.max(1, Math.round((c & 0xff) * k))) >>>
+  0;
 
 /** A sign's letter on the plain board's square (`board`, CELL x CELL), the lettering's glyph doubled: the board alone without a font. */
 function lettered(board: Uint32Array, glyph: string, font: Uint8Array | null): Uint32Array {
@@ -219,7 +239,14 @@ function lettered(board: Uint32Array, glyph: string, font: Uint8Array | null): U
   if (!font || !glyph) return out;
   const code = glyph.charCodeAt(0);
   const g = font.subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
-  for (let i = 0; i < CELL * CELL; i++) if (g[((i / CELL) >> 1) * 32 + ((i % CELL) >> 1)]) out[i] = rgba(LETTER_INK);
+  const on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < 32 && y < 32 && !!g[y * 32 + x];
+  for (let i = 0; i < CELL * CELL; i++) {
+    const [x, y] = [(i % CELL) >> 1, ((i / CELL) | 0) >> 1];
+    if (on(x, y)) {
+      const ink = !on(x, y - 1) || !on(x - 1, y) ? LETTER_LIGHT : !on(x, y + 1) || !on(x + 1, y) ? LETTER_SHADE : LETTER_INK;
+      out[i] = rgba(ink);
+    } else if (out[i] >>> 24 === 0xff && (on(x - 1, y - 1) || on(x, y - 1) || on(x - 1, y))) out[i] = dimmed(out[i], SHADOW); // the wood, not the clear about it
+  }
   return out;
 }
 

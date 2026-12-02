@@ -65,7 +65,6 @@ const doubled = (raw: string): boolean => raw.split('\n').some((line) => line.sp
 
 describe('the prompt after a look that spends no turn', () => {
   for (const [name, script] of [
-    ['Virtues', [Pad.A, 'Virtues', Pad.B]],
     ['Journal', [Pad.A, 'Journal', Pad.B]],
     ['Ztats', [Pad.A, 'Stats', Pad.B]],
   ] as const)

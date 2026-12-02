@@ -51,7 +51,7 @@ describe('talk, by controller alone', () => {
     const menus: string[][] = [];
     // Each line by its name, as the menus order them now (what is not asked first): Talk (east), Job, the word his
     // job's answer teaches, No to his question, then away.
-    steps(g, p, [Pad.A, 'Talk (east)', 'Job', 'nature', 'No', K.Escape]);
+    steps(g, p, [Pad.A, 'Talk (east)', 'Job', 'Nature', 'No', K.Escape]);
     const next = p.next!;
     p.next = () => {
       menus.push([...(g.menuShown?.labels ?? [])]);
@@ -59,7 +59,7 @@ describe('talk, by controller alone', () => {
     };
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(menus.find((m) => m.length)?.[0]).toBe('Talk (east)'); // the first key is the play loop's, no menu up
-    expect(menus.some((m) => m.includes('nature'))).toBe(true);
+    expect(menus.some((m) => m.includes('Nature'))).toBe(true);
     expect(p.log).toMatch(/You say: No/);
     expect(classicKarma(g)[7]).toBe(60); // Classic's humility 10, in every mode
     expect(p.log).toMatch(/Bye\./);
@@ -103,18 +103,20 @@ function talkMenusLabelled(g: U4Game, p: FakePlatform, keys: number[]): { title:
 }
 
 describe('the talk menus put what has not been asked first (Ultima V’s sayMenu, the owner’s, 2026-11-27)', () => {
-  it("a townsman's: Look asked, the next opens on the first not asked, Look dimmed below them, Join and Give", async () => {
+  it("a townsman's: Look asked, the next opens on the first not asked, Look dimmed below them; no Health that says only he is well, no Give for one not a beggar (the owner's, 2026-12-01)", async () => {
     const { g, p } = beside();
     const shown = talkMenusLabelled(g, p, [K.Down, Pad.A, K.Escape]);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     const asks = shown.filter((m) => m.title === 'Your Interest');
-    expect(asks[0].labels.slice(0, 4)).toEqual(['Name', 'Look', 'Job', 'Health']);
+    expect(asks[0].labels.slice(0, 3)).toEqual(['Name', 'Look', 'Job']);
+    for (const m of asks) expect(m.labels).not.toEqual(expect.arrayContaining(['Health']));
+    for (const m of asks) expect(m.labels).not.toEqual(expect.arrayContaining(['Give']));
     const next = asks[1];
     expect(next.at).toBe(0);
-    expect(next.labels.slice(0, 3)).toEqual(['Name', 'Job', 'Health']);
+    expect(next.labels.slice(0, 2)).toEqual(['Name', 'Job']);
     const look = next.labels.indexOf('Look');
     expect(next.dim[look]).toBe(true);
-    expect(look).toBeGreaterThan(next.labels.indexOf('Give'));
+    expect(look).toBeGreaterThan(next.dim.indexOf(false));
     expect(next.labels.at(-1)).toBe('Take leave');
     // Nothing dimmed above anything not.
     const firstDim = next.dim.indexOf(true);

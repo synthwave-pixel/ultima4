@@ -140,14 +140,15 @@ describe("A's menu's commands name themselves", () => {
     expect(rows.slice(-3)).toEqual([`${PROMPT}Save game`, '(saved)', PROMPT]);
   });
 
-  it("below, the Journal and Virtues name themselves as Britannia's do: no bare prompt left", async () => {
+  it("below, the Journal and the Map name themselves as Britannia's do: no bare prompt left", async () => {
     const { g, p } = inDungeon();
     g.s.flying = 200;
-    script(g, p, ['Journal', Pad.B, 'Virtues', Pad.B]);
+    g.hooks.showMap = async () => {};
+    script(g, p, ['Journal', Pad.B, 'Map', Pad.B]);
     await play(g);
     const rows = log(p);
     expect(rows).toContain(`${PROMPT}Journal`);
-    expect(rows).toContain(`${PROMPT}Virtues`);
+    expect(rows).toContain(`${PROMPT}Map`);
     expect(rows.slice(0, -1)).not.toContain(PROMPT);
   });
 });

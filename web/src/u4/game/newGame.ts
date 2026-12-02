@@ -12,7 +12,7 @@
  */
 
 import { DEFAULT_APPEARANCE, LADY } from '../../game/appearance.ts';
-import { askAddress, askAdventure, askName } from '../../game/characterQuestions.ts';
+import { askAddress, askName } from '../../game/characterQuestions.ts';
 import { choose } from '../../game/menu.ts';
 import { readNpcs } from '../data/maps.ts';
 import type { TitleTables } from '../data/titleExe.ts';
@@ -25,10 +25,31 @@ import type { Indexed } from '../data/shapes.ts';
 import { storyArt } from '../ui/storyPicture.ts';
 import { StoryScreen } from './storyScreen.ts';
 import { syncKarma } from './karma/engine.ts';
+import { COPPER, inTone } from './tone.ts';
 import { newKarmaRecord } from './karma/record.ts';
 
 /** Ultima IV came out in 1985: Classic plays it as it was then. */
 export const CLASSIC_YEAR = 1985;
+/**
+ * Thine Adventure's three rules, each with its note: Ultima V's question (characterQuestions.ts askAdventure) in
+ * Ultima IV's words - its Modern eases no fight, and Story's easing is the one there is (docs/u4-features.md, The
+ * rules; the owner's, 2026-12-01).
+ */
+export const ADVENTURES = [
+  { label: 'Modern (recommended)', note: 'Poison, hunger never kill. XP shared.' },
+  { label: `Classic (as in ${CLASSIC_YEAR})`, note: `As in ${CLASSIC_YEAR}: deadly, XP unshared.` },
+  { label: 'Story (relaxed)', note: 'As Modern, never hungry; fights eased.' },
+];
+
+/** How hard a game the new character has (Ultima V's question, its answers Ultima IV's); B leaves the rules as they are. */
+async function askAdventure(g: U4Game): Promise<void> {
+  const i = await choose(g, 'Thine Adventure', ADVENTURES, 0, true);
+  if (i < 0) return;
+  const o = g.options;
+  o.rules = i === 1 ? 'classic' : i === 0 ? 'modern' : 'story';
+  g.hooks.applyOptions?.(o);
+}
+
 /** The Avatar's name: eleven letters at most (C_2656, its limit of 12 less one). */
 export const NAME_MAX = 11;
 
@@ -190,7 +211,7 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
       break;
     }
   }
-  await askAdventure(g, CLASSIC_YEAR);
+  await askAdventure(g);
   // The story (C_2883) on a screen of its own, the title gone (Enhanced's copper too, as Ultima V's gypsy's pages), and
   // its creatures with it: the menus' waits no longer turn them over the pictures.
   g.titleIdle = null;
@@ -225,10 +246,10 @@ async function theReading(g: U4Game, t: TitleTables, s: StoryScreen): Promise<{ 
   if (g.options.rules === 'classic') return consultGypsy(g, t, s);
   const items = [
     { label: 'Consult the gypsy', note: 'Her cards decide thy path, as in 1985.' },
-    { label: 'Choose thy virtue', note: 'Name the virtue thy path follows; it wins each of its questions.' },
+    { label: 'Choose thy virtue', note: 'Thy virtue wins all its cards; the rest fall by chance.' },
   ];
   for (;;) {
-    const i = await choose(g, 'The Reading', items, 0, true);
+    const i = await inTone(g, COPPER, () => choose(g, 'The Reading', items, 0, true));
     if (i === 0) return consultGypsy(g, t, s);
     if (i !== 1) continue;
     const virtue = await chooseVirtue(g);

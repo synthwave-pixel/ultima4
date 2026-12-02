@@ -3,7 +3,7 @@ import { K, Pad } from '../../src/game/io.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { CLASSIC_YEAR, gypsy, newGame, newParty, readingFor } from '../../src/u4/game/newGame.ts';
+import { ADVENTURES, CLASSIC_YEAR, gypsy, newGame, newParty, readingFor } from '../../src/u4/game/newGame.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 import { picture } from '../../src/data/images.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
@@ -387,5 +387,16 @@ describe('the title’s box at the mirror', () => {
     expect(border.trim()).toBe('');
     expect(p.rows[23].join('').trim()).not.toBe('');
     useStore();
+  });
+});
+
+describe('Thine Adventure in Ultima IV’s words (the owner’s, 2026-12-01)', () => {
+  it('says no fight is eased in Modern, and Story’s fights eased, not eased more', () => {
+    const [modern, classic, story] = ADVENTURES;
+    expect(modern.label).toMatch(/^Modern/);
+    expect(modern.note).not.toMatch(/eased/i);
+    expect(classic.note).toContain(String(CLASSIC_YEAR));
+    expect(story.note).toMatch(/fights eased\.$/);
+    expect(story.note).not.toMatch(/more/);
   });
 });

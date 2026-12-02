@@ -1028,7 +1028,7 @@
     const horse = B.onHorse();
     if (horse) await B.cmd(/^Dismount$/);
     await B.toPrompt();
-    await B.cmd(/^Hole up$/);
+    await B.cmd(/^(Camp|Hole up)$/);
     await B.toPrompt();
     if (horse) await B.mount(true);
     B.note('rest', { hp: s.members.slice(0, s.size).map((m) => m.hp) });
@@ -3046,7 +3046,7 @@
     if (B.onHorse()) await B.cmd(/^Dismount$/);
     await B.toPrompt();
     if (Math.floor(g.s.moves / 100) === g.s.lastCamp) await B.toNextHundred();
-    await B.cmd(/^Hole up$/);
+    await B.cmd(/^(Camp|Hole up)$/);
     await B.toPrompt();
     return 'camped';
   };
@@ -5169,7 +5169,7 @@
       // The poisoned cured where Cure is mixed (poison takes a point a move and nothing mends while it lasts).
       if (goal.abyss !== undefined && curedAt !== s.moves && (curedAt = s.moves) && (await B.cureAll())) continue;
       if (goal.abyss !== undefined && s.lastCamp !== Math.floor(s.moves / 100) && partyBelow(0.5)) {
-        await dCmd(/^Hole up$/);
+        await dCmd(/^(Camp|Hole up)$/);
         B.note('camped below', { z: s.z, hp: s.members.slice(0, s.size).map((m) => m.hp) });
         continue;
       }

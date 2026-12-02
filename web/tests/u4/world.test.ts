@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readNpcs, worldTile } from '../../src/u4/data/maps.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { GATE_OPEN, Moons } from '../../src/u4/game/moons.ts';
-import { awake, board, endTurn, HORSE_W, move, ON_FOOT, SHIP_W, windTurn, xit, type MoveWorld } from '../../src/u4/game/move.ts';
+import { awake, blockedWords, board, endTurn, HORSE_W, move, ON_FOOT, SHIP_W, windTurn, xit, type MoveWorld } from '../../src/u4/game/move.ts';
 import { around, layThings, raycast, UNSEEN, worldWindow } from '../../src/u4/game/view.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 import { u4Files } from './helpers.ts';
@@ -320,5 +320,19 @@ describe('a turn’s end (C_1C53)', () => {
   it('turns the wind a quarter one time in 64', () => {
     expect(windTurn(1, () => 0)).toBe(0); // 0 and then 0: one back
     expect(windTurn(1, (m) => (m === 0xfc ? 4 : 0))).toBe(1);
+  });
+});
+
+describe('Blocked! and what is in the way (move.ts blockedWords; the owner’s, 2026-12-01)', () => {
+  it('names the terrain and fittings in Enhanced, each line within the log’s fifteen columns; Retro says 1985’s alone', () => {
+    expect(blockedWords(0x08, true)).toBe('Blocked!\nMountains.');
+    expect(blockedWords(0x39, true)).toBe('Blocked!\nA wall.');
+    expect(blockedWords(0x3a, true)).toBe('Blocked!\nA locked door.');
+    expect(blockedWords(0x61, true)).toBe('Blocked!\nA sign.');
+    expect(blockedWords(0x08, false)).toBe('Blocked!');
+    // Anything it cannot name - a person, the grass a ship runs onto - is 1985's word alone.
+    expect(blockedWords(0x52, true)).toBe('Blocked!');
+    expect(blockedWords(0x04, true)).toBe('Blocked!');
+    for (let t = 0; t < 0x80; t++) for (const line of blockedWords(t, true).split('\n')) expect(line.length, t.toString(16)).toBeLessThanOrEqual(15);
   });
 });

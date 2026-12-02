@@ -122,6 +122,22 @@ describe('JOIN (TLK_join)', () => {
     expect(g.s.size).toBe(1);
   });
 
+  it('offers Join after his question offers it, and says why the companion of the Avatar’s own class cannot join (the owner’s, 2026-12-01)', async () => {
+    // Iolo's music liked, then Join: he joins a mage.
+    const mage = beside(1, (g) => void (g.s.members[0].cls = 0));
+    steps(mage.g, mage.p, ['Job', 'Play', 'Yes', 'Join']);
+    await talkTo(mage.g, 'E');
+    expect(mage.g.s.size).toBe(2);
+    // A bard Avatar: Join is on his menu still, and his refusal says why - Iolo's place in the party is the Avatar's
+    // (newGame.ts newParty).
+    const bard = beside(1, (g) => void (g.s.members[0].cls = 1));
+    steps(bard.g, bard.p, ['Join', K.Escape]);
+    await talkTo(bard.g, 'E');
+    expect(bard.p.log).toMatch(/He says: I\s+cannot join thee\./);
+    expect(bard.p.log.replace(/\s+/g, ' ')).toMatch(/Thou art the party's bard thyself\./);
+    expect(bard.g.s.size).toBe(1);
+  });
+
   it('never takes a ninth, nor one already in the party', async () => {
     const full = beside(1, (g) => {
       g.s.size = 8;
@@ -176,10 +192,15 @@ describe('GIVE (TLK_give)', () => {
     expect(p.log).toMatch(/Thou hast not\s+that much gold!/);
   });
 
-  it('keeps his gold from anyone not a beggar', async () => {
+  it('keeps his gold from anyone not a beggar, asked by typing GIVE as 1985: no Give on his menu (the owner’s, 2026-12-01)', async () => {
+    const shown = beside(14);
+    steps(shown.g, shown.p, ['Job', K.Escape]);
+    await talkTo(shown.g, 'E');
+    expect(shown.g.menuShown?.labels ?? []).not.toContain('Give');
     const { g, p } = beside(14);
+    g.options.input = 'letters';
     g.s.gold = 100;
-    steps(g, p, ['Give', K.Escape]);
+    p.keys.push(...[...'give\r\r'].map((c) => c.charCodeAt(0)));
     await talkTo(g, 'E');
     expect(g.s.gold).toBe(100);
     expect(p.log).toMatch(/I do not need\s+thy gold\./);

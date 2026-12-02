@@ -137,9 +137,43 @@ export function windLets(wind: number, moves: number, d: number): boolean {
 /** sound(0): a step's click, a horse's on horseback. */
 const click = (w: MoveWorld): EffectName => (w.p.transport === HORSE_W || w.p.transport === HORSE_E ? 'hoofstep' : 'footstep');
 
-/** w_Blocked (C_29C3): said, and sound(1). */
-function blocked(w: MoveWorld): void {
-  w.say('Blocked!');
+/**
+ * What bars the way, said on its own line under "Blocked!" in Enhanced (the port's words, the owner's, 2026-12-01):
+ * the terrain and the fittings a party walks into (artMap.ts's names), each within the fifteen-column log's row. People, ships and the like are left
+ * unsaid - walking into someone talks or attacks (play.ts command) - and so is anything else.
+ */
+const IN_THE_WAY: Record<number, string> = {
+  0x00: 'Deep water.',
+  0x01: 'Water.',
+  0x02: 'Shallows.',
+  0x08: 'Mountains.',
+  0x0d: 'Castle wall.',
+  0x0f: 'Castle wall.',
+  0x30: 'A pillar.',
+  0x37: 'Boulders.',
+  0x39: 'A wall.',
+  0x3a: 'A locked door.',
+  0x3b: 'A door.',
+  0x3d: 'An ankh.',
+  0x45: 'Energy field.',
+  0x4b: 'A campfire.',
+  0x7a: 'A counter.',
+  0x7b: 'A counter.',
+  0x7c: 'A counter.',
+  0x7d: 'A counter.',
+  0x7f: 'A wall.',
+};
+for (let t = 0x60; t <= 0x79; t++) IN_THE_WAY[t] = 'A sign.';
+
+/** "Blocked!", in Enhanced with what is in the way where the port can name it (IN_THE_WAY); Retro's 1985's alone. */
+export function blockedWords(tile: number, enhanced: boolean): string {
+  const what = enhanced ? IN_THE_WAY[tile] : undefined;
+  return what ? `Blocked!\n${what}` : 'Blocked!';
+}
+
+/** w_Blocked (C_29C3): said - with what is there (`tile`, blockedWords) - and sound(1). */
+function blocked(w: MoveWorld, tile = -1): void {
+  w.say(blockedWords(tile, !!w.foldWords));
   w.effect?.('blocked');
   w.flushKeys?.();
 }
@@ -171,11 +205,11 @@ function step(w: MoveWorld, d: Dir, again: boolean): Moved {
   const a = w.around();
   const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
   if (d === 'N' && (a.here === CASTLE_MIDDLE || (t !== CASTLE_MIDDLE && !WALKABLE.has(t)))) {
-    blocked(w);
+    blocked(w, a.here === CASTLE_MIDDLE ? -1 : t);
     return 'stayed';
   }
   if (d !== 'N' && !WALKABLE.has(t)) {
-    blocked(w);
+    blocked(w, t);
     return 'stayed';
   }
   if (slowed(w, t)) {
