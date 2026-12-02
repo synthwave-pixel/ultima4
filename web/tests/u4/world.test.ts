@@ -2,7 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { readNpcs, worldTile } from '../../src/u4/data/maps.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { GATE_OPEN, Moons } from '../../src/u4/game/moons.ts';
-import { awake, blockedWords, board, endTurn, HORSE_W, move, ON_FOOT, SHIP_W, windTurn, xit, type MoveWorld } from '../../src/u4/game/move.ts';
+import {
+  awake,
+  blockedWords,
+  board,
+  endTurn,
+  HORSE_W,
+  move,
+  ON_FOOT,
+  SHIP_W,
+  windTurn,
+  xit,
+  type MoveWorld,
+} from '../../src/u4/game/move.ts';
 import { around, layThings, raycast, UNSEEN, worldWindow } from '../../src/u4/game/view.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 import { u4Files } from './helpers.ts';
@@ -333,6 +345,7 @@ describe('Blocked! and what is in the way (move.ts blockedWords; the owner’s, 
     // Anything it cannot name - a person, the grass a ship runs onto - is 1985's word alone.
     expect(blockedWords(0x52, true)).toBe('Blocked!');
     expect(blockedWords(0x04, true)).toBe('Blocked!');
-    for (let t = 0; t < 0x80; t++) for (const line of blockedWords(t, true).split('\n')) expect(line.length, t.toString(16)).toBeLessThanOrEqual(15);
+    for (let t = 0; t < 0x80; t++)
+      for (const line of blockedWords(t, true).split('\n')) expect(line.length, t.toString(16)).toBeLessThanOrEqual(15);
   });
 });
