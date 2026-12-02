@@ -339,7 +339,6 @@ A pre-release for testers.
   New Story and Modern games start in Ultima V, Classic in Ultima IV.
 - Lord British's castle is entered like any town in Story and Modern, and
   its map no longer fails to open.
-- A ship boarded from horseback, the horse left ashore.
 - The journal: a virtue's counts sit behind Y: Hint; a shrine you have
   heard of shows on its virtue's page and on the world map.
 - Look on A's menu, Locate with a sextant, Use leaving out what cannot
