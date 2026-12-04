@@ -208,7 +208,12 @@ The music and the effects each have their own level.
   - **Dispel** stays beside you.
 - **Auto combat** (Pause menu): All fights the battle for the whole party,
   Allies for everyone but the Avatar while you play the Avatar yourself;
-  B twice, quickly, stops it. It spares the innocent.
+  B twice, quickly, stops it. It fights as the Avatar would: it never
+  strikes a foe that is fleeing - the mercy a victory counts - and lets it
+  run, and it never strikes the innocent. A fight a creature that is not
+  evil began, it leaves, each member by the shortest way off the field
+  (none while a member on it sleeps); one the party began, or a dungeon
+  room, it hands back with only the innocent left.
 - **Party order** (Pause menu), and **Solo** on a fight's menu: one member
   acts while the others pass.
 - **A fight you can see.** 1985's hit tiles along every shot, blow and spell,

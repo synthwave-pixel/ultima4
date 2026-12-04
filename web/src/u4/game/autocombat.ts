@@ -11,14 +11,19 @@
  * meanwhile is let go. A fight going nowhere - thirty turns, or twelve rounds, with no foe hurt or down - is handed back,
  * at once where only foes that never move (a mimic, a reaper) are left and no member can reach one; a dungeon room
  * with no foe left is handed back at once for the rest of its fight, the way out being the player's.
- * The innocent (a townsman, a creature not evil) are left alone in a fight the party began, in every mode (the
- * owner's): theirs is the player's choice, as killing one costs karma in Modern; with only they left, it is handed back.
+ * It plays as the Avatar would (the owner's, 2026-12-04: "assume that the player wants to be the Avatar"), in every
+ * mode: a foe fleeing (under FLEEING's hit points, blows.ts) is let go, never struck - the mercy a victory counts
+ * (combat.ts victory) - the turn passed while only such are left; and the innocent (a townsman, a creature not evil)
+ * are never struck. In a fight the party began, theirs is the player's choice, as killing one costs karma in Modern:
+ * with only they left, it is handed back, as a dungeon room is, its way out the player's. A fight one of them began
+ * is left - each member by the shortest way off the field, fleeing the innocent being no wrong (combat.ts fleeCosts) -
+ * but never while a member on the field sleeps, who would be left to it.
  */
 
 import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { saveOptions, type AutoCombat } from '../../game/settings.ts';
 import type { Battle } from './battle.ts';
-import { notEvil } from './blows.ts';
+import { FLEEING, notEvil } from './blows.ts';
 import { foeAt, memberAt, noneCanAct, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { padKey } from './keyboardPad.ts';
@@ -100,8 +105,10 @@ export function autoShown(g: U4Game): boolean {
   return b.party.some((at, i) => at !== null && autoPlays(g, i));
 }
 
-/** Whether auto combat leaves foe `f` alone: the innocent, in a fight the party began. */
-const spared = (b: Battle, f: { base: number }): boolean => b.provoked && notEvil(f.base);
+/** Whether auto combat hands the fight back for foe `f`: the innocent, in a fight the party began or a room. */
+const spared = (b: Battle, f: { base: number }): boolean => (b.provoked || b.room !== null) && notEvil(f.base);
+/** Whether auto combat never strikes foe `f`: the innocent, or one fleeing (the Avatar's mercy). */
+const letBe = (f: { base: number; hp: number }): boolean => notEvil(f.base) || f.hp < FLEEING;
 
 /**
  * The foes member `i` would strike from where they stand: snap.ts's, a dagger or oil at arm's length alone, the
@@ -113,7 +120,7 @@ function strikes(g: U4Game, i: number): SnapTarget[] {
   const w = g.s.members[i].weapon;
   const near = w === DAGGER || w === OIL;
   return snapTargets(g, i)
-    .filter((t) => !spared(b, b.foes[t.foe]!))
+    .filter((t) => !letBe(b.foes[t.foe]!))
     .filter((t) => !near || beside(g, at, b.foes[t.foe]!));
 }
 
@@ -153,6 +160,34 @@ function firstStep(g: U4Game, i: number, harm: boolean): Dir | null {
     }
   } finally {
     [at.x, at.y] = [x0, y0];
+  }
+  return null;
+}
+
+/**
+ * The first step of member `i`'s shortest way off the field (a fight left: fleeing), over what they can step onto and,
+ * where another way is open, nothing that hurts; null where none is open.
+ */
+function wayOff(g: U4Game, i: number, harm: boolean): Dir | null {
+  const b = g.battle!;
+  const at = b.party[i]!;
+  const first = new Map<number, Dir>();
+  const queue: [number, number][] = [[at.x, at.y]];
+  const seen = new Set([at.y * 11 + at.x]);
+  for (let q = 0; q < queue.length; q++) {
+    const [x, y] = queue[q];
+    for (const d of DIRS) {
+      const [nx, ny] = [x + STEP[d][0], y + STEP[d][1]];
+      const step = first.get(y * 11 + x) ?? d;
+      if (nx < 0 || ny < 0 || nx > 10 || ny > 10) return step;
+      const n = ny * 11 + nx;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      const t = b.field[n];
+      if (foeAt(b, nx, ny) >= 0 || memberAt(b, nx, ny) >= 0 || !walkable(t) || (!harm && HARMFUL.has(t))) continue;
+      first.set(n, step);
+      queue.push([nx, ny]);
+    }
   }
   return null;
 }
@@ -250,8 +285,8 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
     say('Room cleared');
     return [];
   }
-  // Only the innocent left, in a fight the party began: theirs is the player's choice.
-  if (b.foes.some(Boolean) && b.foes.every((f) => !f || spared(b, f))) {
+  // Only the innocent (and the fleeing) left, in a fight the party began or a room: theirs is the player's choice.
+  if (b.foes.some((f) => f && spared(b, f)) && b.foes.every((f) => !f || spared(b, f) || f.hp < FLEEING)) {
     say('Auto combat spares the innocent');
     handBack(g, w, say);
     return [];
@@ -273,6 +308,16 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
     handBack(g, w, say);
     return [];
   }
+  // Nothing left to strike - the innocent, who began it, and the fleeing alone - and a creature not evil among them: the
+  // fight left, each member by the shortest way off the field, while none on it sleeps (who would be left to it). The
+  // idle turns are not counted while the party goes.
+  if (b.foes.every((f) => !f || letBe(f)) && b.foes.some((f) => f && notEvil(f.base))) {
+    if (b.party.some((p, j) => p && g.s.members[j].status === 'S')) return [K.Space];
+    const off = wayOff(g, i, false) ?? wayOff(g, i, true);
+    if (!off) return [K.Space];
+    w.idle = 0;
+    return [DIR_KEY[off]];
+  }
   // Oil is thrown (a range asked, a flask spent) unless it is the last one kept (combat.ts keepsLast): the player's turn.
   const m = g.s.members[i];
   if (m.weapon === OIL && !(g.options.rules !== 'classic' && g.s.weapons[OIL] === 0)) return [];
@@ -286,7 +331,7 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   }
   // A foe beside and none to strike (a halberd reaches two squares, not one): backing away, it would only follow.
   const at = g.battle!.party[i]!;
-  if (b.foes.some((f) => f && !spared(b, f) && beside(g, at, f))) return [];
+  if (b.foes.some((f) => f && !letBe(f) && beside(g, at, f))) return [];
   const step = firstStep(g, i, false) ?? firstStep(g, i, true);
   return step ? [DIR_KEY[step]] : [K.Space];
 }

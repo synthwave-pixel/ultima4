@@ -3,15 +3,17 @@ import { K, LOST_FOCUS, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { autoKeys, autoPlays, setAutoCombat } from '../../src/u4/game/autocombat.ts';
-import { fight } from '../../src/u4/game/combat.ts';
+import { fight, type TheirTurn } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { beginRoom } from '../../src/u4/game/battle.ts';
 import { cell } from '../../src/u4/game/dungeon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { inDungeon } from './dungeonHelpers.ts';
-import { field, ORC, SWORD } from './fightHelpers.ts';
+import { field as fieldOf, ORC, SWORD } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
+import { FLEEING } from '../../src/u4/game/blows.ts';
+import { foesTurn } from '../../src/u4/game/foes.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
@@ -29,6 +31,19 @@ beforeEach(() => {
   });
 });
 afterEach(() => useStore());
+
+/**
+ * fightHelpers.ts field, its foes standing their ground: 40 hit points, not the 10 that are under FLEEING's mark - a foe
+ * fleeing auto combat lets go (the owner's, 2026-12-04). Two blows bring one to fleeing, after which it runs.
+ */
+const field = (...a: Parameters<typeof fieldOf>): ReturnType<typeof fieldOf> => {
+  const f = fieldOf(...a);
+  f.b.foes.forEach((x) => x && (x.hp = 40));
+  return f;
+};
+
+/** The foes' half where nothing but this matters: each fleeing foe off the field (as foes.ts foeTurn runs one off). */
+const fleeOff: TheirTurn = async (g) => g.battle!.foes.forEach((f, i) => f && f.hp < FLEEING && (g.battle!.foes[i] = null));
 
 const DAGGER = 2;
 const OIL = 9;
@@ -57,7 +72,7 @@ describe('auto combat', () => {
     setAutoCombat(g, 'all');
     expect(autoKeys(g, 0)).toEqual([0x41, K.Enter]);
     expect(b.snap).toBe(0);
-    expect(await fight(g, view)).toBe('won');
+    expect(await fight(g, view, fleeOff)).toBe('won');
     expect(b.party[0]).toMatchObject({ x: 2, y: 5 });
   });
 
@@ -130,7 +145,7 @@ describe('auto combat', () => {
       const { g, b } = field([[3, 5]], 1, undefined, SEAHORSE);
       Object.assign(g.options, { autoCombat: 'all', rules });
       b.provoked = true;
-      b.foes[1] = { tile: ORC, base: ORC, x: 8, y: 5, prevX: 8, prevY: 5, hp: 10, asleep: false };
+      b.foes[1] = { tile: ORC, base: ORC, x: 8, y: 5, prevX: 8, prevY: 5, hp: 40, asleep: false }; // standing its ground
       // A step round the Seahorse towards the orc: neither a blow at it nor a turn left to the player.
       expect([rules, autoKeys(g, 0)]).toEqual([rules, [K.Up]]);
       // Only the innocent left: the fight is handed back, the turn the player's.
@@ -139,10 +154,84 @@ describe('auto combat', () => {
       expect([rules, autoKeys(g, 0, (t) => void said.push(t))]).toEqual([rules, []]);
       expect(said).toContain('Auto combat off');
     }
-    // A fight the innocent began: struck as any foe (it costs nothing).
+    // A fight the innocent began: never struck - the party leaves it, as an Avatar would (the owner's, 2026-12-04).
     const { g } = field([[3, 5]], 1, undefined, SEAHORSE);
     g.options.autoCombat = 'all';
-    expect(autoKeys(g, 0)).toEqual([0x41, K.Right]);
+    expect(autoKeys(g, 0)).toEqual([K.Left]);
+  });
+
+  // The owner's, 2026-12-04: auto combat plays as the Avatar would - a foe fleeing (under FLEEING's hit points, blows.ts)
+  // let go, never struck (the mercy endFight counts), and a fight a creature not evil began left, not won.
+  describe('as the Avatar would', () => {
+    const SEAHORSE = 0x90;
+    const RAT = 0x98; // not evil
+    const hale = (f: ReturnType<typeof field>, hp = 40): ReturnType<typeof field> => {
+      f.b.foes.forEach((x) => x && (x.hp = hp));
+      return f;
+    };
+
+    it('strikes a foe that stands its ground, and lets one fleeing go', () => {
+      const f = hale(field([[3, 5]]));
+      f.g.options.autoCombat = 'all';
+      expect(autoKeys(f.g, 0)).toEqual([0x41, K.Right]);
+      f.b.foes[0]!.hp = FLEEING - 1;
+      // Only a fleeing foe left: the turn passed while it runs, no blow.
+      expect(autoKeys(f.g, 0)).toEqual([K.Space]);
+    });
+
+    it('goes past a fleeing foe to one that still fights', () => {
+      const f = hale(field([[3, 5]]));
+      f.g.options.autoCombat = 'all';
+      f.b.foes[0]!.hp = FLEEING - 1;
+      f.b.foes[1] = { tile: ORC, base: ORC, x: 2, y: 9, prevX: 2, prevY: 9, hp: 40, asleep: false };
+      expect(autoKeys(f.g, 0)).toEqual([K.Down]);
+    });
+
+    it('plays a fight to its end with every fleeing foe let off the field, mercy shown', async () => {
+      const f = hale(field([[8, 5]], 2));
+      f.g.options.autoCombat = 'all';
+      const was = f.b.foes[0]!;
+      expect(await fight(f.g, f.view, foesTurn)).toBe('won');
+      // Brought to fleeing, it ran: struck no more once it was (combat.ts strikeFoe notes a blow at one fleeing).
+      expect(f.b.struckFleeing).toBe(false);
+      expect(was.hp).toBeLessThan(FLEEING);
+      expect(f.said.some((t) => / Killed!/.test(t))).toBe(false);
+    });
+
+    it('leaves a fight a creature not evil began by the shortest way off the field, in every mode', async () => {
+      for (const rules of ['story', 'modern', 'classic'] as const) {
+        const f = hale(field([[5, 5]], 1, undefined, RAT));
+        Object.assign(f.g.options, { autoCombat: 'all', rules });
+        // From (2, 5): three squares to the west edge, five to the north or south.
+        expect([rules, autoKeys(f.g, 0)]).toEqual([rules, [K.Left]]);
+        f.b.party[0] = { x: 0, y: 5, prevX: 1, prevY: 5 };
+        expect([rules, autoKeys(f.g, 0)]).toEqual([rules, [K.Left]]);
+      }
+      const f = hale(field([[8, 5]], 2, undefined, SEAHORSE));
+      f.g.options.autoCombat = 'all';
+      expect(await fight(f.g, f.view, foesTurn)).toBe('fled');
+      expect(f.b.harmed).toBe(false);
+    });
+
+    it('waits for a member asleep on the field rather than leave them to the creature', () => {
+      const f = hale(field([[8, 5]], 2, undefined, RAT));
+      f.g.options.autoCombat = 'all';
+      f.g.s.members[1].status = 'S';
+      expect(autoKeys(f.g, 0)).toEqual([K.Space]);
+    });
+
+    it('hands a room back with only creatures not evil left in it: the way out is the player’s', () => {
+      const here = inDungeon(DESPISE, 2);
+      const g = here.g;
+      g.options.autoCombat = 'all';
+      roomCell(g, 0);
+      const b = beginRoom(g, () => {});
+      b.foes.fill(null);
+      b.foes[0] = { tile: RAT, base: RAT, x: 5, y: 5, prevX: 5, prevY: 5, hp: 40, asleep: false };
+      const said: string[] = [];
+      expect(autoKeys(g, 0, (t) => void said.push(t))).toEqual([]);
+      expect(said).toContain('Auto combat spares the innocent');
+    });
   });
 
   it('leaves a halberd with a foe beside to the player, not backing away for ever', () => {
@@ -176,9 +265,10 @@ describe('auto combat', () => {
     g.options.autoCombat = 'allies';
     // The Avatar passes, each turn as it comes (a key pressed in an ally's turn is let go); the other closes and strikes.
     p.next = () => K.Space;
-    expect(await fight(g, view)).toBe('won');
+    expect(await fight(g, view, fleeOff)).toBe('won');
     expect(said[0]).toBe(`${g.s.members[0].name} with Sword`);
-    expect(said.filter((t) => t === 'Pass').length).toBe(2);
+    // A step to the foe, and two blows (40 hit points: the second leaves it fleeing, and it runs): three rounds.
+    expect(said.filter((t) => t === 'Pass').length).toBe(3);
   });
 
   // Ultima V's #79/#81 (3b8501e): with a party and many foes the log ran by too fast to follow - each auto turn named
@@ -187,7 +277,7 @@ describe('auto combat', () => {
   it('keeps an auto turn’s step and Pass out of the log, naming the member only where it does more', async () => {
     const { g, view, said } = field([[8, 5]], 2);
     g.options.autoCombat = 'all';
-    expect(await fight(g, view)).toBe('won');
+    expect(await fight(g, view, fleeOff)).toBe('won');
     // The way to the foe walked unsaid; each strike (its way said after "Attack: ") under its member's name.
     expect(said).not.toContain('Pass');
     const ways = said.flatMap((t, k) => (['North', 'South', 'East', 'West'].includes(t) ? [k] : []));
@@ -199,14 +289,14 @@ describe('auto combat', () => {
   it('plays a whole fight with All, no key pressed', async () => {
     const { g, view } = field([[8, 8]], 2);
     g.options.autoCombat = 'all';
-    expect(await fight(g, view)).toBe('won');
+    expect(await fight(g, view, fleeOff)).toBe('won');
   });
 
   it('hands the fight back after thirty idle turns', async () => {
     const { g, p, b, view, said } = field([[8, 5]]);
     g.options.autoCombat = 'all';
     for (let y = 0; y < 11; y++) b.field[y * 11 + 6] = 0x00; // deep water between: no way to the foe
-    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    await expect(fight(g, view, fleeOff)).rejects.toThrow(/ran out of keys/);
     expect(said).toContain('Auto combat off');
     expect(g.options.autoCombat).toBe('off');
     expect(p.keys.length).toBe(0);
@@ -229,7 +319,7 @@ describe('auto combat', () => {
     // Played through: the player's keys at once (one each: the members walk), no Pass.
     const view = { draw: () => {}, say: (t: string) => void said.push(t), idle: () => {}, panel: () => {} };
     here.p.keys.push(K.Up, K.Up);
-    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    await expect(fight(g, view, fleeOff)).rejects.toThrow(/ran out of keys/);
     expect(said).not.toContain('Pass');
     expect(said.filter((t) => t === 'North')).toHaveLength(2); // neither key taken between the turns
   });
@@ -343,7 +433,7 @@ describe('auto combat', () => {
     expect(g.options.autoCombat).toBe('off');
     // A opens Commands; down to Auto combat (Ready, Auto combat ...), A: Off -> Allies; again: All - then it plays.
     p.keys.push(Pad.A, K.Down, Pad.A, Pad.A, K.Down, Pad.A);
-    expect(await fight(g, view)).toBe('won');
+    expect(await fight(g, view, fleeOff)).toBe('won');
     expect(g.options.autoCombat).toBe('all');
     expect(said.filter((t) => / with /.test(t)).length).toBeGreaterThan(1);
   });
@@ -355,7 +445,7 @@ describe('auto combat', () => {
       let opened = 0;
       view.pause = async () => void opened++;
       p.keys.push(key);
-      expect(await fight(g, view), String(key)).toBe('won');
+      expect(await fight(g, view, fleeOff), String(key)).toBe('won');
       expect(opened, String(key)).toBe(1);
     }
   });
@@ -365,7 +455,7 @@ describe('auto combat', () => {
     g.options.autoCombat = 'all';
     view.pause = async () => void (g.options.autoCombat = 'off');
     p.keys.push(Pad.Start);
-    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    await expect(fight(g, view, fleeOff)).rejects.toThrow(/ran out of keys/);
     // The turn waited on, its line still standing in the log (nothing said since: not named again).
     expect(said.filter((t) => / with /.test(t))).toHaveLength(1);
   });
@@ -375,7 +465,7 @@ describe('auto combat', () => {
     g.options.autoCombat = 'all';
     const waiting: boolean[] = [];
     p.sleep = async () => void waiting.push(g.awaitingCommand);
-    await fight(g, view);
+    await fight(g, view, fleeOff);
     expect(waiting.length).toBeGreaterThan(0);
     expect(waiting.every((w) => w)).toBe(true);
   });
