@@ -39,6 +39,7 @@ afterEach(() => useStore());
 const field = (...a: Parameters<typeof fieldOf>): ReturnType<typeof fieldOf> => {
   const f = fieldOf(...a);
   f.b.foes.forEach((x) => x && (x.hp = 40));
+  f.b.foe = a[3] ?? ORC; // the creature whose fight it is: its foes' kind
   return f;
 };
 
@@ -208,6 +209,19 @@ describe('auto combat', () => {
       f.g.options.autoCombat = 'all';
       expect(await fight(f.g, f.view, foesTurn)).toBe('fled');
       expect(f.b.harmed).toBe(false);
+    });
+
+    // An evil creature's group may bring harmless partners (battle.ts leaderOf: a nixie's seahorses). Its fight left is
+    // fled from evil - "Battle is lost!", Valor's wrong - so with only the harmless left it is the player's, not left.
+    it('hands back an evil creature’s fight with only its harmless partners left, never leaving it', () => {
+      for (const rules of ['story', 'modern', 'classic'] as const) {
+        const f = hale(field([[5, 5]], 1, undefined, SEAHORSE));
+        Object.assign(f.g.options, { autoCombat: 'all', rules });
+        f.b.foe = 0x84; // a nixie's fight
+        const said: string[] = [];
+        expect([rules, autoKeys(f.g, 0, (t) => void said.push(t))]).toEqual([rules, []]);
+        expect(said).toContain('Auto combat spares the innocent');
+      }
     });
 
     it('waits for a member asleep on the field rather than leave them to the creature', () => {

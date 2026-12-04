@@ -15,7 +15,8 @@
  * mode: the innocent (a townsman, a creature not evil) are never struck. An evil foe fleeing is struck down as any
  * (the owner's, the same day: 1985's karma asks nothing for sparing one, and a kill's experience is had only by the
  * kill). In a fight the party began, theirs is the player's choice, as killing one costs karma in Modern:
- * with only they left, it is handed back, as a dungeon room is, its way out the player's. A fight one of them began
+ * with only they left, it is handed back, as a dungeon room is, its way out the player's - and so is an evil creature's
+ * fight with only its harmless partners left, which left would be fled from evil. A fight one of them began
  * is left - each member by the shortest way off the field, fleeing the innocent being no wrong (combat.ts fleeCosts) -
  * but never while a member on the field sleeps, who would be left to it.
  */
@@ -105,8 +106,12 @@ export function autoShown(g: U4Game): boolean {
   return b.party.some((at, i) => at !== null && autoPlays(g, i));
 }
 
-/** Whether auto combat hands the fight back for foe `f`: the innocent, in a fight the party began or a room. */
-const spared = (b: Battle, f: { base: number }): boolean => (b.provoked || b.room !== null) && notEvil(f.base);
+/**
+ * Whether auto combat hands the fight back for foe `f`: the innocent, in any fight but one an innocent creature began -
+ * one the party began, a room, or an evil creature's whose group brought harmless partners (battle.ts leaderOf: a
+ * nixie's seahorses), which left would be fled from evil ("Battle is lost!", Valor's wrong).
+ */
+const spared = (b: Battle, f: { base: number }): boolean => (b.provoked || b.room !== null || !notEvil(b.foe)) && notEvil(f.base);
 /** Whether auto combat never strikes foe `f`: the innocent. */
 const letBe = (f: { base: number }): boolean => notEvil(f.base);
 
