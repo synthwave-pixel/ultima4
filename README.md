@@ -251,7 +251,9 @@ the highlights:
   game as the Apple II plays it, its bugs fixed. Modern (the default)
   shares experience with the whole party, pays it for the quest's
   milestones too, lets poison and hunger wound rather than kill, keeps
-  your last dagger, and eases harm at sea; Story eases it all further. [The rules side by side](docs/u4-features.md#the-rules).
+  your last dagger, and eases harm at sea; Story eases it all further. [The rules side by side](docs/u4-features.md#the-rules);
+  [Modern and Story: what they change, and why](docs/u4-modern.md);
+  [Classic: Ultima IV as it was made](docs/u4-classic.md).
   Modern and Story follow a point Computer Gaming World made in its
   review in the game's own day: that Ultima IV's experience should have
   come from doing what the quest asks - its tasks and its dungeons -

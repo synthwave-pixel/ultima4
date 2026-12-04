@@ -1,0 +1,82 @@
+# Modern and Story: what they change, and why
+
+Ultima IV is a big, generous game, and a hard one to finish. Many who played
+it in 1985, and many who come to it now, stopped somewhere in the middle:
+not for want of liking it, but for the hours of fighting it asked between
+one discovery and the next. Modern (the default) and Story (the gentlest)
+keep the whole of the game - every town, dungeon, shrine and conversation,
+the quest and its ending - and take out the grind. Classic is still there,
+1985's game with its bugs fixed, for anyone who wants it as it was
+([Classic](u4-classic.md)).
+
+The rules side by side are in [the features](u4-features.md#the-rules).
+This page is the thinking behind them.
+
+## Experience from the quest, not only from fighting
+
+Computer Gaming World's review, in the game's own day, made the point that
+Ultima IV's experience should have come from doing what the quest asks -
+its tasks and its dungeons - rather than almost entirely from fighting
+([as recounted here](https://www.youtube.com/watch?v=hkfBiIyJd7E)). In 1985
+the quest's finds did pay experience, but to the Avatar alone; a companion
+levelled by kills alone, and a kill shared among a party of eight came to
+about a point each.
+
+Modern and Story pay experience for the quest's milestones - a place's
+clues all heard, a dungeon's deepest level, a virtue elevated, a part of
+the key, the Word of Passage and more - to every member, once each
+([the table](u4-features.md#experience-for-the-quest)); share a kill
+rounded up, so every member gains by it; and bring a companion who joins
+late up to the Avatar's level less two. In a balanced game about half the
+party's experience comes from the quest and half from fighting, and the
+party reaches the Abyss ready for it without going looking for fights to
+level. Fighting is still a full road to the levels: a party that would
+rather fight than talk levels just as well. It cannot finish the game that
+way, as in 1985: the quest is in what the people of Britannia tell you.
+
+## Less of the chore in each fight
+
+- **Auto combat** (off unless you set it) plays the party's turns, as the
+  Avatar would: never a blow at the innocent, a fight a harmless creature
+  began left in peace.
+- **Quick fights** (off unless you set it) play a wandering creature's
+  fight out at once where the party would win it whole, and leave every
+  other fight to you.
+- Poison and hunger wound rather than kill, a ship's hull takes the blow at
+  sea, and Lord British keeps your arms when he raises you.
+
+## The virtues: told, but never pressed on you
+
+Ultima IV's virtues judge what you do without telling you, and that is
+still so: nothing in Modern requires you to look at how you stand.
+
+- **The journal** keeps where you have been and what you have heard, and how
+  far you have come in each virtue in a word. Nothing in the game makes you
+  open it; a player who wants 1985's silence can leave it shut.
+- **Words tinted for karma.** What moved a virtue is tinted, blue up and red
+  down, with no line added to say so. It is subtle: one player went through
+  the whole of the port's Ultima V without putting together that the
+  colours meant karma at all, only that some lines had emphasis.
+- **Menus that say what costs karma.** Attack! on the innocent, Steal on a
+  town's chest. This is a fix of a kind, not a hint at the answers: the old
+  games punished acts their own words invited. Ultima V's marketing told the
+  player they could go and be a farmer, but taking crops from Iolo's own
+  farm - with Iolo in the party - counted as stealing. The port could have
+  made Iolo's farm free to farm; it marks the act in the menu instead (Get
+  becomes Steal), which tells the player without changing the game. Modern
+  does the same here.
+- **Story asks first** before an act would lose an Eighth already won.
+- **The karma is kept a new way.** 1985 moved each virtue up and down with
+  every act, and a patient player could raise one by repeating a small kind
+  act. Modern and Story keep a record instead: most of each virtue comes
+  once, from what you say, do and achieve in the quest; the fights,
+  victories and roads of ordinary play raise Compassion, Valor, Justice and
+  Honor; a wrong is a debt that atonement at the virtue's shrine always
+  repays, so no Eighth is ever out of reach. Classic keeps 1985's numbers.
+
+## What Modern does not change
+
+The map, the people and what they say, the quest's steps and its puzzles,
+the dungeons and their rooms, the creatures and their strength, and what is
+virtuous and what is not. Where 1985 had a bug,
+every mode has it fixed ([Fixing 1985](fixing-1985.md)).

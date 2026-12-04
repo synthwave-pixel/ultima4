@@ -315,7 +315,8 @@ One setting (Gameplay → Rules, first asked as Thine Adventure when you
 make a character): **Modern**, the default and recommended; **Classic**,
 1985's game as the Apple II plays it, with its bugs fixed; and **Story**,
 the gentlest. Where the PC and the Apple II differ in design, Classic takes
-the Apple II's.
+the Apple II's. Why Modern changes what it does: [Modern and
+Story](u4-modern.md); how Classic was made: [Classic](u4-classic.md).
 
 |                                                                      | Story                                                                                                                       | Modern                                                                              | Classic                                                                       |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |

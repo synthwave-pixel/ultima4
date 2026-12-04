@@ -46,7 +46,7 @@ const anchor = (heading: string): string =>
 const anchors = (markdown: string): Set<string> => new Set([...markdown.matchAll(/^#{1,6} (.+)$/gm)].map((m) => anchor(m[1])));
 
 /** Ultima IV's own pages for players, and the shared ones that name no game. */
-const U4_PAGES = ['README.md', 'docs/u4-features.md', 'docs/u4-steam.md', 'docs/fixing-1985.md'];
+const U4_PAGES = ['README.md', 'docs/u4-features.md', 'docs/u4-steam.md', 'docs/fixing-1985.md', 'docs/u4-modern.md', 'docs/u4-classic.md'];
 const NEUTRAL_PAGES = ['docs/advanced.md', 'docs/install.md'];
 /** The files the README shows or points at that are not pages: Ultima IV's pictures, its music's notes, the licence. */
 const FILES = ['docs/banner.png', 'promo/features.jpg', 'web/public/u4music/README.txt', 'LICENSE'];
@@ -76,7 +76,14 @@ describe("Ultima IV's README", () => {
   });
 
   it("leads to Ultima IV's pages and files, and every anchor is there; so do its pages' own links", () => {
-    for (const from of ['README.md', 'docs/u4-features.md', 'docs/u4-steam.md', ...NEUTRAL_PAGES]) {
+    for (const from of [
+      'README.md',
+      'docs/u4-features.md',
+      'docs/u4-steam.md',
+      'docs/u4-modern.md',
+      'docs/u4-classic.md',
+      ...NEUTRAL_PAGES,
+    ]) {
       for (const link of links(read(from)).filter((l) => !/^[a-z]+:/.test(l))) {
         const [path, hash] = resolve(from, link);
         const where = `${from}: ${link}`;
