@@ -251,6 +251,13 @@ the highlights:
   game as the Apple II plays it, its bugs fixed. Modern (the default)
   shares experience, lets poison and hunger wound rather than kill, keeps
   your last dagger, and eases harm at sea; Story eases it all further. [The rules side by side](docs/u4-features.md#the-rules).
+  Modern and Story follow a point Computer Gaming World made in its
+  review in the game's own day: that Ultima IV's experience should have
+  come from doing what the quest asks - its tasks and its dungeons -
+  rather than almost entirely from fighting
+  ([as recounted here](https://www.youtube.com/watch?v=hkfBiIyJd7E)). So
+  their karma rewards what you do, Quick fights take the chore out of
+  weak monsters, and auto combat fights as the Avatar would.
 - **Your own Avatar** (Remastered): your choice of figure, skin, hair and
   clothes, changed again from Mirror on the command menu in any town.
 - **The 1985 game's bugs fixed**, in every mode: karma that could wrap
