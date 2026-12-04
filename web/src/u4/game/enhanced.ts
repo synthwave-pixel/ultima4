@@ -176,18 +176,27 @@ export const turnColour = (g: U4Game, i: number): number => {
 };
 
 /**
+ * What each of the panel's lines was last drawn as (enhancedPanel): rows 1-8 the members', 9 the food and the gold, 10
+ * the band - so that the panel drawn again for a step (`again`) leaves alone the lines still as they were.
+ */
+const drawnLines = new WeakMap<U4Game, (string | undefined)[]>();
+
+/**
  * Member `i`'s line (Ultima V's frame.ts standardLine): the name in its state's colour and the hit points now over the
  * most at the line's end - now yellow when low and red when nearly gone, the most grey; dead, all grey - or a weighed
  * ware's mark in their place (shops.ts, magic.ts); the member whose turn it is in a fight one bar in that colour. On
  * the frame (Draw.mark): the one fighting alone's arrow (Solo) to the left, and their state's letter to the right where
  * Status letters asks.
  */
-function memberLine(g: U4Game, i: number, weigh?: (member: number) => Mark | null): void {
+function memberLine(g: U4Game, i: number, lines: (string | undefined)[], weigh?: (member: number) => Mark | null): void {
   const s = g.s;
   const t = g.text;
   const row = 1 + i;
-  t.moveTo(LEFT, row);
   if (i >= s.size) {
+    const drawn = `empty ${t.win.bg}`;
+    if (lines[row] === drawn) return;
+    lines[row] = drawn;
+    t.moveTo(LEFT, row);
     g.print(' '.repeat(WIDTH));
     g.draw.mark?.(row, 'left', 0, 0, '');
     g.draw.mark?.(row, 'right', 0, 0, '');
@@ -211,6 +220,12 @@ function memberLine(g: U4Game, i: number, weigh?: (member: number) => Mark | nul
   // The member a pick rests on (memberPick.ts), else the fight's turn's: one bar.
   const turn = g.picked >= 0 ? g.picked === i : b !== null && b.turn === i;
   const bar = turn ? (state ?? lowColour(m, fg)) : undefined;
+  const solo = b?.solo === i;
+  const letter = g.options.statusLetters && m.status !== 'G' ? m.status.charCodeAt(0) : 0;
+  const drawn = JSON.stringify([name, gap, now, most, fg, t.win.bg, state, nowColour, mark?.colour, dead, bar, solo, letter]);
+  if (lines[row] === drawn) return;
+  lines[row] = drawn;
+  t.moveTo(LEFT, row);
   if (turn) g.print(Ctl.inverse);
   t.win.fg = bar ?? state ?? fg;
   g.print(name + ' '.repeat(gap));
@@ -221,8 +236,7 @@ function memberLine(g: U4Game, i: number, weigh?: (member: number) => Mark | nul
   t.win.fg = fg;
   if (turn) g.print(Ctl.inverse);
   const line = `${name}${' '.repeat(gap)}${now}${most}`.padEnd(WIDTH);
-  g.draw.mark?.(row, 'left', b?.solo === i ? 0x1a : 0, Colour.brightWhite, line);
-  const letter = g.options.statusLetters && m.status !== 'G' ? m.status.charCodeAt(0) : 0;
+  g.draw.mark?.(row, 'left', solo ? 0x1a : 0, Colour.brightWhite, line);
   g.draw.mark?.(row, 'right', letter, Colour.brightWhite, line);
 }
 
@@ -251,6 +265,8 @@ export function bandMark(g: U4Game, code: number): void {
   const was = t.current;
   t.select(0);
   paintBand(g);
+  const lines = drawnLines.get(g);
+  if (lines) lines[10] = undefined; // the band no longer the spell's (enhancedPanel draws it again)
   if (code) {
     const fg = t.win.fg;
     t.win.fg = Colour.brightWhite;
@@ -264,10 +280,13 @@ export function bandMark(g: U4Game, code: number): void {
 }
 
 /** The band under the party (Ultima V's frame.ts drawBand): the spell at work (aura.ts) by name, and its turns. */
-function drawBand(g: U4Game): void {
+function drawBand(g: U4Game, lines: (string | undefined)[]): void {
   const t = g.text;
-  paintBand(g);
   const a = g.aura;
+  const drawn = a.kind && a.turns > 0 ? `${a.kind} ${a.turns}` : 'none';
+  if (lines[10] === drawn) return;
+  lines[10] = drawn;
+  paintBand(g);
   if (!a.kind || a.turns <= 0) return;
   const label = `${auraName(g, a.kind)} ${a.turns}`;
   t.win.fg = Colour.brightWhite;
@@ -286,20 +305,30 @@ function drawBand(g: U4Game): void {
 /**
  * The Enhanced party panel (dspl_Stats, as Ultima V's Enhanced draws its own): the eight members' lines (rows 1-8),
  * food and gold - or the hull aboard ship - straight under them (row 9), and the band (row 10). `weigh`, a ware's mark
- * for each member in place of their hit points.
+ * for each member in place of their hit points. `again`, drawn again for a step (play.ts tick, the owner's, 2026-12-03):
+ * only the lines changed since the panel was last drawn - each step drew all eight letter by letter, the empty rows of a
+ * small party too, work enough on a slow machine to hold the step's glide still. Else whole, whatever lies on it.
  */
-export function enhancedPanel(g: U4Game, weigh?: (member: number) => Mark | null): void {
+export function enhancedPanel(g: U4Game, weigh?: (member: number) => Mark | null, again = false): void {
   const t = g.text;
   const s = g.s;
   const was = t.current;
   t.select(0);
-  for (let i = 0; i < 8; i++) memberLine(g, i, weigh);
+  let lines = drawnLines.get(g);
+  if (!lines) drawnLines.set(g, (lines = []));
+  if (!again) lines.length = 0;
+  for (let i = 0; i < 8; i++) memberLine(g, i, lines, weigh);
   // Plain numbers, as Ultima V's panel (frame.ts drawVitals, drawGold): the food at the line's start, the gold - or
   // the hull aboard ship - at its end (1985's padded them to four digits: Retro's panel, play.ts).
-  t.moveTo(LEFT, 9);
   const right = s.transport < HORSE_W ? `SHP:${s.hull}` : `G:${s.gold}`;
-  g.print(`F:${Math.floor(s.food / 100)}`.padEnd(WIDTH - right.length) + right);
-  drawBand(g);
+  const vitals = `F:${Math.floor(s.food / 100)}`.padEnd(WIDTH - right.length) + right;
+  const drawn = `${vitals} ${t.win.fg} ${t.win.bg}`;
+  if (lines[9] !== drawn) {
+    lines[9] = drawn;
+    t.moveTo(LEFT, 9);
+    g.print(vitals);
+  }
+  drawBand(g, lines);
   t.select(was);
 }
 

@@ -55,7 +55,6 @@ import { shipBoarded, startFight, type CombatView, type Ending } from './combat.
 import { logMark, tintSince } from './karma/tint.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
 import { autoShown } from './autocombat.ts';
-import { INPUT_PACES } from '../../ui/holds.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
 import { chestRisk, chestUnder, deftest, openChest } from './chest.ts';
@@ -166,12 +165,6 @@ interface Again {
   /** The party's hit points, together: any lost stop it. */
   hp: number;
 }
-
-/**
- * The beat between a slowed step's turn and the step made again, and the rest after that step before a key is read: a
- * held key's pace (Max input, ui/holds.ts), so a walk held across rough ground keeps its even step and its glide.
- */
-const pace = (g: U4Game): number => INPUT_PACES[g.options.maxInput];
 
 /** The key of each way (the arrows, as a pad's are read: keyboardPad.ts padKey). */
 const DIR_KEY: Record<Dir, number> = { N: K.Up, S: K.Down, W: K.Left, E: K.Right };
@@ -373,11 +366,11 @@ export class U4Play implements MoveWorld {
   /** A key pressed while a slowed step waited, other than its own way: the command the prompt makes next. */
   private typed: number | null = null;
   /**
-   * A step made again by itself (stepAgain): the prompt rests a held key's pace before it reads one. A key held repeats
-   * only while the game waits (ui/holds.ts), and the step made again kept it from waiting: its pace long gone, it would
-   * repeat at once, and the next step glide in a blink after this one.
+   * A plain move made (afterMove: a step, a slow, a bump), where the party was and how many fights had been fought: if
+   * the turn after it moved the party nowhere else and fought nothing, the next tick draws the panel again only where it
+   * changed (enhanced.ts enhancedPanel's `again`). Anything else may have drawn over the panel: it is drawn whole.
    */
-  private rest = false;
+  private walked: { location: number; fights: number } | null = null;
 
   constructor(private readonly g: U4Game) {
     this.moons = new Moons(g.s, g.data.exe.moongates);
@@ -720,14 +713,14 @@ export class U4Play implements MoveWorld {
   /**
    * The party's panel (dspl_Stats): each member's number, name (eight letters) and hit points, and the status letter;
    * then the food, the spell's sign, and the gold - or, aboard ship, the hull. The moons (C_3A80) and the wind (C_353D)
-   * in the borders.
+   * in the borders. `again`: drawn again after a step, the Enhanced panel's lines only where they changed (tick).
    */
-  private panel(weigh?: (member: number) => Mark | null): void {
+  private panel(weigh?: (member: number) => Mark | null, again = false): void {
     const g = this.g;
     const t = g.text;
     // The Enhanced screen's (enhanced.ts): the panel for eight, the moons and the wind - or below, the level and facing.
     if (enhanced(g)) {
-      enhancedPanel(g, weigh);
+      enhancedPanel(g, weigh, again);
       const m = this.moons;
       // "Auto" in the moons' place while auto combat plays (autocombat.ts autoShown).
       enhancedBorders(g, g.inDungeon ? null : { trammel: m.trammelPhase, felucca: m.feluccaPhase, wind: this.wind }, autoShown(g));
@@ -784,8 +777,11 @@ export class U4Play implements MoveWorld {
     t.select(was);
   }
 
-  /** t_callback: the wind, the balloon's drift, the moons (in Britannia: C_3B83 leaves them be in a place), the view. */
-  tick(): void {
+  /**
+   * t_callback: the wind, the balloon's drift, the moons (in Britannia: C_3B83 leaves them be in a place), the view.
+   * `again`: after a plain move (walked), the panel drawn again only where it changed.
+   */
+  tick(again = false): void {
     // Below ground the clock moves nothing (no wind, the moons still: only Britannia's view steps them).
     if (this.g.inDungeon) {
       this.refresh();
@@ -797,7 +793,7 @@ export class U4Play implements MoveWorld {
     if (!this.inTown) this.moons.step(this.p, this.gates);
     animateCreatures(this.npcs, (m) => this.rand(m));
     this.refresh();
-    this.panel();
+    this.panel(undefined, again);
   }
 
   /** While a key is waited for: the water flowing and the creatures' frames, the view drawn again. */
@@ -1063,6 +1059,7 @@ export class U4Play implements MoveWorld {
     const s = this.p;
     // (a step slowed spent its turn as a step does, C_2B19's; a sail held never stepped)
     if (moved === 'moved' || (moved === 'slowed' && !isShip(s.transport))) afterStep(g, d);
+    this.walked = moved === 'moved' || moved === 'slowed' || moved === 'stayed' ? { location: s.location, fights: fightCount } : null;
     if (moved === 'slowed') {
       const hp = s.members.slice(0, s.size).reduce((n, m) => n + m.hp, 0);
       this.again = { d, x: s.x, y: s.y, location: s.location, transport: s.transport, ahead, mark: logMark(g), hp };
@@ -1084,17 +1081,18 @@ export class U4Play implements MoveWorld {
 
   /**
    * Whether the step a slow held goes on by itself, its turn done (the owner's, 2026-11-30, every mode): the party
-   * where it stood, as it was, nothing said or suffered meanwhile, the square still as it was - and, a beat after, no
-   * other command pressed. A press of its own way meanwhile is the one it goes on for (dropped); another key is kept for
-   * the prompt (typed).
+   * where it stood, as it was, nothing said or suffered meanwhile, the square still as it was, and no other command
+   * pressed. A press of its own way meanwhile is the one it goes on for (dropped); another key is kept for the prompt
+   * (typed). At once, no beat waited (the owner's, 2026-12-03): a beat stood the party still on every slow, a stutter
+   * across rough ground, where at once the step lands on the held key's own beat - the key repeats a pace after the
+   * press that was slowed (ui/holds.ts), so the walk keeps its even step and its glide.
    */
-  private async goesOn(a: Again): Promise<boolean> {
+  private goesOn(a: Again): boolean {
     const g = this.g;
     const s = this.p;
     if (g.inDungeon || !awake(s) || s.location !== a.location || s.x !== a.x || s.y !== a.y || s.transport !== a.transport) return false;
     const hp = s.members.slice(0, s.size).reduce((n, m) => n + m.hp, 0);
     if (logMark(g) !== a.mark || hp < a.hp || this.ahead(a.d) !== a.ahead) return false;
-    await g.p.sleep(pace(g));
     const raw = g.p.pollKey();
     if (raw === 0) return true;
     const k = padKey(g, raw);
@@ -1110,7 +1108,6 @@ export class U4Play implements MoveWorld {
     const moved = move(this, a.d, true);
     await this.sounded();
     await this.afterMove(a.d, moved, a.ahead);
-    this.rest = moved === 'moved';
   }
 
   private async command(raw: number): Promise<boolean | 'held' | Back> {
@@ -1641,11 +1638,15 @@ export class U4Play implements MoveWorld {
         this.prompted = standing && logCursor(g) === at;
         continue;
       }
+      // A plain move's turn, the party where it went and no fight fought since: the panel drawn again where it changed.
+      const w = this.walked;
+      this.walked = null;
+      const walked = !!w && w.location === this.p.location && w.fights === fightCount && !g.battle;
       if (this.clockStill) {
         this.clockStill = false;
         this.refresh();
         this.panel();
-      } else this.tick();
+      } else this.tick(walked);
       let turn: boolean;
       musicAtPrompt(g); // the music for where the party is, a set piece's let go (music.ts)
       if (awake(this.p)) {
@@ -1657,14 +1658,12 @@ export class U4Play implements MoveWorld {
         // A step a slow held, made again by itself - no prompt, no key - its turn a turn as any.
         const again = this.again;
         this.again = null;
-        if (again && (await this.goesOn(again))) {
+        if (again && this.goesOn(again)) {
           this.passed = false;
           this.prompted = false;
           await this.stepAgain(again);
           turn = !g.inDungeon;
         } else {
-          if (this.rest) await g.p.sleep(pace(g));
-          this.rest = false;
           t.font = 0;
           if (!this.prompted) printPrompt(g); // the prompt (still standing after a menu backed out of): enhanced.ts
           const prompt = logCursor(g);

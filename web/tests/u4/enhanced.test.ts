@@ -308,6 +308,43 @@ describe('the Enhanced panel for eight (enhanced.ts)', () => {
       ).toBe(true);
   });
 
+  it('drawn again for a step, draws only the lines that changed; drawn whole, every line', () => {
+    const { g, p } = eight();
+    g.s.size = 3; // five rows empty
+    const w = watched(g, p);
+    drawEnhancedFrame(g);
+    enhancedPanel(g);
+    const drawnRows = (): number[] => [...new Set([...w.cells.keys()].map((k) => Number(k.split(',')[0])))].sort((a, b) => a - b);
+    const forget = (): void => {
+      w.cells.clear();
+      w.marks.length = 0;
+      w.fills.length = 0;
+    };
+    forget();
+    enhancedPanel(g, undefined, true);
+    expect(drawnRows()).toEqual([]);
+    expect(w.marks).toEqual([]);
+    expect(w.fills).toEqual([]);
+    // A member hurt: their line alone. Food eaten past a hundred: its line alone.
+    g.s.members[2].hp = 700;
+    enhancedPanel(g, undefined, true);
+    expect(drawnRows()).toEqual([3]);
+    expect(w.row(3)).toBe('ABCDEFGH    700');
+    forget();
+    g.s.food -= 100;
+    enhancedPanel(g, undefined, true);
+    expect(drawnRows()).toEqual([9]);
+    // The spell's band, its turns counting down.
+    forget();
+    setAura(g, 'H', 10);
+    enhancedPanel(g, undefined, true);
+    expect(drawnRows()).toEqual([10]);
+    // Whole (a menu closed, a scene over it): every line, whatever was drawn before.
+    forget();
+    enhancedPanel(g);
+    expect(drawnRows()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
   it('shows a weighed mark where the numbers are, the turn’s member as one bar, the state’s letter on the frame', () => {
     const { g, p } = eight();
     g.options.statusLetters = true;

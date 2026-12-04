@@ -131,11 +131,13 @@ The music and the effects each have their own level.
   slow a step, and the wind can hold a ship sailing into it. In 1985 the
   step was lost and you pressed again. Now the step goes on by itself once
   the lost turn has passed, its chance taken afresh each time, until you
-  get there: the turns cost what they did, only the presses go. The log
-  shows the way once and the slows below it, counted ("North",
-  "Slowed! (x2)"). It stops, leaving you where you stand, if anything
-  happens in the lost turn (a word said, a hurt, something on the square
-  ahead) or you press another command. Every mode, every input.
+  get there: the turns cost what they did, only the presses go. The step
+  comes at once, on the walk's own beat, so a held key crosses rough
+  ground without the party stopping at each slow. The log shows the way
+  once and the slows below it, counted ("North", "Slowed! (x2)"). It
+  stops, leaving you where you stand, if anything happens in the lost
+  turn (a word said, a hurt, something on the square ahead) or you press
+  another command. Every mode, every input.
 - **What is said begins with a capital.** A few of 1985's lines begin
   with a lowercase "'tis" or "'bout", and the game's built-in speech is
   pieced together from parts, some beginning lowercase: the first letter

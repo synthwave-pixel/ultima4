@@ -276,7 +276,7 @@ describe('a slowed step goes on by itself', () => {
     expect(g.s.moves - moves).toBe(3);
   });
 
-  it("keeps a held key's pace: a beat before the step made again, and as long again before the next key is read", async () => {
+  it("keeps a held key's pace: the step made again at once, and no rest after it before the next key is read", async () => {
     let moves = -1;
     const { g, p } = belowHills((g) => g.s.moves < moves + 2);
     moves = g.s.moves;
@@ -285,10 +285,10 @@ describe('a slowed step goes on by itself', () => {
     g.p.sleep = async (ms: number) => void slept.push(ms);
     p.keys.push(K.Up);
     await play(g);
-    // Two beats (the two steps made again), then the rest after the step through, before the prompt reads a key: a
-    // key held repeats only while the game waits (ui/holds.ts), so without it the next held step would come at once
-    // and glide in a blink.
-    expect(slept.filter((ms) => ms === 200)).toHaveLength(3);
+    // (the owner's, 2026-12-03) A beat's wait before the step made again stood the party still for a quarter second
+    // on every slow - a stutter across rough ground. Made at once, the step lands on the held key's own beat: the key
+    // repeats a pace after the press that was slowed (ui/holds.ts), so no rest is owed after it either.
+    expect(slept.filter((ms) => ms === 200)).toEqual([]);
   });
 
   it('a word said in the lost turn leaves the party where it stands', async () => {
