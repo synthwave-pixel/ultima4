@@ -160,8 +160,9 @@ describe('auto combat', () => {
     expect(autoKeys(g, 0)).toEqual([K.Left]);
   });
 
-  // The owner's, 2026-12-04: auto combat plays as the Avatar would - a foe fleeing (under FLEEING's hit points, blows.ts)
-  // let go, never struck (the mercy endFight counts), and a fight a creature not evil began left, not won.
+  // The owner's, 2026-12-04: auto combat plays as the Avatar would - the innocent never struck, a fight a creature not
+  // evil began left, not won; an evil foe fleeing (under FLEEING's hit points, blows.ts) struck down all the same, as
+  // 1985's karma asks nothing for sparing one and its experience is had only by the kill.
   describe('as the Avatar would', () => {
     const SEAHORSE = 0x90;
     const RAT = 0x98; // not evil
@@ -170,32 +171,28 @@ describe('auto combat', () => {
       return f;
     };
 
-    it('strikes a foe that stands its ground, and lets one fleeing go', () => {
+    it('strikes an evil foe fleeing as one that stands its ground', () => {
       const f = hale(field([[3, 5]]));
       f.g.options.autoCombat = 'all';
       expect(autoKeys(f.g, 0)).toEqual([0x41, K.Right]);
       f.b.foes[0]!.hp = FLEEING - 1;
-      // Only a fleeing foe left: the turn passed while it runs, no blow.
-      expect(autoKeys(f.g, 0)).toEqual([K.Space]);
+      expect(autoKeys(f.g, 0)).toEqual([0x41, K.Right]);
     });
 
-    it('goes past a fleeing foe to one that still fights', () => {
-      const f = hale(field([[3, 5]]));
+    it('never strikes a creature not evil, fleeing or not', () => {
+      const f = hale(field([[3, 5]], 1, undefined, RAT));
       f.g.options.autoCombat = 'all';
       f.b.foes[0]!.hp = FLEEING - 1;
-      f.b.foes[1] = { tile: ORC, base: ORC, x: 2, y: 9, prevX: 2, prevY: 9, hp: 40, asleep: false };
-      expect(autoKeys(f.g, 0)).toEqual([K.Down]);
+      expect(autoKeys(f.g, 0)).not.toContain(0x41);
     });
 
-    it('plays a fight to its end with every fleeing foe let off the field, mercy shown', async () => {
+    it('plays a fight with an evil foe to the kill, its experience had', async () => {
       const f = hale(field([[8, 5]], 2));
       f.g.options.autoCombat = 'all';
-      const was = f.b.foes[0]!;
+      const xp = f.g.s.members[0].xp + f.g.s.members[1].xp;
       expect(await fight(f.g, f.view, foesTurn)).toBe('won');
-      // Brought to fleeing, it ran: struck no more once it was (combat.ts strikeFoe notes a blow at one fleeing).
-      expect(f.b.struckFleeing).toBe(false);
-      expect(was.hp).toBeLessThan(FLEEING);
-      expect(f.said.some((t) => / Killed!/.test(t))).toBe(false);
+      expect(f.said.some((t) => / Killed!/.test(t))).toBe(true);
+      expect(f.g.s.members[0].xp + f.g.s.members[1].xp).toBeGreaterThan(xp);
     });
 
     it('leaves a fight a creature not evil began by the shortest way off the field, in every mode', async () => {

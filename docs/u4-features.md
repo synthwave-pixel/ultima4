@@ -209,11 +209,11 @@ The music and the effects each have their own level.
 - **Auto combat** (Pause menu): All fights the battle for the whole party,
   Allies for everyone but the Avatar while you play the Avatar yourself;
   B twice, quickly, stops it. It fights as the Avatar would: it never
-  strikes a foe that is fleeing - the mercy a victory counts - and lets it
-  run, and it never strikes the innocent. A fight a creature that is not
-  evil began, it leaves, each member by the shortest way off the field
-  (none while a member on it sleeps); one the party began, or a dungeon
-  room, it hands back with only the innocent left.
+  strikes the innocent (an evil foe fleeing it strikes down, as any). A
+  fight a creature that is not evil began, it leaves, each member by the
+  shortest way off the field (none while a member on it sleeps); one the
+  party began, or a dungeon room, it hands back with only the innocent
+  left.
 - **Quick fights** (Gameplay, off by default, as Ultima V's): a wandering
   creature's fight - one that comes at the party, or an evil one walked
   into, out in Britannia on foot or horseback, or one met in a dungeon's

@@ -12,9 +12,9 @@
  * at once where only foes that never move (a mimic, a reaper) are left and no member can reach one; a dungeon room
  * with no foe left is handed back at once for the rest of its fight, the way out being the player's.
  * It plays as the Avatar would (the owner's, 2026-12-04: "assume that the player wants to be the Avatar"), in every
- * mode: a foe fleeing (under FLEEING's hit points, blows.ts) is let go, never struck - the mercy a victory counts
- * (combat.ts victory) - the turn passed while only such are left; and the innocent (a townsman, a creature not evil)
- * are never struck. In a fight the party began, theirs is the player's choice, as killing one costs karma in Modern:
+ * mode: the innocent (a townsman, a creature not evil) are never struck. An evil foe fleeing is struck down as any
+ * (the owner's, the same day: 1985's karma asks nothing for sparing one, and a kill's experience is had only by the
+ * kill). In a fight the party began, theirs is the player's choice, as killing one costs karma in Modern:
  * with only they left, it is handed back, as a dungeon room is, its way out the player's. A fight one of them began
  * is left - each member by the shortest way off the field, fleeing the innocent being no wrong (combat.ts fleeCosts) -
  * but never while a member on the field sleeps, who would be left to it.
@@ -23,7 +23,7 @@
 import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { saveOptions, type AutoCombat } from '../../game/settings.ts';
 import type { Battle } from './battle.ts';
-import { FLEEING, notEvil } from './blows.ts';
+import { notEvil } from './blows.ts';
 import { foeAt, memberAt, noneCanAct, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { padKey } from './keyboardPad.ts';
@@ -107,8 +107,8 @@ export function autoShown(g: U4Game): boolean {
 
 /** Whether auto combat hands the fight back for foe `f`: the innocent, in a fight the party began or a room. */
 const spared = (b: Battle, f: { base: number }): boolean => (b.provoked || b.room !== null) && notEvil(f.base);
-/** Whether auto combat never strikes foe `f`: the innocent, or one fleeing (the Avatar's mercy). */
-const letBe = (f: { base: number; hp: number }): boolean => notEvil(f.base) || f.hp < FLEEING;
+/** Whether auto combat never strikes foe `f`: the innocent. */
+const letBe = (f: { base: number }): boolean => notEvil(f.base);
 
 /**
  * The foes member `i` would strike from where they stand: snap.ts's, a dagger or oil at arm's length alone, the
@@ -285,8 +285,8 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
     say('Room cleared');
     return [];
   }
-  // Only the innocent (and the fleeing) left, in a fight the party began or a room: theirs is the player's choice.
-  if (b.foes.some((f) => f && spared(b, f)) && b.foes.every((f) => !f || spared(b, f) || f.hp < FLEEING)) {
+  // Only the innocent left, in a fight the party began or a room: theirs is the player's choice.
+  if (b.foes.some(Boolean) && b.foes.every((f) => !f || spared(b, f))) {
     say('Auto combat spares the innocent');
     handBack(g, w, say);
     return [];
@@ -308,10 +308,9 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
     handBack(g, w, say);
     return [];
   }
-  // Nothing left to strike - the innocent, who began it, and the fleeing alone - and a creature not evil among them: the
-  // fight left, each member by the shortest way off the field, while none on it sleeps (who would be left to it). The
+  // Nothing left to strike - the innocent alone, who began it: the fight left, each member by the shortest way off the field, while none on it sleeps (who would be left to it). The
   // idle turns are not counted while the party goes.
-  if (b.foes.every((f) => !f || letBe(f)) && b.foes.some((f) => f && notEvil(f.base))) {
+  if (b.foes.some(Boolean) && b.foes.every((f) => !f || letBe(f))) {
     if (b.party.some((p, j) => p && g.s.members[j].status === 'S')) return [K.Space];
     const off = wayOff(g, i, false) ?? wayOff(g, i, true);
     if (!off) return [K.Space];
