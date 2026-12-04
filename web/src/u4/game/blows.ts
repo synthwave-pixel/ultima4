@@ -95,9 +95,11 @@ export function killXp(power: number): number {
 }
 
 /**
- * XP_inc: the experience to the killer, 9999 at most (Classic, as both 1985 versions); with Modern shared among the
- * living, the odd points to the killer, as Ultima V's balancedXp shares it (combat.ts addExp). Story gives the Avatar,
- * alive, the whole of it, and the companions alive share it too (the owner's), the odd points to a companion killer.
+ * XP_inc: the experience to the killer, 9999 at most (Classic, as both 1985 versions). With Modern each living member
+ * has the kill divided among the living, rounded up (the owner's, 2026-12-04: docs/superpowers/specs/
+ * 2026-12-04-u4-quest-xp-design.md - rounded down, the rest the killer's, a party of eight gave each about a point a
+ * kill). Story gives the Avatar, alive, the whole of it, and each companion alive the kill divided among the companions
+ * alive, rounded up (the owner's).
  */
 export function giveXp(p: Party, killer: number, n: number, rules: Rules): void {
   const give = (i: number, amount: number): void => {
@@ -112,14 +114,10 @@ export function giveXp(p: Party, killer: number, n: number, rules: Rules): void 
   if (rules === 'story' && alive[0] === 0) {
     give(0, n);
     const companions = alive.slice(1);
-    const share = Math.floor(n / companions.length);
-    for (const i of companions) give(i, share);
-    if (killer !== 0 && n > share * companions.length) give(killer, n - share * companions.length);
+    for (const i of companions) give(i, Math.ceil(n / companions.length));
     return;
   }
-  const each = Math.floor(n / alive.length);
-  for (const i of alive) give(i, each);
-  if (n > each * alive.length) give(killer, n - each * alive.length);
+  for (const i of alive) give(i, Math.ceil(n / alive.length));
 }
 
 /** COM_DoDamage: how a foe left standing is hurt, by its hit points against its power's half, quarter, three quarters. */

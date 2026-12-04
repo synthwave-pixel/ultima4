@@ -177,7 +177,8 @@ describe('the altars (C_0311 at 0x18)', () => {
     script(g, p, [VIRTUES[0], COLOURS[0]]);
     await useItem(g, use, 'stones');
     const a = end.altar;
-    expect(said).toEqual([`${a.approach}${a.of[0]}?`, VIRTUES[0], a.useStone, a.colour, COLOURS[0], a.changes]);
+    // The altar passed: experience for the quest, 40 (questXp.ts, Modern).
+    expect(said).toEqual([`${a.approach}${a.of[0]}?`, VIRTUES[0], a.useStone, a.colour, COLOURS[0], a.changes, '+40 XP']);
   });
 
   it('tints an altar’s change blue where its deed moves the virtue (Story and Modern)', async () => {
@@ -272,7 +273,7 @@ describe('the altars (C_0311 at 0x18)', () => {
     four.g.options.input = 'letters';
     four.p.keys.push(...keys('hone', K.Enter, 'blue', K.Enter));
     await useItem(four.g, four.use, 'stones');
-    expect(four.said.at(-1)).toBe(end.altar.changes);
+    expect(four.said.slice(-2)).toEqual([end.altar.changes, '+40 XP']); // and the quest's experience (questXp.ts)
     const mauve = onAltar(0);
     mauve.g.options.input = 'letters';
     mauve.p.keys.push(...keys('honesty', K.Enter, 'mauve', K.Enter));
@@ -338,7 +339,8 @@ describe('the altars (C_0311 at 0x18)', () => {
     script(g, p, [VIRTUES[7], COLOURS[7]]);
     await useItem(g, use, 'stones');
     expect(said[0]).toBe(`${end.altar.of[7]}?`);
-    expect(said[said.indexOf(COLOURS[7]) + 1]).toBe(end.codex.darkness);
+    // The altar passed (+40 XP: questXp.ts), then the darkness.
+    expect(said.slice(said.indexOf(COLOURS[7]) + 1, said.indexOf(COLOURS[7]) + 3)).toEqual(['+40 XP', end.codex.darkness]);
     // No Key of Three Parts here: out to the mouth (codex.test has the chamber).
     expect([said.at(-1), g.s.location]).toEqual([end.codex.noKey, 0]);
   });

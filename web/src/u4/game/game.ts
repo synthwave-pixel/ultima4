@@ -95,6 +95,8 @@ export class U4Game extends GameCore {
    * is a ship like any other.
    */
   prizes = new Map<number, number>();
+  /** The quest's milestones whose experience has been paid (questXp.ts), saved beside the party. */
+  questXp = new Set<string>();
   /** The development cheat Auto kill (cheats.ts): every foe falls at each member's turn while it is on (combat.ts). */
   autoKill = false;
   /** The effects a rule that cannot wait has started, each after the last (sounding.ts soundAfter): done when all are. */

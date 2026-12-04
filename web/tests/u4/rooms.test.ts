@@ -162,7 +162,7 @@ describe('the altar rooms (C_7FFD, D_261A)', () => {
     // East of Truth is Shame: its map, its square the way out, one cell east of (1,1) on its level 8.
     expect([g.s.location, g.s.facing, g.s.x, g.s.y, g.s.z]).toEqual([0x16, 2, 2, 1, 7]);
     expect([g.s.outX, g.s.outY]).toEqual(data.exe.places[0x16 - 1]);
-    expect(said.slice(-3)).toEqual(['Leave Room!', 'into Dungeon', data.exe.placeNames[0x16 - 1]]);
+    expect(said.slice(-4)).toEqual(['Leave Room!', 'into Dungeon', data.exe.placeNames[0x16 - 1], '+100 XP']);
     expect(g.dungeon!.file).toEqual(readDungeon(data.files.get('SHAME.DNG')));
     expect(g.journal.entered).toContain(0x16);
   });

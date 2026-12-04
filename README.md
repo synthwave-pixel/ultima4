@@ -249,7 +249,8 @@ the highlights:
   that say where and who, never the answer.
 - **One setting for the rules**: Story, Modern or Classic. Classic is 1985's
   game as the Apple II plays it, its bugs fixed. Modern (the default)
-  shares experience, lets poison and hunger wound rather than kill, keeps
+  shares experience with the whole party, pays it for the quest's
+  milestones too, lets poison and hunger wound rather than kill, keeps
   your last dagger, and eases harm at sea; Story eases it all further. [The rules side by side](docs/u4-features.md#the-rules).
   Modern and Story follow a point Computer Gaming World made in its
   review in the game's own day: that Ultima IV's experience should have

@@ -17,6 +17,7 @@
  * dungeon's altars and in its altar rooms (C_0311, C_01E1: plan 7), on the Abyss's altars (abyss.ts abyssAltar, plan 9c).
  */
 
+import { QUEST_XP, questXp } from './questXp.ts';
 import type { Item } from '../../game/menu.ts';
 import { BACK, chooseInPlay, type Back } from './playList.ts';
 import type { Usable } from '../data/itemText.ts';
@@ -253,4 +254,5 @@ async function altarRoomKey(g: U4Game, view: UseView): Promise<void> {
   if (KEY_COLOURS[altar] !== put || has(g, part)) return view.say(l.noEffect);
   s.items |= 1 << part;
   view.say(w.keyThird);
+  questXp(g, `key:${part}`, QUEST_XP.keyPart, (t) => view.say(t)); // experience for the quest (Story and Modern)
 }

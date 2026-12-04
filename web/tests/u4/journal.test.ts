@@ -107,6 +107,40 @@ describe("the journal's state (journal.ts)", () => {
     expect(CLUE_STEMS.STON).toBe('stone');
   });
 
+  // Experience for the quest (questXp.ts, the owner's, 2026-12-04): the Word whole, and a place's clues all heard.
+  it('pays each living member 100 for the Word of Passage whole, once (Story and Modern)', async () => {
+    const parts = syllables(data.exe.codex.passage);
+    const { g, r } = talkingTo(LYCAEUM, 1);
+    g.options.rules = 'modern';
+    g.s.members[0].xp = 0;
+    g.journal.syllables.push(1, 2);
+    await says(g, `${r.answer2} ${parts[0]}y well.`); // not whole: nothing
+    expect(g.s.members[0].xp).toBe(0);
+    await says(g, r.yes);
+    expect(g.journal.syllables.length).toBe(3);
+    expect(g.s.members[0].xp).toBe(100);
+    await says(g, r.yes);
+    expect(g.s.members[0].xp).toBe(100);
+  });
+
+  it('pays each living member 25 as a place’s last clue is heard, once (Story and Modern)', async () => {
+    const { g, r, slot } = talkingTo(MOONGLOW, 3);
+    g.options.rules = 'modern';
+    g.s.members[0].xp = 0;
+    g.journal.entered.push(MOONGLOW);
+    // Every clue of the place heard but record 3's first.
+    const [first] = clueFields(g, r).keys();
+    g.town!.talk.forEach((t, i) => {
+      if (!t) return;
+      for (const id of clueFields(g, t).keys()) if (!(i === 2 && id === first)) g.journal.heard.push(`${MOONGLOW}.${i + 1}.${id}`);
+    });
+    expect(placeCount(g, MOONGLOW).all - placeCount(g, MOONGLOW).heard).toBe(1);
+    g.talkingTo = slot;
+    await says(g, flow(r[clueFields(g, r).get(first)!.fields[0]]));
+    expect(placeCount(g, MOONGLOW).heard).toBe(placeCount(g, MOONGLOW).all);
+    expect(g.s.members[0].xp).toBe(25);
+  });
+
   it('hears a syllable only whole, from its keeper', async () => {
     const parts = syllables(data.exe.codex.passage);
     const { g, r } = talkingTo(LYCAEUM, 1);

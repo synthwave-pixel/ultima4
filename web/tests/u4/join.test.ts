@@ -107,6 +107,51 @@ describe('JOIN (TLK_join)', () => {
     expect(strong.g.s.size).toBe(2);
   });
 
+  // Experience for the quest (questXp.ts, the owner's, 2026-12-04): a companion joins at the Avatar's level less two at
+  // the least (Story and Modern), as Lord British raises one; and every companion joined pays each member 100.
+  it('brings a joining companion up to the Avatar’s level less two in Story and Modern, never in Classic', async () => {
+    for (const rules of ['modern', 'story', 'classic'] as const) {
+      const { g, p } = beside(1, (g) => {
+        g.options.rules = rules;
+        g.s.members[0].maxHp = 600; // level 6
+        g.s.members[0].xp = 1600;
+      });
+      steps(g, p, ['Join']);
+      await talkTo(g, 'E');
+      const iolo = g.s.members[1];
+      expect(iolo.name).toBe('Iolo');
+      if (rules === 'classic') {
+        expect([rules, iolo.xp, iolo.maxHp]).toEqual([rules, 240, 300]); // as he comes (PARTY.NEW)
+        continue;
+      }
+      // Level 4: 400 experience, 400 hit points, whole and Good; his strength up by Lord British's raise (1-8).
+      expect([rules, iolo.xp, iolo.maxHp, iolo.hp, iolo.status]).toEqual([rules, 400, 400, 400, 'G']);
+      expect(iolo.str).toBeGreaterThan(16);
+    }
+    // One already as high is left as they come.
+    const low = beside(1, (g) => {
+      g.s.members[0].maxHp = 400; // level 4: 2 the floor, Iolo's 3 above it
+      g.s.members[0].xp = 400;
+    });
+    steps(low.g, low.p, ['Join']);
+    await talkTo(low.g, 'E');
+    expect([low.g.s.members[1].xp, low.g.s.members[1].maxHp]).toEqual([240, 300]);
+  });
+
+  it('pays each member 100 as the last companion joins: the party whole', async () => {
+    const { g, p } = beside(1, (g) => {
+      g.options.rules = 'modern';
+      g.s.size = 7; // every companion but Iolo, who waits in the last place
+      const iolo = g.s.members.findIndex((m) => m.cls === 1);
+      [g.s.members[iolo], g.s.members[7]] = [g.s.members[7], g.s.members[iolo]];
+      g.s.members.forEach((m) => Object.assign(m, { status: 'G', xp: 6400, maxHp: 800 }));
+    });
+    steps(g, p, ['Join']);
+    await talkTo(g, 'E');
+    expect(g.s.size).toBe(8);
+    expect(g.s.members.map((m) => m.xp)).toEqual(Array<number>(8).fill(6500));
+  });
+
   it('lets an Avatar of an Eighth of compassion (karma 0) be joined', async () => {
     const { g, p } = beside(1, (g) => void (g.s.karma[1] = 0));
     steps(g, p, ['Join']);

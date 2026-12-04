@@ -118,7 +118,9 @@ describe('the blows (TryDamage, COM_DoDamage, C_9BE5, C_96B9)', () => {
     expect([Math.min(...blows), Math.max(...blows)]).toEqual([0, 24]);
   });
 
-  it('gives the killer the experience in Classic, shares it in Modern, and gives the Avatar it whole in Story', () => {
+  // The split rounded up (the owner's, 2026-12-04: docs/superpowers/specs/2026-12-04-u4-quest-xp-design.md): each living
+  // member the kill divided among the living, rounded up, no remainder to the killer.
+  it('gives the killer the experience in Classic, shares it rounded up in Modern, and gives the Avatar it whole in Story', () => {
     expect(killXp(96)).toBe(7);
     const party = () => {
       const p = readParty(u4Files().get('PARTY.NEW'));
@@ -135,9 +137,14 @@ describe('the blows (TryDamage, COM_DoDamage, C_9BE5, C_96B9)', () => {
     expect(classic.members.slice(0, 3).map((m) => m.xp)).toEqual([0, 7, 0]);
     const modern = party();
     giveXp(modern, 1, 7, 'modern');
-    expect(modern.members.slice(0, 3).map((m) => m.xp)).toEqual([3, 4, 0]); // 3 each, the odd one to the killer
-    // Story: the Avatar the whole of it, and the companions alive share it too (the owner's), the odd one to a
-    // companion who struck the blow.
+    expect(modern.members.slice(0, 3).map((m) => m.xp)).toEqual([4, 4, 0]); // 7 / 2, rounded up, each
+    // A kill of 5 with eight alive: 1 each (rounded down it was 0 each, all 5 to the killer).
+    const eight = party();
+    eight.size = 8;
+    eight.members.forEach((m) => (m.status = 'G'));
+    giveXp(eight, 3, 5, 'modern');
+    expect(eight.members.map((m) => m.xp)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
+    // Story: the Avatar the whole of it, and the companions alive share it too (the owner's), rounded up.
     const story = party();
     giveXp(story, 1, 7, 'story');
     expect(story.members.slice(0, 3).map((m) => m.xp)).toEqual([7, 7, 0]);
@@ -146,7 +153,7 @@ describe('the blows (TryDamage, COM_DoDamage, C_9BE5, C_96B9)', () => {
     four.members[3].status = 'G';
     four.members[3].xp = 0;
     giveXp(four, 3, 7, 'story');
-    expect(four.members.slice(0, 4).map((m) => m.xp)).toEqual([7, 3, 0, 4]);
+    expect(four.members.slice(0, 4).map((m) => m.xp)).toEqual([7, 4, 0, 4]);
     const avatarDead = party();
     avatarDead.members[0].status = 'D';
     giveXp(avatarDead, 1, 7, 'story');

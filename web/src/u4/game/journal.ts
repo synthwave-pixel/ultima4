@@ -19,6 +19,8 @@ import { syllables } from '../data/codexText.ts';
 import type { TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import { pay } from './karma/engine.ts';
+import { placeXp, QUEST_XP, questXp } from './questXp.ts';
+import { log } from './talk.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 
 /** A note: who said it, where (a place 1-16, a shrine 0x19-0x20, 0 Britannia), the move, and the clue words in it. */
@@ -285,6 +287,8 @@ function hearsOf(g: U4Game, said: string): void {
   p.syllables.forEach((re, i) => {
     if (re.test(said)) add(j.syllables, i);
   });
+  // The Word whole: experience for the quest (questXp.ts, Story and Modern).
+  if (new Set(j.syllables).size >= 3) questXp(g, 'word', QUEST_XP.word, (t) => log(g, t));
   const s = g.s;
   for (const m of s.members) if (m.name && m.cls !== s.members[0].cls && whole(m.name).test(said)) add(j.named, `companion:${m.cls}`);
 }
@@ -330,6 +334,13 @@ export function mantraHeard(g: U4Game, v: number): boolean {
  * Hawkwind's but his counsel (noteSaid).
  */
 export function heard(g: U4Game, text: string): void {
+  heardHere(g, text);
+  // A place's last clue heard: experience for the quest (questXp.ts, Story and Modern).
+  if (g.town) placeXp(g, g.s.location, (t) => log(g, t));
+}
+
+/** heard's own: what was said, taken down. */
+function heardHere(g: U4Game, text: string): void {
   mantrasHeard(g);
   const said = flow(text);
   // (What the party sees of someone, C_A4B4's look, is no word of theirs: "a mystic wizard" is no mystic arms.)

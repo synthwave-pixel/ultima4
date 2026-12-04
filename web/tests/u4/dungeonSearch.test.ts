@@ -141,8 +141,10 @@ describe('the Three Part Key (C_01E1) and the stones below (C_0311)', () => {
     const c = g.data.exe.items.stoneColours;
     steps(g, p, ['Stones', c[0], c[3], c[5], c[6]]); // blue, green, purple, white
     await useCommand(g, view);
-    expect(said.slice(-2)).toEqual(['There are holes for 4 stones. What colors:', 'Thou doth find one third of the Three Part Key!']);
+    expect(said.slice(-3, -1)).toEqual(['There are holes for 4 stones. What colors:', 'Thou doth find one third of the Three Part Key!']);
     expect(g.s.items & (1 << 7)).toBe(1 << 7); // Truth's part
+    // Experience for the quest (questXp.ts, Modern): 100 to each living member for a part of the key.
+    expect(said.at(-1)).toBe('+100 XP');
     // Again: the part held, nothing.
     steps(g, p, ['Stones', c[0], c[3], c[5], c[6]]);
     await useCommand(g, view);

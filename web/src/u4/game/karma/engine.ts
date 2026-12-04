@@ -11,6 +11,7 @@
 
 import type { U4Game } from '../game.ts';
 import { sayInTint, tintSince } from './tint.ts';
+import { paidXp } from '../questXp.ts';
 import { debtOf, readVirtue } from './model.ts';
 import { addOnce, type KarmaRecord } from './record.ts';
 import { buildSources, QUEST_VIRTUES, REPEATS, WRONGS, type Repeatable, type Sources, type Wrong } from './sources.ts';
@@ -128,11 +129,14 @@ export function pay(g: U4Game, id: string, say: Say): boolean {
   const s = sourcesOf(g).byId.get(id);
   const rec = g.karma;
   if (!s || rec.done.includes(id) || rec.forfeit.includes(id)) return false;
-  return change(g, say, () => {
+  const done = change(g, say, () => {
     rec.done.push(id);
     if (s.pool === 'action') for (const [v, points] of s.pays) if (!QUEST_VIRTUES.has(v)) gain(rec, v, points * (s.weight ?? 1));
     return true;
   });
+  // A milestone of the quest among them: its experience (questXp.ts, Story and Modern).
+  paidXp(g, id, say);
+  return done;
 }
 
 /** A repeatable done (an action virtue's, the spec's table): counted, and each of its virtues' gains (debt first). */

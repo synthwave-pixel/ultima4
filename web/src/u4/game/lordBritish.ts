@@ -66,9 +66,7 @@ export function levelUp(p: Party, rand: () => number): Raised[] {
     const level = levelFor(m.xp);
     if (m.maxHp >= level * 100) continue;
     const was = Math.max(1, Math.floor(m.maxHp / 100));
-    m.maxHp = m.hp = level * 100;
-    m.status = 'G';
-    for (const stat of ['str', 'dex', 'int'] as const) m[stat] = Math.min(50, m[stat] + (rand() & 7) + 1);
+    raiseTo(m, level, rand);
     raised.push({
       said: `${m.name}\nThou art now Level ${level}`,
       levels: Array.from({ length: level - was }, (_, k) => was + 1 + k),
@@ -76,6 +74,16 @@ export function levelUp(p: Party, rand: () => number): Raised[] {
     });
   }
   return raised;
+}
+
+/**
+ * C_E4C3's raising of one member to `level`: their hit points the level's, whole, Good, and strength, dexterity and
+ * intelligence up 1-8 each (C_E498: U4_RND1(7)+1), 50 at most.
+ */
+export function raiseTo(m: Party['members'][number], level: number, rand: () => number): void {
+  m.maxHp = m.hp = level * 100;
+  m.status = 'G';
+  for (const stat of ['str', 'dex', 'int'] as const) m[stat] = Math.min(50, m[stat] + (rand() & 7) + 1);
 }
 
 /**

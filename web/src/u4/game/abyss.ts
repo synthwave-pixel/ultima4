@@ -138,10 +138,16 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   // The altar of virtue z answered: its deed in the new model (karma/engine.ts; late, in no offer, but paid whenever),
   // the altar's change tinted where it moved a virtue (one not elevated).
   const before = movesMark(g);
-  pay(g, `d:altar:${z}`, (text) => view.say(text));
-  if (z === LAST) return codexChamber(g, view);
+  // What the deed says (its experience for the quest, questXp.ts) after the altar's own words.
+  const after: string[] = [];
+  pay(g, `d:altar:${z}`, (text) => void after.push(text));
+  if (z === LAST) {
+    for (const line of after) view.say(line);
+    return codexChamber(g, view);
+  }
   setCell(g, z, s.x, s.y, LADDER_DOWN);
   const since = logMark(g);
   view.say(t.changes);
   tintSince(g, since, movedSince(g, before));
+  for (const line of after) view.say(line);
 }

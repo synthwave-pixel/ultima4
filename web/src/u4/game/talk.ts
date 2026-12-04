@@ -21,7 +21,8 @@ import type { Rules } from '../../game/settings.ts';
 import { key } from '../../game/words.ts';
 import type { TalkRecord, Topic } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
-import { levelFor, lordBritish } from './lordBritish.ts';
+import { levelFor, lordBritish, raiseTo } from './lordBritish.ts';
+import { placeXp, QUEST_XP, questRules, questXp, xpForLevel } from './questXp.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, keepsEighth } from './virtue.ts';
@@ -490,6 +491,18 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   while (from >= 0 && s.members[from].cls !== cls) from--;
   if (from !== -1) [s.members[s.size], s.members[from]] = [s.members[from], s.members[s.size]];
   s.size++;
+  // Experience for the quest (questXp.ts, Story and Modern): the companion comes up to the Avatar's level less two at
+  // the least, as Lord British raises one; the party whole, each member's due; the place, its companion gone, done.
+  if (questRules(g)) {
+    const m = s.members[s.size - 1];
+    const floor = Math.floor(s.members[0].maxHp / 100) - 2;
+    if (floor > Math.floor(m.maxHp / 100)) {
+      m.xp = Math.max(m.xp, xpForLevel(floor));
+      raiseTo(m, floor, () => g.random(0, 255));
+    }
+  }
+  if (s.size === 8) questXp(g, 'companions', QUEST_XP.companions, say);
+  placeXp(g, s.location, say);
   return true;
 }
 
