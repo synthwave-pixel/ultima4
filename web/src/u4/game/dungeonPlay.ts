@@ -24,6 +24,7 @@ import { saveOptions } from '../../game/settings.ts';
 import { campRested, campWanted, holeUp, NO_REST_YET, type CampView } from './camp.ts';
 import { chestUnder, deftest, openChest } from './chest.ts';
 import { fightRoom, startFight, type CombatView } from './combat.ts';
+import { quickFight } from './quickFights.ts';
 import { partyDead, raised } from './death.ts';
 import {
   advance,
@@ -353,7 +354,14 @@ async function afterTurn(g: U4Game, screen: DungeonScreen): Promise<void> {
   if (died(g, screen)) return;
   const foe = meets(g);
   if (foe !== null) {
-    await startFight(g, screen.combat, foe, { slot: -1, x: s.x, y: s.y, ground: here(g) }, foesTurn);
+    const from = { slot: -1, x: s.x, y: s.y, ground: here(g) };
+    // A wandering creature met in the corridor: a quick fight where it may be (quickFights.ts), else the field.
+    if (await quickFight(g, foe, from, { say: (t) => screen.say(t) })) {
+      screen.draw();
+      screen.panel();
+      return;
+    }
+    await startFight(g, screen.combat, foe, from, foesTurn);
     return;
   }
   while (below(g) && (here(g) & 0xf0) === 0xd0) {

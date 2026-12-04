@@ -83,6 +83,26 @@ describe('Lord British (C_E59B)', () => {
     expect(levelUp(g.s, () => 0)).toEqual([]); // levelled already: nothing more
   });
 
+  // Ultima V's (combat.ts blessings), the owner's 2026-12-04: Quick fights off by default, a tip as the Avatar rises.
+  it('tips Quick fights as the Avatar rises a level with them off, and never otherwise', async () => {
+    const rise = async (quick: boolean, avatarXp: number): Promise<string> => {
+      const { g, p } = before((g) => {
+        g.s.size = 2;
+        const [a, b] = g.s.members;
+        [a.xp, a.maxHp, a.hp] = [avatarXp, 100, 100];
+        [b.xp, b.maxHp, b.hp, b.name] = [400, 100, 100, 'Iolo'];
+        g.options.quickFights = quick;
+      });
+      steps(g, p, [K.Escape]);
+      await lordBritish(g);
+      return p.log.replace(/\s+/g, ''); // the log wraps the tip where it will
+    };
+    const TIP = 'Tip:TurnonQuickfightsinGameplaytodefeatweakmonstersatonce!';
+    expect(await rise(false, 400)).toContain(TIP);
+    expect(await rise(true, 400)).not.toContain(TIP);
+    expect(await rise(false, 0)).not.toContain(TIP); // Iolo alone raised
+  });
+
   it('heals the party on Health, the dead staying dead', async () => {
     const { g, p } = before((g) => {
       g.s.size = 3;

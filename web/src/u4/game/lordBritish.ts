@@ -50,6 +50,8 @@ export function levelFor(xp: number): number {
 export interface Raised {
   said: string;
   levels: number[];
+  /** Which member: the Avatar is 0. */
+  who: number;
 }
 
 /**
@@ -67,7 +69,11 @@ export function levelUp(p: Party, rand: () => number): Raised[] {
     m.maxHp = m.hp = level * 100;
     m.status = 'G';
     for (const stat of ['str', 'dex', 'int'] as const) m[stat] = Math.min(50, m[stat] + (rand() & 7) + 1);
-    raised.push({ said: `${m.name}\nThou art now Level ${level}`, levels: Array.from({ length: level - was }, (_, k) => was + 1 + k) });
+    raised.push({
+      said: `${m.name}\nThou art now Level ${level}`,
+      levels: Array.from({ length: level - was }, (_, k) => was + 1 + k),
+      who: i,
+    });
   }
   return raised;
 }
@@ -195,7 +201,8 @@ export async function lordBritish(g: U4Game): Promise<void> {
     const others = s.size >= 3 ? t.worthy : s.size === 2 ? `${t.theeAlso}${s.members[1].name}!` : '';
     await says(g, `${t.welcome}${avatar.name}${others}`);
     // The name a line, its level the next (says reflows a line's breaks).
-    for (const { said, levels } of levelUp(s, () => g.random(0, 255))) {
+    const raised = levelUp(s, () => g.random(0, 255));
+    for (const { said, levels } of raised) {
       // Each level raised to, the new model's (karma/engine.ts): the words of it in its tint.
       const before = movesMark(g);
       for (const n of levels) pay(g, `a:lbRaise:${n}`, (text) => log(g, text));
@@ -203,6 +210,9 @@ export async function lordBritish(g: U4Game): Promise<void> {
       for (const line of said.split('\n')) await says(g, line, moved);
       await warble(g, 'levelUp'); // C_E4C3: each level flashed, sound(9, 0xC0)
     }
+    // The Avatar risen a level, and Quick fights off (its default): a tip, each time (Ultima V's combat.ts blessings).
+    if (raised.some((r) => r.who === 0) && !g.options.quickFights)
+      log(g, 'Tip: Turn on Quick fights in Gameplay to defeat weak monsters at once!');
     await says(g, t.ask);
   }
   /** The line asked last: the menu opens on it again. */

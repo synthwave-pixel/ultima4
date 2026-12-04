@@ -55,6 +55,7 @@ import { shipBoarded, startFight, type CombatView, type Ending } from './combat.
 import { logMark, tintSince } from './karma/tint.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
 import { autoShown } from './autocombat.ts';
+import { quickFight, type QuickView } from './quickFights.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
 import { chestRisk, chestUnder, deftest, openChest } from './chest.ts';
@@ -251,6 +252,12 @@ export class U4Play implements MoveWorld {
       this.g.print(t);
       text.select(was);
     },
+  };
+
+  /** A quick fight's (quickFights.ts): the log, and the creature's square on the view shown as the fight's show draws one. */
+  private readonly quickView: QuickView = {
+    say: (t) => this.say(t),
+    square: (x, y, tile) => (tile === null ? this.refresh() : this.fightShow.tile(x, y, tile)),
   };
 
   /** Magic's part of the screen (spellCard.ts): the log, the panel, the view, Britannia's window and wind. */
@@ -1149,7 +1156,7 @@ export class U4Play implements MoveWorld {
       const foe = attackable(g, d);
       if (foe >= 0 && !costsKarma(g, foe)) {
         this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[d]}`);
-        return this.attack(d);
+        return this.attack(d, true);
       }
     }
     // A step off a town's edge asks first in Enhanced (Ultima V's town.ts, the owner's, 2026-11-27): Stay, or B, keeps
@@ -1478,7 +1485,7 @@ export class U4Play implements MoveWorld {
    * CMD_Attack `d`, and the fight with whoever is there - Story's question first where attacking the innocent would
    * lose an Eighth (virtue.ts keepsEighth): 'held' on No, no turn.
    */
-  private async attack(d: Dir): Promise<true | 'held'> {
+  private async attack(d: Dir, bump = false): Promise<true | 'held'> {
     const g = this.g;
     const at = this.p.flying ? -1 : attackable(g, d);
     if (at >= 0 && costsKarma(g, at) && !(await keepsEighth(g, attackRisk(g)))) {
@@ -1486,7 +1493,8 @@ export class U4Play implements MoveWorld {
       return 'held';
     }
     const slot = attackAt(g, d, (t) => this.say(t));
-    if (slot !== null) await this.fightWith(slot, true);
+    // A walk into an evil creature may be a quick fight (quickFights.ts); the player's Attack never is.
+    if (slot !== null) await this.fightWith(slot, true, bump);
     return true;
   }
 
@@ -1510,10 +1518,15 @@ export class U4Play implements MoveWorld {
     if (slot !== null) shipBoarded(this.g, slot, (t) => this.say(t), since);
   }
 
-  /** C_7DFE: a fight with the one in `slot` (taken off the map), then the map again; `provoked`, the party began it. */
-  private async fightWith(slot: number, provoked = false): Promise<Ending> {
+  /**
+   * C_7DFE: a fight with the one in `slot` (taken off the map), then the map again; `provoked`, the party began it.
+   * `wandering`: a creature come at the party or walked into, out in Britannia - played out at once as a quick fight
+   * where it may be (quickFights.ts), else on the field as ever.
+   */
+  private async fightWith(slot: number, provoked = false, wandering = false): Promise<Ending> {
     const { tile, from } = takeFromMap(this.g, slot);
-    const how = await startFight(this.g, this.combatView, tile, from, foesTurn, undefined, provoked);
+    const quick = wandering && !this.g.town ? await quickFight(this.g, tile, from, this.quickView, provoked) : null;
+    const how = quick ?? (await startFight(this.g, this.combatView, tile, from, foesTurn, undefined, provoked));
     this.refresh();
     this.panel();
     return how;
@@ -1751,7 +1764,7 @@ export class U4Play implements MoveWorld {
           hazards(g, say);
           await g.sounding; // the whirlpool's or twister's sounds waited out (sounding.ts soundAfter)
           if (gone()) continue;
-          await creaturesTurn(g, this.win, say, this.wind, (slot) => this.fightWith(slot));
+          await creaturesTurn(g, this.win, say, this.wind, (slot) => this.fightWith(slot, false, true));
           if (gone()) continue;
           spawn(g, this.win);
           hazards(g, say);

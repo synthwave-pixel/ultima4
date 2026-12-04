@@ -214,6 +214,19 @@ The music and the effects each have their own level.
   evil began, it leaves, each member by the shortest way off the field
   (none while a member on it sleeps); one the party began, or a dungeon
   room, it hands back with only the innocent left.
+- **Quick fights** (Gameplay, off by default, as Ultima V's): a wandering
+  creature's fight - one that comes at the party, or an evil one walked
+  into, out in Britannia on foot or horseback, or one met in a dungeon's
+  corridor - is played out at once, unseen, by auto combat as the Avatar
+  would fight it. Its result is kept only where the party comes out whole:
+  every foe gone (or, from a creature not evil, the field left to it in
+  peace), no one fallen nor brought below a quarter of their hit points.
+  The creature's square flashes, and the log says what was fought, the XP,
+  and the Victory! and karma as a fight on the field says them; the chest
+  is left where it stood. Otherwise the fight begins on the field as ever.
+  Never the player's Attack, a town's fight, one at sea or aloft, a
+  dungeon room, an ambush in the night, nor the trolls' toll. With it off,
+  Lord British's raising the Avatar a level tips it.
 - **Party order** (Pause menu), and **Solo** on a fight's menu: one member
   acts while the others pass.
 - **A fight you can see.** 1985's hit tiles along every shot, blow and spell,
