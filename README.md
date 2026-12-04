@@ -339,6 +339,32 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.5
+
+A pre-release for testers.
+
+- **Experience for the quest** (Story and Modern): each of the quest's
+  milestones - a rune, a place's clues all heard, a dungeon's deepest
+  level, a virtue elevated, a part of the key, the Word of Passage and
+  more - pays every member once; a kill's experience is shared rounded up;
+  a companion joins at no less than the Avatar's level less two. About half
+  of a game's experience now comes from the quest, and the party reaches
+  the Abyss ready without going looking for fights.
+- **Quick fights** in Gameplay (off unless you set it): a wandering
+  creature's fight is played out at once where the party would win it
+  whole; any other is yours as ever.
+- **Auto combat plays as the Avatar would**: never a blow at the innocent,
+  a fight a harmless creature began left in peace, an evil creature's
+  group fought whole.
+- **Karma** (Story and Modern): Justice rises by outlaws brought to
+  justice; leaving the harmless in peace pays once, in a fight you play
+  yourself; nothing for sparing a fleeing evil foe, which 1985 never paid.
+- Faster lettering, map legends and smoother walking on slower machines;
+  an AZERTY keyboard's keys read by their place, the world map's too.
+- New pages in the docs: Modern and Story, what they change and why
+  (`docs/u4-modern.md`), and Classic, Ultima IV as it was made
+  (`docs/u4-classic.md`).
+
 ### v1.0.4
 
 A pre-release for testers.
