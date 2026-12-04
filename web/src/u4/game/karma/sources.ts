@@ -63,21 +63,20 @@ export interface Sources {
 /** The quest virtues: their actions fill by share from their once-only acts (the rest are the action virtues). */
 export const QUEST_VIRTUES: ReadonlySet<number> = new Set([HONESTY, SACRIFICE, SPIRITUALITY, HUMILITY]);
 
-export type Repeatable = 'victory' | 'roomCleared' | 'fledInnocent' | 'foeFlees' | 'thiefCaught' | 'noneFled';
+export type Repeatable = 'victory' | 'roomCleared' | 'thiefCaught' | 'outlawBeaten' | 'noneFled';
 
 /** The action virtues' repeatables (the spec's "Action sources"; none timed). */
 export const REPEATS: Record<Repeatable, readonly Pay[]> = {
   victory: [[VALOR, 1]],
   roomCleared: [[VALOR, 1]],
-  fledInnocent: [
-    [COMPASSION, 2],
-    [JUSTICE, 2],
-  ],
-  foeFlees: [
-    [COMPASSION, 1],
-    [JUSTICE, 1],
-  ],
   thiefCaught: [[JUSTICE, 2]],
+  /**
+   * A fight won against outlaws - rogues, pirates, gremlins (OUTLAWS) - on top of each kind's first (the owner's,
+   * 2026-12-04): Justice's own repeatable, outlaws brought to justice, in place of the harmless left in peace (now once,
+   * by hand: `a:fledInnocent`) and a harmless creature fleeing (no longer paid: it paid for harming the harmless till
+   * they ran).
+   */
+  outlawBeaten: [[JUSTICE, 1]],
   noneFled: [[HONOR, 1]],
 };
 
@@ -513,6 +512,16 @@ export function buildSources(data: U4Data): Sources {
   act('lbHelp', [[HUMILITY, 1]], 'Lord British first asked for help');
   act('camp', [[HUMILITY, 1]], 'The first camp');
   act('curedOther', [[COMPASSION, 1]], "A companion's poison first cured");
+  // The harmless first left in peace, none of them harmed, in a fight played by hand (the owner's, 2026-12-04: once,
+  // where it was each such fight; auto combat and quick fights leave such a fight on their own, unpaid).
+  act(
+    'fledInnocent',
+    [
+      [COMPASSION, 2],
+      [JUSTICE, 2],
+    ],
+    'The harmless first left in peace',
+  );
   act('healedOther', [[COMPASSION, 1]], 'The first Heal cast on another');
   act('outnumbered', [[VALOR, 1]], 'The first fight won against more foes than the party');
   act('seaWin', [[VALOR, 1]], 'The first fight won at sea');

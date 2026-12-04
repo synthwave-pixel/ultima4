@@ -208,15 +208,8 @@ describe('the karma source table (karma/sources.ts)', () => {
     expect(pays).toEqual({
       victory: [[VALOR, 1]],
       roomCleared: [[VALOR, 1]],
-      fledInnocent: [
-        [COMPASSION, 2],
-        [JUSTICE, 2],
-      ],
-      foeFlees: [
-        [COMPASSION, 1],
-        [JUSTICE, 1],
-      ],
       thiefCaught: [[JUSTICE, 2]],
+      outlawBeaten: [[JUSTICE, 1]],
       noneFled: [[HONOR, 1]],
     });
   });

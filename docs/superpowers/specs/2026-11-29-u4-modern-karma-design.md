@@ -225,10 +225,16 @@ Not word sources:
 |---|---|---|
 | A victory over evil foes | Valor +1 | each fight |
 | A dungeon room of evil foes cleared | Valor +1 | each room once a trip |
-| All fled from non-evil foes, none of them harmed | Compassion, Justice +2 | each fight |
-| A non-evil foe flees | Compassion, Justice +1 | each foe |
+| All fled from non-evil foes, none of them harmed, by hand | Compassion, Justice +2 | once (was each fight) |
 | A thief caught (a won fight with the rogue or gremlin that stole) | Justice +2 | each theft |
+| A fight won against outlaws (rogues, pirates, gremlins) | Justice +1 | each fight (on top of each kind's first) |
 | A victory with no member fled | Honor +1 | each fight |
+
+(Revised by the owner, 2026-12-04, as auto combat and quick fights came: the harmless left in peace pays once, and
+only in a fight played by hand - auto combat and quick fights leave such a fight on their own, and karma for what the
+game did unasked made no sense; a non-evil foe fleeing pays nothing, as it flees only once wounded and so paid for
+harming the harmless till they ran - Classic's 1985 deeds keep both; and outlaws beaten became Justice's repeatable,
+outlaws brought to justice, so Justice is filled by ordinary play. Both are still counted for the stats.)
 
 (Mercy to the beaten - Justice +1 for a victory with no blow at a fleeing foe - removed by the owner, 2026-12-04: 1985 never rewards sparing an evil foe, and it went against the grain.)
 
@@ -416,7 +422,7 @@ counts of acts, never karma:
 | Honesty | vendors dealt with honestly, of 4; places traded in, of 15; vendors owed |
 | Compassion | beggars given to, of 12; foes let go; fled from the harmless, none harmed |
 | Valor | victories; rooms cleared; the strongest kinds beaten, of 9; dungeon levels reached, of 56 |
-| Justice | outlaw kinds beaten, of 3; thieves caught; fled from the harmless, none harmed; prisoners heard |
+| Justice | outlaw kinds beaten, of 3; thieves caught; outlaws' fights won; prisoners heard |
 | Sacrifice | blood given; beggars given to, of 12; healer services paid for a companion, of 3 |
 | Honor | victories with none fled; towns and castles kept safe, of 16; things found; Lord British's raisings, of 7 |
 | Spirituality | shrines meditated at, of 8; virtues asked of Hawkwind, of 8; moongates travelled, of 8; spells cast, of 26; reagents mixed, of 8; undead kinds laid to rest, of 5 |

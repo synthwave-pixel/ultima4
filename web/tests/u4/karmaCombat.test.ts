@@ -135,8 +135,8 @@ describe('karma in combat: victories', () => {
     f.b.foes.fill(null);
     endFight(f.g, f.view, 'won');
     expect(f.g.karma.counts.thiefCaught).toBe(1);
-    // thiefCaught 2, the first outlaw (the rogue) 1.
-    expect(f.g.karma.earned[JUSTICE]).toBe(3);
+    // thiefCaught 2, the first outlaw (the rogue) 1, an outlaws' fight won 1.
+    expect(f.g.karma.earned[JUSTICE]).toBe(4);
     expect(f.g.karma.done).toContain(`a:outlaw:${ROGUE}`);
   });
 
@@ -267,13 +267,27 @@ describe('karma in combat: flight', () => {
     expect(inkOf(f.g, HUMBLED)).toEqual([Colour.virtueUp]);
   });
 
-  it('pays fleeing the harmless only where none was harmed; charges "Battle is lost" Valor 2', () => {
+  // The owner's, 2026-12-04: the harmless left in peace pays once, by hand - auto combat and quick fights leave such a
+  // fight on their own, and karma for what the game did unasked made no sense; a count of them kept all the same.
+  it('pays fleeing the harmless once, by hand and none harmed; charges "Battle is lost" Valor 2', () => {
     for (const harmed of [false, true]) {
       const f = fightIn('story', [[8, 5]], RAT);
       f.b.harmed = harmed;
       endFight(f.g, f.view, 'fled');
       expect([harmed, f.g.karma.counts.fledInnocent, f.g.karma.earned[COMPASSION]]).toEqual(harmed ? [true, 0, 0] : [false, 1, 2]);
     }
+    // Once: a second such fight counted, its karma not paid again.
+    const twice = fightIn('story', [[8, 5]], RAT);
+    endFight(twice.g, twice.view, 'fled');
+    const again = fightIn('story', [[8, 5]], RAT);
+    again.g.karma = twice.g.karma;
+    endFight(again.g, again.view, 'fled');
+    expect([again.g.karma.counts.fledInnocent, again.g.karma.earned[COMPASSION], again.g.karma.earned[JUSTICE]]).toEqual([2, 2, 2]);
+    // Auto combat played a turn of it (or a quick fight did): counted, never paid.
+    const auto = fightIn('story', [[8, 5]], RAT);
+    auto.b.auto = true;
+    endFight(auto.g, auto.view, 'fled');
+    expect([auto.g.karma.counts.fledInnocent, auto.g.karma.earned[COMPASSION]]).toEqual([1, 0]);
     const lost = fightIn('story', [[8, 5]]);
     endFight(lost.g, lost.view, 'fled');
     expect(lost.said).toContain('Battle is lost!');
@@ -303,7 +317,9 @@ describe('karma in combat: flight', () => {
     expect(f.said.filter((t) => t === HUMBLED)).toHaveLength(1);
   });
 
-  it('pays Compassion and Justice +1 for each non-evil foe that flees, every time', async () => {
+  // The owner's, 2026-12-04: a harmless creature flees only once wounded - the new model pays nothing for it (it paid
+  // for harming the harmless till they ran); Classic's 1985 deed keeps it. Counted all the same.
+  it('pays nothing in the new model for a non-evil foe that flees, but counts it', async () => {
     const f = fightIn(
       'story',
       [
@@ -317,7 +333,23 @@ describe('karma in combat: flight', () => {
     await foesTurn(f.g, f.view);
     expect(f.b.foes.every((foe) => foe === null)).toBe(true);
     const k = f.g.karma;
-    expect([k.earned[COMPASSION], k.earned[JUSTICE], k.counts.foeFlees]).toEqual([2, 2, 2]);
+    expect([k.earned[COMPASSION], k.earned[JUSTICE], k.counts.foeFlees]).toEqual([0, 0, 2]);
+  });
+
+  // The owner's, 2026-12-04: Justice's repeatable source - outlaws brought to justice, each fight won against rogues,
+  // pirates or gremlins, on top of the first of each kind; whoever plays the fight, as a victory's Valor.
+  it('pays Justice +1 for every fight won against outlaws, the first of a kind +1 more', () => {
+    const f = fightIn('story', [[8, 5]], ROGUE);
+    f.b.foes.fill(null);
+    endFight(f.g, f.view, 'won');
+    expect(f.g.karma.earned[JUSTICE]).toBe(2); // the rogue first beaten, and the outlaws' fight
+    endFight(f.g, f.view, 'won');
+    expect([f.g.karma.earned[JUSTICE], f.g.karma.counts.outlawBeaten]).toEqual([3, 2]);
+    // Orcs: no outlaws.
+    const o = fightIn('story', [[8, 5]]);
+    o.b.foes.fill(null);
+    endFight(o.g, o.view, 'won');
+    expect(o.g.karma.earned[JUSTICE]).toBe(0);
   });
 });
 

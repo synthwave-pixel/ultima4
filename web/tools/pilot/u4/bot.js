@@ -3253,7 +3253,7 @@
     if (g.town) await B.leave();
     return r;
   };
-  /** The action virtues' fights (Compassion, Valor, Justice, Honor: victories, the harmless left in peace, none fled) - the grind's. */
+  /** The action virtues' fights (Valor, Justice, Honor: victories, outlaws brought to justice, none fled) - the grind's. */
   const fightTask = (vs) => ({
     key: 'fights',
     cost: 400,

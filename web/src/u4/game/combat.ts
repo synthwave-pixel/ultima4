@@ -27,6 +27,7 @@ import { musicForPlace } from './music.ts';
 import { DIRS, isShip, slowGround, walkable, type Dir } from './move.ts';
 import { deed, easedKarma, keepsEighth, lowers, marksCost } from './virtue.ts';
 import { raised } from './death.ts';
+import { buildSources } from './karma/sources.ts';
 import { atRisk, count, misfortune, movedSince, movesMark, pay, repeat, wrong, type Say } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { cycleSnap, markSnap, snapTarget } from './snap.ts';
@@ -602,6 +603,7 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   // log ran by too fast to follow), anything else under the member's name as ever.
   const auto: number[] = [];
   if (autoPlays(g, i)) {
+    b.auto = true; // the fight no longer the player's own, for the karma of it (endFight)
     // An auto turn is played as a command waited on: a lost focus meanwhile opens the Pause menu (Auto Pause).
     g.awaitingCommand = true;
     await g.p.sleep(PACE_MS).finally(() => (g.awaitingCommand = false));
@@ -1130,6 +1132,9 @@ function victory(g: U4Game, b: Battle, say: Say): void {
   if (b.startFoes > b.startMembers) pay(g, 'a:outnumbered', say);
   if (s.location === 0 && !g.town && isShip(s.transport)) pay(g, 'a:seaWin', say);
   kindsBeaten(g, kindsOf(b), say);
+  // Outlaws brought to justice: each fight won against them (the kinds' first is kindsBeaten's).
+  const outlaws = buildSources(g.data).byId;
+  if (kindsOf(b).some((k) => outlaws.has(`a:outlaw:${k}`))) repeat(g, 'outlawBeaten', say);
   for (const place of placesNear(g)) pay(g, `a:patrol:${place}`, say);
   if (s.members.slice(1, s.size).some((m) => m.status === 'D')) misfortune(g, 'a:wonWithDead', say);
 }
@@ -1157,7 +1162,11 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
     // model's only where none of them was harmed.
     if (notEvil(b.foe)) {
       deed(g, 'fledInnocent', say);
-      if (!b.harmed) repeat(g, 'fledInnocent', say);
+      // The new model's: once, by hand (auto combat or a quick fight played none of it); counted each time.
+      if (!b.harmed) {
+        count(g, 'fledInnocent');
+        if (!b.auto) pay(g, 'a:fledInnocent', say);
+      }
     } else {
       say('Battle is lost!');
       deed(g, 'battleLost', say);

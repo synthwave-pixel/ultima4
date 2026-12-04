@@ -233,7 +233,7 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect(debtOf(g.karma, JUSTICE)).toBe(5);
     repeat(g, 'thiefCaught', say); // Justice 2
     expect([debtOf(g.karma, JUSTICE), g.karma.earned[JUSTICE]]).toEqual([3, 0]);
-    repeat(g, 'foeFlees', say); // Compassion 1, Justice 1
+    repeat(g, 'outlawBeaten', say); // Justice 1
     repeat(g, 'thiefCaught', say);
     expect([debtOf(g.karma, JUSTICE), g.karma.earned[JUSTICE]]).toEqual([0, 0]);
     repeat(g, 'thiefCaught', say);

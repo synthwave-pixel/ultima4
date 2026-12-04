@@ -32,7 +32,7 @@ import { clearLine, distance, flightSquares, foeReach, rangedU5, scatter } from 
 import { BLOW_MS, fall, fly, hurtShown, shownFor, stepBeat } from './fightShow.ts';
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
-import { misfortune, movedSince, movesMark, repeat } from './karma/engine.ts';
+import { count, misfortune, movedSince, movesMark } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
 import { auraIs, auraTurn, setAura } from './aura.ts';
@@ -320,7 +320,7 @@ function flees(g: U4Game, view: CombatView, i: number): void {
   soundAfter(g, 'flees');
   if (notEvil(f.base)) {
     deed(g, 'foeFlees', (t) => view.say(t));
-    repeat(g, 'foeFlees', (t) => view.say(t));
+    count(g, 'foeFlees'); // the new model pays nothing for it (the owner's, 2026-12-04): counted
   }
   tintSince(g, since, movedSince(g, before));
   if (b.room) b.room.fled = true; // a room a foe fled pays no valor (decision 6)

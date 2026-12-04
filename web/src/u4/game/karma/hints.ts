@@ -85,11 +85,14 @@ const vendorPlace = (g: U4Game, shop: number): number => g.data.exe.shops.reagen
 /** A virtue's dungeon (Deceit ... Shame, Hythloth for Humility; Spirituality's the Abyss). */
 const dungeonOf = (v: number): number => (v === HUMILITY ? 23 : v === SPIRITUALITY ? 24 : 17 + v);
 
-/** An action virtue's repeatable that would raise it, in the port's words (one each). */
+/**
+ * An action virtue's way to raise it again and again, in the port's words (one each): its repeatable - Compassion's, which
+ * has none since the harmless left in peace pays once (2026-12-04), the beggars' alms, its own acts.
+ */
 const REPEAT_HINT: Readonly<Partial<Record<number, string>>> = {
-  [COMPASSION]: 'A fight with a harmless creature left, none of it harmed',
+  [COMPASSION]: 'Alms to the beggars of Britannia',
   [VALOR]: 'A victory over evil foes',
-  [JUSTICE]: 'A fight with a harmless creature left, none of it harmed',
+  [JUSTICE]: 'A victory over outlaws: rogues, pirates, gremlins',
   [HONOR]: 'A victory with none of the party fled',
 };
 
@@ -341,6 +344,7 @@ const STATS: Readonly<Record<number, (g: U4Game) => string[]>> = {
   [JUSTICE]: (g) => [
     `Outlaw kinds beaten: ${ofAll(g, 'a:outlaw:')}`,
     `Thieves caught: ${counted(g, 'thiefCaught')}`,
+    `Outlaws' fights won: ${counted(g, 'outlawBeaten')}`,
     `Fled from the harmless, none harmed: ${counted(g, 'fledInnocent')}`,
     `Prisoners heard: ${done(g, 'a:prisoner:')}`,
   ],

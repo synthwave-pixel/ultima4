@@ -279,9 +279,11 @@ The music and the effects each have their own level.
   have come in it in a word, and an ankh for an Eighth won. Never a number.
 - **Karma for Story and Modern (2026-11-30).** Each virtue rises by what
   you say, what you do and what you achieve in the quest, and most of it
-  pays once: no repeating an act for karma, and no timers. Compassion,
-  Valor, Justice and Honor also rise by the fights and roads of
-  ordinary play. A first answer is the one that counts; a lie or a boast
+  pays once: no repeating an act for karma, and no timers. Valor,
+  Justice and Honor also rise by the fights of ordinary play - victories,
+  outlaws brought to justice, none fled - and Honor by the roads kept
+  safe; leaving the harmless in peace pays once, in a fight you play
+  yourself (auto combat earns no karma for what it does unasked). A first answer is the one that counts; a lie or a boast
   can be put right by the truth later. A wrong is a debt that atonement
   at the virtue's shrine always repays, so no Eighth is ever out of
   reach. A short payment to a reagent seller is owed back at twice the

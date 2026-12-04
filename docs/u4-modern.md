@@ -69,9 +69,10 @@ still so: nothing in Modern requires you to look at how you stand.
 - **The karma is kept a new way.** 1985 moved each virtue up and down with
   every act, and a patient player could raise one by repeating a small kind
   act. Modern and Story keep a record instead: most of each virtue comes
-  once, from what you say, do and achieve in the quest; the fights,
-  victories and roads of ordinary play raise Compassion, Valor, Justice and
-  Honor; a wrong is a debt that atonement at the virtue's shrine always
+  once, from what you say, do and achieve in the quest; the victories and
+  roads of ordinary play raise Valor, Justice (outlaws brought to justice)
+  and Honor; auto combat never earns karma for leaving the harmless in
+  peace, as it does that unasked; a wrong is a debt that atonement at the virtue's shrine always
   repays, so no Eighth is ever out of reach. Classic keeps 1985's numbers.
 
 ## What Modern does not change
