@@ -12,6 +12,7 @@ import type { Suite } from '../audio/sfxKeys.ts';
 import type { Soundtrack } from '../audio/soundtracks.ts';
 import { charKey, chosenCharacter } from './characters.ts';
 import { kept } from './keyStore.ts';
+import { KEYBOARDS, type KeyboardLayout } from './keyPlaces.ts';
 
 /** Auto combat's choices, in the order the Pause menu's line turns through them. */
 export const AUTO_COMBAT = ['off', 'allies', 'all'] as const;
@@ -68,6 +69,12 @@ export interface Options {
   autoAim: boolean;
   /** What the keyboard is: the original's letter commands, or a controller in disguise. */
   input: InputMode;
+  /**
+   * The Keyboard setting (issue #98): how the game names the keys that stand for a pad's in Controller input - as the
+   * browser says the player's keyboard prints them (Auto; the US names where it cannot say), or as a QWERTY or AZERTY
+   * keyboard does. The names alone: the pad's keys are read by their place whatever this says (keyPlaces.ts).
+   */
+  keyboard: KeyboardLayout;
   /** The Pause menu opened at the command prompt when the window loses focus or the page is hidden (the port's). */
   autoPause: boolean;
   /**
@@ -107,6 +114,14 @@ export interface Options {
    * active member's turn, small arrows round it (framebuffer aim); off, it is struck all the same, unmarked.
    */
   snapTargets: boolean;
+  /**
+   * Quick fights (the port's): an ordinary fight with wandering monsters, out in the open or in a dungeon's corridor,
+   * walked into or attacked by them, played out at once unseen by auto combat - its result kept where the party won
+   * whole, no one fallen nor below a quarter of their hit points, else the fight begun on the combat screen as ever
+   * (quickFights.ts). Off by default, every fight the player's: a tip points to it as the Avatar rises a level
+   * (combat.ts blessings).
+   */
+  quickFights: boolean;
 }
 
 export type Dialog = 'play' | 'log';
@@ -115,7 +130,8 @@ export const DIALOGS: Dialog[] = ['play', 'log'];
 /**
  * Letters (named Classic in Settings): every command is a letter, as in 1988. Controller: the
  * keyboard stands in for a pad - WASD or the arrows to walk, Z or Enter
- * for A, X or B for B, C for X, V or Y for Y - and the letters are not
+ * for A, X or B for B, C for X, V or Y for Y, those keys by their place
+ * on the keyboard whatever its layout prints (keyPlaces.ts) - and the letters are not
  * commands, since everything is reached through the menus.
  */
 export type InputMode = 'letters' | 'controller';
@@ -127,10 +143,10 @@ export type InputMode = 'letters' | 'controller';
  *   the last dagger, spear or axe may be thrown away; armour alone soaks a blow; a sleeper wakes as in 1988 and a charm
  *   holds the fight through; dividing and gating in are unbounded, a summoner gating in 1 turn in 32 (the DOS game's
  *   1 in 8); a pass-out frees every possessed member; the mimic's armour 8 (the DOS game's 3).
- * - Modern: eased. Poison stops at 1 hit point and hunger at half the party's; experience shared; the last dagger or
+ * - Modern: eased. Poison stops at 1 hit point and hunger at half the party's; half a kill's experience to each of the living; the last dagger or
  *   spear kept back; 3 added to armour; sleepers wake readily and charms are thrown off - a daemon cast out of the
  *   one it possessed; what a fight breeds bounded; the heavy hitters' blows half their attack to all of it.
- * - Story: as Modern, and more so - hunger never hurts, and 10 added to armour while the party has food (3, as Modern,
+ * - Story: as Modern, and more so - the whole of a kill's experience to each of the living, hunger never hurts, and 10 added to armour while the party has food (3, as Modern,
  *   once it has none); a fight allowed less breeding.
  */
 export type Rules = 'story' | 'modern' | 'classic';
@@ -181,7 +197,7 @@ export const poisonKills = (o: Pick<Options, 'rules'>): boolean => o.rules === '
 export const starvation = (o: Pick<Options, 'rules'>): 'deadly' | 'damage' | 'harmless' =>
   o.rules === 'classic' ? 'deadly' : o.rules === 'modern' ? 'damage' : 'harmless';
 
-/** A kill's experience shared among the living (the eased rules), rather than all to whoever struck the blow. */
+/** A kill's experience to each of the living (the eased rules: combat.ts addExp), rather than all to whoever struck the blow. */
 export const balancedXp = (o: Pick<Options, 'rules'>): boolean => o.rules !== 'classic';
 
 /**
@@ -354,6 +370,7 @@ export const DEFAULTS: Options = {
   rules: 'modern',
   autoAim: true,
   input: 'controller',
+  keyboard: 'auto',
   autoPause: false,
   statusLetters: false,
   font: 'sixtyfour',
@@ -362,6 +379,7 @@ export const DEFAULTS: Options = {
   snapTargets: true,
   maxInput: 'medium',
   smoothMotion: true,
+  quickFights: false,
 };
 
 /** What settings kept by an earlier build may carry besides the Options they became. */
@@ -430,11 +448,13 @@ export function normaliseOptions(from: Saved): Partial<Options> {
     if (pcTiles !== undefined && PC_TILES.includes(pcTiles)) saved.tiles = pcTiles;
     if (saved.tiles === undefined || saved.tiles === 'modern-pc') saved.tiles = 'pc-ega';
   }
+  if (saved.keyboard !== undefined && !KEYBOARDS.includes(saved.keyboard)) delete saved.keyboard;
   if (saved.dialog !== undefined && !DIALOGS.includes(saved.dialog)) delete saved.dialog;
   if (saved.batterySaver !== undefined && typeof saved.batterySaver !== 'boolean') delete saved.batterySaver;
   if (saved.snapTargets !== undefined && typeof saved.snapTargets !== 'boolean') delete saved.snapTargets;
   if (saved.maxInput !== undefined && !INPUT_PACE_NAMES.includes(saved.maxInput)) delete saved.maxInput;
   if (saved.smoothMotion !== undefined && typeof saved.smoothMotion !== 'boolean') delete saved.smoothMotion;
+  if (saved.quickFights !== undefined && typeof saved.quickFights !== 'boolean') delete saved.quickFights;
   // Settings from when one Scanlines served both looks: a player already in the PC (1988) look keeps what they
   // see; the rest find them on there the first time they switch.
   if (saved.pcScanlines === undefined && saved.tileSet === 'original') saved.pcScanlines = saved.scanlines ?? DEFAULTS.scanlines;

@@ -14,6 +14,7 @@ import * as modern from './modernKarma.ts';
 import { SETTLEMENTS } from '../data/maps.ts';
 import { actor, actorSlots, actorTileAt, lyingAt } from './actors.ts';
 import {
+  addExp,
   aim,
   arenaFree,
   attackWith,
@@ -67,7 +68,7 @@ import { Status } from './save.ts';
 import { eased, effectsOf } from './settings.ts';
 import { resurrect } from './shops.ts';
 import { A, T } from './tiles.ts';
-import { itemOrder, listBox, nextHeld, pickItem, useCounts } from './zstats.ts';
+import { itemOrder, listBox, nextHeld, pickItem, TORCHES, useCounts, USE_ITEMS } from './zstats.ts';
 import { buildView, drawView, overlayActors, tileAt, tileCell } from './world.ts';
 import { Colour } from '../ui/colours.ts';
 
@@ -772,8 +773,7 @@ async function inPorVasYlem(g: Game, caster: number): Promise<void> {
     if (g.combat[i].flags === 0 || !onMonsterSide(g, i)) continue;
     if (stat(g, i, Q.Dex) <= roll(g)) {
       await hitFlash(g, i, true);
-      const p = s.members[caster];
-      p.exp = upTo(p.exp, await damage(g, i, g.random(1, 0x14)), 9999);
+      addExp(g, caster, await damage(g, i, g.random(1, 0x14)));
       await report(g, i, s.combatTurn);
     }
   }
@@ -1071,8 +1071,6 @@ async function wave(g: Game, pen: number, caster: number, dir: number): Promise<
 
 /** CAST_1f60: a wave spell: 1 sleep, 2 poison, 3 fire, 4 death, on those it reaches. */
 async function waveSpell(g: Game, caster: number, kind: number, pen: number): Promise<void> {
-  const s = g.s;
-  const who = s.members[g.combat[caster].who];
   const dir = await castDirection(g);
   if (dir === 0) return;
   if (!g.soundOff) void g.sound.noise(800, kind === 1 ? 16000 : kind === 2 ? 0x4b00 : 0x5140, 700);
@@ -1099,13 +1097,13 @@ async function waveSpell(g: Game, caster: number, kind: number, pen: number): Pr
           break;
         case 3:
           await hitFlash(g, i, true);
-          who.exp = upTo(who.exp, await damage(g, i, g.rng.upTo(0x1e)), 9999);
+          addExp(g, g.combat[caster].who, await damage(g, i, g.rng.upTo(0x1e)));
           await report(g, i, caster);
           break;
         case 4:
           if (!resists(g, caster, i) && !immune(g, i)) {
             await hitFlash(g, i, true);
-            who.exp = upTo(who.exp, await damage(g, i, 99), 9999);
+            addExp(g, g.combat[caster].who, await damage(g, i, 99));
             await report(g, i, caster);
           }
           break;
@@ -1343,7 +1341,9 @@ export async function castCommand(g: Game): Promise<number> {
       const me = s.combatTurn;
       switch (spell) {
         case 0x00: // In Lor
-          s.d58a6 = 100;
+          // With the Story and Modern rules a longer light still burning is kept (the port's): 1988 cut a Vas Lor down to
+          // In Lor's hundred minutes.
+          s.d58a6 = eased(g.options) ? Math.max(s.d58a6, 100) : 100;
           await castEffect(g, 1);
           break;
         case 0x01: // Grav Por
@@ -1755,7 +1755,7 @@ async function useScroll(g: Game, n: number): Promise<number> {
   g.printChar('\n');
   switch (n) {
     case 0:
-      s.d58a6 = 0xf0;
+      s.d58a6 = eased(g.options) ? Math.max(s.d58a6, 0xf0) : 0xf0; // a longer light kept, as with In Lor
       g.say(0x4673); // "Light!\n"
       await castEffect(g, 0);
       break;
@@ -2051,7 +2051,7 @@ async function useItem(g: Game): Promise<number> {
   const s = g.s;
   let ok = 1;
   const counts = useCounts(g);
-  const first = nextHeld(g, -1, 0x26, counts, 0xff, itemOrder(g));
+  const first = nextHeld(g, -1, USE_ITEMS, counts, 0xff, itemOrder(g));
   if (first === -1) {
     g.say(0x489f); // "No usable items!\n"
     return 1;
@@ -2191,6 +2191,18 @@ async function useItem(g: Game): Promise<number> {
       case 0x25:
         g.say(0x4a70); // "Box\n\nHow?\n"
         break;
+      case TORCHES: {
+        // Readied, or put away (the port's): readied, one is lit whenever the party is in the dark (cmds.ts autoTorch).
+        g.torchReady = !g.torchReady;
+        g.print(g.torchReady ? 'Torches\n\nTorch readied!\n' : 'Torches\n\n');
+        if (!g.torchReady)
+          g.say(0x4895); // "Removed!\n"
+        else {
+          const { autoTorch } = await import('./cmds.ts');
+          await autoTorch(g);
+        }
+        break;
+      }
     }
   }
   if (ok === 0) {

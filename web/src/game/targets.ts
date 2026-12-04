@@ -12,7 +12,7 @@ import type { Game } from './game.ts';
 import { byCompass } from './dungeonMap.ts';
 import { A, T } from './tiles.ts';
 import { tileAt } from './world.ts';
-import { somethingBeside, thingUnderfoot } from './items.ts';
+import { somethingBeside, somethingUnderfoot, thingUnderfoot } from './items.ts';
 import { Status } from './save.ts';
 import { K } from './io.ts';
 import { turnMember } from './turn.ts';
@@ -297,7 +297,9 @@ export function searchOffer(g: Game): Offer {
   }
   // In a fight's room, a wall with a nick too (a trigger raises one: Wrong's trap), where there is no Look to find it.
   const thing = beside(g, (t, actors) => actors.includes(1) || actors.includes(0x1f) || (inCombat(g) && t === T.HiddenDoor));
-  return thing || (!inCombat(g) && somethingBeside(g)) ? 'show' : 'hide';
+  // Out in the world and in a town, something to find beside the party or under its feet (the port's: its own square
+  // searched too, items.ts searchCommand).
+  return thing || (!inCombat(g) && (somethingBeside(g) || somethingUnderfoot(g))) ? 'show' : 'hide';
 }
 
 /** Yell: the sails aboard ship; a word of power at a dungeon's mouth or a ruined shrine; a Shadowlord's name at his flame. */

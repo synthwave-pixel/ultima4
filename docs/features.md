@@ -349,9 +349,19 @@ describes how the Enhanced interface and the Remastered look are drawn.
 - **Input**: Controller, how the game starts, reads the keyboard as a pad
   - W A S D or the arrows walk; Enter or Z is A; Space, Escape, X or B is
   B; Q, / or C is X; E, the full stop, V or Y is Y - and everything is
-  reached through the menus, which take the same keys. Classic makes
-  every command a letter again, as in 1988. Words and names are typed as
-  letters either way, and Y and N answer a yes-or-no question either way.
+  reached through the menus, which take the same keys. Those keys are
+  read by their place on the keyboard, not what it prints on them, so
+  every layout has the same cluster under the left hand: on a French
+  AZERTY keyboard Z Q S D walk and W is A (issue #98), and switching
+  layouts mid-game changes nothing. The **Keyboard** setting (Gameplay,
+  beside Input: Auto, QWERTY or AZERTY) names them as the keyboard prints
+  them - in Help's keyboard page and the settings' notes - Auto asking the
+  browser where it can say (Chrome, Edge, the desktop app; again whenever
+  the window comes back) and using the US names where it cannot (Firefox,
+  Safari, phones). Classic makes every command a letter again, as in
+  1988, read as the keys print them. Words and names are typed as letters
+  either way, and Y and N answer a yes-or-no question either way,
+  whatever the layout.
   With no letters shown, the commands 1988 spelt for theirs read plainly:
   Climb (Klimb), Stats (Ztats), Pick lock (Jimmy), and Dismount, or
   Disembark from a ship (X-it); Classic keeps 1988's names. The lines that
@@ -441,9 +451,13 @@ describes how the Enhanced interface and the Remastered look are drawn.
   torch, no gem, no key - and leaves out what has no meaning where it
   stands. The spells the moment calls for are each a line of it, cast
   without further asking where someone can: a heal while anyone is hurt,
-  a cure while anyone is poisoned, a light in the dark. Search heads the
-  menu when there is something still to be found beside the party, and
-  Ignite torch when a dungeon is dark. What is someone else's, and costs
+  a cure while anyone is poisoned, a light in the dark. Search is offered,
+  at the head of the menu, only when there is something still to be
+  found beside the party or under its feet; it
+  asks the way - the d-pad beside, A the party's own square, B none -
+  and where something lies hidden underfoot (the Glass Sword in its ring
+  of peaks), and nothing beside, searches there at once, unasked. Ignite torch leads when a
+  dungeon is dark. What is someone else's, and costs
   karma to take, the menu names Steal: crops and a bite from a plate
   (Get), and Steal from chest for a chest in a town, castle, keep or
   dwelling (Open) - the same commands, the word alone telling the player.
@@ -837,7 +851,9 @@ set Input to Classic and type it.
   each cell drawn once where it really lies, and on those two the level
   repeats round the party as it goes on for ever. While the first-person
   view is the large one, Map shows the whole level the same way, just to
-  look at, until A or B brings the view back. The Retro interface
+  look at, until A or B brings the view back; with the whole level the
+  large one already, Map opens the maps' page, every level seen to step
+  through. The Retro interface
   keeps its map over the first-person view - Off, in the Corner, or the
   Whole view, chosen in Appearance.
 
@@ -863,7 +879,7 @@ set Input to Classic and type it.
 |---|---|---|---|
 | **Poison** | Stops at 1 hit point | Stops at 1 hit point | Can kill |
 | **Hunger** | Never hurts, nothing said; the food is eaten all the same | Stops at half the party's hit points | Can kill |
-| **A kill's experience** | Shared among the living | Shared among the living | All the striker's |
+| **A kill's experience** | All of it to each of the living | Half of it to each of the living | All the striker's |
 | **The last dagger, spear or throwing axe** | Kept back | Kept back | May be thrown away |
 | **Arrows and quarrels carried** | 999, a purchase adding 99 | 999, a purchase adding 99 | 99, a purchase filling the quiver; more brought from the other rules kept, not added to, until shot down to 99 |
 | **A bow or crossbow with no arrows or quarrels** | Readied all the same, and kept in hand | Readied all the same, and kept in hand | Cannot be readied; the last shot puts it away |
@@ -880,11 +896,13 @@ set Input to Classic and type it.
 | **Times a creature the fight began with may divide** (a copy one fewer) | 2 | 3 | No bound |
 | **A graze divides a gargoyle or slime** | No | No | Yes |
 | **The mimic's armour** | 3 | 3 | 8 |
+| **A wounded corpser fleeing** | Gets away under the ground at once, unless the party rings it round with no way to the field's edge; ringed, it stays and fights | As Story | Digs only through grass, and buried at the last of it, out of reach, mends till it fights again |
 | **A chest, or loot lying, in a fight** | Walked over, as a body is - by either side; walked into to be opened or taken once no foe stands | Walked over, as Story | In the way, until it is dealt with |
 | **Auto combat and one of the party charmed against it** | Lets them be | Lets them be | Strikes them |
 | **Fear and An Corp Xen on the party's own creatures** (summoned, or charmed to its side) | Passed over | Passed over | Put to flight with the foes, as in 1988 |
 | **Sleepers when an ambushed camp's fight is left** | Wake | Wake | Sleep on (out in Britannia, till a towne, a spell or the next camp) |
 | **The old man at an outdoor camp that rested** | Whenever a level is due; else 1 in 4, not within two weeks of his last | As Story | 1 in 4, every camp |
+| **In Lor, or a Light scroll, with a longer light burning** | The longer kept | The longer kept | Cut down to its own (In Lor's 100 minutes, the scroll's 240), as in 1988 |
 | **A potion** | What its colour says | What its colour says | 1 in 16 the sleep potion, whatever its colour, and 1 in 16 any of the eight, as in 1988 - said in the log ("The potion was not what it seemed!") |
 
 The same under all three: armour worn counts (the DOS game's armour did
@@ -896,12 +914,12 @@ other hurt in the game kills as it always did.
 
 - **Items in a useful order.** With the Story and Modern rules, Use's list
   and Ztats' Items page lead with the things carried to be used - magic
-  carpet, spyglass, sextant, pocket watch, Skull Keys - then the quest's
+  carpet, spyglass, sextant, pocket watch, torches (Use's list alone), Skull Keys - then the quest's
   (the regalia, the Black Badge, the plans, the box, the shards and the
   moonstones), then potions and scrolls, which can run long. On a
   controller, what would do nothing where the party stands is greyed below
   the rest, in a fight as anywhere. In a fight Use leaves out what can
-  never work there (the carpet, spyglass, sextant, pocket watch,
+  never work there (the carpet, spyglass, sextant, pocket watch, torches,
   moonstones, shards, box, Amulet and Black Badge; Wind change, View and
   Resurrect scrolls; Awaken and See all potions) and keeps what might
   given the party's state. Ztats, and Use out of a fight, list
@@ -913,6 +931,17 @@ other hurt in the game kills as it always did.
   minutes pass. With the watch held, the command menu's bar on Use item
   shows the other: the time where the date is, or the date to one wearing
   it. Saves keep it worn. All three rule sets.
+- **Torches readied.** Use's list has the party's torches, after the
+  pocket watch, and Use on them readies them or puts them away
+  ("Torches x4 (readied)"). Readied, a torch is lit at the party's turn
+  whenever it is in the dark with nothing alight - "Ignite torch!" said
+  as the command says it: in a dungeon whenever no torch or light spell
+  burns; out of doors, in the Underworld or in a towne once the night has
+  shrunk the light to the squares about the party alone (by 19:50, till
+  the dawn), never while the dusk is still drawing in, so there is time
+  to camp first. With none left the party is told ("None owned!") once
+  and the torches are readied no more. Ignite torch lights one by hand as
+  ever. Saves keep them readied. All three rule sets.
 - **Ready makes room.** Readying an armament puts back what is in its
   way, and - where the member could still not carry it - the other hand's
   weapon or shield too, never the armour or helm. The log says what moved:
@@ -997,7 +1026,11 @@ other hurt in the game kills as it always did.
   but the Avatar, whom the player plays: keys are the player's then, and
   one pressed in an ally's turn is let go; once the field is won the allies pass, and the Avatar leaves it
   (Leave combat, Loot and Leave, a room's exit) - or, with the Avatar
-  fallen, asleep or charmed, the allies leave it as All does. While it
+  fallen, asleep or charmed, the allies leave it as All does. All loots a
+  won field as Loot and Leave does - each chest made safe and opened by
+  whoever does it best, everything lying about picked up - and leaves it;
+  a chest that cannot be opened without risking a life is left for the
+  player, "(treasure lies here)". While it
   plays a turn, in either, "Auto" stands in the middle of the map's top
   border, over the sun and moons a fight out of doors shows there;
   Start, Select or Escape opens the Pause menu, where Auto combat can be
@@ -1007,7 +1040,8 @@ other hurt in the game kills as it always did.
   log: no arms named, nothing for a step or a Pass, and for the rest only
   whose turn it is ("Iolo:") before what they do. A torch and a light
   spell keep their time through any fight, in the field or a dungeon
-  room. One of the party charmed against it is a foe to
+  room; and a torch is held while a light spell lasts, burning only once
+  the spell is spent (in 1988 the two burned down together). One of the party charmed against it is a foe to
   strike with the Classic rules, as in 1988; with the Story or Modern it is
   let alone, auto combat fighting the creatures and waiting while the charm
   wears off - never a blow at the charmed Avatar; but where the one who
@@ -1022,18 +1056,53 @@ other hurt in the game kills as it always did.
   where Attack would reach a foe, a shot or a throw along a clear line -
   and with the hand Attack asks first, where none reaches a creature (a
   spiked helm swung before the axe at a charmed friend), else it closes
-  in. Fights it goes nowhere in for thirty turns are handed back, and so
-  is a dungeon room once no foe is in sight (its exit the player's to
-  choose): All or Allies is held for the rest of that fight alone, there
-  again for the next - or at once, changed in the Pause menu. It never
+  in. Fights it goes nowhere in for fifteen rounds - no foe hurt or down
+  in all that time, counted round by round so a full party is given as
+  long as one alone, and a blow counted though more foes have come since
+  (a daemon gated in, a copy split off, a foe back from vanishing) - are
+  handed back, and so is a dungeon room once its foes are beaten (its exit
+  the player's to choose); a room whose foes have all vanished is not
+  taken for won, the turn passed till they come again. Each hand-back
+  says why, in brackets in the message pane: "(Auto: no progress)",
+  "(Auto: room won)", "(Auto: nothing to shoot)", "(Auto: can't aim)" or
+  "(Auto: foe unseen)" (discussion #97). All or Allies is held for the
+  rest of that fight alone, there again for the next - or at once,
+  changed in the Pause menu. It never
   walks one of the party off the field while foes stand: a member hemmed
-  in at its edge passes rather than step out of the fight.
-- **Gameplay** (Pause menu, and Settings at the title): the Interface (Enhanced or Retro), input, Auto Pause, the
-  rules, Snap attacks, Snap targets (small arrows round the foe X would strike) and Max input
+  in at its edge passes rather than step out of the fight. A member
+  sharing a square with a foe - an invisible ghost or buried corpser
+  walked onto and come back there, as in 1988, or a swarm set down
+  together - steps off it and strikes from beside, never aiming at its
+  own square.
+- **Quick fights** (Gameplay, off by default): an ordinary fight with
+  wandering monsters - walked into, or come at the party - out in
+  Britannia or the Underworld, or in a dungeon's corridor, is fought for
+  the player at once. The game is copied, unseen, and the fight played
+  out there by auto combat as All plays it, Loot and Leave at its end;
+  where the party won - no foe left on the field (one that ran counts),
+  no one fallen, no one brought below a quarter of their hit points by
+  it, auto combat never handing it back - that result is kept. A
+  living member's blow is heard, chosen at random - the swing, or the
+  shot of a bow, sling or thrown arm - and its landing, and the creature
+  flashes white, red and white where it stood and is gone - in a
+  dungeon's corridor its picture in the view ahead; the message pane says
+  so:
+  "Quick fight: 4 orcs.", the XP earned, what Loot and Leave took, and
+  the arrows, quarrels or thrown arms used. Its time, its arrows and its
+  wounds are the fight's own: nothing is skipped. Poison is no bar, and
+  a chest auto combat would not open is left. Otherwise the copy is
+  thrown away and the fight begins on the combat screen as ever. Never
+  for a fight the player chose with Attack, a set piece (the trolls'
+  toll, a Shadowlord), a towne, castle or dwelling, a dungeon room, or a
+  fight at sea, aboard ship or with pirates. Each time the Avatar rises
+  a level with it Off, a tip says where it is: "Tip: Turn on Quick
+  fights in Gameplay to defeat weak monsters at once!"
+- **Gameplay** (Pause menu, and Settings at the title): the Interface (Enhanced or Retro), input, Keyboard
+  (how Controller input's keys are named: Auto, QWERTY or AZERTY, #98), Auto Pause, the rules, Snap attacks, Snap targets (small arrows round the foe X would strike), Max input
   (how fast a held key, button or direction repeats - Very slow, Slow, Medium or Fast, the same on a keyboard, a
   gamepad and the touch pad, and only while the game is waiting, so no steps pile up to walk on after the key is let
   go; a fight beginning or ending, a place or level entered or left, or a moongate stops a held key until it is
-  pressed again).
+  pressed again) and Quick fights (weak wandering monsters fought for the player at once: see Auto combat).
 
   <img src="screens/gameplay.jpg" alt="The Gameplay menu, the bar on Rules: Modern and its note at the foot - Poison, hunger never kill; XP shared; fights eased; a deeper Path." width="640">
 
@@ -1176,6 +1245,15 @@ other hurt in the game kills as it always did.
   to the world. Up from a place's top level goes up to the world too: to
   the one it was opened from, or, on the place the party is in, to
   Britannia.
+  In Modern and Story rules a View gem - and In Quas Wis, the View
+  scroll and a crystal ball's vision, which show the same - keeps the
+  shape of what it showed on the map: the mountains and peaks in its
+  window of the world (the Underworld's rock with them), a town's walls,
+  battlements, arrow slits and windows, and the rock round the passages
+  it reached in a dungeon. Nothing else: no ground, water, door, roof or
+  furniture, no place's own square (a gem finds no town, shrine or
+  dungeon), and no hidden door, which stays a gap in the wall it hides
+  in until the party sees it.
 
   <img src="screens/map.jpg" alt="The cloth map: Britannia's coasts in ink on parchment, its places in brown, forests and mountains the party has seen painted over it, and the party's own mark named Avatar" width="640">
 

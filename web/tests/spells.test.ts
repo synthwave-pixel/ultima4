@@ -136,6 +136,27 @@ describe('spells cast out of a fight', () => {
     expect([s.d58a6, s.members[0].mp]).toEqual([0xff, 46]);
   });
 
+  it('In Lor keeps a longer light still burning, with the Story and Modern rules', async () => {
+    for (const rules of ['modern', 'story'] as const) {
+      const { g, s } = hut();
+      g.options.rules = rules;
+      s.d58a6 = 200; // the most of a Vas Lor
+      await cast(g, 0); // In Lor
+      expect(s.d58a6).toBe(200);
+      s.d58a6 = 40;
+      await cast(g, 0);
+      expect(s.d58a6).toBe(100);
+    }
+  });
+
+  it('In Lor cuts a longer light down to its own, as in 1988, with the Classic rules', async () => {
+    const { g, s } = hut();
+    g.options.rules = 'classic';
+    s.d58a6 = 200;
+    await cast(g, 0); // In Lor
+    expect(s.d58a6).toBe(100);
+  });
+
   it('Mani Vas heals to the full, as the fifth circle, and leaves the dead dead', async () => {
     const { g, s } = hut();
     s.members[1].hp = 2;
@@ -344,5 +365,32 @@ describe('mixing', () => {
     await mixCommand(g);
     expect(s.mixtures[0]).toBe(0);
     for (let i = 0; i < 8; i++) expect(s.reagents[i]).toBe(mask & (0x80 >> i) ? 4 : 5);
+  });
+});
+
+/** A spell's kill pays as a blow's does (combat.ts addExp): shared among the living with the Modern and Story rules. */
+describe("a spell's kill shared", () => {
+  const quake = async (rules: 'classic' | 'modern') => {
+    const game = fight(RAT);
+    const { g, s } = game;
+    g.options.rules = rules;
+    s.partySize = 3;
+    for (let i = 0; i < 3; i++) Object.assign(s.members[i], { status: Status.Good, exp: 0 });
+    Object.assign(g.combat[6], { hp: 1, dex: 0 });
+    await cast(g, 0x1e); // In Por Vas Ylem: the earthquake
+    return s.members.slice(0, 3).map((m) => m.exp);
+  };
+
+  it('gives each of the living a share of an earthquake kill with the Modern rules', async () => {
+    const [avatar, iolo, shamino] = await quake('modern');
+    expect(avatar).toBeGreaterThan(0);
+    expect(iolo).toBeGreaterThan(0);
+    expect(shamino).toBe(iolo);
+  });
+
+  it('gives it all to the caster with the Classic rules, as in 1988', async () => {
+    const [avatar, iolo, shamino] = await quake('classic');
+    expect(avatar).toBeGreaterThan(0);
+    expect([iolo, shamino]).toEqual([0, 0]);
   });
 });

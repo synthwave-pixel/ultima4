@@ -225,6 +225,13 @@ export class Game extends GameCore {
   /** The member a bumped command is done by, chosen for it (bumpAct.ts): -1 for whoever the command asks for. */
   bumpWho = -1;
   /**
+   * The Attack queued is a creature walked into (bump to act), not the player's Attack (the port's): a fight that may be
+   * a quick one (quickFights.ts). Dropped when the command ends, and with any key the player presses (input.ts).
+   */
+  bumpFight = false;
+  /** Loot and Leave's summary, its lines kept here as it says them while this is not null (loot.ts): a quick fight's. */
+  lootSaid: string[] | null = null;
+  /**
    * A grapple's climb asked with a bump ("Confirm climb?", bumpAct.ts): from where to where, and the turn it was asked
    * on (turnsTaken). The next bump into the same mountain from the same square, on that turn or the next, climbs it.
    */
@@ -255,6 +262,8 @@ export class Game extends GameCore {
   regalia = 0;
   /** The pocket watch worn (the port's own slot, beside the regalia'): the time shown where the date is (frame.ts). */
   watchWorn = false;
+  /** Torches readied (the port's, by Use, as the watch is worn): one lit whenever the party is in the dark (cmds.ts autoTorch). */
+  torchReady = false;
   /**
    * In combat, the foe a member has just walked into - or pointed at, along a line past a friend walked into: the
    * attack that follows is aimed at it (combat.ts). `snap`: the snap target (combat.ts snapTarget), no foe walked
@@ -352,6 +361,8 @@ export class Game extends GameCore {
    */
   autoProgress = Infinity;
   autoIdle = 0;
+  /** The foes that have left this fight's field alive (combat.ts monsterTurn): a quick fight's is no win (quickFights.ts). */
+  foesEscaped = 0;
   /** Auto combat (All or Allies) handed back to the player for the rest of this fight (autocombat.ts handBack). */
   autoHeld = false;
   /** Where auto combat last took up other arms in this fight: not again from the same place and hands (autocombat.ts). */

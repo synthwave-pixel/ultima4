@@ -13,8 +13,8 @@ import { drawClock, drawVitals } from './frame.ts';
 import { CF, Game } from './game.ts';
 import { besideHarpsichord } from './harpsichord.ts';
 import { HARPSICHORD, K, Pad, SOLO, SOLO_OFF } from './io.ts';
-import { somethingBeside } from './items.ts';
-import { nextHeld, unloaded, useCounts } from './zstats.ts';
+import { somethingBeside, somethingUnderfoot } from './items.ts';
+import { nextHeld, unloaded, useCounts, USE_ITEMS } from './zstats.ts';
 import { fieldWon, turnMember } from './turn.ts';
 import { holdFullPanel } from './layout.ts';
 import { drawSwitchCard } from './readyCard.ts';
@@ -265,7 +265,8 @@ export function contextual(g: Game): Item[] {
   // Something still to be found beside the party - a hidden thing, a buried moonstone, a reagent at midnight, a wall
   // with a nick - puts Search at the head of the menu: a small hint (the port's), where 1988 left it to searching
   // everything.
-  if ((where === 'town' || where === 'outdoors') && somethingBeside(g)) out.unshift({ label: 'Search', key: c('S') });
+  if ((where === 'town' || where === 'outdoors') && (somethingBeside(g) || somethingUnderfoot(g)))
+    out.unshift({ label: 'Search', key: c('S') });
   // A fight won is left from the head of the menu: the field stays the party's until then, for its chests.
   // Not where the field cannot be left (Doom's last room): there it would only say so.
   if (where === 'combat' && fieldWon(g) && !(s.combatFlags & 0x80)) {
@@ -324,7 +325,7 @@ function everything(g: Game): Item[] {
     ...offered({ label: 'Get', key: c('G') }, member(getOffer(g))),
     ...offered({ label: 'Steal', key: STEAL }, member(stealOffer(g))),
     ...offered({ label: 'Cast', key: c('C') }, member(has(s.mixtures.some((n) => n !== 0)))),
-    ...offered({ label: 'Use item', key: c('U') }, member(only(nextHeld(g, -1, 0x26, useCounts(g), 0xff) !== -1))),
+    ...offered({ label: 'Use item', key: c('U') }, member(only(nextHeld(g, -1, USE_ITEMS, useCounts(g), 0xff) !== -1))),
     ...offered({ label: 'Ready', key: c('R') }, member('show')),
     { label: 'Ztats', key: c('Z') },
     ...offered({ label: 'Mix reagents', key: c('M') }, combat ? 'hide' : has(s.reagents.some((r) => r !== 0))),
@@ -353,9 +354,9 @@ function everything(g: Game): Item[] {
   // the Pause menu, and saving, quitting, Auto combat and the party's order (New order) are there. The journal and the
   // map are here alone.
   list.push({ label: 'Journal', key: 0x100 + 2 });
-  // Map: the maps' page; in the Enhanced dungeon a look at the whole level, while the first-person view is the large
-  // one (with the map large already, there is nothing for it to show).
-  if (!combat && !(dungeonViews(g) && g.options.dungeonView === 'full')) list.push({ label: 'Map', key: 0x100 + 3 });
+  // Map: the maps' page; in the Enhanced dungeon a look at the whole level while the first-person view is the large
+  // one - with the level's map large already, the maps' page, its levels to step through (issue #97's).
+  if (!combat) list.push({ label: 'Map', key: 0x100 + 3 });
   return list;
 }
 
@@ -543,7 +544,7 @@ export async function commandMenu(g: Game): Promise<number> {
       await restoreView(g);
       return 0;
     case 0x103:
-      if (dungeonViews(g)) {
+      if (dungeonViews(g) && g.options.dungeonView !== 'full') {
         await peekAtLevel(g);
         return 0;
       }
