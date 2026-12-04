@@ -233,6 +233,20 @@ describe("the world map's source", () => {
     expect(src.knows('place:6')).toBe(true);
   });
 
+  it("reads a keyboard's pad keys by their place in Controller input, as the screen does (issue #98: AZERTY)", () => {
+    const { g } = party();
+    g.options.input = 'controller';
+    const src = mapSource(g, tiles, null, () => {});
+    // An AZERTY keyboard's Z lies where a US W does: up, not A; its Q where a US A does: left, not X.
+    expect(src.keyOf!(0x7a, 'KeyW')).toBe(src.keyOf!(0x77, 'KeyW'));
+    expect(src.keyOf!(0x7a, 'KeyW')).not.toBe(Pad.A);
+    expect(src.keyOf!(0x71, 'KeyA')).toBe(src.keyOf!(0x61, 'KeyA'));
+    // A key that is none of the pad's is what it types; Classic input's letters are the letters.
+    expect(src.keyOf!(0x7a, 'KeyZ')).toBe(Pad.A);
+    g.options.input = 'letters';
+    expect(src.keyOf!(0x7a, 'KeyW')).toBe(0x7a);
+  });
+
   it('puts the party where it stands in Britannia, and in a place at the square it went in by', () => {
     const { g } = party();
     [g.s.x, g.s.y] = [86, 109];

@@ -24,6 +24,7 @@ import { drawParchment } from '../../ui/parchment.ts';
 import { remastered } from '../game/enhanced.ts';
 import type { U4Game } from '../game/game.ts';
 import { padKey } from '../game/keyboardPad.ts';
+import { padKeyAt } from '../../game/keyPlaces.ts';
 import { FIRST_SHRINE, SPIRITUALITY } from '../game/britFog.ts';
 import { shrineHeard } from '../game/journal.ts';
 import { charsetFont } from './fonts.ts';
@@ -132,8 +133,10 @@ export function mapSource(g: U4Game, tiles: Uint8Array, art: TileFigures | null,
     tiles,
     tileCount: 256,
     art,
-    // A keyboard read as a controller is one on the map too (keyboardPad.ts): Z is A, X and Space B (which closes it).
-    keyOf: (code) => padKey(g, code),
+    // A keyboard read as a controller is one on the map too (keyboardPad.ts): Z is A, X and Space B (which closes it) -
+    // the pad's keys by their place on the keyboard, as the screen reads them (keyPlaces.ts, issue #98: an AZERTY
+    // keyboard's Z, where a US W lies, is up).
+    keyOf: (code, place) => padKey(g, g.options.input === 'controller' ? padKeyAt(place) || code : code),
     onClose,
     // The journal's View (journalScreen.ts): the map opened on that place ("place:<n>"), chosen and named.
     ...(focus ? { focus } : {}),
