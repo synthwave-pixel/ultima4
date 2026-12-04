@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { Pad } from '../../src/game/io.ts';
+import type { Tiles } from '../../src/game/settings.ts';
 import { attackDir, fight, slayFoes, startFight, type CombatView } from '../../src/u4/game/combat.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
@@ -406,9 +407,10 @@ describe("the foes' turns paced: each foe's step seen", () => {
 
 describe("victory's cue (Enhanced; Ultima V's victoryTune)", () => {
   /** A fight begun with an orc that the foes' half slays, won; what it showed and played as it ended. */
-  async function won(tileSet: 'standard' | 'original', withShow = true): Promise<string[]> {
+  async function won(tileSet: 'standard' | 'original', withShow = true, tiles: Tiles = 'pc-ega'): Promise<string[]> {
     const f = field([]);
     f.g.options.tileSet = tileSet;
+    f.g.options.tiles = tiles;
     const seen: string[] = [];
     f.p.draw.pulse = (square) =>
       void seen.push(`pulse ${square === null ? 'view' : square.join()} ${f.g.battle ? 'on the field' : 'gone'}`);
@@ -424,6 +426,12 @@ describe("victory's cue (Enhanced; Ultima V's victoryTune)", () => {
   it('pulses the view and plays the victory effect before the fight is put away', async () => {
     const seen = await won('standard');
     expect(seen.slice(-4)).toEqual(['pulse view on the field', 'sound victory', 'sleep 500', 'unpulse']);
+  });
+
+  it("in Remastered plays the victory effect and waits, the view never washed white (the owner's, 2026-12-03)", async () => {
+    const seen = await won('standard', true, 'modern-pc');
+    expect(seen.filter((t) => /pulse/.test(t))).toEqual([]);
+    expect(seen.slice(-2)).toEqual(['sound victory', 'sleep 500']);
   });
 
   it('gives no cue in Retro, nor without the play screen', async () => {

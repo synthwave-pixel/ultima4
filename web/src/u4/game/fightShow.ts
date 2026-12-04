@@ -127,10 +127,15 @@ export function fightMarks(g: U4Game): void {
 
 /**
  * Enhanced: a fight won (Ultima V's victoryTune, its Standard look's pulse) - the view washed bright while the victory
- * effect plays, before the screen cuts back to the map.
+ * effect plays, before the screen cuts back to the map. Remastered plays the effect with no wash: a white flash at the
+ * end of every fight was a nuisance there (the owner's, 2026-12-03).
  */
 export async function victoryCue(g: U4Game, view: Shows): Promise<void> {
   if (!view.show || !enhanced(g)) return;
+  if (g.options.tiles === 'modern-pc') {
+    await Promise.all([playEffect(g, 'victory'), g.p.sleep(VICTORY_MS)]);
+    return;
+  }
   g.draw.pulse?.(null);
   try {
     await Promise.all([playEffect(g, 'victory'), g.p.sleep(VICTORY_MS)]);

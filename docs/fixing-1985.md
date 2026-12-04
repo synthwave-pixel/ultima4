@@ -1495,7 +1495,7 @@ sound, and nothing on the field (`docs/superpowers/plans/2026-11-23-u4-combat-fe
   Ultima V's drawCombatMarks); a burst over a member a foe's blow harms, and over a foe or a member as they fall,
   before they are gone; "Auto" on the map's top border in the moons' place while auto combat plays; a fight won cued
   by the view pulsed and a new effect, `victory` (Ultima V's victory tune in the suites; 1985 silent, so Upgrade
-  (2001) is too); each foe the Sleep spell takes pulsed in turn.
+  (2001) is too) - in Remastered the effect alone, the view never washed white (the owner's, 2026-12-03); each foe the Sleep spell takes pulsed in turn.
 - **The log (the port's).** A member named after another's turn begins a turn of the log's of its own, so the second
   of two members stepping North is no longer counted on the first's line ("North (x2)") till the next name prints;
   one member's moves made again still fold with their name. Every attack in a fight reads "Attack: <way>" on one line -
