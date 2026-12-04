@@ -174,7 +174,7 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     // Elevated by Classic's rules at a meter far under 99 (switched to Story after): no act but a lowering one takes it.
     elevate(g, VALOR);
     repeat(g, 'victory', say); // a gain to Valor itself
-    repeat(g, 'mercy', say); // to Justice
+    repeat(g, 'thiefCaught', say); // to Justice
     wrong(g, 'townChest', 'townChest', say); // Honesty, Justice, Honor
     pay(g, 'd:town:2', say);
     expect(g.karma.elevated[VALOR]).toBe(true);
@@ -334,7 +334,7 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
       expect([g.s.karma[VALOR], g.s.karma[COMPASSION]], rules).toEqual([0, 0]);
       expect([g.karma.elevated[VALOR], g.karma.elevated[COMPASSION]], rules).toEqual([true, true]);
       // A gain to another virtue changes nothing for them.
-      repeat(g, 'mercy', say);
+      repeat(g, 'thiefCaught', say);
     }
     expect(said).toEqual([]);
     // Classic's own numbers came back as they were, each switch (the gains were the new model's).
@@ -390,7 +390,7 @@ describe('the karma’s moves (engine.ts movesMark, movedSince): which way an ac
     expect(movedSince(g, m)).toBe(1);
     // Valor full, no debt: a victory counts, but no meter moves.
     g.karma.earned[VALOR] = 37 - g.karma.starts[VALOR];
-    repeat(g, 'mercy', say); // (Justice: the meters written again)
+    repeat(g, 'thiefCaught', say); // (Justice: the meters written again)
     m = movesMark(g);
     repeat(g, 'victory', say);
     expect(movedSince(g, m)).toBe(0);

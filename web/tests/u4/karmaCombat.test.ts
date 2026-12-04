@@ -91,7 +91,8 @@ const debt = (g: U4Game, v: number): number[] => Object.values(g.karma.debt[v]);
 const times = (g: U4Game, id: string): number => g.karma.done.filter((d) => d === id).length;
 
 describe('karma in combat: victories', () => {
-  it('pays a victory over orcs: Valor, noneFled to Honor, and mercy to Justice when no fleeing foe was struck', async () => {
+  // No Justice for sparing a fleeing evil foe (the owner's, 2026-12-04: 1985 has none, and it went against the grain).
+  it('pays a victory over orcs: Valor, and noneFled to Honor - nothing to Justice, a fleeing foe struck or not', async () => {
     const f = fightIn('story', [[3, 5]]);
     f.b.foes[0]!.hp = 30; // not fleeing (24 or more)
     f.g.s.members[0].str = 99; // one blow kills (damage 100)
@@ -101,14 +102,15 @@ describe('karma in combat: victories', () => {
     const k = f.g.karma;
     expect([k.earned[VALOR], k.counts.victory]).toEqual([1, 1]);
     expect([k.earned[HONOR], k.counts.noneFled]).toEqual([1, 1]);
-    expect([k.earned[JUSTICE], k.counts.mercy]).toEqual([1, 1]);
+    expect(k.earned[JUSTICE]).toBe(0);
     expect(f.said).toContain('Victory!');
-    // A blow at a fleeing foe (under 24 hit points): no mercy.
+    // A blow at a fleeing foe (under 24 hit points): the same.
     const h = fightIn('story', [[3, 5]]);
     h.p.keys.push(K.Right);
     expect(await fight(h.g, h.view)).toBe('won');
     endFight(h.g, h.view, 'won');
-    expect([h.g.karma.earned[VALOR], h.g.karma.earned[JUSTICE], h.g.karma.counts.mercy]).toEqual([1, 0, 0]);
+    expect([h.g.karma.earned[VALOR], h.g.karma.earned[JUSTICE]]).toEqual([1, 0]);
+    expect('mercy' in h.g.karma.counts).toBe(false);
   });
 
   it('pays a first win against a dragon once (a:strong)', () => {
@@ -133,8 +135,8 @@ describe('karma in combat: victories', () => {
     f.b.foes.fill(null);
     endFight(f.g, f.view, 'won');
     expect(f.g.karma.counts.thiefCaught).toBe(1);
-    // thiefCaught 2, mercy 1, the first outlaw (the rogue) 1.
-    expect(f.g.karma.earned[JUSTICE]).toBe(4);
+    // thiefCaught 2, the first outlaw (the rogue) 1.
+    expect(f.g.karma.earned[JUSTICE]).toBe(3);
     expect(f.g.karma.done).toContain(`a:outlaw:${ROGUE}`);
   });
 

@@ -278,7 +278,7 @@ The music and the effects each have their own level.
 - **Karma for Story and Modern (2026-11-30).** Each virtue rises by what
   you say, what you do and what you achieve in the quest, and most of it
   pays once: no repeating an act for karma, and no timers. Compassion,
-  Valor, Justice and Honor also rise by the fights, mercy and roads of
+  Valor, Justice and Honor also rise by the fights and roads of
   ordinary play. A first answer is the one that counts; a lie or a boast
   can be put right by the truth later. A wrong is a debt that atonement
   at the virtue's shrine always repays, so no Eighth is ever out of

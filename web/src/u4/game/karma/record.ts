@@ -55,7 +55,7 @@ export interface KarmaRecord {
   live: 'classic' | 'new';
 }
 
-const REPEATABLES: readonly Repeatable[] = ['victory', 'roomCleared', 'fledInnocent', 'foeFlees', 'thiefCaught', 'mercy', 'noneFled'];
+const REPEATABLES: readonly Repeatable[] = ['victory', 'roomCleared', 'fledInnocent', 'foeFlees', 'thiefCaught', 'noneFled'];
 
 /**
  * The counters every record holds from the start, at 0: the repeatables, and the stats the record's questions and

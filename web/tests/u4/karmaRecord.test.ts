@@ -79,7 +79,7 @@ describe('the karma record (karma/record.ts)', () => {
     expect(kept.debt[0]).toEqual({ 'lie:13.12': 3 });
     expect(kept.debt[1]).toEqual({});
     expect(kept.counts.victory).toBe(3);
-    expect(kept.counts.mercy).toBe(0);
+    expect(kept.counts.thiefCaught).toBe(0);
     expect(['nope', 'negative', 'half'].some((k) => k in kept.counts)).toBe(false);
     expect(kept.vendors).toEqual([
       { owed: 0, honest: false },

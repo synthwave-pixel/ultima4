@@ -63,7 +63,7 @@ export interface Sources {
 /** The quest virtues: their actions fill by share from their once-only acts (the rest are the action virtues). */
 export const QUEST_VIRTUES: ReadonlySet<number> = new Set([HONESTY, SACRIFICE, SPIRITUALITY, HUMILITY]);
 
-export type Repeatable = 'victory' | 'roomCleared' | 'fledInnocent' | 'foeFlees' | 'thiefCaught' | 'mercy' | 'noneFled';
+export type Repeatable = 'victory' | 'roomCleared' | 'fledInnocent' | 'foeFlees' | 'thiefCaught' | 'noneFled';
 
 /** The action virtues' repeatables (the spec's "Action sources"; none timed). */
 export const REPEATS: Record<Repeatable, readonly Pay[]> = {
@@ -78,7 +78,6 @@ export const REPEATS: Record<Repeatable, readonly Pay[]> = {
     [JUSTICE, 1],
   ],
   thiefCaught: [[JUSTICE, 2]],
-  mercy: [[JUSTICE, 1]],
   noneFled: [[HONOR, 1]],
 };
 

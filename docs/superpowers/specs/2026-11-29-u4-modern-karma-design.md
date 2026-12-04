@@ -19,7 +19,7 @@ make it harder". Gains should be few enough to feel significant, and deliberate 
 - Each of the eight virtues has a word, an action and a deed pool; its karma is computed from them.
 - Two kinds of virtue:
   - **Action virtues** (Compassion, Valor, Justice, Honor) also rise by acts that recur in ordinary play: the
-    fights, and the mercy, outlaws and roads they bring.
+    fights, and the outlaws and roads they bring.
   - **Quest virtues** (Honesty, Sacrifice, Spirituality, Humility) rise only by words, deeds and acts done for the
     first time. Honesty's trade is a relationship with each vendor, not a repeatable.
 - **No timers.** Nothing in the new model is limited by a count of moves; limits are once ever, once per kind, once
@@ -228,8 +228,9 @@ Not word sources:
 | All fled from non-evil foes, none of them harmed | Compassion, Justice +2 | each fight |
 | A non-evil foe flees | Compassion, Justice +1 | each foe |
 | A thief caught (a won fight with the rogue or gremlin that stole) | Justice +2 | each theft |
-| Mercy to the beaten (won, no blow struck at a fleeing foe) | Justice +1 | each fight |
 | A victory with no member fled | Honor +1 | each fight |
+
+(Mercy to the beaten - Justice +1 for a victory with no blow at a fleeing foe - removed by the owner, 2026-12-04: 1985 never rewards sparing an evil foe, and it went against the grain.)
 
 **The action virtues' once-only acts** (+1 unless marked):
 - **Compassion**:
@@ -415,7 +416,7 @@ counts of acts, never karma:
 | Honesty | vendors dealt with honestly, of 4; places traded in, of 15; vendors owed |
 | Compassion | beggars given to, of 12; foes let go; fled from the harmless, none harmed |
 | Valor | victories; rooms cleared; the strongest kinds beaten, of 9; dungeon levels reached, of 56 |
-| Justice | outlaw kinds beaten, of 3; thieves caught; mercy shown; prisoners heard |
+| Justice | outlaw kinds beaten, of 3; thieves caught; fled from the harmless, none harmed; prisoners heard |
 | Sacrifice | blood given; beggars given to, of 12; healer services paid for a companion, of 3 |
 | Honor | victories with none fled; towns and castles kept safe, of 16; things found; Lord British's raisings, of 7 |
 | Spirituality | shrines meditated at, of 8; virtues asked of Hawkwind, of 8; moongates travelled, of 8; spells cast, of 26; reagents mixed, of 8; undead kinds laid to rest, of 5 |

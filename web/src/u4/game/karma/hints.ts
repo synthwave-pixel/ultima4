@@ -89,7 +89,7 @@ const dungeonOf = (v: number): number => (v === HUMILITY ? 23 : v === SPIRITUALI
 const REPEAT_HINT: Readonly<Partial<Record<number, string>>> = {
   [COMPASSION]: 'A fight with a harmless creature left, none of it harmed',
   [VALOR]: 'A victory over evil foes',
-  [JUSTICE]: 'A victory in which no fleeing foe is struck',
+  [JUSTICE]: 'A fight with a harmless creature left, none of it harmed',
   [HONOR]: 'A victory with none of the party fled',
 };
 
@@ -341,7 +341,7 @@ const STATS: Readonly<Record<number, (g: U4Game) => string[]>> = {
   [JUSTICE]: (g) => [
     `Outlaw kinds beaten: ${ofAll(g, 'a:outlaw:')}`,
     `Thieves caught: ${counted(g, 'thiefCaught')}`,
-    `Mercy shown: ${counted(g, 'mercy')}`,
+    `Fled from the harmless, none harmed: ${counted(g, 'fledInnocent')}`,
     `Prisoners heard: ${done(g, 'a:prisoner:')}`,
   ],
   [SACRIFICE]: (g) => [

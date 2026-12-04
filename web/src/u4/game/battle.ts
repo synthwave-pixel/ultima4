@@ -81,8 +81,6 @@ export interface Battle {
   kinds: number[];
   /** A rogue or a gremlin took something from the party (foes.ts): beaten, a thief caught (thiefCaught). */
   thief: boolean;
-  /** The party struck a fleeing foe (under 24 hit points: combat.ts strikeFoe): no mercy shown by the win. */
-  struckFleeing: boolean;
 }
 
 /** The field as it begins counted (Battle.startFoes, startMembers, kinds): beginBattle's and beginRoom's, a test's. */
@@ -252,7 +250,6 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
     startMembers: 0,
     kinds: [],
     thief: false,
-    struckFleeing: false,
   };
   muster(battle);
   g.battle = battle;
@@ -354,7 +351,6 @@ export function beginRoom(g: U4Game, say: (text: string) => void): Battle {
     startMembers: 0,
     kinds: [],
     thief: false,
-    struckFleeing: false,
   };
   muster(battle);
   g.battle = battle;

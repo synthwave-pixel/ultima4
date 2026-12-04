@@ -217,7 +217,6 @@ describe('the karma source table (karma/sources.ts)', () => {
         [JUSTICE, 1],
       ],
       thiefCaught: [[JUSTICE, 2]],
-      mercy: [[JUSTICE, 1]],
       noneFled: [[HONOR, 1]],
     });
   });

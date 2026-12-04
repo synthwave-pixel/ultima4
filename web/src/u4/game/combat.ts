@@ -21,7 +21,7 @@ import { promptKey } from './keyboardPad.ts';
 import { amount, type Item } from '../../game/menu.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom } from './battle.ts';
-import { FLEEING, foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
+import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { musicForPlace } from './music.ts';
 import { DIRS, isShip, slowGround, walkable, type Dir } from './move.ts';
@@ -198,7 +198,6 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
   const name = creatureName(g.data.exe, f.tile);
   soundAfter(g, 'foeHit'); // target_hit's sound(6), and a spell's, a field's, Jinx's
   if (killer >= 0) b.harmed = true;
-  if (killer >= 0 && f.hp < FLEEING) b.struckFleeing = true; // no mercy shown (endFight)
   if (f.base !== LORD_BRITISH && foeKilled(f.hp, damage)) {
     const since = logMark(g);
     const before = movesMark(g);
@@ -1116,7 +1115,8 @@ function kindsBeaten(g: U4Game, kinds: readonly number[], say: Say): void {
 
 /**
  * The new model's victory over an evil foe (the spec's "Action sources"): Valor; Honor where no member fled; Justice
- * for mercy (no blow at a fleeing foe) and for a thief caught; the firsts - against more foes than members, at sea, of
+ * for a thief caught (none for sparing a fleeing evil foe: the owner's, 2026-12-04 - 1985 has none, and it went
+ * against the grain); the firsts - against more foes than members, at sea, of
  * each strong, outlaw and undead kind, near each town and castle - and, a companion dead, a misfortune that pays.
  */
 function victory(g: U4Game, b: Battle, say: Say): void {
@@ -1124,7 +1124,6 @@ function victory(g: U4Game, b: Battle, say: Say): void {
   repeat(g, 'victory', say);
   const fled = b.party.some((p, i) => p === null && i < s.size && s.members[i].status !== 'D');
   if (!fled) repeat(g, 'noneFled', say);
-  if (!b.struckFleeing) repeat(g, 'mercy', say);
   if (b.thief) repeat(g, 'thiefCaught', say);
   if (b.startFoes > b.startMembers) pay(g, 'a:outnumbered', say);
   if (s.location === 0 && !g.town && isShip(s.transport)) pay(g, 'a:seaWin', say);

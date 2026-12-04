@@ -231,7 +231,7 @@ first):
   - **fairness**: alms given to every one of the 12 beggars (an achievement on top of each beggar's own);
   - **the condemned heard**: talking to each prisoner (Castle Britannia's cells, Yew's cells);
   - **the court**: a true answer to Yew's court guard (8.2) and to the turn-thyself-in guard (8.3);
-  - **mercy to the beaten**: a fight won without a blow struck at a foe fleeing (repeatable, throttled).
+  - ~~**mercy to the beaten**: a fight won without a blow struck at a foe fleeing (repeatable, throttled).~~ (removed by the owner, 2026-12-04: 1985 never rewards sparing an evil foe, and it went against the grain.)
 - **Honor**: a guard greeted in each of the 12 places that have one; the patrol victories; each of Lord British's level
   raisings reported to him (8); promises kept (Jude, Sniflet); a victory with no member fled.
 - **Sacrifice**: the first victory with a companion lying dead; the first poisoning; a member's first death (1985's
@@ -738,7 +738,7 @@ where 1985's all start Seeking or better.
 | A cycle at a virtue's own shrine | that virtue +3 | once in a hundred moves |
 | Hawkwind's counsel | Spirituality +3, Humility +2 | once in a hundred moves |
 | A thief caught (a won fight with the rogue or gremlin that stole) | Justice +2 | once in a hundred moves |
-| Mercy to the beaten (won, no blow at a fleeing foe) | Justice +1 | once in a hundred moves |
+| ~~Mercy to the beaten (won, no blow at a fleeing foe)~~ | ~~Justice +1~~ | removed by the owner, 2026-12-04: 1985 never rewards sparing an evil foe, and it went against the grain |
 | A victory with no member fled | Honor +1 | once in a hundred moves |
 | Outlaws beaten (rogues, pirates, gremlins) | Justice +1, on top of the victory's | once in a hundred moves |
 | An evil foe beaten within 8 squares of a town or castle | Honor +1, on top | once in a hundred moves |
