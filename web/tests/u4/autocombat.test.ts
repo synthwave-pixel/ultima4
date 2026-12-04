@@ -211,17 +211,18 @@ describe('auto combat', () => {
       expect(f.b.harmed).toBe(false);
     });
 
-    // An evil creature's group may bring harmless partners (battle.ts leaderOf: a nixie's seahorses). Its fight left is
-    // fled from evil - "Battle is lost!", Valor's wrong - so with only the harmless left it is the player's, not left.
-    it('hands back an evil creature’s fight with only its harmless partners left, never leaving it', () => {
-      for (const rules of ['story', 'modern', 'classic'] as const) {
-        const f = hale(field([[5, 5]], 1, undefined, SEAHORSE));
-        Object.assign(f.g.options, { autoCombat: 'all', rules });
-        f.b.foe = 0x84; // a nixie's fight
-        const said: string[] = [];
-        expect([rules, autoKeys(f.g, 0, (t) => void said.push(t))]).toEqual([rules, []]);
-        expect(said).toContain('Auto combat spares the innocent');
-      }
+    // An evil creature's group may bring harmless partners (battle.ts leaderOf: a nixie's seahorses). 1985 makes the fight
+    // the creature's that began it (C_7DFE, C_837A): its partners are its group, struck as it is at no cost - and the
+    // fight left would be fled from evil, "Battle is lost!". The owner's, 2026-12-04: struck down, as 1985 has it.
+    it('strikes an evil creature’s harmless partners as its group, whoever began the fight, never leaving it', () => {
+      for (const rules of ['story', 'modern', 'classic'] as const)
+        for (const provoked of [false, true]) {
+          const f = hale(field([[3, 5]], 1, undefined, SEAHORSE));
+          Object.assign(f.g.options, { autoCombat: 'all', rules });
+          f.b.foe = 0x84; // a nixie's fight
+          f.b.provoked = provoked;
+          expect([rules, provoked, autoKeys(f.g, 0)]).toEqual([rules, provoked, [0x41, K.Right]]);
+        }
     });
 
     it('waits for a member asleep on the field rather than leave them to the creature', () => {

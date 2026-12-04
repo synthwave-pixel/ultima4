@@ -368,6 +368,19 @@ describe('karma in combat: harm to the innocent', () => {
       }
   });
 
+  // 1985 (C_7DFE, C_837A): the fight is the creature's that began it, its partners its group - a nixie's seahorses
+  // fight as nixies, and 1985 charged no kill. The party that attacked an evil creature chose no innocent's death.
+  it('never charges nor counts a harmless partner killed in an evil creature’s fight the party began', async () => {
+    for (const rules of ['modern', 'story', 'classic'] as const) {
+      const f = fightIn(rules, [[3, 5]], RAT);
+      f.b.foe = ORC; // the orc's fight, its group brought a harmless creature
+      f.b.provoked = true;
+      f.p.keys.push(K.Right);
+      expect(await fight(f.g, f.view)).toBe('won');
+      expect([rules, debt(f.g, COMPASSION), f.g.karma.counts.innocentKills]).toEqual([rules, [], 0]);
+    }
+  });
+
   it('charges a broadside that kills a non-evil creature as attacking the innocent, recorded in Classic too', () => {
     for (const rules of ['story', 'classic'] as const) {
       const g = new U4Game(data, new FakePlatform());

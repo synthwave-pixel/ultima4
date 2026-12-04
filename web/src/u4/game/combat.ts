@@ -218,11 +218,13 @@ export function strikeFoe(g: U4Game, view: CombatView, foe: number, killer: numb
 
 /**
  * A foe not evil killed by the party in a fight it began (Battle.provoked: its Attack, or a town it turned on itself) -
- * never one it fought off: counted in every mode (the record's question 6.9); Modern alone charges it (the spec's
- * "Modes"), a townsman or a creature.
+ * never one it fought off, nor an evil creature's harmless partner (its group, 1985's: the owner's, 2026-12-04):
+ * counted in every mode (the record's question 6.9); Modern alone charges it (the spec's "Modes"), a townsman or a
+ * creature.
  */
 function innocentKilled(g: U4Game, b: Battle, base: number, say: Say): void {
-  if (!b.provoked) return;
+  // An evil creature's fight: its harmless partners are its group (1985's: C_7DFE, C_837A), no innocent chosen.
+  if (!b.provoked || (b.room === null && !notEvil(b.foe))) return;
   count(g, 'innocentKills');
   const kind = base < 0x80 ? 'killTownsman' : 'killCreature';
   if (g.options.rules === 'modern') wrong(g, kind, kind, say);

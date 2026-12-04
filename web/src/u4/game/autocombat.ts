@@ -14,9 +14,10 @@
  * It plays as the Avatar would (the owner's, 2026-12-04: "assume that the player wants to be the Avatar"), in every
  * mode: the innocent (a townsman, a creature not evil) are never struck. An evil foe fleeing is struck down as any
  * (the owner's, the same day: 1985's karma asks nothing for sparing one, and a kill's experience is had only by the
- * kill). In a fight the party began, theirs is the player's choice, as killing one costs karma in Modern:
- * with only they left, it is handed back, as a dungeon room is, its way out the player's - and so is an evil creature's
- * fight with only its harmless partners left, which left would be fled from evil. A fight one of them began
+ * kill). An evil creature's harmless partners (a nixie's seahorses) are its group, struck as it is: 1985 makes the
+ * fight the creature's that began it (C_7DFE, C_837A), and their deaths cost nothing. In a fight the party began with
+ * an innocent, theirs is the player's choice, as killing one costs karma in Modern: with only they left, it is handed
+ * back, as a dungeon room is, its way out the player's. A fight one of them began
  * is left - each member by the shortest way off the field, fleeing the innocent being no wrong (combat.ts fleeCosts) -
  * but never while a member on the field sleeps, who would be left to it.
  */
@@ -107,13 +108,14 @@ export function autoShown(g: U4Game): boolean {
 }
 
 /**
- * Whether auto combat hands the fight back for foe `f`: the innocent, in any fight but one an innocent creature began -
- * one the party began, a room, or an evil creature's whose group brought harmless partners (battle.ts leaderOf: a
- * nixie's seahorses), which left would be fled from evil ("Battle is lost!", Valor's wrong).
+ * An evil creature's fight out of a room: its harmless partners (battle.ts leaderOf: a nixie's seahorses) are its group,
+ * as 1985 has it (the fight the creature's that began it: C_7DFE, C_837A).
  */
-const spared = (b: Battle, f: { base: number }): boolean => (b.provoked || b.room !== null || !notEvil(b.foe)) && notEvil(f.base);
-/** Whether auto combat never strikes foe `f`: the innocent. */
-const letBe = (f: { base: number }): boolean => notEvil(f.base);
+const evilsFight = (b: Battle): boolean => b.room === null && !notEvil(b.foe);
+/** Whether auto combat never strikes foe `f`: the innocent, but for an evil creature's partners. */
+const letBe = (b: Battle, f: { base: number }): boolean => notEvil(f.base) && !evilsFight(b);
+/** Whether auto combat hands the fight back for foe `f`: one it lets be, in a fight the party began or a room. */
+const spared = (b: Battle, f: { base: number }): boolean => (b.provoked || b.room !== null) && letBe(b, f);
 
 /**
  * The foes member `i` would strike from where they stand: snap.ts's, a dagger or oil at arm's length alone, the
@@ -125,7 +127,7 @@ function strikes(g: U4Game, i: number): SnapTarget[] {
   const w = g.s.members[i].weapon;
   const near = w === DAGGER || w === OIL;
   return snapTargets(g, i)
-    .filter((t) => !letBe(b.foes[t.foe]!))
+    .filter((t) => !letBe(b, b.foes[t.foe]!))
     .filter((t) => !near || beside(g, at, b.foes[t.foe]!));
 }
 
@@ -315,7 +317,7 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   }
   // Nothing left to strike - the innocent alone, who began it: the fight left, each member by the shortest way off the field, while none on it sleeps (who would be left to it). The
   // idle turns are not counted while the party goes.
-  if (b.foes.some(Boolean) && b.foes.every((f) => !f || letBe(f))) {
+  if (b.foes.some(Boolean) && b.foes.every((f) => !f || letBe(b, f))) {
     if (b.party.some((p, j) => p && g.s.members[j].status === 'S')) return [K.Space];
     const off = wayOff(g, i, false) ?? wayOff(g, i, true);
     if (!off) return [K.Space];
@@ -335,7 +337,7 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
   }
   // A foe beside and none to strike (a halberd reaches two squares, not one): backing away, it would only follow.
   const at = g.battle!.party[i]!;
-  if (b.foes.some((f) => f && !letBe(f) && beside(g, at, f))) return [];
+  if (b.foes.some((f) => f && !letBe(b, f) && beside(g, at, f))) return [];
   const step = firstStep(g, i, false) ?? firstStep(g, i, true);
   return step ? [DIR_KEY[step]] : [K.Space];
 }
