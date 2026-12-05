@@ -583,6 +583,13 @@ describes how the Enhanced interface and the Remastered look are drawn.
   many the party will hold - and going no higher than the party can pay
   for and carry. Classic input asks as 1988 did, a reagent one lot at a
   time.
+- **Selling several at once** at an armoury, under every rule set: with
+  three or more of a thing the dealer buys in the pack, the offer named
+  is for each, and the dealer asks how many instead of Deal? - dialled
+  with a controller (the dial saying what the number sells for and how
+  many will be left), typed by keyboard. No more than the party holds, nor
+  than the gold can take before 9999. Two or fewer are one at a time, as
+  in 1988; ammunition and what has no price are still refused.
 - **At an armoury**, with a controller, the party says first who is
   buying - each shown with what is in their hands and on their back - and
   the wares are a menu for them, each with its price: what they can carry
@@ -1254,6 +1261,16 @@ other hurt in the game kills as it always did.
   furniture, no place's own square (a gem finds no town, shrine or
   dungeon), and no hidden door, which stays a gap in the wall it hides
   in until the party sees it.
+  The view itself keeps 1988's size and window - the 32 by 32 squares
+  round the party, four pixels a square, in the middle of the map's
+  square - but the Standard look draws each square as its own tile,
+  shrunk, the ground laid under what stands on it as the map view does,
+  and the party as its own figure, blinking. Other looks keep 1988's
+  dots and lines and the square inverted. In Modern and Story rules it
+  also shows who stands there - the creatures, the townsfolk and guards,
+  the ships, horses and carpets left about (a yellow dot in 1988's
+  symbols) - in a frame, named under it: View gem, In Quas Wis, View
+  scroll or Crystal ball. Classic shows the ground alone, as 1988 did.
 
   <img src="screens/map.jpg" alt="The cloth map: Britannia's coasts in ink on parchment, its places in brown, forests and mountains the party has seen painted over it, and the party's own mark named Avatar" width="640">
 
