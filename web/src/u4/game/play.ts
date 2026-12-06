@@ -272,7 +272,7 @@ export class U4Play implements MoveWorld {
       this.win = windowAt(this.p.x, this.p.y);
       this.g.restoreWorld(); // C_26B6: the window read whole
     },
-    vision: () => vision(this.g, this.visionView),
+    vision: () => vision(this.g, this.visionView, 'spell'),
   };
 
   /** The gem's map's part of the screen (peer.ts): the view given back, Britannia's window. */

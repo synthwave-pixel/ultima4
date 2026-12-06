@@ -272,7 +272,7 @@ async function telescope(g: U4Game, view: SearchView): Promise<boolean> {
   if (i < 0) return false;
   // D_0824: the castle's first floor for A.
   const map = readTown(g.data.files.get(`${i === 0 ? 'LCB_1' : PLACE_FILES[i]}.ULT`)).map;
-  await showVision(g, view, map, null);
+  await showVision(g, view, map, null, 'telescope');
   return true;
 }
 

@@ -393,6 +393,11 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
   trainer option there); the port takes the true half. Selling more than is held, or a ware not held, cannot be asked:
   the list is what the party has (the PC's `loc_C`, read unset after "Thou dost not own that", is gone with it).
   Readied arms are not in the party's stock, in either version, so are never sold.
+- **Bought back past 9999 gold (the PC's bug, fixed, every mode; Ultima V's sellMany, 2026-12-05).** C_CEBE and
+  C_D2F8 take the pieces sold and clamp the gold at 9999, the rest lost: 3 leather armours at 100 each, sold with
+  9,850 gold, fetched 149. The dial now stops at what the gold can take, a single piece is offered only where there is
+  room for it, and with none the dealer buys nothing ("Thy purse can hold no more gold!", the port's words)
+  (arms.test).
 - **The armourer's "You can't pay!" (design: the Apple II's).** The Apple ends the visit (SHP1.s:183-188, "Good Bye");
   the PC asked "Anything else?". The weaponsmith asks "Anything else?" in both.
 - **The armourers' names (the Apple II's, the owner's).** The PC names Britain's Winston, Jhelom's Valiant, Trinsic's
@@ -601,6 +606,11 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   cell flashed a column at a time (Gra_dot_XOR) till a key; Britannia's window about the party (read afresh where the
   balloon has drifted out of it), a town's map as it stands. "Peer at What?" with no gem; A's line grey. View is the
   same map, no gem spent (plan 5b's stub gone).
+  The port's, from Ultima V (2026-12-05: its look.ts viewGem): in Remastered each square is its own tile, shrunk, the
+  ground round a thing laid under it (viewArt.ts groundNear), and the party its own figure, blinking (falling back to
+  the dots where the art cannot be drawn); in Enhanced the picture is framed and named (Gem, View spell, Telescope); in
+  Modern and Story the creatures, townsfolk and craft in 1985's NPC table stand on their squares, a yellow dot in the
+  dots. Classic's picture is 1985's ground. The dungeon's level map (C_C23B) is unchanged (gemView.test).
 - **The night's healing (design: the Apple II's in Classic; the PC's in Story and Modern, the owner's).** Both heal each
   member alive by 99 and a roll masked with 0x77. The Apple adds it in BCD, so the roll is its two digits, each 0-7
   (0-77); the PC read the same mask as binary (0-119), about 21 more on average. Classic the Apple's, Story and Modern

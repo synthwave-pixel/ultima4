@@ -50,6 +50,17 @@ their meaning when the log counts them ("South (x3)", "Slowed! (x3)"); and
 "**_ Combat _**" has no blank lines about it. Retro keeps 1985's flashes,
 arrow, padded numbers and words.
 
+**The gem's map (2026-12-05, from Ultima V).** Peer at a gem, the View
+spell and the telescope keep 1985's size and window - the 32 by 32
+squares round the party, four pixels a square - but in Remastered each
+square is drawn as its own tile, shrunk, with the ground laid under what
+stands on it, and the party as its own figure, blinking. The other looks
+keep 1985's dots. In Enhanced the picture is framed and named under it:
+Gem, View spell or Telescope. In Modern and Story it also shows who stands
+there - the creatures, the townsfolk and the ships and horses
+left about (a yellow dot in 1985's dots); Classic shows the ground alone,
+as 1985 did. A dungeon's map is as it was.
+
 **Art fixes (2026-11-23).** In Remastered, Lord British's ankh stands on
 its pool inside a white stone dais, as in 1985, Jhelom's pool has stone
 corners and the Abyss's rooms stone edging, where these squares were drawn
@@ -377,7 +388,8 @@ behind.
 ## The 1985 game's bugs, fixed
 
 In every mode: karma that could wrap round to nothing, totals that wrapped
-at 65,536, the shop that charged for what the cap threw away, Serpent's
+at 65,536, the shop that charged for what the cap threw away, the
+armourer who bought what the gold past 9,999 threw away, Serpent's
 Hold's healer who could not be reached, a horse left in a town that took a
 townsman's place, a foe's hit points and a creature's blow misread, a
 sleep field that took the strong, the mystic arms found again, the
