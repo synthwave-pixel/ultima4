@@ -373,6 +373,9 @@ async function offerReady(g: U4Game, view: ShopView | null, a: Arms, ware: numbe
   log(g, `${s.members[m].name} readies it.`);
 }
 
+/** The port's words where the party's gold can take nothing more (sellArms). */
+const PURSE_FULL = 'Thy purse can hold no more gold!';
+
 /** C_CEBE and C_D2F8: what the party has bought back, each piece at half its price (the Apple II's, floored apiece). */
 async function sellArms(g: U4Game, view: ShopView | null, a: Arms): Promise<void> {
   const l = a.shop.lines;
@@ -386,10 +389,17 @@ async function sellArms(g: U4Game, view: ShopView | null, a: Arms): Promise<void
     if (i < 0) return;
     const ware = owned[i];
     const half = a.shop.prices[ware] >> 1;
+    // The port's (Ultima V's sellMany, in every rule set): no more sold than the gold can take below MOST_GOLD - 1985's
+    // C_CEBE took the ware and clamped the gold, the rest lost.
+    const most = half === 0 ? a.held[ware] : Math.min(a.held[ware], Math.floor((MOST_GOLD - s.gold) / half));
+    if (most === 0) {
+      await say(g, PURSE_FULL);
+      continue;
+    }
     let n = 1;
-    if (a.held[ware] > 1) {
+    if (most > 1) {
       await say(g, `${l.howManyOf}${a.names[ware]}${l.sellHowMany}`);
-      const k = await dial(g, 0, a.held[ware], dialStart(g), 'How many?', (k) => `${k * half}gp`);
+      const k = await dial(g, 0, most, dialStart(g), 'How many?', (k) => `${k * half}gp`);
       if (!k) {
         if (k === 0) await say(g, l.tooBad);
         return;

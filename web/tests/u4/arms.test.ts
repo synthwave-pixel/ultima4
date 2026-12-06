@@ -178,6 +178,41 @@ describe('the armourer (SHP_armor)', () => {
     expect([back.g.s.gold, back.g.s.armours[LEATHER]]).toEqual([200, 1]);
   });
 
+  it('sells no more than the gold can take below 9999, in every rule set (Ultima V’s sellMany)', async () => {
+    for (const rules of ['classic', 'modern'] as const) {
+      const { g, p, dir } = atShop(data, BRITAIN, 'armour');
+      g.options.rules = rules;
+      g.s.gold = 9850;
+      g.s.armours[LEATHER] = 3;
+      // 100gp each, room for one: offered as one, no dial.
+      steps(g, p, ['Sell', 'Leather (3)', 'Yes', Pad.B]);
+      await talkTo(g, dir, fakeView());
+      expect(said(p)).not.toMatch(/for them/);
+      expect([g.s.gold, g.s.armours[LEATHER]]).toEqual([9950, 2]);
+    }
+    {
+      const { g, p, dir } = atShop(data, BRITAIN, 'armour');
+      g.s.gold = 9750;
+      g.s.armours[LEATHER] = 3;
+      // Room for two: the dial stops at two.
+      steps(g, p, ['Sell', 'Leather (3)', K.Up, K.Up, K.Up, Pad.A, 'Yes', Pad.B]);
+      await talkTo(g, dir, fakeView());
+      expect(said(p)).toMatch(/200gp for them/);
+      expect([g.s.gold, g.s.armours[LEATHER]]).toEqual([9950, 1]);
+    }
+  });
+
+  it('buys nothing where the gold can take none of it, and keeps the ware', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'weapons');
+    g.s.gold = 9990;
+    g.s.weapons[MACE] = 1;
+    steps(g, p, ['Sell', 'Mace (1)', Pad.B]);
+    await talkTo(g, dir, fakeView());
+    expect(said(p)).toMatch(/Thy purse can hold no more gold!/);
+    expect(said(p)).not.toMatch(/Deal\?/);
+    expect([g.s.gold, g.s.weapons[MACE]]).toEqual([9990, 1]);
+  });
+
   it('weighs armour by what each member wears, and who may wear it', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'armour');
     const view = fakeView();
