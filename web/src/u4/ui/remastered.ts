@@ -139,6 +139,8 @@ export interface U4Remastered {
   redSphere: number;
   /** The party's shots by kind (newArt.ts SHOTS): each frame's cell; a kind the new sheet lacks, none (4D drawn). */
   shots: Partial<Record<ShotArt, number[]>>;
+  /** The women's figures (the gown, the dress: figures.ts) by their first two frames' cells; none where the new sheet lacks them. */
+  women: number[][];
   /** How many rows of the moongate are risen, for its tiles (0x40-0x43: StandardArt.rising); undefined for the rest. */
   rows(u4: number): number | undefined;
   /** Ultima V's corridor for the dungeons (corridorArt.ts); null or absent where its sheet was not to be had. */
@@ -429,6 +431,9 @@ export function remasteredArt(
     ashoreOf,
     redSphere,
     shots,
+    women: figures
+      ? NEW_FIGURES.flatMap((f, k) => (f.trade === undefined ? [[FIGURE_CELLS_AT + 4 * k, FIGURE_CELLS_AT + 4 * k + 1]] : []))
+      : [],
     rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined),
   };
 }

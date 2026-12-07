@@ -63,6 +63,7 @@ import { chestRisk, chestUnder, deftest, openChest } from './chest.ts';
 import { afterStep, creaturesTurn, fire, fireRisk, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
+import { townsfolkFigures } from './townLooks.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
 import { easedKarma, keepsEighth } from './virtue.ts';
 import { movedSince, movesMark, pay, syncKarma } from './karma/engine.ts';
@@ -656,6 +657,9 @@ export class U4Play implements MoveWorld {
     this.trailAt = at;
     const style = partyOnFoot(this.g);
     const figures = style ? partyFigures(this.g, this.walk, style === 'line') : [];
+    const movers = this.movers(ox, oy, !town);
+    // In Remastered, the townsfolk each in a look of their own (townLooks.ts).
+    const r = town ? remastered(this.g) : null;
     this.scene = {
       ...still(this.view),
       ground,
@@ -669,7 +673,8 @@ export class U4Play implements MoveWorld {
       origin: { x: town ? ox : ox & 0xff, y: town ? oy : oy & 0xff },
       wrap: town ? 0 : 0x100,
       scene: at.key,
-      movers: this.movers(ox, oy, !town),
+      movers,
+      figures: r ? townsfolkFigures(this.g, r, movers) : undefined,
       party: style && figures.length ? { style, figures, trail: this.trail } : null,
     };
     this.drawView();

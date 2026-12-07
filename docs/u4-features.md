@@ -85,6 +85,21 @@ figure, skin, hair and clothes before a mirror, and Party looks on the
 Pause menu changes them again, anywhere but a fight. Ultima IV has no
 mirror in its world, so the command menu offers none.
 
+**Figures, townsfolk and evil magic (2026-12-07).** In Remastered the
+druid, tinker, paladin and ranger walk in figures of their own, drawn
+for Ultima IV, where they had borrowed the Avatar's; with two women's
+figures, a gown and a dress, all six are offered at the mirror. Each
+person of a trade, and each townsman who talks, is dressed in a look of
+their own - skin, hair and clothes - the same on every visit; townsmen
+walk as shepherds, women as ladies (a woman townsman in the gown or the
+dress), and the merchants behind their counters, the guards, children,
+beggars, jesters and minstrels keep their own art. The companions wear
+their own colours in their towns as in the party. Evil's casters - its
+mages, the liche, the daemon - cast a red sphere, and its mages are
+robed in black. The party's shots are drawn by weapon: a sling's stone,
+an arrow pointing its way, a spinning dagger or magic axe (out and
+back), flaming oil's sparks. Retro keeps 1985's tiles.
+
 ## Sound and music
 
 The DOS game had the PC speaker and no music. The engine plays the
