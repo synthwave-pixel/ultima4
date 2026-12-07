@@ -21,11 +21,30 @@ import { pieceAt } from '../../ui/skins.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource } from './titlePicture.ts';
 
-/** The new tiles' sheet: Ultima IV's 256 tiles, 16 to a row of 16 pixels (256 by 256), indexed EGA, clear where none. */
+/**
+ * The new tiles' sheet: Ultima IV's 256 tiles, 16 to a row of 16 pixels (256 wide), indexed EGA, clear where none; and
+ * past them, in rows of their own, the party's shots (SHOTS).
+ */
 export const NEW_TILES_FILE = 'u4-new-tiles.png';
 export const NEW_TILES_COLUMNS = 16;
 
-/** The new tiles read back: packed as TILES.16 is (two EGA pixels a byte, the left high), at Ultima IV's numbers. */
+/**
+ * The party's shots by weapon, drawn in Enhanced in place of 4D (the owner's, 2026-12-07; Ultima V draws the same
+ * weapons so): each kind's first number in the sheet, past Ultima IV's 256, and its frames. The arrow's eight point
+ * north first, then clockwise; the dagger's and the axe's four turn a quarter a frame; the fire's two flicker.
+ */
+export const SHOTS = {
+  stone: [0x100, 1],
+  arrow: [0x101, 8],
+  dagger: [0x109, 4],
+  axe: [0x10d, 4],
+  fire: [0x111, 2],
+} as const satisfies Record<string, readonly [number, number]>;
+export type ShotArt = keyof typeof SHOTS;
+/** Every shot's number in the sheet, in order. */
+export const SHOT_TILES: readonly number[] = Object.values(SHOTS).flatMap(([from, n]) => Array.from({ length: n }, (_, k) => from + k));
+
+/** The new tiles read back: packed as TILES.16 is (two EGA pixels a byte, the left high), at Ultima IV's numbers (the shots past). */
 export interface NewTiles {
   tiles: Uint8Array;
   /** The tiles the sheet has a drawing for. */
@@ -43,12 +62,13 @@ function nearest(r: number, g: number, b: number): number {
   return best;
 }
 
-/** The sheet (RGBA, `width` wide) read back: a tile with any pixel not clear is drawn, packed at its number. */
+/** The sheet (RGBA, `width` wide) read back, every row of it: a tile with any pixel not clear is drawn, packed at its number. */
 export function newTilesFrom(rgba: Uint8Array, width: number): NewTiles {
-  const tiles = new Uint8Array(256 * 128);
-  const drawn = new Set<number>();
   const height = rgba.length / 4 / width;
-  for (let t = 0; t < 256; t++) {
+  const count = Math.max(256, Math.floor(height / 16) * NEW_TILES_COLUMNS);
+  const tiles = new Uint8Array(count * 128);
+  const drawn = new Set<number>();
+  for (let t = 0; t < count; t++) {
     const [ox, oy] = [(t % NEW_TILES_COLUMNS) * 16, Math.floor(t / NEW_TILES_COLUMNS) * 16];
     if (ox + 16 > width || oy + 16 > height) continue;
     let any = false;

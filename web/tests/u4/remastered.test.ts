@@ -204,6 +204,17 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     for (const v of drawn(red)) expect(v & 0xff, v.toString(16)).toBeGreaterThanOrEqual((v >>> 16) & 0xff);
   });
 
+  it("draws the party's shots in cells of their own from the new sheet, and none without it (the owner's, 2026-12-07)", () => {
+    const arrows = r.shots.arrow!;
+    expect(arrows).toHaveLength(8);
+    expect(new Set(arrows).size).toBe(8);
+    for (const c of arrows) expect(r.art.figure(c).some((v) => v >>> 24 !== 0)).toBe(true);
+    expect(Object.keys(r.shots).sort()).toEqual(['arrow', 'axe', 'dagger', 'fire', 'stone']);
+    expect(r.art.figure(arrows[0])).not.toEqual(r.art.figure(arrows[2]));
+    const plain = makeArt(true, ART_MAP, false);
+    expect(plain.shots.arrow).toBeUndefined();
+  });
+
   it("draws an Ultima V row as Ultima V's tile, and Ultima IV's own in cells past the Standard sheet's", () => {
     for (const row of ART_MAP)
       if ((row.source.kind === 'u5' && !row.source.evil) || row.source.kind === 'sheet') expect(r.tileOf[row.u4]).toBe(row.source.tile);

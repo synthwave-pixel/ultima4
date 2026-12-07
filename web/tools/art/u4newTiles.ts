@@ -70,6 +70,7 @@ export function patch(t: Tile, y: number, over: readonly string[]): Tile {
 }
 
 import { ART_MAP, type ArtRow } from '../../src/u4/ui/artMap.ts';
+import { SHOTS, SHOT_TILES } from '../../src/u4/ui/newArt.ts';
 
 /** A blank tile, all black. */
 const blank = (): Tile => new Uint8Array(256);
@@ -95,6 +96,155 @@ const MISSILE = grid([
   '................',
   '................',
 ]);
+
+// --- The party's shots (the owner's, 2026-12-07): drawn in Enhanced in place of 4D, by the weapon (newArt.ts SHOTS) --
+
+/** `t` turned a quarter clockwise (a shot's next way, a thrown blade's spin). */
+export function turn(t: Tile): Tile {
+  const out = new Uint8Array(256);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) out[x * 16 + (15 - y)] = t[y * 16 + x];
+  return out;
+}
+
+/** The sling's stone; the arrow pointing north and north-east (its other six ways turned from them); the thrown dagger
+ * and magic axe, each spun a quarter a frame; flaming oil's fire, two flickers. */
+const STONE = grid([
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '.......ll.......',
+  '......lwll......',
+  '......llpp......',
+  '.......pp.......',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+
+const ARROW_N = grid([
+  '................',
+  '................',
+  '................',
+  '.......w........',
+  '......lwl.......',
+  '.....l.n.l......',
+  '.......n........',
+  '.......n........',
+  '.......n........',
+  '.......n........',
+  '.......n........',
+  '......RnR.......',
+  '.....RRnRR......',
+  '................',
+  '................',
+  '................',
+]);
+
+const ARROW_NE = grid([
+  '................',
+  '................',
+  '................',
+  '..........llw...',
+  '...........wl...',
+  '..........n.l...',
+  '.........n......',
+  '........n.......',
+  '.......n........',
+  '......n.........',
+  '...RRn..........',
+  '...RnR..........',
+  '....RR..........',
+  '................',
+  '................',
+  '................',
+]);
+
+const DAGGER = grid([
+  '................',
+  '................',
+  '................',
+  '................',
+  '...........w....',
+  '..........w.....',
+  '.........l......',
+  '......y.l.......',
+  '.......y........',
+  '......n.y.......',
+  '.....n..........',
+  '....y...........',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+
+const AXE = grid([
+  '................',
+  '................',
+  '.......y........',
+  '.......nllC.....',
+  '.......nlllC....',
+  '.......nlllC....',
+  '.......nlllC....',
+  '.......nllC.....',
+  '.......n........',
+  '.......n........',
+  '.......n........',
+  '.......n........',
+  '.......n........',
+  '.......n........',
+  '................',
+  '................',
+]);
+
+const FIRE0 = grid([
+  '................',
+  '................',
+  '................',
+  '........y.......',
+  '.....R..........',
+  '.......R..R.....',
+  '......RyR.......',
+  '....r.RyyR......',
+  '......RyyR.r....',
+  '.......RR.......',
+  '.....r....R.....',
+  '........r.......',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+
+const FIRE1 = grid([
+  '................',
+  '................',
+  '................',
+  '......y.........',
+  '..........R.....',
+  '....R..R........',
+  '.......RyR......',
+  '......RyyR.r....',
+  '...r..RyyR......',
+  '.......RR.......',
+  '..........r.....',
+  '.....R..........',
+  '.........r......',
+  '................',
+  '................',
+  '................',
+]);
+
+/** Four quarter turns of `t`, from `t` itself. */
+const spin = (t: Tile): Tile[] => [t, turn(t), turn(turn(t)), turn(turn(turn(t)))];
+/** The arrow's eight ways, north first, then clockwise. */
+const arrows = (): Tile[] => spin(ARROW_N).flatMap((n, k) => [n, spin(ARROW_NE)[k]]);
 
 const NIXIE = [
   grid([
@@ -837,13 +987,14 @@ function four(a: Tile, b: Tile, third: (t: Tile) => Tile, fourth: (t: Tile) => T
 
 /**
  * The new tiles the map (`map`, artMap.ts) calls for: each `new` row's drawing, by Ultima IV's number - 256 EGA indices,
- * row by row, black what it is lifted off. The drawings are a library (DRAWINGS): a row moved to another source is
+ * row by row, black what it is lifted off - and the party's shots past them (newArt.ts SHOTS). The drawings are a library (DRAWINGS): a row moved to another source is
  * left out of the sheet, a row moved back drawn again, by one edit of the map and one run of the tool.
  */
 export function drawNewTiles(map: readonly ArtRow[] = ART_MAP): Map<number, Tile> {
   const all = DRAWINGS();
   const out = new Map<number, Tile>();
   for (const r of map) if (r.source.kind === 'new' && all.has(r.u4)) out.set(r.u4, all.get(r.u4)!);
+  for (const t of SHOT_TILES) out.set(t, all.get(t)!);
   return out;
 }
 
@@ -861,6 +1012,11 @@ export function DRAWINGS(): Map<number, Tile> {
   put(0x48, [HULL_SIDE]);
   put(0x4a, [ALTAR]);
   put(0x4d, [MISSILE]);
+  put(SHOTS.stone[0], [STONE]);
+  put(SHOTS.arrow[0], arrows());
+  put(SHOTS.dagger[0], spin(DAGGER));
+  put(SHOTS.axe[0], spin(AXE));
+  put(SHOTS.fire[0], [FIRE0, FIRE1]);
   put(0x5c, BULL);
   put(0x7a, [board(false, false), board(false, true), board(true, false), board(true, true)]);
   put(0x84, NIXIE);

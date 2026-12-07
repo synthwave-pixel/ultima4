@@ -8,6 +8,8 @@ import {
   NEW_THINGS,
   NEW_TILES_FILE,
   NEW_THING_BOXES,
+  SHOTS,
+  SHOT_TILES,
   creatureFrames,
   newCorridorFrom,
   newTilesFrom,
@@ -17,7 +19,7 @@ import { picture } from '../../src/data/images.ts';
 import { pieceAt } from '../../src/ui/skins.ts';
 import { restyle } from '../../src/ui/standardPictures.ts';
 import { PIECE_CLEAR, drawNewCorridor } from '../../tools/art/u4newCorridor.ts';
-import { DRAWINGS, bob, drawNewTiles, mirror } from '../../tools/art/u4newTiles.ts';
+import { DRAWINGS, bob, drawNewTiles, mirror, turn } from '../../tools/art/u4newTiles.ts';
 import { decodePng } from '../../tools/png.ts';
 import { ACTOR_BASE } from '../../src/data/tiles.ts';
 import { TONED } from '../../src/ui/originals.ts';
@@ -33,6 +35,8 @@ import { u4Files } from './helpers.ts';
 const graphic = (file: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../public/graphics/${file}`, import.meta.url)));
 const hex = (t: number): string => `0x${t.toString(16)}`;
 const fresh = ART_MAP.filter((r) => r.source.kind === 'new').map((r) => r.u4);
+/** Everything the sheet holds: the map's new rows, then the party's shots past Ultima IV's 256. */
+const sheetTiles = [...fresh, ...SHOT_TILES];
 const tiles = drawNewTiles();
 const tile = (t: number): Uint8Array => tiles.get(t)!;
 const at = (t: number, x: number, y: number): number => tile(t)[y * 16 + x];
@@ -45,7 +49,7 @@ const SHALLOWS = 0x02;
 
 describe('the new tiles drawn', () => {
   it('draws every `new` row of the map, and nothing the map does not call new', () => {
-    expect([...tiles.keys()].sort((a, b) => a - b)).toEqual(fresh);
+    expect([...tiles.keys()].sort((a, b) => a - b)).toEqual(sheetTiles);
   });
 
   it('follows the map: a row moved off `new` is left out of the sheet, its drawing kept for a move back (review)', () => {
@@ -164,12 +168,54 @@ describe('the new tiles drawn', () => {
     expect(
       [...back.drawn].sort((a, b) => a - b),
       'npm run u4art',
-    ).toEqual(fresh);
-    for (const t of fresh) {
+    ).toEqual(sheetTiles);
+    for (const t of sheetTiles) {
       const packed = back.tiles.subarray(t * 128, t * 128 + 128);
       const px = Array.from({ length: 256 }, (_, i) => (i & 1 ? packed[i >> 1] & 15 : packed[i >> 1] >> 4));
       expect(px, `${hex(t)}: npm run u4art`).toEqual([...tile(t)]);
     }
+  });
+});
+
+describe("the party's shots, drawn by weapon (the owner's, 2026-12-07)", () => {
+  const frames = (kind: keyof typeof SHOTS): Uint8Array[] => {
+    const [from, n] = SHOTS[kind];
+    return Array.from({ length: n }, (_, k) => tile(from + k));
+  };
+  const colours = (ts: Uint8Array[]): Set<number> => new Set(ts.flatMap((t) => [...t]).filter((v) => v !== 0));
+
+  it('draws a stone, an arrow eight ways, a dagger and an axe four turns each, and fire two, past the 256', () => {
+    expect(Object.fromEntries(Object.entries(SHOTS).map(([k, [, n]]) => [k, n]))).toEqual({ stone: 1, arrow: 8, dagger: 4, axe: 4, fire: 2 });
+    expect(Math.min(...SHOT_TILES)).toBeGreaterThanOrEqual(0x100);
+    for (const t of SHOT_TILES) {
+      expect(
+        tile(t).some((v) => v !== 0),
+        hex(t),
+      ).toBe(true);
+      expect(new Set(edge(t)), hex(t)).toEqual(new Set([0])); // lifted whole off black
+    }
+  });
+
+  it('points the arrow north first, then clockwise, each a quarter turn of the one two before', () => {
+    const a = frames('arrow');
+    for (let k = 0; k < 6; k++) expect(a[k + 2], `frame ${k + 2}`).toEqual(turn(a[k]));
+    const tip = a[0].indexOf(15); // its white point, above the rest
+    expect(a[0].findIndex((v) => v !== 0)).toBe(tip);
+    expect(a[0].some((v) => v === 12)).toBe(true); // red fletching
+  });
+
+  it('spins the dagger and the axe a quarter turn a frame', () => {
+    for (const kind of ['dagger', 'axe'] as const) {
+      const f = frames(kind);
+      for (let k = 0; k < 3; k++) expect(f[k + 1], `${kind} ${k + 1}`).toEqual(turn(f[k]));
+    }
+  });
+
+  it('draws the stone grey, and the fire in flame colours, its two frames different', () => {
+    expect([...colours(frames('stone'))].every((v) => [7, 8, 15].includes(v))).toBe(true);
+    expect([...colours(frames('fire'))].every((v) => [4, 6, 12, 14].includes(v))).toBe(true);
+    const [a, b] = frames('fire');
+    expect(a).not.toEqual(b);
   });
 });
 

@@ -35,15 +35,16 @@ import { drawNewTiles, type Tile } from './u4newTiles.ts';
 
 const GRAPHICS = fileURLToPath(new URL('../../public/graphics/', import.meta.url));
 
-/** Step 1: the tiles' sheet, each tile at its Ultima IV number, the rest clear. */
+/** Step 1: the tiles' sheet, each tile at its Ultima IV number (the shots past the 256), the rest clear. */
 export function newTilesPng(tiles: ReadonlyMap<number, Tile>): Buffer {
   const W = NEW_TILES_COLUMNS * 16;
-  const px = new Uint8Array(W * W).fill(CLEAR);
+  const H = Math.max(W, (Math.floor(Math.max(0, ...tiles.keys()) / NEW_TILES_COLUMNS) + 1) * 16);
+  const px = new Uint8Array(W * H).fill(CLEAR);
   for (const [t, tile] of tiles) {
     const [ox, oy] = [(t % NEW_TILES_COLUMNS) * 16, Math.floor(t / NEW_TILES_COLUMNS) * 16];
     for (let y = 0; y < 16; y++) px.set(tile.subarray(y * 16, y * 16 + 16), (oy + y) * W + ox);
   }
-  return encodeIndexed(W, W, px, EGA_PALETTE);
+  return encodeIndexed(W, H, px, EGA_PALETTE);
 }
 
 /** Step 2: the corridor's sheet, each piece at its place (NEW_PIECES), the rest clear. */

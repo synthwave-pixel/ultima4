@@ -15,7 +15,7 @@ import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
 import { type Appearance, FIGURES, HAIR, HUES, PEOPLE_SKIN } from '../../game/appearance.ts';
 import { dress, labels } from '../../ui/avatarRegions.ts';
 import { ART_MAP, ASHORE, type ArtRow } from './artMap.ts';
-import { NEW_TILES_FILE, newTilesFrom, type NewTiles } from './newArt.ts';
+import { NEW_TILES_FILE, SHOTS, SHOT_TILES, newTilesFrom, type NewTiles, type ShotArt } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
 
 /**
@@ -136,6 +136,8 @@ export interface U4Remastered {
   ashoreOf: Uint16Array;
   /** The sphere (4E) as evil's casters cast it: red (the owner's, 2026-12-07; fightShow.ts). */
   redSphere: number;
+  /** The party's shots by kind (newArt.ts SHOTS): each frame's cell; a kind the new sheet lacks, none (4D drawn). */
+  shots: Partial<Record<ShotArt, number[]>>;
   /** How many rows of the moongate are risen, for its tiles (0x40-0x43: StandardArt.rising); undefined for the rest. */
   rows(u4: number): number | undefined;
   /** Ultima V's corridor for the dungeons (corridorArt.ts); null or absent where its sheet was not to be had. */
@@ -329,7 +331,9 @@ export function remasteredArt(
   const evilFirst = (Math.max(first - 1, ...own.values(), ...whole.values()) + 4) & ~3;
   const evil = new Map(evilRows.map((r, k) => [r.u4, evilFirst + k]));
   const redSphere = evilFirst + Math.ceil(evilRows.length / 4) * 4;
-  const last = redSphere;
+  // The party's shots (newArt.ts SHOTS) past it, a cell each, from the new sheet where it has them.
+  const shotCell = (t: number): number => redSphere + 1 + SHOT_TILES.indexOf(t);
+  const last = redSphere + SHOT_TILES.length;
   const rowCells = sheetWidth / CELL;
   const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);
   grown.set(sheet);
@@ -351,6 +355,16 @@ export function remasteredArt(
       tiles.set(from.subarray(r.u4 * 128, r.u4 * 128 + 128), cell * 128);
       standIns.push(cell);
     }
+  const shots: Partial<Record<ShotArt, number[]>> = {};
+  for (const [kind, [from, n]] of Object.entries(SHOTS) as [ShotArt, readonly [number, number]][]) {
+    const frames = Array.from({ length: n }, (_, k) => from + k);
+    if (!fresh || !frames.every((t) => fresh.drawn.has(t))) continue;
+    for (const t of frames) {
+      tiles.set(fresh.tiles.subarray(t * 128, t * 128 + 128), shotCell(t) * 128);
+      standIns.push(shotCell(t));
+    }
+    shots[kind] = frames.map(shotCell);
+  }
   for (const r of ASHORE) {
     const cell = whole.get(r.u4);
     if (cell === undefined || r.source.kind !== 'u5') continue;
@@ -392,6 +406,7 @@ export function remasteredArt(
     tileOf,
     ashoreOf,
     redSphere,
+    shots,
     rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined),
   };
 }
