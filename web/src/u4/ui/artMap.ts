@@ -83,8 +83,8 @@ const MAP = `
 27  druid 2  figure druid 2  frame 2
 28  tinker 1  figure tinker 2  its own figure, the townsman's with a hammer (figures.ts): frames 2 and 3, as the shepherd's 151/152
 29  tinker 2  figure tinker 3  frame 3
-2A  paladin 1  figure paladin 3  its own figure, the fighter's with a plain shield (figures.ts): frames 3 and 4, as the fighter's 14a/14b
-2B  paladin 2  figure paladin 4  frame 4
+2A  paladin 1  figure knight 3  the knight's figure, the fighter's with a plain shield (figures.ts): frames 3 and 4, as the fighter's 14a/14b
+2B  paladin 2  figure knight 4  frame 4
 2C  ranger 1  figure ranger 3  its own figure, the fighter's with a bow (figures.ts): frames 3 and 4, as the fighter's
 2D  ranger 2  figure ranger 4  frame 4
 2E  shepherd 1  u5 151  Ultima V's own shepherd (its townsman, appearance.ts), frame 2

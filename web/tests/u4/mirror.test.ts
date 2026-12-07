@@ -254,13 +254,15 @@ describe('the mirror in a town, by controller alone', () => {
 
   it("offers a companion a figure of their own, their class's first, and draws them in it as it is chosen", async () => {
     const s = inBritain(true);
-    // Jaana: Figure right twice (their class's, then the fighter, then the mage); up to Done.
+    // Jaana: Figure right twice (her class's, the druid, then the tinker, then the knight); up to Done.
+    const at = (name: string): number => FIGURES.findIndex((f) => f.name === name);
     lines(s, [K.Escape, 'Party looks', 'Jaana', K.Right, K.Right, K.Up, Pad.A]);
     await run(s.g);
-    expect(s.g.companionLooks.get('Jaana')!.figure).toBe(1);
+    expect(s.g.companionLooks.get('Jaana')!.figure).toBe(at('Knight'));
     const druid = artTile(s.g, 0x26) - (artTile(s.g, 0x26) & 3);
+    expect(FIGURES[at('Druid')].base).toBe(druid);
     const bases = s.avatars.flatMap(([, , b]) => (b === undefined ? [] : [b]));
-    expect(bases.slice(0, 3)).toEqual([druid, FIGURES[0].base, FIGURES[1].base]);
+    expect(bases.slice(0, 3)).toEqual([druid, FIGURES[at('Tinker')].base, FIGURES[at('Knight')].base]);
   });
 
   it('goes straight to the Avatar’s screen for a party of one, and keeps the look', async () => {

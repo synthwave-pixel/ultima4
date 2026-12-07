@@ -10,7 +10,7 @@
  * stand in the party. The Avatar is drawn in the player's own look (GameCore.appearance), as Ultima V's.
  */
 
-import { type Appearance, FIGURES, LADY } from '../../game/appearance.ts';
+import { type Appearance, LADY } from '../../game/appearance.ts';
 import { presetLook } from '../../game/companionLooks.ts';
 import type { Dressing } from '../../game/io.ts';
 import type { U4Game } from './game.ts';
@@ -18,15 +18,11 @@ import type { U4Game } from './game.ts';
 /** Each class's companion (mage, bard, fighter, druid, tinker, paladin, ranger, shepherd), whose colours its members wear. */
 export const CLASS_COMPANION: readonly string[] = ['Mariah', 'Iolo', 'Geoffrey', 'Jaana', 'Julia', 'Dupre', 'Shamino', 'Katrina'];
 
-/** Each class's figure (game/figures.ts), as the art map draws its members: the fighter Ultima V's knight. */
-export const CLASS_FIGURE: readonly string[] = ['Mage', 'Bard', 'Knight', 'Druid', 'Tinker', 'Paladin', 'Ranger', 'Shepherd'];
-
 /**
- * Companion `name`'s look as they begin (companionLooks.ts presetLook): their class's figure, their hair where that
- * figure's head is bare (game/figures.ts hairShows: the mage's, the tinker's, the shepherd's).
+ * Companion `name`'s look as they begin (companionLooks.ts presetLook): their class's figure (COMPANION_FIGURES, the
+ * same in both games), their hair where that figure's head is bare (game/figures.ts hairShows).
  */
-export const companionPreset = (name: string): Appearance =>
-  presetLook(name, FIGURES.find((f) => f.name === CLASS_FIGURE[CLASS_COMPANION.indexOf(name)])?.hairShows ?? false);
+export const companionPreset = (name: string): Appearance => presetLook(name, false);
 
 /** The name member `m`'s look is kept by (Ultima V keeps a companion's by name): their class's companion's; none for the Avatar. */
 export function companionKey(g: U4Game, m: number): string | undefined {

@@ -79,7 +79,7 @@ describe('the Ultima IV-to-art map', () => {
       [
         ['druid', 1],
         ['tinker', 2],
-        ['paladin', 3],
+        ['knight', 3],
         ['ranger', 3],
       ].map(([name, frame]) => ({ kind: 'figure', name, frame })),
     );

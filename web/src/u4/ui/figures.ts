@@ -2,10 +2,10 @@
  * figures.ts
  *
  * The figures both games share (game/figures.ts; the owner's, 2026-12-07), as Ultima IV's Remastered art has them: the
- * five made from Ultima V's figures at load (ui/figureArt.ts) - the druid, the tinker, the paladin, the ranger and the
+ * five made from Ultima V's figures at load (ui/figureArt.ts) - the druid, the tinker, the knight, the ranger and the
  * robes - each four walking frames in cells of its own from FIGURE_CELLS_AT (remastered.ts puts them there), placed in
  * the list as this module loads (appearance.ts placeFigures), so the mirror offers them and a saved look keeps one.
- * Ultima V's own figures (the fighter, the mage, the bard, the jester, the shepherd, the knight) are drawn from the
+ * Ultima V's own figures (the paladin, the mage, the bard, the jester, the shepherd, the fighter) are drawn from the
  * baked Ultima V tiles at their own numbers.
  */
 

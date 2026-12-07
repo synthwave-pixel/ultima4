@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FIGURES, figureBase, offeredFigures, TRADE_FIGURE } from '../../src/game/appearance.ts';
+import { FIGURES, figureBase, figureFrame, offeredFigures, TRADE_FIGURE } from '../../src/game/appearance.ts';
+import { CLASS_COMPANION, companionPreset } from '../../src/u4/game/dressing.ts';
 import { hasRegions, labels } from '../../src/ui/avatarRegions.ts';
 import { figureArt } from '../../src/ui/figureArt.ts';
 import { indices } from '../../src/ui/originals.ts';
@@ -22,20 +23,20 @@ const baked = bakedTiles(png.data, png.width);
 describe('the shared figures in Ultima IV', () => {
   it('offers every figure of the shared list, the five made here at their cells from 0x340', () => {
     expect(FIGURES.map((f) => f.name)).toEqual([
-      'Fighter',
+      'Paladin',
       'Mage',
       'Bard',
       'Jester',
       'Shepherd',
       'Druid',
       'Tinker',
-      'Paladin',
+      'Knight',
       'Ranger',
       'Robes',
-      'Knight',
+      'Fighter',
     ]);
     expect(offeredFigures()).toEqual([...FIGURES.keys()]);
-    expect(SHARED_FIGURES).toEqual(['druid', 'tinker', 'paladin', 'ranger', 'robes']);
+    expect(SHARED_FIGURES).toEqual(['druid', 'tinker', 'knight', 'ranger', 'robes']);
     SHARED_FIGURES.forEach((art, k) => expect(figureBase(FIGURES.findIndex((f) => f.art === art))).toBe(FIGURE_CELLS_AT + 4 * k));
   });
 
@@ -50,9 +51,9 @@ describe('the shared figures in Ultima IV', () => {
     for (const f of FIGURES) expect(hasRegions(f.base!), f.name).toBe(true);
   });
 
-  it('shows the druid, tinker, paladin and ranger (26-2D) in the frames their Ultima V figure’s map tiles do', () => {
-    const shown: Record<string, [number, number]> = { druid: [0, 1], tinker: [1, 2], paladin: [2, 3], ranger: [2, 3] };
-    ['druid', 'tinker', 'paladin', 'ranger'].forEach((art, k) => {
+  it('shows the druid, tinker, knight and ranger (26-2D) in the frames their Ultima V figure’s map tiles do', () => {
+    const shown: Record<string, [number, number]> = { druid: [0, 1], tinker: [1, 2], knight: [2, 3], ranger: [2, 3] };
+    ['druid', 'tinker', 'knight', 'ranger'].forEach((art, k) => {
       expect([r.tileOf[0x26 + 2 * k], r.tileOf[0x27 + 2 * k]], art).toEqual(shown[art].map((n) => figureCellOf(art) + n));
       expect(r.art.figure(r.tileOf[0x26 + 2 * k]).some((v) => v >>> 24 !== 0)).toBe(true);
     });
@@ -73,13 +74,28 @@ describe('the shared figures in Ultima IV', () => {
     }
   });
 
+  it("begins Ultima IV's eight in their class's figure: each as their class walks, but Dupre the paladin in the Avatar's emblem", () => {
+    const at = (name: string): number => FIGURES.findIndex((f) => f.name === name);
+    const figures = ['Mage', 'Bard', 'Fighter', 'Druid', 'Tinker', 'Paladin', 'Ranger', 'Shepherd'];
+    CLASS_COMPANION.forEach((name, c) => {
+      const look = companionPreset(name);
+      expect(look.figure, name).toBe(at(figures[c]));
+      for (const t of [0x20 + 2 * c, 0x21 + 2 * c]) {
+        const tile = r.tileOf[t];
+        expect(figureFrame(tile, look.figure), `${name} ${t}`).toBe(name === 'Dupre' ? figureBase(at('Paladin')) + (tile & 3) : tile);
+      }
+    });
+    // The paladins of the towns, no companion, keep the knight's plain shield.
+    expect(r.tileOf[0x2a] - (r.tileOf[0x2a] & 3)).toBe(figureCellOf('knight'));
+  });
+
   it('dresses a townswoman without a trade in the robes, standing and striding', () => {
     expect(r.women).toEqual([[figureCellOf('robes'), figureCellOf('robes') + 1]]);
   });
 
   it('makes them all without the new sheet: nothing of theirs is shipped', () => {
     const bare = makeArt(true, undefined, false);
-    expect(bare.tileOf[0x2a]).toBe(figureCellOf('paladin') + 2);
+    expect(bare.tileOf[0x2a]).toBe(figureCellOf('knight') + 2);
     for (const art of SHARED_FIGURES) expect(indices(bare.tiles, figureCellOf(art) + 1)).toEqual(cell(art, 1));
     expect(bare.women).toEqual(r.women);
   });

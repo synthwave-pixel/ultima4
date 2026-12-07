@@ -38,18 +38,24 @@ art is shipped:
 
 - **Druid** (26-27), **tinker** (28-29), **paladin** (2A-2B), **ranger**
   (2C-2D): the druid the bard in a robe to the ankle with a snake-wound staff,
-  the tinker the townsman swinging a hammer, the paladin the knight (Ultima V's
-  fighter companion) with a plain pointed shield, the ranger the knight turned
-  about with a bow and no sword. They replace the borrowed Avatar on the map
-  and in fights.
+  the tinker the townsman swinging a hammer, the paladin's the knight (Ultima
+  V's fighter companion with a plain pointed shield), the ranger the fighter
+  turned about with a bow and no sword. They replace the borrowed Avatar on the
+  map and in fights.
 - **Robes**: Ultima V's mage without staff, hat or beard, hair to the
   shoulders, arms at the sides. Gender-neutral, for anyone. It replaces the
   gown and the working dress first drawn here.
 
-The shared list (`src/game/figures.ts`) is Fighter, Mage, Bard, Jester,
-Shepherd, Druid, Tinker, Paladin, Ranger, Robes, Knight. It only grows at its
-end. The Avatar and every companion may choose any of them. A companion's first
-choice is their trade's figure (saved as -1), the default.
+The shared list (`src/game/figures.ts`) is Paladin (the Avatar's own, with
+the serpent shield), Mage, Bard, Jester, Shepherd, Druid, Tinker, Knight (the
+plain shield), Ranger, Robes, Fighter (Ultima V's grey-plate fighter). It only
+grows at its end. The Avatar and every companion may choose any of them.
+Ultima IV's eight companions begin in their class's figure
+(`companionLooks.ts` COMPANION_FIGURES, the same in both games): Mariah the
+Mage, Iolo the Bard, Geoffrey the Fighter, Jaana the Druid, Julia the Tinker,
+Dupre the Paladin, Shamino the Ranger, Katrina the Shepherd. Ultima V's later
+six begin in their trade's figure (saved as -1), which every companion may
+also choose.
 
 ### Townsfolk dressed for variety
 
@@ -94,7 +100,7 @@ they are, but for evil magic, below.
 - Copyright: the repos ship only pixels drawn for the port. The shared figures
   ship none: all five are made at load from Ultima V's tiles (in Ultima IV the
   baked sheet, in Ultima V the player's TILES.16).
-- Saves: a look naming a figure the copy lacks falls back to the Fighter (a
+- Saves: a look naming a figure the copy lacks falls back to the Paladin (a
   companion's to their trade's). A companion's look saved before companions
   could choose a figure loads as their trade's (the saved look's `v` mark).
 
@@ -122,14 +128,17 @@ they are, but for evil magic, below.
 - **Townsfolk looks are not saved:** each comes from the town and the
   person's place in it every time, so a later change to the scheme may
   re-dress a town. That's only cosmetic.
-- **Companions:** in Ultima IV the druid's, tinker's, paladin's and ranger's
-  companions (Jaana, Julia, Dupre, Shamino) wear their trade's new figure by
-  default. At the mirror a companion may choose any figure; drawn in it in the
+- **Companions:** each of Ultima IV's eight begins in their class's figure,
+  which is the one their class walks as, but for Dupre: the paladin wears the
+  Avatar's serpent shield (the Paladin), where the paladins of the towns keep
+  the knight's plain one. At the mirror a companion may choose any figure; drawn in it in the
   party, in fights and waiting in their town, the same frame of it as their
   trade's tile shows.
 - **Figure list:** one list for both games, saved by index, grown only at its
   end. Before release the gown and dress (9 and 10) gave way to Robes (9) and
-  Knight (10); none had shipped in a release.
+  a tenth figure; none had shipped in a release. Later the names moved to
+  match the pictures (the owner's, 2026-12-07): 0 Fighter to Paladin, 7
+  Paladin to Knight, 10 Knight to Fighter. A saved look keeps its picture.
 - **Data:** "she" comes from the conversation's pronoun (talk.ts already
   reads it). The shopkeeper is the one the game already trades with across a
   counter (play.ts talkable), standing still.

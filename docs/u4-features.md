@@ -90,11 +90,12 @@ druid, tinker, paladin and ranger walk in figures of their own, where
 they had borrowed the Avatar's, built from Ultima V's so they walk as
 its people do: the druid the bard in a robe to the ankle with a staff a
 snake winds about, the tinker the townsman swinging a hammer, the
-paladin the fighter with a plain pointed shield, the ranger the fighter
-turned about with a bow and no sword. With the robes, Ultima V's mage
+paladin the knight, the fighter with a plain pointed shield, the ranger the
+fighter turned about with a bow and no sword. With the robes, Ultima V's mage
 plain, for anyone, they are shared with Ultima V and made from its tiles
 as the game loads; every figure is offered at the mirror, to the Avatar
-and to each companion, whose own trade's figure stays the first. Each
+and to each companion, who begins in their class's figure (Dupre the
+paladin in the Avatar's serpent shield, the Paladin). Each
 person of a trade, and each townsman who talks, is dressed in a look of
 their own - skin, hair and clothes - the same on every visit; townsmen
 walk as shepherds, women as ladies (a woman townsman in the robes),
