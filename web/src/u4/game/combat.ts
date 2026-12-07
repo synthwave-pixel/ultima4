@@ -51,6 +51,7 @@ import { soundAfter } from './sounding.ts';
 import { craftAbout, farthestSlot, isCraft, isShipTile, spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
 import { BLOW_MS, fall, fly, HIT_MS, shownFor, victoryCue, type FightShow } from './fightShow.ts';
+import { shotOf } from './shots.ts';
 import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
 import { watchWares } from './wareCard.ts';
 
@@ -289,18 +290,22 @@ export async function axeBack(g: U4Game, view: CombatView, i: number, x: number,
   const at = g.battle!.party[i];
   if (!view.show || !at || g.s.members[i].weapon !== MAGIC_AXE || flown < 2) return;
   const [dx, dy] = [Math.sign(at.x - x), Math.sign(at.y - y)];
+  const from = [x, y] as const;
   const back: [number, number][] = [];
   for (let k = 0; k < flown; k++) {
     [x, y] = nextStep(g.battle!, x, y, dx, dy) ?? [x, y];
     back.push([x, y]);
   }
-  await fly(g, view, back, BLOW_TILE);
+  await fly(g, view, back, BLOW_TILE, 'axe', from);
   view.show.clear();
 }
 
 /** C_60F1: a missile or a thrown weapon from (x, y) down `d` - oil as far as the range asked; a dagger or oil spent. */
 async function shoot(g: U4Game, view: CombatView, i: number, x: number, y: number, d: Dir): Promise<void> {
   const m = g.s.members[i];
+  // Enhanced's shot by the weapon (shots.ts), taken before the last dagger or oil leaves the hand; flown from here.
+  const shot = shotOf(m.weapon);
+  const from = [x, y] as const;
   let range = 11;
   if (m.weapon === OIL) {
     // C_60F1's "Range:" 0-9; 0 left its square uncounted (a fault), so the dial offers 1-9.
@@ -322,7 +327,7 @@ async function shoot(g: U4Game, view: CombatView, i: number, x: number, y: numbe
     if (!n) break;
     [x, y] = n;
     flown++;
-    await fly(g, view, [n], tile);
+    await fly(g, view, [n], tile, shot, from);
     const f = foeAt(b, x, y);
     if (f >= 0) {
       await tryDamage(g, view, i, f);

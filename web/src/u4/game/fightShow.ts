@@ -17,15 +17,17 @@
 import { playEffect } from '../audio/effects.ts';
 import { enhanced, turnColour } from './enhanced.ts';
 import type { U4Game } from './game.ts';
+import { shotAt, type Shot } from './shots.ts';
 import { markSnap } from './snap.ts';
 
 /** What the fight's screen draws for a show (play.ts). */
 export interface FightShow {
   /**
-   * The view as it was last drawn, with Ultima IV's `tile` on field square (x, y) in place of what stands there; `evil`,
-   * the sphere (4E) as evil's casters cast it, red in Enhanced (the owner's, 2026-12-07).
+   * The view as it was last drawn, with Ultima IV's `tile` on field square (x, y) in place of what stands there; `shot`,
+   * what Enhanced draws there in its place (the owner's, 2026-12-07; shots.ts): the party's shot by weapon, or the
+   * sphere (4E) as evil's casters cast it, red.
    */
-  tile(x: number, y: number, tile: number, evil?: boolean): void;
+  tile(x: number, y: number, tile: number, shot?: Shot): void;
   /** The view as it was last drawn, nothing laid on it. */
   view(): void;
   /** The view drawn afresh from the fight as it stands now (C_3C54 with hit_tile 0). */
@@ -59,18 +61,22 @@ export const VICTORY_MS = 500;
 /** A foe's step's beat in a half of `foes` foes: FOE_STEP_MS, less where so many would make the half drag. */
 export const stepBeat = (foes: number): number => Math.min(FOE_STEP_MS, Math.floor(FOES_STEPS_MS / Math.max(foes, 1)));
 
-/** The tile flown along `squares` (field squares, in order), a square at a time. */
+/**
+ * The tile flown along `squares` (field squares, in order), a square at a time; `shot`, the shot Enhanced draws in its
+ * place (shots.ts), each square's frame from `from` - where it was loosed (the first square's, where none is given).
+ */
 export async function fly(
   g: U4Game,
   view: Shows,
   squares: readonly (readonly [number, number])[],
   tile: number,
-  evil = false,
+  shot: Shot['kind'] | null = null,
+  from: readonly [number, number] | undefined = squares[0],
 ): Promise<void> {
   const show = view.show;
   if (!show) return;
   for (const [x, y] of squares) {
-    show.tile(x, y, tile, evil);
+    show.tile(x, y, tile, shot && from ? shotAt(shot, from, x, y) : undefined);
     await g.p.sleep(SQUARE_MS);
   }
 }
@@ -96,12 +102,12 @@ export async function burst(g: U4Game, view: Shows, x: number, y: number, magic:
  * A member struck (C_96B9's, C_9764's): their row inverted on the panel, `tile` (0 none: a blow's hurt) on them, the
  * hurt's sounds played - with Enhanced's burst where it does `harm` - then the row put back and the view afresh.
  */
-export async function hurtShown(g: U4Game, view: Shows, m: number, tile: number, harm: boolean, evil = false): Promise<void> {
+export async function hurtShown(g: U4Game, view: Shows, m: number, tile: number, harm: boolean, shot?: Shot): Promise<void> {
   const show = view.show;
   const at = g.battle?.party[m];
   if (!show || !at) return;
   show.row(m);
-  if (tile) show.tile(at.x, at.y, tile, evil);
+  if (tile) show.tile(at.x, at.y, tile, shot);
   await Promise.all([shownFor(g, view, HIT_MS), harm ? burst(g, view, at.x, at.y, false) : undefined]);
   show.row(m);
   show.clear();

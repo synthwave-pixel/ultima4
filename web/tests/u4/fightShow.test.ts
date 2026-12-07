@@ -3,6 +3,7 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { Pad } from '../../src/game/io.ts';
 import type { Tiles } from '../../src/game/settings.ts';
 import { attackDir, fight, slayFoes, startFight, type CombatView } from '../../src/u4/game/combat.ts';
+import { attackAt } from '../../src/u4/game/freeAim.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
 import { foesTurn, redCaster } from '../../src/u4/game/foes.ts';
 import { setAura } from '../../src/u4/game/aura.ts';
@@ -28,6 +29,20 @@ const SLING = 3;
 const DAGGER = 2;
 const MAGIC_AXE = 11;
 const WAND = 14;
+const BOW = 7;
+const OIL = 9;
+
+/** A show that writes down each square drawn with a shot on it (Enhanced's, by weapon): "x,y kindframe". */
+function shotRecorder(): { show: FightShow; shots: string[] } {
+  const shots: string[] = [];
+  const show: FightShow = {
+    tile: (x, y, _t, shot) => void (shot && shots.push(`${x},${y} ${shot.kind}${shot.frame}`)),
+    view: () => {},
+    clear: () => {},
+    row: () => {},
+  };
+  return { show, shots };
+}
 
 /** A show that writes down what it draws, in order. */
 export function recorded(): { show: FightShow; drawn: string[] } {
@@ -129,6 +144,57 @@ describe("the party's blows and shots (1985's hit tiles)", () => {
       'tile 2,5 4d',
       'clear',
     ]);
+  });
+
+  it("marks each square of a shot with the weapon's, for Enhanced to draw: a stone, an arrow its way, the wand none (the owner's, 2026-12-07)", async () => {
+    const marks = async (weapon: number, foe: [number, number], d: 'E' | 'N'): Promise<string[]> => {
+      const f = field([foe], 1, weapon);
+      f.b.foes[0]!.hp = 200;
+      const { show, shots } = shotRecorder();
+      await attackDir(f.g, { ...f.view, show }, 0, d);
+      return shots;
+    };
+    expect(await marks(SLING, [5, 5], 'E')).toEqual(['3,5 stone0', '4,5 stone0', '5,5 stone0']);
+    expect(await marks(BOW, [5, 5], 'E')).toEqual(['3,5 arrow2', '4,5 arrow2', '5,5 arrow2']);
+    expect(await marks(BOW, [2, 3], 'N')).toEqual(['2,4 arrow0', '2,3 arrow0']);
+    expect(await marks(WAND, [5, 5], 'E')).toEqual([]);
+  });
+
+  it("spins the last dagger thrown, and the magic axe out and back (the owner's, 2026-12-07)", async () => {
+    const f = field([[5, 5]], 1, DAGGER);
+    f.g.options.rules = 'classic'; // Classic throws the last one (Story and Modern keep it)
+    f.g.s.weapons[DAGGER] = 0;
+    f.b.foes[0]!.hp = 200;
+    const dagger = shotRecorder();
+    await attackDir(f.g, { ...f.view, show: dagger.show }, 0, 'E');
+    expect(f.said).toContain('Last one!');
+    expect(dagger.shots).toEqual(['4,5 dagger1', '5,5 dagger2']);
+    const a = field([[5, 5]], 1, MAGIC_AXE);
+    a.b.foes[0]!.hp = 200;
+    const axe = shotRecorder();
+    await attackDir(a.g, { ...a.view, show: axe.show }, 0, 'E');
+    expect(axe.shots).toEqual(['3,5 axe1', '4,5 axe2', '5,5 axe3', '4,5 axe1', '3,5 axe2', '2,5 axe3']);
+  });
+
+  it("marks a free-aimed arrow its way off the four lines, oil's fire, and the axe's way back (Ranged: Ultima V)", async () => {
+    const bow = field([[4, 3]], 1, BOW);
+    bow.b.foes[0]!.hp = 200;
+    const arrows = shotRecorder();
+    await attackAt(bow.g, { ...bow.view, show: arrows.show }, 0, 4, 3);
+    expect(arrows.shots).toEqual(['3,4 arrow1', '4,3 arrow1']);
+    const oil = field([[5, 5]], 1, OIL);
+    oil.g.options.rules = 'classic';
+    oil.g.s.weapons[OIL] = 0;
+    oil.b.foes[0]!.hp = 200;
+    const fire = shotRecorder();
+    await attackAt(oil.g, { ...oil.view, show: fire.show }, 0, 5, 5);
+    expect(fire.shots).toEqual(['3,5 fire1', '4,5 fire0', '5,5 fire1']);
+    const a = field([[5, 4]], 1, MAGIC_AXE);
+    a.b.foes[0]!.hp = 200;
+    const axe = shotRecorder();
+    await attackAt(a.g, { ...a.view, show: axe.show }, 0, 5, 4);
+    expect(axe.shots.every((s) => s.includes(' axe'))).toBe(true);
+    expect(axe.shots.length).toBeGreaterThan(3);
   });
 
   it('spends the same rolls and says the same with a show as without', async () => {
@@ -268,7 +334,7 @@ describe("the foes' blows and missiles, and the hurt member's row (C_9BE5, C_978
       rolls(f.g, [100]);
       const spheres: boolean[] = [];
       const show: FightShow = {
-        tile: (_x, _y, t, red) => void (t === 0x4e && spheres.push(!!red)),
+        tile: (_x, _y, t, shot) => void (t === 0x4e && spheres.push(shot?.kind === 'evil')),
         view: () => {},
         clear: () => {},
         row: () => {},

@@ -63,7 +63,8 @@ const sign = (n: number): number => Math.sign(n);
 export const redCaster = (base: number): boolean => base === 0xe0 || base === 0xe4 || base === 0xf0;
 
 /** Whether foe `i`'s shot of `kind` is evil's sphere. */
-const evilShot = (g: U4Game, i: number, kind: number): boolean => kind === 0x4e && redCaster(g.battle!.foes[i]!.base);
+const evilShot = (g: U4Game, i: number, kind: number): 'evil' | null =>
+  kind === 0x4e && redCaster(g.battle!.foes[i]!.base) ? 'evil' : null;
 
 /** C_9A41: what a creature shoots, or 0. */
 export function missileOf(tile: number, rand: () => number): number {
@@ -134,7 +135,7 @@ async function blow(g: U4Game, view: CombatView, m: number, i: number, tile = 0)
   const f = g.battle!.foes[i]!;
   const damage = foeBlow(g.data.exe.monsterHp[creatureIndex(f.base)], () => g.random(0, 255));
   soundAfter(g, 'memberHurt'); // player_injured's sound(7)
-  await hurtShown(g, view, m, tile, damage > 0, evilShot(g, i, tile));
+  await hurtShown(g, view, m, tile, damage > 0, evilShot(g, i, tile) ? { kind: 'evil', frame: 0 } : undefined);
   const { x, y } = g.battle!.party[m]!;
   if (hurtMember(g, m, damage)) {
     view.say(`${g.s.members[m].name} is Killed!`);

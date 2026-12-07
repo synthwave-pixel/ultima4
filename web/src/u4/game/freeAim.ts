@@ -13,6 +13,7 @@ import { K, Pad } from '../../game/io.ts';
 import { memberDamage, memberHits } from './blows.ts';
 import { foeAt, hurtMember, keepsLast, memberAt, missed, tryDamage, unstruck, wake, type CombatView } from './combat.ts';
 import { BLOW_MS, fall, fly, hurtShown } from './fightShow.ts';
+import { shotOf } from './shots.ts';
 import type { U4Game } from './game.ts';
 import { clearLine, distance, flightSquares, lineSquares, scatter, WEAPON_RANGE } from './ranged.ts';
 import { soundAfter } from './sounding.ts';
@@ -147,7 +148,7 @@ export async function attackAt(g: U4Game, view: CombatView, i: number, x: number
   const [tx, ty] = hits ? [x, y] : scatter(b, x, y, at.x, at.y, () => g.random(0, 255));
   const squares = flightSquares(b, at.x, at.y, tx, ty);
   const [lx, ly] = squares.at(-1) ?? [at.x, at.y];
-  await fly(g, view, squares, w === MAGIC_WAND ? MAGIC_TILE : BLOW_TILE);
+  await fly(g, view, squares, w === MAGIC_WAND ? MAGIC_TILE : BLOW_TILE, shotOf(w), [at.x, at.y]);
   const flown = squares.length;
   // The weapon as it is now: the last oil thrown in Classic leaves the hand empty, and sets nothing alight (C_60F1's).
   if (m.weapon === OIL && b.field[ly * 11 + lx] >= 0x03) b.field[ly * 11 + lx] = FIRE;
@@ -158,7 +159,7 @@ export async function attackAt(g: U4Game, view: CombatView, i: number, x: number
   else missed(g, view, i, lx, ly);
   // The magic axe back along the line it flew (DrawBlow's, two squares or more).
   if (view.show && m.weapon === MAGIC_AXE && flown >= 2) {
-    await fly(g, view, lineSquares(lx, ly, at.x, at.y), BLOW_TILE);
+    await fly(g, view, lineSquares(lx, ly, at.x, at.y), BLOW_TILE, 'axe', [lx, ly]);
     view.show.clear();
   }
 }

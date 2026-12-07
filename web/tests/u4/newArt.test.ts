@@ -185,7 +185,13 @@ describe("the party's shots, drawn by weapon (the owner's, 2026-12-07)", () => {
   const colours = (ts: Uint8Array[]): Set<number> => new Set(ts.flatMap((t) => [...t]).filter((v) => v !== 0));
 
   it('draws a stone, an arrow eight ways, a dagger and an axe four turns each, and fire two, past the 256', () => {
-    expect(Object.fromEntries(Object.entries(SHOTS).map(([k, [, n]]) => [k, n]))).toEqual({ stone: 1, arrow: 8, dagger: 4, axe: 4, fire: 2 });
+    expect(Object.fromEntries(Object.entries(SHOTS).map(([k, [, n]]) => [k, n]))).toEqual({
+      stone: 1,
+      arrow: 8,
+      dagger: 4,
+      axe: 4,
+      fire: 2,
+    });
     expect(Math.min(...SHOT_TILES)).toBeGreaterThanOrEqual(0x100);
     for (const t of SHOT_TILES) {
       expect(

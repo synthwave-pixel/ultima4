@@ -227,17 +227,19 @@ export class U4Play implements MoveWorld {
    * row on the panel inverted (Gra_11).
    */
   private readonly fightShow: FightShow = {
-    tile: (x, y, tile, evil) => {
+    tile: (x, y, tile, shot) => {
       const i = y * 11 + x;
       const v = this.scene;
       const shown = v.shown.slice();
       shown[i] = tile;
-      // The square the tile's own: no figure drawn over it, no one gliding there - but evil's sphere, red in Remastered
-      // (the owner's, 2026-12-07), laid on it as a figure of the art's red sphere.
+      // The square the tile's own: no figure drawn over it, no one gliding there - but in Remastered (the owner's,
+      // 2026-12-07) a shot laid on it as a figure of the art's: evil's sphere red, the party's by weapon (shots.ts).
       const figures = new Map(v.figures ?? []);
       figures.delete(i);
-      const r = evil && tile === 0x4e ? remastered(this.g) : null;
-      if (r) figures.set(i, { tile: r.redSphere, tint: 0 });
+      const r = shot ? remastered(this.g) : null;
+      const cell =
+        !r || !shot ? undefined : shot.kind === 'evil' ? (tile === 0x4e ? r.redSphere : undefined) : r.shots[shot.kind]?.[shot.frame];
+      if (cell !== undefined) figures.set(i, { tile: cell, tint: 0 });
       const movers = new Map(v.movers);
       movers.delete(i);
       drawSquares(this.g, { ...v, shown, figures, movers }, () => fightMarks(this.g));
