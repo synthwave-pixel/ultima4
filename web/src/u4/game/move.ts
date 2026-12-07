@@ -177,6 +177,9 @@ const IN_THE_WAY: Record<number, string> = {
   0x7f: 'a wall',
 };
 for (let t = 0x60; t <= 0x79; t++) IN_THE_WAY[t] = 'a sign';
+// The Lycaeum's dark corner (Look's "darkness"), and the phantoms drawn into Minoc's map (the owner's, 2026-12-07).
+IN_THE_WAY[0x7e] = 'darkness';
+IN_THE_WAY[0xbc] = IN_THE_WAY[0xbd] = 'a phantom';
 
 /**
  * "Blocked!", in Enhanced "Blocked by" what is in the way where the port can name it - the `figure` there, else the

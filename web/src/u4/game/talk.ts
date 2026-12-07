@@ -34,6 +34,8 @@ import { inTint, logMark } from './karma/tint.ts';
 import { heard, journalNotice, mantrasHeard, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
+import { enhanced } from './enhanced.ts';
+import { lookAt } from './look.ts';
 
 /** The message log (play.ts's window 2). */
 const LOG = 2;
@@ -610,8 +612,8 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
 
 /**
  * CMD_Talk: whoever stands `dir` of the party with a conversation; across a counter, a merchant, whose shop is the
- * counter's row's (shops.ts, C_A686); else "Funny, no response!". `view` is the play screen's, for a shop's panel and
- * the inn's fight.
+ * counter's row's (shops.ts, C_A686); one with nothing to say, in Enhanced, what Look sees; else "Funny, no response!".
+ * `view` is the play screen's, for a shop's panel and the inn's fight.
  */
 export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null): Promise<void> {
   const town = g.town;
@@ -642,7 +644,9 @@ export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null):
   }
   const slot = at(x, y);
   const record = slot < 0 || n.talk[slot] === 0 ? null : town.talk[n.talk[slot] - 1];
-  if (!record) return nobody();
+  // Someone there with nothing to say: in Enhanced, what Look sees of them ("You see a child.", the owner's,
+  // 2026-12-07); Retro, and no one there, 1985's "Funny, no response!".
+  if (!record) return slot >= 0 && enhanced(g) ? log(g, lookAt(g, dir)) : nobody();
   g.talkingTo = slot;
   try {
     // His throne's figure (0x5E): Lord British, his own audience (lordBritish.ts, C_E59B).

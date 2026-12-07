@@ -158,7 +158,9 @@ describe('attacking (CMD_Attack)', () => {
     const { talkTo } = await import('../../src/u4/game/talk.ts');
     const p = g.p as FakePlatform;
     await talkTo(g, 'E');
-    expect(p.log).toMatch(/Funny, no response!/);
+    // Enhanced answers with what Look sees (the owner's, 2026-12-07): a chest, not a phantom.
+    expect(p.log.replace(/\s+/g, ' ')).toMatch(/You see a chest\./);
+    expect(p.log).not.toMatch(/Funny/);
   });
 
   it('meets a troll on a bridge, but not from the balloon in the air', () => {

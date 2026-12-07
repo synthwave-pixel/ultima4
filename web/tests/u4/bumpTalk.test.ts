@@ -14,7 +14,8 @@ import { data, memoryStore, party } from './magicHelpers.ts';
  * Walking into someone in a town talks to them (Ultima V's town.ts bump, the owner's, 2026-11-27): someone with a
  * conversation, or a merchant across a counter - as A's menu offers Talk. Someone with nothing to say is talked to
  * too, as Ultima V's bump talks to anyone (the owner's, 2026-12-06: the castle's children answered "Blocked!"), and
- * answers as Talk's "Funny, no response!"; a wall is "Blocked!" as ever. Every interface and every rules mode alike:
+ * answers with what Look sees in Enhanced ("You see a child.", the owner's, 2026-12-07), Talk's "Funny, no response!"
+ * in Retro; a beast with nothing to say, and a wall, are "Blocked!". Every interface and every rules mode alike:
  * the way Talk is asked, not a rule.
  */
 
@@ -104,8 +105,18 @@ describe('walking into someone in a town', () => {
       [g.s.x, g.s.y] = [n.x[julio] - 1, n.y[julio]];
     });
     expect(log(p).some((r) => r.endsWith('Talk-East'))).toBe(true);
-    expect(log(p).join(' ')).toMatch(/Funny, no\s*response!/);
+    // Enhanced answers with what Look sees (the owner's, 2026-12-07); Retro, 1985's "Funny, no response!".
+    expect(flat(p.log)).toMatch(/You see an? [a-z]+\./);
+    expect(p.log).not.toMatch(/Funny/);
     expect(log(p).some((r) => r.includes('Blocked'))).toBe(false);
+    const retro = await inBritain([K.Right], (g) => {
+      g.options.tileSet = 'original';
+      const n = g.monsters;
+      const julio = n.talk.indexOf(14);
+      n.talk[julio] = 0;
+      [g.s.x, g.s.y] = [n.x[julio] - 1, n.y[julio]];
+    });
+    expect(flat(retro.p.log)).toMatch(/Funny, no response!/);
   });
 
   it('is Blocked by a beast with nothing to say, named in Enhanced - a bull is no one to talk to', async () => {
@@ -156,6 +167,7 @@ describe('walking into someone in a town', () => {
       return [K.Right];
     });
     expect(log(p).some((r) => r.endsWith('Talk-East'))).toBe(true);
+    expect(flat(p.log)).toContain('You see a child.');
     expect(log(p).some((r) => r.includes('Blocked'))).toBe(false);
   });
 });

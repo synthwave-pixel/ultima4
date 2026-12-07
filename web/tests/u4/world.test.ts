@@ -356,4 +356,9 @@ describe('Blocked! and what is in the way (move.ts blockedWords; the owner’s, 
     expect(blockedWords(0x90, true, 'a rat')).toBe('Blocked by a rat!');
     expect(blockedWords(0x90, false, 'a rat')).toBe('Blocked!');
   });
+
+  it("names Minoc's phantoms and the Lycaeum's dark corner (the owner's, 2026-12-07)", () => {
+    expect(blockedWords(0xbd, true)).toBe('Blocked by a phantom!');
+    expect(blockedWords(0x7e, true)).toBe('Blocked by darkness!');
+  });
 });

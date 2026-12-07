@@ -125,6 +125,16 @@ describe("Look (look.ts; the owner's, 2026-12-01)", () => {
     expect(lookAt(g, 'E')).toBe('You see a horse.');
   });
 
+  it("names a creature drawn into a town's map, as Minoc's phantoms, by its 1985 name", () => {
+    const { g } = outdoors(86, 110);
+    [g.s.x, g.s.y] = g.data.exe.places[8]; // Minoc
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.baseTile[i] = 0;
+    [g.s.x, g.s.y] = [13, 25]; // east of a phantom (12, 25)
+    expect(g.town!.map[25 * 32 + 12]).toBe(0xbd);
+    expect(lookAt(g, 'W')).toBe('You see a phantom.');
+  });
+
   it('is gone from a townsman’s talk menu; typed, LOOK is answered still', async () => {
     const { g, p } = besideJulio();
     const menus: string[][] = [];

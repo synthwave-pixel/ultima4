@@ -101,12 +101,12 @@ function named(name: string): string {
 }
 
 /**
- * A figure as "You see" (and "Blocked by", move.ts) goes on: a ship, a horse or the balloon standing in a place or
- * Britannia by the square's words (1985's name for any figure under 0x20 is the Phantom's: Paws' horses), anyone or
- * anything else by its 1985 name.
+ * A figure as "You see" (and "Blocked by", move.ts; Talk's answer, talk.ts) goes on: one the squares name - a ship, a
+ * horse, the balloon, a chest a fight left - by the square's words (1985's name for them is the Phantom's: Paws'
+ * horses), anyone or anything else by its 1985 name.
  */
 export function figureWords(g: U4Game, tile: number): string {
-  return tile < 0x20 && SQUARES[tile] ? SQUARES[tile] : named(creatureName(g.data.exe, tile));
+  return SQUARES[tile] ?? named(creatureName(g.data.exe, tile));
 }
 
 /** What Look sees `d` of the party: the line said in the log. */
@@ -132,5 +132,6 @@ export function lookAt(g: U4Game, d: Dir): string {
     return `You see ${figureWords(g, n.baseTile[slot] || n.tile[slot])}.`;
   }
   const tile = town ? town.map[y * 32 + x] : worldTile(g.world, x, y);
-  return `You see ${squareWords(tile)}.`;
+  // A creature drawn into the map itself (Minoc's phantoms): its 1985 name, as a figure's.
+  return `You see ${tile >= 0x80 ? figureWords(g, tile) : squareWords(tile)}.`;
 }
