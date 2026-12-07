@@ -427,6 +427,21 @@ describe("the journal's pages (journalPages.ts)", () => {
     expect(both('modern')).toMatch(/one hit point/);
     expect(both('story')).toMatch(/never hurts/);
     expect(both('story')).toMatch(/one hit point/);
+    // Talking as it is now: walking into someone, Name and Job first, no Look on the menu (Look is a command), Health
+    // only where it leads, Join for a town's companion alone.
+    expect(tip('Talking')).toMatch(/Walk into someone/);
+    expect(tip('Talking')).not.toMatch(/Name, Job and Health/);
+    expect(tip('Talking')).not.toMatch(/Look shows/);
+    expect(tip('Talking')).toMatch(/Health is offered only where/);
+    expect(tip('Talking')).toMatch(/Join, for a town's companion/);
+    // Experience by the rules: the quest's milestones pay too in Story and Modern (questXp.ts), fights alone in Classic.
+    const levels = (rules: 'story' | 'modern' | 'classic'): string => {
+      g.options.rules = rules;
+      return tip('Levels');
+    };
+    expect(levels('classic')).toMatch(/Experience comes from fights\./);
+    expect(levels('classic')).not.toMatch(/quest/);
+    for (const rules of ['story', 'modern'] as const) expect(levels(rules)).toMatch(/fights and from the quest/);
     // Nothing of Ultima V's: no shop hours, no shipwrights, no levels at camp.
     const all = page(g, 'Tips')
       .flatMap((t) => t.read!.map((r) => r.text))

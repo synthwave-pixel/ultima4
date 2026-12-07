@@ -127,7 +127,7 @@ The music and the effects each have their own level.
   choose from the words you have heard in the game, so a controller is
   enough. Cheats can add a word you know from elsewhere; Classic input
   lets you type anything, as in 1985. What you have not asked yet comes
-  first, Name, Look and Job leading it; what you have heard is greyed
+  first, Name and Job leading it; what you have heard is greyed
   below, and Take leave comes first once you have heard it all. The words
   begin with a capital, as Ultima V's do. Name greys when someone tells
   you their name on meeting. Health is offered only where it leads

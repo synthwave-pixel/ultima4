@@ -17,6 +17,7 @@ import type { U4Game } from './game.ts';
 import { flow } from './journal.ts';
 import { poisonKills, starvation } from '../../game/settings.ts';
 import { PLACE_FILES } from './town.ts';
+import { questRules } from './questXp.ts';
 
 /** Who tells of a thing: a place (1-16) and its conversation's record (1-16). */
 export type Teller = readonly [place: number, record: number];
@@ -323,8 +324,8 @@ function shopTowns(g: U4Game, byPlace: readonly number[]): string {
 /**
  * The Tips' basics, before the advice for the way (the owner's, 2026-11-30: Ultima V's Tips the starting point, made
  * Ultima IV's): each true of the code - camp.ts, move.ts endTurn and manaCap, lordBritish.ts levelFor, shops.ts,
- * saves.ts canAutosave, moons.ts - the shops' towns, the spells', classes' and Lord British's names from the files,
- * hunger and poison by the rules in play. No clue given away.
+ * saves.ts canAutosave, moons.ts, talk.ts's menu (2026-12-07), questXp.ts - the shops' towns, the spells', classes'
+ * and Lord British's names from the files, hunger, poison and experience by the rules in play. No clue given away.
  */
 function basics(g: U4Game): Tip[] {
   const exe = g.data.exe;
@@ -345,11 +346,12 @@ function basics(g: U4Game): Tip[] {
     },
     {
       title: 'Talking',
-      note: 'Ask Name, Job and Health, then any word they use.',
+      note: 'Walk into someone; ask Name and Job, then their words.',
       detail:
-        'Everyone answers Name, Job and Health, and Look shows them. Ask about the words they use: each word heard is ' +
-        'offered to say, greyed once asked. Some ask a question back, to be answered Yes or No. Give is for ' +
-        'beggars; Join, for one who would travel with the party.',
+        'Walk into someone in a town, or choose Talk, to speak with them. Ask their Name and Job, then about the ' +
+        'words they use: each word heard is offered to say, greyed once asked. Health is offered only where it leads ' +
+        "somewhere. Some ask a question back, to be answered Yes or No. Give is for beggars; Join, for a town's " +
+        'companion, once spoken to. Look, among the commands, tells what someone is without a word.',
     },
     {
       title: 'Food',
@@ -402,7 +404,11 @@ function basics(g: U4Game): Tip[] {
       title: 'Levels',
       note: `Experience from fights; ${lord} raises the levels.`,
       detail:
-        'Experience comes from fights. A level is earned at 100, 200, 400 and so on, doubling up to 6400 for the ' +
+        (questRules(g)
+          ? "Experience comes from fights and from the quest itself: a place's clues all heard, a dungeon's depths " +
+            'reached, a virtue raised and more, each paying every member alive once. '
+          : 'Experience comes from fights. ') +
+        'A level is earned at 100, 200, 400 and so on, doubling up to 6400 for the ' +
         `eighth and last. ${lord} raises each member who has earned one when the party sees him: a hundred hit ` +
         'points a level, and a little more strength, dexterity and intelligence.',
     },
