@@ -72,6 +72,7 @@ they are, but for evil magic, below.
 - **Evil mage (E0-E3):** Ultima V's mage dressed by the creator in a black
   robe, a white beard and hair, and red trim, the glow on its staff red.
 - **Liche (E4-E7):** the glow on its staff red too.
+- **Daemon (F0-F3):** casts red too (the owner's, 2026-12-07).
 - **Their spells in a fight:** the magic sphere they cast (4E) drawn red, so
   evil magic is red everywhere and the party's stays blue.
 
@@ -99,10 +100,10 @@ they are, but for evil magic, below.
 
 ## Settled after the builder check (my calls)
 
-- **Which casters are red:** only the evil mage (E0-E3) and the liche
-  (E4-E7). Their sphere is still tile 4E in the rules; Enhanced draws it red
-  when either casts it. The party's wand, Lord British, the seahorse and the
-  daemon keep 4E's blue.
+- **Which casters are red:** the evil mage (E0-E3), the liche (E4-E7) and
+  the daemon (F0-F3). Their sphere is still tile 4E in the rules; Enhanced
+  draws it red when one of them casts it. The party's wand, Lord British and
+  the seahorse keep 4E's blue.
 - **Shots:** a Remastered-only drawing of the shot in place of 4D, by the
   weapon. 4D and the rules are unchanged. A dagger or axe turns once a square.
   The magic axe flies back as the axe. An arrow points the way of its flight,
