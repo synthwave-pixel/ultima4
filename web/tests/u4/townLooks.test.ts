@@ -137,6 +137,11 @@ describe('townsfolkFigure', () => {
     }
   });
 
+  it('dresses Julia waiting in her town with her hair showing, as in the party', () => {
+    const { g, slot } = find((p) => p.name === 'Julia');
+    expect(townsfolkFigure(g, r, slot)?.dress?.look).toEqual(presetLook('Julia', true));
+  });
+
   it('dresses a companion waiting in their town in their own colours', () => {
     const { g, slot } = find((p) => p.name === 'Jaana');
     expect(townsfolkFigure(g, r, slot)?.dress).toEqual({ look: presetLook('Jaana', false), lady: true });

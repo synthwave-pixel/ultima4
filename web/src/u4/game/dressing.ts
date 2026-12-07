@@ -17,7 +17,12 @@ import type { U4Game } from './game.ts';
 
 /** Each class's companion (mage, bard, fighter, druid, tinker, paladin, ranger, shepherd), whose colours its members wear. */
 export const CLASS_COMPANION: readonly string[] = ['Mariah', 'Iolo', 'Geoffrey', 'Jaana', 'Julia', 'Dupre', 'Shamino', 'Katrina'];
-const MAGE = 0;
+
+/** The classes whose figure shows bare hair (the mage, the tinker, the shepherd): their companion's hair shows; a helm, a hat or a hood is kept. */
+const HAIR_SHOWS: ReadonlySet<number> = new Set([0, 4, 7]);
+
+/** Companion `name`'s look as they begin (companionLooks.ts presetLook): their hair where their class's figure shows hair. */
+export const companionPreset = (name: string): Appearance => presetLook(name, HAIR_SHOWS.has(CLASS_COMPANION.indexOf(name)));
 
 /** The name member `m`'s look is kept by (Ultima V keeps a companion's by name): their class's companion's; none for the Avatar. */
 export function companionKey(g: U4Game, m: number): string | undefined {
@@ -27,7 +32,7 @@ export function companionKey(g: U4Game, m: number): string | undefined {
 /** Member `m`'s look (a companion, m > 0): as the mirror left it, else their class's companion's as they begin. */
 export function companionLook(g: U4Game, m: number): Appearance {
   const name = companionKey(g, m) ?? '';
-  return g.companionLooks.get(name) ?? presetLook(name, g.s.members[m].cls === MAGE);
+  return g.companionLooks.get(name) ?? companionPreset(name);
 }
 
 /** How member `m` is drawn in Remastered: their look (companionLook), a woman without a mage's beard; none for the Avatar (member 0). */

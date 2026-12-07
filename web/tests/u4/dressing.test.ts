@@ -37,6 +37,16 @@ describe("the party's dressing, by class", () => {
     expect(d.look.hair).toBeGreaterThan(0);
   });
 
+  it('shows the tinker’s and the shepherd’s hair, Julia’s and Katrina’s, and keeps a helm, a hat and a hood', () => {
+    const g = party();
+    [g.s.members[1].cls, g.s.members[2].cls] = [4, 7];
+    expect(memberDressing(g, 1)?.look).toEqual(presetLook('Julia', true));
+    expect(memberDressing(g, 2)?.look).toEqual(presetLook('Katrina', true));
+    expect(memberDressing(g, 1)?.look.hair).toBeGreaterThan(0);
+    [g.s.members[1].cls, g.s.members[2].cls, g.s.members[3].cls] = [2, 5, 6];
+    for (const m of [1, 2, 3]) expect(memberDressing(g, m)?.look.hair).toBe(0);
+  });
+
   it('dresses no one past the party', () => {
     expect(memberDressing(party(), 4)).toBeNull();
   });
