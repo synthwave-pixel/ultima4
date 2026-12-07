@@ -960,7 +960,7 @@ export class U4Play implements MoveWorld {
     if (s.location === 1 && ground === 0x1b)
       out.unshift({ label: plainName(this.g, 'Klimb'), ...ladderFoot, act: () => klimb(this.g, say) });
     if (s.location === 1 && ground === 0x1c) out.unshift({ label: 'Descend', ...ladderFoot, act: () => descend(this.g, say) });
-    // Someone with a conversation beside the party (CMD_Talk), or a merchant across a counter.
+    // Anyone beside the party (CMD_Talk), a word to say or none, or a merchant across a counter.
     for (const d of ['N', 'E', 'S', 'W'] as const)
       if (this.talkable(d)) out.unshift({ label: `Talk (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, talk: d });
     if (s.transport === BALLOON && !town)
@@ -1129,7 +1129,8 @@ export class U4Play implements MoveWorld {
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const d = dirs[raw];
     // Walking into someone in a town talks to them, as A's menu's Talk would (Ultima V's town.ts bump, the owner's,
-    // 2026-11-27): someone with a conversation, a merchant across a counter. Anyone else is Blocked, as ever.
+    // 2026-11-27): anyone - one with nothing to say answers Talk's "Funny, no response!" (the owner's, 2026-12-06: the
+    // castle's children were Blocked) - and a merchant across a counter. A wall is Blocked, as ever.
     if (d && this.talkable(d)) {
       await this.talk(d);
       return true;
@@ -1236,8 +1237,8 @@ export class U4Play implements MoveWorld {
   }
 
   /**
-   * Whether Talk that way finds someone (talk.ts talkTo), in a town: someone with a conversation beside the party, or a
-   * merchant (0x52) across a counter (0x60-0x7E) whose shop the counter's row names (shops.ts shopAt).
+   * Whether Talk that way finds someone (talk.ts talkTo), in a town: anyone beside the party, a word to say or none,
+   * or a merchant (0x52) across a counter (0x60-0x7E) whose shop the counter's row names (shops.ts shopAt).
    */
   private talkable(d: Dir): boolean {
     const town = this.g.town;
@@ -1251,7 +1252,7 @@ export class U4Play implements MoveWorld {
     };
     const [cx, cy] = [s.x + dx, s.y + dy];
     const beside = at(cx, cy);
-    if (beside >= 0 && n.talk[beside]) return true;
+    if (beside >= 0) return true;
     const counter = cx >= 0 && cy >= 0 && cx <= 31 && cy <= 31 ? town.map[cy * 32 + cx] : -1;
     const across = at(cx + dx, cy + dy);
     return counter >= 0x60 && counter <= 0x7e && across >= 0 && n.baseTile[across] === 0x52 && shopAt(this.g, cy) >= 0;

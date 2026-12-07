@@ -5,15 +5,17 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { shopAt } from '../../src/u4/game/shops.ts';
-import { enter } from '../../src/u4/game/town.ts';
+import { enter, load } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import type { FakePlatform } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 
 /**
  * Walking into someone in a town talks to them (Ultima V's town.ts bump, the owner's, 2026-11-27): someone with a
- * conversation, or a merchant across a counter - as A's menu offers Talk. Someone with nothing to say, and a wall,
- * are "Blocked!" as ever. Every interface and every rules mode alike: the way Talk is asked, not a rule.
+ * conversation, or a merchant across a counter - as A's menu offers Talk. Someone with nothing to say is talked to
+ * too, as Ultima V's bump talks to anyone (the owner's, 2026-12-06: the castle's children answered "Blocked!"), and
+ * answers as Talk's "Funny, no response!"; a wall is "Blocked!" as ever. Every interface and every rules mode alike:
+ * the way Talk is asked, not a rule.
  */
 
 beforeEach(() => {
@@ -90,15 +92,35 @@ describe('walking into someone in a town', () => {
     expect(log(p).some((r) => r.includes('Blocked'))).toBe(false);
   });
 
-  it('is Blocked by someone with nothing to say', async () => {
+  it('talks to someone with nothing to say, who answers as Talk does - not Blocked', async () => {
     const { p } = await inBritain([K.Right], (g) => {
       const n = g.monsters;
       const julio = n.talk.indexOf(14);
       n.talk[julio] = 0;
       [g.s.x, g.s.y] = [n.x[julio] - 1, n.y[julio]];
     });
-    expect(log(p).some((r) => r.includes('Blocked'))).toBe(true);
-    expect(log(p).some((r) => r.includes('Talk-'))).toBe(false);
+    expect(log(p).some((r) => r.endsWith('Talk-East'))).toBe(true);
+    expect(log(p).join(' ')).toMatch(/Funny, no\s*response!/);
+    expect(log(p).some((r) => r.includes('Blocked'))).toBe(false);
+  });
+
+  it("talks to the castle's second-floor children, who have nothing to say - not Blocked", async () => {
+    const { p } = await inBritain([], (g) => {
+      [g.s.x, g.s.y] = g.data.exe.places[0]; // Lord British's castle
+      enter(g, () => {});
+      g.town = null;
+      g.s.location = 1;
+      load(g, 'LCB_2', 2);
+      const n = g.monsters;
+      for (let i = 0; i < 32; i++) n.movement[i] = 0;
+      const silent = [...Array(32).keys()].filter((i) => n.baseTile[i] && n.talk[i] === 0);
+      expect(silent.length).toBeGreaterThan(0);
+      const kid = silent.find((i) => n.x[i] > 0 && g.town!.map[n.y[i] * 32 + n.x[i] - 1] !== 0x7f) ?? silent[0];
+      [g.s.x, g.s.y] = [n.x[kid] - 1, n.y[kid]];
+      return [K.Right];
+    });
+    expect(log(p).some((r) => r.endsWith('Talk-East'))).toBe(true);
+    expect(log(p).some((r) => r.includes('Blocked'))).toBe(false);
   });
 });
 

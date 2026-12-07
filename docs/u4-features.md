@@ -154,10 +154,10 @@ The music and the effects each have their own level.
   pieced together from parts, some beginning lowercase: the first letter
   of what is said, and of the words after "says:", is a capital.
 - **Walk into someone to talk, or into a door to open it.** In a town,
-  walking into someone with something to say, or into a shop's counter,
-  talks to them, as Talk does; anyone else is still in the way. Walking
-  into a door opens it, and a locked one is jimmied with a key if you have
-  one. "Blocked!" lets go the keys you typed ahead, and a door shutting is
+  walking into anyone, or into a shop's counter, talks to them, as Talk
+  does: one with nothing to say gives Talk's "no response" rather than
+  "Blocked!" (2026-12-06, as Ultima V's bump). Walking into a door opens
+  it; a locked one says it can't, the key spent by Jimmy alone. "Blocked!" lets go the keys you typed ahead, and a door shutting is
   heard only where you can see it. In Enhanced, the line under "Blocked!"
   says what is in the way where the game can name it - "Mountains.", "A
   wall.", "A locked door.", "A sign.", "Someone asleep." for the sleepers
