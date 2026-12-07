@@ -3,8 +3,8 @@
  *
  * Ultima IV's townsfolk dressed by the creator in Remastered (the owner's, 2026-12-07;
  * docs/superpowers/specs/2026-12-07-u4-figures-design.md, "Townsfolk dressed for variety"): each person of a trade
- * (20-2F) in their trade's figure, each townsman (52/53) with a conversation in the shepherd's - a woman in the gown or
- * the dress - every one in a look of their own, chosen from their place, its floor and their slot in it, so the same on
+ * (20-2F) in their trade's figure, each townsman (52/53) with a conversation in the shepherd's - a woman in the robes
+ * (figures.ts) - every one in a look of their own, chosen from their place, its floor and their slot in it, so the same on
  * every visit and never saved. A woman (her conversation's "she") is dressed as a lady: a mage without a beard.
  *
  * A townsman with no conversation is a merchant (all fifty in the sixteen places keep a shop's counter: they follow the
@@ -13,10 +13,10 @@
  * every creature are drawn as ever.
  */
 
-import { type Appearance, HAIR, HUES, SKIN } from '../../game/appearance.ts';
+import { type Appearance, HAIR, HUES, SKIN, TRADE_FIGURE } from '../../game/appearance.ts';
 import type { Figure } from '../../game/io.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
-import { CLASS_COMPANION, companionPreset } from './dressing.ts';
+import { CLASS_COMPANION, companionPreset, lookCell } from './dressing.ts';
 import type { U4Game } from './game.ts';
 
 /** The townsman's tile (52), and the shepherd's (2E) whose figure the townsmen who talk walk in. */
@@ -38,10 +38,19 @@ function mix(n: number): number {
 /** The hash of slot `slot` on `floor` of place `place`, the `k`th of its draws. */
 const draw = (place: number, floor: number, slot: number, k: number): number => mix(((place * 4 + floor) * 32 + slot) * 8 + k + 1);
 
-/** The look of the person in slot `slot` on `floor` (1, or 2 in Lord British's castle) of place `place` (1-16). */
+/**
+ * The look of the person in slot `slot` on `floor` (1, or 2 in Lord British's castle) of place `place` (1-16): their
+ * trade's figure (or the shepherd's, the robes' - townsfolkFigure), in colours of their own.
+ */
 export function townLook(place: number, floor: number, slot: number): Appearance {
   const d = (k: number, of: number): number => draw(place, floor, slot, k) % of;
-  return { figure: 0, skin: d(0, SKIN.length), hair: TOWN_HAIR[d(1, TOWN_HAIR.length)], main: d(2, HUES.length), trim: d(3, HUES.length) };
+  return {
+    figure: TRADE_FIGURE,
+    skin: d(0, SKIN.length),
+    hair: TOWN_HAIR[d(1, TOWN_HAIR.length)],
+    main: d(2, HUES.length),
+    trim: d(3, HUES.length),
+  };
 }
 
 /**
@@ -61,7 +70,7 @@ export function townsfolkFigure(g: U4Game, r: U4Remastered, slot: number): Figur
   const look = companion ? (g.companionLooks.get(companion) ?? companionPreset(companion)) : townLook(g.s.location, town.floor, slot);
   const frame = tile & 1;
   const women = r.women[draw(g.s.location, town.floor, slot, 4) % Math.max(1, r.women.length)];
-  const cell = trade ? r.tileOf[tile] : lady && women ? women[frame] : r.tileOf[SHEPHERD + frame];
+  const cell = trade ? lookCell(look, r.tileOf[tile]) : lady && women ? women[frame] : r.tileOf[SHEPHERD + frame];
   return { tile: cell, tint: 0, dress: { look, lady } };
 }
 

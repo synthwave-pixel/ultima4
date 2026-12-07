@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { presetLook } from '../../src/game/companionLooks.ts';
-import { DEFAULT_APPEARANCE, type Appearance } from '../../src/game/appearance.ts';
-import { CLASS_COMPANION, companionKey, companionLook, memberDressing } from '../../src/u4/game/dressing.ts';
+import { DEFAULT_APPEARANCE, FIGURES, TRADE_FIGURE, type Appearance } from '../../src/game/appearance.ts';
+import { CLASS_COMPANION, companionKey, companionLook, lookCell, memberDressing } from '../../src/u4/game/dressing.ts';
+import { artTile, partyFigures, type PartyWalk } from '../../src/u4/game/viewArt.ts';
 import { avatarLady } from '../../src/u4/game/game.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
@@ -75,6 +76,18 @@ describe('the looks made at the mirror, worn', () => {
     expect(companionLook(g, 1)).toEqual(red);
     expect(memberDressing(g, 1)).toEqual({ look: red, lady: false });
     expect(memberDressing(g, 3)).toEqual({ look: presetLook('Iolo', false), lady: false });
+  });
+
+  it("draws a companion in the figure chosen at a mirror, the same frame of it; in their class's where none was", () => {
+    const g = party();
+    const robes = FIGURES.findIndex((f) => f.name === 'Robes');
+    g.companionLooks.set('Jaana', { ...red, figure: robes });
+    const walk = { frame: () => 1 } as unknown as PartyWalk;
+    const [, jaana, mariah] = partyFigures(g, walk);
+    const druid = artTile(g, 0x26 + 1);
+    expect(jaana.tile).toBe(FIGURES[robes].base! + (druid & 3));
+    expect(mariah.tile).toBe(artTile(g, 0x20 + 1));
+    expect(lookCell({ ...red, figure: TRADE_FIGURE }, druid)).toBe(druid);
   });
 
   it('keeps the look with the companion when the party’s order changes (New Order)', () => {

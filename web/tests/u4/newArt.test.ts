@@ -8,7 +8,6 @@ import {
   NEW_THINGS,
   NEW_TILES_FILE,
   NEW_THING_BOXES,
-  FIGURE_TILES,
   SHOTS,
   SHOT_TILES,
   creatureFrames,
@@ -37,7 +36,7 @@ const graphic = (file: string): Uint8Array => new Uint8Array(readFileSync(new UR
 const hex = (t: number): string => `0x${t.toString(16)}`;
 const fresh = ART_MAP.filter((r) => r.source.kind === 'new').map((r) => r.u4);
 /** Everything the sheet holds: the map's new rows, then past Ultima IV's 256 the party's shots and the six figures. */
-const sheetTiles = [...fresh, ...SHOT_TILES, ...FIGURE_TILES];
+const sheetTiles = [...fresh, ...SHOT_TILES];
 const tiles = drawNewTiles();
 const tile = (t: number): Uint8Array => tiles.get(t)!;
 const at = (t: number, x: number, y: number): number => tile(t)[y * 16 + x];

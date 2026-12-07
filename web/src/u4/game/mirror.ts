@@ -96,9 +96,10 @@ export function u4Mirror(g: U4Game, lady: () => boolean, banner: (name: string) 
 
 /**
  * The mirror in play (Ultima V's look.ts at a mirror; play.ts offers it on A's menu in a castle, town or village):
- * whose reflection, where the party is more than the Avatar, then the screen - the Avatar's look, or a companion's
- * colours in their class's figure, kept by their class's companion (dressing.ts companionKey). Done keeps it, B leaves
- * it as it was; the Avatar is drawn in their own look again after, either way.
+ * whose reflection, where the party is more than the Avatar, then the screen - the Avatar's look, or a companion's:
+ * their figure (their class's first, or any the Avatar may take) and colours, kept by their class's companion
+ * (dressing.ts companionKey). Done keeps it, B leaves it as it was; the Avatar is drawn in their own look again after,
+ * either way.
  */
 export async function atMirror(g: U4Game): Promise<void> {
   const s = g.s;
@@ -116,7 +117,7 @@ export async function atMirror(g: U4Game): Promise<void> {
     const key = companionKey(g, m);
     // Their figure the class's, as the party is drawn (viewArt.ts partyFigures): its first frame.
     const figure = artTile(g, 0x20 + p.cls * 2);
-    const who = { name: p.name, base: figure - (figure & 3), lady: p.sex.charCodeAt(0) === LADY };
+    const who = { name: p.name, base: figure - (figure & 3), lady: p.sex.charCodeAt(0) === LADY, figures: true };
     const look = await chooseLook(g, companionLook(g, m), scene, who);
     if (look && key) g.companionLooks.set(key, look);
   }

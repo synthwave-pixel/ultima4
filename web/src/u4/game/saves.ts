@@ -14,8 +14,8 @@ import { outsideWith } from './town.ts';
 import { GAME_ID } from '../../brand.ts';
 import type { GameCore, Note } from '../../game/gameCore.ts';
 import { fromBase64, toBase64, type SaveCodec, type StoredSave } from '../../game/saveCodec.ts';
-import { validAppearance } from '../../game/appearance.ts';
-import '../ui/figures.ts'; // Ultima IV's own figures known before a saved look is read
+import { companionLookFromSave, companionLookToSave, validAppearance } from '../../game/appearance.ts';
+import '../ui/figures.ts'; // the shared figures placed before a saved look is read
 import { Fog, type FogData } from '../../game/fog.ts';
 import { Vocabulary, type WordData } from '../../game/words.ts';
 import { readNpcs, writeNpcs } from '../data/maps.ts';
@@ -79,7 +79,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     words: g.words.encode(),
     tipsShown: [...g.tipsShown],
     appearance: g.appearance,
-    companions: Object.fromEntries(g.companionLooks),
+    companions: Object.fromEntries([...g.companionLooks].map(([name, look]) => [name, companionLookToSave(look)])),
     virtue: g.virtue,
     karma: g.karma,
     journal: g.journal,
@@ -141,7 +141,7 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   g.tipsShown = new Set(Array.isArray(d.tipsShown) ? d.tipsShown.filter((t): t is string => typeof t === 'string') : []);
   g.appearance = validAppearance(d.appearance);
   const made = typeof d.companions === 'object' && d.companions !== null ? Object.entries(d.companions) : [];
-  g.companionLooks = new Map(made.map(([name, look]) => [name, validAppearance(look)]));
+  g.companionLooks = new Map(made.map(([name, look]) => [name, companionLookFromSave(look)]));
   g.virtue = validVirtueState(d.virtue);
   g.journal = validJournalState(d.journal);
   g.questXp = new Set(Array.isArray(d.quests) ? d.quests.filter((q): q is string => typeof q === 'string') : []);

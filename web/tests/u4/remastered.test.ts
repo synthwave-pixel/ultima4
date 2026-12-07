@@ -82,7 +82,7 @@ describe('the TILES.16 tiles the bake ships (decision 3(a): the map’s tiles an
   });
 
   it('ships every frame of the figures the mirror walks: the five the Avatar may take and each class’s (plan 8g)', () => {
-    const bases = [...FIGURES.slice(0, 5).map((f) => f.base), 0x148]; // Ultima V's: Ultima IV's own six are new art (figures.ts)
+    const bases = FIGURES.flatMap((f) => (f.art === null ? [f.base!] : [])); // Ultima V's own: the shared are made (figures.ts)
     const frames = bases.flatMap((b) => [b, b + 1, b + 2, b + 3]);
     expect([...MIRROR_FIGURES].sort((a, b) => a - b)).toEqual([...new Set(frames)].sort((a, b) => a - b));
     // Each class row's figure among them, all four of its frames.

@@ -27,21 +27,29 @@ clothes), not a lot of new drawing.
    the middle, looking up and down as 1985's does, and a body a bit sturdier
    than 1985's.
 
-### Six new mirror figures
+### Five new mirror figures, shared with Ultima V
 
-Four trades and two women's figures, each four walking frames, drawn as
-Ultima V's figures are (16x16 in the EGA's colours, in the new-art sheet), with
-a hand-drawn region mask per frame (skin, hair, main clothes, trim) so the
-mirror can recolour them:
+Four trades and the robes, each four walking frames, made when the game loads
+from Ultima V's own figures (16x16 in the EGA's colours), each frame with a
+region mask (skin, hair, main clothes, trim) so the mirror can recolour them.
+Revised 2026-12-07 (the owner, through the Ultima V session, PR #102): both
+games share one figure list and the same made figures, and nothing of their
+art is shipped:
 
 - **Druid** (26-27), **tinker** (28-29), **paladin** (2A-2B), **ranger**
-  (2C-2D): each with its own silhouette and prop (for example the druid robed
-  with a staff, the tinker in an apron with a hammer, the paladin in plate with
-  a shield, the ranger cloaked with a bow). They replace the borrowed Avatar on
-  the map and in fights.
-- **Gown** and **working dress**: two women's figures.
+  (2C-2D): the druid the bard in a robe to the ankle with a snake-wound staff,
+  the tinker the townsman swinging a hammer, the paladin the knight (Ultima V's
+  fighter companion) with a plain pointed shield, the ranger the knight turned
+  about with a bow and no sword. They replace the borrowed Avatar on the map
+  and in fights.
+- **Robes**: Ultima V's mage without staff, hat or beard, hair to the
+  shoulders, arms at the sides. Gender-neutral, for anyone. It replaces the
+  gown and the working dress first drawn here.
 
-All six join the mirror's figure list, for the Avatar and the companions.
+The shared list (`src/game/figures.ts`) is Fighter, Mage, Bard, Jester,
+Shepherd, Druid, Tinker, Paladin, Ranger, Robes, Knight. It only grows at its
+end. The Avatar and every companion may choose any of them. A companion's first
+choice is their trade's figure (saved as -1), the default.
 
 ### Townsfolk dressed for variety
 
@@ -55,7 +63,7 @@ and their place in it, so it is the same on every visit:
   townsman takes the shepherd's figure (2E/2F's art), varied.
 - **Women:** the conversations name 68 people "she". A woman of a trade keeps
   that trade's figure (a mage, then, has no beard); a woman townsman wears the
-  gown or the working dress.
+  robes, varied as the rest.
 - Guards, jesters, beggars, children, minstrels and Lord British keep their own
   art.
 
@@ -78,14 +86,17 @@ they are, but for evil magic, below.
 
 ## Constraints
 
-- The mirror's figure list, the region rules and masks, the dressing and the
-  Appearance screen are shared files (`src/game`, `src/ui`). They change in
-  Ultima V first, as a pull request the owner merges: the list and the masks
-  made open to figures a game adds, Ultima V's own unchanged. Ultima IV's six
-  figures, their art and masks live in `src/u4` and `tools/art`.
-- New art is drawn by code in `tools/art/u4newTiles.ts`, as the rest of 8f's.
-- Saves: a look that names a new figure must load in a copy without it (it
-  falls back to the Fighter), and old saves load unchanged.
+- The figure list (`src/game/figures.ts`), the made figures and their masks
+  (`src/ui/figureArt.ts`), the dressing and the Appearance screen are shared
+  files. They change in Ultima V first, as a pull request the owner merges.
+  Ultima IV only places the made figures in cells of its own (`src/u4/ui/figures.ts`,
+  from 0x340) and draws them.
+- Copyright: the repos ship only pixels drawn for the port. The shared figures
+  ship none: all five are made at load from Ultima V's tiles (in Ultima IV the
+  baked sheet, in Ultima V the player's TILES.16).
+- Saves: a look naming a figure the copy lacks falls back to the Fighter (a
+  companion's to their trade's). A companion's look saved before companions
+  could choose a figure loads as their trade's (the saved look's `v` mark).
 
 ## Approaches
 
@@ -113,15 +124,18 @@ they are, but for evil magic, below.
   re-dress a town. That's only cosmetic.
 - **Companions:** in Ultima IV the druid's, tinker's, paladin's and ranger's
   companions (Jaana, Julia, Dupre, Shamino) wear their trade's new figure by
-  default. A look already chosen in the mirror and saved stays as saved.
-- **Figure list:** the six are added after Ultima V's five. A look is saved by
-  figure index, so a figure the copy doesn't have falls back to the Fighter.
+  default. At the mirror a companion may choose any figure; drawn in it in the
+  party, in fights and waiting in their town, the same frame of it as their
+  trade's tile shows.
+- **Figure list:** one list for both games, saved by index, grown only at its
+  end. Before release the gown and dress (9 and 10) gave way to Robes (9) and
+  Knight (10); none had shipped in a release.
 - **Data:** "she" comes from the conversation's pronoun (talk.ts already
   reads it). The shopkeeper is the one the game already trades with across a
   counter (play.ts talkable), standing still.
-- **Frames:** each new figure has four walking frames in the art sheet. The
-  trades' map tiles show two of them, as the other figures do. The gown and the
-  working dress have no map tile: they're only drawn for dressed people.
+- **Frames:** each new figure has four walking frames. The trades' map tiles
+  show two of them, as the other figures do. The robes have no map tile: they're
+  only drawn for dressed people and chosen looks.
 - **Order:** the small fixes ship first. The Ultima V change goes up as a pull
   request. The Ultima IV figure work is built and tested against it on a
   branch, and lands after the owner merges it.
@@ -138,5 +152,4 @@ they are, but for evil magic, below.
 
 ## Open
 
-- Whether the two women's figures (and the four trades) are offered to Ultima V's
-  mirror too. Not part of this work unless the owner asks.
+- None: the owner settled that both games offer the same figures (2026-12-07).

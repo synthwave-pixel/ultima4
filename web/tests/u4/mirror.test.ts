@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type Appearance, DEFAULT_APPEARANCE, HUES } from '../../src/game/appearance.ts';
+import { type Appearance, DEFAULT_APPEARANCE, FIGURES, HUES } from '../../src/game/appearance.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
@@ -218,8 +218,8 @@ describe('the mirror in a town, by controller alone', () => {
 
   it('changes a companion’s colours, kept by their class’s companion, no turn spent', async () => {
     const s = inBritain(true);
-    // Whose reflection? Jaana; down to Clothes, one on; down to Done.
-    lines(s, [K.Escape, 'Party looks', 'Jaana', K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
+    // Whose reflection? Jaana; down past her Figure to Clothes, one on; down to Done.
+    lines(s, [K.Escape, 'Party looks', 'Jaana', K.Down, K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
     await run(s.g);
     expect(s.titles).toContain('Whose reflection?');
     expect(s.titles).toContain('Jaana');
@@ -247,9 +247,20 @@ describe('the mirror in a town, by controller alone', () => {
   it('keeps a companion’s look by class, whatever they are called', async () => {
     const s = inBritain(true);
     s.g.s.members[1].name = 'Member1'; // a druid not named Jaana
-    lines(s, [K.Escape, 'Party looks', 'Member1', K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
+    lines(s, [K.Escape, 'Party looks', 'Member1', K.Down, K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
     await run(s.g);
     expect([...s.g.companionLooks.keys()]).toEqual(['Jaana']);
+  });
+
+  it("offers a companion a figure of their own, their class's first, and draws them in it as it is chosen", async () => {
+    const s = inBritain(true);
+    // Jaana: Figure right twice (their class's, then the fighter, then the mage); up to Done.
+    lines(s, [K.Escape, 'Party looks', 'Jaana', K.Right, K.Right, K.Up, Pad.A]);
+    await run(s.g);
+    expect(s.g.companionLooks.get('Jaana')!.figure).toBe(1);
+    const druid = artTile(s.g, 0x26) - (artTile(s.g, 0x26) & 3);
+    const bases = s.avatars.flatMap(([, , b]) => (b === undefined ? [] : [b]));
+    expect(bases.slice(0, 3)).toEqual([druid, FIGURES[0].base, FIGURES[1].base]);
   });
 
   it('goes straight to the Avatar’s screen for a party of one, and keeps the look', async () => {

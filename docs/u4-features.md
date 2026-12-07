@@ -91,12 +91,14 @@ they had borrowed the Avatar's, built from Ultima V's so they walk as
 its people do: the druid the bard in a robe to the ankle with a staff a
 snake winds about, the tinker the townsman swinging a hammer, the
 paladin the fighter with a plain pointed shield, the ranger the fighter
-turned about with a bow and no sword. With two women's figures drawn
-for Ultima IV, a gown and a dress, all six are offered at the mirror. Each
+turned about with a bow and no sword. With the robes, Ultima V's mage
+plain, for anyone, they are shared with Ultima V and made from its tiles
+as the game loads; every figure is offered at the mirror, to the Avatar
+and to each companion, whose own trade's figure stays the first. Each
 person of a trade, and each townsman who talks, is dressed in a look of
 their own - skin, hair and clothes - the same on every visit; townsmen
-walk as shepherds, women as ladies (a woman townsman in the gown or the
-dress), and the merchants behind their counters, the guards, children,
+walk as shepherds, women as ladies (a woman townsman in the robes),
+and the merchants behind their counters, the guards, children,
 beggars, jesters and minstrels keep their own art. The companions wear
 their own colours in their towns as in the party. Evil's casters - its
 mages, the liche, the daemon - cast a red sphere, and its mages are

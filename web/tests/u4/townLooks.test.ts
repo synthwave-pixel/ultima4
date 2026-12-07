@@ -53,7 +53,8 @@ const find = (test: (p: (typeof everyone)[number]) => boolean): Person => {
 
 const r = testArt();
 const isTrade = (t: number): boolean => t >= 0x20 && t <= 0x2f;
-const WOMEN = [FIGURE_CELLS_AT + 16, FIGURE_CELLS_AT + 17, FIGURE_CELLS_AT + 20, FIGURE_CELLS_AT + 21];
+/** The robes' standing and striding cells (figures.ts: the fifth of the shared figures). */
+const WOMEN = [FIGURE_CELLS_AT + 16, FIGURE_CELLS_AT + 17];
 
 describe('townLook', () => {
   it('is the same for the same place, floor and slot', () => {
@@ -108,7 +109,7 @@ describe('townsfolkFigure', () => {
     expect(townsfolkFigure(g, r, slot)).toMatchObject({ tile: r.tileOf[0x2f], dress: { lady: false } });
   });
 
-  it('dresses a woman townsman in the gown or the dress', () => {
+  it('dresses a woman townsman in the robes', () => {
     const women = everyone.filter((p) => p.base === 0x52 && p.she);
     expect(women.length).toBeGreaterThan(3);
     for (const { g, slot } of women) {

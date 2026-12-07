@@ -11,7 +11,7 @@ import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { parseU4, restoreU4, serializeU4, ultima4Saves } from '../../src/u4/game/saves.ts';
-import { DEFAULT_APPEARANCE } from '../../src/game/appearance.ts';
+import { DEFAULT_APPEARANCE, TRADE_FIGURE } from '../../src/game/appearance.ts';
 import type { Tiles } from '../../src/game/settings.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
 import { picture } from '../../src/data/images.ts';
@@ -73,7 +73,7 @@ describe("Ultima IV's saves (saves.ts)", () => {
     g.companionLooks.set('Jaana', { ...DEFAULT_APPEARANCE, main: 1, trim: 9 });
     const d = serializeU4(g);
     expect(d.save).toBe(party); // PARTY.SAV's bytes untouched by a look
-    expect(d.companions).toEqual({ Jaana: { ...DEFAULT_APPEARANCE, main: 1, trim: 9 } });
+    expect(d.companions).toEqual({ Jaana: { ...DEFAULT_APPEARANCE, main: 1, trim: 9, v: 2 } });
     const { g: other } = make();
     restoreU4(other, parseU4(JSON.stringify(d)));
     expect(other.appearance).toEqual(g.appearance);
@@ -90,7 +90,11 @@ describe("Ultima IV's saves (saves.ts)", () => {
     expect(other.companionLooks.size).toBe(0);
     const damaged = { ...serializeU4(g), companions: { Mariah: { figure: 0, skin: 99, hair: 0, main: 0, trim: 0 } } };
     restoreU4(other, parseU4(JSON.stringify(damaged)));
-    expect(other.companionLooks.get('Mariah')).toEqual(DEFAULT_APPEARANCE);
+    expect(other.companionLooks.get('Mariah')).toEqual({ ...DEFAULT_APPEARANCE, figure: TRADE_FIGURE });
+    // A look made before a companion could choose a figure: their class's, the colours kept.
+    const older = { ...serializeU4(g), companions: { Iolo: { figure: 0, skin: 2, hair: 0, main: 5, trim: 1 } } };
+    restoreU4(other, parseU4(JSON.stringify(older)));
+    expect(other.companionLooks.get('Iolo')).toEqual({ figure: TRADE_FIGURE, skin: 2, hair: 0, main: 5, trim: 1 });
   });
 
   it('refuses an Ultima V save, and one of another game', () => {
