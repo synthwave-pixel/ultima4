@@ -388,9 +388,9 @@ const WISP = [
  */
 const LICHE = [
   grid([
-    '..C.............',
-    '.CwC..y.y.y.....',
-    '..C..myyyyym....',
+    '..r.............',
+    '.rwr..y.y.y.....',
+    '..r..myyyyym....',
     '..n.mmlwwwlmm...',
     '..n.mMlRlRlMm...',
     '..n.mM.lll.Mm...',
@@ -406,9 +406,9 @@ const LICHE = [
     '................',
   ]),
   grid([
-    '..C.............',
-    '.CwC..y.y.y.....',
-    '..C..myyyyym....',
+    '..r.............',
+    '.rwr..y.y.y.....',
+    '..r..myyyyym....',
     '..n.mmlwwwlmm...',
     '..n.mMlRlRlMm...',
     '..n.mM.lll.Mm...',
@@ -888,7 +888,7 @@ export function DRAWINGS(): Map<number, Tile> {
     four(
       LICHE[0],
       LICHE[1],
-      (t) => flare(t, 'C', 'B'),
+      (t) => flare(t, 'r', 'R'),
       (t) => recolour(t, 'R', 'y'),
     ),
   );

@@ -111,6 +111,15 @@ describe('the new tiles drawn', () => {
     expect(new Set(drawn.map((i) => tile(0x4d)[i]))).toEqual(new Set([1, 9]));
   });
 
+  it("glows the liche's staff red, not blue (the owner's, 2026-12-07)", () => {
+    for (const t of [0xe4, 0xe5, 0xe6, 0xe7])
+      expect(
+        tile(t).some((v) => v === 11 || v === 9),
+        hex(t),
+      ).toBe(false);
+    expect(tile(0xe4).includes(4)).toBe(true);
+  });
+
   it("edges the board's top in light grey, not gold (the owner's, 2026-12-07)", () => {
     for (const t of [0x7a, 0x7b, 0x7c, 0x7d]) expect(tile(t).includes(14), hex(t)).toBe(false);
     expect(Array.from({ length: 16 }, (_, x) => at(0x7a, x, 1))).toEqual(Array(16).fill(7));

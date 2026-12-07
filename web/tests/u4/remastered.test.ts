@@ -182,8 +182,31 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
       ).toBe(true);
   });
 
+  it("dresses the evil mage by the creator: black robe, white beard, red trim, its glow red (the owner's, 2026-12-07)", () => {
+    const cells = [0xe0, 0xe1, 0xe2, 0xe3].map((t) => r.tileOf[t]);
+    expect(cells[0] % 4).toBe(0);
+    expect(cells).toEqual([0, 1, 2, 3].map((f) => cells[0] + f));
+    for (const c of cells) expect(c).toBeGreaterThanOrEqual(0x200); // not Ultima V's mage, the party's
+    const px = r.art.figure(cells[0]);
+    const blue = [...px].filter(
+      (v) => v >>> 24 !== 0 && ((v >>> 16) & 0xff) > (v & 0xff) + 40 && ((v >>> 16) & 0xff) > ((v >>> 8) & 0xff) + 40,
+    );
+    expect(blue.length).toBe(0); // no blue robe, no blue glow
+    expect(px).not.toEqual(r.art.figure(r.tileOf[0x20]));
+  });
+
+  it("draws a red sphere of its own beside 4E's blue, for evil's casters (the owner's, 2026-12-07)", () => {
+    const blue = r.art.figure(r.tileOf[0x4e]);
+    const red = r.art.figure(r.redSphere);
+    const drawn = (a: Uint32Array): number[] => [...a].filter((v) => v >>> 24 !== 0);
+    expect(drawn(red).length).toBe(drawn(blue).length);
+    expect(drawn(blue).some((v) => ((v >>> 16) & 0xff) > (v & 0xff))).toBe(true);
+    for (const v of drawn(red)) expect(v & 0xff, v.toString(16)).toBeGreaterThanOrEqual((v >>> 16) & 0xff);
+  });
+
   it("draws an Ultima V row as Ultima V's tile, and Ultima IV's own in cells past the Standard sheet's", () => {
-    for (const row of ART_MAP) if (row.source.kind === 'u5' || row.source.kind === 'sheet') expect(r.tileOf[row.u4]).toBe(row.source.tile);
+    for (const row of ART_MAP)
+      if ((row.source.kind === 'u5' && !row.source.evil) || row.source.kind === 'sheet') expect(r.tileOf[row.u4]).toBe(row.source.tile);
     // New art in an Ultima V tile's place (the shallows) is drawn as that tile.
     for (const row of ART_MAP) if (row.source.kind === 'new' && row.source.at !== undefined) expect(r.tileOf[row.u4]).toBe(row.source.at);
     const own = ART_MAP.filter(

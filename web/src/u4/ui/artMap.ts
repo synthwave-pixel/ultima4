@@ -15,6 +15,8 @@
  *   u5 <tile> original  Ultima V's tile drawn from its original bytes, toned, in a cell of its own - where Remastered
  *                     keeps the sheet's own version of that tile (ASHORE's white stone, below)
  *   sheet <tile>      the port's own drawing of that Ultima V tile in standard-tiles.png
+ *   u5 <tile> evil    Ultima V's figure frame dressed by the creator as evil's (remastered.ts EVIL_LOOK), its magic's
+ *                     glow red, in a cell of its own
  *   own               the player's own Ultima IV tile, lifted and toned as an Ultima V original is (decision 1(a)):
  *                     nothing shipped, read from their SHAPES.EGA as the game runs
  *   new               new art (the owner, 2026-11-19: "new art for anything missing"), a sixteen by sixteen EGA tile
@@ -274,13 +276,13 @@ DC  wisp 1  new  Ultima V has no wisp: a ball of light, its trails
 DD  wisp 2  new  its light swelling
 DE  wisp 3  new  its trails turned
 DF  wisp 4  new  as frame 2
-E0  mage 1  u5 140  Ultima V's mage, as the class's
-E1  mage 2  u5 141  frame 2
-E2  mage 3  u5 142  frame 3
-E3  mage 4  u5 143  frame 4
+E0  mage 1  u5 140 evil  Ultima V's mage dressed by the creator as evil's: a black robe, white hair and beard, red trim, its staff's glow red (the owner's, 2026-12-07)
+E1  mage 2  u5 141 evil  frame 2
+E2  mage 3  u5 142 evil  frame 3
+E3  mage 4  u5 143 evil  frame 4
 E4  liche 1  new  Ultima V has no liche: a crowned skull, robed, a staff
 E5  liche 2  new  the staff raised
-E6  liche 3  new  as frame 1, its eyes lit
+E6  liche 3  new  as frame 1, its staff's red glow flaring
 E7  liche 4  new  as frame 2
 E8  lava lizard 1  new  Ultima V has no lava lizard: red-hot scales, its tail
 E9  lava lizard 2  new  a step
@@ -310,7 +312,7 @@ FF  balron 4  new  as frame 2
 
 /** Where a tile's Remastered art comes from (the table's sources, above). */
 export type ArtSource =
-  | { kind: 'u5'; tile: number; rows?: number; original?: boolean }
+  | { kind: 'u5'; tile: number; rows?: number; original?: boolean; evil?: boolean }
   | { kind: 'sheet'; tile: number }
   | { kind: 'own' }
   | { kind: 'new'; at?: number }
@@ -327,7 +329,7 @@ export interface ArtRow {
 }
 
 const LINE =
-  /^([0-9A-F]{2}) {2,}(\S(?:.*?\S)?) {2,}(u5 [0-9a-f]{1,3}(?: \/\d+| original)?|sheet [0-9a-f]{1,3}|own|new(?: at [0-9a-f]{1,3})?|plate \S+) {2,}(\S.*)$/;
+  /^([0-9A-F]{2}) {2,}(\S(?:.*?\S)?) {2,}(u5 [0-9a-f]{1,3}(?: \/\d+| original| evil)?|sheet [0-9a-f]{1,3}|own|new(?: at [0-9a-f]{1,3})?|plate \S+) {2,}(\S.*)$/;
 
 function source(text: string): ArtSource | null {
   const [kind, arg, rows] = text.split(' ');
@@ -337,6 +339,7 @@ function source(text: string): ArtSource | null {
   if (kind === 'u5') {
     const tile = parseInt(arg, 16);
     if (rows === 'original') return { kind, tile, original: true };
+    if (rows === 'evil') return { kind, tile, evil: true };
     return rows ? { kind, tile, rows: Number(rows.slice(1)) } : { kind, tile };
   }
   if (arg === '-') return { kind: 'plate', glyph: '', left: false, right: false };

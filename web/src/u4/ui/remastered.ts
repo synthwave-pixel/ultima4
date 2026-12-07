@@ -10,9 +10,10 @@
 
 import { EGA_PALETTE } from '../../data/tiles.ts';
 import { HI } from '../../ui/framebuffer.ts';
-import { TONED, original } from '../../ui/originals.ts';
+import { TONED, indices, original } from '../../ui/originals.ts';
 import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
-import { FIGURES } from '../../game/appearance.ts';
+import { type Appearance, FIGURES, HAIR, HUES, PEOPLE_SKIN } from '../../game/appearance.ts';
+import { dress, labels } from '../../ui/avatarRegions.ts';
 import { ART_MAP, ASHORE, type ArtRow } from './artMap.ts';
 import { NEW_TILES_FILE, newTilesFrom, type NewTiles } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
@@ -133,12 +134,50 @@ export interface U4Remastered {
   tileOf: Uint16Array;
   /** tileOf away from a ship: the hull's pieces as the stone they are ashore (artMap.ts ASHORE, viewArt.ts sceneTiles). */
   ashoreOf: Uint16Array;
+  /** The sphere (4E) as evil's casters cast it: red (the owner's, 2026-12-07; fightShow.ts). */
+  redSphere: number;
   /** How many rows of the moongate are risen, for its tiles (0x40-0x43: StandardArt.rising); undefined for the rest. */
   rows(u4: number): number | undefined;
   /** Ultima V's corridor for the dungeons (corridorArt.ts); null or absent where its sheet was not to be had. */
   corridor?: CorridorArt | null;
   /** Its sheet fetched again where it was not to be had (corridorArt.ts attachCorridor), at the next dungeon entered. */
   retryCorridor?: () => void;
+}
+
+/**
+ * Evil's mage as the creator dresses it (the owner's, 2026-12-07): Ultima V's mage in a black robe, white hair and beard,
+ * red trim - the art map's `u5 <tile> evil` rows.
+ */
+export const EVIL_LOOK: Appearance = {
+  figure: FIGURES.findIndex((f) => f.name === 'Mage'),
+  skin: PEOPLE_SKIN,
+  hair: HAIR.findIndex((h) => h.name === 'white'),
+  main: HUES.indexOf('black'),
+  trim: HUES.indexOf(0),
+};
+
+/** The EGA's blues and cyans: a mage's magic as Ultima V draws it, made red for evil's. */
+const MAGIC_BLUES = new Set([1, 3, 9, 11]);
+
+/** RGBA (memory order) `v` made red at its own brightness: evil's magic. */
+function reddened(v: number): number {
+  const k = Math.max(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff);
+  return ((v & 0xff000000) | (Math.round(k * 0.18) << 16) | (Math.round(k * 0.22) << 8) | k) >>> 0;
+}
+
+/**
+ * Ultima V's figure frame `t` (its block's first `base`) dressed as evil's (EVIL_LOOK), and the magic the dressing leaves
+ * as drawn - its blues, out of the regions - made red.
+ */
+function evilFrame(tiles: Uint8Array, t: number, base: number): Uint32Array {
+  const regions = labels(tiles, base, t - base);
+  const ega = indices(tiles, t);
+  const out = dress(original(tiles, t), ega, regions, EVIL_LOOK);
+  for (let i = 0; i < CELL * CELL; i++) {
+    const at = ((i / CELL / HI) | 0) * 16 + (((i % CELL) / HI) | 0);
+    if (regions[at] === '.' && MAGIC_BLUES.has(ega[at]) && out[i] >>> 24 !== 0) out[i] = reddened(out[i]);
+  }
+  return out;
 }
 
 /** What the art is lettered with (loadStandardArt's): the font, the runes' English, the border's caps. */
@@ -285,7 +324,12 @@ export function remasteredArt(
   const whole = new Map<number, number>();
   const past = (Math.max(first - 1, ...own.values()) + 4) & ~3;
   for (const r of ASHORE) if (r.source.kind === 'u5' && r.source.original) whole.set(r.u4, past + whole.size);
-  const last = Math.max(first - 1, ...own.values(), ...whole.values());
+  // Evil's dressed frames (`u5 <tile> evil`) from a block of four of their own, and the red sphere past them.
+  const evilRows = map.filter((r) => r.source.kind === 'u5' && r.source.evil);
+  const evilFirst = (Math.max(first - 1, ...own.values(), ...whole.values()) + 4) & ~3;
+  const evil = new Map(evilRows.map((r, k) => [r.u4, evilFirst + k]));
+  const redSphere = evilFirst + Math.ceil(evilRows.length / 4) * 4;
+  const last = redSphere;
   const rowCells = sheetWidth / CELL;
   const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);
   grown.set(sheet);
@@ -331,6 +375,13 @@ export function remasteredArt(
   for (const r of map)
     if (r.source.kind === 'plate')
       art.put(own.get(r.u4)!, board ? (r.source.glyph ? lettered(board, shapes, r.u4) : board.slice()) : plate(r.source, shapes, r.u4));
+  for (const r of evilRows)
+    if (r.source.kind === 'u5') {
+      const c = evil.get(r.u4)!;
+      art.put(c, evilFrame(tiles, r.source.tile, r.source.tile & ~3));
+      tileOf[r.u4] = c;
+    }
+  art.put(redSphere, art.figure(tileOf[0x4e]).map(reddened));
   const ashoreOf = tileOf.slice();
   for (const r of ASHORE) if (r.source.kind === 'u5' || r.source.kind === 'sheet') ashoreOf[r.u4] = whole.get(r.u4) ?? r.source.tile;
   // A thing, never outlined as a figure is.
@@ -340,6 +391,7 @@ export function remasteredArt(
     tiles,
     tileOf,
     ashoreOf,
+    redSphere,
     rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined),
   };
 }
