@@ -140,7 +140,7 @@ describe("Ultima IV's log folds a walk", () => {
     await held(g, p, [PAD.Up], 3);
     await play(g);
     // What is in the way said under it (move.ts blockedWords, the owner's, 2026-12-01).
-    expect(log(p)).toEqual([`${PROMPT}North (x2)`, `${PROMPT}North`, 'Blocked!', 'Mountains.', PROMPT]);
+    expect(log(p)).toEqual([`${PROMPT}North (x2)`, `${PROMPT}North`, 'Blocked by', 'mountains!', PROMPT]);
     const cells = (g.text as unknown as { cells: { cap: number }[][] }).cells;
     expect(cells[rowOf(p, `${PROMPT}North`)][0x18].cap).toBe(2);
     expect(cells[rowOf(p, `${PROMPT}North (x2)`)][0x18].cap).toBe(2);
@@ -151,7 +151,7 @@ describe("Ultima IV's log folds a walk", () => {
     p.keys.push(K.Up, K.Up, K.Up);
     await play(g);
     const rows = log(p);
-    expect(rows).toEqual([`${PROMPT}North (x3)`, 'Blocked! (x3)', 'Mountains. (x3)', PROMPT]);
+    expect(rows).toEqual([`${PROMPT}North (x3)`, 'Blocked by', 'mountains! (x3)', PROMPT]);
   });
 
   it('folds a pass made again, B held', async () => {

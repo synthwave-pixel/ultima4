@@ -117,6 +117,14 @@ describe("Look (look.ts; the owner's, 2026-12-01)", () => {
     expect(lookAt(g, 'E')).toBe(`You see ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}.`);
   });
 
+  it("names a town's horse a horse, not 1985's Phantom (the port's, 2026-12-06: Paws' horses)", () => {
+    const { g } = outdoors(86, 110);
+    const n = g.monsters;
+    n.baseTile[0] = n.tile[0] = 0x15; // a horse, as Paws' stand
+    [n.x[0], n.y[0]] = [87, 110];
+    expect(lookAt(g, 'E')).toBe('You see a horse.');
+  });
+
   it('is gone from a townsman’s talk menu; typed, LOOK is answered still', async () => {
     const { g, p } = besideJulio();
     const menus: string[][] = [];

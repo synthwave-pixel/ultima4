@@ -335,19 +335,25 @@ describe('a turn’s end (C_1C53)', () => {
   });
 });
 
-describe('Blocked! and what is in the way (move.ts blockedWords; the owner’s, 2026-12-01)', () => {
-  it('names the terrain and fittings in Enhanced, each line within the log’s fifteen columns; Retro says 1985’s alone', () => {
-    expect(blockedWords(0x08, true)).toBe('Blocked!\nMountains.');
-    expect(blockedWords(0x39, true)).toBe('Blocked!\nA wall.');
-    expect(blockedWords(0x3a, true)).toBe('Blocked!\nA locked door.');
-    expect(blockedWords(0x61, true)).toBe('Blocked!\nA sign.');
+describe('Blocked! and what is in the way (move.ts blockedWords; the owner’s, 2026-12-01, 2026-12-06)', () => {
+  it('says "Blocked by" the terrain or fitting in Enhanced, each word within the log’s fifteen columns; Retro says 1985’s alone', () => {
+    expect(blockedWords(0x08, true)).toBe('Blocked by mountains!');
+    expect(blockedWords(0x39, true)).toBe('Blocked by a wall!');
+    expect(blockedWords(0x02, true)).toBe('Blocked by shallows!');
+    expect(blockedWords(0x61, true)).toBe('Blocked by a sign!');
+    expect(blockedWords(0x0d, true)).toBe('Blocked by a castle wall!');
     // The sleeper drawn in a bed, no townsman to talk to (Britain's healer's).
-    expect(blockedWords(0x38, true)).toBe('Blocked!\nSomeone asleep.');
+    expect(blockedWords(0x38, true)).toBe('Blocked by someone asleep!');
     expect(blockedWords(0x08, false)).toBe('Blocked!');
-    // Anything it cannot name - a person, the grass a ship runs onto - is 1985's word alone.
+    // Anything it cannot name - a person, open ground - is 1985's word alone.
     expect(blockedWords(0x52, true)).toBe('Blocked!');
     expect(blockedWords(0x04, true)).toBe('Blocked!');
     for (let t = 0; t < 0x80; t++)
-      for (const line of blockedWords(t, true).split('\n')) expect(line.length, t.toString(16)).toBeLessThanOrEqual(15);
+      for (const word of blockedWords(t, true).split(/\s/)) expect(word.length, t.toString(16)).toBeLessThanOrEqual(15);
+  });
+
+  it('names a figure in the way where the caller knows it (a creature, a beast), Enhanced alone', () => {
+    expect(blockedWords(0x90, true, 'a rat')).toBe('Blocked by a rat!');
+    expect(blockedWords(0x90, false, 'a rat')).toBe('Blocked!');
   });
 });

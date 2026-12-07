@@ -77,6 +77,11 @@ export interface MoveWorld {
    * owner's, 2026-12-02); Classic keeps 1985's (C_2B19: in from the south only, never off it north).
    */
   ordinaryCastle?: boolean;
+  /**
+   * Enhanced's name for the figure standing `d` of the party that a step or a sail was blocked by - a beast, a
+   * creature not evil, a ship at anchor ("a rat", look.ts figureWords) - or undefined where none stands (play.ts).
+   */
+  figure?(d: Dir): string | undefined;
   /** The silver horn sounding (use.ts: spell_sta 1): the Isle of Deeds' daemons kept away (C_27D9). */
   hornSounding?: boolean;
   /** The gate of Felucca's phase `phase` travelled (play.ts: the new model's first, karma/engine.ts). */
@@ -143,44 +148,52 @@ export function windLets(wind: number, moves: number, d: number): boolean {
 const click = (w: MoveWorld): EffectName => (w.p.transport === HORSE_W || w.p.transport === HORSE_E ? 'hoofstep' : 'footstep');
 
 /**
- * What bars the way, said on its own line under "Blocked!" in Enhanced (the port's words, the owner's, 2026-12-01):
- * the terrain and the fittings a party walks into (artMap.ts's names), each within the fifteen-column log's row. People, ships and the like are left
- * unsaid - walking into someone talks or attacks (play.ts command) - and so is anything else.
+ * What bars the way, said as "Blocked by ..." in Enhanced (the port's words, the owner's, 2026-12-01; "Blocked by
+ * mountains!", the owner's, 2026-12-06): the terrain and the fittings a party walks into (artMap.ts's names). A figure
+ * in the way is named by the caller (MoveWorld.figure) - walking into someone talks or attacks (play.ts command), so
+ * a figure is named only where it does neither - and anything else is left unsaid.
  */
 const IN_THE_WAY: Record<number, string> = {
-  0x00: 'Deep water.',
-  0x01: 'Water.',
-  0x02: 'Shallows.',
-  0x08: 'Mountains.',
-  0x0d: 'Castle wall.',
-  0x0f: 'Castle wall.',
-  0x30: 'A pillar.',
-  0x37: 'Boulders.',
+  0x00: 'deep water',
+  0x01: 'water',
+  0x02: 'shallows',
+  0x08: 'mountains',
+  0x0d: 'a castle wall',
+  0x0f: 'a castle wall',
+  0x30: 'a pillar',
+  0x37: 'boulders',
   // A sleeper drawn in a bed, no townsman (Britain's healer's, Jhelom's, Yew's): what the port's Look would say.
-  0x38: 'Someone asleep.',
-  0x39: 'A wall.',
-  0x3a: 'A locked door.',
-  0x3b: 'A door.',
-  0x3d: 'An ankh.',
-  0x45: 'Energy field.',
-  0x4b: 'A campfire.',
-  0x7a: 'A counter.',
-  0x7b: 'A counter.',
-  0x7c: 'A counter.',
-  0x7d: 'A counter.',
-  0x7f: 'A wall.',
+  0x38: 'someone asleep',
+  0x39: 'a wall',
+  0x3a: 'a locked door',
+  0x3b: 'a door',
+  0x3d: 'an ankh',
+  0x45: 'an energy field',
+  0x4b: 'a campfire',
+  0x7a: 'a counter',
+  0x7b: 'a counter',
+  0x7c: 'a counter',
+  0x7d: 'a counter',
+  0x7f: 'a wall',
 };
-for (let t = 0x60; t <= 0x79; t++) IN_THE_WAY[t] = 'A sign.';
+for (let t = 0x60; t <= 0x79; t++) IN_THE_WAY[t] = 'a sign';
 
-/** "Blocked!", in Enhanced with what is in the way where the port can name it (IN_THE_WAY); Retro's 1985's alone. */
-export function blockedWords(tile: number, enhanced: boolean): string {
-  const what = enhanced ? IN_THE_WAY[tile] : undefined;
-  return what ? `Blocked!\n${what}` : 'Blocked!';
+/**
+ * "Blocked!", in Enhanced "Blocked by" what is in the way where the port can name it - the `figure` there, else the
+ * square (IN_THE_WAY) - the log wrapping it by its words; Retro's 1985's alone.
+ */
+export function blockedWords(tile: number, enhanced: boolean, figure?: string): string {
+  const what = enhanced ? (figure ?? IN_THE_WAY[tile]) : undefined;
+  return what ? `Blocked by ${what}!` : 'Blocked!';
 }
 
-/** w_Blocked (C_29C3): said - with what is there (`tile`, blockedWords) - and sound(1). */
-function blocked(w: MoveWorld, tile = -1): void {
-  w.say(blockedWords(tile, !!w.foldWords));
+/**
+ * w_Blocked (C_29C3): said - with what is there (`tile`, blockedWords; the figure `d` of the party, MoveWorld.figure)
+ * - and sound(1). A ship's: what it cannot sail into is shallows, or else land (the owner's, 2026-12-06).
+ */
+function blocked(w: MoveWorld, tile = -1, d?: Dir, ship = false): void {
+  const figure = d ? w.figure?.(d) : undefined;
+  w.say(blockedWords(tile, !!w.foldWords, figure ?? (ship ? (tile === 0x02 ? 'shallows' : 'land') : undefined)));
   w.effect?.('blocked');
   w.flushKeys?.();
 }
@@ -216,7 +229,7 @@ function step(w: MoveWorld, d: Dir, again: boolean): Moved {
   const gateNorth = d === 'N' && a.here === CASTLE_MIDDLE && !w.ordinaryCastle;
   const walkable = WALKABLE.has(t) || (t === CASTLE_MIDDLE && (d === 'N' || !!w.ordinaryCastle));
   if (gateNorth || !walkable) {
-    blocked(w, gateNorth ? -1 : t);
+    blocked(w, gateNorth ? -1 : t, d);
     return 'stayed';
   }
   if (slowed(w, t)) {
@@ -252,7 +265,7 @@ export function move(w: MoveWorld, d: Dir, again = false): Moved {
     if (!again) w.say(w.foldWords ? DIR_NAME[d] : `Sail ${DIR_NAME[d]}!`);
     const a = w.around();
     const t = d === 'N' ? a.north : d === 'S' ? a.south : d === 'E' ? a.east : a.west;
-    if (!sailable(t)) blocked(w);
+    if (!sailable(t)) blocked(w, t, d, true);
     else if (!windAllows(w, n)) {
       slowedSay(w, again);
       return 'slowed';

@@ -154,14 +154,19 @@ The music and the effects each have their own level.
   pieced together from parts, some beginning lowercase: the first letter
   of what is said, and of the words after "says:", is a capital.
 - **Walk into someone to talk, or into a door to open it.** In a town,
-  walking into anyone, or into a shop's counter, talks to them, as Talk
+  walking into a person, or into a shop's counter, talks to them, as Talk
   does: one with nothing to say gives Talk's "no response" rather than
-  "Blocked!" (2026-12-06, as Ultima V's bump). Walking into a door opens
-  it; a locked one says it can't, the key spent by Jimmy alone. "Blocked!" lets go the keys you typed ahead, and a door shutting is
-  heard only where you can see it. In Enhanced, the line under "Blocked!"
-  says what is in the way where the game can name it - "Mountains.", "A
-  wall.", "A locked door.", "A sign.", "Someone asleep." for the sleepers
-  drawn in beds - and Retro says "Blocked!" alone.
+  "Blocked!" (2026-12-06, as Ultima V's bump). A beast or creature with
+  nothing to say - Trinsic's, Skara Brae's and Paws' bulls, the Den's
+  balron and sea serpents - is in the way instead; Paws' horses are
+  stepped onto, as 1985 lets you. Walking into a door opens it; a locked
+  one says "Locked!", and Pick lock (Jimmy), offered in A's menu beside
+  it, spends a key. "Blocked!" lets go the keys you typed ahead, and a
+  door shutting is heard only where you can see it. In Enhanced,
+  "Blocked by ..." names what is in the way where the game can name it -
+  "Blocked by mountains!", "a wall", "a sign", "someone asleep" for the
+  sleepers drawn in beds, "a bull", "a rat"; at sea "shallows" or "land";
+  below ground "an energy field" - and Retro says "Blocked!" alone.
 - **A held direction stops at a new place.** Entering or leaving a town,
   a castle floor, a dungeon level, a fight starting or ending, or a
   moongate's jump lets go of the keys held down, so you don't walk on
@@ -183,8 +188,10 @@ The music and the effects each have their own level.
   and says when it would heal no one (one camp a hundred moves heals).
   Like 1985's, a camp asks for no number of hours.
 - **Walk into an evil creature in Britannia to attack it**, on foot or
-  horseback; one that is not evil is still in the way, so no karma is lost
-  by a bump.
+  horseback, or sail into one - a pirate ship, a sea creature - the ship
+  faces (2026-12-06, as Ultima V's ship; facing another way, the press
+  turns the ship first). One that is not evil is still in the way, named
+  in Enhanced, so no karma is lost by a bump.
 - **Board from horseback** (Story and Modern): on a ship's or the balloon's
   square, Board dismounts and boards in one. Classic greys it, as 1985.
 - **"Starving!!!" when hunger hurts**: never in Story, where it is

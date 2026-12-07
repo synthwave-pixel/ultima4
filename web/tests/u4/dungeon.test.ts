@@ -27,6 +27,7 @@ import {
   leaveDungeon,
   light,
   retreat,
+  stepFrom,
   turn,
 } from '../../src/u4/game/dungeon.ts';
 import { descend as castleDescend, enter, load } from '../../src/u4/game/town.ts';
@@ -128,6 +129,24 @@ describe('moving on a level (C_88E8, C_891E, C_895F, C_899F, C_89BD)', () => {
     advance(g, say);
     expect([g.s.x, g.s.y, said.at(-1)]).toEqual([0, 2, 'Blocked!']);
   });
+  it('is Blocked by an energy field, named in Enhanced (the owner’s, 2026-12-06); Retro and rock say Blocked! alone', () => {
+    const { g, said } = inDungeon();
+    const say = (t: string): void => void said.push(t);
+    const level = g.dungeon!.levels[g.s.z];
+    const [x, y] = stepFrom(g.s.x, g.s.y, g.s.facing);
+    level[y * 8 + x] = 0xa1;
+    g.options.tileSet = 'standard';
+    advance(g, say);
+    expect(said.at(-1)).toBe('Blocked by an energy field!');
+    g.options.tileSet = 'original';
+    advance(g, say);
+    expect(said.at(-1)).toBe('Blocked!');
+    g.options.tileSet = 'standard';
+    level[y * 8 + x] = 0xf0;
+    advance(g, say);
+    expect(said.at(-1)).toBe('Blocked!');
+  });
+
   it('klimbs and descends by the ladders, and leaves by a ladder up on level 1', () => {
     const { g, said } = inDungeon();
     const say = (t: string): void => void said.push(t);

@@ -37,6 +37,7 @@ import {
   HORSE_W,
   isShip,
   move,
+  SHIP_W,
   ON_FOOT,
   WIND_NAMES,
   windTurn,
@@ -50,7 +51,7 @@ import {
 import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
 import { moveTownsfolk, passAside } from './townsfolk.ts';
 import { partyDead, raised } from './death.ts';
-import { attackable, attackAt, attackRisk, costsKarma, takeFromMap, trollAt } from './attack.ts';
+import { attackable, attackAt, attackRisk, costsKarma, slotAt, takeFromMap, trollAt } from './attack.ts';
 import { shipBoarded, startFight, type CombatView, type Ending } from './combat.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
@@ -103,7 +104,7 @@ import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
 import { boxTitle, clearBoxTitle, drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
-import { lookAt } from './look.ts';
+import { figureWords, lookAt } from './look.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import { BACK, bounced, chooseInPlay, counted, type Back } from './playList.ts';
@@ -137,6 +138,12 @@ const FLASH_MS = 250;
 /** TIL_04: where a balloon may land (CMD_Descend). */
 const GRASS = 0x04;
 /** Two craft of one kind (a ship any facing, a horse either way): one line for them. */
+/**
+ * Whether a figure is a person (artMap.ts's names): the Avatar's figure, the eight classes', a guard, a townsman or a
+ * merchant, a bard, a jester, a beggar, a child, Lord British - not a horse, a bull or a creature.
+ */
+const person = (t: number): boolean => t === 0x1f || (t >= 0x20 && t < 0x30) || (t >= 0x50 && t < 0x5c) || t === 0x5e || t === 0x5f;
+
 const sameCraft = (a: number, b: number): boolean => (a & ~3) === (b & ~3) && (a === BALLOON) === (b === BALLOON);
 
 /** A still view of `tiles` (a camp, a shrine; the start of the others): nothing under its squares, no map round them. */
@@ -448,6 +455,14 @@ export class U4Play implements MoveWorld {
   }
   around(): Around {
     return this.near;
+  }
+  /** The figure `d` of the party a step was blocked by, named in Enhanced (move.ts MoveWorld.figure). */
+  figure(d: Dir): string | undefined {
+    const g = this.g;
+    const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[d];
+    const wrap = g.town ? (v: number) => v : (v: number) => v & 0xff;
+    const slot = slotAt(g, wrap(this.p.x + dx), wrap(this.p.y + dy));
+    return slot < 0 ? undefined : figureWords(g, g.monsters.baseTile[slot] || g.monsters.tile[slot]);
   }
   flushKeys(): void {
     this.g.p.flushKeys();
@@ -960,7 +975,7 @@ export class U4Play implements MoveWorld {
     if (s.location === 1 && ground === 0x1b)
       out.unshift({ label: plainName(this.g, 'Klimb'), ...ladderFoot, act: () => klimb(this.g, say) });
     if (s.location === 1 && ground === 0x1c) out.unshift({ label: 'Descend', ...ladderFoot, act: () => descend(this.g, say) });
-    // Anyone beside the party (CMD_Talk), a word to say or none, or a merchant across a counter.
+    // Someone beside the party (CMD_Talk, talkable), or a merchant across a counter.
     for (const d of ['N', 'E', 'S', 'W'] as const)
       if (this.talkable(d)) out.unshift({ label: `Talk (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, talk: d });
     if (s.transport === BALLOON && !town)
@@ -1129,21 +1144,31 @@ export class U4Play implements MoveWorld {
     const dirs: Partial<Record<number, Dir>> = { [K.Up]: 'N', [K.Down]: 'S', [K.Left]: 'W', [K.Right]: 'E' };
     const d = dirs[raw];
     // Walking into someone in a town talks to them, as A's menu's Talk would (Ultima V's town.ts bump, the owner's,
-    // 2026-11-27): anyone - one with nothing to say answers Talk's "Funny, no response!" (the owner's, 2026-12-06: the
-    // castle's children were Blocked) - and a merchant across a counter. A wall is Blocked, as ever.
+    // 2026-11-27): a person - one with nothing to say answers Talk's "Funny, no response!" (the owner's, 2026-12-06: the
+    // castle's children were Blocked) - and a merchant across a counter. A beast with nothing to say, and a wall, are
+    // Blocked, named in Enhanced (talkable).
     if (d && this.talkable(d)) {
       await this.talk(d);
       return true;
     }
-    // And into a door east or west, opens it - a locked one says why not, Open's "Can't!": the key is spent by the
-    // Jimmy command alone, never by a bump (Ultima V's town.ts bump, the owner's, 2026-11-27). The PC opens sideways
-    // only (town.ts STEP).
+    // And into a door east or west, opens it - a locked one says "Locked!": the key is spent by the Jimmy command
+    // alone (Pick lock), never by a bump (Ultima V's town.ts bump, the owner's, 2026-11-27, 2026-12-06). The PC opens
+    // sideways only (town.ts STEP).
     if ((d === 'E' || d === 'W') && this.g.town) {
       const x = this.p.x + (d === 'E' ? 1 : -1);
       const t = x >= 0 && x <= 0x1f ? this.g.town.map[this.p.y * 32 + x] : -1;
       const way = d === 'E' ? 'East' : 'West';
       const say = (text: string): void => this.say(text);
-      if (t === 0x3a || t === 0x3b) {
+      // A locked one says so, the "Blocked!" tone and the keys typed ahead let go (the owner's, 2026-12-06): Pick lock,
+      // A's menu's line beside it, spends a key.
+      if (t === 0x3a) {
+        say('Locked!');
+        this.effect('blocked');
+        g.p.flushKeys();
+        await this.sounded();
+        return true;
+      }
+      if (t === 0x3b) {
         say(`Open: ${way}`);
         open(g, d, say);
         await this.sounded();
@@ -1151,9 +1176,12 @@ export class U4Play implements MoveWorld {
       }
     }
     // In Britannia, on foot or horseback, walking into an evil creature attacks it (Ultima V's outdoors.ts; the owner's,
-    // 2026-11-27, evil alone): the Attack A's line makes. One not evil, whose attack costs karma, is Blocked as ever;
-    // in a town walking into anyone never attacks.
-    if (d && !g.town && !this.p.flying && (this.p.transport === ON_FOOT || this.p.transport === HORSE_W || this.p.transport === HORSE_E)) {
+    // 2026-11-27, evil alone): the Attack A's line makes; and sailing into one the ship faces (Ultima V's ship, the
+    // owner's, 2026-12-06) - facing another way, the press turns the ship, as ever. One not evil, whose attack costs
+    // karma, is Blocked, named in Enhanced (MoveWorld.figure); in a town walking into anyone never attacks.
+    const t = this.p.transport;
+    const facing = isShip(t) && t === SHIP_W + { W: 0, N: 1, E: 2, S: 3 }[d ?? 'W'];
+    if (d && !g.town && !this.p.flying && (t === ON_FOOT || t === HORSE_W || t === HORSE_E || facing)) {
       const foe = attackable(g, d);
       if (foe >= 0 && !costsKarma(g, foe)) {
         this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[d]}`);
@@ -1237,8 +1265,10 @@ export class U4Play implements MoveWorld {
   }
 
   /**
-   * Whether Talk that way finds someone (talk.ts talkTo), in a town: anyone beside the party, a word to say or none,
-   * or a merchant (0x52) across a counter (0x60-0x7E) whose shop the counter's row names (shops.ts shopAt).
+   * Whether Talk that way finds someone (talk.ts talkTo), in a town: anyone beside the party with a word to say, or a
+   * person with none (Talk's "Funny, no response!"; a beast or a creature with none is Blocked, named - a bull, a
+   * horse, the Den's balron and serpents: the owner's, 2026-12-06), or a merchant (0x52) across a counter (0x60-0x7E)
+   * whose shop the counter's row names (shops.ts shopAt).
    */
   private talkable(d: Dir): boolean {
     const town = this.g.town;
@@ -1252,7 +1282,7 @@ export class U4Play implements MoveWorld {
     };
     const [cx, cy] = [s.x + dx, s.y + dy];
     const beside = at(cx, cy);
-    if (beside >= 0) return true;
+    if (beside >= 0 && (n.talk[beside] || person(n.baseTile[beside]))) return true;
     const counter = cx >= 0 && cy >= 0 && cx <= 31 && cy <= 31 ? town.map[cy * 32 + cx] : -1;
     const across = at(cx + dx, cy + dy);
     return counter >= 0x60 && counter <= 0x7e && across >= 0 && n.baseTile[across] === 0x52 && shopAt(this.g, cy) >= 0;

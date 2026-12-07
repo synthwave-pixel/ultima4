@@ -17,6 +17,7 @@ import { readNpcs } from '../data/maps.ts';
 import type { U4Game } from './game.ts';
 import { entered } from './journal.ts';
 import { endTurn, ON_FOOT } from './move.ts';
+import { enhanced } from './enhanced.ts';
 import { copyNpcs, leave } from './town.ts';
 import { auraTurn } from './aura.ts';
 import { partyHit } from './wanderers.ts';
@@ -126,6 +127,9 @@ export function behind(g: U4Game): number {
   return ahead(g, -1);
 }
 
+/** The energy field's cell, which neither Advance nor Retreat goes into (C_88E8). */
+const ENERGY_FIELD = 0xa1;
+
 /** C_88E8 for Advance: anything under 0xC0 but an energy field (0xA1), or a door, a room or a secret door. */
 export function canAdvance(c: number): boolean {
   const kind = c & 0xf0;
@@ -134,16 +138,22 @@ export function canAdvance(c: number): boolean {
 
 /** C_88E8 for Retreat: anything under 0xC0 but an energy field - never back through a door or room. */
 export function canRetreat(c: number): boolean {
-  return c !== 0xa1 && c < 0xc0;
+  return c !== ENERGY_FIELD && c < 0xc0;
 }
 
 const words = (g: U4Game) => g.data.exe.dungeon.lines;
+
+/**
+ * "Blocked!" at cell `c`: in Enhanced, an energy field named, as Britannia's (move.ts blockedWords; the owner's,
+ * 2026-12-06); rock, and Retro, 1985's word alone.
+ */
+const blockedAt = (g: U4Game, c: number): string => (enhanced(g) && c === ENERGY_FIELD ? 'Blocked by an energy field!' : words(g).blocked);
 
 /** C_891E: Advance, a cell on - or "Blocked!". */
 export function advance(g: U4Game, say: (text: string) => void): boolean {
   say(words(g).advance);
   if (!canAdvance(ahead(g))) {
-    say(words(g).blocked);
+    say(blockedAt(g, ahead(g)));
     void playEffect(g, 'blocked');
     g.p.flushKeys(); // the keys typed ahead let go, as Britannia's Blocked (move.ts)
     return false;
@@ -158,7 +168,7 @@ export function advance(g: U4Game, say: (text: string) => void): boolean {
 export function retreat(g: U4Game, say: (text: string) => void): boolean {
   say(words(g).retreat);
   if (!canRetreat(behind(g))) {
-    say(words(g).blocked);
+    say(blockedAt(g, behind(g)));
     void playEffect(g, 'blocked');
     g.p.flushKeys(); // the keys typed ahead let go, as Britannia's Blocked (move.ts)
     return false;

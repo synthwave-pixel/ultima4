@@ -100,6 +100,15 @@ function named(name: string): string {
   return `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
 }
 
+/**
+ * A figure as "You see" (and "Blocked by", move.ts) goes on: a ship, a horse or the balloon standing in a place or
+ * Britannia by the square's words (1985's name for any figure under 0x20 is the Phantom's: Paws' horses), anyone or
+ * anything else by its 1985 name.
+ */
+export function figureWords(g: U4Game, tile: number): string {
+  return tile < 0x20 && SQUARES[tile] ? SQUARES[tile] : named(creatureName(g.data.exe, tile));
+}
+
 /** What Look sees `d` of the party: the line said in the log. */
 export function lookAt(g: U4Game, d: Dir): string {
   const s = g.s;
@@ -120,7 +129,7 @@ export function lookAt(g: U4Game, d: Dir): string {
     // A townsman's LOOK, as his conversation answers it (talk.ts answer): 1985's own words.
     if (record)
       return `You see ${record.look.charAt(0).toLowerCase()}${record.look.slice(1).replace(/\s*\n\s*/g, ' ')}.`.replace(/\.\.$/, '.');
-    return `You see ${named(creatureName(g.data.exe, n.baseTile[slot] || n.tile[slot]))}.`;
+    return `You see ${figureWords(g, n.baseTile[slot] || n.tile[slot])}.`;
   }
   const tile = town ? town.map[y * 32 + x] : worldTile(g.world, x, y);
   return `You see ${squareWords(tile)}.`;

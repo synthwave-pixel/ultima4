@@ -18,6 +18,9 @@ import { data, memoryStore, party } from './magicHelpers.ts';
  * the way Talk is asked, not a rule.
  */
 
+/** The log's words, its wrapping undone. */
+const flat = (text: string): string => text.replace(/\s+/g, ' ');
+
 beforeEach(() => {
   memoryStore();
   useLexicon(u4Lexicon(data));
@@ -36,9 +39,10 @@ async function inBritain(
   keys: number[],
   setUp: (g: U4Game) => number[] | void = () => {},
   passes = 6,
+  place = 5,
 ): Promise<{ g: U4Game; p: FakePlatform }> {
   const { g, p } = party();
-  [g.s.x, g.s.y] = g.data.exe.places[5]; // Britain
+  [g.s.x, g.s.y] = g.data.exe.places[place]; // Britain, or the place asked
   enter(g, () => {});
   const n = g.monsters;
   for (let i = 0; i < 32; i++) n.movement[i] = 0;
@@ -104,6 +108,38 @@ describe('walking into someone in a town', () => {
     expect(log(p).some((r) => r.includes('Blocked'))).toBe(false);
   });
 
+  it('is Blocked by a beast with nothing to say, named in Enhanced - a bull is no one to talk to', async () => {
+    const intoBull = (g: U4Game) => {
+      const n = g.monsters;
+      const bull = n.baseTile.indexOf(0x5c);
+      expect(n.talk[bull]).toBe(0);
+      [g.s.x, g.s.y] = [n.x[bull] - 1, n.y[bull]];
+      return [K.Right];
+    };
+    const { p } = await inBritain([], intoBull, 6, 9); // Trinsic
+    expect(flat(p.log)).toContain('Blocked by a bull!');
+    expect(p.log).not.toMatch(/Talk-|no\s+response/);
+    const retro = await inBritain([], (g) => ((g.options.tileSet = 'original'), intoBull(g)), 6, 9);
+    expect(retro.p.log).toMatch(/Blocked!/);
+    expect(retro.p.log).not.toMatch(/Blocked by|Talk-/);
+  });
+
+  it("walks onto Paws' silent horses, as 1985 lets a horse's square be (never Talk); the one with a conversation talks", async () => {
+    const into = (tile: number, talks: boolean) => (g: U4Game) => {
+      const n = g.monsters;
+      const horse = [...Array(32).keys()].find((i) => n.baseTile[i] === tile && !!n.talk[i] === talks)!;
+      expect(horse).toBeDefined();
+      [g.s.x, g.s.y] = [n.x[horse] - 1, n.y[horse]];
+      for (let i = 0; i < 32; i++) if (i !== horse && n.x[i] === g.s.x && n.y[i] === g.s.y) n.baseTile[i] = 0;
+      return [K.Right];
+    };
+    const silent = await inBritain([], into(0x15, false), 6, 12); // Paws
+    expect(log(silent.p)[0]).toMatch(/East$/);
+    expect(silent.p.log).not.toMatch(/Talk-|Blocked|no\s+response/);
+    const talking = await inBritain([], into(0x14, true), 6, 12);
+    expect(talking.p.log).toMatch(/Talk-East/);
+  });
+
   it("talks to the castle's second-floor children, who have nothing to say - not Blocked", async () => {
     const { p } = await inBritain([], (g) => {
       [g.s.x, g.s.y] = g.data.exe.places[0]; // Lord British's castle
@@ -150,10 +186,41 @@ describe('walking into a door in a town', () => {
     expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3e);
   });
 
-  it('says why a locked door will not open without a key', async () => {
-    const { g, p } = await inBritain([], atDoor(0x3a, 0), 1);
-    expect(log(p)).toContain("Can't!");
-    expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3a);
+  it('says "Locked!" at a locked door, key or none - the key is Pick lock\'s to spend', async () => {
+    for (const keys of [0, 2]) {
+      const { g, p } = await inBritain([], atDoor(0x3a, keys), 1);
+      expect(log(p).some((r) => r.endsWith('Locked!'))).toBe(true);
+      expect(p.log).not.toMatch(/Can't!|Open: East|Blocked/);
+      expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3a);
+      expect(g.s.keys).toBe(keys);
+    }
+  });
+
+  it("offers Pick lock beside a locked door in A's menu, with the keys held; chosen, it spends one", async () => {
+    let labels: string[] = [];
+    let picked = false;
+    const { g, p } = party();
+    [g.s.x, g.s.y] = g.data.exe.places[5]; // Britain
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+    atDoor(0x3a, 2)(g);
+    let presses = 0;
+    p.next = () => {
+      const m = g.menuShown;
+      if (picked || presses++ > 60) return undefined;
+      if (!m) return Pad.A;
+      labels = [...m.labels];
+      if (m.labels[m.at].startsWith('Pick lock')) {
+        picked = true;
+        return Pad.A;
+      }
+      return K.Down;
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(labels[0]).toBe('Pick lock east x2'); // first, the keys held counted (fitLine drops the brackets)
+    expect(g.s.keys).toBe(1);
+    expect(g.town!.map[g.s.y * 32 + g.s.x + 1]).toBe(0x3b);
+    expect(p.log).not.toMatch(/Can't!/);
   });
 });
 
