@@ -118,12 +118,13 @@ function sourceText(row: ArtRow): string {
   if (s.kind === 'sheet') return `the port's sheet, Ultima V ${hex(s.tile)} (${TILE_NAMES[s.tile]})`;
   if (s.kind === 'own') return "the player's own (stand-in)";
   if (s.kind === 'new') return 'NEW: new art drawn by code (tools/art/u4newTiles.ts; compare on u4newart.html)';
+  if (s.kind === 'figure') return `NEW: the ${s.name}'s own mirror figure, frame ${s.frame} (figures.ts)`;
   return `plate ${s.glyph || '-'}${s.left ? ', left end' : ''}${s.right ? ', right end' : ''}`;
 }
 
 const SHOW: [string, string, (r: ArtRow) => boolean][] = [
   ['all', 'every tile', () => true],
-  ['own', 'new art and stand-ins', (r) => r.source.kind === 'own' || r.source.kind === 'new'],
+  ['own', 'new art and stand-ins', (r) => r.source.kind === 'own' || r.source.kind === 'new' || r.source.kind === 'figure'],
   ['check', 'rows to check', (r) => r.check],
   ['u5', "Ultima V's tiles", (r) => r.source.kind === 'u5'],
   ['sheet', "the port's sheet", (r) => r.source.kind === 'sheet'],
@@ -221,7 +222,7 @@ async function start(): Promise<void> {
     DUNGEONS.map(([name], i) => [String(i), name]),
     params.get('dungeon'),
   );
-  const own = ART_MAP.filter((row) => row.source.kind === 'own' || row.source.kind === 'new').length;
+  const own = ART_MAP.filter((row) => row.source.kind === 'own' || row.source.kind === 'new' || row.source.kind === 'figure').length;
   $('legend').textContent =
     `${own} new art or stand-ins (blue) - new art drawn by code (u4newart.html sets each beside 1985's and its stand-in), ` +
     `else the player's own tile, lifted and toned; ${ART_MAP.filter((row) => row.check).length} rows to ` +
@@ -248,7 +249,7 @@ async function start(): Promise<void> {
     grid.style.gridTemplateColumns = `repeat(auto-fill, minmax(${300 + 240 * (scale - 1)}px, 1fr))`;
     for (const row of ART_MAP.filter(which)) {
       const card = document.createElement('div');
-      card.className = `card${row.source.kind === 'own' || row.source.kind === 'new' ? ' own' : ''}${row.check ? ' check' : ''}`;
+      card.className = `card${row.source.kind === 'own' || row.source.kind === 'new' || row.source.kind === 'figure' ? ' own' : ''}${row.check ? ' check' : ''}`;
       const pc = canvas(16, 16, 4 * scale);
       const rm = canvas(CELL, CELL, scale);
       const u5 = row.source.kind === 'u5' ? canvas(16, 16, 2 * scale) : null;

@@ -15,6 +15,7 @@ import { GAME_ID } from '../../brand.ts';
 import type { GameCore, Note } from '../../game/gameCore.ts';
 import { fromBase64, toBase64, type SaveCodec, type StoredSave } from '../../game/saveCodec.ts';
 import { validAppearance } from '../../game/appearance.ts';
+import '../ui/figures.ts'; // Ultima IV's own figures known before a saved look is read
 import { Fog, type FogData } from '../../game/fog.ts';
 import { Vocabulary, type WordData } from '../../game/words.ts';
 import { readNpcs, writeNpcs } from '../data/maps.ts';

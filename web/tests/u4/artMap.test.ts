@@ -44,11 +44,16 @@ describe('the Ultima IV-to-art map', () => {
     }
   });
 
-  it('gives each two-frame figure two different frames of one Ultima V figure, or two new', () => {
+  it("gives each two-frame figure two different frames of one Ultima V figure, or of one of Ultima IV's own, or two new", () => {
     const pairs = [0x20, 0x50, 0x84].flatMap((from) => Array.from({ length: (from === 0x84 ? 12 : 16) / 2 }, (_, k) => from + k * 2));
     for (const t of pairs) {
       if (row(t).source.kind === 'new') {
         expect(row(t + 1).source.kind).toBe('new');
+        continue;
+      }
+      const [s, n] = [row(t).source, row(t + 1).source];
+      if (s.kind === 'figure') {
+        expect(n).toEqual({ kind: 'figure', name: s.name, frame: s.frame + 1 });
         continue;
       }
       const [a, b] = [u5(t), u5(t + 1)];
@@ -67,10 +72,11 @@ describe('the Ultima IV-to-art map', () => {
     for (const t of [0x7a, 0x7b, 0x7c, 0x7d]) expect(row(t).source).toEqual({ kind: 'new' });
   });
 
-  it("draws the classes as their trade's Ultima V figure (decision 2(a))", () => {
-    expect([0x20, 0x22, 0x24, 0x26, 0x28, 0x2a, 0x2c, 0x2e].map((t) => u5(t) & ~3)).toEqual([
-      0x140, 0x144, 0x148, 0x14c, 0x14c, 0x14c, 0x14c, 0x150,
-    ]);
+  it("draws the classes as their trade's Ultima V figure (decision 2(a)), the four Ultima V lacks as their own (the owner's, 2026-12-07)", () => {
+    expect([0x20, 0x22, 0x24, 0x2e].map((t) => u5(t) & ~3)).toEqual([0x140, 0x144, 0x148, 0x150]);
+    expect([0x26, 0x28, 0x2a, 0x2c].map((t) => row(t).source)).toEqual(
+      ['druid', 'tinker', 'paladin', 'ranger'].map((name) => ({ kind: 'figure', name, frame: 1 })),
+    );
   });
 
   it("stands the player's own tile in, or new art, only where Ultima V has no art or a ruling says so (decision 1, plan 8f)", () => {

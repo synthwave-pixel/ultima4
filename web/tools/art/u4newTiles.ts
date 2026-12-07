@@ -70,7 +70,7 @@ export function patch(t: Tile, y: number, over: readonly string[]): Tile {
 }
 
 import { ART_MAP, type ArtRow } from '../../src/u4/ui/artMap.ts';
-import { SHOTS, SHOT_TILES } from '../../src/u4/ui/newArt.ts';
+import { FIGURE_TILES, NEW_FIGURES, SHOTS, SHOT_TILES } from '../../src/u4/ui/newArt.ts';
 
 /** A blank tile, all black. */
 const blank = (): Tile => new Uint8Array(256);
@@ -245,6 +245,253 @@ const FIRE1 = grid([
 const spin = (t: Tile): Tile[] => [t, turn(t), turn(turn(t)), turn(turn(turn(t)))];
 /** The arrow's eight ways, north first, then clockwise. */
 const arrows = (): Tile[] => spin(ARROW_N).flatMap((n, k) => [n, spin(ARROW_NE)[k]]);
+
+// --- Ultima IV's own mirror figures (the owner's, 2026-12-07): newArt.ts NEW_FIGURES, figures.ts --------------------
+
+/** Each figure's two poses, standing and striding, as Ultima V draws its people: skin brown (6), its regions by colour
+ * (figures.ts FIGURE_REGIONS) - what it carries in colours of its own or out of their boxes. */
+const DRUID = [
+  grid([
+    '............G...',
+    '......gGG..GgG..',
+    '.....gGGGG..n...',
+    '.....g.n.G..n...',
+    '.....gnnnG..n...',
+    '....gGlwlgGnn...',
+    '...ggGllwggGn...',
+    '...ggGGlggG.n...',
+    '...gyyyyyyy.n...',
+    '...ggggGGGG.n...',
+    '...ggggGGGG.n...',
+    '..gggggGGGGG.n..',
+    '..gggggGGGGG.n..',
+    '..yyyyyyyyyy.n..',
+    '....nn..nn......',
+    '....nn..nn......',
+  ]),
+  grid([
+    '............G...',
+    '......gGG..GgG..',
+    '.....gGGGG..n...',
+    '.....g.n.G..n...',
+    '.....gnnnG..n...',
+    '....gGlwlgGnn...',
+    '...ggGllwggGn...',
+    '...ggGGlggG.n...',
+    '...gyyyyyyy.n...',
+    '...ggggGGGG.n...',
+    '...gggggGGGG.n..',
+    '..ggggggGGGGG.n.',
+    '..ggggggGGGGG.n.',
+    '..yyyyyyyyyyy...',
+    '...nn.....nn....',
+    '..nn.......nn...',
+  ]),
+];
+
+const TINKER = [
+  grid([
+    '......rrRr......',
+    '.....rRRRRr.....',
+    '.....r.n.Rr.....',
+    '.....rnnnr......',
+    '......nnn.......',
+    '....cCCCCCCc....',
+    '...cCpppllCCc...',
+    '...nCpppllCCn...',
+    '...n.pppll..n...',
+    '...n.pppll..n...',
+    '.....pppll.lll..',
+    '.....cCCCCcppp..',
+    '.....cC..Cc.....',
+    '.....cC..Cc.....',
+    '.....pp..pp.....',
+    '....ppp..ppp....',
+  ]),
+  grid([
+    '......rrRr......',
+    '.....rRRRRr.....',
+    '.....r.n.Rr.....',
+    '.....rnnnr......',
+    '......nnn.......',
+    '....cCCCCCCc....',
+    '...cCpppllCCcll.',
+    '...nCpppllCCnll.',
+    '...n.pppll..n...',
+    '...n.pppll..n...',
+    '.....pppll......',
+    '.....cCCCCc.....',
+    '....cC...Cc.....',
+    '...cC.....Cc....',
+    '...pp.....pp....',
+    '..ppp.....ppp...',
+  ]),
+];
+
+const PALADIN = [
+  grid([
+    '......lwwl......',
+    '.....lwwwwl..w..',
+    '.....l.n.wl..w..',
+    '.....lnnnwl..w..',
+    '...yyy.nn..lpwp.',
+    '..yyRyylbBBln.n.',
+    '..yRRRylbBBBl...',
+    '..yyRyylbyBBl...',
+    '..yyRyylbBBBl...',
+    '...yyy.lbBBBl...',
+    '.......bbBBB....',
+    '.......lp.lp....',
+    '.......lp.lp....',
+    '.......lp.lp....',
+    '.......pp.pp....',
+    '......ppp.ppp...',
+  ]),
+  grid([
+    '......lwwl......',
+    '.....lwwwwl..w..',
+    '.....l.n.wl..w..',
+    '.....lnnnwl..w..',
+    '...yyy.nn..lpwp.',
+    '..yyRyylbBBln.n.',
+    '..yRRRylbBBBl...',
+    '..yyRyylbyBBl...',
+    '..yyRyylbBBBl...',
+    '...yyy.lbBBBl...',
+    '.......bbBBB....',
+    '......lp...lp...',
+    '.....lp.....lp..',
+    '.....lp.....lp..',
+    '.....pp.....pp..',
+    '....ppp.....ppp.',
+  ]),
+];
+
+const RANGER = [
+  grid([
+    '......pll.......',
+    '.....pllll......',
+    '.....p.n.l...n..',
+    '.....pnnnl..n.l.',
+    '....ppllllll...l',
+    '...ppgggGGGll..l',
+    '...plgggGGGpl..l',
+    '...pl.rrrr.pln.l',
+    '...pl.ggGG.pl..l',
+    '...pl.ggGG.pln.l',
+    '...pl.ggGG.pl.l.',
+    '...pl.p..p.pln..',
+    '......p..p......',
+    '......p..p......',
+    '......rr.rr.....',
+    '.....rrr.rrr....',
+  ]),
+  grid([
+    '......pll.......',
+    '.....pllll......',
+    '.....p.n.l...n..',
+    '.....pnnnl..n.l.',
+    '....ppllllll...l',
+    '...ppgggGGGll..l',
+    '...plgggGGGpl..l',
+    '...pl.rrrr.pln.l',
+    '...pl.ggGG.pl..l',
+    '...pl.ggGG.pln.l',
+    '..pl..ggGG..pl.l',
+    '..pl.p....p.pln.',
+    '.....p....p.....',
+    '....p......p....',
+    '....rr.....rr...',
+    '...rrr.....rrr..',
+  ]),
+];
+
+const GOWN = [
+  grid([
+    '......yyyy......',
+    '.....yyyyyy.....',
+    '.....y.n.yy.....',
+    '.....ynnnyy.....',
+    '.....yynnyyy....',
+    '....ymmmMMMy....',
+    '....nmMyymmMn...',
+    '....nmmmmMMMn...',
+    '.....mmmmMMM....',
+    '.....mmmmMMM....',
+    '....mmmmmMMMM...',
+    '....mmmmmMMMM...',
+    '...mmmmmmMMMMM..',
+    '...mmmmmmMMMMM..',
+    '...yyyyyyyyyyy..',
+    '.....nn...nn....',
+  ]),
+  grid([
+    '......yyyy......',
+    '.....yyyyyy.....',
+    '.....y.n.yy.....',
+    '.....ynnnyy.....',
+    '.....yynnyyy....',
+    '....ymmmMMMy....',
+    '....nmMyymmMn...',
+    '....nmmmmMMMn...',
+    '.....mmmmMMM....',
+    '.....mmmmMMM....',
+    '....mmmmmMMMM...',
+    '....mmmmmMMMMM..',
+    '...mmmmmmMMMMM..',
+    '..mmmmmmmMMMMMM.',
+    '..yyyyyyyyyyyyy.',
+    '....nn.....nn...',
+  ]),
+];
+
+const DRESS = [
+  grid([
+    '......pppp......',
+    '.....pppppp.....',
+    '.....p.n.pp.....',
+    '.....pnnnpp.....',
+    '......nnn.p.....',
+    '.....bBBBBb.....',
+    '....nbwwwwbn....',
+    '....nbwwwwbn....',
+    '.....bwwwwb.....',
+    '.....bwwwwb.....',
+    '....bBwwwwbB....',
+    '....bBwwwwbB....',
+    '....bbbbBBBB....',
+    '....bbbbBBBB....',
+    '.....nn..nn.....',
+    '.....pp..pp.....',
+  ]),
+  grid([
+    '......pppp......',
+    '.....pppppp.....',
+    '.....p.n.pp.....',
+    '.....pnnnpp.....',
+    '......nnn.p.....',
+    '.....bBBBBb.....',
+    '....nbwwwwbn....',
+    '....nbwwwwbn....',
+    '.....bwwwwb.....',
+    '.....bwwwwb.....',
+    '....bBwwwwbB....',
+    '...bbBwwwwbbB...',
+    '...bbbbbBBBBB...',
+    '..bbbbbbBBBBBB..',
+    '....nn....nn....',
+    '....pp....pp....',
+  ]),
+];
+
+/** `t` with its feet (the last two rows) mirrored: the other foot forward. */
+const otherFoot = (t: Tile): Tile => {
+  const out = t.slice();
+  out.set(mirror(t).subarray(14 * 16), 14 * 16);
+  return out;
+};
+/** A figure's four walking frames from its two poses: standing, striding, standing, striding on the other foot. */
+const walk = ([a, b]: readonly Tile[]): Tile[] => [a, b, a, otherFoot(b)];
 
 const NIXIE = [
   grid([
@@ -987,14 +1234,15 @@ function four(a: Tile, b: Tile, third: (t: Tile) => Tile, fourth: (t: Tile) => T
 
 /**
  * The new tiles the map (`map`, artMap.ts) calls for: each `new` row's drawing, by Ultima IV's number - 256 EGA indices,
- * row by row, black what it is lifted off - and the party's shots past them (newArt.ts SHOTS). The drawings are a library (DRAWINGS): a row moved to another source is
+ * row by row, black what it is lifted off - and past them the party's shots and the six figures (newArt.ts SHOTS,
+ * NEW_FIGURES). The drawings are a library (DRAWINGS): a row moved to another source is
  * left out of the sheet, a row moved back drawn again, by one edit of the map and one run of the tool.
  */
 export function drawNewTiles(map: readonly ArtRow[] = ART_MAP): Map<number, Tile> {
   const all = DRAWINGS();
   const out = new Map<number, Tile>();
   for (const r of map) if (r.source.kind === 'new' && all.has(r.u4)) out.set(r.u4, all.get(r.u4)!);
-  for (const t of SHOT_TILES) out.set(t, all.get(t)!);
+  for (const t of [...SHOT_TILES, ...FIGURE_TILES]) out.set(t, all.get(t)!);
   return out;
 }
 
@@ -1017,6 +1265,7 @@ export function DRAWINGS(): Map<number, Tile> {
   put(SHOTS.dagger[0], spin(DAGGER));
   put(SHOTS.axe[0], spin(AXE));
   put(SHOTS.fire[0], [FIRE0, FIRE1]);
+  [DRUID, TINKER, PALADIN, RANGER, GOWN, DRESS].forEach((poses, k) => put(NEW_FIGURES[k].at, walk(poses)));
   put(0x5c, BULL);
   put(0x7a, [board(false, false), board(false, true), board(true, false), board(true, true)]);
   put(0x84, NIXIE);

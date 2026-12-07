@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FIGURE_CELLS_AT } from '../../src/u4/ui/figures.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { readTown, worldTile } from '../../src/u4/data/maps.ts';
@@ -681,13 +682,15 @@ describe('smooth motion: who moves (Ultima V’s moversInView)', () => {
 });
 
 /**
- * Townsfolk and foes Remastered draws in the Avatar's own figure (the druid's, tinker's, paladin's and ranger's art,
- * 0x14C-0x14F) wear the default look, never the one the player made at the mirror - which StandardArt.setAppearance
- * puts in those cells for the Avatar alone (plan 8g's review, Q3).
+ * Townsfolk and foes of the druid's, tinker's, paladin's and ranger's trades: drawn in their own figures (figures.ts; the
+ * owner's, 2026-12-07), not the Avatar's - never in the look the player made at the mirror, which
+ * StandardArt.setAppearance puts in the Avatar's cells alone (plan 8g's review, Q3), even where the Avatar wears one of
+ * those figures.
  */
-describe('the Avatar’s figure on others, in the default look', () => {
+describe('the trades in figures of their own, never the player’s look', () => {
   const r = testArt();
   const RED_MAGE = { ...DEFAULT_APPEARANCE, figure: 1, main: 1, trim: 9 };
+  const RED_DRUID = { ...DEFAULT_APPEARANCE, figure: 5, main: 1, trim: 9 };
   /** Square `d` as the art draws it with the player's look `look`. */
   const pixels = (d: ReturnType<Seen['at']>, look: typeof DEFAULT_APPEARANCE): Uint32Array => {
     r.art.setAppearance(look, false);
@@ -708,9 +711,10 @@ describe('the Avatar’s figure on others, in the default look', () => {
     [s.g.s.x, s.g.s.y] = [15, 10];
     await drawOnce(s);
     const druid = s.at(5, 4);
-    expect(druid.tile).toBeGreaterThanOrEqual(0x14c);
-    expect(druid.tile).toBeLessThanOrEqual(0x14f);
+    expect(druid.tile).toBeGreaterThanOrEqual(FIGURE_CELLS_AT);
+    expect(druid.tile).toBeLessThanOrEqual(FIGURE_CELLS_AT + 3);
     expect(pixels(druid, RED_MAGE)).toEqual(pixels(druid, DEFAULT_APPEARANCE));
+    expect(pixels(druid, RED_DRUID)).toEqual(pixels(druid, DEFAULT_APPEARANCE));
   });
 
   it('a foe of those trades in a fight', () => {
@@ -729,13 +733,13 @@ describe('the Avatar’s figure on others, in the default look', () => {
       party: null,
     });
     const paladin = s.at(3, 3);
-    expect(paladin.tile).toBe(0x14c);
+    expect(paladin.tile).toBe(FIGURE_CELLS_AT + 8);
     expect(pixels(paladin, RED_MAGE)).toEqual(pixels(paladin, DEFAULT_APPEARANCE));
   });
 
-  it('none but the eight classes take the Avatar’s figure (below ground none does)', () => {
+  it('no row takes the Avatar’s figure any more: the four trades have their own', () => {
     const rows = ART_MAP.filter((row) => row.source.kind === 'u5' && row.source.tile >= 0x14c && row.source.tile <= 0x14f);
-    expect(rows.map((row) => row.u4)).toEqual([0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d]);
+    expect(rows.map((row) => row.u4)).toEqual([]);
   });
 });
 
