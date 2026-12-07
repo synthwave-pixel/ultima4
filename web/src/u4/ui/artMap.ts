@@ -119,7 +119,7 @@ const MAP = `
 4A  altar  new  Ultima V has no altar: a stone table under a cloth
 4B  campfire  u5 b3  Ultima V's meat on a spit
 4C  lava  u5 8f  Ultima V's lava
-4D  missile  u5 1d7  Ultima V's small ball
+4D  missile  new  Ultima V's small ball, centred (its own, 1D7, sits low and right)
 4E  magic flash  u5 1d4  Ultima V's magic bolt, a blue star as this is (its magic ball, 1D6, a plain ball)
 4F  hit flash  u5 00  Ultima V's burst, its own hit (its fire ball, 1D5, is a blue ball)
 
@@ -180,7 +180,7 @@ const MAP = `
 81  pirate ship north  u5 12c  facing north
 82  pirate ship east  u5 12d  facing east
 83  pirate ship south  u5 12e  facing south
-84  nixie 1  new  Ultima V has no nixie: a sea-maid with a trident in the waves
+84  nixie 1  new  Ultima V has no nixie: a sea-maid with a trident in the waves, her skin 1985's teal
 85  nixie 2  new  as 84, the trident raised
 86  squid 1  u5 184  Ultima V's squid, frame 1
 87  squid 2  u5 186  frame 3
@@ -266,9 +266,9 @@ D4  headless 1  u5 1d0  Ultima V's headless
 D5  headless 2  u5 1d1  frame 2
 D6  headless 3  u5 1d2  frame 3
 D7  headless 4  u5 1d3  frame 4
-D8  cyclops 1  new  Ultima V has no cyclops: one eye, a club
+D8  cyclops 1  new  Ultima V has no cyclops: a narrow head, one eye looking down, a club
 D9  cyclops 2  new  the club raised
-DA  cyclops 3  new  as frame 1, blinking
+DA  cyclops 3  new  as frame 1, looking up
 DB  cyclops 4  new  as frame 2
 DC  wisp 1  new  Ultima V has no wisp: a ball of light, its trails
 DD  wisp 2  new  its light swelling

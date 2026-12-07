@@ -76,17 +76,37 @@ const blank = (): Tile => new Uint8Array(256);
 
 // --- The sea's and the land's creatures ---------------------------------------------------------------
 
+/** Ultima V's small ball (its 1D7), centred: its own sits low and right in its square (the owner's, 2026-12-07). */
+const MISSILE = grid([
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '.......bb.......',
+  '......bBBb......',
+  '......bBBb......',
+  '.......bb.......',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+
 const NIXIE = [
   grid([
     '....yy..........',
     '...yyyy.....w...',
-    '...ynny....www..',
-    '..yynnyy....w...',
-    '..yy.nyy....l...',
-    '...yGGG.n...l...',
-    '....GgGnnn..l...',
-    '...nnGGG..nnl...',
-    '..n..GgG....l...',
+    '...yccy....www..',
+    '..yyccyy....w...',
+    '..yy.cyy....l...',
+    '...yGGG.c...l...',
+    '....GgGccc..l...',
+    '...ccGGG..ccl...',
+    '..c..GgG....l...',
     '.....GGGg...l...',
     '......GgGG..l...',
     '.......GGgG.....',
@@ -98,13 +118,13 @@ const NIXIE = [
   grid([
     '....yy......w...',
     '...yyyy....www..',
-    '...ynny.....w...',
-    '..yynnyy....l...',
-    '..yy.nyy...nl...',
-    '...yGGG...n.l...',
-    '....GgGnnn..l...',
-    '...nnGGG........',
-    '..n..GgG........',
+    '...yccy.....w...',
+    '..yyccyy....l...',
+    '..yy.cyy...cl...',
+    '...yGGG...c.l...',
+    '....GgGccc..l...',
+    '...ccGGG........',
+    '..c..GgG........',
     '.....GGGg.......',
     '......GgGG......',
     '......GGgG......',
@@ -276,42 +296,49 @@ const ROGUE = [
 
 const CYCLOPS = [
   grid([
+    '................',
+    '......nnnn......',
     '.....nnnnnn.....',
-    '....nnnnnnnn....',
-    '....nwwwwwwn....',
-    '....nw.bb.wn....',
-    '....nwwwwwwn....',
-    '....nnn..nnn....',
-    '....nnRRRRnn....',
-    '..nnnnnnnnnnnn..',
-    '.nn.nnnnnnnn.nn.',
-    '.n..nnnnnnnn..ny',
-    '.n..nnnnnnnn..yy',
-    '.nn.ppppppppn.yy',
-    '....nnn..nnn.yy.',
-    '....nn....nn.y..',
-    '....nn....nn....',
-    '...nnn....nnn...',
+    '.....nnwwnn.....',
+    '.....nnbbnn.....',
+    '......nnnn......',
+    '.......nn.......',
+    '...nnnnnnnnnn...',
+    '..nn.nnnnnnn.nn.',
+    '..n..nnnnnnn..ny',
+    '..n..nnnnnnn..yy',
+    '..nn.ppppppp.yy.',
+    '.....nnn.nnn.y..',
+    '.....nn...nn....',
+    '.....nn...nn....',
+    '....nnn...nnn...',
   ]),
   grid([
-    '.....nnnnnn..yy.',
-    '....nnnnnnnnyyy.',
-    '....nwwwwwwnyy..',
-    '....nw.bb.wnny..',
-    '....nwwwwwwn.n..',
-    '....nnn..nnn.n..',
-    '....nnRRRRnnnn..',
-    '..nnnnnnnnnnnn..',
-    '.nn.nnnnnnnn....',
-    '.n..nnnnnnnn....',
-    '.n..nnnnnnnn....',
-    '.nn.ppppppppn...',
-    '....nnn..nnn....',
-    '...nn......nn...',
-    '...nn......nn...',
-    '..nnn......nnn..',
+    '.............yy.',
+    '......nnnn..yyy.',
+    '.....nnnnnn.yy..',
+    '.....nnwwnn..n..',
+    '.....nnbbnn..n..',
+    '......nnnn...n..',
+    '.......nn...nn..',
+    '...nnnnnnnnnn...',
+    '..nn.nnnnnnn....',
+    '..n..nnnnnnn....',
+    '..n..nnnnnnn....',
+    '..nn.ppppppp....',
+    '.....nnn.nnn....',
+    '....nn.....nn...',
+    '....nn.....nn...',
+    '...nnn.....nnn..',
   ]),
 ];
+
+/** The cyclops's one eye looking up (the owner's, 2026-12-07: 1985's eye looks up and down): its pupil over the white. */
+export function lookUp(t: Tile): Tile {
+  const out = t.slice();
+  for (let i = 0; i < 15 * 16; i++) if (t[i] === 15 && t[i + 16] === 1) [out[i], out[i + 16]] = [1, 15];
+  return out;
+}
 
 const WISP = [
   grid([
@@ -696,21 +723,22 @@ function rail(north: boolean): Tile {
 }
 
 /**
- * The board: a dark wooden board seen from above, a light edge along its top and a dark one along its foot, the
+ * The board: a dark wooden board seen from above, a light grey edge along its top (not gold: the owner's, 2026-12-07)
+ * and a dark one along its foot, the
  * grain running across so a row of boards is one; `left` and `right` its ends closed, rounded.
  */
 function board(left: boolean, right: boolean): Tile {
   const out = blank();
   for (let y = 1; y < 15; y++)
     for (let x = 0; x < 16; x++) {
-      const cornered = (left && x === 0 && (y === 1 || y === 14)) || (right && x === 15 && (y === 1 || y === 14));
+      const cornered = (left && x === 0 && (y === 1 || y === 7)) || (right && x === 15 && (y === 1 || y === 7));
       if (cornered) continue;
       let c = 6;
-      if (y === 1) c = 14;
-      else if (y === 14 || y === 13) c = 8;
+      if (y === 1) c = 7;
+      else if (y === 7 || y === 13) c = 8;
       else if (y === 5 || y === 9) c = 8;
-      if ((left && x === 0) || (right && x === 15)) c = y === 1 ? 14 : 8;
-      else if ((left && x === 1) || (right && x === 14)) c = y === 1 ? 14 : y >= 13 ? 8 : 14;
+      if ((left && x === 0) || (right && x === 15)) c = y === 1 ? 7 : 8;
+      else if ((left && x === 1) || (right && x === 7)) c = y === 1 ? 7 : y >= 13 ? 8 : 7;
       out[y * 16 + x] = c;
     }
   return out;
@@ -832,6 +860,7 @@ export function DRAWINGS(): Map<number, Tile> {
   put(0x3d, [ANKH]);
   put(0x48, [HULL_SIDE]);
   put(0x4a, [ALTAR]);
+  put(0x4d, [MISSILE]);
   put(0x5c, BULL);
   put(0x7a, [board(false, false), board(false, true), board(true, false), board(true, true)]);
   put(0x84, NIXIE);
@@ -844,10 +873,7 @@ export function DRAWINGS(): Map<number, Tile> {
     0xc8,
     four(ROGUE[0], ROGUE[1], (t) => mirror(t)),
   );
-  put(
-    0xd8,
-    four(CYCLOPS[0], CYCLOPS[1], (t) => blink(t, 'b')),
-  );
+  put(0xd8, four(CYCLOPS[0], CYCLOPS[1], lookUp));
   put(
     0xdc,
     four(

@@ -101,8 +101,9 @@ describe('the Ultima IV-to-art map', () => {
     // other ghost is the trapped souls', in raw colours). Plan 8f's: Lord British's castle (Ultima V's is three by two,
     // its lower row the towers cut), the board (the signs' blank squares, the tables, the throne: 8d review's ruling).
     // The owner's (2026-11-22): the shallows, which no ship sails, lighter than Ultima V's (its 0x03 is its water's waves
-    // on black but for a few light cyan specks), drawn in that tile's place.
-    const ruled = [0x19, 0x1a, 0x48, ...range(0xbc, 0xbf), 0x0d, 0x0e, 0x0f, ...range(0x7a, 0x7d), 0x02];
+    // on black but for a few light cyan specks), drawn in that tile's place. The owner's (2026-12-07): the missile,
+    // Ultima V's small ball centred (its own sits low and right).
+    const ruled = [0x19, 0x1a, 0x48, ...range(0xbc, 0xbf), 0x0d, 0x0e, 0x0f, ...range(0x7a, 0x7d), 0x02, 0x4d];
     for (const r of ART_MAP)
       if (r.source.kind === 'own' || r.source.kind === 'new')
         expect([...noArt, ...ruled], `0x${r.u4.toString(16)} ${r.name}`).toContain(r.u4);

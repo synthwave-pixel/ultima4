@@ -102,6 +102,43 @@ describe('the new tiles drawn', () => {
     for (const t of [0x5c, 0x84, 0x8e]) if (fresh.includes(t)) expect(differ(t, t + 1), hex(t)).toBe(true);
   });
 
+  it("centres the missile (4D): Ultima V's small ball, its drawn pixels' box centred in the square (the owner's, 2026-12-07)", () => {
+    const drawn = [...tile(0x4d).keys()].filter((i) => tile(0x4d)[i] !== 0);
+    const xs = drawn.map((i) => i % 16);
+    const ys = drawn.map((i) => i >> 4);
+    expect(Math.min(...xs) + Math.max(...xs)).toBe(15);
+    expect(Math.min(...ys) + Math.max(...ys)).toBe(15);
+    expect(new Set(drawn.map((i) => tile(0x4d)[i]))).toEqual(new Set([1, 9]));
+  });
+
+  it("edges the board's top in light grey, not gold (the owner's, 2026-12-07)", () => {
+    for (const t of [0x7a, 0x7b, 0x7c, 0x7d]) expect(tile(t).includes(14), hex(t)).toBe(false);
+    expect(Array.from({ length: 16 }, (_, x) => at(0x7a, x, 1))).toEqual(Array(16).fill(7));
+  });
+
+  it("gives the nixie 1985's teal skin (the owner's, 2026-12-07)", () => {
+    for (const t of [0x84, 0x85]) {
+      expect(tile(t).includes(3), hex(t)).toBe(true);
+      expect(tile(t).includes(6), hex(t)).toBe(false);
+    }
+  });
+
+  it("draws the cyclops's head narrow, its one eye looking down, then up (the owner's, 2026-12-07)", () => {
+    for (const t of [0xd8, 0xd9, 0xda, 0xdb])
+      for (let y = 0; y < 6; y++) {
+        const runs = Array.from({ length: 16 }, (_, x) => at(t, x, y))
+          .map((v) => (v ? '#' : '.'))
+          .join('')
+          .split('.');
+        expect(Math.max(...runs.map((r) => r.length)), `${hex(t)} row ${y}`).toBeLessThanOrEqual(6);
+      }
+    // The eye: white over its blue pupil (looking down), then the pupil over the white (looking up) - never shut.
+    const eye = (t: number, top: number, foot: number): boolean =>
+      Array.from({ length: 15 * 16 }, (_, i) => i).some((i) => tile(t)[i] === top && tile(t)[i + 16] === foot);
+    for (const t of [0xd8, 0xd9]) expect(eye(t, 15, 1), hex(t)).toBe(true);
+    for (const t of [0xda, 0xdb]) expect(eye(t, 1, 15), hex(t)).toBe(true);
+  });
+
   it('lays the plain board so a row of boards is one, and closes its ends where the map says', () => {
     if (![0x7a, 0x7b, 0x7c, 0x7d].every((t) => fresh.includes(t))) return;
     const column = (t: number, x: number): number[] => Array.from({ length: 16 }, (_, y) => at(t, x, y));
