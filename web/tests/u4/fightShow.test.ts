@@ -4,7 +4,7 @@ import { Pad } from '../../src/game/io.ts';
 import type { Tiles } from '../../src/game/settings.ts';
 import { attackDir, fight, slayFoes, startFight, type CombatView } from '../../src/u4/game/combat.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
-import { foesTurn } from '../../src/u4/game/foes.ts';
+import { foesTurn, redCaster } from '../../src/u4/game/foes.ts';
 import { setAura } from '../../src/u4/game/aura.ts';
 import type { MagicView } from '../../src/u4/game/spellCard.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
@@ -254,6 +254,29 @@ describe("the foes' blows and missiles, and the hurt member's row (C_9BE5, C_978
     await foesTurn(f.g, view);
     expect(f.said.some((t) => t.endsWith(' Hit!'))).toBe(true);
     expect(drawn).toEqual(['tile 5,5 4d', 'tile 4,5 4d', 'tile 3,5 4d', 'tile 2,5 4d', 'row 0', 'tile 2,5 4d', 'row 0', 'clear']);
+  });
+
+  it("marks evil's sphere - the evil mage's, the liche's, the daemon's - for Enhanced to draw red, and no one else's (the owner's, 2026-12-07)", async () => {
+    expect([0xe0, 0xe4, 0xf0].map(redCaster)).toEqual([true, true, true]);
+    expect([0x20, 0x5e, 0x8a, 0xa4].map(redCaster)).toEqual([false, false, false, false]);
+    for (const [base, evil] of [
+      [0xe0, true],
+      [0x5e, false],
+    ] as const) {
+      const f = field([[6, 5]], 1, 6, base);
+      f.b.foes[0]!.hp = 80;
+      rolls(f.g, [100]);
+      const spheres: boolean[] = [];
+      const show: FightShow = {
+        tile: (_x, _y, t, red) => void (t === 0x4e && spheres.push(!!red)),
+        view: () => {},
+        clear: () => {},
+        row: () => {},
+      };
+      await foesTurn(f.g, { ...f.view, show });
+      expect(spheres.length, base.toString(16)).toBeGreaterThan(0);
+      expect(new Set(spheres), base.toString(16)).toEqual(new Set([evil]));
+    }
   });
 
   it('flashes the row of one a poison missile strikes, as 1985, poisoned or not', async () => {

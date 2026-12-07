@@ -21,8 +21,11 @@ import { markSnap } from './snap.ts';
 
 /** What the fight's screen draws for a show (play.ts). */
 export interface FightShow {
-  /** The view as it was last drawn, with Ultima IV's `tile` on field square (x, y) in place of what stands there. */
-  tile(x: number, y: number, tile: number): void;
+  /**
+   * The view as it was last drawn, with Ultima IV's `tile` on field square (x, y) in place of what stands there; `evil`,
+   * the sphere (4E) as evil's casters cast it, red in Enhanced (the owner's, 2026-12-07).
+   */
+  tile(x: number, y: number, tile: number, evil?: boolean): void;
   /** The view as it was last drawn, nothing laid on it. */
   view(): void;
   /** The view drawn afresh from the fight as it stands now (C_3C54 with hit_tile 0). */
@@ -57,11 +60,17 @@ export const VICTORY_MS = 500;
 export const stepBeat = (foes: number): number => Math.min(FOE_STEP_MS, Math.floor(FOES_STEPS_MS / Math.max(foes, 1)));
 
 /** The tile flown along `squares` (field squares, in order), a square at a time. */
-export async function fly(g: U4Game, view: Shows, squares: readonly (readonly [number, number])[], tile: number): Promise<void> {
+export async function fly(
+  g: U4Game,
+  view: Shows,
+  squares: readonly (readonly [number, number])[],
+  tile: number,
+  evil = false,
+): Promise<void> {
   const show = view.show;
   if (!show) return;
   for (const [x, y] of squares) {
-    show.tile(x, y, tile);
+    show.tile(x, y, tile, evil);
     await g.p.sleep(SQUARE_MS);
   }
 }
@@ -87,12 +96,12 @@ export async function burst(g: U4Game, view: Shows, x: number, y: number, magic:
  * A member struck (C_96B9's, C_9764's): their row inverted on the panel, `tile` (0 none: a blow's hurt) on them, the
  * hurt's sounds played - with Enhanced's burst where it does `harm` - then the row put back and the view afresh.
  */
-export async function hurtShown(g: U4Game, view: Shows, m: number, tile: number, harm: boolean): Promise<void> {
+export async function hurtShown(g: U4Game, view: Shows, m: number, tile: number, harm: boolean, evil = false): Promise<void> {
   const show = view.show;
   const at = g.battle?.party[m];
   if (!show || !at) return;
   show.row(m);
-  if (tile) show.tile(at.x, at.y, tile);
+  if (tile) show.tile(at.x, at.y, tile, evil);
   await Promise.all([shownFor(g, view, HIT_MS), harm ? burst(g, view, at.x, at.y, false) : undefined]);
   show.row(m);
   show.clear();
