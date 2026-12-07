@@ -10,7 +10,7 @@
  * stand in the party. The Avatar is drawn in the player's own look (GameCore.appearance), as Ultima V's.
  */
 
-import { type Appearance, FIGURES, figureBase, LADY, TRADE_FIGURE } from '../../game/appearance.ts';
+import { type Appearance, FIGURES, LADY } from '../../game/appearance.ts';
 import { presetLook } from '../../game/companionLooks.ts';
 import type { Dressing } from '../../game/io.ts';
 import type { U4Game } from './game.ts';
@@ -27,13 +27,6 @@ export const CLASS_FIGURE: readonly string[] = ['Mage', 'Bard', 'Knight', 'Druid
  */
 export const companionPreset = (name: string): Appearance =>
   presetLook(name, FIGURES.find((f) => f.name === CLASS_FIGURE[CLASS_COMPANION.indexOf(name)])?.hairShows ?? false);
-
-/**
- * The art's cell a companion in `look` is drawn in, for `cell`, a frame of their class's figure: the same frame of the
- * figure they chose at a mirror, or `cell` itself where their look is their trade's (TRADE_FIGURE).
- */
-export const lookCell = (look: Appearance, cell: number): number =>
-  look.figure === TRADE_FIGURE ? cell : figureBase(look.figure) + (cell & 3);
 
 /** The name member `m`'s look is kept by (Ultima V keeps a companion's by name): their class's companion's; none for the Avatar. */
 export function companionKey(g: U4Game, m: number): string | undefined {

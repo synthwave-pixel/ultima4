@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { presetLook } from '../../src/game/companionLooks.ts';
-import { DEFAULT_APPEARANCE, FIGURES, TRADE_FIGURE, type Appearance } from '../../src/game/appearance.ts';
-import { CLASS_COMPANION, companionKey, companionLook, lookCell, memberDressing } from '../../src/u4/game/dressing.ts';
+import { DEFAULT_APPEARANCE, FIGURES, figureFrame, type Appearance } from '../../src/game/appearance.ts';
+import { CLASS_COMPANION, companionKey, companionLook, memberDressing } from '../../src/u4/game/dressing.ts';
 import { artTile, partyFigures, type PartyWalk } from '../../src/u4/game/viewArt.ts';
 import { avatarLady } from '../../src/u4/game/game.ts';
 import { useStore } from '../../src/game/keyStore.ts';
@@ -85,9 +85,10 @@ describe('the looks made at the mirror, worn', () => {
     const walk = { frame: () => 1 } as unknown as PartyWalk;
     const [, jaana, mariah] = partyFigures(g, walk);
     const druid = artTile(g, 0x26 + 1);
-    expect(jaana.tile).toBe(FIGURES[robes].base! + (druid & 3));
-    expect(mariah.tile).toBe(artTile(g, 0x20 + 1));
-    expect(lookCell({ ...red, figure: TRADE_FIGURE }, druid)).toBe(druid);
+    // Her class's frame, dressed in the robes' same step (the art's figureFrame); Mariah in her class's.
+    expect(jaana).toMatchObject({ tile: druid, dress: { look: { figure: robes } } });
+    expect(figureFrame(jaana.tile, jaana.dress!.look.figure)).toBe(FIGURES[robes].base! + (druid & 3));
+    expect(figureFrame(mariah.tile, mariah.dress!.look.figure)).toBe(artTile(g, 0x20 + 1));
   });
 
   it('keeps the look with the companion when the party’s order changes (New Order)', () => {

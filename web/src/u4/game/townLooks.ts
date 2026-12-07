@@ -16,7 +16,7 @@
 import { type Appearance, HAIR, HUES, SKIN, TRADE_FIGURE } from '../../game/appearance.ts';
 import type { Figure } from '../../game/io.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
-import { CLASS_COMPANION, companionPreset, lookCell } from './dressing.ts';
+import { CLASS_COMPANION, companionPreset } from './dressing.ts';
 import type { U4Game } from './game.ts';
 
 /** The townsman's tile (52), and the shepherd's (2E) whose figure the townsmen who talk walk in. */
@@ -70,7 +70,7 @@ export function townsfolkFigure(g: U4Game, r: U4Remastered, slot: number): Figur
   const look = companion ? (g.companionLooks.get(companion) ?? companionPreset(companion)) : townLook(g.s.location, town.floor, slot);
   const frame = tile & 1;
   const women = r.women[draw(g.s.location, town.floor, slot, 4) % Math.max(1, r.women.length)];
-  const cell = trade ? lookCell(look, r.tileOf[tile]) : lady && women ? women[frame] : r.tileOf[SHEPHERD + frame];
+  const cell = trade ? r.tileOf[tile] : lady && women ? women[frame] : r.tileOf[SHEPHERD + frame];
   return { tile: cell, tint: 0, dress: { look, lady } };
 }
 

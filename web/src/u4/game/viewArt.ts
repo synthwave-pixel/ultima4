@@ -10,12 +10,12 @@
  * painted between squares by Ultima V's own painters.
  */
 
-import { DEFAULT_APPEARANCE } from '../../game/appearance.ts';
+import { DEFAULT_APPEARANCE, TRADE_FIGURE } from '../../game/appearance.ts';
 import type { Dressing, Figure, Place, ViewCell } from '../../game/io.ts';
 import { ASLEEP_ART, CORPSE_ART, type U4Remastered } from '../ui/remastered.ts';
 
 export { ASLEEP_ART, CORPSE_ART };
-import { lookCell, memberDressing } from './dressing.ts';
+import { memberDressing } from './dressing.ts';
 import { dungeonLight } from './corridorView.ts';
 import { enhanced, remastered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
@@ -61,7 +61,7 @@ export interface ViewScene {
 /** The Avatar's own walking figure's cells, in the art's numbers: the player's look in them is the Avatar's alone. */
 const AVATAR_FIGURE: ReadonlySet<number> = new Set([0x14c, 0x14d, 0x14e, 0x14f]);
 /** How anyone else in that figure is dressed: the default look (as before the mirror, plan 8g). */
-const PLAIN: Dressing = { look: DEFAULT_APPEARANCE, lady: false };
+const PLAIN: Dressing = { look: { ...DEFAULT_APPEARANCE, figure: TRADE_FIGURE }, lady: false };
 
 /** The grounds things stand on (Ultima V's GROUNDS, world.ts): swamp, grass, brush, the tiled, brick and wooden floors. */
 export const U4_GROUNDS: ReadonlySet<number> = new Set([0x03, 0x04, 0x05, 0x16, 0x3e, 0x3f]);
@@ -449,8 +449,9 @@ export function lineMembers(statuses: readonly string[]): number[] {
 
 /**
  * The living members in marching order, as Ultima V's partyFigures: in the frame of their walk, tinted by state, in the
- * art's tiles - in Remastered the Avatar as Ultima V draws the Avatar (AVATAR_FRAMES), each companion the figure their
- * look has (their class's, or one chosen at a mirror) dressed by class (dressing.ts); in PC EGA each their class's tile. With `line`, only those who walk in a
+ * art's tiles - in Remastered the Avatar as Ultima V draws the Avatar (AVATAR_FRAMES), each companion their class's
+ * figure dressed by class (dressing.ts) - drawn in the figure they chose at a mirror, where they chose one, as the
+ * art dresses a figure (StandardArt's figureFrame); in PC EGA each their class's tile. With `line`, only those who walk in a
  * town's line (lineMembers).
  */
 export function partyFigures(g: U4Game, walk: PartyWalk, line = false): Figure[] {
@@ -461,12 +462,10 @@ export function partyFigures(g: U4Game, walk: PartyWalk, line = false): Figure[]
   for (const m of members) {
     const p = g.s.members[m];
     const frame = walk.frame(m);
-    const dress = r ? memberDressing(g, m) : null;
-    const tile = artTile(g, 0x20 + p.cls * 2 + frame);
     out.push({
-      tile: r && m === 0 ? AVATAR_FRAMES[frame] : dress ? lookCell(dress.look, tile) : tile,
+      tile: r && m === 0 ? AVATAR_FRAMES[frame] : artTile(g, 0x20 + p.cls * 2 + frame),
       tint: FIGURE_TINT[p.status] ?? 0,
-      dress,
+      dress: r ? memberDressing(g, m) : null,
     });
   }
   return out;
@@ -480,9 +479,7 @@ export function fighterFigure(g: U4Game, i: number, tile: number): Figure {
   const r = remastered(g);
   if (r && g.s.members[i].status === 'S') return ASLEEP_FIGURE;
   const awakeAvatar = i === 0 && g.s.members[0].status !== 'S';
-  const dress = memberDressing(g, i);
-  const cell = artTile(g, tile);
-  return { tile: r && awakeAvatar ? AVATAR_FRAMES[0] : r && dress ? lookCell(dress.look, cell) : cell, tint: 0, dress };
+  return { tile: r && awakeAvatar ? AVATAR_FRAMES[0] : artTile(g, tile), tint: 0, dress: memberDressing(g, i) };
 }
 
 /** Where the party stands (`key` its map and floor): a step from `was`, the square left at the trail's head (seven kept). */

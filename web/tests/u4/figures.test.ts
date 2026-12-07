@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIGURES, figureBase, offeredFigures } from '../../src/game/appearance.ts';
+import { FIGURES, figureBase, offeredFigures, TRADE_FIGURE } from '../../src/game/appearance.ts';
 import { hasRegions, labels } from '../../src/ui/avatarRegions.ts';
 import { figureArt } from '../../src/ui/figureArt.ts';
 import { indices } from '../../src/ui/originals.ts';
@@ -56,6 +56,21 @@ describe('the shared figures in Ultima IV', () => {
       expect([r.tileOf[0x26 + 2 * k], r.tileOf[0x27 + 2 * k]], art).toEqual(shown[art].map((n) => figureCellOf(art) + n));
       expect(r.art.figure(r.tileOf[0x26 + 2 * k]).some((v) => v >>> 24 !== 0)).toBe(true);
     });
+  });
+
+  it('draws a companion who chose the robes in them, in the step of their class’s walk, in their colours', () => {
+    const robes = FIGURES.findIndex((f) => f.name === 'Robes');
+    const look = { figure: robes, skin: 2, hair: 3, main: 5, trim: 9 };
+    const druid = r.tileOf[0x27];
+    try {
+      r.art.dressing = { look, lady: true };
+      const chosen = r.art.figure(druid);
+      r.art.dressing = { look: { ...look, figure: TRADE_FIGURE }, lady: true };
+      expect(chosen).toEqual(r.art.figure(figureCellOf('robes') + (druid & 3)));
+      expect(chosen).not.toEqual(r.art.figure(druid));
+    } finally {
+      r.art.dressing = null;
+    }
   });
 
   it('dresses a townswoman without a trade in the robes, standing and striding', () => {
