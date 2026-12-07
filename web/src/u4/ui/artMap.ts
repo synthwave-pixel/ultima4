@@ -23,7 +23,7 @@
  *   new at <tile>     new art drawn in Ultima V's tile's place (hex), not a cell of its own: the art takes it for that
  *                     tile, so Ultima V's animator rolls it and the map's painters (the shores, the sea's depths) paint
  *                     it as they paint Ultima V's; where the sheet has none, Ultima V's tile itself
- *   plate <glyph>     a sign's letter on its plate, drawn from the port's own lettering (standard-font.png); `-` the
+ *   plate <glyph>     a sign's letter on its plate, 1985's own letter (the player's SHAPES.EGA) in bone; `-` the
  *                     plain plate, `[` `]` `[]` its left, right or both ends closed
  *
  * A note beginning "check:" marks a row still to be judged by eye on the dev page.
@@ -142,7 +142,7 @@ const MAP = `
 5F  Lord British 2  u5 17d  frame 2
 
 # The signs' letters on the board, and the board (nothing of Ultima IV's lettering shipped)
-60  sign A  plate A  the port's lettering on a plate
+60  sign A  plate A  1985's letter on the board, in bone
 61  sign B  plate B  as 60
 62  sign C  plate C  as 60
 63  sign D  plate D  as 60

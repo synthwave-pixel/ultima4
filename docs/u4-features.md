@@ -77,8 +77,8 @@ questions it is in (three, in her knockout of seven); the others she sets
 against each other fall by chance. Each win raises that virtue and adds
 its gifts to strength, dexterity or intelligence, so the virtue you name
 starts strongest and the Avatar, of its class, sets out from its town. In Remastered
-the signs' letters are gilt cut into the board, lit above and shaded
-below, where they were one flat yellow.
+the signs keep 1985's own letters, painted in bone on the wooden board,
+lit above and shaded below.
 
 **Your own Avatar.** In the Remastered look a new character chooses a
 figure, skin, hair and clothes before a mirror, and Party looks on the

@@ -226,89 +226,67 @@ describe("Remastered for Ultima IV, from the bake and the player's own tiles", (
     }
   });
 
-  it("letters a plate from the port's lettering, in its edges, where the plain board is a plate (8c's rows)", () => {
-    const plated = ART_MAP.map((row) =>
-      row.u4 === 0x7a ? { ...row, source: { kind: 'plate' as const, glyph: '', left: false, right: false } } : row,
-    );
-    const r = makeArt(true, plated);
-    const plates = plated.flatMap((row) => (row.source.kind === 'plate' ? [{ u4: row.u4, ...row.source }] : []));
-    const lettered = plates.find((p) => p.glyph !== '')!;
-    const a = r.art.figure(r.tileOf[lettered.u4]);
-    const code = lettered.glyph.charCodeAt(0);
-    const glyph = (r.art.font ?? new Uint8Array()).subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
-    let ink = 0;
-    for (let y = 4; y < 60; y++)
-      for (let x = 0; x < 64; x++) {
-        const on = glyph[(y >> 1) * 32 + (x >> 1)] !== 0;
-        if (on) ink++;
-        expect(a[y * CELL + x] === rgba(TONED[11]), `(${x}, ${y})`).toBe(on);
-      }
-    expect(ink).toBeGreaterThan(100);
-    for (const x of [0, 31, 63]) expect([a[x], a[3 * CELL + x], a[60 * CELL + x]]).toEqual(Array(3).fill(rgba(TONED[13])));
-  });
+  /** 1985's sign letter (SHAPES.EGA tile `t`): its cyan pixels, 16 by 16 - the rest its black and its plate's rims. */
+  const letter1985 = (t: number): ((x: number, y: number) => boolean) => {
+    const shapes = u4Files().get('SHAPES.EGA');
+    return (x, y) => x >= 0 && y >= 0 && x < 16 && y < 16 && ((shapes[t * 128 + y * 8 + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15) === 3;
+  };
+  /** A square's pixel's place in 1985's tile: each of 1985's pixels CELL / 16 a side. */
+  const at1985 = (i: number): [number, number] => [Math.floor((i % CELL) / (CELL / 16)), Math.floor(i / CELL / (CELL / 16))];
 
-  it('draws the plates plain where there is no lettering: the board as it is', () => {
-    const plain = make(false);
-    const board = plain.art.figure(plain.tileOf[0x7a]);
-    for (const row of ART_MAP) if (row.source.kind === 'plate') expect(plain.art.figure(plain.tileOf[row.u4])).toEqual(board);
-  });
-
-  it("letters each sign on the plain board's square in the letters' gilt, lit above and shaded below, its shadow on the wood (plan 8f; the owner's, 2026-12-01)", () => {
+  it("letters each sign in 1985's own letter, pixel for pixel, on the plain board's square: bone, lit above and shaded below, its shadow on the wood (the owner's, 2026-12-07)", () => {
+    expect([LETTER_INK, LETTER_LIGHT, LETTER_SHADE]).toEqual([0xd2c8b0, 0xebe4d2, 0x8f8672]);
     const board = r.art.figure(r.tileOf[0x7a]);
-    const font = r.art.font ?? new Uint8Array();
-    const gilt = [LETTER_INK, LETTER_LIGHT, LETTER_SHADE].map(rgba);
+    const bone = [LETTER_INK, LETTER_LIGHT, LETTER_SHADE].map(rgba);
+    const all = new Set<number>();
     for (const row of ART_MAP) {
-      if (row.source.kind !== 'plate') continue;
-      const code = row.source.glyph.charCodeAt(0);
-      const glyph = font.subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
-      const on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < 32 && y < 32 && glyph[y * 32 + x] !== 0;
+      if (row.source.kind !== 'plate' || !row.source.glyph) continue;
+      const on = letter1985(row.u4);
       const a = r.art.figure(r.tileOf[row.u4]);
       const seen = new Set<number>();
       let [ink, shadow] = [0, 0];
       for (let i = 0; i < CELL * CELL; i++) {
-        const [x, y] = [(i % CELL) >> 1, Math.floor(i / CELL) >> 1];
+        const [x, y] = at1985(i);
         const at = `${row.name} (${i % CELL}, ${Math.floor(i / CELL)})`;
         if (on(x, y)) {
           ink++;
-          expect(gilt, at).toContain(a[i]);
+          expect(bone, at).toContain(a[i]);
           seen.add(a[i]);
-          // Its top edge lit, as the frame's bevel.
           if (!on(x, y - 1)) expect(a[i], at).toBe(rgba(LETTER_LIGHT));
         } else if (board[i] >>> 24 === 0xff && (on(x - 1, y - 1) || on(x, y - 1) || on(x - 1, y))) {
           shadow++;
-          // The wood in the letter's shadow: darker than the board, never the board itself.
           const lum = (c: number): number => (c & 0xff) + ((c >>> 8) & 0xff) + ((c >>> 16) & 0xff);
-          expect(lum(a[i]), at).toBeLessThanOrEqual(lum(board[i]));
+          expect(lum(a[i]), at).toBeLessThan(lum(board[i]));
         } else expect(a[i], at).toBe(board[i]);
       }
-      expect(ink, row.name).toBeGreaterThan(40);
+      expect(ink, row.name).toBeGreaterThan(20 * (CELL / 16) ** 2);
       expect(shadow, row.name).toBeGreaterThan(10);
-      expect(seen.size, `${row.name}: light, gilt and shade`).toBe(3);
+      // Every letter lit and shaded; a stroke one pixel wide (1985's I) has no bone between.
+      expect(seen.has(rgba(LETTER_LIGHT)) && seen.has(rgba(LETTER_SHADE)), row.name).toBe(true);
+      for (const c of seen) all.add(c);
     }
+    expect(all.size).toBe(3);
   });
 
-  it("letters the signs on 8c's opaque plate where the new sheet is not to be had (review): its edges, its ink, every letter's", () => {
+  it("letters the signs from 1985's tiles without the port's font: the font is not what they are lettered in", () => {
+    const plain = make(false);
+    for (const row of ART_MAP)
+      if (row.source.kind === 'plate' && row.source.glyph)
+        expect(plain.art.figure(plain.tileOf[row.u4]), row.name).toEqual(r.art.figure(r.tileOf[row.u4]));
+  });
+
+  it("letters the signs on 8c's opaque plate where the new sheet is not to be had (review): its edges, and 1985's letter in its ink", () => {
     const r = makeArt(true, ART_MAP, false);
-    const font = r.art.font ?? new Uint8Array();
     for (const row of ART_MAP) {
-      if (row.source.kind !== 'plate') continue;
-      const code = row.source.glyph.charCodeAt(0);
-      const glyph = font.subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
+      if (row.source.kind !== 'plate' || !row.source.glyph) continue;
+      const on = letter1985(row.u4);
       const a = r.art.figure(r.tileOf[row.u4]);
       expect(
         a.every((v) => v >>> 24 === 0xff),
         row.name,
       ).toBe(true); // opaque, not 1985's plate lifted off its black
       for (const x of [0, 31, 63]) expect([a[x], a[60 * CELL + x]], row.name).toEqual([rgba(TONED[13]), rgba(TONED[13])]);
-      let [ink, want] = [0, 0];
-      for (let y = 4; y < 60; y++)
-        for (let x = 0; x < CELL; x++) {
-          const on = glyph[(y >> 1) * 32 + (x >> 1)] !== 0;
-          if (on) want++;
-          if (a[y * CELL + x] === rgba(TONED[11])) ink++;
-        }
-      expect(ink, row.name).toBe(want);
-      expect(ink, row.name).toBeGreaterThan(40);
+      for (let i = 4 * CELL; i < 60 * CELL; i++) expect(a[i] === rgba(TONED[11]), `${row.name} ${i}`).toBe(on(...at1985(i)));
     }
   });
 

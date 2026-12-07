@@ -197,30 +197,38 @@ const INK = TONED[11];
 /** The edges' width: a pixel of the original's, at the art's grain. */
 const RIM = HI;
 
-/** A sign's plate (CELL x CELL, opaque), its letter the lettering's glyph doubled (32 to 64): none without a font. */
-function plate(p: { glyph: string; left: boolean; right: boolean }, font: Uint8Array | null): Uint32Array {
+/** 1985's sign letter, SHAPES.EGA's tile `t`: whether its pixel (x, y) is the letter's (its cyan), not its black or rims. */
+function letter1985(shapes: Uint8Array, t: number): (x: number, y: number) => boolean {
+  return (x, y) => x >= 0 && y >= 0 && x < 16 && y < 16 && ((shapes[t * 128 + y * 8 + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15) === 3;
+}
+
+/** Each of 1985's pixels CELL / 16 a side: a square's pixel `i`'s place in 1985's tile. */
+const SCALE = CELL / 16;
+const at1985 = (i: number): [number, number] => [Math.floor((i % CELL) / SCALE), Math.floor(i / CELL / SCALE)];
+
+/** A sign's plate (CELL x CELL, opaque), its letter 1985's own (SHAPES.EGA's tile `t`), each pixel SCALE a side. */
+function plate(p: { glyph: string; left: boolean; right: boolean }, shapes: Uint8Array, t: number): Uint32Array {
   const out = new Uint32Array(CELL * CELL).fill(rgba(PLATE));
-  const glyph = font && p.glyph ? font.subarray((p.glyph.charCodeAt(0) - 0x20) * 1024, (p.glyph.charCodeAt(0) - 0x1f) * 1024) : null;
-  for (let y = 0; y < CELL; y++)
-    for (let x = 0; x < CELL; x++) {
-      const edge = y < RIM || y >= CELL - RIM || (p.left && x < RIM) || (p.right && x >= CELL - RIM);
-      if (edge) out[y * CELL + x] = rgba(EDGE);
-      else if (glyph?.[(y >> 1) * 32 + (x >> 1)]) out[y * CELL + x] = rgba(INK);
-    }
+  const on = p.glyph ? letter1985(shapes, t) : () => false;
+  for (let i = 0; i < CELL * CELL; i++) {
+    const [x, y] = [i % CELL, Math.floor(i / CELL)];
+    const edge = y < RIM || y >= CELL - RIM || (p.left && x < RIM) || (p.right && x >= CELL - RIM);
+    if (edge) out[i] = rgba(EDGE);
+    else if (on(...at1985(i))) out[i] = rgba(INK);
+  }
   return out;
 }
 
-/** The letters' ink on the board (plan 8f): the toned yellow, gilt on the dark wood (and on 1985's plate, where it stands in). */
-export const LETTER_INK = TONED[14];
 /**
- * The gilt's light and shade (the owner's, 2026-12-01: the letters were flat): its top and left edges lit, its foot
- * and right edges in shade, as the frame's copper is bevelled - and the board under a letter's lower right in its
- * shadow, so each letter stands carved and gilt on the wood rather than painted flat.
+ * The letters' ink on the board: bone, as a painted inn sign's (the owner's, 2026-12-07: 1985's letters, the gilt too
+ * garish beside the rest of the tiles) - its top and left edges lit, its foot and right edges in shade, and the board
+ * under a letter's lower right in its shadow (the owner's, 2026-12-01: the letters were flat).
  */
-export const LETTER_LIGHT = 0xf8ecb0;
-export const LETTER_SHADE = 0xa8822e;
+export const LETTER_INK = 0xd2c8b0;
+export const LETTER_LIGHT = 0xebe4d2;
+export const LETTER_SHADE = 0x8f8672;
 /** How much of the board's light its letters' shadow leaves. */
-const SHADOW = 0.4;
+const SHADOW = 0.45;
 
 /**
  * A colour (RGBA in memory order) darkened to `k` of its light - never quite black, the figures' outline's colour
@@ -233,15 +241,12 @@ const dimmed = (c: number, k: number): number =>
     Math.max(1, Math.round((c & 0xff) * k))) >>>
   0;
 
-/** A sign's letter on the plain board's square (`board`, CELL x CELL), the lettering's glyph doubled: the board alone without a font. */
-function lettered(board: Uint32Array, glyph: string, font: Uint8Array | null): Uint32Array {
+/** A sign's letter, 1985's own (SHAPES.EGA's tile `t`), on the plain board's square (`board`, CELL x CELL), each pixel SCALE a side. */
+function lettered(board: Uint32Array, shapes: Uint8Array, t: number): Uint32Array {
   const out = board.slice();
-  if (!font || !glyph) return out;
-  const code = glyph.charCodeAt(0);
-  const g = font.subarray((code - 0x20) * 1024, (code - 0x1f) * 1024);
-  const on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < 32 && y < 32 && !!g[y * 32 + x];
+  const on = letter1985(shapes, t);
   for (let i = 0; i < CELL * CELL; i++) {
-    const [x, y] = [(i % CELL) >> 1, ((i / CELL) | 0) >> 1];
+    const [x, y] = at1985(i);
     if (on(x, y)) {
       const ink = !on(x, y - 1) || !on(x - 1, y) ? LETTER_LIGHT : !on(x, y + 1) || !on(x + 1, y) ? LETTER_SHADE : LETTER_INK;
       out[i] = rgba(ink);
@@ -260,8 +265,8 @@ const BOARD = 0x7a;
  * row's new tile (`fresh`, newArt.ts: plan 8f) where its sheet has one, else - and for an `own` row - the player's own
  * tile (`shapes`, SHAPES.EGA), put in their cells of the same buffer and drawn by the same original(), lifted off
  * black; a `new at` row's new tile over its Ultima V tile's bytes, drawn as that tile is (Ultima V's own where the
- * sheet has none); the signs' letters lettered as `lettering` is on the new board's square where the new sheet draws
- * it, else on 8c's opaque plate (plate()) - never on 1985's plain plate lifted off its black.
+ * sheet has none); the signs' letters 1985's own (the player's SHAPES.EGA) on the new board's square where the new
+ * sheet draws it, else on 8c's opaque plate (plate()) - never on 1985's plain plate lifted off its black.
  */
 export function remasteredArt(
   sheet: Uint32Array,
@@ -324,7 +329,8 @@ export function remasteredArt(
   );
   const board = map[BOARD]?.source.kind === 'new' && fresh?.drawn.has(BOARD) ? art.figure(tileOf[BOARD]) : null;
   for (const r of map)
-    if (r.source.kind === 'plate') art.put(own.get(r.u4)!, board ? lettered(board, r.source.glyph, art.font) : plate(r.source, art.font));
+    if (r.source.kind === 'plate')
+      art.put(own.get(r.u4)!, board ? (r.source.glyph ? lettered(board, shapes, r.u4) : board.slice()) : plate(r.source, shapes, r.u4));
   const ashoreOf = tileOf.slice();
   for (const r of ASHORE) if (r.source.kind === 'u5' || r.source.kind === 'sheet') ashoreOf[r.u4] = whole.get(r.u4) ?? r.source.tile;
   // A thing, never outlined as a figure is.
