@@ -55,9 +55,9 @@ spell and the telescope keep 1985's size and window - the 32 by 32
 squares round the party, four pixels a square - but in Remastered each
 square is drawn as its own tile, shrunk, with the ground laid under what
 stands on it, and the party as its own figure, blinking. The other looks
-keep 1985's dots. In Enhanced the picture is framed and named under it:
-Gem, View spell or Telescope. In Modern and Story it also shows who stands
-there - the creatures, the townsfolk and the ships and horses
+keep 1985's dots. In Modern and Story, on either screen, the picture is
+framed and named under it (Gem, View spell or Telescope) and shows who
+stands there - the creatures, the townsfolk and the ships and horses
 left about (a yellow dot in 1985's dots); Classic shows the ground alone,
 as 1985 did. A dungeon's map is as it was.
 

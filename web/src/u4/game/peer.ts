@@ -53,11 +53,11 @@ export interface VisionView {
   window?(): Window;
 }
 
-/** What showed the party the map, named under it in Enhanced. */
+/** What showed the party the map, named under it in Modern and Story. */
 export type Vision = 'gem' | 'spell' | 'telescope';
 const VISION_NAMES: Record<Vision, string> = { gem: 'Gem', spell: 'View spell', telescope: 'Telescope' };
 
-/** The frame round the picture in Enhanced (Ultima V's look.ts GEM_FRAME), half a character out from it. */
+/** The frame round the picture in Modern and Story (Ultima V's look.ts GEM_FRAME), half a character out from it. */
 const FRAME: [number, number, number, number] = [0x1c, 0x1c, 0xa3, 0xa3];
 /** The text row of the picture's name, and the view's columns it is centred in (Ultima V's). */
 const CAPTION_ROW = 21;
@@ -143,8 +143,8 @@ function caption(g: U4Game, name: string): void {
 /**
  * C_B9EF's wait: `map` shown till a key is pressed, the party's square (if shown) flashing - in Retro a column of its
  * cell at a time, as Gra_dot_XOR flashed it; in Enhanced the whole cell, as Ultima V's viewGem, and in Remastered the
- * party's own figure blinking on its square - then the view again. Enhanced frames the picture and names `how` under
- * it (Ultima V's); `figures` are who stands there (vision).
+ * party's own figure blinking on its square - then the view again. Modern and Story frame the picture and name `how`
+ * under it (Ultima V's); `figures` are who stands there (vision).
  */
 export async function showVision(
   g: U4Game,
@@ -157,7 +157,9 @@ export async function showVision(
   const d = g.draw;
   const art = drawVision(g, map, figures);
   const whole = enhanced(g);
-  if (whole) {
+  // Framed and named by the rules, as Ultima V's: Modern and Story on either screen, Classic 1985's bare picture.
+  const framed = eased(g.options);
+  if (framed) {
     d.pen = Colour.blue;
     const [x1, y1, x2, y2] = FRAME;
     d.line(x1, y1, x2, y1);
@@ -193,7 +195,7 @@ export async function showVision(
   g.p.breakHolds?.();
   g.p.flushKeys();
   await g.p.waitKey(flash);
-  if (whole) d.chromeBox?.(null);
+  if (framed) d.chromeBox?.(null);
   view.draw();
 }
 

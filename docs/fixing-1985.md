@@ -608,9 +608,9 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   same map, no gem spent (plan 5b's stub gone).
   The port's, from Ultima V (2026-12-05: its look.ts viewGem): in Remastered each square is its own tile, shrunk, the
   ground round a thing laid under it (viewArt.ts groundNear), and the party its own figure, blinking (falling back to
-  the dots where the art cannot be drawn); in Enhanced the picture is framed and named (Gem, View spell, Telescope); in
-  Modern and Story the creatures, townsfolk and craft in 1985's NPC table stand on their squares, a yellow dot in the
-  dots. Classic's picture is 1985's ground. The dungeon's level map (C_C23B) is unchanged (gemView.test).
+  the dots where the art cannot be drawn); in Modern and Story, on either screen, the picture is framed and named (Gem,
+  View spell, Telescope, by the rules as Ultima V's: the owner's, 2026-12-06) and the creatures, townsfolk and craft in
+  1985's NPC table stand on their squares, a yellow dot in the dots. Classic's picture is 1985's bare ground. The dungeon's level map (C_C23B) is unchanged (gemView.test).
 - **The night's healing (design: the Apple II's in Classic; the PC's in Story and Modern, the owner's).** Both heal each
   member alive by 99 and a roll masked with 0x77. The Apple adds it in BCD, so the roll is its two digits, each 0-7
   (0-77); the PC read the same mask as binary (0-119), about 21 more on average. Classic the Apple's, Story and Modern

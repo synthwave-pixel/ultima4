@@ -146,7 +146,7 @@ describe('who stands in the gem’s window (Modern and Story)', () => {
   });
 });
 
-describe('the gem’s frame and its name (Enhanced)', () => {
+describe('the gem’s frame and its name (Modern and Story)', () => {
   const caption = (p: FakePlatform): string => p.rows[21].slice(1, 23).join('').trim();
 
   it('frames the picture and names what showed it', async () => {
@@ -162,10 +162,19 @@ describe('the gem’s frame and its name (Enhanced)', () => {
     }
   });
 
-  it('keeps 1985’s bare picture in Retro', async () => {
+  it('frames and names it in Modern on the Retro screen too (Ultima V’s: by the rules)', async () => {
     const { g, p, c } = setUp('retro');
-    await showVision(g, { draw: () => {} }, new Uint8Array(1024).fill(GRASS), [2, 3], 'gem');
-    expect(caption(p)).toBe('');
-    expect(c.lines).toBe(0);
+    await showVision(g, { draw: () => {} }, new Uint8Array(1024).fill(GRASS), [2, 3], 'spell');
+    expect(caption(p)).toBe('View spell');
+    expect(c.lines).toBe(4);
+  });
+
+  it('keeps 1985’s bare picture in Classic, on either screen', async () => {
+    for (const look of ['remastered', 'retro'] as const) {
+      const { g, p, c } = setUp(look, 'classic');
+      await showVision(g, { draw: () => {} }, new Uint8Array(1024).fill(GRASS), [2, 3], 'gem');
+      expect(caption(p)).toBe('');
+      expect(c.lines).toBe(0);
+    }
   });
 });
