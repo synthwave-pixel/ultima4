@@ -206,8 +206,8 @@ async function visit(v: Visit, dialog: 'play' | 'log'): Promise<{ g: U4Game; p: 
  * the panel weighs a ware (shops.ts weighing), and nothing else changed (checked against the earlier digests).
  */
 const LOG_BEFORE: Record<string, string> = {
-  weapons: 'd03cb22c1106921a521ab2ec3e1281819d330c84',
-  armour: 'd76608e2dbf6ab7b981dc099d5afa3bf374400e4',
+  weapons: 'a95593f9a784c93475a2cf30f066f678df76c153', // (the choice echoed by its word since, its price left off)
+  armour: 'b06924363c74028580c0e9bd1045baaf49422fac',
   horses: '5d45f0ae493985fa827665e3b9f0cc4e569720b8',
   food: 'e1121e163246a3b976bdfa108f79408c7ecbcbaf',
   pub: '6b29a86497ff5f097632f6290231d864ee904652',
@@ -219,8 +219,8 @@ const LOG_BEFORE: Record<string, string> = {
   'healer-cure': '35e8289d23c8a443a4668f20beafe0c64a655d15',
   'weapons-sell': '5729925f103c1ba7cf7dd80eda0d159d2fd2f4a8',
   'pub-rumour': 'e7bd13229ccf4b4d6807943f95d36573a8d3b9fb',
-  'reagents-buy': '3c24645d359ab7c977d04978038e94d9cc1c972c', // (the pay dial's box a line taller since, for its Short! caption)
-  'guild-buy': '317d9c41ad1ef1aef2d797affee1a0eb7e76805e',
+  'reagents-buy': '2fdd2b4fdc0d2ce37769b01e9d2a322a15323045', // (the pay dial's box a line taller since, for its Short! caption)
+  'guild-buy': '82a2d771415f0345c197abddaa0357bfa719a551',
   'hawkwind-counsel': '60823d050d1d8e52aac71f234f7a6386bd484b16',
   'hawkwind-asleep': '0b44dad0b415ef8d1f26fceed0dc5e4fc26ee734',
   'inn-horse': '833123a7961c53ebd5b02a82cee302a17b902ebe',

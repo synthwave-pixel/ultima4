@@ -90,7 +90,8 @@ export async function ask(g: U4Game, title: string, items: Item[], start = 0): P
   const i = await choose(g, title, items, start, false, speech.talkMenu(g));
   // The view put back under it (play.ts restore): the next menu, smaller, is not drawn beside what is left of this one.
   await restoreView(g);
-  if (i >= 0) log(g, items[i].label.replace(/ {2,}/g, ' ')); // (a price column's spaces one: priced)
+  // The choice echoed by its word, its price left off ("Daggers 2gp": "Daggers"), as Ultima V's shops echo theirs.
+  if (i >= 0) log(g, items[i].label.replace(/\s+\d+gp$/, '').replace(/ {2,}/g, ' '));
   return i;
 }
 
