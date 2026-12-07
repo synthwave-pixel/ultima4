@@ -9,10 +9,23 @@
 
 import { gameFiles } from '../boot.ts';
 import { lzwDecompress } from '../data/lzw.ts';
-import { DEFAULT_APPEARANCE, FIGURES, HAIR, HUES, PEOPLE_SKIN, randomAppearance, SKIN, type Appearance } from '../game/appearance.ts';
+import {
+  DEFAULT_APPEARANCE,
+  FIGURES,
+  figureBase,
+  HAIR,
+  HUES,
+  offeredFigures,
+  PEOPLE_SKIN,
+  placeFigures,
+  randomAppearance,
+  SKIN,
+  type Appearance,
+} from '../game/appearance.ts';
 import { HI_WIDTH } from '../ui/framebuffer.ts';
 import { loadStandardArt } from '../ui/loadArt.ts';
-import { dress, labels, type Region } from '../ui/avatarRegions.ts';
+import { addMask, dress, labels, type Region } from '../ui/avatarRegions.ts';
+import { figureArt } from '../ui/figureArt.ts';
 import { indices, original, PEOPLE_RULES } from '../ui/originals.ts';
 import { CELL } from '../ui/standardArt.ts';
 
@@ -30,9 +43,37 @@ const hueName = (i: number): string => {
   return h === null ? 'as drawn' : typeof h === 'string' ? h : `${h}°`;
 };
 
+/**
+ * `tiles` with the shared figures (figureArt.ts) after Ultima V's 512, four frames each from 0x200, packed as TILES.16
+ * is - so this page draws, labels and dresses them as it does Ultima V's own - their masks given (addMask) and their
+ * places (placeFigures).
+ */
+function withSharedFigures(tiles: Uint8Array): Uint8Array {
+  const made = figureArt(tiles);
+  const out = new Uint8Array(tiles.length + made.size * 4 * 128);
+  out.set(tiles);
+  const bases: Record<string, number> = {};
+  let t = tiles.length / 128;
+  for (const f of FIGURES) {
+    const frames = f.art ? made.get(f.art) : undefined;
+    if (!frames) continue;
+    bases[f.name] = t;
+    addMask(
+      t,
+      frames.map((fr) => fr.mask),
+    );
+    for (const { px } of frames) {
+      for (let i = 0; i < 256; i += 2) out[t * 128 + (i >> 1)] = (px[i] << 4) | px[i + 1];
+      t++;
+    }
+  }
+  placeFigures(bases);
+  return out;
+}
+
 async function start(): Promise<void> {
   const files = await gameFiles();
-  const tiles = lzwDecompress(files.get('TILES.16'));
+  const tiles = withSharedFigures(lzwDecompress(files.get('TILES.16')));
   const art = await loadStandardArt();
   const main = $('page');
   if (!art) {
@@ -82,13 +123,15 @@ async function start(): Promise<void> {
   };
   /** Figure `f` in frame 0 as `look`: the original dressed through its regions. */
   const dressed = (f: number, look: Appearance): Uint32Array => {
-    const base = FIGURES[f].base;
+    const base = figureBase(f);
     return dress(original(tiles, base), indices(tiles, base), labels(tiles, base, 0), look);
   };
 
   // Regions: each figure's four frames, the original with its labelled pixels covered in their test colours.
   section('Regions');
-  FIGURES.forEach(({ name, base }) => {
+  // The figures this game has drawn (appearance.ts placeFigures), by their index in FIGURES.
+  const drawn = offeredFigures().map((f) => ({ ...FIGURES[f], base: figureBase(f), f }));
+  drawn.forEach(({ name, base }) => {
     const r = row(`${name} (${base.toString(16)})`);
     for (let frame = 0; frame < 4; frame++) {
       const ctx = cell(r, `frame ${frame}`);
@@ -127,18 +170,18 @@ async function start(): Promise<void> {
 
   // Skins, hair and hues: every figure, frame 0, one choice changed from the default.
   section('Skins');
-  FIGURES.forEach(({ name }, f) => {
+  drawn.forEach(({ name, f }) => {
     const r = row(name);
     SKIN.forEach((_, s) => put(cell(r, `skin ${s + 1}`), dressed(f, { ...DEFAULT_APPEARANCE, skin: s })));
   });
   section('Hair');
-  FIGURES.forEach(({ name }, f) => {
+  drawn.forEach(({ name, f }) => {
     const r = row(name);
     HAIR.forEach((h, k) => put(cell(r, h.name), dressed(f, { ...DEFAULT_APPEARANCE, hair: k })));
   });
   section('Hues: the main clothes, then the trim (the other as drawn)');
   for (const part of ['main', 'trim'] as const)
-    FIGURES.forEach(({ name }, f) => {
+    drawn.forEach(({ name, f }) => {
       const r = row(`${name}: ${part}`);
       HUES.forEach((_, k) => put(cell(r, hueName(k)), dressed(f, { ...DEFAULT_APPEARANCE, [part]: k })));
     });
@@ -151,7 +194,7 @@ async function start(): Promise<void> {
   const look: Appearance = { ...DEFAULT_APPEARANCE };
   const selects = new Map<keyof Appearance, HTMLSelectElement>();
   const choices: [keyof Appearance, string, string[]][] = [
-    ['figure', 'Figure', FIGURES.map((f) => f.name)],
+    ['figure', 'Figure', FIGURES.map((f) => f.name)], // one not drawn here is drawn as the Fighter
     ['skin', 'Skin', SKIN.map((_, i) => String(i + 1))],
     ['hair', 'Hair', HAIR.map((h) => h.name)],
     ['main', 'Clothes', HUES.map((_, i) => hueName(i))],
