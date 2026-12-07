@@ -38,10 +38,12 @@ art is shipped:
 
 - **Druid** (26-27), **tinker** (28-29), **paladin** (2A-2B), **ranger**
   (2C-2D): the druid the bard in a robe to the ankle with a snake-wound staff,
-  the tinker the townsman swinging a hammer, the paladin's the knight (Ultima
-  V's fighter companion with a plain pointed shield), the ranger the fighter
-  turned about with a bow and no sword. They replace the borrowed Avatar on the
-  map and in fights.
+  the tinker the townsman swinging a hammer, the ranger the fighter (Ultima V's
+  fighter companion) turned about with a bow and no sword. The paladin wears
+  Ultima V's paladin, the Avatar's serpent shield (the owner's, 2026-12-07), from
+  a copy of its own, so the player's look never dresses a townsman; the knight
+  (the fighter with a plain pointed shield) is offered at the mirror. They
+  replace the borrowed Avatar on the map and in fights.
 - **Robes**: Ultima V's mage without staff, hat or beard, hair to the
   shoulders, arms at the sides. Gender-neutral, for anyone. It replaces the
   gown and the working dress first drawn here.
@@ -129,9 +131,8 @@ they are, but for evil magic, below.
   person's place in it every time, so a later change to the scheme may
   re-dress a town. That's only cosmetic.
 - **Companions:** each of Ultima IV's eight begins in their class's figure,
-  which is the one their class walks as, but for Dupre: the paladin wears the
-  Avatar's serpent shield (the Paladin), where the paladins of the towns keep
-  the knight's plain one. At the mirror a companion may choose any figure; drawn in it in the
+  the one their class walks as: Dupre, like the towns' paladins, in the
+  Avatar's serpent shield (the Paladin). At the mirror a companion may choose any figure; drawn in it in the
   party, in fights and waiting in their town, the same frame of it as their
   trade's tile shows.
 - **Figure list:** one list for both games, saved by index, grown only at its

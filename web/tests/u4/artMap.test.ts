@@ -72,14 +72,14 @@ describe('the Ultima IV-to-art map', () => {
     for (const t of [0x7a, 0x7b, 0x7c, 0x7d]) expect(row(t).source).toEqual({ kind: 'new' });
   });
 
-  it("draws the classes as their trade's Ultima V figure (decision 2(a)), the four Ultima V lacks as their own (the owner's, 2026-12-07)", () => {
+  it("draws the classes as their trade's Ultima V figure (decision 2(a)), the three Ultima V lacks as their own, the paladin in a copy of the Avatar's serpent shield (the owner's, 2026-12-07)", () => {
     expect([0x20, 0x22, 0x24, 0x2e].map((t) => u5(t) & ~3)).toEqual([0x140, 0x144, 0x148, 0x150]);
     expect([0x26, 0x28, 0x2a, 0x2c].map((t) => row(t).source)).toEqual(
       // Each from the frame its Ultima V figure's map tiles start at: the bard's first, the townsman's second, the fighter's third.
       [
         ['druid', 1],
         ['tinker', 2],
-        ['knight', 3],
+        ['paladin', 3],
         ['ranger', 3],
       ].map(([name, frame]) => ({ kind: 'figure', name, frame })),
     );

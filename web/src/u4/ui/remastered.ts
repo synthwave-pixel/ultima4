@@ -16,7 +16,7 @@ import { type Appearance, FIGURES, HAIR, HUES, PEOPLE_SKIN } from '../../game/ap
 import { addMask, dress, labels } from '../../ui/avatarRegions.ts';
 import { ART_MAP, ASHORE, type ArtRow } from './artMap.ts';
 import { figureArt } from '../../ui/figureArt.ts';
-import { FIGURE_CELLS_AT, SHARED_FIGURES, figureCellOf, packed } from './figures.ts';
+import { COPIED_FIGURES, FIGURE_ARTS, FIGURE_CELLS_AT, figureCellOf, packed } from './figures.ts';
 import { NEW_TILES_FILE, SHOTS, SHOT_TILES, newTilesFrom, type NewTiles, type ShotArt } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
 
@@ -339,7 +339,7 @@ export function remasteredArt(
   const shotCell = (t: number): number => redSphere + 1 + SHOT_TILES.indexOf(t);
   // Ultima IV's own mirror figures at their fixed cells (figures.ts), past everything else.
   if (redSphere + SHOT_TILES.length >= FIGURE_CELLS_AT) throw new Error("remasteredArt: Ultima IV's cells reach the figures'");
-  const last = FIGURE_CELLS_AT + 4 * SHARED_FIGURES.length - 1;
+  const last = FIGURE_CELLS_AT + 4 * FIGURE_ARTS.length - 1;
   const rowCells = sheetWidth / CELL;
   const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);
   grown.set(sheet);
@@ -381,6 +381,19 @@ export function remasteredArt(
       standIns.push(base + n);
     });
     masks.push([base, frames.map((d) => d.mask)]);
+  }
+  // Ultima V's figures the map draws from copies (figures.ts COPIED_FIGURES), each frame with its regions as a mask.
+  for (const [key, from] of Object.entries(COPIED_FIGURES)) {
+    const base = figureCellOf(key);
+    for (let n = 0; n < 4; n++) {
+      tiles.set(baked.subarray((from + n) * 128, (from + n + 1) * 128), (base + n) * 128);
+      standIns.push(base + n);
+    }
+    const mask = (n: number): string[] => {
+      const regions = labels(baked, from, n);
+      return Array.from({ length: 16 }, (_, y) => regions.slice(16 * y, 16 * y + 16).join(''));
+    };
+    masks.push([base, [0, 1, 2, 3].map(mask)]);
   }
   for (const r of ASHORE) {
     const cell = whole.get(r.u4);

@@ -733,11 +733,13 @@ describe('the trades in figures of their own, never the player’s look', () => 
       party: null,
     });
     const paladin = s.at(3, 3);
-    expect(paladin.tile).toBe(FIGURE_CELLS_AT + 8 + 2); // the paladin's third frame, as the fighter's map tiles
+    expect(paladin.tile).toBe(FIGURE_CELLS_AT + 20 + 2); // the paladin's copy's third frame, as the fighter's map tiles
     expect(pixels(paladin, RED_MAGE)).toEqual(pixels(paladin, DEFAULT_APPEARANCE));
+    // The Avatar in the paladin's own figure, coloured: the towns' paladin, the same figure, keeps its own colours.
+    expect(pixels(paladin, { ...DEFAULT_APPEARANCE, main: 1, trim: 9 })).toEqual(pixels(paladin, DEFAULT_APPEARANCE));
   });
 
-  it('no row takes the Avatar’s figure any more: the four trades have their own', () => {
+  it('no row takes the Avatar’s figure any more: the four trades have their own, the paladin a copy of it', () => {
     const rows = ART_MAP.filter((row) => row.source.kind === 'u5' && row.source.tile >= 0x14c && row.source.tile <= 0x14f);
     expect(rows.map((row) => row.u4)).toEqual([]);
   });

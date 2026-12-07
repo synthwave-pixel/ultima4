@@ -86,16 +86,17 @@ Pause menu changes them again, anywhere but a fight. Ultima IV has no
 mirror in its world, so the command menu offers none.
 
 **Figures, townsfolk and evil magic (2026-12-07).** In Remastered the
-druid, tinker, paladin and ranger walk in figures of their own, where
-they had borrowed the Avatar's, built from Ultima V's so they walk as
-its people do: the druid the bard in a robe to the ankle with a staff a
-snake winds about, the tinker the townsman swinging a hammer, the
-paladin the knight, the fighter with a plain pointed shield, the ranger the
-fighter turned about with a bow and no sword. With the robes, Ultima V's mage
-plain, for anyone, they are shared with Ultima V and made from its tiles
-as the game loads; every figure is offered at the mirror, to the Avatar
-and to each companion, who begins in their class's figure (Dupre the
-paladin in the Avatar's serpent shield, the Paladin). Each
+druid, tinker and ranger walk in figures of their own, where they had
+borrowed the Avatar's, built from Ultima V's so they walk as its people
+do: the druid the bard in a robe to the ankle with a staff a snake winds
+about, the tinker the townsman swinging a hammer, the ranger the fighter
+turned about with a bow and no sword. The paladin wears Ultima V's
+paladin, the Avatar's serpent shield, in its own colours. With the
+knight (the fighter with a plain pointed shield) and the robes (Ultima
+V's mage plain, for anyone), they are shared with Ultima V and made from
+its tiles as the game loads; every figure is offered at the mirror, to
+the Avatar and to each companion, who begins in their class's figure.
+Each
 person of a trade, and each townsman who talks, is dressed in a look of
 their own - skin, hair and clothes - the same on every visit; townsmen
 walk as shepherds, women as ladies (a woman townsman in the robes),
