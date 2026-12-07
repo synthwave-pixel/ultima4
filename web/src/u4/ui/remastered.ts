@@ -15,7 +15,7 @@ import { CELL, StandardArt, type Manifest } from '../../ui/standardArt.ts';
 import { type Appearance, FIGURES, HAIR, HUES, PEOPLE_SKIN } from '../../game/appearance.ts';
 import { addMask, dress, labels } from '../../ui/avatarRegions.ts';
 import { ART_MAP, ASHORE, type ArtRow } from './artMap.ts';
-import { FIGURE_CELLS_AT, U4_FIGURES, figureMask } from './figures.ts';
+import { FIGURE_CELLS_AT, derive, figureMask, packed } from './figures.ts';
 import { FIGURE_TILES, NEW_FIGURES, NEW_TILES_FILE, SHOTS, SHOT_TILES, newTilesFrom, type NewTiles, type ShotArt } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
 
@@ -338,7 +338,7 @@ export function remasteredArt(
   const shotCell = (t: number): number => redSphere + 1 + SHOT_TILES.indexOf(t);
   // Ultima IV's own mirror figures at their fixed cells (figures.ts), past everything else.
   if (redSphere + SHOT_TILES.length >= FIGURE_CELLS_AT) throw new Error("remasteredArt: Ultima IV's cells reach the figures'");
-  const last = FIGURE_CELLS_AT + FIGURE_TILES.length - 1;
+  const last = FIGURE_CELLS_AT + 4 * NEW_FIGURES.length - 1;
   const rowCells = sheetWidth / CELL;
   const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);
   grown.set(sheet);
@@ -370,13 +370,22 @@ export function remasteredArt(
     }
     shots[kind] = frames.map(shotCell);
   }
-  const figures = !!fresh && FIGURE_TILES.every((t) => fresh.drawn.has(t));
-  if (figures)
-    FIGURE_TILES.forEach((t, i) => {
-      const cell = FIGURE_CELLS_AT + i;
-      tiles.set(fresh.tiles.subarray(t * 128, t * 128 + 128), cell * 128);
-      standIns.push(cell);
-    });
+  // Ultima IV's own figures (figures.ts) in their cells: the four built from Ultima V's always, each frame with its
+  // mask; the women's two from the new sheet where it has them.
+  const drawn = !!fresh && FIGURE_TILES.every((t) => fresh.drawn.has(t));
+  const masks: [number, string[][]][] = [];
+  NEW_FIGURES.forEach((f, k) => {
+    const base = FIGURE_CELLS_AT + 4 * k;
+    if (f.from !== undefined) {
+      const frames = derive(baked, f.name);
+      frames.forEach(({ px }, n) => tiles.set(packed(px), (base + n) * 128));
+      masks.push([base, frames.map((d) => d.mask)]);
+    } else if (drawn && f.at !== undefined) {
+      for (let n = 0; n < 4; n++) tiles.set(fresh.tiles.subarray((f.at + n) * 128, (f.at + n + 1) * 128), (base + n) * 128);
+      masks.push([base, [0, 1, 2, 3].map((n) => figureMask(indices(tiles, base + n), f.name, n))]);
+    } else return;
+    for (let n = 0; n < 4; n++) standIns.push(base + n);
+  });
   for (const r of ASHORE) {
     const cell = whole.get(r.u4);
     if (cell === undefined || r.source.kind !== 'u5') continue;
@@ -398,17 +407,11 @@ export function remasteredArt(
     r.source.kind === 'u5' || r.source.kind === 'sheet'
       ? r.source.tile
       : r.source.kind === 'figure'
-        ? figureCell(r.source, figures)
+        ? figureCell(r.source, drawn)
         : (inPlace(r) ?? own.get(r.u4)!),
   );
-  // Each figure dressed through its mask, worked out from its colours (figures.ts).
-  if (figures)
-    U4_FIGURES.forEach((f, k) =>
-      addMask(
-        f.base,
-        [0, 1, 2, 3].map((n) => figureMask(indices(tiles, f.base + n), k, n)),
-      ),
-    );
+  // Each figure dressed through its mask (figures.ts).
+  for (const [base, frames] of masks) addMask(base, frames);
   const board = map[BOARD]?.source.kind === 'new' && fresh?.drawn.has(BOARD) ? art.figure(tileOf[BOARD]) : null;
   for (const r of map)
     if (r.source.kind === 'plate')
@@ -431,7 +434,7 @@ export function remasteredArt(
     ashoreOf,
     redSphere,
     shots,
-    women: figures
+    women: drawn
       ? NEW_FIGURES.flatMap((f, k) => (f.trade === undefined ? [[FIGURE_CELLS_AT + 4 * k, FIGURE_CELLS_AT + 4 * k + 1]] : []))
       : [],
     rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined),
@@ -439,13 +442,13 @@ export function remasteredArt(
 }
 
 /**
- * The cell of a `figure` row's frame: its figure's own (figures.ts) where the new sheet has them, else the Avatar's
- * that the trades walked as before (Ultima V's 0x14C-0x14F: the frame's first or last).
+ * The cell of a `figure` row's frame: its figure's own (figures.ts) - one built from Ultima V's always, a drawn one where
+ * the new sheet has them (`drawn`), else the Avatar's (Ultima V's 0x14C-0x14F: the frame's first or last).
  */
 function figureCell(source: { name: string; frame: number }, drawn: boolean): number {
   const k = NEW_FIGURES.findIndex((f) => f.name.toLowerCase() === source.name);
   if (k < 0) throw new Error(`artMap: no figure ${source.name}`);
-  return drawn ? FIGURE_CELLS_AT + 4 * k + source.frame - 1 : source.frame === 1 ? 0x14c : 0x14f;
+  return NEW_FIGURES[k].from !== undefined || drawn ? FIGURE_CELLS_AT + 4 * k + source.frame - 1 : source.frame === 1 ? 0x14c : 0x14f;
 }
 
 /** A sheet in public/graphics as RGBA, its width; `exact`, its colours as stored (the baked sheet's EGA values). */

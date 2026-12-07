@@ -733,7 +733,7 @@ describe('the trades in figures of their own, never the player’s look', () => 
       party: null,
     });
     const paladin = s.at(3, 3);
-    expect(paladin.tile).toBe(FIGURE_CELLS_AT + 8);
+    expect(paladin.tile).toBe(FIGURE_CELLS_AT + 8 + 2); // the paladin's third frame, as the fighter's map tiles
     expect(pixels(paladin, RED_MAGE)).toEqual(pixels(paladin, DEFAULT_APPEARANCE));
   });
 

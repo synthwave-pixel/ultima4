@@ -79,14 +79,14 @@ const MAP = `
 23  bard 2  u5 145  frame 2
 24  fighter 1  u5 14a  Ultima V's fighter, frame 3
 25  fighter 2  u5 14b  frame 4
-26  druid 1  figure druid 1  its own figure, as the mirror's (figures.ts; the owner's, 2026-12-07), frame 1
+26  druid 1  figure druid 1  its own figure, the bard's made a druid (figures.ts; the owner's, 2026-12-07): the bard's 144/145
 27  druid 2  figure druid 2  frame 2
-28  tinker 1  figure tinker 1  its own figure, as the mirror's (figures.ts; the owner's, 2026-12-07), frame 1
-29  tinker 2  figure tinker 2  frame 2
-2A  paladin 1  figure paladin 1  its own figure, as the mirror's (figures.ts; the owner's, 2026-12-07), frame 1
-2B  paladin 2  figure paladin 2  frame 2
-2C  ranger 1  figure ranger 1  its own figure, as the mirror's (figures.ts; the owner's, 2026-12-07), frame 1
-2D  ranger 2  figure ranger 2  frame 2
+28  tinker 1  figure tinker 2  its own figure, the townsman's with a hammer (figures.ts): frames 2 and 3, as the shepherd's 151/152
+29  tinker 2  figure tinker 3  frame 3
+2A  paladin 1  figure paladin 3  its own figure, the fighter's with a plain shield (figures.ts): frames 3 and 4, as the fighter's 14a/14b
+2B  paladin 2  figure paladin 4  frame 4
+2C  ranger 1  figure ranger 3  its own figure, the fighter's with a bow (figures.ts): frames 3 and 4, as the fighter's
+2D  ranger 2  figure ranger 4  frame 4
 2E  shepherd 1  u5 151  Ultima V's own shepherd (its townsman, appearance.ts), frame 2
 2F  shepherd 2  u5 152  frame 3
 

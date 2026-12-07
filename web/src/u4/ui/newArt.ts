@@ -42,19 +42,21 @@ export const SHOTS = {
 } as const satisfies Record<string, readonly [number, number]>;
 export type ShotArt = keyof typeof SHOTS;
 /**
- * Ultima IV's own mirror figures (the owner's, 2026-12-07; figures.ts): four walking frames each in the sheet from
- * `at`, past the shots. The four trades' are their map tiles' (`trade`, 26-2D); the gown and the dress have none.
+ * Ultima IV's own mirror figures (the owner's, 2026-12-07; figures.ts), four walking frames each. The druid, tinker,
+ * paladin and ranger are built from an Ultima V figure (`from`: the bard, the townsman, the fighter), so they stand and
+ * walk as those do, and are their map tiles' (`trade`, 26-2D); the gown and the dress are drawn in the sheet from `at`,
+ * past the shots, and have no map tile.
  */
-export const NEW_FIGURES: readonly { name: string; at: number; trade?: number }[] = [
-  { name: 'Druid', at: 0x120, trade: 0x26 },
-  { name: 'Tinker', at: 0x124, trade: 0x28 },
-  { name: 'Paladin', at: 0x128, trade: 0x2a },
-  { name: 'Ranger', at: 0x12c, trade: 0x2c },
+export const NEW_FIGURES: readonly { name: string; at?: number; from?: number; trade?: number }[] = [
+  { name: 'Druid', from: 0x144, trade: 0x26 },
+  { name: 'Tinker', from: 0x150, trade: 0x28 },
+  { name: 'Paladin', from: 0x148, trade: 0x2a },
+  { name: 'Ranger', from: 0x148, trade: 0x2c },
   { name: 'Gown', at: 0x130 },
   { name: 'Dress', at: 0x134 },
 ];
-/** Every figure frame's number in the sheet, in order. */
-export const FIGURE_TILES: readonly number[] = NEW_FIGURES.flatMap((f) => [0, 1, 2, 3].map((k) => f.at + k));
+/** Every drawn figure frame's number in the sheet, in order. */
+export const FIGURE_TILES: readonly number[] = NEW_FIGURES.flatMap((f) => (f.at === undefined ? [] : [0, 1, 2, 3].map((k) => f.at! + k)));
 
 /** Every shot's number in the sheet, in order. */
 export const SHOT_TILES: readonly number[] = Object.values(SHOTS).flatMap(([from, n]) => Array.from({ length: n }, (_, k) => from + k));

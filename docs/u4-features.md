@@ -86,9 +86,13 @@ Pause menu changes them again, anywhere but a fight. Ultima IV has no
 mirror in its world, so the command menu offers none.
 
 **Figures, townsfolk and evil magic (2026-12-07).** In Remastered the
-druid, tinker, paladin and ranger walk in figures of their own, drawn
-for Ultima IV, where they had borrowed the Avatar's; with two women's
-figures, a gown and a dress, all six are offered at the mirror. Each
+druid, tinker, paladin and ranger walk in figures of their own, where
+they had borrowed the Avatar's, built from Ultima V's so they walk as
+its people do: the druid the bard in a robe to the ankle with a staff a
+snake winds about, the tinker the townsman swinging a hammer, the
+paladin the fighter with a plain pointed shield, the ranger the fighter
+turned about with a bow and no sword. With two women's figures drawn
+for Ultima IV, a gown and a dress, all six are offered at the mirror. Each
 person of a trade, and each townsman who talks, is dressed in a look of
 their own - skin, hair and clothes - the same on every visit; townsmen
 walk as shepherds, women as ladies (a woman townsman in the gown or the

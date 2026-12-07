@@ -248,164 +248,8 @@ const arrows = (): Tile[] => spin(ARROW_N).flatMap((n, k) => [n, spin(ARROW_NE)[
 
 // --- Ultima IV's own mirror figures (the owner's, 2026-12-07): newArt.ts NEW_FIGURES, figures.ts --------------------
 
-/** Each figure's two poses, standing and striding, as Ultima V draws its people: skin brown (6), its regions by colour
- * (figures.ts FIGURE_REGIONS) - what it carries in colours of its own or out of their boxes. */
-const DRUID = [
-  grid([
-    '............G...',
-    '......gGG..GgG..',
-    '.....gGGGG..n...',
-    '.....g.n.G..n...',
-    '.....gnnnG..n...',
-    '....gGlwlgGnn...',
-    '...ggGllwggGn...',
-    '...ggGGlggG.n...',
-    '...gyyyyyyy.n...',
-    '...ggggGGGG.n...',
-    '...ggggGGGG.n...',
-    '..gggggGGGGG.n..',
-    '..gggggGGGGG.n..',
-    '..yyyyyyyyyy.n..',
-    '....nn..nn......',
-    '....nn..nn......',
-  ]),
-  grid([
-    '............G...',
-    '......gGG..GgG..',
-    '.....gGGGG..n...',
-    '.....g.n.G..n...',
-    '.....gnnnG..n...',
-    '....gGlwlgGnn...',
-    '...ggGllwggGn...',
-    '...ggGGlggG.n...',
-    '...gyyyyyyy.n...',
-    '...ggggGGGG.n...',
-    '...gggggGGGG.n..',
-    '..ggggggGGGGG.n.',
-    '..ggggggGGGGG.n.',
-    '..yyyyyyyyyyy...',
-    '...nn.....nn....',
-    '..nn.......nn...',
-  ]),
-];
-
-const TINKER = [
-  grid([
-    '......rrRr......',
-    '.....rRRRRr.....',
-    '.....r.n.Rr.....',
-    '.....rnnnr......',
-    '......nnn.......',
-    '....cCCCCCCc....',
-    '...cCpppllCCc...',
-    '...nCpppllCCn...',
-    '...n.pppll..n...',
-    '...n.pppll..n...',
-    '.....pppll.lll..',
-    '.....cCCCCcppp..',
-    '.....cC..Cc.....',
-    '.....cC..Cc.....',
-    '.....pp..pp.....',
-    '....ppp..ppp....',
-  ]),
-  grid([
-    '......rrRr......',
-    '.....rRRRRr.....',
-    '.....r.n.Rr.....',
-    '.....rnnnr......',
-    '......nnn.......',
-    '....cCCCCCCc....',
-    '...cCpppllCCcll.',
-    '...nCpppllCCnll.',
-    '...n.pppll..n...',
-    '...n.pppll..n...',
-    '.....pppll......',
-    '.....cCCCCc.....',
-    '....cC...Cc.....',
-    '...cC.....Cc....',
-    '...pp.....pp....',
-    '..ppp.....ppp...',
-  ]),
-];
-
-const PALADIN = [
-  grid([
-    '......lwwl......',
-    '.....lwwwwl..w..',
-    '.....l.n.wl..w..',
-    '.....lnnnwl..w..',
-    '...yyy.nn..lpwp.',
-    '..yyRyylbBBln.n.',
-    '..yRRRylbBBBl...',
-    '..yyRyylbyBBl...',
-    '..yyRyylbBBBl...',
-    '...yyy.lbBBBl...',
-    '.......bbBBB....',
-    '.......lp.lp....',
-    '.......lp.lp....',
-    '.......lp.lp....',
-    '.......pp.pp....',
-    '......ppp.ppp...',
-  ]),
-  grid([
-    '......lwwl......',
-    '.....lwwwwl..w..',
-    '.....l.n.wl..w..',
-    '.....lnnnwl..w..',
-    '...yyy.nn..lpwp.',
-    '..yyRyylbBBln.n.',
-    '..yRRRylbBBBl...',
-    '..yyRyylbyBBl...',
-    '..yyRyylbBBBl...',
-    '...yyy.lbBBBl...',
-    '.......bbBBB....',
-    '......lp...lp...',
-    '.....lp.....lp..',
-    '.....lp.....lp..',
-    '.....pp.....pp..',
-    '....ppp.....ppp.',
-  ]),
-];
-
-const RANGER = [
-  grid([
-    '......pll.......',
-    '.....pllll......',
-    '.....p.n.l...n..',
-    '.....pnnnl..n.l.',
-    '....ppllllll...l',
-    '...ppgggGGGll..l',
-    '...plgggGGGpl..l',
-    '...pl.rrrr.pln.l',
-    '...pl.ggGG.pl..l',
-    '...pl.ggGG.pln.l',
-    '...pl.ggGG.pl.l.',
-    '...pl.p..p.pln..',
-    '......p..p......',
-    '......p..p......',
-    '......rr.rr.....',
-    '.....rrr.rrr....',
-  ]),
-  grid([
-    '......pll.......',
-    '.....pllll......',
-    '.....p.n.l...n..',
-    '.....pnnnl..n.l.',
-    '....ppllllll...l',
-    '...ppgggGGGll..l',
-    '...plgggGGGpl..l',
-    '...pl.rrrr.pln.l',
-    '...pl.ggGG.pl..l',
-    '...pl.ggGG.pln.l',
-    '..pl..ggGG..pl.l',
-    '..pl.p....p.pln.',
-    '.....p....p.....',
-    '....p......p....',
-    '....rr.....rr...',
-    '...rrr.....rrr..',
-  ]),
-];
-
+/** The women's two figures' poses, standing and striding, as Ultima V draws its people: skin brown (6), their regions by
+ * colour (figures.ts FIGURE_REGIONS). The druid, tinker, paladin and ranger are built from Ultima V's (figures.ts). */
 const GOWN = [
   grid([
     '......yyyy......',
@@ -1265,7 +1109,12 @@ export function DRAWINGS(): Map<number, Tile> {
   put(SHOTS.dagger[0], spin(DAGGER));
   put(SHOTS.axe[0], spin(AXE));
   put(SHOTS.fire[0], [FIRE0, FIRE1]);
-  [DRUID, TINKER, PALADIN, RANGER, GOWN, DRESS].forEach((poses, k) => put(NEW_FIGURES[k].at, walk(poses)));
+  // The druid, tinker, paladin and ranger are built from Ultima V's figures (figures.ts); the women's two drawn here.
+  for (const [name, poses] of [
+    ['Gown', GOWN],
+    ['Dress', DRESS],
+  ] as const)
+    put(NEW_FIGURES.find((f) => f.name === name)!.at!, walk(poses));
   put(0x5c, BULL);
   put(0x7a, [board(false, false), board(false, true), board(true, false), board(true, true)]);
   put(0x84, NIXIE);
