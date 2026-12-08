@@ -65,6 +65,7 @@ function oldSave(cls: number, rules: Rules = 'story', change: (g: U4Game) => voi
   change(g);
   const saved = JSON.parse(JSON.stringify(serializeU4(g))) as Record<string, unknown>;
   delete saved.karma;
+  delete saved.settings; // from before the settings were kept too: the rules the player's
   const back = new U4Game(data, new FakePlatform());
   back.options.rules = rules;
   restoreU4(back, parseU4(JSON.stringify(saved)));

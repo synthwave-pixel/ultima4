@@ -440,6 +440,12 @@ found.
   Britannia or below ground, not in a town or a fight.
 - The seven saves before the last are kept, to go back to.
 - Up to eight characters, each with their own saves and settings.
+- A save keeps the settings it was made under, and a game taken up goes
+  back to them without a word: the rules, Ranged, the interface and look,
+  the font, the dialog, the scanlines, the dungeon map and view, and
+  Gameplay's other lines. Input, the keyboard, Max input, Auto Pause, the
+  sound and the battery saver stay as this device has them. Saves from
+  before this keep the settings as they stand.
 - Export and Import carry a game between browsers, devices and the apps.
 
 ## Cheats

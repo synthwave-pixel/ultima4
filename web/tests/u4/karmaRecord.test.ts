@@ -94,13 +94,13 @@ describe('the karma record (karma/record.ts)', () => {
 
   it('is saved beside PARTY.SAV and taken up again', () => {
     const g = new U4Game(data, new FakePlatform());
+    g.options.rules = 'classic'; // saved under the rules its live system is
     g.karma = newKarmaRecord(STARTS, CLASSIC);
     g.karma.done.push('w:10.1');
     g.karma.debt[0] = { 'vendor:2': 4 };
     g.karma.vendors[2].owed = 10;
     g.karma.counts.victory = 3;
     const back = new U4Game(data, new FakePlatform());
-    back.options.rules = 'classic'; // the live system already the rules': taken up as saved (karmaEngine.test.ts swaps)
     restoreU4(back, parseU4(JSON.stringify(serializeU4(g))));
     expect(back.karma).toEqual(g.karma);
   });

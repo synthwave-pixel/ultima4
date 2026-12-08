@@ -31,6 +31,7 @@ import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } fr
 import { validJournalState, type JournalState } from './journal.ts';
 import { encodeMapped, validMapped } from './levelMap.ts';
 import { seedFog } from './britFog.ts';
+import { settingsToSave, takeSavedSettings, type SavedSettings } from './savedSettings.ts';
 
 export const U4_SAVE_VERSION = 1;
 
@@ -53,6 +54,8 @@ export interface U4SaveData extends StoredSave {
   journal?: JournalState;
   /** What the party has seen below (levelMap.ts): a level 64 digits by "<location>.<z>"; older saves have none. */
   mapped?: Record<string, string>;
+  /** The game's own settings it was saved under (savedSettings.ts), taken up with it; older saves have none. */
+  settings?: SavedSettings;
   /** The rooms left cleared this trip (dungeon.ts DungeonState.cleared); below ground only. */
   rooms?: number[];
   /** DNGMAP.SAV, base64: the dungeon the party is in as it now stands; none outside one (and in older saves). */
@@ -86,6 +89,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     mapped: encodeMapped(g.mapped),
     fog: g.fog.encode(),
     quests: [...g.questXp],
+    settings: settingsToSave(g.options),
     ...(g.dungeon ? { dngmap: toBase64(writeDungeonState(g.dungeon.levels)), rooms: [...g.dungeon.cleared] } : {}),
   };
 }
@@ -110,6 +114,7 @@ export function parseU4(text: string): U4SaveData {
 
 /** A save taken up: the party and the creatures as they were, the port's own notes and tips. */
 export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
+  takeSavedSettings(g, d.settings);
   g.s = readParty(fromBase64(d.save));
   g.monsters = readNpcs(fromBase64(d.monsters));
   g.outMonsters = readNpcs(fromBase64(d.outmonst));

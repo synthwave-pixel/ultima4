@@ -86,9 +86,12 @@ Hythloth and the Abyss. The new long-stall rule (below) never had to fire.
 - Classic's party all died once on the Abyss's last level, with no one left to raise them; the bot restored it by the
   cheat and went on (its 12 deaths count it).
 
-## For the beta: a question
+## For the beta: a question, since settled
 
-**Rules are a setting, not part of a save.** A save made under Classic and loaded while the setting is Modern plays on
-under Modern's rules (the pilot saw it: a restore in a fresh page comes up Modern, and the resumes had to set the rules
-again). A beta tester who switches modes between sessions may not expect it. Worth deciding before beta: keep the
-rules with the save (asking on load where they differ), or say so where the rules are chosen.
+**Rules were a setting, not part of a save.** A save made under Classic and loaded while the setting was Modern played
+on under Modern's rules (the pilot saw it: a restore in a fresh page came up Modern, and the resumes had to set the
+rules again). Settled the same day (the owner's, 2026-12-07): a save now keeps the game's own settings, Gameplay's and
+Appearance's (the rules, Ranged, the interface, the look and the rest), and a game taken up switches to them silently;
+the device's own (Input, the keyboard, Max input, Auto Pause, the sound, the battery saver) stay as the player set them
+(`web/src/u4/game/savedSettings.ts`). Checked in a page: a game begun under Classic, saved, the setting turned to Modern
+and the page reloaded, came back from Journey Onward under Classic, its karma Classic's.

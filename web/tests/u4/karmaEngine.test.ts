@@ -348,6 +348,7 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     g.s.karma[SACRIFICE] = 0;
     const saved = JSON.parse(JSON.stringify(serializeU4(g))) as Record<string, unknown>;
     delete saved.karma;
+    delete saved.settings; // from before the settings were kept too: the rules the player's
     const back = new U4Game(data, new FakePlatform());
     back.options.rules = 'story';
     restoreU4(back, parseU4(JSON.stringify(saved)));
@@ -369,16 +370,30 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect(back.s.karma).toEqual(fresh);
   });
 
-  it('restores a save made under Story into Classic, the live numbers swapped', () => {
+  it('restores a save made under Story from before the settings were kept into Classic, the live numbers swapped', () => {
     const { g, say } = game('story');
     deed(g, 'townChest', say);
     elevate(g, VALOR);
     const saved = parseU4(JSON.stringify(serializeU4(g)));
+    delete (saved as { settings?: unknown }).settings;
     const back = new U4Game(data, new FakePlatform());
     back.options.rules = 'classic';
     restoreU4(back, saved);
     expect(back.karma.live).toBe('classic');
     expect(back.s.karma).toEqual([49, 50, 0, 49, 50, 49, 50, 50]);
+  });
+
+  it('takes a save made under Story back to Story where the setting stands at Classic: nothing swapped', () => {
+    const { g, say } = game('story');
+    deed(g, 'townChest', say);
+    elevate(g, VALOR);
+    const meters = [...g.s.karma];
+    const back = new U4Game(data, new FakePlatform());
+    back.options.rules = 'classic';
+    restoreU4(back, parseU4(JSON.stringify(serializeU4(g))));
+    expect(back.options.rules).toBe('story');
+    expect(back.karma.live).toBe('new');
+    expect(back.s.karma).toEqual(meters);
   });
 });
 
