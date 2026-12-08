@@ -341,7 +341,8 @@ the player's own copy.
 
 ### v1.0.6
 
-A pre-release for testers.
+The apps for Windows, macOS, Linux and Android; the web game is not
+updated with this release.
 
 - **A save keeps its settings**: the rules, Ranged, the look and the rest
   of Gameplay's and Appearance's lines go with a save, and a game taken
