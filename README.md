@@ -339,6 +339,30 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.6
+
+A pre-release for testers.
+
+- **A save keeps its settings**: the rules, Ranged, the look and the rest
+  of Gameplay's and Appearance's lines go with a save, and a game taken
+  up switches back to them. Input, the keyboard, the sound and this
+  device's other lines stay as you set them.
+- **Townsfolk dressed** in Enhanced, each with a look of their own;
+  companions with their own skin and hair, each beginning in their
+  class's figure; the druid, tinker, paladin, ranger and robes drawn new.
+- **Walking into someone in a town talks to them**; a bump says what is in
+  the way or Locked!, and a ship's bump attacks. Talking to someone silent
+  answers with what Look sees.
+- **The gem's map** in the look's own tiles, framed and named, with who
+  stands there in Modern and Story.
+- **Shops**: sell several of a thing at once from three, never more than
+  the gold can take; a choice is echoed in the log by its word.
+- In Enhanced fights, the party's shots are drawn by weapon, and the evil
+  mage's, the liche's and the daemon's magic is red. Signs are lettered
+  as in 1985, in bone on the board.
+- Story, Modern and Classic were each played to the end by the test bot
+  before this build, with no fault of the game's found.
+
 ### v1.0.5
 
 A pre-release for testers.
