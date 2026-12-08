@@ -278,6 +278,19 @@
       await B.ready(2000);
     }
   };
+  /**
+   * A member's turn in a fight passed: the menu's Pass where it offers one; else - a fight's menu has none since
+   * 2026-12-01, B passing the turn (combat.ts) - the menus closed and B pressed once the bounce that swallows a B
+   * come just after one backed out (playList.ts bounced, 250 ms) is past.
+   */
+  B.passTurn = async () => {
+    if (B.menu() && (await B.pick(/^Pass$/))) return;
+    await B.closeMenus();
+    await sleep(300);
+    await B.ready(2000);
+    if (!B.menu()) B.key('B');
+    await sleep(60);
+  };
   /** What the screen's text reads now, row by row (the answer of a box that is no menu: a cheat's, a page's). */
   B.screenText = () =>
     (g.text.cells ?? []).map((row) =>
@@ -377,6 +390,22 @@
   };
   /** Whether the grind cheats of the players' tier (food, gold, Full restore) are taken: never in Modern. */
   B.playerCheats = () => B.grindCheats && g.options.rules !== 'modern';
+  /**
+   * The party patched up between fights by the Full restore cheat, where a living member is poisoned or under a quarter
+   * of their most (`under` 4; the owner's, 2026-12-07: the bot may heal and cure by cheat; how often is the run's
+   * report, bot.log.patched, each noted 'patched'). Never in Modern (bot.playerCheats). Whether it was taken.
+   */
+  B.patched = async ({ under = 4 } = {}) => {
+    if (!B.playerCheats() || g.battle || g.inDungeon) return false;
+    const s = g.s;
+    const hurt = s.members.slice(0, s.size).filter((m) => m.status !== 'D' && (m.status === 'P' || m.hp * under < m.maxHp));
+    if (!hurt.length) return false;
+    const before = s.members.slice(0, s.size).map((m) => `${m.hp}${m.status}`);
+    if ((await B.cheat(/^Full restore$/)) === null) return false;
+    B.log.patched = (B.log.patched ?? 0) + 1;
+    B.note('patched', { n: B.log.patched, poisoned: hurt.filter((m) => m.status === 'P').length, before });
+    return true;
+  };
   /**
    * A cheat from where the game waits now - a fight's turn too - by Pause, Cheats, its line (bot.cheat waits for the
    * prompt first, which in a fight plays the fight: never from inside one). The answer's box closed, the menus left.
@@ -780,6 +809,8 @@
       if (there()) return true;
       // Food on the way (a voyage, a long walk): no grocer from here, the cheat alone (bot.fed).
       if (k % 25 === 0 && g.s.food < 2000) await B.fed({ low: 2000, buy: false });
+      // Poisoned or low between fights: patched up by the cheat where the run takes them (bot.patched).
+      await B.patched();
       // The way planned again where the party is not where it was to be, every tenth step, or where it is used up.
       const here = `${g.s.location}.${g.town?.floor}.${g.s.x}.${g.s.y}`;
       if (!way.length || here !== at || k % 10 === 0)
@@ -963,7 +994,7 @@
           await sleep(60);
           continue;
         }
-        if (!(await B.pick(/^Pass$/))) B.key('B');
+        await B.passTurn();
       } else if (B.waiting() && !B.menu()) {
         // Between turns a message waiting, or the won field: B leaves it.
         B.key('B');
@@ -1821,6 +1852,13 @@
     const tries = {};
     const talked = [];
     const missed = [];
+    // Everyone here as the floor was come to: those not talked to when the loop ends (the party out of the place, the
+    // tries spent) are missed too - Classic's run left Empath Abbey with its lord untalked to and nothing missed.
+    const here = new Set(
+      B.people()
+        .map(([, , , rec]) => rec)
+        .filter((rec) => !records || records.includes(rec)),
+    );
     for (let k = 0; k < 80 && alive(); k++) {
       await B.toPrompt();
       if (!g.town) break;
@@ -1836,6 +1874,7 @@
       }
       if (!g.town) break;
     }
+    for (const rec of here) if (!done.has(rec)) missed.push(`${rec}:not talked`);
     return { talked, missed };
   };
 
@@ -3980,6 +4019,9 @@
         await B.toPrompt();
         await B.loot(3);
         await B.toBalloon();
+      } else if (!s.flying && (await B.patched({ under: 2 }))) {
+        // Landed and hurt, patched by the cheat where it may be (bot.patched) rather than camped: a camp in the wilds is
+        // ambushed asleep, and Classic's run lost seven of eight so on its way to Cove (2026-12-07).
       } else if (
         !s.flying &&
         s.members.slice(0, s.size).some((m) => m.status !== 'D' && m.hp < m.maxHp / 2) &&
@@ -4297,7 +4339,7 @@
             B.key('A');
             await sleep(80);
             await B.ready(2000);
-            if (!(await B.pick(/^Attack \(/)) && !(await B.pick(/^Pass$/))) await B.closeMenus();
+            if (!(await B.pick(/^Attack \(/))) await B.passTurn();
             waitedOn = [-1, 0];
           }
         } else waitedOn = [-1, 0];
@@ -4408,7 +4450,18 @@
         leaving = true;
         const side = roomSidesNow()[0];
         roomBarred.add(`${s.location},${s.z},${s.x},${s.y},${side}`);
-        B.note('room: stalled, out by any side', { barred: side });
+        B.note('room: stalled, out by any side', { barred: side, ...roomState() });
+      }
+      // Still nothing changed long after (Story's run, 2026-12-07: Covetous's altar room of Love, Insects and a Dragon,
+      // forty minutes unmoved, not seen again in its replay): with the grind cheats, Slay every foe once, the room's
+      // state noted for a look later; the party then walks out as from an empty room.
+      if (stall > 36 * s.size && leaving && foes && B.grindCheats && !slain) {
+        slain = true;
+        B.note('room: stalled leaving, slain', roomState());
+        recordStall(stall);
+        await B.cheatHere(/^Slay every foe$/);
+        stall = 0;
+        continue;
       }
       const anySide = () => [0, 1, 2, 3].map((side) => fieldStep(at, side)).find((st) => st !== null) ?? null;
       if (leaving && !(b.room.exitX || b.room.exitY)) await fieldTake(anySide());
@@ -4419,6 +4472,22 @@
     }
     B.observe();
     return 'room left';
+  };
+  /** A room fight as it stands, for a stall's note: the members' and foes' squares (z asleep), the exit taken, the field. */
+  const roomState = () => {
+    const b = g.battle;
+    return {
+      party: b.party.map((p) => (p ? `${p.x},${p.y}` : '-')).join(' '),
+      foes: b.foes
+        .filter(Boolean)
+        .map((f) => `${f.base.toString(16)}@${f.x},${f.y}${f.asleep ? 'z' : ''}:${f.hp}`)
+        .join(' '),
+      exit: [b.room.exitX, b.room.exitY],
+      turn: b.turn,
+      field: Array.from({ length: 11 }, (_, y) =>
+        Array.from(b.field.slice(11 * y, 11 * y + 11), (t) => t.toString(16).padStart(2, '0')).join(''),
+      ).join('/'),
+    };
   };
   /** For a look from outside: the room sides barred, and in a room the sides it would leave by, the facing. */
   B.roomDebug = () => ({ barred: [...roomBarred], sides: g.battle?.room ? roomSidesNow() : null, facing: g.s.facing });
@@ -4628,13 +4697,8 @@
     }
     return [...by.values()].map((e) => ({ ...e, foes: [...e.foes] }));
   };
-  /** The member's turn passed: its menu's Pass (B at a fight's turn only cancels: the turn stays, and was pressed for ever). */
-  const passTurn = async () => {
-    B.key('A');
-    await sleep(80);
-    await B.ready(2000);
-    if (!(await B.pick(/^Pass$/))) await B.closeMenus();
-  };
+  /** The member's turn passed (bot.passTurn). */
+  const passTurn = () => B.passTurn();
   /** The member's turn: the first Attack its menu offers (a foe in reach, never the innocent's "Attack!"). Whether struck. */
   const strikeInReach = async () => {
     B.key('A');
@@ -5887,9 +5951,28 @@
           return [r, B.wordsNeeded()];
         },
       ],
+      // A syllable of the Word still unheard: its keeper talked to (journalHints.ts SYLLABLE_KEEPERS) - Classic's run
+      // came to the Codex without the syllable of love, the lord of Empath Abbey never talked to on its tour.
+      [
+        'keepers',
+        () => B.wordsNeeded().missing.every((w) => !w.startsWith('syllable')),
+        async () => {
+          const { SYLLABLE_KEEPERS } = await import('/src/u4/game/journalHints.ts');
+          const out = [];
+          for (const [i, [loc, rec]] of SYLLABLE_KEEPERS.entries())
+            if (!g.journal.syllables.includes(i)) out.push([loc, rec, await B.talkAt(loc, rec), g.journal.syllables.includes(i)]);
+          if (g.town) await B.leave();
+          return out;
+        },
+      ],
       // Story's and Modern's virtues still short after below (its things, depths and fights fill some): the quest again.
       ['karma2', () => all((k) => k === 0), () => B.karmaQuest({ keep: `${keep}-karma` })],
-      ['end', () => false, () => B.end({ keep: `${keep}-e` })],
+      // Cove's candle first where the below leg came out without it (below's end does not wait on it).
+      [
+        'end',
+        () => false,
+        async () => (holds(ITEMS.candle) || (await B.below({ keep: `${keep}-b`, only: ['cove'] })), B.end({ keep: `${keep}-e` })),
+      ],
     ];
     const out = [];
     B.log.run ??= [];
@@ -5908,7 +5991,7 @@
       }
       if (done()) continue;
       B.task = `fullRun:${name}`;
-      const [t0, m0, d0, k0, f0] = [performance.now(), g.s.moves, B.log.deaths, B.log.keys, B.log.fights];
+      const [t0, m0, d0, k0, f0, p0] = [performance.now(), g.s.moves, B.log.deaths, B.log.keys, B.log.fights, B.log.patched ?? 0];
       let r;
       try {
         r = await run();
@@ -5930,6 +6013,7 @@
         keys: B.log.keys - k0,
         fights: B.log.fights - f0,
         deaths: B.log.deaths - d0,
+        patched: (B.log.patched ?? 0) - p0,
       };
       B.log.run.push(row);
       out.push(row);
@@ -6016,15 +6100,23 @@
       if (done()) continue;
       const [t0, m0, d0] = [performance.now(), g.s.moves, B.log.deaths];
       let r;
-      try {
-        r = await run();
-      } catch (e) {
-        r = `error: ${e.message}`;
+      // A step the party died in (raised at Lord British's, the step's goal not had) tried again, three tries in all:
+      // Cove's candle was lost so twice on 2026-12-07 (Hythloth's crossing in Modern, the flight in Classic).
+      let tries = 0;
+      for (let dead = d0; tries < 3 && alive(); tries++) {
+        try {
+          r = await run();
+        } catch (e) {
+          r = `error: ${e.message}`;
+        }
+        await B.toPrompt();
+        if (g.town) await B.leave();
+        if (done() || B.log.deaths === dead) break;
+        dead = B.log.deaths;
       }
-      await B.toPrompt();
-      if (g.town) await B.leave();
       const row = {
         step: name,
+        tries: Math.min(tries + 1, 3),
         r: JSON.stringify(r)?.slice(0, 120),
         done: done(),
         seconds: Math.round((performance.now() - t0) / 1000),

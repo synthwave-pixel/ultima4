@@ -139,7 +139,9 @@ while it waits (`src/ui/holds.ts`), and a held d-pad walks on.
   and townsfolk as walls; `bot.walk(x, y, { budget })` walks it a step at a
   time, planning again each step, with Auto combat on All; a fight met is
   `bot.fight()`: Auto combat plays the turns, and where it hands one back,
-  the member's first Attack, else Pass. Below ground `bot.path` and
+  the member's first Attack, else the turn passed (`bot.passTurn`: the
+  menu's Pass where there is one, else B, as a fight's menu has no Pass since
+  2026-12-01). Below ground `bot.path` and
   `bot.walk` do nothing: `bot.dungeon` (plan 12d) walks there.
 - `bot.shot(name)` a PNG of the canvas, posted to `../shots.mjs`.
 
@@ -302,10 +304,14 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   ladder in Lord British's castle, behind a locked door: keys are bought first
   at each guild in turn (a bump never jimmies; Jimmy from the menu spends one).
   A room walked back into three times with its foes standing (Hythloth's
-  level 6) is ended by Slay every foe with the grind cheats.
+  level 6) is ended by Slay every foe with the grind cheats, and so is a room
+  still unchanged long after the party set out to leave it (noted `room:
+stalled leaving, slain` with the room's squares, foes and field).
 - **The leg.** `bot.below({ keep })` plays the steps in turn, each skipped
-  once had, a save kept after each, the seconds, moves and deaths in
-  `bot.log.leg`. `bot.status()` says where the run stands.
+  once had, a save kept after each, the seconds, moves, deaths and tries in
+  `bot.log.leg`. A step the party died in is tried again, three tries in all.
+  `bot.status()` says where the run stands. The full run's `end` fetches
+  Cove's candle first where `below` came out without it.
 
 ## The end (plan 12e)
 
@@ -406,7 +412,11 @@ ready }`, `horses`, `guild` `{ goods: [/pattern/] }`, `healer` (the
   takes the levels alone (no valor by the cheat). Modern charges the players'
   tier of cheats to Honesty (and an Eighth with it), so there the bot takes
   none (Food, Gold, Full restore: `bot.playerCheats()`), buying and fighting
-  instead.
+  instead. Elsewhere the party is patched up by Full restore where a living
+  member is poisoned or under a quarter of their most, between steps on foot
+  and before camping on a balloon flight (a camp in the wilds is ambushed
+  asleep): `bot.patched()`, counted in `bot.log.patched` and each step's
+  `patched` in `bot.log.run`, for the run's report.
 
 ## The run's log
 
