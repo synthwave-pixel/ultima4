@@ -153,8 +153,12 @@ const mend = (from: string, refuse: Handler['refuse'] = () => null): Handler => 
     if (m.status !== from) return false;
     // Awaken in a fight: their next turn kept in Story and Modern (combat.ts wake).
     if (from === 'S') wake(g, who as number);
-    // Resurrect: with the hit points death left (both 1985 versions), as the healer's raising.
-    else m.status = 'G';
+    // Resurrect: back on their feet at 1 hit point in every rule set, as the healer's raising (the owner's, 2026-12-08;
+    // both 1985 versions left the 0 death did, a member Good with nothing to stand on).
+    else {
+      m.status = 'G';
+      m.hp = Math.max(m.hp, 1);
+    }
     return true;
   },
 });

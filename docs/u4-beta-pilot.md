@@ -82,7 +82,8 @@ Hythloth and the Abyss. The new long-stall rule (below) never had to fire.
   ship. The `keepers` step now makes sure of it in any mode.
 - The balloon's flights wait on the wind, sometimes thousands of moves (Story: about 11,000 to Cove).
 - Resurrect raises a member with the hit points death left them, 0 (`magic.ts`, as both 1985 versions): Classic's
-  Avatar stood at 0 and Good on the Abyss's last level. Right, but a beta tester may ask.
+  Avatar stood at 0 and Good on the Abyss's last level. Right, but a beta tester may ask. Changed since (the owner's,
+  2026-12-08): the spell and the healer raise at 1 hit point at least, in every rule set.
 - Classic's party all died once on the Abyss's last level, with no one left to raise them; the bot restored it by the
   cheat and went on (its 12 deaths count it).
 

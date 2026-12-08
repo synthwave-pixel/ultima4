@@ -82,7 +82,8 @@ async function treat(g: U4Game, view: ShopView | null, keeper: string, what: num
     paidFor(g, i, 'heal');
     m.hp = m.maxHp;
   } else {
-    // C_DB93: the dead raised, their hit points as death left them (both 1985 versions).
+    // C_DB93: the dead raised, at 1 hit point in every rule set (the owner's, 2026-12-08; both 1985 versions left the
+    // 0 death did), as the spell's.
     if (m.status !== 'D') return say(g, l.notDead);
     await say(g, l.raiseCost);
     if (s.gold < RAISE) return say(g, l.purseNo);
@@ -90,6 +91,7 @@ async function treat(g: U4Game, view: ShopView | null, keeper: string, what: num
     paidFor(g, i, 'raise');
     if (i > 0) earn(g, 'a:raised', (t) => log(g, t));
     m.status = 'G';
+    m.hp = Math.max(m.hp, 1);
   }
   await warble(g, 'healed'); // C_DA79: flashed, sound(9, 0xC0)
   view?.panel();

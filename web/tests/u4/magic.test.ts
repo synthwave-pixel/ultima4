@@ -61,6 +61,19 @@ describe('Cast (CMD_Cast)', () => {
     expect([g.s.mixtures[SP.Jinx], g.s.members[0].mp, g.aura.kind]).toEqual([0, 20, 'N']);
   });
 
+  it('raises the dead at 1 hit point under every rule set', async () => {
+    for (const rules of ['story', 'modern', 'classic'] as const) {
+      const { g, p, view } = party(4, 60);
+      g.options.rules = rules;
+      const m = g.s.members[3];
+      [m.status, m.hp] = ['D', 0];
+      g.s.mixtures.fill(5);
+      p.next = () => Pad.A;
+      await castSpell(g, view, 0, SP.Resurrect);
+      expect([m.status, m.hp], rules).toEqual(['G', 1]);
+    }
+  });
+
   it('wakes the sleeper, cures the poisoned, raises the dead - and fails on the rest', async () => {
     const { g, p, view, said } = party(4, 60);
     const m = g.s.members;
@@ -69,7 +82,7 @@ describe('Cast (CMD_Cast)', () => {
     p.next = () => Pad.A; // the bar's first place: the one the spell is likely for
     for (const sp of [SP.Awaken, SP.Cure, SP.Resurrect]) await castSpell(g, view, 0, sp);
     expect(m.slice(0, 4).map((x) => x.status)).toEqual(['G', 'G', 'G', 'G']);
-    expect(m[3].hp).toBe(0); // with the hit points death left, as 1985's
+    expect(m[3].hp).toBe(1); // back on their feet at 1 hit point, not death's 0 (the owner's, 2026-12-08)
     expect(g.s.members[0].mp).toBe(60 - 5 - 5 - 45);
     said.length = 0;
     g.s.members[0].mp = 60;

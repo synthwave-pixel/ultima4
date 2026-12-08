@@ -430,7 +430,8 @@ a test in `web/tests/u4/` (shops, arms, provisions, healer, hawkwind, inn).
 - **The stables.** As both: 100gp a member, the party mounted (no check for a horse already under it, in either).
 - **The healer.** Prices (100, 200, 300), the free cure for the poor, who may be treated: as both. Healing the healthy:
   the PC says "Thou art already quite healthy!"; the Apple took 200gp for nothing (a bug: the PC's kept). A dead member
-  may still be healed (hit points full, still dead) and is raised with the hit points death left, in both: kept.
+  may still be healed (hit points full, still dead) and is raised with the hit points death left, in both: kept, but
+  at 1 hit point at least, every rule set (the owner's, 2026-12-08: 0 and Good read as a bug).
   Blood: offered to an Avatar of 400 hit points or more (never a dead one), 100 given, sacrifice +5, a refusal -5, in
   both; the Apple must have Y or N (no leaving it: taken), and crashed refusing from an elevated sacrifice (its "Thou
   hast lost an Eighth" cut short; the remaster restores it, as the PC and the port do: 99 less 5). The Apple's
@@ -521,7 +522,8 @@ has a Story and Modern difference: a spell refused for its place. Each holds a t
   in: the PC's "Nothing mixed!" (the Apple's "IT FIZZLES!", nothing spent in either). A controller mixes by the spell
   and a dial (the recipe taken, never wrong: Ultima V's port), the keyboard by the reagents' letters as 1985's; the
   spell's card shows the recipe either way (the owner's).
-- **Resurrect.** Good, with the hit points death left, in both: kept, as the healer's raising (plan 5a).
+- **Resurrect.** Good, with the hit points death left, in both: kept, as the healer's raising (plan 5a), but at 1 hit
+  point at least, every rule set (the owner's, 2026-12-08: 0 and Good read as a bug).
 - **Mix in a fight.** Neither version has it ("Not Here!"): kept.
 - **Mixing by the keyboard at a full mixture (both versions' bug, fixed).** CMD_Mix takes the reagents and then caps
   the count (U4_MIX.C: `> 99` back to 99), so a mixture at its cap mixed again lost its reagents for nothing - paid for

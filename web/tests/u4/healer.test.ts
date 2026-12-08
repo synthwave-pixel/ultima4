@@ -72,11 +72,11 @@ describe('the healer (SHP_healer)', () => {
 
   it('raises the dead for 300', async () => {
     const { g, p, dir } = healer(300);
-    g.s.members[1].status = 'D';
+    [g.s.members[1].status, g.s.members[1].hp] = ['D', 0];
     steps(g, p, ['Yes', 'Resurrection', 'Iolo', 'Yes', 'No']);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/Resurrection will cost thee 300gp\./);
-    expect([iolo(g).status, g.s.gold]).toEqual(['G', 0]);
+    expect([iolo(g).status, iolo(g).hp, g.s.gold]).toEqual(['G', 1, 0]); // at 1 hit point, not death's 0
     const alive = healer(300);
     steps(alive.g, alive.p, ['Yes', 'Resurrection', 'Iolo', 'No']);
     await talkTo(alive.g, alive.dir, fakeView());
