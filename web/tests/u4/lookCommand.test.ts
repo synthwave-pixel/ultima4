@@ -160,6 +160,14 @@ describe("Look (look.ts; the owner's, 2026-12-01)", () => {
     expect(words('LCB_2', 7, 6)).toBe('a fireplace');
     expect(words('LCB_2', 8, 6)).toBe('a fireplace');
     expect(words('BRITAIN', 28, 28)).toBe('a campfire');
+    // The board alone standing in water: the posts in the moat across Lord British's hall, at its doorways.
+    for (const [x, y] of [
+      [12, 13],
+      [18, 13],
+      [12, 17],
+      [18, 17],
+    ])
+      expect(words('LCB_1', x, y)).toBe('a post');
   });
 
   it("names a creature drawn into a town's map, as Minoc's phantoms, by its 1985 name", () => {

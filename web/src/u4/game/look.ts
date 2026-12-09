@@ -125,6 +125,18 @@ export function isWindow(at: (dx: number, dy: number) => number | undefined): bo
   return (wall(0, -1) && wall(0, 1)) || (wall(-1, 0) && wall(1, 0));
 }
 
+/** The waters a post stands in: deep, open and shallow. */
+const WATERS = new Set([0x00, 0x01, 0x02]);
+
+/**
+ * Whether a square of the board alone (`at` as isWindow's) is a post: water beside it, as the four that stand in the
+ * moat across Lord British's hall at its doorways (the owner's, 2026-12-08: no table stands in water).
+ */
+export function isPost(at: (dx: number, dy: number) => number | undefined): boolean {
+  if (at(0, 0) !== BOARD_ALONE) return false;
+  return [at(0, -1), at(1, 0), at(0, 1), at(-1, 0)].some((t) => WATERS.has(t ?? -1));
+}
+
 /** The counter's pieces: the board, its ends, and the board alone (look.ts SQUARES' "a counter"). */
 const COUNTER = new Set([0x7a, 0x7b, 0x7c, BOARD_ALONE]);
 /** The hull's ends and side: ashore, 1985's white stone round Lord British's fountain and Jhelom's pool. */
@@ -140,7 +152,7 @@ export function isHearth(at: (dx: number, dy: number) => number | undefined): bo
 
 /**
  * What 1985 builds of a tile borrowed for something else names as that thing, in a town (the owner's, 2026-12-08): the
- * board alone set in a wall a window, standing apart from any counter a table (a tavern's, a bedside's); the hull's
+ * board alone set in a wall a window, standing in water a post, apart from any counter a table (a tavern's, a bedside's); the hull's
  * pieces the white stone round a fountain or a pool; a campfire against a wall a fireplace. Undefined for the rest,
  * which their square's words name.
  */
@@ -151,6 +163,7 @@ export function townWords(map: Uint8Array, x: number, y: number): string | undef
   };
   const t = at(0, 0);
   if (isWindow(at)) return 'a window';
+  if (isPost(at)) return 'a post';
   if (t === BOARD_ALONE) return [at(0, -1), at(1, 0), at(0, 1), at(-1, 0)].some((n) => COUNTER.has(n ?? -1)) ? 'a counter' : 'a table';
   if (HULL_ASHORE.has(t ?? -1)) return 'white stone';
   if (isHearth(at)) return 'a fireplace';

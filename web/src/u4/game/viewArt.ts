@@ -22,7 +22,7 @@ import type { U4Game } from './game.ts';
 import { shipField } from './battle.ts';
 import { ON_FOOT } from './move.ts';
 import { UNSEEN } from './view.ts';
-import { isHearth, isWindow } from './look.ts';
+import { isHearth, isPost, isWindow } from './look.ts';
 
 /** The view's side in squares. */
 const SIDE = 11;
@@ -74,6 +74,8 @@ const MOUNTAINS = 0x08;
 const GRASS = 0x04;
 /** The brick wall of a dungeon's rooms and corridor fields (DNG0-6.CON, the rooms' maps). */
 const WALL = 0x7f;
+/** The pillar (0x30): the posts in Lord British's moat drawn as it. */
+const PILLAR = 0x30;
 const BRICK = 0x3e;
 /** The moongate rising and risen (C_39BA's gate tile). */
 const GATE = 0x40;
@@ -313,10 +315,14 @@ class Squares {
     } else {
       // A wall below ground (a room's, a corridor fight's) in the dungeon's light.
       const tint = shown === WALL ? this.light : 0;
-      // What 1985 builds of a borrowed tile, drawn as that thing (the owner's, 2026-12-08): a castle's window (its table,
-      // look.ts isWindow) as Ultima V's window, Lord British's hearth (a campfire, isHearth) as its fireplace.
+      // What 1985 builds of a borrowed tile in a town, drawn as that thing (the owner's, 2026-12-08): a castle's window
+      // (its table, look.ts isWindow) as Ultima V's window, the posts in Lord British's moat (isPost) as the pillar, his
+      // hearth (a campfire, isHearth) as Ultima V's fireplace. Not below ground: a room's campfire at its rock's foot,
+      // Despise's board in its cross of walls, are as they are.
       const at = (dx: number, dy: number): number | undefined => this.mapAt(x + dx, y + dy);
-      const tile = isWindow(at) ? WINDOW_ART : isHearth(at) ? FIREPLACE_ART : this.art(shown);
+      const town = this.v.map >= 0x100;
+      const tile =
+        town && isWindow(at) ? WINDOW_ART : town && isPost(at) ? this.art(PILLAR) : town && isHearth(at) ? FIREPLACE_ART : this.art(shown);
       d.tile(tile, x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place, tint);
     }
     if (plain) d.dressAs?.(null);

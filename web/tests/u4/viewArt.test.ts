@@ -193,6 +193,16 @@ describe('a town in Remastered', () => {
     expect(s.at(8, 3).tile).toBe(art(0x4b));
   });
 
+  it('draws the board alone standing in water as the pillar: the posts in the moat of Lord British’s hall (the owner’s, 2026-12-08)', async () => {
+    const s = town(16);
+    const map = s.g.town!.map;
+    [map[14 * 32 + 16], map[14 * 32 + 15]] = [0x7d, 0x01]; // water beside it
+    map[14 * 32 + 19] = 0x7d; // out on the floor: a table
+    await drawOnce(s);
+    expect(s.at(5, 3).tile).toBe(art(0x30));
+    expect(s.at(8, 3).tile).toBe(art(0x7d));
+  });
+
   it('stands a chest among pillars on the town’s brick floor, no ground round it', async () => {
     const s = town(16);
     const map = s.g.town!.map;
@@ -820,5 +830,20 @@ describe('the hull pieces ashore (2026-11-23)', () => {
     expect(await drawn('SHIPSEA.CON', false)).toEqual([art(0x48), art(0x33)]);
     expect(await drawn(undefined, true)).toEqual([ashore(0x48), ashore(0x33)]);
     expect(await drawn('GRASS.CON', false)).toEqual([ashore(0x48), ashore(0x33)]);
+  });
+
+  it('draws a room’s campfire against its wall, and a board between walls, as they are: the town’s readings stay in towns', async () => {
+    // Covetous's cave (its room 4): a campfire at the rock's foot; Despise's (room 13): the board in a cross of walls.
+    const f = field([[9, 1]], 1);
+    const s = seen();
+    s.g.s = f.g.s;
+    s.g.battle = f.b;
+    f.b.room = { number: 4, triggers: [], exitX: 0, exitY: 0, altar: -1, began: [], fled: false };
+    f.b.field.fill(0x3e);
+    [f.b.field[5 * 11 + 5], f.b.field[5 * 11 + 4]] = [0x4b, 0x7f];
+    [f.b.field[3 * 11 + 5], f.b.field[3 * 11 + 4], f.b.field[3 * 11 + 6]] = [0x7d, 0x7f, 0x7f];
+    await drawOnce(s);
+    expect(s.at(5, 5).tile).toBe(art(0x4b));
+    expect(s.at(5, 3).tile).toBe(art(0x7d));
   });
 });

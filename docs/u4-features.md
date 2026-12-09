@@ -95,9 +95,11 @@ chosen" the chosen virtue's card lies in the middle of the table. A
 castle's window looks like and is called a window - "You see a window.",
 "Blocked by a window!" - drawn in Remastered as Ultima V's, where 1985
 drew a table; so, of 1985's other borrowed tiles, a one-square table is "a
-table", the hull pieces round Lord British's fountain and Jhelom's pool
-are "white stone", and Lord British's hearth is "a fireplace", drawn as
-Ultima V's. Britain's tavern has one Joe; the two men who shared his
+table", the four standing in the moat across Lord British's hall are "a
+post", drawn as the castle's pillar, the hull pieces round his fountain and
+Jhelom's pool are "white stone", and his hearth is "a fireplace", drawn as
+Ultima V's - in towns only: a dungeon room's campfire against its rock stays
+a campfire. Britain's tavern has one Joe; the two men who shared his
 words are drinkers with a line of their own. Steal is offered in A's menu
 for a chest beside the party in a town, not only one underfoot. Iolo, and
 any companion dressed as the player chose, stands on the ground as it is,
