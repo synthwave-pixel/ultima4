@@ -41,9 +41,9 @@ the dungeon map.
 **Flashes, prompt and panel (2026-11-23).** In Enhanced, a spell, a
 healer, Lord British's blessings and the gates flash the view for a
 moment, as Ultima V does, where 1985 held it inverted for the whole sound;
-a moongate's trip sounds once and the far gate is drawn at once, holding
-no key or pad press up (2026-12-08; the gate sinking first, as Ultima V's,
-stalled a controller). The prompt is the frame's blue cap with a turning cursor
+a moongate takes the party in and sinks into the grass before the trip,
+as Ultima V's - and any key or button pressed meanwhile cuts it short and
+is the next command, so the gate holds no input up (2026-12-08). The prompt is the frame's blue cap with a turning cursor
 after it; the gem map flashes the party's whole square; the panel keeps a
 space before every member's hit points and shows food and gold as plain
 numbers; the moons stand apart on the top border; a ship's lines keep

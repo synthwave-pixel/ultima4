@@ -15,7 +15,7 @@
 import { autosave } from '../../game/storage.ts';
 import { K, Pad, type Figure } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
-import { padKey, promptKey } from './keyboardPad.ts';
+import { noteScene, padKey, promptKey } from './keyboardPad.ts';
 import type { Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { U4_OWN } from '../ui/fonts.ts';
@@ -520,7 +520,41 @@ export class U4Play implements MoveWorld {
   }
   /** The effects a move or a command asked for, in order (sounding.ts moveSounds): a gate's about the view drawn anew. */
   private sounded(): Promise<void> {
-    return moveSounds(this.g, this.asked.splice(0), () => this.refresh());
+    return moveSounds(
+      this.g,
+      this.asked.splice(0),
+      () => this.refresh(),
+      () => this.onGate(),
+      () => this.pressedMeanwhile(),
+    );
+  }
+
+  /**
+   * The view drawn with the party standing on the gate it stepped into (Enhanced's moongate, sounding.ts moveSounds):
+   * the party is already at the far gate (move.ts C_2A91), so the view is drawn about the open gate's square (the
+   * moons' gate: the only one open) and the party's place put back at once. Drawing alone: no roll, no turn. The jump
+   * is the new scene here (keyboardPad.ts noteScene): the keys held let go now, so a press made while the gate sinks
+   * is not let go again at the prompt (the owner's, 2026-12-08: a controller's stall).
+   */
+  private onGate(): void {
+    const s = this.p;
+    noteScene(this.g);
+    const [x, y] = [s.x, s.y];
+    [s.x, s.y] = [this.moons.gateX, this.moons.gateY];
+    try {
+      this.refresh();
+    } finally {
+      [s.x, s.y] = [x, y];
+    }
+  }
+
+  /** A key or button pressed while a moongate sinks: kept for the prompt (`typed`), as goesOn keeps one. */
+  private pressedMeanwhile(): boolean {
+    const raw = this.g.p.pollKey();
+    if (raw === 0) return false;
+    const k = padKey(this.g, raw);
+    if (k !== 0) this.typed ??= k;
+    return true;
   }
   say(text: string): void {
     const t = this.g.text;

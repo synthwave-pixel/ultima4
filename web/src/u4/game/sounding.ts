@@ -9,7 +9,7 @@
 
 import { playEffect } from '../audio/effects.ts';
 import type { EffectName } from '../audio/soundMap.ts';
-import { enhanced } from './enhanced.ts';
+import { enhanced, remastered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 
 /** The view, as the gate's and the shrine's flash invert it (play.ts, shrine.ts). */
@@ -62,22 +62,89 @@ export function soundAfter(g: U4Game, name: EffectName, arg?: number): void {
   g.sounding = g.sounding.then(() => playEffect(g, name, arg)).catch(() => undefined);
 }
 
+/** A timer tick (Ultima V's effects.ts TICK_MS: the PC's 18.2 a second), the pace of the gate's reveal and sinking. */
+const TICK_MS = 1000 / 18.2;
+/** The gate open (C_39BA's tile), its three rising frames below it, and the grass it stands on. */
+const GATE_OPEN = 0x43;
+const GRASS = 0x04;
+/** The party's square in the view. */
+const MIDDLE = 5;
+
+/** Whether the player has pressed something (a key or a button), to cut the gate short; never, by default. */
+export type Pressed = () => boolean;
+
+/**
+ * Ultima V's moongate (moongate.ts moongateTravel) at view square (5, 5), the party drawn standing on the gate: the
+ * gate's tile drawn in over the party a pixel at a time (effects.ts reveal's pace, eight a tick), then the gate sinking
+ * into the grass - in Remastered a row at a time (Draw.moongate, two ticks a row, as Ultima V's), in another look
+ * through Ultima IV's own rising frames turned about (0x42 to 0x40, four ticks each) - and the grass. A press at any
+ * tick (`pressed`) ends it there (the owner's, 2026-12-08: the trip holds no input up); whether it ran to its end.
+ */
+export async function gateSinks(g: U4Game, pressed: Pressed = () => false): Promise<boolean> {
+  const d = g.draw;
+  const r = remastered(g);
+  const art = (t: number): number => (r ? r.tileOf[t] : t);
+  const tick = async (n: number): Promise<boolean> => (await g.p.sleep(TICK_MS * n), !pressed());
+  const gate = art(GATE_OPEN);
+  for (let step = 0; step < 0x100; ) {
+    for (let k = 0; k < 8; k++) d.revealStep(gate, MIDDLE, MIDDLE, step++);
+    if (!(await tick(1))) return false;
+  }
+  if (r) {
+    for (let rows = 15; rows > 0; rows--) {
+      d.moongate(rows, 'grass', MIDDLE, MIDDLE);
+      if (!(await tick(2))) return false;
+    }
+  } else {
+    for (let t = GATE_OPEN - 1; t >= GATE_OPEN - 3; t--) {
+      d.tile(t, MIDDLE, MIDDLE);
+      if (!(await tick(4))) return false;
+    }
+  }
+  d.tile(art(GRASS), MIDDLE, MIDDLE);
+  return true;
+}
+
+/** `sound` waited out a tick at a time, a press (`pressed`) ending the wait; whether it ended by itself. */
+async function heard(g: U4Game, sound: Promise<void>, pressed: Pressed): Promise<boolean> {
+  let over = false;
+  void sound.then(() => (over = true));
+  await Promise.resolve();
+  while (!over) {
+    if (pressed()) return false;
+    await g.p.sleep(TICK_MS);
+  }
+  return true;
+}
+
 /**
  * The sounds a move asked for, in order: a run of the same one as one sound of so many (a step's clicks: routine 0's
- * argument), and a gate's. Retro flashes the gate's warble about the view as it stood, then - the view drawn at the far
- * gate (`redraw`) - again (C_2A91). Enhanced plays it once and draws the far gate at once, nothing waited for: the trip
- * holds no input up (the owner's, 2026-12-08; it stalled a controller).
+ * argument), and a gate's warble about the view as it stood, then - the view drawn at the far gate (`redraw`) - again
+ * (C_2A91). Retro flashes both (1985's). Enhanced, given `gate` (which draws the view with the party on the gate it
+ * stepped into), shows the party taken into the gate and the gate sinking as Ultima V's (gateSinks) while the first
+ * sounds, waited out, and the second with a moment's pulse, not waited for; the trip itself as 1985's, already made.
+ * A press meanwhile (`pressed`, which keeps it for the prompt) cuts it short: the far gate drawn at once, the first
+ * sound let play on and no second (the owner's, 2026-12-08: the gate stalled a controller).
  */
-export async function moveSounds(g: U4Game, asked: readonly EffectName[], redraw: () => void): Promise<void> {
+export async function moveSounds(
+  g: U4Game,
+  asked: readonly EffectName[],
+  redraw: () => void,
+  gate?: () => void,
+  pressed: Pressed = () => false,
+): Promise<void> {
   for (let i = 0; i < asked.length; ) {
     const name = asked[i];
     let n = 1;
     while (asked[i + n] === name) n++;
     i += n;
     if (name === 'moongate') {
-      if (enhanced(g)) {
-        void playEffect(g, name).catch(() => undefined);
+      if (gate && enhanced(g)) {
+        const sound = playEffect(g, name).catch(() => undefined);
+        gate();
+        const whole = (await gateSinks(g, pressed)) && (await heard(g, sound, pressed));
         redraw();
+        if (whole) await flash(g, () => (void playEffect(g, name).catch(() => undefined), Promise.resolve()));
         continue;
       }
       await warble(g, name);
