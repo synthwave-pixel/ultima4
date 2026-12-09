@@ -339,6 +339,28 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.7
+
+A pre-release for testers, from the play-test of 2026-12-08.
+
+- **Towns named and drawn as they are**: Lord British's windows, tables,
+  posts, fireplace and the fountain's white stone are called what they
+  are in Look and drawn so in Enhanced; a dungeon room's campfire stays a
+  campfire.
+- **The moongates** rise and sink with their sound on their own clock; the
+  game goes on meanwhile, and a key pressed is taken as the next command.
+- **Shops** show what the party already holds while buying reagents, guild
+  goods, arms and food.
+- **The journal** names the relics, the key and the Word only once they are
+  heard of; First steps points to the moongates.
+- **Towns**: Steal works on a chest beside you, and Join is greyed once
+  someone has refused.
+- **Resurrection** raises the fallen at 1 hit point in every rule set.
+- **Figures**: the druid's hood takes the hair's colour and its staff bobs;
+  a dressed companion's ground is drawn as it is.
+- **The opening**: the grass a step darker, the sky blue, and the chosen
+  virtue's card in the middle once the path is chosen.
+
 ### v1.0.6
 
 The apps for Windows, macOS, Linux and Android; the web game is not
