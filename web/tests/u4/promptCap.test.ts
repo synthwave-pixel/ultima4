@@ -94,6 +94,38 @@ describe('the cursor at a prompt (keyboardPad.ts promptKey)', () => {
     expect(log).toBe('');
   });
 
+  it('turns one space after the last word where the wait begins a line, and puts the text’s cursor back (the shrine’s)', async () => {
+    // A play-test of 2026-12-09: the cursor at the start of the empty line below looked like nothing, half under the frame.
+    const { g, p, row } = atLog('standard');
+    g.print('vision!\n');
+    const seen: number[] = [];
+    let n = 0;
+    p.waitKey = (async (idle: () => void) => {
+      idle();
+      seen.push(cell(g, 24 + 8, row).ch.charCodeAt(0), cell(g, 24, row + 1).ch.charCodeAt(0));
+      return n++ === 0 ? Pad.A : 0;
+    }) as unknown as FakePlatform['waitKey'];
+    await promptKey(g, () => {});
+    expect(seen).toEqual([5, 0x20]);
+    expect(cell(g, 24 + 8, row).ch).toBe(' ');
+    expect([g.text.win.x, g.text.win.y]).toEqual([0, row + 1 - g.text.win.top]);
+  });
+
+  it('turns at the start of the line where the line above leaves no room', async () => {
+    const { g, p, row } = atLog('standard');
+    const width = g.text.win.right - g.text.win.left + 1;
+    g.print(`${'x'.repeat(width - 1)}\n`);
+    const seen: number[] = [];
+    let n = 0;
+    p.waitKey = (async (idle: () => void) => {
+      idle();
+      seen.push(cell(g, 24, row + 1).ch.charCodeAt(0));
+      return n++ === 0 ? Pad.A : 0;
+    }) as unknown as FakePlatform['waitKey'];
+    await promptKey(g, () => {});
+    expect(seen).toEqual([5]);
+  });
+
   it('in Retro draws no cursor, as 1985', async () => {
     const { drawn } = await waited('original', 3);
     expect(drawn).toEqual([0x20, 0x20, 0x20, 0x20]);

@@ -67,9 +67,23 @@ export async function promptKey(g: U4Game, idle: () => void, cursor = true): Pro
     t.advance = was;
   };
   const turning = cursor && enhanced(g);
+  // Where the wait begins an empty line (a shrine's, the Codex's pages: what was said ends in a line break), the cursor
+  // turns one space after the line above's last word, where the eye is - at the empty line's start it read as nothing,
+  // half under the frame (a play-test of 2026-12-09); the text's cursor put back after. No room there: where it stands.
+  const w = t.win;
+  const home = { x: w.x, y: w.y };
+  const above = home.x === 0 && home.y > 0 ? t.screenText(w.top + home.y - 1, w.left, w.right).trimEnd().length : -1;
+  const end = above > 0 && above + 1 <= w.right - w.left ? { x: above + 1, y: home.y - 1 } : null;
+  // Set, not moveTo: the log's fold (text.ts) is not broken by a cursor that only visits (moveTo forgets the run).
+  const at = (p: { x: number; y: number }): void => {
+    w.x = p.x;
+    w.y = p.y;
+  };
   const wait = turning
     ? (): void => {
+        if (end) at(end);
         put(CURSOR_FIRST + frame);
+        if (end) at(home);
         frame = (frame + 1) % CURSOR_FRAMES;
         drawn = true;
         idle();
@@ -81,6 +95,10 @@ export async function promptKey(g: U4Game, idle: () => void, cursor = true): Pro
       if (k !== 0) return k;
     }
   } finally {
-    if (drawn) put(0x20);
+    if (drawn) {
+      if (end) at(end);
+      put(0x20);
+      if (end) at(home);
+    }
   }
 }
