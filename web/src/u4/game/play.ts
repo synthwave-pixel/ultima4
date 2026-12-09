@@ -28,6 +28,7 @@ import type { EffectName } from '../audio/soundMap.ts';
 import { flash, gateFrame, moveSounds, TICK_MS } from './sounding.ts';
 import { musicAtPrompt } from './music.ts';
 import { Moons } from './moons.ts';
+import { gateSeen } from './journal.ts';
 import {
   awake,
   BALLOON,
@@ -39,6 +40,7 @@ import {
   isShip,
   move,
   SHIP_W,
+  throughGate,
   ON_FOOT,
   WIND_NAMES,
   windTurn,
@@ -80,7 +82,7 @@ import { newOrder, readyCommand } from './arms.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { abyssOpen, atMouth, stillToUse } from './abyss.ts';
 import { isCraft } from './slots.ts';
-import { campRested, campWanted, holeUp, NO_REST_YET, type CampView } from './camp.ts';
+import { campWanted, holeUp, restNote, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
@@ -310,6 +312,25 @@ export class U4Play implements MoveWorld {
       this.refresh();
     },
     combat: this.combatView,
+    moons: () => (this.g.inDungeon ? null : this.moons),
+    // A wait's turn (camp.ts campTurn): the clock's above (tick: the wind, the moons); below, the light down one.
+    clock: () => {
+      const g = this.g;
+      if (g.inDungeon) {
+        const s = this.p;
+        if (s.flying === 0) return;
+        s.flying--;
+        if (s.flying === 0) this.say(g.data.exe.dungeon.lines.dark);
+        return;
+      }
+      this.wind = windTurn(this.wind, (m) => this.rand(m));
+      this.moons.step(this.p, this.gates);
+    },
+    // The gate the party camped on, open: through it, as a step into it (C_2A91), the full moons' to the shrine.
+    throughGate: async () => {
+      const moved = throughGate(this);
+      if (moved === 'shrine') await this.toSpiritualityShrine();
+    },
   };
 
   /** A shrine's (shrine.ts): the log, the panel, SHRINE.CON on the view, the view again; the frame in its gold meanwhile. */
@@ -503,6 +524,7 @@ export class U4Play implements MoveWorld {
    */
   gated(phase: number): void {
     const g = this.g;
+    gateSeen(g, phase); // the gate come out of: its site known
     const before = movesMark(g);
     pay(g, `a:gate:${phase}`, (t) => this.say(t));
     tintSince(g, logMark(g) - 1, movedSince(g, before));
@@ -692,6 +714,14 @@ export class U4Play implements MoveWorld {
     // What the view shows of Britannia, seen for the world map (worldMap.ts); of a town, for its map (placeMaps.ts).
     if (!town) seeWindow(this.g.fog, this.view, s.x, s.y);
     else seeTown(this.g.fog, this.view, s.location, town.floor, s.x, s.y);
+    // The moongate in view, open or opening: its site seen open, for the camp's Gate Opens (camp.ts).
+    if (!town && m.gateTile !== 0) {
+      const [gx, gy] = [(m.gateX - (s.x - 5)) & 0xff, (m.gateY - (s.y - 5)) & 0xff];
+      if (gx < 11 && gy < 11 && this.view[gy * 11 + gx] === m.gateTile) {
+        const site = this.gates.findIndex(([x, y]) => x === m.gateX && y === m.gateY);
+        if (site >= 0) gateSeen(this.g, site);
+      }
+    }
     const [ox, oy] = [s.x - 5, s.y - 5];
     // The far gate as it stands now (gateNow): its square's ground, and shown where nothing stands on it - in the view
     // alone, never in the squares the rules read (`near`, taken above) - and over whoever does at first (gateOver).
@@ -1126,7 +1156,8 @@ export class U4Play implements MoveWorld {
     // A camp (CMD_HoleUp): in Britannia, on foot.
     // At the head of the menu where a camp now would heal (camp.ts campWanted, Ultima V's); else in its place, its note
     // saying where it would heal no one.
-    if (!town && !leadCamp) out.push(campRested(this.g) || !camp.enabled ? camp : { ...camp, note: NO_REST_YET });
+    const note = camp.enabled ? restNote(this.g) : undefined;
+    if (!town && !leadCamp) out.push(note ? { ...camp, note } : camp);
     if (!hint) out.push(searchLine);
     // Look (look.ts, the port's: the owner's, 2026-12-01): a way asked, what is there said in the log, no turn.
     out.push({ label: 'Look', act: () => {}, run: () => this.lookCommand() });
@@ -1167,19 +1198,22 @@ export class U4Play implements MoveWorld {
       const hp = s.members.slice(0, s.size).reduce((n, m) => n + m.hp, 0);
       this.again = { d, x: s.x, y: s.y, location: s.location, transport: s.transport, ahead, mark: logMark(g), hp };
     }
-    // C_2A91: both moons full, the gate is the Shrine of Spirituality's door (the screen flashed, Gra_09).
-    if (moved === 'shrine') {
-      // (sounding.ts flash: in Enhanced a moment's pulse, the sound going on, as Ultima V's)
-      await flash(g, async () => {
-        await playEffect(g, 'moongate');
-        await g.p.sleep(FLASH_MS);
-      });
-      await shrine(g, this.shrineView, SPIRITUALITY_SHRINE);
-    }
+    if (moved === 'shrine') await this.toSpiritualityShrine();
     if (moved === 'left') {
       leave(g, (t) => this.say(t));
       autosave(g); // as Ultima V saves each time the party comes out of a place (run.ts)
     }
+  }
+
+  /** C_2A91: both moons full, the gate is the Shrine of Spirituality's door (the screen flashed, Gra_09). */
+  private async toSpiritualityShrine(): Promise<void> {
+    const g = this.g;
+    // (sounding.ts flash: in Enhanced a moment's pulse, the sound going on, as Ultima V's)
+    await flash(g, async () => {
+      await playEffect(g, 'moongate');
+      await g.p.sleep(FLASH_MS);
+    });
+    await shrine(g, this.shrineView, SPIRITUALITY_SHRINE);
   }
 
   /**
@@ -1498,13 +1532,14 @@ export class U4Play implements MoveWorld {
     return cast || 'held';
   }
 
-  /** CMD_HoleUp (camp.ts): the camp, and the map again after it. */
-  private async holeUp(): Promise<boolean> {
-    await holeUp(this.g, this.campView);
+  /** CMD_HoleUp (camp.ts): the camp, and the map again after it; no turn where its question was backed out of. */
+  private async holeUp(): Promise<boolean | 'held'> {
+    const made = await holeUp(this.g, this.campView);
     this.still = null;
+    this.win = follow(this.win, this.p.x, this.p.y); // (through a gate: the window where the party now is)
     this.refresh();
     this.panel();
-    return true;
+    return made || 'held';
   }
 
   /**

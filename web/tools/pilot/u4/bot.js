@@ -1056,6 +1056,18 @@
       B.note('chest', { gold: g.s.gold - gold });
     }
   };
+  /**
+   * The timed camp's list (Story and Modern: camp.ts waitAsked), where Hole up asks it: `line` chosen (Until Rested by
+   * default), and camped all the same where the food would run out (Modern's question). Classic asks nothing.
+   */
+  B.campWait = async (line = /^Until Rested/) => {
+    await B.ready();
+    if (B.menu()?.title !== 'Camp') return false;
+    await B.pick(line);
+    await B.ready();
+    if (B.menu()?.title === 'Food runs out') await B.pick('Camp anyway');
+    return true;
+  };
   /** Hole up (on foot in Britannia) when the party is hurt and has not rested this hundred moves: healed. */
   B.rest = async (below = 0.5) => {
     const s = g.s;
@@ -1067,6 +1079,7 @@
     if (horse) await B.cmd(/^Dismount$/);
     await B.toPrompt();
     await B.cmd(/^(Camp|Hole up)$/);
+    await B.campWait();
     await B.toPrompt();
     if (horse) await B.mount(true);
     B.note('rest', { hp: s.members.slice(0, s.size).map((m) => m.hp) });
@@ -3095,6 +3108,7 @@
     await B.toPrompt();
     if (Math.floor(g.s.moves / 100) === g.s.lastCamp) await B.toNextHundred();
     await B.cmd(/^(Camp|Hole up)$/);
+    await B.campWait();
     await B.toPrompt();
     return 'camped';
   };
@@ -5243,6 +5257,7 @@
       if (goal.abyss !== undefined && curedAt !== s.moves && (curedAt = s.moves) && (await B.cureAll())) continue;
       if (goal.abyss !== undefined && s.lastCamp !== Math.floor(s.moves / 100) && partyBelow(0.5)) {
         await dCmd(/^(Camp|Hole up)$/);
+        await B.campWait();
         B.note('camped below', { z: s.z, hp: s.members.slice(0, s.size).map((m) => m.hp) });
         continue;
       }

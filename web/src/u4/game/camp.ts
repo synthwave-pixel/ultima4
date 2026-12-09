@@ -14,15 +14,23 @@
  * one. In a dungeon 1985 camps on CAMP.DNG (plan 7).
  */
 
+import { K, Pad } from '../../game/io.ts';
+import type { Item } from '../../game/menu.ts';
+import { starvation } from '../../game/settings.ts';
 import { readCombatMap } from '../data/combatMaps.ts';
+import { auraTurn } from './aura.ts';
 import { underParty } from './battle.ts';
 import { startFight, type CombatView } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import type { U4Game } from './game.ts';
 import { paid } from './karma/engine.ts';
 import { logMark } from './karma/tint.ts';
+import { padKey } from './keyboardPad.ts';
+import { GATE_OPEN, type Moons } from './moons.ts';
 import { playSetPiece } from './music.ts';
-import { manaCap, ON_FOOT } from './move.ts';
+import { endTurn, manaCap, ON_FOOT } from './move.ts';
+import { chooseInPlay } from './playList.ts';
+import { easedKarma } from './virtue.ts';
 
 /** What the camp needs of the play screen: the log, the panel, a still view in place of the map, a fight's screen. */
 export interface CampView {
@@ -31,6 +39,12 @@ export interface CampView {
   /** The view shows `tiles` (11x11) till it is given back (null); `ground` the field under its sleepers. */
   show(tiles: Uint8Array | null, ground?: Uint8Array): void;
   combat: CombatView;
+  /** Britannia's moons (play.ts), for the gate's lines; none below. */
+  moons?(): Moons | null;
+  /** The clock's turn as a wait passes it: the wind and the moons above (play.ts tick), the light below. */
+  clock?(): void;
+  /** A party camped on an open gate, through it once its wait is over (move.ts throughGate). */
+  throughGate?(): Promise<void>;
 }
 
 /**
@@ -56,6 +70,15 @@ export const campRested = (g: U4Game): boolean => hundred(g.s.moves) !== g.s.las
 /** A's menu's note on Hole up where a camp now would heal nothing (the rest taken this hundred moves). */
 export const NO_REST_YET = 'Rested lately: a camp now would heal no one.';
 
+/**
+ * A's menu's note on Hole up, where a camp now would not heal at once: Classic's, none to be had; Story's and Modern's,
+ * when Until Rested's wait would (the timed camp). None where it would heal now.
+ */
+export function restNote(g: U4Game): string | undefined {
+  if (campRested(g)) return undefined;
+  return easedKarma(g.options.rules) ? `Rested lately: heals in ${untilRested(g)} turns.` : NO_REST_YET;
+}
+
 /** TIL_38: a member asleep. */
 const SLEEPER = 0x38;
 /** How long "Resting..." is shown, in ms (u_delay; the Apple's 0x4B passes of the view). */
@@ -70,15 +93,191 @@ const bcd = (b: number): number => (b >> 4) * 10 + (b & 15);
 /** Party.f_1e6: the hundred of the moves the party last rested in (a 16-bit field). */
 const hundred = (moves: number): number => Math.floor(moves / 100) & 0xffff;
 
-/** CMD_HoleUp: the camp - its rest, or its ambush. */
-export async function holeUp(g: U4Game, view: CampView): Promise<void> {
+/** What a timed camp waits for (the owner's, 2026-12-09: docs/superpowers/specs/2026-12-09-u4-timed-camp-design.md). */
+export type WaitKind = 'rested' | 'short' | 'long' | 'phase' | 'gate';
+
+/** A line of the camp's list: what it waits for, its turns, the line as shown, its card. */
+export interface CampWait {
+  kind: WaitKind;
+  name: string;
+  /** The turns the wait passes before the camp's own (0: Until Rested, the rest had at once). */
+  turns: number;
+  label: string;
+  note: string;
+  /** Grey, still to be chosen: Next Phase where the gate closes first. */
+  dim: boolean;
+}
+
+/** A Short Wait's turns, and a Long Wait's. */
+const SHORT = 20;
+const LONG = 100;
+/** The longest a gate is waited for: Trammel's round, eight phases of 64 turns. */
+const ROUND = 512;
+/** How long a turn of a wait is shown, in ms. */
+const TURN_MS = 20;
+/** A line's name and its turns, in a column at the list's right. */
+const COLUMN = 13;
+
+/** The turns till the hundred after this one (a rest's), or 0 where a new hundred has come since the last camp. */
+function untilRested(g: U4Game): number {
+  const s = g.s;
+  return campRested(g) ? 0 : 100 - (s.moves % 100);
+}
+
+/** The moongate site (0-7) the party stands on or beside, above ground; -1 for none. */
+function gateSite(g: U4Game): number {
+  const s = g.s;
+  if (g.inDungeon || s.location !== 0) return -1;
+  const near = (a: number, b: number): boolean => {
+    const d = (a - b) & 0xff;
+    return d <= 1 || d === 0xff;
+  };
+  return g.data.exe.moongates.findIndex(([x, y]) => near(s.x, x) && near(s.y, y));
+}
+
+const openAt = (m: Moons, [x, y]: readonly [number, number]): boolean => m.gateTile === GATE_OPEN && m.gateX === x && m.gateY === y;
+
+/** The phases a copy of the moons is stepped with: none of the party's. */
+const scratch = (): { trammel: number; felucca: number } => ({ trammel: 0, felucca: 0 });
+
+/** The turns till Felucca's next phase, and whether the gate at `site` is gone before it (its last). */
+function untilPhase(g: U4Game, m: Moons, site: readonly [number, number]): { turns: number; closes: boolean } {
+  const c = m.copy();
+  const p = scratch();
+  const from = c.feluccaPhase;
+  let closes = false;
+  for (let n = 1; n <= ROUND; n++) {
+    c.step(p, g.data.exe.moongates);
+    if (!openAt(c, site)) closes = true;
+    if (c.feluccaPhase !== from) return { turns: n, closes };
+  }
+  return { turns: ROUND, closes: true };
+}
+
+/** The turns till the gate at `site` stands open. */
+function untilOpen(g: U4Game, m: Moons, site: readonly [number, number]): number {
+  const c = m.copy();
+  const p = scratch();
+  for (let n = 1; n <= ROUND + 8; n++) {
+    c.step(p, g.data.exe.moongates);
+    if (openAt(c, site)) return n;
+  }
+  return ROUND;
+}
+
+/**
+ * The turns into a wait of `turns` from `moves` at which another ambush is rolled: each hundred it reaches after the
+ * first (the owner's: today's 1 in 8 as the camp begins, one more for each further hundred).
+ */
+export function furtherHundreds(moves: number, turns: number): number[] {
+  const out: number[] = [];
+  let first = true;
+  for (let n = 1; n <= turns; n++)
+    if ((moves + n) % 100 === 0) {
+      if (!first) out.push(n);
+      first = false;
+    }
+  return out;
+}
+
+/** What a wait of `turns` comes to, for its card: the heal, the food, poison. */
+function waitNote(g: U4Game, turns: number, extra: string[] = []): string {
+  const s = g.s;
+  const out = [...extra];
+  const heal = untilRested(g);
+  if (heal === 0) out.push('Heals now.');
+  else if (heal <= turns) out.push(`Heals in ${heal} turns.`);
+  const out1 = foodOut(g);
+  if (out1 <= turns) out.push(`Food runs out in ${out1} turns.`);
+  else out.push(`Food after: ${Math.floor((s.food - s.size * turns) / 100)}.`);
+  if (s.members.slice(0, s.size).some((m) => m.status === 'P')) out.push('Poisoned: 2 a turn.');
+  return out.join(' ');
+}
+
+/** The turn the food runs out on (move.ts endTurn: the party's size eaten a turn, in hundredths). */
+function foodOut(g: U4Game): number {
+  const s = g.s;
+  return Math.floor(s.food / Math.max(1, s.size)) + 1;
+}
+
+/** The timed camp's lines (Story and Modern), as they stand now. */
+export function campWaits(g: U4Game, view: CampView): CampWait[] {
+  const line = (kind: WaitKind, name: string, turns: number, extra: string[] = [], dim = false): CampWait => ({
+    kind,
+    name,
+    turns,
+    label: name.padEnd(COLUMN) + (turns === 0 ? 'Now' : String(turns)).padStart(3),
+    note: waitNote(g, turns, extra),
+    dim,
+  });
+  const out = [line('rested', 'Until Rested', untilRested(g)), line('short', 'Short Wait', SHORT), line('long', 'Long Wait', LONG)];
+  const m = view.moons?.() ?? null;
+  const site = m ? gateSite(g) : -1;
+  if (m && site >= 0) {
+    const at = g.data.exe.moongates[site];
+    if (openAt(m, at)) {
+      const { turns, closes } = untilPhase(g, m, at);
+      out.push(line('phase', 'Next Phase', turns, closes ? ['This gate closes first.'] : [], closes));
+    } else if (g.journal.gates.includes(site)) out.push(line('gate', 'Gate Opens', untilOpen(g, m, at)));
+  }
+  return out;
+}
+
+/**
+ * The timed camp's question (Story and Modern): what to wait for, and where hunger would hurt (Modern) and the food run
+ * out, whether to camp all the same. Null for none (B): no camp made.
+ */
+async function waitAsked(g: U4Game, view: CampView): Promise<CampWait | null> {
+  const panel = (): void => view.panel();
+  for (;;) {
+    const waits = campWaits(g, view);
+    const items: Item[] = waits.map((w) => ({ label: w.label, note: w.note, dim: w.dim }));
+    const gate = waits.findIndex((w) => w.kind === 'phase' || w.kind === 'gate');
+    const i = await chooseInPlay(g, 'Camp', items, Math.max(0, gate), panel);
+    if (i < 0) return null;
+    const w = waits[i];
+    const out = foodOut(g);
+    if (starvation(g.options) === 'damage' && out <= w.turns) {
+      const note = `Food runs out in ${out} turns.`;
+      const yes = await chooseInPlay(
+        g,
+        'Food runs out',
+        [
+          { label: 'No', note },
+          { label: 'Camp anyway', note },
+        ],
+        0,
+        panel,
+      );
+      if (yes !== 1) continue;
+    }
+    return w;
+  }
+}
+
+/** Whether B (or Escape) was pressed while the party slept: woken. */
+function woken(g: U4Game): boolean {
+  let woke = false;
+  for (let k = g.p.pollKey(); k !== 0; k = g.p.pollKey()) if (k === K.Escape || padKey(g, k) === Pad.B) woke = true;
+  return woke;
+}
+
+/**
+ * CMD_HoleUp: the camp - its rest, or its ambush. In Story and Modern a wait first (waitAsked): its turns passed one by
+ * one as Pass passes them, the creatures still, the rest at each new hundred, an ambush rolled again at each further
+ * one; on the gate it waited for, the party through it. False where B backed out of the question: no turn spent.
+ */
+export async function holeUp(g: U4Game, view: CampView): Promise<boolean> {
   const s = g.s;
   const t = g.data.exe.items;
   const l = t.camp.lines;
   const say = (text: string): void => view.say(text);
   say(l.holeUp);
-  if (!g.inDungeon && s.location !== 0) return say(t.common.notHere);
-  if (s.transport !== ON_FOOT) return say(t.common.onlyOnFoot);
+  if (!g.inDungeon && s.location !== 0) return (say(t.common.notHere), true);
+  if (s.transport !== ON_FOOT) return (say(t.common.onlyOnFoot), true);
+  const wait = easedKarma(g.options.rules) ? await waitAsked(g, view) : null;
+  if (easedKarma(g.options.rules) && wait === null) return false;
+  if (wait) say(wait.name);
   // CAMP.DNG in a dungeon: plan 7's.
   const field = g.inDungeon ? t.camp.fields.dungeon : t.camp.fields.outdoors;
   const con = readCombatMap(g.data.files.get(field));
@@ -89,24 +288,54 @@ export async function holeUp(g: U4Game, view: CampView): Promise<void> {
   view.panel();
   say(l.resting);
   await g.p.sleep(REST_MS);
-  if ((g.random(0, 255) & 7) === 0) return ambush(g, view, field);
-  if (hundred(s.moves) === s.lastCamp) say(l.noEffect);
-  else {
-    s.lastCamp = hundred(s.moves);
-    for (let i = s.size - 1; i >= 0; i--) {
-      const m = s.members[i];
-      if (!alive(m.status)) continue;
-      if (m.status === 'S') m.status = 'G';
-      // The Apple's BCD roll in Classic; the PC's binary one (0-119) in Story and Modern (the owner's).
-      const roll = g.random(0, 255) & NIGHT_MASK;
-      m.hp = Math.min(m.maxHp, m.hp + (g.options.rules === 'classic' ? bcd(roll) : roll) + NIGHT);
-      m.mp = manaCap(m.cls, m.int);
+  if ((g.random(0, 255) & 7) === 0) return (await ambush(g, view, field), true);
+  if (hundred(s.moves) !== s.lastCamp) rest(g, say);
+  else if (!wait) say(l.noEffect);
+  if (wait) {
+    const rolls = furtherHundreds(s.moves, wait.turns);
+    for (let n = 1; n <= wait.turns; n++) {
+      campTurn(g, view);
+      await g.p.sleep(TURN_MS);
+      if (rolls.includes(n) && (g.random(0, 255) & 7) === 0) return (await ambush(g, view, field), true);
+      if (hundred(s.moves) !== s.lastCamp) rest(g, say);
+      if (woken(g)) break;
     }
-    const since = logMark(g);
-    say(l.healed);
-    paid(g, 'a:camp', say, since); // the first camp that rested the party (karma/engine.ts)
   }
   view.show(null);
+  view.panel();
+  const m = view.moons?.();
+  if (wait && (wait.kind === 'phase' || wait.kind === 'gate') && m && m.gateTile === GATE_OPEN && m.gateX === s.x && m.gateY === s.y)
+    await view.throughGate?.();
+  return true;
+}
+
+/** A night's rest (CMD_HoleUp's): each member alive woken, healed and their magic made full - once in a hundred moves. */
+function rest(g: U4Game, say: (text: string) => void): void {
+  const s = g.s;
+  s.lastCamp = hundred(s.moves);
+  for (let i = s.size - 1; i >= 0; i--) {
+    const m = s.members[i];
+    if (!alive(m.status)) continue;
+    if (m.status === 'S') m.status = 'G';
+    // The Apple's BCD roll in Classic; the PC's binary one (0-119) in Story and Modern (the owner's).
+    const roll = g.random(0, 255) & NIGHT_MASK;
+    m.hp = Math.min(m.maxHp, m.hp + (g.options.rules === 'classic' ? bcd(roll) : roll) + NIGHT);
+    m.mp = manaCap(m.cls, m.int);
+  }
+  const since = logMark(g);
+  say(g.data.exe.items.camp.lines.healed);
+  paid(g, 'a:camp', say, since); // the first camp that rested the party (karma/engine.ts)
+}
+
+/**
+ * A turn of a wait, as Pass passes one (move.ts endTurn; dungeon.ts dungeonTurn below), the creatures' steps left out:
+ * sleepers waking, poison, food ("Starving!!!"), magic back, the moves; the spell's count; the clock's (CampView.clock).
+ */
+function campTurn(g: U4Game, view: CampView): void {
+  const { starved } = endTurn(g.s, (m) => g.random(0, 255) & m, g.options.rules, !g.inDungeon);
+  if (starved) view.say('Starving!!!');
+  auraTurn(g);
+  view.clock?.();
   view.panel();
 }
 

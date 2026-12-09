@@ -95,7 +95,7 @@ describe('the sleeper, by where it lies (Remastered)', () => {
       drawn.push({ tile: t, x, y, ground });
       tile(t, x, y, ground, ...rest);
     };
-    steps(s.g, s.p, [Pad.A, 'Camp']);
+    steps(s.g, s.p, [Pad.A, 'Camp', Pad.A]); // (Until Rested: the rest had at once)
     await drawOnce(s);
     expect(s.p.log.replace(/\s+/g, ' ')).toMatch(/Resting\.\.\./);
     for (let i = 0; i < 2; i++) {

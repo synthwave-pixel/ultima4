@@ -68,8 +68,13 @@ export class Moons {
     return this.quarter >> 6;
   }
 
+  /** The moons as they stand, to step ahead of them (camp.ts: the turns till a phase, or a gate). */
+  copy(): Moons {
+    return Object.assign(Object.create(Moons.prototype) as Moons, this);
+  }
+
   /** C_3A80: a step; the party's phases kept with it. */
-  step(p: Party, gates: readonly [number, number][]): void {
+  step(p: Pick<Party, 'trammel' | 'felucca'>, gates: readonly [number, number][]): void {
     this.quarter = (this.quarter + 0x40) & 0xff;
     if (this.quarter === 0) {
       this.trammel = (this.trammel + 2) & 0xff;

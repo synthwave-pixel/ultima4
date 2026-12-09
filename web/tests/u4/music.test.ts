@@ -332,6 +332,7 @@ describe('Ultima IV’s music, as the game plays', () => {
 
   it('keeps a camp silent, an ambush Combat, then silent again till the prompt', async () => {
     const { g, asked } = listening();
+    g.options.rules = 'classic'; // the one-turn camp: no wait asked first (campWait.test)
     g.random = rolls([0x08, 0x02]); // ambushed by rogues (camp.test's)
     const combat = combatView();
     combat.draw = () => void g.battle?.foes.fill(null); // beaten at once

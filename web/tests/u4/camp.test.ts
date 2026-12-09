@@ -38,6 +38,7 @@ function worn(): {
   view: CampView;
 } {
   const { g, p, said } = party(4);
+  g.options.rules = 'classic'; // 1985's one-turn camp (Story's and Modern's timed one: campWait.test)
   const s = g.s;
   s.members.slice(0, 4).forEach((m, i) => Object.assign(m, { hp: 10 + i, maxHp: 200, mp: 0, int: 20, cls: i }));
   s.members[1].status = 'S';
@@ -108,8 +109,9 @@ describe('Hole up (CMD_HoleUp)', () => {
 
   it('heals the PC’s 99 and 0-119 in Story and Modern (the owner’s)', async () => {
     for (const rules of ['story', 'modern'] as const) {
-      const { g, view } = worn();
+      const { g, p, view } = worn();
       g.options.rules = rules;
+      steps(g, p, [Pad.A]); // Until Rested, the rest had at once
       g.random = rolls([0x09, 0x77, 0x25, 0x13]);
       await holeUp(g, view);
       expect([rules, ...g.s.members.slice(0, 3).map((x) => x.hp)]).toEqual([rules, 10 + 0x13 + 99, 11 + 0x25 + 99, 200]); // the last 12 + 119 + 99, capped at 200

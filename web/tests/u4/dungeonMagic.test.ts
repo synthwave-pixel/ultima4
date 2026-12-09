@@ -146,6 +146,7 @@ describe('a camp below (CMD_HoleUp)', () => {
         panel: () => {},
       },
     };
+    g.options.rules = 'classic'; // the one-turn camp (Story's and Modern's ask a wait first: campWait.test)
     const camp = readCombatMap(data.files.get('CAMP.DNG'));
     let i = 0;
     let seed = 3;

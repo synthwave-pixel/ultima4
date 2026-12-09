@@ -217,6 +217,9 @@ function moongate(w: MoveWorld, t: number): Moved | null {
   return 'moved';
 }
 
+/** A party camped on an open gate, through it once the wait is over (camp.ts): as a step into it. */
+export const throughGate = (w: MoveWorld): Moved | null => moongate(w, GATE_OPEN);
+
 /** The press's slow said: its way's line a turn of its own first, but for a step made again (MoveWorld.slowing). */
 function slowedSay(w: MoveWorld, again: boolean): void {
   if (!again) w.slowing?.();

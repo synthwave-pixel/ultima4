@@ -21,7 +21,7 @@ import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
 import type { Item } from '../../game/menu.ts';
 import { saveOptions } from '../../game/settings.ts';
-import { campRested, campWanted, holeUp, NO_REST_YET, type CampView } from './camp.ts';
+import { campWanted, holeUp, restNote, type CampView } from './camp.ts';
 import { chestUnder, deftest, openChest } from './chest.ts';
 import { fightRoom, startFight, type CombatView } from './combat.ts';
 import { quickFight } from './quickFights.ts';
@@ -161,7 +161,7 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   if (hint) out.push(searchLine);
   if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen, true) });
   // A camp that would heal (camp.ts campWanted, Ultima V's): after what the cell offers, at the head of the rest.
-  const camp: Offer = { label: 'Camp', run: async () => (await holeUp(g, screen.camp), true) };
+  const camp: Offer = { label: 'Camp', run: async () => (await holeUp(g, screen.camp)) || 'held' };
   const leadCamp = campWanted(g);
   if (leadCamp) out.push(camp);
   out.push({ label: counted('Ignite torch', s.torches), enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
@@ -174,7 +174,8 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic, true)) || 'held' });
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
   out.push({ label: counted('Peer at a gem', s.gems), enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });
-  if (!leadCamp) out.push(campRested(g) ? camp : { ...camp, note: NO_REST_YET });
+  const note = restNote(g);
+  if (!leadCamp) out.push(note ? { ...camp, note } : camp);
   // Ready and Wear (U4_DNG.C's R and W: arms.ts), as above ground; New Order the Pause menu's Party order, and N.
   out.push({ label: 'Ready weapon', run: () => readyCommand(g, screen.use, 'weapon', true) });
   out.push({ label: 'Wear armour', run: () => readyCommand(g, screen.use, 'armour', true) });
@@ -315,7 +316,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   if (k === 0x4e) return newOrder(g, screen.use);
   if (k === 0x44) return ladder(g, descend(g, say));
   if (k === 0x47) return getChest(g, screen);
-  if (k === 0x48) return (await holeUp(g, screen.camp), true);
+  if (k === 0x48) return (await holeUp(g, screen.camp)) || 'held';
   if (k === 0x49) return (ignite(g, say), true);
   if (k === 0x4b) return ladder(g, klimb(g, say));
   if (k === 0x4d) return (await mixCommand(g, screen.magic), true);

@@ -41,6 +41,8 @@ export interface JournalState {
   shrines: number[];
   /** The visions seen (D_8332): virtue * 3 + cycles - 1. */
   visions: number[];
+  /** The moongates' sites seen open, or come out of, by their place in AVATAR.EXE's list (0-7): camp.ts Gate Opens. */
+  gates: number[];
   /** The syllables of the Word of Passage heard, by principle (0-2). */
   syllables: number[];
   /** What of the townsfolk's has been heard: "<place>.<record>.<clue>" (clueFields' ids), and "....name". */
@@ -56,6 +58,7 @@ export const newJournalState = (): JournalState => ({
   entered: [],
   shrines: [],
   visions: [],
+  gates: [],
   syllables: [],
   heard: [],
   named: [],
@@ -79,6 +82,7 @@ export function validJournalState(d: unknown): JournalState {
   j.entered = ints(o.entered);
   j.shrines = ints(o.shrines);
   j.visions = ints(o.visions);
+  j.gates = ints(o.gates);
   j.syllables = ints(o.syllables);
   j.heard = strs(o.heard);
   j.named = strs(o.named);
@@ -411,6 +415,11 @@ export function visionSeen(g: U4Game, v: number, cycles: number): void {
   const said = flow(g.data.exe.shrine.visions[v][cycles - 1]);
   hearsOf(g, said);
   note(g, VISION, 0x19 + v, said, cluesIn(g, said));
+}
+
+/** The moongate at site `site` (0-7) seen open, or come out of: camp.ts's Gate Opens offered there. */
+export function gateSeen(g: U4Game, site: number): void {
+  add(g.journal.gates, site);
 }
 
 /** CMD_Enter: into place `loc`. */
