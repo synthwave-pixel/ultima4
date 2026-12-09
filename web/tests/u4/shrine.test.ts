@@ -8,6 +8,7 @@ import { helpFor } from '../../src/u4/game/lordBritish.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
 import { says, talkTo } from '../../src/u4/game/talk.ts';
+import * as speech from '../../src/game/speech.ts';
 import { readTalk } from '../../src/u4/data/talk.ts';
 import { PLACE_FILES } from '../../src/u4/game/town.ts';
 import { TURNED_MANTRA } from '../../src/u4/game/u4Lexicon.ts';
@@ -356,5 +357,55 @@ describe('the shrine’s waits for a key', () => {
   it('turns none in Retro, as 1985', async () => {
     const waited = await cursorsAt('original', 1);
     expect(waited.slice(-2)).toEqual([0, 0]);
+  });
+});
+
+/**
+ * The owner's, 2026-12-09: the shrine's vision shown in the play area as a townsman's words are (the Dialog setting's
+ * Play: speech.ts), its box in the frame's trim, read with A at its arrow; the line before it, and the rest, the log's.
+ */
+describe('the shrine’s vision in the dialog box', () => {
+  /** A meditation of one cycle in play, the Dialog setting `dialog`: the box's text at each wait for a key, and the log. */
+  async function meditated(dialog: 'play' | 'log'): Promise<{ boxes: string[]; waits: number; log: string; g: U4Game }> {
+    const { g, p, view, log } = atShrine();
+    g.inPlay = true;
+    g.options.dialog = dialog;
+    steps(g, p, ['Honesty', '1', 'Ahm', ...(dialog === 'play' ? [Pad.A] : [Pad.A, Pad.A])]);
+    const boxes: string[] = [];
+    let waits = 0;
+    const read = p.waitKey.bind(p);
+    p.waitKey = async () => {
+      const b = speech.boxShown(g);
+      if (b && speech.waitsForKey(g)) {
+        const was = g.text.current;
+        g.text.select(2); // the screen's cells, not the window written off it
+        boxes.push(Array.from({ length: b.height }, (_, r) => g.text.screenText(b.top + r, b.left, b.left + b.width - 1).trim()).join(' '));
+        g.text.select(was);
+      }
+      if (!g.menuShown) waits++;
+      return read();
+    };
+    await shrine(g, view, HONESTY);
+    return { boxes, waits, log: log(), g };
+  }
+
+  it('shows the vision in the box, not the log, one A reading it after the pure thoughts', async () => {
+    const { boxes, waits, log, g } = await meditated('play');
+    expect(log).toContain(as(t.lines.pure));
+    const w = g.text.windows[2]; // the log's window, as the screen shows it
+    const onLog = Array.from({ length: w.bottom - w.top + 1 }, (_, r) => g.text.screenText(w.top + r, w.left, w.right)).join(' ');
+    expect(as(onLog)).toContain(as(t.lines.pure).slice(-12));
+    expect(as(onLog)).not.toContain(as(t.visions[0][0]).slice(0, 12));
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].replace(/\s+/g, ' ')).toBe(as(t.visions[0][0]));
+    expect(waits).toBe(1);
+    expect(speech.boxShown(g)).toBeNull(); // put away after
+    expect(g.text.stageWindow).toBe(-1);
+  });
+
+  it('keeps the vision in the log with the Dialog setting’s Log, as ever', async () => {
+    const { boxes, log } = await meditated('log');
+    expect(boxes).toEqual([]);
+    expect(log).toContain(as(t.visions[0][0]));
   });
 });

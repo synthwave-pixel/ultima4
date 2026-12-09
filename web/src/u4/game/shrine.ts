@@ -29,7 +29,8 @@ import { readShrineMap } from '../data/combatMaps.ts';
 import { readPicture } from '../data/pictures.ts';
 import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
-import { log, matches, readWord, tell } from './talk.ts';
+import { boxed, log, matches, paragraph, readWord, tell } from './talk.ts';
+import * as speech from '../../game/speech.ts';
 import { deed, easedKarma, hundred } from './virtue.ts';
 import { atone, elevate, movedSince, movesMark, pay, type Say } from './karma/engine.ts';
 import { QUEST_XP, questXp } from './questXp.ts';
@@ -70,6 +71,29 @@ const aKey = async (g: U4Game, idle?: () => void): Promise<void> => {
   g.p.flushKeys();
   await promptKey(g, () => idle?.());
 };
+
+/**
+ * The shrine's vision, spoken as a townsman's words are (the owner's, 2026-12-09): with the Dialog setting's Play, in
+ * the play area's box (speech.ts), above the altar and the Avatar, in the frame's trim, its arrow read with A - the
+ * box's wait the only one, the pure thoughts before it the log's. With Log, the log's as 1985 printed it, then a key.
+ */
+async function vision(g: U4Game, view: ShrineView, text: string): Promise<void> {
+  if (!speech.speechOn(g)) {
+    await tell(g, text);
+    await aKey(g, () => view.idle?.());
+    return;
+  }
+  // The altar a square north of the Avatar, and the Avatar a square south of the view's middle: the box clear of both.
+  speech.speakFrom(g, { dx: 0, dy: 0 });
+  try {
+    speech.begin(g);
+    await boxed(g, [paragraph(text)]);
+    g.words.learn(g, text);
+    await speech.end(g, true);
+  } finally {
+    speech.speakFrom(g, null);
+  }
+}
 
 /**
  * Upon what virtue: its number, OTHER for a word typed that names none, or null for none (B). The list is the virtues
@@ -229,10 +253,10 @@ async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
     tintSince(g, since, moved);
     deed(g, 'meditation', say, cycles);
     view.panel();
-    await aKey(g, () => view.idle?.());
-    await tell(g, t.visions[v][cycles - 1]);
+    // With Play the box's arrow is the wait; with Log, 1985's key before the vision.
+    if (!speech.speechOn(g)) await aKey(g, () => view.idle?.());
+    await vision(g, view, t.visions[v][cycles - 1]);
     visionSeen(g, v, cycles);
-    await aKey(g, () => view.idle?.());
   } else {
     // Partial Avatarhood: the screen flashed (Gra_09, twice), the virtue 0 (an Eighth: no spirituality for it).
     await tell(g, `${l.partial}\n${g.data.exe.names[NAMES + v]}`);
