@@ -199,6 +199,21 @@ describe('the timed camp: waiting', () => {
     expect(c.said).toContain('Players Healed!');
   });
 
+  it('says Players Healed! once, however many hundreds a long wait rests through', async () => {
+    const c = camper();
+    c.g.s.lastCamp = 11; // a rest at once, then at 1300, 1400, 1500
+    c.g.journal.gates.push(0);
+    const m = c.moons;
+    [c.g.s.x, c.g.s.y] = c.g.data.exe.moongates[(m.trammelPhase + 7) & 7];
+    c.g.journal.gates.push((m.trammelPhase + 7) & 7);
+    const open = campWaits(c.g, c.view).find((x) => x.name === 'Gate Opens')!;
+    expect(open.turns).toBeGreaterThan(250);
+    steps(c.g, c.p, [open.label.replace(/ {2,}/g, ' ')]);
+    await holeUp(c.g, c.view);
+    expect(c.g.s.lastCamp).toBe(Math.floor(c.g.s.moves / 100));
+    expect(c.said.filter((t) => t === 'Players Healed!')).toHaveLength(1);
+  });
+
   it('B wakes the party early, the heal already had kept', async () => {
     const c = camper();
     let n = 0;

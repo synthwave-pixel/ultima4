@@ -289,7 +289,13 @@ export async function holeUp(g: U4Game, view: CampView): Promise<boolean> {
   say(l.resting);
   await g.p.sleep(REST_MS);
   if ((g.random(0, 255) & 7) === 0) return (await ambush(g, view, field), true);
-  if (hundred(s.moves) !== s.lastCamp) rest(g, say);
+  // A long wait rests at each new hundred, said the first time only (the log not filled with it).
+  let healed = false;
+  const heal = (): void => {
+    rest(g, healed ? () => {} : say);
+    healed = true;
+  };
+  if (hundred(s.moves) !== s.lastCamp) heal();
   else if (!wait) say(l.noEffect);
   if (wait) {
     const rolls = furtherHundreds(s.moves, wait.turns);
@@ -297,7 +303,7 @@ export async function holeUp(g: U4Game, view: CampView): Promise<boolean> {
       campTurn(g, view);
       await g.p.sleep(TURN_MS);
       if (rolls.includes(n) && (g.random(0, 255) & 7) === 0) return (await ambush(g, view, field), true);
-      if (hundred(s.moves) !== s.lastCamp) rest(g, say);
+      if (hundred(s.moves) !== s.lastCamp) heal();
       if (woken(g)) break;
     }
   }
