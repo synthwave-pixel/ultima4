@@ -50,6 +50,9 @@ export interface ShopView {
 /** A shop's handler: the shop's whole visit. */
 export type Shop = (g: U4Game, view: ShopView | null) => Promise<void>;
 
+/** The party panel's first column. */
+const PANEL_LEFT = 0x18;
+
 /** C_A686's patches: Paws' stables on row 0x18, Hawkwind on row 0x19 of Lord British's castle. */
 const PAWS = 0x0d;
 const STABLES_ROW = 0x18;
@@ -131,6 +134,15 @@ export async function dial(
   log(g, String(n));
   return n;
 }
+
+/**
+ * A dial's caption for a stock bought or sold (the port's, as Ultima V's reagentsDialled and sellMany): what `k` comes
+ * to at `price` each, and how many the party holds now and after (`sign` -1 for a sale).
+ */
+export const heldCaption =
+  (held: number, price: number, sign: 1 | -1 = 1) =>
+  (k: number): string =>
+    `${k * price}gp\nHeld: ${held} -> ${held + sign * k}`;
 
 /** A letter's key code ('A' is 0x41). */
 export const letter = (ch: string): number => ch.charCodeAt(0);
@@ -262,6 +274,28 @@ function weighing(g: U4Game, view: ShopView | null, a: Arms, ware: number): void
   if (!view) return;
   view.panel(weigh(g, a, ware));
   if (enhanced(g)) boxTitle(g, a.kind === 'weapon' ? 'Damage' : 'Defence');
+  heldOnPanel(g, a.held[ware]);
+}
+
+/**
+ * How many of the ware weighed the party holds (the port's, as Ultima V's ware card says what is in the pack): "Held:"
+ * in the food's place under the members (an armoury has no use for the food), the gold left beside it - red at none.
+ * Enhanced's row 9, at its start; Retro's row 10, over the food's figures (and the spell's sign, at three). The panel
+ * drawn again after the weighing (weighed) puts the food back.
+ */
+function heldOnPanel(g: U4Game, held: number): void {
+  const t = g.text;
+  const was = t.current;
+  t.select(0);
+  const fg = t.win.fg;
+  const row = enhanced(g) ? 9 : 10;
+  t.clearArea(PANEL_LEFT, row, PANEL_LEFT + (enhanced(g) ? 7 : 6), row);
+  t.moveTo(PANEL_LEFT, row);
+  g.print('Held:');
+  t.win.fg = held === 0 ? Colour.brightRed : fg;
+  g.print(String(held));
+  t.win.fg = fg;
+  t.select(was);
 }
 
 /** The panel as it was before the weighing, its box's title gone with it. */
@@ -308,7 +342,7 @@ async function buyArms(g: U4Game, view: ShopView | null, a: Arms, shop: number, 
       await say(g, a.shop.describe[ware - 1]);
       await say(g, l.howMany);
       const most = Math.min(room(a.held[ware], cap(g, a, ware)), Math.floor(s.gold / price));
-      const n = await dial(g, 0, most, dialStart(g), 'How many?', (k) => `${k * price}gp`);
+      const n = await dial(g, 0, most, dialStart(g), 'How many?', heldCaption(a.held[ware], price));
       if (n === 0) await say(g, l.tooBad);
       else if (n !== null) {
         // C_CD1D and C_D16D: paid in whole numbers (the PC's 16-bit total wrapped), no more than the cap held.
@@ -400,7 +434,7 @@ async function sellArms(g: U4Game, view: ShopView | null, a: Arms): Promise<void
     let n = 1;
     if (most > 1) {
       await say(g, `${l.howManyOf}${a.names[ware]}${l.sellHowMany}`);
-      const k = await dial(g, 0, most, dialStart(g), 'How many?', (k) => `${k * half}gp`);
+      const k = await dial(g, 0, most, dialStart(g), 'How many?', heldCaption(a.held[ware], half, -1));
       if (!k) {
         if (k === 0) await say(g, l.tooBad);
         return;

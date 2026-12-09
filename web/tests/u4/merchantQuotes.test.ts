@@ -203,24 +203,27 @@ async function visit(v: Visit, dialog: 'play' | 'log'): Promise<{ g: U4Game; p: 
 /**
  * The log of each visit with Dialog on the log, as it read before the merchants were put in quotes (sha-1) - everything
  * printed, the party box's border too: the weapons' and the armour's since have "Damage" and "Defence" there while
- * the panel weighs a ware (shops.ts weighing), and nothing else changed (checked against the earlier digests).
+ * the panel weighs a ware (shops.ts weighing), and nothing else changed (checked against the earlier digests). Since,
+ * the shopping's conveniences (as Ultima V's): "Held:" on the panel beside the weighing, the reagents' and the guild's
+ * cards (stockCard.ts), and the dials' second line - held, or food, now and after; nothing else changed (the logs
+ * compared before and after).
  */
 const LOG_BEFORE: Record<string, string> = {
-  weapons: 'a95593f9a784c93475a2cf30f066f678df76c153', // (the choice echoed by its word since, its price left off)
-  armour: 'b06924363c74028580c0e9bd1045baaf49422fac',
+  weapons: '7479bf00740b165f54baf1e76c5a2a97652ffb56', // (the choice echoed by its word since, its price left off)
+  armour: '33c89150835f570bf3d58169025f248842e9be2d',
   horses: '5d45f0ae493985fa827665e3b9f0cc4e569720b8',
-  food: 'e1121e163246a3b976bdfa108f79408c7ecbcbaf',
-  pub: '6b29a86497ff5f097632f6290231d864ee904652',
+  food: '110e775d5532071cd56fd845dab139a615399185',
+  pub: '15e4a43b8aea65efb018b9e9d76ec8d0610073eb',
   reagents: '7c86bb48958490df31cb7e73a2090db3028f9959',
   guild: 'abeb292cfaaf75731da3042c6a4d326bd28fc1d5',
   healer: 'e6b67f60b6e37dff7eaa7881a6305855d4ee410c',
   inn: '94f48839d54cf54872fb5897112e3413db503d20',
   hawkwind: 'ac18e9ee923846786e25b2d7e96d2b92132b8fff',
   'healer-cure': '35e8289d23c8a443a4668f20beafe0c64a655d15',
-  'weapons-sell': '5729925f103c1ba7cf7dd80eda0d159d2fd2f4a8',
+  'weapons-sell': '969adb31c169512056ae8b73ae399449ce62284e',
   'pub-rumour': 'e7bd13229ccf4b4d6807943f95d36573a8d3b9fb',
-  'reagents-buy': '2fdd2b4fdc0d2ce37769b01e9d2a322a15323045', // (the pay dial's box a line taller since, for its Short! caption)
-  'guild-buy': '82a2d771415f0345c197abddaa0357bfa719a551',
+  'reagents-buy': '1b567295b0e8dea04f1b235d19c8c6f3475c8926', // (the pay dial's box a line taller since, for its Short! caption)
+  'guild-buy': '088198cd6be0566f3c8b2ca9fbceaa23d72b91b9',
   'hawkwind-counsel': '60823d050d1d8e52aac71f234f7a6386bd484b16',
   'hawkwind-asleep': '0b44dad0b415ef8d1f26fceed0dc5e4fc26ee734',
   'inn-horse': '833123a7961c53ebd5b02a82cee302a17b902ebe',

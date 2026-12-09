@@ -14,6 +14,7 @@ import {
   ask,
   dial,
   dialStart,
+  heldCaption,
   letter,
   MOST,
   mark,
@@ -35,6 +36,7 @@ import { ledger, owedTo } from './karma/vendors.ts';
 import { log, readLine } from './talk.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { addStock, room, stockCap } from './stock.ts';
+import { GUILD_USES, REAGENT_USES, stockLines, watchStock } from './stockCard.ts';
 
 /** Food is kept in hundredths of a ration, 9999 rations at most (Party._food). */
 const RATION = 100;
@@ -50,6 +52,17 @@ const ASKING = 3;
    shortfall, SHP4.s:167-176): virtue.ts's DEEDS, reagents and reagentsShort. */
 /** The guild's sextant: item D, which its list does not name (the pub's word for it, D_5F34[1]). */
 const SEXTANT = 3;
+
+/**
+ * A dial's caption for food (the port's, as Ultima V's rations): what `k` costs at `price`, and the party's rations
+ * now and after `k` of `each`.
+ */
+const foodCaption =
+  (g: U4Game, price: number, each: number) =>
+  (k: number): string => {
+    const now = Math.floor(g.s.food / RATION);
+    return `${k * price}gp\nFood: ${now} -> ${now + k * each}`;
+  };
 
 /** Capitalised: a pub's topic as a menu's line. */
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -88,7 +101,7 @@ export const food: Shop = async (g, view) => {
     }
     // 99 packs at most (the Apple II's two digits), no more than the gold pays for and 9999 rations hold.
     const most = Math.min(MOST, Math.floor(s.gold / price), Math.floor((MOST_FOOD - s.food) / PACK));
-    const n = await dial(g, 0, most, dialStart(g), 'Packs', (k) => `${k * price}gp`);
+    const n = await dial(g, 0, most, dialStart(g), 'Packs', foodCaption(g, price, PACK / RATION));
     if (!n) {
       await say(g, l.tooBad);
       break;
@@ -115,7 +128,7 @@ async function plates(g: U4Game, view: ShopView | null, shop: number): Promise<b
     return true;
   }
   const most = Math.min(MOST, Math.floor(s.gold / price), Math.floor((MOST_FOOD - s.food) / RATION));
-  const n = await dial(g, 0, most, dialStart(g), 'Plates', (k) => `${k * price}gp`);
+  const n = await dial(g, 0, most, dialStart(g), 'Plates', foodCaption(g, price, 1));
   if (!n) return true;
   s.food += RATION * n;
   pay(g, view, price * n);
@@ -242,7 +255,22 @@ export const reagents: Shop = async (g, view) => {
         key: letter('A') + i,
         enabled: s.reagents[i] < stockCap(g.options.rules, 'consumable'),
       }));
-      const i = await ask(g, 'Your Interest', items);
+      // The bar's reagent a card on the panel (stockCard.ts): how many the party holds, its price, what it is for.
+      const unwatch = view
+        ? watchStock(
+            g,
+            'Your Interest',
+            (at) =>
+              at < prices.length ? { name: names[at], lines: stockLines(s.reagents[at], `${prices[at]}gp each`, REAGENT_USES[at]) } : null,
+            () => view.panel(),
+          )
+        : () => {};
+      let i: number;
+      try {
+        i = await ask(g, 'Your Interest', items);
+      } finally {
+        unwatch();
+      }
       if (i < 0) break;
       const price = prices[i];
       await say(g, `${l.weSell}${names[i]}${l.for}${price}${l.howMany}`);
@@ -252,7 +280,7 @@ export const reagents: Shop = async (g, view) => {
         room(s.reagents[i], stockCap(g.options.rules, 'consumable')),
         dialStart(g),
         'How many?',
-        (k) => `${k * price}gp`,
+        heldCaption(s.reagents[i], price),
       );
       if (n) {
         const total = n * price;
@@ -327,7 +355,22 @@ export const guild: Shop = async (g, view) => {
       key: letter('A') + i,
       enabled: held()[i] < caps[i],
     }));
-    const i = await ask(g, "Wat'l it be", items);
+    // The bar's good a card on the panel (stockCard.ts): how many the party holds, a lot's size and price, its use.
+    const lot = (at: number): string => (t.amounts[at] > 1 ? `${t.amounts[at]} for ${t.prices[at]}gp` : `${t.prices[at]}gp`);
+    const unwatch = view
+      ? watchStock(
+          g,
+          "Wat'l it be",
+          (at) => (at < goods.length ? { name: goods[at], lines: stockLines(held()[at], lot(at), GUILD_USES[at]) } : null),
+          () => view.panel(),
+        )
+      : () => {};
+    let i: number;
+    try {
+      i = await ask(g, "Wat'l it be", items);
+    } finally {
+      unwatch();
+    }
     if (i < 0) break;
     await say(g, t.describe[i]);
     await say(g, l.willBuy);
