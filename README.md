@@ -339,6 +339,29 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.8
+
+The apps for Windows, macOS, Linux and Android; the web game is not
+updated with this release.
+
+- **Camping (Story and Modern)**: Hole up asks what to wait for - until
+  rested, a short wait, a long wait, and beside a moongate its next phase
+  or, at a gate seen open before, until it opens - each with its turns, and
+  what it comes to (the heal, the food, poison) beside the list. Modern
+  asks first where the food would run out; B wakes the party early; a party
+  camped on the gate goes through it. Classic keeps the one-turn camp.
+- **Shrines**: the Avatar walks to the altar and back (Enhanced), the
+  lists sit above the altar and open on the shrine's own virtue and
+  mantra, and what would give nothing more is greyed. The visions are told
+  in the dialog box.
+- **Waiting for a key**: the turning cursor shows after the last word,
+  in the shrines and the Codex too.
+- **Fights**: the foes move through their frames and the party walks in
+  place; the troll's torso no longer shows the ground through it.
+- **Shores** where the forest meets the water.
+- **Fewer questions**: "which member?" is asked only where the answer
+  could change something.
+
 ### v1.0.7
 
 The apps for Windows, macOS, Linux and Android, from the play-test of
