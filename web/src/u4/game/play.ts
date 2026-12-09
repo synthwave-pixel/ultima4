@@ -85,7 +85,7 @@ import type { MagicView } from './spellCard.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { worldTile } from '../data/maps.ts';
 import { memberTile, type Battle } from './battle.ts';
-import { animateCreatures, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
+import { animateCreatures, animateFoes, around, layThings, raycast, townWindow, worldWindow, type Around } from './view.ts';
 import { MAP_KEY, seeTown, seeWindow } from './britFog.ts';
 import {
   drawSquares,
@@ -464,6 +464,12 @@ export class U4Play implements MoveWorld {
   rand(mask: number): number {
     return this.g.random(0, 255) & mask;
   }
+  /** The view's own dice, for a fight's frames (idle): never the game's. */
+  private frameSeed = 0x1d87;
+  private frameRand(mask: number): number {
+    this.frameSeed = (Math.imul(this.frameSeed, 1103515245) + 12345) >>> 0;
+    return (this.frameSeed >>> 16) & mask;
+  }
   around(): Around {
     return this.near;
   }
@@ -728,9 +734,15 @@ export class U4Play implements MoveWorld {
     const view = b.field.slice();
     for (const f of b.foes) if (f) view[f.y * 11 + f.x] = f.tile;
     b.party.forEach((at, i) => {
-      if (at) view[at.y * 11 + at.x] = memberTile(this.g, i);
+      if (at) view[at.y * 11 + at.x] = this.fighterTile(i);
     });
     return view;
+  }
+
+  /** Member `i`'s tile in a fight (memberTile), in the frame their walk is at: a class's two frames, as out of a fight. */
+  private fighterTile(i: number): number {
+    const t = memberTile(this.g, i);
+    return t >= 0x20 && t <= 0x2f ? (t & ~1) | this.walk.frame(i) : t;
   }
 
   /** Who walks in the view (Ultima V's moversInView): each creature's slot where its own tile is what is shown. */
@@ -766,7 +778,7 @@ export class U4Play implements MoveWorld {
     if (!remastered(this.g)) return undefined;
     const out = new Map<number, Figure>();
     b.party.forEach((at, i) => {
-      if (at) out.set(at.y * 11 + at.x, fighterFigure(this.g, i, memberTile(this.g, i)));
+      if (at) out.set(at.y * 11 + at.x, fighterFigure(this.g, i, this.fighterTile(i), this.walk.frame(i)));
     });
     return out;
   }
@@ -882,8 +894,11 @@ export class U4Play implements MoveWorld {
     this.idles = 0;
     this.g.p.animateTiles();
     this.walk.step();
+    // A fight's foes turn through their frames, as the party walks, on dice of the view's own: the fight's are the
+    // game's, which a frame must never move (the play-test of 2026-12-09: the figures stood still in a fight).
+    if (this.g.battle) animateFoes(this.g.battle.foes, (m) => this.frameRand(m));
     // Below ground the creatures' table is the level's (their marks in the cells): a frame for the view's instead.
-    if (this.g.inDungeon) this.frame4 = this.rand(3);
+    else if (this.g.inDungeon) this.frame4 = this.rand(3);
     else animateCreatures(this.npcs, (m) => this.rand(m));
     this.refresh();
   }

@@ -486,11 +486,11 @@ export function partyFigures(g: U4Game, walk: PartyWalk, line = false): Figure[]
  * Member `i`'s figure in a fight, in the art's tiles: 1985's (memberTile: the class's, the sleeper) - in Remastered the
  * Avatar awake as Ultima V draws the Avatar, a companion dressed by class, and one asleep Ultima V's body asleep.
  */
-export function fighterFigure(g: U4Game, i: number, tile: number): Figure {
+export function fighterFigure(g: U4Game, i: number, tile: number, frame: 0 | 1 = 0): Figure {
   const r = remastered(g);
   if (r && g.s.members[i].status === 'S') return ASLEEP_FIGURE;
   const awakeAvatar = i === 0 && g.s.members[0].status !== 'S';
-  return { tile: r && awakeAvatar ? AVATAR_FRAMES[0] : artTile(g, tile), tint: 0, dress: memberDressing(g, i) };
+  return { tile: r && awakeAvatar ? AVATAR_FRAMES[frame] : artTile(g, tile), tint: 0, dress: memberDressing(g, i) };
 }
 
 /** Where the party stands (`key` its map and floor): a step from `was`, the square left at the trail's head (seven kept). */
