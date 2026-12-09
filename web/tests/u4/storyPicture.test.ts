@@ -71,6 +71,7 @@ describe('the gypsy’s cards and beads (C_2B6D, C_2B2A)', () => {
     expect(CARD_RECTS).toEqual([
       [8, 12, 96, 124],
       [216, 12, 96, 124],
+      [112, 12, 96, 124], // the middle: the chosen virtue's card (chosenCard)
     ]);
   });
 

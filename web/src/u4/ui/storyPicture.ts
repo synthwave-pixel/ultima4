@@ -12,17 +12,21 @@ import type { GameFiles } from '../../data/files.ts';
 import { EGA_PALETTE } from '../../data/ega.ts';
 import { readPicture } from '../data/pictures.ts';
 import type { Indexed } from '../data/shapes.ts';
+import { TONED } from '../../ui/originals.ts';
 import { copy } from './titlePicture.ts';
 
 /** The pictures' rows shown (Gra_3(40, 152, ...)): the text's band below. */
 export const PICTURE_H = 152;
 /** The story's pages: STR(0x1D) to STR(0x34). */
 export const STORY_PAGES = 24;
-/** The cards' places, left and right (EGA pixels: x, y, width, height). */
+/** The cards' places, left and right, and the chosen virtue's in the abacus's place (EGA pixels: x, y, width, height). */
 export const CARD_RECTS: readonly [number, number, number, number][] = [
   [8, 12, 96, 124],
   [216, 12, 96, 124],
+  [112, 12, 96, 124],
 ];
+/** The table inside its rim (EGA pixels: x1, y1, x2, y2): all its light green but for the abacus and the cards. */
+const TABLE_TOP = [8, 8, 311, 144] as const;
 
 /**
  * How a story picture's toned pass is dressed in Remastered (storyScreen.ts show; the owner's, 2026-11-27): `keep`, the
@@ -66,12 +70,19 @@ export function asTable(p: Indexed): Indexed {
 }
 
 /**
- * The table's colours in Remastered (the owner's, 2026-11-27): its light green (EGA 10) laid as the vegetation's dark
- * green (2's tone), and the dark green the abacus's shadow is drawn in (2) as the dark grey (8's), so the shadow shows
- * on the darker table. A copy: the picture itself is left as it is, for the PC's pass under it.
+ * Ultima IV's scenes' own tones in Remastered (ui/standardPictures.ts useSceneTones; the owner's, 2026-12-08): the grass
+ * a step darker - its light green (EGA 10) Remastered's dark green, its dark green (2) darker still - and the sky's cyan
+ * (3), which Remastered's tone turns teal, blue.
+ */
+export const U4_SCENE_TONES: Readonly<Record<number, number>> = { 2: 0x24481e, 3: 0x3a6cb0, 10: TONED[2] };
+
+/**
+ * The table's colours in Remastered (the owner's, 2026-11-27): its light green (EGA 10) Remastered's dark green (its
+ * tone in U4_SCENE_TONES), and the dark green the abacus's shadow is drawn in (2) as the dark grey (8's), so the shadow
+ * shows on the darker table. A copy: the picture itself is left as it is, for the PC's pass under it.
  */
 export function tabled(p: Indexed): Indexed {
-  return { ...p, pixels: p.pixels.map((c) => (c === TABLE ? 2 : c === 2 ? 8 : c)) };
+  return { ...p, pixels: p.pixels.map((c) => (c === 2 ? 8 : c)) };
 }
 
 /** The table's light green (EGA 10), as the PC draws it. */
@@ -156,10 +167,13 @@ export function pagePicture(art: StoryArt, i: number): Indexed {
   return name === 'ABACUS' ? asTable(top(art(name))) : top(art(name));
 }
 
-/** Virtue `v`'s card from its file (cardFiles[v / 2], the left of the two its own where v is even), on `on` at `side`. */
-export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string[], v: number, side: 0 | 1): void {
+/**
+ * Virtue `v`'s card from its file (cardFiles[v / 2], the left of the two its own where v is even), on `on` at `side`
+ * (CARD_RECTS: left, right, or the middle).
+ */
+export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string[], v: number, side: 0 | 1 | 2): void {
   const file = art(cardFiles[v >> 1].replace(/\.EGA$/i, ''));
-  copy(on, file, 12, 124, v & 1 ? 27 : 1, 12, 12, side ? 27 : 1);
+  copy(on, file, 12, 124, v & 1 ? 27 : 1, 12, 12, CARD_RECTS[side][0] >> 3);
   // The card kept out of the toned pass, in the PC's colours (the owner's) - but not the table's light green about it,
   // its margin and its rounded corners (reached from the rect's edge through that green): the table's, dressed so.
   const [x, y, w, h] = CARD_RECTS[side];
@@ -181,6 +195,18 @@ export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string
   keepOut(on, x, y, w, h);
   const keep = dressed(on).keep!;
   for (let k = 0; k < w * h; k++) if (table[k]) keep[(y + Math.floor(k / w)) * on.width + x + (k % w)] = 0;
+}
+
+/**
+ * The table as the reading ends (the owner's, 2026-12-08: so the virtue chosen lands): `pic` cleared - the abacus and
+ * the last two cards gone, all the table's light green - and virtue `v`'s card alone in the abacus's place. A copy.
+ */
+export function chosenCard(pic: Indexed, art: StoryArt, cardFiles: readonly string[], v: number): Indexed {
+  const out = asTable({ ...pic, pixels: pic.pixels.slice() });
+  const [x1, y1, x2, y2] = TABLE_TOP;
+  for (let y = y1; y <= y2; y++) out.pixels.fill(TABLE, y * out.width + x1, y * out.width + x2 + 1);
+  placeCard(out, art, cardFiles, v, 2);
+  return out;
 }
 
 /** The EGA's greys, darkest first: black, dark grey, light grey, white (0, 85, 170 and 255 a channel). */

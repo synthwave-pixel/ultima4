@@ -34,6 +34,7 @@ import { loadStandardFont } from '../ui/loadArt.ts';
 import { installPageHooks } from '../ui/pageHooks.ts';
 import { appQuit, appVersion } from '../ui/platform.ts';
 import { Screen } from '../ui/screen.ts';
+import { useSceneTones } from '../ui/standardPictures.ts';
 import { PcSound } from '../ui/sound.ts';
 import { u4Effects, useU4Sound } from './audio/effects.ts';
 import { rangedLine } from './game/ranged.ts';
@@ -48,6 +49,7 @@ import { ULTIMA4 } from './install/spec.ts';
 import { u4Fonts, type BakedFonts } from './ui/fonts.ts';
 import { loadLettering, U4Looks } from './ui/looks.ts';
 import { U4_LOOKS, u4LookNotes, u4LooksOffered } from './ui/periodLooks.ts';
+import { U4_SCENE_TONES } from './ui/storyPicture.ts';
 import { u4Tiles } from './ui/tiles.ts';
 import { showU4Map, worldMapKey } from './ui/worldMap.ts';
 
@@ -73,6 +75,8 @@ async function start(): Promise<void> {
   // Its music (the Upgrade's nine) and its Audio lines' words (audio/effects.ts); its Gameplay and Appearance notes.
   useU4Sound();
   useU4SettingWords();
+  // Its scenes' grass and sky in Remastered (storyPicture.ts), before any is drawn.
+  useSceneTones(U4_SCENE_TONES);
   chooseStore();
   const data = loadU4Data(await gameFiles());
   // The looks this copy has (the Upgrade's VGA where it is installed), before the settings are read.

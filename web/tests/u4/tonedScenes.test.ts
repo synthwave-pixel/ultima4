@@ -7,10 +7,11 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
-import { gateStep, pagePicture, storyArt } from '../../src/u4/ui/storyPicture.ts';
+import { gateStep, pagePicture, storyArt, U4_SCENE_TONES } from '../../src/u4/ui/storyPicture.ts';
 import { blank, sceneOver, VIEW_RECT } from '../../src/u4/ui/titlePicture.ts';
 import { EGA_RGBA } from '../../src/ui/framebuffer.ts';
 import { TONED } from '../../src/ui/originals.ts';
+import { toned as tonedPicture, useSceneTones } from '../../src/ui/standardPictures.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 import { abgr, egaAt, shownAt, tonedPage } from './toneHelpers.ts';
@@ -47,6 +48,20 @@ const toned = (c: number): number => abgr(TONED[c]);
 const ega = (c: number): number => EGA_RGBA[c];
 /** The title's: its colours toned, its black the screen's (the EGA's, as the box's and the menu's). */
 const lit = (c: number): number => (c ? toned(c) : ega(0));
+
+describe("Ultima IV's own scene tones (useSceneTones)", () => {
+  it("lays its grass a step darker - the light green as Remastered's dark, the dark darker - and its sky's cyan blue", () => {
+    expect(U4_SCENE_TONES).toEqual({ 2: 0x24481e, 3: 0x3a6cb0, 10: TONED[2] });
+    const pic = { width: 4, height: 1, pixels: Uint8Array.from([0xa2, 0x39]), stride: 2, mask: null };
+    try {
+      useSceneTones(U4_SCENE_TONES);
+      expect([...tonedPicture(pic)]).toEqual([abgr(TONED[2]), abgr(0x24481e), abgr(0x3a6cb0), abgr(TONED[9])]);
+    } finally {
+      useSceneTones({});
+    }
+    expect([...tonedPicture(pic)]).toEqual([10, 2, 3, 9].map((c) => abgr(TONED[c])));
+  });
+});
 
 describe("the story's pages", () => {
   const page = (look: 'standard' | 'original', tiles: Tiles, pic = pagePicture(storyArt(files), 0)) => {

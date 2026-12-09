@@ -23,7 +23,7 @@ import type { U4Game } from './game.ts';
 import { farewell, tellStory } from './storyPages.ts';
 import { consultGypsy, threadBeads } from './gypsyCards.ts';
 import type { Indexed } from '../data/shapes.ts';
-import { storyArt } from '../ui/storyPicture.ts';
+import { chosenCard, storyArt } from '../ui/storyPicture.ts';
 import { StoryScreen } from './storyScreen.ts';
 import { syncKarma } from './karma/engine.ts';
 import { COPPER, inTone } from './tone.ts';
@@ -227,7 +227,8 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   const story = new StoryScreen(g, storyArt(g.data.files));
   await tellStory(g, t, story);
   const { reading, pic } = await theReading(g, t, story);
-  await farewell(t, story, pic);
+  // The farewell over the table cleared, the virtue chosen alone in the abacus's place (the owner's, 2026-12-08).
+  await farewell(t, story, chosenCard(pic, story.art, t.cardFiles, reading.virtue));
   g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address!, reading);
   // Both karmas from the reading: Classic's hers, as PARTY.SAV has it; Story's and Modern's record started by her picks.
   g.karma = newKarmaRecord(startsOf(reading), reading.karma);

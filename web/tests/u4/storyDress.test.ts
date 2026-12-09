@@ -1,14 +1,26 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Tiles } from '../../src/game/settings.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { threadBeads } from '../../src/u4/game/gypsyCards.ts';
 import { StoryScreen } from '../../src/u4/game/storyScreen.ts';
-import { CARD_RECTS, dressOf, GATE_BOX, gateStep, pagePicture, placeCard, storyArt, tabled } from '../../src/u4/ui/storyPicture.ts';
+import {
+  CARD_RECTS,
+  chosenCard,
+  dressOf,
+  GATE_BOX,
+  gateStep,
+  pagePicture,
+  placeCard,
+  storyArt,
+  tabled,
+  U4_SCENE_TONES,
+} from '../../src/u4/ui/storyPicture.ts';
 import { artTile } from '../../src/u4/game/viewArt.ts';
 import { EGA_RGBA } from '../../src/ui/framebuffer.ts';
 import { TONED } from '../../src/ui/originals.ts';
+import { useSceneTones } from '../../src/ui/standardPictures.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 import { abgr, egaAt, shownAt, tonedPage } from './toneHelpers.ts';
@@ -34,7 +46,10 @@ function game(look: 'standard' | 'original', tiles: Tiles) {
   Object.assign(g.options, { tileSet: look, tiles });
   return { g, p, ...tonedPage(p, look, tiles) };
 }
-const toned = (c: number): number => abgr(TONED[c]);
+/** Ultima IV's scenes toned as the game tones them (main.ts: its own grass and sky, U4_SCENE_TONES). */
+const toned = (c: number): number => abgr(U4_SCENE_TONES[c] ?? TONED[c]);
+beforeAll(() => useSceneTones(U4_SCENE_TONES));
+afterAll(() => useSceneTones({}));
 const ega = (c: number): number => EGA_RGBA[c];
 const cardBox = (i: number): number[] => {
   const [x, y, w, h] = CARD_RECTS[i];
@@ -87,10 +102,38 @@ describe('the cards’ mask (placeCard)', () => {
   });
 });
 
+describe('the chosen virtue (chosenCard)', () => {
+  it('clears the table - the abacus and the last two cards - and lays the chosen virtue’s card alone in its middle', () => {
+    const pic = pagePicture(art, 23);
+    placeCard(pic, art, t.cardFiles, 0, 0);
+    placeCard(pic, art, t.cardFiles, 3, 1);
+    for (let v = 0; v < 8; v++) {
+      const out = chosenCard(pic, art, t.cardFiles, v);
+      const alone = pagePicture(art, 23);
+      placeCard(alone, art, t.cardFiles, v, 0);
+      const [cx, cy, w, h] = CARD_RECTS[2];
+      expect(CARD_RECTS[2]).toEqual([112, 12, 96, 124]);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++)
+          expect(out.pixels[(cy + y) * 320 + cx + x], `${v} ${x},${y}`).toBe(alone.pixels[(12 + y) * 320 + 8 + x]);
+      // Outside the card, the table's own green: no abacus, no cards.
+      for (let y = 8; y <= 144; y++)
+        for (let x = 8; x <= 311; x++)
+          if (x < cx || x >= cx + w || y < cy || y >= cy + h) expect(out.pixels[y * 320 + x], `${v} ${x},${y}`).toBe(10);
+      expect(dressOf(out).table).toBe(true);
+      expect(dressOf(out).keep![(cy + 60) * 320 + cx + 48]).toBe(1);
+    }
+    // The reading's own picture left as it was.
+    expect(
+      [...pic.pixels.subarray(12 * 320, 140 * 320)].filter((c, i) => i % 320 >= 116 && i % 320 <= 211 && c !== 10).length,
+    ).toBeGreaterThan(500);
+  });
+});
+
 describe('the table (tabled)', () => {
-  it('lays the light green as the dark, and the dark (its shadow) as the dark grey; the rest as it was', () => {
+  it('keeps the light green (its tone the grass’s, U4_SCENE_TONES), and lays the dark (its shadow) as the dark grey', () => {
     const pic = { width: 4, height: 1, pixels: Uint8Array.from([10, 2, 14, 15]), palette: Array<number>(16).fill(0) };
-    expect([...tabled(pic).pixels]).toEqual([2, 8, 14, 15]);
+    expect([...tabled(pic).pixels]).toEqual([10, 8, 14, 15]);
   });
 });
 
@@ -152,7 +195,7 @@ describe('the story’s pictures shown, dressed', () => {
         // cards' margins, the table's, with the rest.
         const c = pic.pixels[y * 320 + x];
         if (c === 10) {
-          expect(shownAt(fb, x, y), `${x},${y}`).toBe(toned(2));
+          expect(shownAt(fb, x, y), `${x},${y}`).toBe(abgr(TONED[2]));
           table++;
         }
         if (c === 2) {
@@ -170,7 +213,7 @@ describe('the story’s pictures shown, dressed', () => {
     const pic = threadBeads(art('ABACUS'), t, reading);
     new StoryScreen(g).show(pic);
     expect(pic.pixels[40 * 320 + 40]).toBe(10);
-    expect(shownAt(fb, 40, 40)).toBe(toned(2));
+    expect(shownAt(fb, 40, 40)).toBe(abgr(TONED[2]));
   });
 
   it('in PC EGA, all as the PC drew it: the table its light green, the cards and the gate as ever', () => {

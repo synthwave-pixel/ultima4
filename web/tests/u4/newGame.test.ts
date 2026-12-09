@@ -242,12 +242,13 @@ describe('a new game’s reading, by controller alone', () => {
     // Valor, won three times: Classic's 65 (the record's), the new model's 60 (35 + 25) live in Modern.
     expect([classicKarma(s.g)[2], s.g.s.karma[2]]).toEqual([65, 60]);
     expect([s.g.s.x, s.g.s.y]).toEqual([t.startX[2], t.startY[2]]); // beside Jhelom
-    // The farewell over the abacus threaded: Valor's white bead in the last question's row.
+    // The farewell over the table cleared, Valor's card alone in the abacus's place (the owner's, 2026-12-08).
     const shown = picture(s.lastPicture()!, 0)!;
     const px = (x: number, y: number): number => (shown.pixels[y * shown.stride + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
-    const abacus = readPicture(files, 'ABACUS', 'ega');
-    for (let dy = 0; dy < 12; dy++)
-      for (let dx = 0; dx < 8; dx++) expect(px(144 + dx, t.beadRows[6] + dy)).toBe(abacus.pixels[(187 + dy) * 320 + 8 + dx]);
+    const card = readPicture(files, 'VALJUS', 'ega');
+    for (let dy = 0; dy < 124; dy += 7)
+      for (let dx = 0; dx < 96; dx += 5) expect(px(112 + dx, 12 + dy)).toBe(card.pixels[(12 + dy) * 320 + 8 + dx]);
+    for (const x of [40, 260]) expect(px(x, 70)).toBe(10); // no cards at the sides
   });
 
   it('in Story, Consult the gypsy asks the seven questions on the cards', async () => {
