@@ -40,6 +40,7 @@ import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
 import { flash } from './sounding.ts';
 import { promptKey } from './keyboardPad.ts';
+import { enhanced } from './enhanced.ts';
 
 /** What a shrine needs of the play screen: the log, the panel, SHRINE.CON shown on the view (null: the map), the view. */
 export interface ShrineView {
@@ -59,6 +60,15 @@ const DOT_MS = 55;
 const FLASH_MS = 250;
 /** D_1E98[151 + v]: the virtues' names. */
 const NAMES = 151;
+/** SHRINE.CON's Avatar (TIL_1F), seated at column 5, row 6, before the altar; its seat's floor (TIL_04). */
+const AVATAR = 0x1f;
+const SEAT = { x: 5, y: 6 };
+const FLOOR = 0x04;
+/** Ultima V's walk (CAST2_0e76_Shrine): in at the shrine's foot, row 10, and up to the seat; a step's moment. */
+const FOOT = 10;
+const STEP_MS = 180;
+/** The moment the shrine stands empty before the Avatar comes in, and after it has gone. */
+const EMPTY_MS = 360;
 /** A typed word that is none of the list. */
 const OTHER = -1;
 
@@ -204,12 +214,13 @@ function meditated(g: U4Game, v: number, cycles: number, vision: boolean, say: S
 }
 
 /** C_E72C's meditation, the party seated before the altar of virtue `v`. */
-async function meditate(g: U4Game, view: ShrineView, v: number): Promise<void> {
+async function meditate(g: U4Game, view: ShrineView, v: number, arrive: () => Promise<void>): Promise<void> {
   const t = g.data.exe.shrine;
   const l = t.lines;
   const s = g.s;
   const say = (text: string): void => view.say(text);
   await tell(g, l.enter);
+  await arrive();
   const named = await virtueAsked(g);
   if (named === null) return;
   await tell(g, l.howMany);
@@ -289,10 +300,35 @@ export async function shrine(g: U4Game, view: ShrineView, loc: number): Promise<
     return;
   }
   pay(g, `d:shrine:${v}`, (t) => view.say(t)); // its shrine first entered (karma/engine.ts)
-  view.show(readShrineMap(g.data.files.get('SHRINE.CON')));
+  const map = readShrineMap(g.data.files.get('SHRINE.CON'));
+  // Ultima V's walk in Enhanced (the owner's, 2026-12-09): the shrine empty, the Avatar in at its foot and up to the
+  // seat, and after the meditation back down and out. Retro seats the Avatar from the first, as 1985.
+  const walks = enhanced(g);
+  const at = (y: number): Uint8Array => {
+    const m = map.slice();
+    m[SEAT.y * 11 + SEAT.x] = FLOOR;
+    if (y >= 0) m[y * 11 + SEAT.x] = AVATAR;
+    return m;
+  };
+  const step = async (y: number): Promise<void> => {
+    view.show(at(y));
+    view.idle?.();
+    view.idle?.();
+    await g.p.sleep(STEP_MS);
+  };
+  view.show(walks ? at(-1) : map);
   playSetPiece(g, 'shrine'); // the shrine's tune as the meditation opens, the Apple II's (music.ts)
   try {
-    await meditate(g, view, v);
+    await meditate(g, view, v, async () => {
+      if (!walks) return;
+      await g.p.sleep(EMPTY_MS);
+      for (let y = FOOT; y >= SEAT.y; y--) await step(y);
+    });
+    if (walks) {
+      for (let y = SEAT.y + 1; y <= FOOT; y++) await step(y);
+      view.show(at(-1));
+      await g.p.sleep(EMPTY_MS);
+    }
   } finally {
     view.show(null);
     view.draw();

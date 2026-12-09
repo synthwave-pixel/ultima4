@@ -72,7 +72,7 @@ describe('the shrines (C_E72C)', () => {
       for (const other of [0, 1, 2].filter((c) => c !== cycles - 1)) expect(log()).not.toContain(as(t.visions[0][other]));
       expect(g.s.karma[SPIRITUALITY]).toBe(50 + 3 * cycles);
       expect(g.s.lastMeditation).toBe(2);
-      expect(shown[0]).toEqual(SHRINE);
+      expect(shown).toContainEqual(SHRINE); // the Avatar seated before the altar (in Enhanced, once walked in)
       expect(shown.at(-1)).toBeNull();
       expect(p.log.match(/\.{16}/g)).toHaveLength(cycles);
     }
@@ -269,12 +269,15 @@ describe('the shrines (C_E72C)', () => {
     const waitKey = p.waitKey.bind(p);
     p.waitKey = async (idle?: () => void) => {
       idle?.();
-      return waitKey();
+      const k = await waitKey();
+      events.push('key');
+      return k;
     };
     steps(g, p, ['Honesty', '3', 'Ahm', 'Ahm', 'Ahm', Pad.A, Pad.A]);
     await shrine(g, view, HONESTY);
     expect(g.s.karma[0]).toBe(0);
-    expect(events.lastIndexOf('redraw')).toBeLessThan(events.indexOf('rune'));
+    // Nothing redrawn over the rune before its key (the walk out in Enhanced comes after it).
+    expect(events.slice(events.indexOf('rune'), events.lastIndexOf('key'))).not.toContain('redraw');
   });
 
   it('spends nothing where the party has heard no mantra to chant (review)', async () => {
@@ -407,5 +410,51 @@ describe('the shrine’s vision in the dialog box', () => {
     const { boxes, log } = await meditated('log');
     expect(boxes).toEqual([]);
     expect(log).toContain(as(t.visions[0][0]));
+  });
+});
+
+/**
+ * The owner's, 2026-12-09: Ultima V's walk (CAST2_0e76_Shrine) in Enhanced - the shrine shown empty, the Avatar coming
+ * in at its foot and up to the seat before the altar, and after the meditation back down and out; Retro 1985's, the
+ * Avatar seated from the first.
+ */
+describe('the walk to the altar and back', () => {
+  /** Where SHRINE.CON's Avatar (TIL_1F) is in each view shown: its row, or -1 for none; null for the map. */
+  const rows = (shown: (Uint8Array | null)[]): (number | null)[] =>
+    shown.map((v) => {
+      if (!v) return null;
+      const i = v.indexOf(0x1f);
+      expect(i < 0 || i % 11 === 5).toBe(true);
+      return i < 0 ? -1 : Math.floor(i / 11);
+    });
+
+  it('walks in from the foot to the seat, and back out after, in Enhanced', async () => {
+    const { g, p, shown, view, log } = atShrine();
+    g.options.tileSet = 'standard';
+    steps(g, p, ['Honesty', '1', 'Ahm', Pad.A, Pad.A]);
+    await shrine(g, view, HONESTY);
+    const r = rows(shown);
+    const seated = r.indexOf(6);
+    expect(r.slice(0, seated + 1)).toEqual([-1, 10, 9, 8, 7, 6]);
+    expect(r.slice(seated)).toEqual([6, 7, 8, 9, 10, -1, null]);
+    expect(log()).toContain(as(t.lines.pure));
+    // Every other square of the shrine as SHRINE.CON has it, the Avatar's seat its floor.
+    for (const v of shown) if (v) v.forEach((tile, i) => tile !== 0x1f && expect(tile).toBe(i === 6 * 11 + 5 ? 0x04 : SHRINE[i]));
+  });
+
+  it('walks out after one backs out of the virtue too', async () => {
+    const { g, p, shown, view } = atShrine();
+    g.options.tileSet = 'standard';
+    steps(g, p, [Pad.B]);
+    await shrine(g, view, HONESTY);
+    expect(rows(shown)).toEqual([-1, 10, 9, 8, 7, 6, 7, 8, 9, 10, -1, null]);
+  });
+
+  it('seats the Avatar from the first in Retro, as 1985', async () => {
+    const { g, p, shown, view } = atShrine();
+    g.options.tileSet = 'original';
+    steps(g, p, [Pad.B]);
+    await shrine(g, view, HONESTY);
+    expect(shown).toEqual([SHRINE, null]);
   });
 });
