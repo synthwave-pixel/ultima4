@@ -89,6 +89,17 @@ describe('the shared figures in Ultima IV', () => {
     }
   });
 
+  it('dresses only figures: the ground a dressed companion stands on drawn as it is (Iolo on a black square)', () => {
+    const look = companionPreset('Iolo');
+    const plain = [0x04, 0x3e, 0x44].map((t) => r.art.figure(r.tileOf[t]));
+    try {
+      r.art.dressing = { look, lady: false };
+      [0x04, 0x3e, 0x44].forEach((t, i) => expect(r.art.figure(r.tileOf[t]), `${t}`).toEqual(plain[i]));
+    } finally {
+      r.art.dressing = null;
+    }
+  });
+
   it("begins Ultima IV's eight in their class's figure, each as their class walks: Dupre and the towns' paladins in the Avatar's serpent shield", () => {
     const at = (name: string): number => FIGURES.findIndex((f) => f.name === name);
     const figures = ['Mage', 'Bard', 'Fighter', 'Druid', 'Tinker', 'Paladin', 'Ranger', 'Shepherd'];
