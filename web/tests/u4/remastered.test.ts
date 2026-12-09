@@ -49,6 +49,12 @@ describe('the TILES.16 tiles the bake ships (decision 3(a): the map’s tiles an
     expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0x11e, 0x11f]));
   });
 
+  it('ships Ultima V\u2019s window and fireplace, a castle’s window and hearth by number (the owner, 2026-12-08)', () => {
+    expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0x4b, 0xbc]));
+    const sheet = decodePng(graphic('u4-u5-tiles.png'));
+    expect(shippedIn(sheet.data, sheet.width)).toEqual(expect.arrayContaining([0x4b, 0xbc]));
+  });
+
   it('ships the hull pieces ashore: Ultima V\u2019s stone round its water (2026-11-23)', () => {
     expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0xe4, 0xe5, 0xe6, 0xe7]));
     for (const r of ASHORE) if (r.source.kind === 'u5') expect(shippedTiles(manifest)).toContain(r.source.tile);

@@ -125,12 +125,36 @@ export function isWindow(at: (dx: number, dy: number) => number | undefined): bo
   return (wall(0, -1) && wall(0, 1)) || (wall(-1, 0) && wall(1, 0));
 }
 
-/** Whether square (x, y) of town map `map` is a window (isWindow). */
-export function castleWindowAt(map: Uint8Array, x: number, y: number): boolean {
-  return isWindow((dx, dy) => {
+/** The counter's pieces: the board, its ends, and the board alone (look.ts SQUARES' "a counter"). */
+const COUNTER = new Set([0x7a, 0x7b, 0x7c, BOARD_ALONE]);
+/** The hull's ends and side: ashore, 1985's white stone round Lord British's fountain and Jhelom's pool. */
+const HULL_ASHORE = new Set([0x31, 0x32, 0x33, 0x34, 0x48]);
+/** The campfire (0x4B): set against a wall, Lord British's hearth. */
+export const CAMPFIRE = 0x4b;
+
+/** Whether a campfire's square (`at` as isWindow's) stands against a wall: a fireplace. */
+export function isHearth(at: (dx: number, dy: number) => number | undefined): boolean {
+  if (at(0, 0) !== CAMPFIRE) return false;
+  return [at(0, -1), at(1, 0), at(0, 1), at(-1, 0)].some((t) => WALLS.has(t ?? -1));
+}
+
+/**
+ * What 1985 builds of a tile borrowed for something else names as that thing, in a town (the owner's, 2026-12-08): the
+ * board alone set in a wall a window, standing apart from any counter a table (a tavern's, a bedside's); the hull's
+ * pieces the white stone round a fountain or a pool; a campfire against a wall a fireplace. Undefined for the rest,
+ * which their square's words name.
+ */
+export function townWords(map: Uint8Array, x: number, y: number): string | undefined {
+  const at = (dx: number, dy: number): number | undefined => {
     const [ax, ay] = [x + dx, y + dy];
     return ax < 0 || ay < 0 || ax > 31 || ay > 31 ? undefined : map[ay * 32 + ax];
-  });
+  };
+  const t = at(0, 0);
+  if (isWindow(at)) return 'a window';
+  if (t === BOARD_ALONE) return [at(0, -1), at(1, 0), at(0, 1), at(-1, 0)].some((n) => COUNTER.has(n ?? -1)) ? 'a counter' : 'a table';
+  if (HULL_ASHORE.has(t ?? -1)) return 'white stone';
+  if (isHearth(at)) return 'a fireplace';
+  return undefined;
 }
 
 /** What Look sees `d` of the party: the line said in the log. */
@@ -156,7 +180,8 @@ export function lookAt(g: U4Game, d: Dir): string {
     return `You see ${figureWords(g, n.baseTile[slot] || n.tile[slot])}.`;
   }
   const tile = town ? town.map[y * 32 + x] : worldTile(g.world, x, y);
-  if (town && castleWindowAt(town.map, x, y)) return 'You see a window.';
+  const borrowed = town ? townWords(town.map, x, y) : undefined;
+  if (borrowed) return `You see ${borrowed}.`;
   // A creature drawn into the map itself (Minoc's phantoms): its 1985 name, as a figure's.
   return `You see ${tile >= 0x80 ? figureWords(g, tile) : squareWords(tile)}.`;
 }

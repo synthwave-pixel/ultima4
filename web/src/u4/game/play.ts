@@ -16,6 +16,7 @@ import { autosave } from '../../game/storage.ts';
 import { K, Pad, type Figure } from '../../game/io.ts';
 import { upper } from '../../game/input.ts';
 import { noteScene, padKey, promptKey } from './keyboardPad.ts';
+import { UNSEEN } from './view.ts';
 import type { Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
 import { U4_OWN } from '../ui/fonts.ts';
@@ -24,7 +25,7 @@ import { recolouredIn, retroFrame } from '../ui/retroFrame.ts';
 import { avatarLady, type U4Game } from './game.ts';
 import { playEffect } from '../audio/effects.ts';
 import type { EffectName } from '../audio/soundMap.ts';
-import { flash, moveSounds } from './sounding.ts';
+import { flash, gateFrame, moveSounds, TICK_MS } from './sounding.ts';
 import { musicAtPrompt } from './music.ts';
 import { Moons } from './moons.ts';
 import {
@@ -105,7 +106,7 @@ import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
 import { boxTitle, clearBoxTitle, drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
-import { castleWindowAt, figureWords, lookAt } from './look.ts';
+import { figureWords, lookAt, townWords } from './look.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import { BACK, bounced, chooseInPlay, counted, type Back } from './playList.ts';
@@ -131,6 +132,8 @@ const MESSAGES = 2;
 const LOG_TOP = 0x0c;
 /** The view's tiles go on (the water flowing, the creatures' frames) every this many of the key wait's idles. */
 const ANIMATE_IDLES = 2;
+/** The open moongate (C_39BA's tile): the far gate's pixels over the party as it comes out (gateOver). */
+const FAR_GATE = 0x43;
 /** C_9209's troll. */
 const TROLL = 0xa4;
 /** TIL_1E: a shrine's square (CMD_Enter); Spirituality's shrine, behind the full moons' gate (C_2A91). */
@@ -471,8 +474,8 @@ export class U4Play implements MoveWorld {
     const wrap = g.town ? (v: number) => v : (v: number) => v & 0xff;
     const [x, y] = [wrap(this.p.x + dx), wrap(this.p.y + dy)];
     const slot = slotAt(g, x, y);
-    // No one there: a castle's window, which 1985 draws as its tables (look.ts castleWindowAt), named so.
-    if (slot < 0) return g.town && x >= 0 && y >= 0 && x < 32 && y < 32 && castleWindowAt(g.town.map, x, y) ? 'a window' : undefined;
+    // No one there: what 1985 builds of a borrowed tile - a window, a table, a fireplace (look.ts townWords) - named so.
+    if (slot < 0) return g.town && x >= 0 && y >= 0 && x < 32 && y < 32 ? townWords(g.town.map, x, y) : undefined;
     return figureWords(g, g.monsters.baseTile[slot] || g.monsters.tile[slot]);
   }
   flushKeys(): void {
@@ -525,36 +528,48 @@ export class U4Play implements MoveWorld {
       this.asked.splice(0),
       () => this.refresh(),
       () => this.onGate(),
-      () => this.pressedMeanwhile(),
     );
   }
 
+  /** The far gate playing (sounding.ts gateFrame): its square on Britannia, and when the party came out of it. */
+  private gateFx: { x: number; y: number; at: number } | null = null;
+  /** The far gate as the view last drew it: its square in the view, and the gate's pixels over it from `over` on. */
+  private gateShown: { x: number; y: number; over: number } | null = null;
+
   /**
-   * The view drawn with the party standing on the gate it stepped into (Enhanced's moongate, sounding.ts moveSounds):
-   * the party is already at the far gate (move.ts C_2A91), so the view is drawn about the open gate's square (the
-   * moons' gate: the only one open) and the party's place put back at once. Drawing alone: no roll, no turn. The jump
-   * is the new scene here (keyboardPad.ts noteScene): the keys held let go now, so a press made while the gate sinks
-   * is not let go again at the prompt (the owner's, 2026-12-08: a controller's stall).
+   * A moongate stepped into, in Enhanced: the party is already at the far gate (move.ts C_2A91), and the gate plays
+   * there by its own clock (gateFrame: the owner's, 2026-12-08), whatever the player does meanwhile - the view drawn
+   * with each frame as it stands whenever it is drawn, and while a command is waited for at the idle's pace. The jump
+   * is the new scene here (keyboardPad.ts noteScene): the keys held let go once, as the party comes out.
    */
   private onGate(): void {
-    const s = this.p;
+    const now = this.g.p.now?.();
     noteScene(this.g);
-    const [x, y] = [s.x, s.y];
-    [s.x, s.y] = [this.moons.gateX, this.moons.gateY];
-    try {
-      this.refresh();
-    } finally {
-      [s.x, s.y] = [x, y];
-    }
+    this.gateFx = now === undefined ? null : { x: this.p.x, y: this.p.y, at: now };
+    this.refresh();
   }
 
-  /** A key or button pressed while a moongate sinks: kept for the prompt (`typed`), as goesOn keeps one. */
-  private pressedMeanwhile(): boolean {
-    const raw = this.g.p.pollKey();
-    if (raw === 0) return false;
-    const k = padKey(this.g, raw);
-    if (k !== 0) this.typed ??= k;
-    return true;
+  /** The far gate's frame now, and its square in the view whose top left is (ox, oy); null where it is done or off. */
+  private gateNow(ox: number, oy: number): { x: number; y: number; frame: { over: number | null; tile: number } } | null {
+    const fx = this.gateFx;
+    const now = this.g.p.now?.();
+    if (!fx || now === undefined || this.g.town || this.g.inDungeon || this.g.inCombat) return null;
+    const frame = gateFrame((now - fx.at) / TICK_MS);
+    if (!frame) {
+      this.gateFx = null;
+      return null;
+    }
+    const [x, y] = [(fx.x - ox) & 0xff, (fx.y - oy) & 0xff];
+    return x < 11 && y < 11 ? { x, y, frame } : null;
+  }
+
+  /** The far gate's pixels over its square, as the view was drawn (drawView's marks: over a glide). */
+  private gateOver(): void {
+    const at = this.gateShown;
+    if (!at) return;
+    const r = remastered(this.g);
+    const art = r ? r.tileOf[FAR_GATE] : FAR_GATE;
+    for (let step = at.over; step < 0x100; step++) this.g.draw.revealStep(art, at.x, at.y, step);
   }
   say(text: string): void {
     const t = this.g.text;
@@ -669,6 +684,16 @@ export class U4Play implements MoveWorld {
     if (!town) seeWindow(this.g.fog, this.view, s.x, s.y);
     else seeTown(this.g.fog, this.view, s.location, town.floor, s.x, s.y);
     const [ox, oy] = [s.x - 5, s.y - 5];
+    // The far gate as it stands now (gateNow): its square's ground, and shown where nothing stands on it - in the view
+    // alone, never in the squares the rules read (`near`, taken above) - and over whoever does at first (gateOver).
+    const gate = this.gateNow(ox, oy);
+    this.gateShown = null;
+    if (gate && this.view[gate.y * 11 + gate.x] !== UNSEEN) {
+      const i = gate.y * 11 + gate.x;
+      if (this.view[i] === ground[i]) this.view[i] = gate.frame.tile;
+      ground[i] = gate.frame.tile;
+      if (gate.frame.over !== null) this.gateShown = { x: gate.x, y: gate.y, over: gate.frame.over };
+    }
     // The squares the leader came through in a town, for the line behind (Ultima V's g.trail): kept a step at a time.
     const at = { key: town ? `town:${s.location}:${town.floor}` : 'world', x: s.x, y: s.y };
     this.trail = town ? followTrail(this.trail, this.trailAt, at) : [];
@@ -755,6 +780,7 @@ export class U4Play implements MoveWorld {
     // A fight's marks with every view of it (Ultima V's drawCombatMarks): never wiped by the idle's; and while a way is
     // asked (askDir), its arrows round the party, at the view's middle.
     drawSquares(this.g, this.scene, () => {
+      this.gateOver();
       fightMarks(this.g);
       if (this.directing) this.g.draw.aim?.(5, 5, 'direction');
     });
@@ -848,7 +874,11 @@ export class U4Play implements MoveWorld {
 
   /** While a key is waited for: the water flowing and the creatures' frames, the view drawn again. */
   private idle(): void {
-    if (++this.idles < ANIMATE_IDLES) return;
+    if (++this.idles < ANIMATE_IDLES) {
+      // The far gate playing: drawn at every idle, at its own pace (sounding.ts gateFrame).
+      if (this.gateFx) this.refresh();
+      return;
+    }
     this.idles = 0;
     this.g.p.animateTiles();
     this.walk.step();

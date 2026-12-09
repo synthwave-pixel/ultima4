@@ -7,7 +7,7 @@ import { SPEECH } from '../../src/game/speech.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { lookAt, squareWords } from '../../src/u4/game/look.ts';
+import { lookAt, squareWords, townWords } from '../../src/u4/game/look.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { enter } from '../../src/u4/game/town.ts';
@@ -140,7 +140,26 @@ describe("Look (look.ts; the owner's, 2026-12-01)", () => {
     for (let i = 0; i < 32; i++) b.monsters.baseTile[i] = 0;
     expect(b.town!.map[4 * 32 + 18]).toBe(0x7d);
     [b.s.x, b.s.y] = [18, 5];
-    expect(lookAt(b, 'N')).toBe('You see a counter.');
+    expect(lookAt(b, 'N')).toBe('You see a table.');
+  });
+
+  it('names what 1985 builds of borrowed tiles as what it is: a table, a fountain’s stone, a fireplace (the owner’s, 2026-12-08)', () => {
+    const map = (name: string): Uint8Array => u4Files().get(`${name}.ULT`).subarray(0, 1024);
+    const words = (name: string, x: number, y: number): string => townWords(map(name), x, y) ?? squareWords(map(name)[y * 32 + x]);
+    // The one-square board: a window in a wall, a table alone (or beside a bed), a counter's part in a counter.
+    expect(words('LCB_1', 0, 3)).toBe('a window');
+    expect(words('BRITAIN', 18, 4)).toBe('a table'); // the tavern's
+    expect(words('JHELOM', 6, 8)).toBe('a table'); // between the beds
+    expect(words('EMPATH', 9, 7)).toBe('a counter'); // the end of a counter
+    expect(words('BRITAIN', 30, 3)).toBe('a counter');
+    // The hull's pieces ashore: the white stone round Lord British's fountain and Jhelom's pool.
+    expect(words('LCB_1', 13, 10)).toBe('white stone');
+    expect(words('LCB_1', 14, 11)).toBe('white stone');
+    expect(words('JHELOM', 13, 4)).toBe('white stone');
+    // The campfire against a wall: Lord British's hearth; out on the grass, a campfire still.
+    expect(words('LCB_2', 7, 6)).toBe('a fireplace');
+    expect(words('LCB_2', 8, 6)).toBe('a fireplace');
+    expect(words('BRITAIN', 28, 28)).toBe('a campfire');
   });
 
   it("names a creature drawn into a town's map, as Minoc's phantoms, by its 1985 name", () => {

@@ -51,8 +51,12 @@ export const MIRROR_FIGURES: readonly number[] = [
 export const ASLEEP_ART = 0x11e;
 /** Ultima V's corpse (actor tile 0x1F): Ultima IV's sleeper on a dungeon room's floor (Covetous's, Shame's), where no bed stands. */
 export const CORPSE_ART = 0x11f;
+/** Ultima V's window (0x4B): a castle's window, which 1985 draws as its one-square board (u4/game/look.ts isWindow). */
+export const WINDOW_ART = 0x4b;
+/** Ultima V's fireplace (0xBC): Lord British's hearth, which 1985 draws as a campfire (u4/game/look.ts isHearth). */
+export const FIREPLACE_ART = 0xbc;
 /** The tiles the view draws by Ultima V's number rather than by the map's rows: shipped as the map's are. */
-export const DRAWN_BY_NUMBER: readonly number[] = [ASLEEP_ART, CORPSE_ART];
+export const DRAWN_BY_NUMBER: readonly number[] = [ASLEEP_ART, CORPSE_ART, WINDOW_ART, FIREPLACE_ART];
 
 /** What StandardArt.useOriginals lays under a tile, besides the sheet's manifest: the pier's water, the bridges' rivers. */
 const ORIGINALS_UNDER: Readonly<Record<number, number>> = { 0x47: 0x02, 0x6a: 0x60, 0x6b: 0x61 };

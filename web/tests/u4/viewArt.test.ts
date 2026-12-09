@@ -14,6 +14,7 @@ import {
   PartyWalk,
   type ViewScene,
   WINDOW_ART,
+  FIREPLACE_ART,
 } from '../../src/u4/game/viewArt.ts';
 import { presetLook } from '../../src/game/companionLooks.ts';
 import { K } from '../../src/game/io.ts';
@@ -180,6 +181,16 @@ describe('a town in Remastered', () => {
     expect(s.at(5, 3).tile).toBe(WINDOW_ART);
     expect(s.at(8, 3).tile).toBe(art(0x7d));
     expect(WINDOW_ART).not.toBe(art(0x7d));
+  });
+
+  it('draws a campfire against a wall as Ultima V’s fireplace: Lord British’s hearth (the owner’s, 2026-12-08)', async () => {
+    const s = town(16);
+    const map = s.g.town!.map;
+    [map[14 * 32 + 16], map[13 * 32 + 16]] = [0x4b, 0x7f]; // the wall behind it, out of the party's way
+    map[14 * 32 + 19] = 0x4b; // out on the floor
+    await drawOnce(s);
+    expect(s.at(5, 3).tile).toBe(FIREPLACE_ART);
+    expect(s.at(8, 3).tile).toBe(art(0x4b));
   });
 
   it('stands a chest among pillars on the town’s brick floor, no ground round it', async () => {
