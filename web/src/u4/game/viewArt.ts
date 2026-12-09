@@ -177,6 +177,26 @@ export function campFigures(g: U4Game, shown: Uint8Array, ground: Uint8Array): M
   return out;
 }
 
+/** The Avatar's tile (TIL_1F), as SHRINE.CON seats the Avatar before the altar. */
+const AVATAR_TILE = 0x1f;
+
+/**
+ * A shrine's Avatar in Remastered (shrine.ts): the square where `shown` seats the Avatar, Ultima V's Avatar walking in
+ * place as out in Britannia (partyFigures; a play-test of 2026-12-09: the Avatar stood still in a shrine); none outside
+ * Remastered (1985's Avatar has no frames).
+ */
+export function shrineFigures(g: U4Game, shown: Uint8Array, walk: PartyWalk): Map<number, Figure> | undefined {
+  if (!remastered(g)) return undefined;
+  const p = g.s.members[0];
+  const out = new Map<number, Figure>();
+  shown.forEach(
+    (t, i) =>
+      t === AVATAR_TILE &&
+      out.set(i, { tile: AVATAR_FRAMES[walk.frame(0)], tint: FIGURE_TINT[p.status] ?? 0, dress: memberDressing(g, 0) }),
+  );
+  return out;
+}
+
 /** The art's number for Ultima IV's tile `t`: Remastered's (U4Remastered.tileOf), else `t` itself. */
 export function artTile(g: U4Game, t: number): number {
   const r = remastered(g);

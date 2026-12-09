@@ -5,9 +5,11 @@ import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { AVATAR_FRAMES } from '../../src/u4/game/viewArt.ts';
 import { animateFoes } from '../../src/u4/game/view.ts';
+import { readShrineMap } from '../../src/u4/data/combatMaps.ts';
+import type { ShrineView } from '../../src/u4/game/shrine.ts';
 import { field, ORC } from './fightHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
-import { seen } from './viewHelpers.ts';
+import { data, seen } from './viewHelpers.ts';
 
 beforeEach(() => {
   memoryStore();
@@ -64,5 +66,25 @@ describe('a fight’s figures animate', () => {
     expect(foe.size).toBeGreaterThan(1);
     expect([...avatar].sort()).toEqual([...AVATAR_FRAMES].sort());
     expect(companion.size).toBe(2);
+  });
+});
+
+// A play-test of 2026-12-09: "when my character goes into the shrine, it's not animating."
+describe('a shrine’s Avatar', () => {
+  it('walks in place in Remastered, as out in Britannia, while a key is waited for', async () => {
+    const s = seen();
+    Object.assign(s.g.s, { x: 0x40, y: 0x40, location: 0, transport: 0x1f });
+    const play = new U4Play(s.g);
+    await play.run().catch((e: unknown) => {
+      if (!(e instanceof Error) || !/ran out of keys/.test(e.message)) throw e;
+    });
+    const inside = play as unknown as { shrineView: ShrineView; idle(): void };
+    inside.shrineView.show(readShrineMap(data.files.get('SHRINE.CON')));
+    const avatar = new Set<number>();
+    for (let i = 0; i < 40; i++) {
+      inside.idle();
+      avatar.add(s.at(5, 6).tile);
+    }
+    expect([...avatar].sort()).toEqual([...AVATAR_FRAMES].sort());
   });
 });

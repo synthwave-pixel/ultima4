@@ -312,3 +312,49 @@ describe('the shrines (C_E72C)', () => {
     }
   });
 });
+
+/**
+ * A play-test of 2026-12-09: after the meditation the shrine waited for A with nothing at the log's end, as though hung.
+ * Each wait for a key there turns Ultima V's cursor in Enhanced (keyboardPad.ts promptKey), as at the command prompt.
+ */
+describe('the shrine’s waits for a key', () => {
+  /** The cursor's glyphs printed at each wait for a key, two idles each. */
+  async function cursorsAt(tileSet: 'standard' | 'original', cycles: number, karma = 50): Promise<number[]> {
+    const { g, p, view } = atShrine();
+    g.options.tileSet = tileSet;
+    g.s.karma.fill(karma);
+    steps(g, p, ['Honesty', String(cycles), ...Array<string>(cycles).fill('Ahm'), Pad.A, Pad.A]);
+    let turned = 0;
+    const print = g.text.printChar.bind(g.text);
+    g.text.printChar = (c: number) => {
+      if (c >= 5 && c <= 8) turned++;
+      print(c);
+    };
+    const waited: number[] = [];
+    const read = p.waitKey.bind(p);
+    p.waitKey = (async (idle: () => void) => {
+      const before = turned;
+      idle();
+      idle();
+      waited.push(turned - before);
+      return read();
+    }) as FakePlatform['waitKey'];
+    await shrine(g, view, HONESTY);
+    return waited;
+  }
+
+  it('turns the cursor after the meditation and after the vision, in Enhanced', async () => {
+    const waited = await cursorsAt('standard', 1);
+    expect(waited.slice(-2)).toEqual([2, 2]);
+  });
+
+  it('turns it before the rune is shown and while it stands, an Eighth’s elevation', async () => {
+    const waited = await cursorsAt('standard', 3, 99);
+    expect(waited.slice(-2)).toEqual([2, 2]);
+  });
+
+  it('turns none in Retro, as 1985', async () => {
+    const waited = await cursorsAt('original', 1);
+    expect(waited.slice(-2)).toEqual([0, 0]);
+  });
+});

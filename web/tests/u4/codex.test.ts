@@ -334,6 +334,38 @@ function union(names: string[]): Set<number> {
 
 const sorted = (s: Set<number>): number[] => [...s].sort((a, b) => a - b);
 
+describe('the ending’s waits for a key', () => {
+  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, 'Done'];
+
+  it('turns the cursor at each page’s, in Enhanced (a play-test of 2026-12-09: a wait with none looked hung)', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      const { g, p, said, use } = atCodex();
+      g.options.tileSet = 'standard';
+      script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+      let turned = 0;
+      const print = g.text.printChar.bind(g.text);
+      g.text.printChar = (ch: number) => {
+        if (ch >= 5 && ch <= 8) turned++;
+        print(ch);
+      };
+      const atPages: number[] = [];
+      const read = p.waitKey.bind(p);
+      p.waitKey = (async (idle: () => void) => {
+        const before = turned;
+        idle();
+        if (said.includes(end.ending[0])) atPages.push(turned - before);
+        return read();
+      }) as typeof p.waitKey;
+      await ranOut(useItem(g, use, 'stones'));
+      expect(atPages.length).toBeGreaterThanOrEqual(11);
+      expect(atPages.slice(0, 11)).toEqual(Array<number>(11).fill(1));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('the eleven and infinity', () => {
   it('asks the eleven by pad from one list of eleven, the questions in order, versed after the eighth', async () => {
     const { g, p, said, use } = atCodex();

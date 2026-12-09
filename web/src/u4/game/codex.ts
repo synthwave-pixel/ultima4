@@ -25,6 +25,7 @@
 
 import { chooseTwoColumns, type Item } from '../../game/menu.ts';
 import { readPicture } from '../data/pictures.ts';
+import { promptKey } from './keyboardPad.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource } from '../ui/titlePicture.ts';
 import { runeLetter, syllables } from '../data/codexText.ts';
@@ -291,10 +292,13 @@ async function shake(g: U4Game): Promise<void> {
     }
 }
 
-/** C_2F7E: a key (the port's: no time limit, O9) - the view kept as it is meanwhile. */
+/**
+ * C_2F7E: a key (the port's: no time limit, O9) - the view kept as it is meanwhile, and in Enhanced Ultima V's cursor
+ * turning at the log's end (promptKey): without it a page looked hung (a play-test of 2026-12-09).
+ */
 async function aKey(g: U4Game): Promise<void> {
   g.p.flushKeys();
-  await g.p.waitKey(() => {});
+  await promptKey(g, () => {});
 }
 
 /**
@@ -348,8 +352,7 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   // (Its first word one letter longer than the log is wide with its mark: fitted, logFit.ts.)
   view.say(logFit(`${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`));
   await g.p.sleep(MOMENT_MS);
-  g.p.flushKeys();
-  await g.p.waitKey(() => {});
+  await aKey(g);
   if (typeof location !== 'undefined') location.reload();
   for (;;) await g.p.waitKey(() => {});
 }

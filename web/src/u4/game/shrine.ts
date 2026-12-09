@@ -38,6 +38,7 @@ import { cameTo, visionSeen } from './journal.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 import { playEffect } from '../audio/effects.ts';
 import { flash } from './sounding.ts';
+import { promptKey } from './keyboardPad.ts';
 
 /** What a shrine needs of the play screen: the log, the panel, SHRINE.CON shown on the view (null: the map), the view. */
 export interface ShrineView {
@@ -60,10 +61,14 @@ const NAMES = 151;
 /** A typed word that is none of the list. */
 const OTHER = -1;
 
-/** A key pressed (u_kbread), the view going on meanwhile (`idle`: none while a picture is shown). */
+/**
+ * A key pressed (u_kbread), the view going on meanwhile (`idle`: none while a picture is shown), and in Enhanced Ultima
+ * V's cursor turning at the log's end (promptKey), as at the command prompt: without it the shrine looked hung (a
+ * play-test of 2026-12-09).
+ */
 const aKey = async (g: U4Game, idle?: () => void): Promise<void> => {
   g.p.flushKeys();
-  await g.p.waitKey(() => idle?.());
+  await promptKey(g, () => idle?.());
 };
 
 /**

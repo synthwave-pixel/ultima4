@@ -90,6 +90,7 @@ import { MAP_KEY, seeTown, seeWindow } from './britFog.ts';
 import {
   drawSquares,
   campFigures,
+  shrineFigures,
   fighterFigure,
   followTrail,
   lineMembers,
@@ -646,7 +647,9 @@ export class U4Play implements MoveWorld {
     if (this.still) {
       this.view = this.still;
       const ground = this.stillGround;
-      this.scene = ground ? { ...still(this.still), ground, figures: campFigures(this.g, this.still, ground) } : still(this.still);
+      this.scene = ground
+        ? { ...still(this.still), ground, figures: campFigures(this.g, this.still, ground) }
+        : { ...still(this.still), figures: shrineFigures(this.g, this.still, this.walk) };
       this.drawView();
       return;
     }
