@@ -348,3 +348,31 @@ describe('the timed camp in play', () => {
     expect(g.journal.gates).toContain(g.s.felucca);
   });
 });
+
+describe('the timed camp below', () => {
+  it('a wait burns the light down, says the dark once, and leaves the moons be', async () => {
+    const { U4Play } = await import('../../src/u4/game/play.ts');
+    const { g, p, said } = party(1);
+    g.options.rules = 'modern';
+    g.s.food = 99900;
+    g.random = (lo) => Math.max(lo, 1);
+    const play = new U4Play(g);
+    const view = (play as unknown as { campView: CampView }).campView;
+    const printed: string[] = [];
+    const print = g.print.bind(g);
+    g.print = (t: string) => {
+      printed.push(t);
+      print(t);
+    };
+    g.s.location = 0x11; // Deceit
+    g.s.flying = 5; // a torch's last five turns
+    const [t, f] = [g.s.trammel, g.s.felucca];
+    expect(campWaits(g, view).map((w) => w.name)).toEqual(['Until Rested', 'Short Wait', 'Long Wait']);
+    steps(g, p, ['Short Wait 20']);
+    await holeUp(g, view);
+    expect(g.s.flying).toBe(0);
+    expect(printed.filter((x) => x.includes(g.data.exe.dungeon.lines.dark.trim())).length).toBe(1);
+    expect([g.s.trammel, g.s.felucca]).toEqual([t, f]);
+    expect(said).toBeDefined();
+  });
+});
