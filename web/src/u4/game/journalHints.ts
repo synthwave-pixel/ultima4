@@ -342,7 +342,8 @@ function basics(g: U4Game): Tip[] {
       detail:
         'The party sets out beside the town of the virtue chosen at the start. Enter it and talk to everyone: what ' +
         `they say is the way forward, and the journal keeps the clues heard. ${lord}'s castle, beside Britain, is ` +
-        'worth the journey early: he heals the party and raises the levels it has earned.',
+        'worth the journey early: he heals the party and raises the levels it has earned. Be sure to explore the ' +
+        'moongates nearby: one stepped into takes the party far across the land.',
     },
     {
       title: 'Talking',

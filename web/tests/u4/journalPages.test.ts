@@ -153,7 +153,7 @@ describe('what bars a rune or a companion (journalHints.ts RUNES_BARRED, COMPANI
     expect(thingHint(g, THING_TELLERS.telescope, THINGS_BARRED.telescope)).not.toMatch(/locked/);
     // The journal's own lines carry it: the book's (the items' page) and the mystic armour's (the things' page).
     const hintsOf = (name: string): string[] => page(g, name).map((l) => l.hint ?? '');
-    expect(hintsOf('Bell Book Candle').filter((h) => locked.test(h))).toHaveLength(1);
+    expect(hintsOf('Three relics').filter((h) => locked.test(h))).toHaveLength(1);
     expect(hintsOf('Other things').filter((h) => locked.test(h))).toHaveLength(1);
   });
 });
@@ -333,9 +333,9 @@ describe("the journal's pages (journalPages.ts)", () => {
       'Virtues           0/8',
       'Runes             0/8',
       'Stones            0/8',
-      'Bell Book Candle  0/3',
-      'Three-part key    0/3',
-      'Word of Passage   0/3',
+      'Three relics      0/3',
+      'A key             0/3',
+      'A word            0/3',
       'Other things      0/6',
       'Places           0/16',
       'Dungeons          0/8',
@@ -361,6 +361,8 @@ describe("the journal's pages (journalPages.ts)", () => {
       'Gremlins',
       'The Abyss',
     ]);
+    // First steps sends the party to the moongates near its start (the owner's, 2026-12-08).
+    expect(tips[0].read!.map((r) => r.text).join(' ')).toMatch(/Be sure to explore the moongates nearby/);
     for (const t of tips) {
       expect(t.label.length, t.label).toBeLessThanOrEqual(21);
       expect(t.enabled ?? true, t.label).toBe(true);
@@ -503,9 +505,41 @@ describe("the journal's pages (journalPages.ts)", () => {
     expect(page(g, 'Stones')[6].hint).toContain(flow(record(STONE_TELLERS[6]).name));
   });
 
+  it('names the bell, book and candle, the key and the Word only once heard of: none in the 1985 manuals (the owner’s, 2026-12-08)', () => {
+    const { g } = party(1);
+    const labels = (): string[] =>
+      journalTop(g)
+        .slice(3, 6)
+        .map((l) => l.label.replace(/\s+\d\/3$/, ''));
+    const hidden = journalTop(g).slice(3, 6);
+    expect(labels()).toEqual(['Three relics', 'A key', 'A word']);
+    for (const l of hidden) {
+      expect(l.open!.title, l.label).toBe(l.label.replace(/\s+\d\/3$/, ''));
+      expect(l.hint, l.label).not.toMatch(/bell|book|candle|key|syllable|passage|altar|castle/i);
+    }
+    expect(everything(g)).not.toMatch(/\b(bell|book|candle|three-part|word of passage)\b/i);
+    // Each by its own clue: a relic heard of, a note of the key taken down, a syllable heard.
+    g.journal.named.push('candle');
+    expect(labels()).toEqual(['Bell Book Candle', 'A key', 'A word']);
+    g.journal.notes.push({ who: 'Someone', place: 6, text: 'a key in three parts', move: 1, words: ['key'] });
+    expect(labels()).toEqual(['Bell Book Candle', 'Three-part key', 'A word']);
+    g.journal.syllables.push(0);
+    expect(labels()).toEqual(['Bell Book Candle', 'Three-part key', 'Word of Passage']);
+    expect(journalTop(g)[4].hint).toMatch(/altar rooms/);
+    // A part held, or a note of the Word, names them as well.
+    const b = party(1).g;
+    b.s.items |= 1 << 7;
+    b.journal.notes.push({ who: 'Someone', place: 6, text: 'the word', move: 1, words: ['word of passage'] });
+    expect(
+      journalTop(b)
+        .slice(4, 6)
+        .map((l) => l.label.replace(/\s+\d\/3$/, '')),
+    ).toEqual(['Three-part key', 'Word of Passage']);
+  });
+
   it('keeps the bell, book and candle unnamed till heard of, and their order till their visions are seen', () => {
     const { g } = party(1);
-    expect(page(g, 'Bell Book Candle').map((l) => l.label)).toEqual(Array<string>(3).fill('Mystery...'));
+    expect(page(g, 'Three relics').map((l) => l.label)).toEqual(Array<string>(3).fill('Mystery...'));
     g.journal.named.push('bell');
     expect(page(g, 'Bell Book Candle')[0].note).toBe('Heard of.');
     expect(page(g, 'Bell Book Candle')[0].read).toBeUndefined();
@@ -521,7 +555,7 @@ describe("the journal's pages (journalPages.ts)", () => {
   it('shows the key’s parts held by principle, and each syllable only once heard', () => {
     const { g } = party(1);
     const parts = syllables(exe.codex.passage);
-    expect(page(g, 'Three-part key').map((l) => l.note)).toEqual(['Not held.', 'Not held.', 'Not held.']);
+    expect(page(g, 'A key').map((l) => l.note)).toEqual(['Not held.', 'Not held.', 'Not held.']);
     g.s.items |= 1 << 6; // ST_KEY_L
     expect(page(g, 'Three-part key')[1].note).toBe('Held.');
     for (const p of parts) expect(everything(g)).not.toMatch(whole(p));
@@ -618,7 +652,7 @@ describe("the journal's pages (journalPages.ts)", () => {
     for (const p of syllables(exe.codex.passage)) expect(all).not.toMatch(whole(p));
     expect(all).not.toMatch(new RegExp(exe.codex.infinity, 'i'));
     // The key's hints name no colour.
-    for (const l of page(g, 'Three-part key')) for (const c of exe.items.stoneColours) expect(l.hint).not.toMatch(whole(c));
+    for (const l of page(g, 'A key')) for (const c of exe.items.stoneColours) expect(l.hint).not.toMatch(whole(c));
     // Nor the moons (Spirituality's gate, the black stone's night), nor a number.
     expect(all).not.toMatch(/\bmoons?\b|\d/i);
   });

@@ -474,6 +474,30 @@ function tipLines(advice: Tip[]): JournalLine[] {
 
 // --- The top ---------------------------------------------------------------------------------------------------
 
+/**
+ * The quest's last things as the journal names them before they are heard of (the owner's, 2026-12-08: none is named
+ * in the 1985 manuals, so a name would give them away): each row's name, and its hint.
+ */
+const UNHEARD = {
+  items: { name: 'Three relics', hint: 'Three things the quest will ask for. Listen for them.' },
+  key: { name: 'A key', hint: 'Something to be had in parts. Listen for it.' },
+  word: { name: 'A word', hint: 'Something to be heard, a part at a time. Listen for it.' },
+} as const;
+
+/**
+ * Whether the party has heard of the bell, book and candle (any of them heard of, held, or told of by a vision, or a
+ * note taken down of one), the key (a part held, or a note of it) and the Word (a syllable heard, or a note of it).
+ */
+function questNamed(g: U4Game): Record<'items' | 'key' | 'word', boolean> {
+  const j = g.journal;
+  const noted = (...words: string[]): boolean => j.notes.some((n) => n.words.some((w) => words.includes(w)));
+  return {
+    items: ITEMS.some((i) => has(g, i.held) || j.named.includes(i.what) || sawVision(g, i.vision, 3)) || noted('bell', 'book', 'candle'),
+    key: KEY_BITS.some((b) => has(g, b)) || noted('key'),
+    word: j.syllables.length > 0 || noted('syllable', 'word of passage'),
+  };
+}
+
 /** The journal's first page: the quest's parts, each with its count, opening onto its own lines. */
 export function journalTop(g: U4Game): JournalLine[] {
   const s = g.s;
@@ -486,6 +510,11 @@ export function journalTop(g: U4Game): JournalLine[] {
   const held = things(g).filter((t) => t.held > 0 || t.note !== undefined).length;
   const page = (title: string, lines: JournalLine[]): NonNullable<JournalLine['open']> => ({ title, lines });
   const advice = tips(g);
+  // The bell, book and candle, the key and the Word by their names only once heard of (questNamed).
+  const known = questNamed(g);
+  const items = known.items ? 'Bell Book Candle' : UNHEARD.items.name;
+  const key = known.key ? 'Three-part key' : UNHEARD.key.name;
+  const word = known.word ? 'Word of Passage' : UNHEARD.word.name;
   return [
     {
       ...row('Virtues', `${EIGHT.filter((v) => s.karma[v] === 0).length}/8`),
@@ -499,16 +528,16 @@ export function journalTop(g: U4Game): JournalLine[] {
     { ...row('Runes', `${bits(s.runes)}/8`), hint: h.runes, open: page('Runes', runeLines(g)) },
     { ...row('Stones', `${bits(s.stones)}/8`), hint: h.stones, open: page('Stones', stoneLines(g)) },
     {
-      ...row('Bell Book Candle', `${ITEMS.filter((i) => has(g, i.held)).length}/3`),
-      hint: h.items,
-      open: page('Bell Book Candle', itemLines(g)),
+      ...row(items, `${ITEMS.filter((i) => has(g, i.held)).length}/3`),
+      hint: known.items ? h.items : UNHEARD.items.hint,
+      open: page(items, itemLines(g)),
     },
     {
-      ...row('Three-part key', `${KEY_BITS.filter((b) => has(g, b)).length}/3`),
-      hint: h.key,
-      open: page('Three-part key', keyLines(g)),
+      ...row(key, `${KEY_BITS.filter((b) => has(g, b)).length}/3`),
+      hint: known.key ? h.key : UNHEARD.key.hint,
+      open: page(key, keyLines(g)),
     },
-    { ...row('Word of Passage', `${j.syllables.length}/3`), hint: h.word, open: page('Word of Passage', wordLines(g)) },
+    { ...row(word, `${j.syllables.length}/3`), hint: known.word ? h.word : UNHEARD.word.hint, open: page(word, wordLines(g)) },
     { ...row('Other things', `${held}/6`), hint: h.things, open: page('Other things', thingLines(g)) },
     {
       ...row('Places', `${places.filter((p, i) => placeDone(g, p, counts[i])).length}/16`),
