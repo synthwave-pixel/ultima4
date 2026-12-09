@@ -291,6 +291,19 @@
     if (!B.menu()) B.key('B');
     await sleep(60);
   };
+  /**
+   * A plain Attack from a fight's open menu, never the innocent's "Attack!" (combat.ts offers): Ranged Ultima IV's
+   * "Attack (north)" a way at a time, else Ranged Ultima V's one Attack, whose crosshair opens on the snap target and
+   * A strikes it (ranged.ts; a new game's default in Story and Modern since 2026-12-02). Whether one was struck.
+   */
+  B.pickAttack = async () => {
+    if (await B.pick(/^Attack \(/)) return true;
+    if (!(await B.pick(/^Attack$/))) return false;
+    await sleep(60);
+    B.key('A');
+    await sleep(60);
+    return true;
+  };
   /** What the screen's text reads now, row by row (the answer of a box that is no menu: a cheat's, a page's). */
   B.screenText = () =>
     (g.text.cells ?? []).map((row) =>
@@ -937,14 +950,7 @@
           continue;
         }
         // A plain Attack only: "Attack!" is the innocent's, in a fight the party began (combat.ts offers).
-        if (await B.pick(/^Attack \(/)) continue;
-        // Ranged: Ultima V's one Attack (ranged.ts): its crosshair opens on the snap target, A strikes it.
-        if (await B.pick(/^Attack$/)) {
-          await sleep(60);
-          B.key('A');
-          await sleep(60);
-          continue;
-        }
+        if (await B.pickAttack()) continue;
         // None in reach: a step toward the nearest foe not innocent (handed back, the fight would stand still), else Pass.
         const b = g.battle;
         const at = b?.party[b.turn];
@@ -4355,7 +4361,7 @@
             B.key('A');
             await sleep(80);
             await B.ready(2000);
-            if (!(await B.pick(/^Attack \(/))) await B.passTurn();
+            if (!(await B.pickAttack())) await B.passTurn();
             waitedOn = [-1, 0];
           }
         } else waitedOn = [-1, 0];
@@ -4720,7 +4726,7 @@
     B.key('A');
     await sleep(80);
     await B.ready(2000);
-    if (B.menu()?.labels.some((l) => /^Attack \(/.test(l)) && (await B.pick(/^Attack \(/))) return true;
+    if (B.menu() && (await B.pickAttack())) return true;
     await B.closeMenus();
     return false;
   };
@@ -4855,7 +4861,7 @@
     }
     // A weapon below the magic axe misses every blow here (combat.ts): such a member strikes nothing and waits.
     const hits = me.weapon >= 11;
-    if (hits && B.menu() && (await B.pick(/^Attack \(/))) return;
+    if (hits && B.menu() && (await B.pickAttack())) return;
     const f = hits ? stepBesideFoe(at) : null;
     await B.closeMenus();
     await B.ready(2000);
