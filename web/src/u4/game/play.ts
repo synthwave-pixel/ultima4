@@ -1538,8 +1538,9 @@ export class U4Play implements MoveWorld {
   }
 
   /**
-   * CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to. False if none is picked;
-   * 'held' where Story's question was answered No.
+   * CMD_Get: the chest underfoot, opened by the member picked ("Who opens?"), one able to - from the A menu
+   * (`fromMenu`), by the most dexterous able, unasked. False if none is picked; 'held' where Story's question was
+   * answered No.
    */
   private async getChest(): Promise<boolean | 'held'>;
   private async getChest(fromMenu: boolean, at?: Square): Promise<boolean | 'held' | Back>;
@@ -1551,16 +1552,19 @@ export class U4Play implements MoveWorld {
       say('Drift Only!');
       return true;
     }
-    // The command named first, as 1985 echoes it - from a Commands menu once "Who opens?" is answered, that B there
-    // leaves the log as it was; then a town's own chest's Story question, where it would lose an Eighth (virtue.ts
-    // keepsEighth), after the opener, so B at "Who opens?" never asks it again - No leaves it named, no turn.
-    if (!fromMenu || s.size < 2) say('Get Chest!');
+    // The command named first, as 1985 echoes it; then a town's own chest's Story question, where it would lose an
+    // Eighth (virtue.ts keepsEighth), after the opener, so B at "Who opens?" never asks it again - No leaves it named,
+    // no turn. From the A menu nothing is asked: the most dexterous able opens it, named (Ultima V's bump to act; the
+    // owner's, 2026-12-09); the keyboard's G asks, as 1985 did, where more than one could.
+    say('Get Chest!');
     const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
     let who = 0;
-    if (s.size > 1) {
-      who = await pickMember(g, () => this.panel(), g.data.exe.dungeon.lines.whoOpens, { able, start: deftest(g, able) }); // on the panel
-      if (who < 0) return fromMenu ? BACK : false;
-      if (fromMenu) say('Get Chest!');
+    if (s.size > 1 && fromMenu) {
+      who = deftest(g, able);
+      if (able(who)) say(`${s.members[who].name} opens.`);
+    } else if (s.size > 1) {
+      who = await pickMember(g, () => this.panel(), g.data.exe.dungeon.lines.whoOpens, { able, alone: able, start: deftest(g, able) }); // on the panel
+      if (who < 0) return false;
     }
     if (chestUnder(g, at) === 'map' && !(await keepsEighth(g, chestRisk(g)))) {
       this.refresh();

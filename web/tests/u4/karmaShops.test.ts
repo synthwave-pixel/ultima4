@@ -177,13 +177,13 @@ describe('trades, healers and Hawkwind', () => {
     b.g.s.size = 2;
     b.g.s.members[1].name = 'Iolo';
     b.g.s.members[1].status = 'P';
-    steps(b.g, b.p, ['Yes', 'Curing', 'Iolo', 'Yes', 'No']);
+    steps(b.g, b.p, ['Yes', 'Curing', 'Yes', 'No']);
     b.g.options.input = 'controller';
     await talkTo(b.g, b.dir, fakeView());
     expect(b.g.karma.done).toContain('a:trade:6');
     expect(b.g.karma.done.filter((d) => d === 'a:healer:cure')).toHaveLength(1);
     b.g.s.members[1].status = 'P';
-    steps(b.g, b.p, ['Yes', 'Curing', 'Iolo', 'Yes', 'No']);
+    steps(b.g, b.p, ['Yes', 'Curing', 'Yes', 'No']);
     await talkTo(b.g, b.dir, fakeView());
     expect(b.g.karma.done.filter((d) => d === 'a:healer:cure')).toHaveLength(1);
     expect(b.g.s.members[1].status).toBe('G');
@@ -196,7 +196,7 @@ describe('trades, healers and Hawkwind', () => {
     b.g.s.size = 2;
     b.g.s.members[1].name = 'Iolo';
     b.g.s.members[1].status = 'D';
-    steps(b.g, b.p, ['Yes', 'Resurrection', 'Iolo', 'Yes', 'No']);
+    steps(b.g, b.p, ['Yes', 'Resurrection', 'Yes', 'No']);
     await talkTo(b.g, b.dir, fakeView());
     expect(b.g.karma.done).toEqual(expect.arrayContaining(['a:raised', 'a:healer:raise']));
     expect(b.g.karma.done).not.toContain('a:healer:cure');

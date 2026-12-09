@@ -86,14 +86,15 @@ const outdoorsOnly = (g: U4Game): MagicLine | null => (outdoors(g) ? null : 'out
 const combatOnly = (g: U4Game): MagicLine | null => (inFight(g) ? null : 'combatOnly');
 const dungeonOnly = (g: U4Game): MagicLine | null => (inDungeon(g) ? null : 'dungeonOnly');
 
-/** AskChara ("Who:"): a member by name or number; the bar on the first `likely` is true of. */
+/** AskChara ("Who:"): a member by name or number; the bar on the first `likely` is true of, the only one unasked. */
 async function askWho(g: U4Game, view: MagicView, likely: (i: number) => boolean): Promise<number | null> {
   const s = g.s;
   const start = Math.max(
     0,
     s.members.slice(0, s.size).findIndex((_, i) => likely(i)),
   );
-  const at = await pickMember(g, (w) => view.panel(w), 'Who', { start }); // on the party panel (memberPick.ts)
+  // The only one it could help taken without asking (Ultima V's whoActs; the owner's, 2026-12-09).
+  const at = await pickMember(g, (w) => view.panel(w), 'Who', { start, alone: likely }); // on the party panel (memberPick.ts)
   return at < 0 ? null : at;
 }
 
@@ -748,9 +749,9 @@ function ready(g: U4Game, i: number): number {
 
 /**
  * CMD_Cast out of a fight: "Cast Spell!", who casts ("Player:" - their magic on the panel, the bar on the one with
- * the most they could cast; asked only of a party of more than one), "Disabled!" for one asleep, the spell, the cast.
- * False where nothing was cast (B) - or, asked from a Commands menu (`fromMenu`), BACK where B was pressed at the
- * caster (or, for a party of one, at the spells): that menu again. B at the spells goes back to the caster.
+ * the most they could cast; asked only where more than one could cast), "Disabled!" for one asleep, the spell, the
+ * cast. False where nothing was cast (B) - or, asked from a Commands menu (`fromMenu`), BACK where B was pressed at the
+ * caster (or, the caster unasked, at the spells): that menu again. B at the spells goes back to a caster asked for.
  */
 export function castCommand(g: U4Game, view: MagicView): Promise<boolean>;
 export function castCommand(g: U4Game, view: MagicView, fromMenu: boolean): Promise<boolean | Back>;
@@ -768,9 +769,13 @@ export async function castCommand(g: U4Game, view: MagicView, fromMenu = false):
   const out = fromMenu ? BACK : false;
   let best = 0;
   for (let i = 1; i < s.size; i++) if (conscious(g, i) && (!conscious(g, best) || ready(g, i) > ready(g, best))) best = i;
+  // The only one with a spell to cast now is the caster unasked (Ultima V's whoActs; the owner's, 2026-12-09): B at
+  // their spells then leaves the command, as for a party of one.
+  const castable = Array.from({ length: s.size }, (_, i) => i).filter((i) => conscious(g, i) && ready(g, i) > 0);
+  const unasked = s.size > 1 && castable.length === 1;
   for (;;) {
-    let caster = 0;
-    if (s.size > 1) {
+    let caster = unasked ? castable[0] : 0;
+    if (s.size > 1 && !unasked) {
       // On the party panel, each member's magic in their hit points' place (memberPick.ts).
       caster = await pickMember(g, (w) => view.panel(w), exe.magic.lines.player.replace(/:$/, ''), { start: best, weigh: magicMarks(g) });
       if (caster < 0) return out;
@@ -783,7 +788,7 @@ export async function castCommand(g: U4Game, view: MagicView, fromMenu = false):
     }
     const cast = await castBy(g, view, caster, name);
     if (cast !== BACK) return cast;
-    if (s.size < 2) return out;
+    if (s.size < 2 || unasked) return out;
     best = caster; // back to the caster, the bar where it was
   }
 }

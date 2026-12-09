@@ -74,6 +74,7 @@ describe('the commands that ask a member ask it on the panel', () => {
       ['Cast', 'Player'],
     ]) {
       const { g, p } = party(2);
+      Object.assign(g.s.members[1], { cls: 0, mp: 50 }); // two who could cast: Cast's caster asked
       g.s.mixtures.fill(1);
       let covered: boolean | null = null;
       const seen = script(g, p, [Pad.A, line]);

@@ -31,7 +31,7 @@ describe('the healer (SHP_healer)', () => {
   it('cures the poisoned for 100, and the poor for nothing', async () => {
     const { g, p, dir } = healer(150);
     g.s.members[1].status = 'P';
-    steps(g, p, ['Yes', 'Curing', 'Iolo', 'Yes', 'No']);
+    steps(g, p, ['Yes', 'Curing', 'Yes', 'No']);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/Welcome unto Wound Healing Celest says: Peace and Joy be with you friend\. Are you in need of help\?/);
     expect(said(p)).toMatch(/Celest asks: Who is in need\?/);
@@ -40,7 +40,7 @@ describe('the healer (SHP_healer)', () => {
     expect([iolo(g).status, g.s.gold]).toEqual(['G', 50]);
     const poor = healer(50);
     poor.g.s.members[1].status = 'P';
-    steps(poor.g, poor.p, ['Yes', 'Curing', 'Iolo', 'No']);
+    steps(poor.g, poor.p, ['Yes', 'Curing', 'No']);
     await talkTo(poor.g, poor.dir, fakeView());
     expect(said(poor.p)).toMatch(/I will cure thee for free, but give unto others whenever thou may!/);
     expect([iolo(poor.g).status, poor.g.s.gold]).toEqual(['G', 50]);
@@ -53,7 +53,7 @@ describe('the healer (SHP_healer)', () => {
   it('heals for 200, but not the healthy', async () => {
     const { g, p, dir } = healer(250);
     g.s.members[1].hp = 30;
-    steps(g, p, ['Yes', 'Healing', 'Iolo', 'Yes', 'No']);
+    steps(g, p, ['Yes', 'Healing', 'Yes', 'No']);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/A healing will cost thee 200gp\./);
     expect([iolo(g).hp, g.s.gold]).toEqual([100, 50]);
@@ -64,7 +64,7 @@ describe('the healer (SHP_healer)', () => {
     expect(healthy.g.s.gold).toBe(250);
     const refused = healer(250);
     refused.g.s.members[1].hp = 30;
-    steps(refused.g, refused.p, ['Yes', 'Healing', 'Iolo', 'No', 'No']);
+    steps(refused.g, refused.p, ['Yes', 'Healing', 'No', 'No']);
     await talkTo(refused.g, refused.dir, fakeView());
     expect(said(refused.p)).toMatch(/Then I cannot aid thee\./);
     expect([iolo(refused.g).hp, refused.g.s.gold]).toEqual([30, 250]);
@@ -73,7 +73,7 @@ describe('the healer (SHP_healer)', () => {
   it('raises the dead for 300', async () => {
     const { g, p, dir } = healer(300);
     [g.s.members[1].status, g.s.members[1].hp] = ['D', 0];
-    steps(g, p, ['Yes', 'Resurrection', 'Iolo', 'Yes', 'No']);
+    steps(g, p, ['Yes', 'Resurrection', 'Yes', 'No']);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/Resurrection will cost thee 300gp\./);
     expect([iolo(g).status, iolo(g).hp, g.s.gold]).toEqual(['G', 1, 0]); // at 1 hit point, not death's 0

@@ -2036,6 +2036,8 @@
       st.stage ??= 'start';
       if (t === 'Your need') {
         st.job = need();
+        // The price next, whether or not "Who is in need?" is asked (one alone in need is taken unasked, care.ts).
+        if (st.job) st.stage = 'pay';
         return st.job ? st.job[0] : null;
       }
       if (t === 'Who is in need?') return ((st.stage = 'pay'), st.job?.[1] ?? 0);

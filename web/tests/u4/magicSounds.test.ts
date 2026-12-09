@@ -93,7 +93,7 @@ describe('the blessings (U4_LB.C, U4_SHOPS.C)', () => {
     for (const m of s.members.slice(0, 2)) [m.hp, m.maxHp, m.status] = [100, 100, 'G'];
     s.members[1].status = 'P';
     const { calls } = heard(b.p);
-    steps(b.g, b.p, ['Yes', 'Curing', 'Iolo', 'Yes', 'No']);
+    steps(b.g, b.p, ['Yes', 'Curing', 'Yes', 'No']);
     await talkTo(b.g, b.dir, fakeView());
     expect(calls.map(([n]) => n)).toContain('healed');
   });

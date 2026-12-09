@@ -26,15 +26,30 @@ const CURE = 100;
 const HEAL = 200;
 const RAISE = 300;
 
-/** C_DA05: "Who is in need?" - a member's number, or -1 ("No one?"). */
-async function whoNeeds(g: U4Game, keeper: string): Promise<number> {
+/**
+ * C_DA05: "Who is in need?" - a member's number, or -1 ("No one?"). For treatment `what` (0 curing, 1 healing, 2
+ * resurrection), as Ultima V's healer (shops.ts neediest; the owner's, 2026-12-09): the bar on whom it is for - the first
+ * poisoned, the most hurt by share of their hit points, the first dead - and where one alone needs it, no list, their
+ * name echoed as a choice is.
+ */
+async function whoNeeds(g: U4Game, keeper: string, what: number): Promise<number> {
   const l = g.data.exe.shops.healer.lines;
   const s = g.s;
   await sayAs(g, `${keeper}${l.asks}${l.who}`);
+  const party = s.members.slice(0, s.size);
+  const needs = (m: Member): boolean =>
+    what === 0 ? m.status === 'P' : what === 1 ? m.status !== 'D' && m.hp < m.maxHp : m.status === 'D';
+  const needy = party.map((_, n) => n).filter((n) => needs(party[n]));
+  if (needy.length === 1) {
+    log(g, party[needy[0]].name);
+    return needy[0];
+  }
+  if (what === 1) needy.sort((a, b) => party[a].hp / party[a].maxHp - party[b].hp / party[b].maxHp);
   const i = await ask(
     g,
     'Who is in need?',
-    s.members.slice(0, s.size).map((m, n) => ({ label: m.name, key: letter('1') + n })),
+    party.map((m, n) => ({ label: m.name, key: letter('1') + n })),
+    needy[0] ?? 0,
   );
   if (i < 0) await say(g, l.noOne);
   return i;
@@ -60,7 +75,7 @@ function paidFor(g: U4Game, member: number, kind: string): void {
 async function treat(g: U4Game, view: ShopView | null, keeper: string, what: number): Promise<void> {
   const l = g.data.exe.shops.healer.lines;
   const s = g.s;
-  const i = await whoNeeds(g, keeper);
+  const i = await whoNeeds(g, keeper, what);
   if (i < 0) return;
   const m: Member = s.members[i];
   if (what === 0) {

@@ -9,11 +9,11 @@ import { memoryStore, party, SP } from './magicHelpers.ts';
 beforeEach(memoryStore);
 
 describe('Cast (CMD_Cast)', () => {
-  it('casts by controller alone: Cast from A, the caster, the spell, whom', async () => {
+  it('casts by controller alone: Cast from A, the spell (the only caster unasked), whom', async () => {
     const { g, p } = party(2);
     g.s.members[1].hp = 40;
     g.s.mixtures[SP.Heal] = 2;
-    steps(g, p, [Pad.A, 'Cast', 'M0', Pad.A, 'M1']); // the bar on Heal, the first that can be cast
+    steps(g, p, [Pad.A, 'Cast', Pad.A, 'M1']); // the bar on Heal, the first that can be cast
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(g.s.members[1].hp).toBeGreaterThanOrEqual(115);
     expect(g.s.members[1].hp).toBeLessThanOrEqual(139);
@@ -23,7 +23,7 @@ describe('Cast (CMD_Cast)', () => {
   it('says nothing more of a cast backed out of: no Bad command!, no turn', async () => {
     const { g, p } = party(2);
     g.s.mixtures[SP.Heal] = 1;
-    steps(g, p, [Pad.A, 'Cast', 'M0', Pad.A, Pad.B]); // Heal chosen, then B at whom
+    steps(g, p, [Pad.A, 'Cast', Pad.A, Pad.B]); // Heal chosen (the only caster unasked), then B at whom
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.log).not.toContain('Bad command');
     expect([g.s.mixtures[SP.Heal], g.s.moves]).toEqual([1, 0]);
@@ -113,7 +113,7 @@ describe('Cast (CMD_Cast)', () => {
   });
 
   it('spends nothing when a question is backed out of', async () => {
-    const { g, p, view } = party();
+    const { g, p, view } = party(2); // both hurt: whom is asked
     g.s.mixtures[SP.Heal] = 1;
     p.keys.push(Pad.B);
     expect(await castSpell(g, view, 0, SP.Heal)).toBe('unasked'); // the spells offered again (castBy)

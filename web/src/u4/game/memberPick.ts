@@ -26,6 +26,11 @@ export interface PickOptions {
   weigh?: ((m: number) => Mark | null) | undefined;
   /** 0 is an answer (Ztats: the party's weapons): -2. */
   zero?: boolean;
+  /**
+   * Who could answer at all (Ultima V's whoActs: one able is taken without asking): where exactly one who may be chosen
+   * is so, they are the answer and nothing is asked (the owner's, 2026-12-09).
+   */
+  alone?: (m: number) => boolean;
 }
 
 /** The title on the party box's border while a member is picked (Ultima V's "Select:"). */
@@ -49,6 +54,10 @@ export async function pickMember(
     for (let i = m + by; i >= 0 && i < s.size; i += by) if (can(i)) return i;
     return m;
   };
+  if (opts.alone) {
+    const only = Array.from({ length: s.size }, (_, i) => i).filter((i) => can(i) && opts.alone!(i));
+    if (only.length === 1) return only[0];
+  }
   let at = opts.start !== undefined && can(opts.start) ? opts.start : can(0) ? 0 : step(0, 1);
   if (!can(at)) return -1;
   const names = s.members.slice(0, s.size).map((m) => m.name);

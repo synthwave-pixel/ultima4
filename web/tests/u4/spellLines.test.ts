@@ -82,28 +82,30 @@ describe('A’s menu', () => {
 
 /** "Who opens?" a chest: the bar on the most dexterous who can (chest.ts: a trap is evaded by dexterity; Ultima V's). */
 describe('Who opens a chest', () => {
-  it('starts on the most dexterous member able to', async () => {
+  it('the A menu’s opener is the most dexterous member able to (asked of none: fewerQuestions.test.ts)', async () => {
     const { g, p } = party(3, 0);
     const s = g.s;
     [s.members[0].dex, s.members[1].dex, s.members[2].dex] = [15, 30, 22];
     const n = g.monsters;
-    [n.baseTile[0], n.tile[0], n.x[0], n.y[0]] = [0x3c, 0x3c, s.x, s.y];
-    let at = -1;
-    let i = 0;
-    p.next = () => {
-      const m = g.menuShown;
-      if (i === 0) return (i++, Pad.A);
-      if (m?.title === 'Commands' && i === 1) return (i++, Pad.A); // Get chest, its first line
-      if (m && m.title !== 'Commands' && at < 0) at = m.at;
-      return undefined;
+    const chest = (): void => void ([n.baseTile[0], n.tile[0], n.x[0], n.y[0]] = [0x3c, 0x3c, s.x, s.y]);
+    chest();
+    const menu = (): void => {
+      let i = 0;
+      p.next = () => {
+        if (i === 0) return (i++, Pad.A);
+        if (g.menuShown?.title === 'Commands' && i === 1) return (i++, Pad.A); // Get chest, its first line
+        return undefined;
+      };
     };
+    menu();
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect(at).toBe(1);
+    expect(p.log).toMatch(/M1 opens\./);
     // Asleep, the next most dexterous.
     s.members[1].status = 'S';
-    at = -1;
-    i = 0;
+    chest();
+    p.log = '';
+    menu();
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    expect(at).toBe(2);
+    expect(p.log).toMatch(/M2 opens\./);
   });
 });

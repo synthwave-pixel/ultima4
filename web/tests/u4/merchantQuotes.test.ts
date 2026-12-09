@@ -109,7 +109,7 @@ const LONGER: Visit[] = [
     kind: 'healer',
     name: 'healer-cure',
     loc: BRITAIN,
-    script: ['Yes', 'Curing', 'Iolo', 'Yes', 'No'],
+    script: ['Yes', 'Curing', 'Yes', 'No'],
     setup: (g) => {
       const s = g.s;
       [s.size, s.gold, s.members[1].name] = [2, 150, 'Iolo'];
@@ -219,7 +219,7 @@ const LOG_BEFORE: Record<string, string> = {
   healer: 'e6b67f60b6e37dff7eaa7881a6305855d4ee410c',
   inn: '94f48839d54cf54872fb5897112e3413db503d20',
   hawkwind: 'ac18e9ee923846786e25b2d7e96d2b92132b8fff',
-  'healer-cure': '35e8289d23c8a443a4668f20beafe0c64a655d15',
+  'healer-cure': 'd3d43e6ebd47266531b986c706be66e888b23c30',
   'weapons-sell': '969adb31c169512056ae8b73ae399449ce62284e',
   'pub-rumour': 'e7bd13229ccf4b4d6807943f95d36573a8d3b9fb',
   'reagents-buy': '1b567295b0e8dea04f1b235d19c8c6f3475c8926', // (the pay dial's box a line taller since, for its Short! caption)

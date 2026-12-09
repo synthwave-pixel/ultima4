@@ -112,20 +112,21 @@ async function getChest(g: U4Game, screen: DungeonScreen, fromMenu: boolean): Pr
 async function getChest(g: U4Game, screen: DungeonScreen, fromMenu = false): Promise<Done | Back> {
   const s = g.s;
   const say = (t: string): void => screen.say(t);
-  // From a Commands menu (which offers it only on a chest), named once "Who opens?" is answered: B there leaves the
-  // log as it was.
-  const late = fromMenu && s.size > 1 && chestUnder(g) !== null;
-  if (!late) say(g.data.exe.dungeon.lines.getChest);
+  // From the A menu (which offers it only on a chest) nothing is asked: the most dexterous able opens it, named
+  // (Ultima V's bump to act; the owner's, 2026-12-09); the keyboard's G asks, as 1985 did, where more than one could.
+  say(g.data.exe.dungeon.lines.getChest);
   if (chestUnder(g) === null) {
     say(g.data.exe.items.common.notHere);
     return true;
   }
   const able = (i: number): boolean => s.members[i].status === 'G' || s.members[i].status === 'P';
   let who = 0;
-  if (s.size > 1) {
-    who = await pickMember(g, () => screen.panel(), g.data.exe.dungeon.lines.whoOpens, { able, start: deftest(g, able) }); // on the panel
-    if (who < 0) return fromMenu ? BACK : 'held'; // B one level back (playList.ts)
-    if (late) say(g.data.exe.dungeon.lines.getChest);
+  if (s.size > 1 && fromMenu) {
+    who = deftest(g, able);
+    if (able(who)) say(`${s.members[who].name} opens.`);
+  } else if (s.size > 1) {
+    who = await pickMember(g, () => screen.panel(), g.data.exe.dungeon.lines.whoOpens, { able, alone: able, start: deftest(g, able) }); // on the panel
+    if (who < 0) return 'held';
   }
   if (!able(who)) say(g.data.exe.dungeon.lines.disabled);
   else openChest(g, who, say);

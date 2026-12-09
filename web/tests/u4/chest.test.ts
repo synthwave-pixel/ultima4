@@ -141,7 +141,7 @@ describe('chests (C_722F, C_7150, C_70F1)', () => {
   it('opens the chest underfoot by controller alone', async () => {
     const { g, p } = onChest(2);
     rolls(g, [0x80, 50], 0x80);
-    steps(g, p, [Pad.A, 'Get chest', g.s.members[1].name]);
+    steps(g, p, [Pad.A, 'Get chest']); // the opener unasked (fewerQuestions.test.ts)
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(g.monsters.baseTile[10]).toBe(0);
     expect(g.s.gold).toBeGreaterThan(100);

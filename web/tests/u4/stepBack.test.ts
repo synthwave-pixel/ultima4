@@ -39,12 +39,18 @@ describe('B one level back, out of a fight', () => {
     expect(again.g.s.moves).toBe(moves + 1);
   });
 
-  it('Cast: the Spells list to the caster, the caster to Commands; a party of one from the spells to Commands', async () => {
+  it('Cast: the Spells list to the caster, the caster to Commands; a caster unasked or a party of one from the spells to Commands', async () => {
     const { g, p } = party(2);
+    Object.assign(g.s.members[1], { cls: 0, mp: 50 }); // two who could cast: the caster asked
     g.s.mixtures[SP.Light] = 1;
     const seen = script(g, p, [Pad.A, 'Cast', Pad.A, Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(titles(seen)).toEqual(['Commands', 'Player', 'Spells', 'Player', 'Commands']);
+    const lone = party(2); // the second with no magic: the first casts unasked (fewerQuestions.test.ts)
+    lone.g.s.mixtures[SP.Light] = 1;
+    const seenLone = script(lone.g, lone.p, [Pad.A, 'Cast', Pad.B]);
+    await ranOut(new U4Play(lone.g).run());
+    expect(titles(seenLone)).toEqual(['Commands', 'Spells', 'Commands']);
     const one = party(1);
     one.g.s.mixtures[SP.Light] = 1;
     const seenOne = script(one.g, one.p, [Pad.A, 'Cast', Pad.B]);
@@ -55,7 +61,7 @@ describe('B one level back, out of a fight', () => {
   it("a spell's own question to the Spells list, nothing spent", async () => {
     const { g, p } = party(2);
     g.s.mixtures[SP.Heal] = 1;
-    const seen = script(g, p, [Pad.A, 'Cast', Pad.A, `${g.data.exe.spellNames[SP.Heal]} x1`, Pad.B]);
+    const seen = script(g, p, [Pad.A, 'Cast', `${g.data.exe.spellNames[SP.Heal]} x1`, Pad.B]); // the caster unasked
     await ranOut(new U4Play(g).run());
     expect(titles(seen).slice(-2)).toEqual(['Who', 'Spells']);
     expect([g.s.mixtures[SP.Heal], g.s.members[0].mp]).toEqual([1, 50]);
@@ -168,6 +174,7 @@ describe('a command from a Commands menu named once its first question is answer
       expect(p.log, `a party of ${size}`).not.toContain(word);
     }
     const { g, p } = party(2);
+    Object.assign(g.s.members[1], { cls: 0, mp: 50 }); // two who could cast: the caster asked
     g.s.mixtures[SP.Light] = 1;
     script(g, p, [Pad.A, 'Cast', Pad.A, Pad.B, Pad.A, Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
@@ -194,20 +201,21 @@ describe('a command from a Commands menu named once its first question is answer
     );
   });
 
-  it('Get chest: B at Who opens?, in Britannia and below', async () => {
+  it('Get chest asks no one, in Britannia and below: named, then its opener (fewerQuestions.test.ts)', async () => {
     const up = onChest(2);
-    script(up.g, up.p, [Pad.A, 'Get chest', Pad.B]);
+    script(up.g, up.p, [Pad.A, 'Get chest']);
     await ranOut(new U4Play(up.g).run());
-    expect(up.p.log).not.toContain('Get Chest!');
+    expect(up.p.log).toMatch(/Get Chest![\s\S]*M\d opens\./);
     const below = inDungeon(DECEIT, 2);
     const s = below.g.s;
     [s.x, s.y, s.z, s.facing, s.flying] = [3, 3, 0, 1, 99];
     below.g.dungeon!.levels[0].fill(0);
     below.g.dungeon!.levels[0][3 * 8 + 3] = 0x40;
     below.g.options.input = 'controller';
-    script(below.g, below.p, [Pad.A, 'Get chest', Pad.B]);
+    script(below.g, below.p, [Pad.A, 'Get chest']);
     await ranOut(new U4Play(below.g).run());
-    expect(below.p.log).not.toContain(below.g.data.exe.dungeon.lines.getChest.trim());
+    expect(below.p.log).toContain(below.g.data.exe.dungeon.lines.getChest.trim());
+    expect(below.p.log).toMatch(/M\d opens\./);
   });
 });
 
@@ -227,15 +235,23 @@ describe('Get chest under Story: Who opens? first, then the Eighth', () => {
     return it;
   }
 
-  it('asks Who opens? before Lose an Eighth?, and B at it asks no Eighth', async () => {
+  it('asks Who opens? (the keyboard’s G) before Lose an Eighth?, and B at it asks no Eighth', async () => {
     const asked = onTownChest(2);
-    const seen = script(asked.g, asked.p, [Pad.A, 'Steal chest', 'M1', 'No']);
+    asked.g.options.input = 'letters';
+    const seen = script(asked.g, asked.p, [0x47, 'M1', 'No']);
     await ranOut(new U4Play(asked.g).run());
-    expect(titles(seen)).toEqual(['Commands', asked.g.data.exe.dungeon.lines.whoOpens, 'Lose an Eighth?']);
+    expect(titles(seen)).toEqual([asked.g.data.exe.dungeon.lines.whoOpens, 'Lose an Eighth?']);
     expect(asked.g.s.karma[HONOR]).toBe(0);
     const backed = onTownChest(2);
-    const again = script(backed.g, backed.p, [Pad.A, 'Steal chest', Pad.B, 'Steal chest', Pad.B, Pad.B]);
+    backed.g.options.input = 'letters';
+    const again = script(backed.g, backed.p, [0x47, Pad.B]);
     await ranOut(new U4Play(backed.g).run());
     expect(titles(again)).not.toContain('Lose an Eighth?');
+    // The A menu's Steal chest asks no one: the Eighth alone.
+    const menu = onTownChest(2);
+    const fromA = script(menu.g, menu.p, [Pad.A, 'Steal chest', 'No']);
+    await ranOut(new U4Play(menu.g).run());
+    expect(titles(fromA)).toEqual(['Commands', 'Lose an Eighth?']);
+    expect(menu.g.s.karma[HONOR]).toBe(0);
   });
 });
