@@ -41,8 +41,9 @@ the dungeon map.
 **Flashes, prompt and panel (2026-11-23).** In Enhanced, a spell, a
 healer, Lord British's blessings and the gates flash the view for a
 moment, as Ultima V does, where 1985 held it inverted for the whole sound;
-a moongate takes the party in and sinks into the grass before the trip,
-as Ultima V's. The prompt is the frame's blue cap with a turning cursor
+a moongate's trip sounds once and the far gate is drawn at once, holding
+no key or pad press up (2026-12-08; the gate sinking first, as Ultima V's,
+stalled a controller). The prompt is the frame's blue cap with a turning cursor
 after it; the gem map flashes the party's whole square; the panel keeps a
 space before every member's hit points and shows food and gold as plain
 numbers; the moons stand apart on the top border; a ship's lines keep
@@ -84,6 +85,24 @@ lit above and shaded below.
 figure, skin, hair and clothes before a mirror, and Party looks on the
 Pause menu changes them again, anywhere but a fight. Ultima IV has no
 mirror in its world, so the command menu offers none.
+
+**Play-test notes (2026-12-08).** The druid's hood takes its colour
+from the hair, as the bard's hat does; its staff is shorter and rises and
+falls as it walks, the snake at its top in the trim's colour. The opening
+pictures' grass is a step darker and their sky blue. At "thy path is
+chosen" the chosen virtue's card lies in the middle of the table. A
+castle's window looks like and is called a window - "You see a window.",
+"Blocked by a window!" - drawn in Remastered as Ultima V's, where 1985
+drew a table. Britain's tavern has one Joe; the two men who shared his
+words are drinkers with a line of their own. Steal is offered in A's menu
+for a chest beside the party in a town, not only one underfoot. Iolo, and
+any companion dressed as the player chose, stands on the ground as it is,
+where the dressing had painted the square black. At the reagent seller and
+the guild the party panel shows the ware under the bar - how many are
+held, its price and what it is for - and every dial says how many you
+hold now and after; the armourer's and weaponsmith's weighing shows how
+many of that ware you hold in the food's place. First steps, the first
+tip, sends you to the moongates nearby.
 
 **Figures, townsfolk and evil magic (2026-12-07).** In Remastered the
 druid, tinker and ranger walk in figures of their own, where they had
@@ -159,7 +178,8 @@ The music and the effects each have their own level.
   are well. Give is offered only to the 12 beggars: anyone else only
   refuses gold. Join is offered only to a town's companion, once you have
   asked them anything; the companion of your own class cannot join, since
-  you took that place in the party, and says so. Typed with Classic input,
+  you took that place in the party, and says so - and Join is greyed for
+  them once asked, as an answered word is (2026-12-08). Typed with Classic input,
   Health, Give and Join can still be asked of anyone, as in 1985.
 - **One press to cross rough ground.** Swamp, scrub, forest and hills can
   slow a step, and the wind can hold a ship sailing into it. In 1985 the
@@ -307,9 +327,10 @@ The music and the effects each have their own level.
 ## The journal and the virtues
 
 - **The journal** (A → Journal; no turn) fills in as you play and is kept
-  with the save: the virtues, the runes, the stones, the bell, book and
-  candle, the key's three parts, the word of passage and the other things
-  of the quest; the places and dungeons you have been to; the companions
+  with the save: the virtues, the runes, the stones, the quest's last
+  three things (named only once you have heard of them: "Three relics",
+  "A key" and "A word" till then, since the manuals never name them) and
+  the other things of the quest; the places and dungeons you have been to; the companions
   you have met; and the clues you have heard, each with who said it, where
   and when. A line shows nothing until you have found or heard it. Y on a
   line gives a hint: where to go and whom to ask, never the mantra or the
