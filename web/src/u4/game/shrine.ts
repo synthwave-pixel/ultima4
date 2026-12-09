@@ -31,7 +31,7 @@ import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
 import { boxed, log, matches, paragraph, readWord, tell } from './talk.ts';
 import * as speech from '../../game/speech.ts';
-import { deed, easedKarma, hundred } from './virtue.ts';
+import { deed, easedKarma, hundred, SPIRITUALITY } from './virtue.ts';
 import { atone, elevate, movedSince, movesMark, pay, type Say } from './karma/engine.ts';
 import { QUEST_XP, questXp } from './questXp.ts';
 import { logMark, tintSince } from './karma/tint.ts';
@@ -106,10 +106,27 @@ async function vision(g: U4Game, view: ShrineView, text: string): Promise<void> 
 }
 
 /**
- * Upon what virtue: its number, OTHER for a word typed that names none, or null for none (B). The list is the virtues
- * the party knows (a new Avatar knows all eight: the gypsy's reading named them).
+ * What meditating at virtue `v`'s shrine would still give now, for the lists' grey (the owner's, 2026-12-09): which of
+ * its three visions are seen; whether its mantra is heard; and what else a meditation gives whatever was seen - the
+ * Eighth ready (the virtue at 99: three cycles elevate it), Classic's Spirituality still rising (3 a cycle, to 99), Story's
+ * and Modern's debt in the virtue still to atone (3 a cycle).
  */
-async function virtueAsked(g: U4Game): Promise<number | null> {
+function stillGives(g: U4Game, v: number): { seen: boolean[]; mantra: boolean; eighth: boolean; more: boolean } {
+  const seen = [0, 1, 2].map((c) => g.journal.visions.includes(v * 3 + c));
+  const mantra = heardMantras(g).some((m) => m.v === v);
+  const eighth = g.s.karma[v] === 99;
+  const spirit = g.karma.live === 'classic' && g.s.karma[SPIRITUALITY] > 0 && g.s.karma[SPIRITUALITY] < 99;
+  const atones = g.karma.live === 'new' && Object.keys(g.karma.debt[v]).length > 0;
+  return { seen, mantra, eighth, more: spirit || atones };
+}
+
+/**
+ * Upon what virtue: its number, OTHER for a word typed that names none, or null for none (B). The list is the virtues
+ * the party knows (a new Avatar knows all eight: the gypsy's reading named them), the bar on the shrine's own (`v`) -
+ * greyed, still to be chosen, where a meditation there now gives nothing (stillGives): its three visions seen, its
+ * mantra heard, nothing else to gain.
+ */
+async function virtueAsked(g: U4Game, v: number): Promise<number | null> {
   const names = g.data.exe.names.slice(NAMES, NAMES + 8);
   if (g.options.input !== 'controller') {
     // Escape backs out, as B; an empty line is no virtue (1985's: the cycles still asked, then "unable to focus").
@@ -117,20 +134,32 @@ async function virtueAsked(g: U4Game): Promise<number | null> {
     if (typed === null) return null;
     return typed ? names.findIndex((n) => matches(n, typed)) : OTHER;
   }
-  const known = names.map((name, v) => ({ name, v })).filter(({ name }) => g.words.forStub(name, true) !== null);
+  const known = names.map((name, n) => ({ name, v: n })).filter(({ name }) => g.words.forStub(name, true) !== null);
+  const gives = stillGives(g, v);
+  const done = gives.mantra && gives.seen.every(Boolean) && !gives.eighth && !gives.more;
   const i = await chooseInPlay(
     g,
     'Virtue',
-    known.map(({ name }) => ({ label: name })),
+    known.map(({ name, v: n }) => ({ label: name, dim: n === v && done })),
+    Math.max(
+      0,
+      known.findIndex((k) => k.v === v),
+    ),
   );
   if (i < 0) return null;
   log(g, known[i].name);
   return known[i].v;
 }
 
-/** "Cycles (0-3)?": a list of the four, by their digits (AskLetter's '0'-'3'); null for none (Escape, B). */
-async function cyclesAsked(g: U4Game, prompt: string): Promise<number | null> {
-  const items: Item[] = [0, 1, 2, 3].map((n) => ({ label: String(n), key: 0x30 + n }));
+/**
+ * "Cycles (0-3)?": a list of the four, by their digits (AskLetter's '0'-'3'); null for none (Escape, B). A count whose
+ * vision at virtue `v`'s shrine is seen greyed, still to be chosen, where nothing else is to gain by it (stillGives):
+ * three white while the Eighth is ready.
+ */
+async function cyclesAsked(g: U4Game, prompt: string, v: number): Promise<number | null> {
+  const gives = stillGives(g, v);
+  const done = (n: number): boolean => n > 0 && gives.mantra && gives.seen[n - 1] && !gives.more && !(n === 3 && gives.eighth);
+  const items: Item[] = [0, 1, 2, 3].map((n) => ({ label: String(n), key: 0x30 + n, dim: done(n) }));
   const i = await chooseInPlay(g, prompt.replace(/\?$/, ''), items);
   if (i < 0) return null;
   log(g, `${prompt} ${i}`);
@@ -156,9 +185,10 @@ function heardMantras(g: U4Game): { word: string; v: number }[] {
 
 /**
  * "Mantra:": the mantra's virtue, OTHER for a word that is none of them, or null for none (B). The list is the mantras
- * the party has heard, whole (Mu is not "much"), the bar on the last one chanted.
+ * the party has heard, whole (Mu is not "much"), the bar on the shrine's own (`want`) where heard, else the first (the
+ * owner's, 2026-12-09).
  */
-async function mantraAsked(g: U4Game, prompt: string, last: number): Promise<number | null> {
+async function mantraAsked(g: U4Game, prompt: string, want: number): Promise<number | null> {
   const mantras = g.data.exe.shrine.mantras;
   if (g.options.input !== 'controller') {
     // Escape backs out, as B (nothing lost); an empty line is a wrong mantra, as 1985's.
@@ -173,7 +203,7 @@ async function mantraAsked(g: U4Game, prompt: string, last: number): Promise<num
     heard.map(({ word }) => ({ label: word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() })),
     Math.max(
       0,
-      heard.findIndex(({ v }) => last >= 0 && v === last),
+      heard.findIndex(({ v }) => v === want),
     ),
   );
   if (i < 0) return null;
@@ -221,10 +251,10 @@ async function meditate(g: U4Game, view: ShrineView, v: number, arrive: () => Pr
   const say = (text: string): void => view.say(text);
   await tell(g, l.enter);
   await arrive();
-  const named = await virtueAsked(g);
+  const named = await virtueAsked(g, v);
   if (named === null) return;
   await tell(g, l.howMany);
-  const cycles = await cyclesAsked(g, l.cycles);
+  const cycles = await cyclesAsked(g, l.cycles, v);
   if (cycles === null) return;
   if (cycles === 0 || named !== v) return tell(g, l.unable);
   if (hundred(s) === s.lastMeditation) return tell(g, l.weary);
@@ -239,14 +269,13 @@ async function meditate(g: U4Game, view: ShrineView, v: number, arrive: () => Pr
     if (easedKarma(g.options.rules)) s.lastMeditation = was;
   };
   await tell(g, l.begin);
-  let last = -1;
   for (let c = 0; c < cycles; c++) {
     for (let d = 0; d < DOTS; d++) {
       await g.p.sleep(DOT_MS);
       g.print('.');
     }
     g.print('\n');
-    const said = await mantraAsked(g, l.mantra, last);
+    const said = await mantraAsked(g, l.mantra, v);
     if (said === null) return giveBack();
     if (said !== v) {
       await tell(g, l.wrongMantra);
@@ -254,7 +283,6 @@ async function meditate(g: U4Game, view: ShrineView, v: number, arrive: () => Pr
       view.panel();
       return giveBack();
     }
-    last = said;
   }
   if (cycles !== 3 || s.karma[v] !== 99) {
     // Story's and Modern's karma first (karma/engine.ts), so the words of it are tinted as it moved.

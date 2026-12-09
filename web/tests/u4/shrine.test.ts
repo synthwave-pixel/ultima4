@@ -7,6 +7,7 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { helpFor } from '../../src/u4/game/lordBritish.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
+import { syncKarma } from '../../src/u4/game/karma/engine.ts';
 import { says, talkTo } from '../../src/u4/game/talk.ts';
 import * as speech from '../../src/game/speech.ts';
 import { readTalk } from '../../src/u4/data/talk.ts';
@@ -456,5 +457,131 @@ describe('the walk to the altar and back', () => {
     steps(g, p, [Pad.B]);
     await shrine(g, view, HONESTY);
     expect(shown).toEqual([SHRINE, null]);
+  });
+});
+
+/**
+ * The owner's, 2026-12-09: the shrine's lists opened where the answer is likely - its own virtue, its own mantra where
+ * heard (else the first) - and greyed (still to be chosen) where meditating there now gives nothing more: a cycle count
+ * whose vision is seen, the virtue once its three visions are seen and its mantra heard. White again while a benefit
+ * remains: the Eighth ready (99, three cycles), Classic's Spirituality still rising (3 a cycle), Story's and Modern's
+ * debt in the virtue to atone (3 a cycle).
+ */
+describe('the shrine’s lists: where they open, and what is greyed', () => {
+  const COMPASSION = 0x1a;
+  /** Each list shown in a meditation at virtue `v`'s shrine: where its bar opened, and its grey lines' labels. */
+  async function lists(
+    set: (g: U4Game) => void,
+    script: (string | number)[],
+    loc = COMPASSION,
+  ): Promise<Record<string, { at: string; dim: string[] }>> {
+    const { g, p, view } = atShrine();
+    set(g);
+    steps(g, p, script);
+    const next = p.next!;
+    const out: Record<string, { at: string; dim: string[] }> = {};
+    p.next = () => {
+      const m = g.menuShown;
+      if (m && !(m.title in out)) out[m.title] = { at: m.labels[m.at], dim: m.labels.filter((_, i) => m.dim[i]) };
+      return next();
+    };
+    await shrine(g, view, loc);
+    return out;
+  }
+  const modern = (g: U4Game): void => {
+    g.options.rules = 'modern';
+    syncKarma(g);
+  };
+  const seen = (g: U4Game, v: number, ...cycles: number[]): void => void g.journal.visions.push(...cycles.map((c) => v * 3 + c - 1));
+
+  it('opens on the shrine’s own virtue and, heard, its own mantra', async () => {
+    const out = await lists(() => {}, ['Compassion', '1', 'Mu', Pad.A, Pad.A]);
+    expect(out.Virtue.at).toBe('Compassion');
+    expect(out.Mantra.at).toBe('Mu');
+  });
+
+  it('opens on the first mantra where the shrine’s is not heard', async () => {
+    const out = await lists(
+      (g) => {
+        g.words = new (g.words.constructor as new () => typeof g.words)();
+        for (const m of ['summ', 'ahm']) g.words.add(m);
+      },
+      ['Compassion', '1', Pad.B],
+    );
+    expect(out.Mantra.at).toBe('Ahm');
+  });
+
+  it('greys a cycle count whose vision is seen, the virtue still white while one is not (Modern, nothing owed)', async () => {
+    const out = await lists(
+      (g) => {
+        modern(g);
+        seen(g, 1, 1);
+      },
+      ['Compassion', Pad.B],
+    );
+    expect(out[Object.keys(out)[1]]).toMatchObject({ dim: ['1'] });
+    expect(out.Virtue.dim).toEqual([]);
+  });
+
+  it('greys the virtue once all three visions are seen and its mantra heard, nothing more to gain (Modern)', async () => {
+    const out = await lists(
+      (g) => {
+        modern(g);
+        seen(g, 1, 1, 2, 3);
+      },
+      [Pad.B],
+    );
+    expect(out.Virtue.dim).toEqual(['Compassion']);
+    expect(out.Virtue.at).toBe('Compassion'); // greyed, still the bar's, still to be chosen
+  });
+
+  it('keeps it white with the mantra unheard', async () => {
+    const out = await lists(
+      (g) => {
+        modern(g);
+        seen(g, 1, 1, 2, 3);
+        g.words = new (g.words.constructor as new () => typeof g.words)();
+      },
+      [Pad.B],
+    );
+    expect(out.Virtue.dim).toEqual([]);
+  });
+
+  it('turns it white again, and three cycles, where the Eighth is ready (99; Classic, Spirituality full)', async () => {
+    const out = await lists(
+      (g) => {
+        seen(g, 1, 1, 2, 3);
+        g.s.karma[1] = 99;
+        g.s.karma[6] = 99;
+      },
+      ['Compassion', Pad.B],
+    );
+    expect(out.Virtue.dim).toEqual([]);
+    expect(out[Object.keys(out)[1]].dim).toEqual(['1', '2']);
+  });
+
+  it('keeps it white where the virtue owes a debt to atone (Modern)', async () => {
+    const out = await lists(
+      (g) => {
+        modern(g);
+        seen(g, 1, 1, 2, 3);
+        g.karma.debt[1] = { 'w:test': 5 };
+      },
+      [Pad.B],
+    );
+    expect(out.Virtue.dim).toEqual([]);
+  });
+
+  it('keeps it white in Classic while Spirituality still rises, grey once it is 99', async () => {
+    const rising = await lists((g) => seen(g, 1, 1, 2, 3), [Pad.B]);
+    expect(rising.Virtue.dim).toEqual([]);
+    const full = await lists(
+      (g) => {
+        seen(g, 1, 1, 2, 3);
+        g.s.karma[6] = 99;
+      },
+      [Pad.B],
+    );
+    expect(full.Virtue.dim).toEqual(['Compassion']);
   });
 });
