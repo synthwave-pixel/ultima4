@@ -406,6 +406,9 @@ export function remasteredArt(
     standIns.push(cell);
   }
   art.useOriginals(tiles);
+  // Shores where the forest meets the water, as where the grass does (shore.ts ShoreStyle forest; the owner's,
+  // 2026-12-09): the waterline wandering through the trees, a beach of grass and sand before them.
+  art.shoreForest(true);
   // A stand-in lifted off black alone: original() lifts a tile off whichever of Ultima V's grounds its edge matches
   // most (originals.ts GROUNDS), and those are not Ultima IV's - the white hull side would lose the hex floor's lines.
   // So it is derived from a buffer holding it alone, the grounds' places empty; Ultima V's own as before.

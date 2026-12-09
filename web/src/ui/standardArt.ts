@@ -413,11 +413,16 @@ export class StandardArt implements TileArt {
    * game's own as the EGA animator keeps them: each put in its cell in place of the sheet's, and nothing of the sheet's
    * own animation kept for it.
    */
+  /** Whether the forest takes part in the shores (ShoreStyle forest: Ultima IV's), the shores worked out so far forgotten. */
+  shoreForest(on: boolean): void {
+    this.shores.style = { ...this.shores.style, forest: on };
+  }
+
   useOriginals(tiles: Uint8Array): void {
     // The dirt edges beside the water, plain grass: each in a cell of its own, drawn as the edge is (install). The
     // shores on the originals' grid, a fringe of sand along the grass in the edges' place.
     for (const t of WET_EDGES) if (!this.wetCells.has(t)) this.wetCells.set(t, this.addCell());
-    this.shores.style = { block: 4, sand: SHORE_SAND };
+    this.shores.style = { ...this.shores.style, block: 4, sand: SHORE_SAND };
     this.useDerived(tiles, [...ORIGINALS, ...OUTDOORS, ...STRUCTURE, ...FALL_FRAMES], original, [MOONGATE]);
     // The pier lifted onto the water: the water under it, rolling between its planks and round its posts.
     this.under.set(PIER, 0x02);
@@ -889,7 +894,7 @@ export class StandardArt implements TileArt {
     const soiled = this.paintedEarth && Soils.drawn(place);
     const ranged = Ranges.drawn(place) && (place.map > 1 ? RANGES_CLOSE : RANGES_OVERWORLD);
     const wooded = !!this.woods && Woods.drawn(place);
-    const shored = Shores.drawn(shore);
+    const shored = Shores.drawn(shore, this.shores.style.forest);
     const below = place.map === 1 && LAND.has(terrain);
     // Land drawn in versions (the hill, the wall) is chosen by its place, which only the map gives. A piece in
     // versions (the rubble) stands on its ground as any piece does, chosen by the square it is drawn for (placed).
