@@ -34,6 +34,14 @@ describe('where the lists go (playRows)', () => {
     b.party[0] = { x: 2, y: 6, prevX: 2, prevY: 6 };
     expect(playRows(g)).toEqual({ first: 2, last: 9 });
   });
+
+  it('at the top in a shrine, clear of the Avatar seated low before the altar (the owner’s, 2026-12-09)', () => {
+    const { g } = party(1);
+    g.chromePlace = 'shrine';
+    expect(playRows(g)).toEqual({ first: 2, last: 9 });
+    g.chromePlace = null;
+    expect(playRows(g)).toEqual({ first: 14, last: 21 });
+  });
 });
 
 describe('a line fitted to the box (fitLine)', () => {

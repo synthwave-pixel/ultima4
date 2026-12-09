@@ -25,8 +25,13 @@ import { clearCard, drawCard } from './panelCard.ts';
 export const BACK = 'back';
 export type Back = typeof BACK;
 
-/** Where the lists go: the talk's rows at the view's foot (14-21), or in a fight its top (2-9) - see the file's head. */
+/**
+ * Where the lists go: the talk's rows at the view's foot (14-21), or in a fight its top (2-9) - see the file's head.
+ * In a shrine its top too, above the altar: at the foot the box hid the Avatar seated before it (the owner's,
+ * 2026-12-09).
+ */
 export function playRows(g: U4Game): TalkRows {
+  if (g.chromePlace === 'shrine') return { first: 2, last: 9 };
   const b = g.battle;
   const at = b && b.turn >= 0 ? b.party[b.turn] : null;
   // (At the top, its frame below the map's top border, as a townsman's box is: speech.ts placement.)
