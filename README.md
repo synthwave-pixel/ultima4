@@ -341,7 +341,8 @@ the player's own copy.
 
 ### v1.0.7
 
-A pre-release for testers, from the play-test of 2026-12-08.
+The apps for Windows, macOS, Linux and Android, from the play-test of
+2026-12-08; the web game is not updated with this release.
 
 - **Towns named and drawn as they are**: Lord British's windows, tables,
   posts, fireplace and the fountain's white stone are called what they
