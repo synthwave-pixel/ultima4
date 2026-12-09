@@ -41,9 +41,10 @@ the dungeon map.
 **Flashes, prompt and panel (2026-11-23).** In Enhanced, a spell, a
 healer, Lord British's blessings and the gates flash the view for a
 moment, as Ultima V does, where 1985 held it inverted for the whole sound;
-a moongate takes the party in and sinks into the grass before the trip,
-as Ultima V's - and any key or button pressed meanwhile cuts it short and
-is the next command, so the gate holds no input up (2026-12-08). The prompt is the frame's blue cap with a turning cursor
+a moongate's trip is made at once and the far gate plays by its own clock,
+as Ultima V's gate does: whole over the party, dissolving off it a pixel at
+a time, then sinking into the grass, with its two warbles - while you go on
+playing; walk off and it goes on sinking behind you (2026-12-08). The prompt is the frame's blue cap with a turning cursor
 after it; the gem map flashes the party's whole square; the panel keeps a
 space before every member's hit points and shows food and gold as plain
 numbers; the moons stand apart on the top border; a ship's lines keep
@@ -93,7 +94,10 @@ pictures' grass is a step darker and their sky blue. At "thy path is
 chosen" the chosen virtue's card lies in the middle of the table. A
 castle's window looks like and is called a window - "You see a window.",
 "Blocked by a window!" - drawn in Remastered as Ultima V's, where 1985
-drew a table. Britain's tavern has one Joe; the two men who shared his
+drew a table; so, of 1985's other borrowed tiles, a one-square table is "a
+table", the hull pieces round Lord British's fountain and Jhelom's pool
+are "white stone", and Lord British's hearth is "a fireplace", drawn as
+Ultima V's. Britain's tavern has one Joe; the two men who shared his
 words are drinkers with a line of their own. Steal is offered in A's menu
 for a chest beside the party in a town, not only one underfoot. Iolo, and
 any companion dressed as the player chose, stands on the ground as it is,

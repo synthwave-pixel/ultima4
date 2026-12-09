@@ -5,7 +5,7 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
-import { moveSounds, warble } from '../../src/u4/game/sounding.ts';
+import { GATE_TICKS, gateFrame, moveSounds, warble } from '../../src/u4/game/sounding.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
 import { steps } from './helpers.ts';
@@ -85,122 +85,35 @@ describe('a moongate in Enhanced (sounding.ts moveSounds, as Ultima V’s moonga
     p.draw.tile = (tile, x, y) => void drawn.push(`tile ${tile.toString(16)} ${x},${y}`);
     return drawn;
   }
-  const noSleeps = (drawn: string[]): string[] => drawn.filter((d) => !d.startsWith('sleep'));
 
-  it('PC EGA: the party drawn on the gate, the gate revealed over it, sinking through its own frames, then the far gate', async () => {
+  it('Enhanced: the gate drawn by the play at once, its two warbles one after the other, neither waited for (the owner’s, 2026-12-08)', async () => {
     const { g, p } = party();
-    const drawn = gateDrawn(g, p);
+    const heard: string[] = [];
+    let end!: () => void;
+    p.sound.named = (name) => (
+      heard.push(name),
+      name === 'footstep' ? Promise.resolve() : heard.length === 2 ? new Promise<void>((r) => (end = r)) : new Promise<void>(() => {})
+    );
+    let [gates, redraws] = [0, 0];
     await moveSounds(
       g,
       ['footstep', 'moongate'],
-      () => void drawn.push('redraw'),
-      () => void drawn.push('on the gate'),
+      () => void redraws++,
+      () => void gates++,
     );
-    expect(noSleeps(drawn)).toEqual([
-      'sound footstep',
-      'sound moongate',
-      'on the gate',
-      'reveal 43 at 5,5',
-      'revealed 256',
-      'tile 42 5,5',
-      'tile 41 5,5',
-      'tile 40 5,5',
-      'tile 4 5,5',
-      'redraw',
-      'sound moongate',
-      'pulse null',
-      'unpulse',
-    ]);
-    expect(drawn).not.toContain('invert');
+    expect([gates, redraws]).toEqual([1, 0]);
+    expect(heard).toEqual(['footstep', 'moongate']);
+    end(); // the first warble ends: the second follows it
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(heard).toEqual(['footstep', 'moongate', 'moongate']);
   });
 
-  it('Remastered: the art’s gate revealed, then sinking a row at a time (draw.moongate 15 to 1), then grass', async () => {
-    const { g, p } = party();
-    g.options.tiles = 'modern-pc';
-    const tileOf = new Uint16Array(256).map((_, i) => i + 0x100);
-    [tileOf[0x43], tileOf[0x04]] = [0xdc, 0x05];
-    g.remastered = { tileOf } as unknown as U4Game['remastered'];
-    const drawn = gateDrawn(g, p);
-    await moveSounds(
-      g,
-      ['moongate'],
-      () => void drawn.push('redraw'),
-      () => void drawn.push('on the gate'),
-    );
-    const gates = Array.from({ length: 15 }, (_, i) => `gate ${15 - i} grass 5,5`);
-    expect(noSleeps(drawn)).toEqual([
-      'sound moongate',
-      'on the gate',
-      'reveal dc at 5,5',
-      'revealed 256',
-      ...gates,
-      'tile 5 5,5',
-      'redraw',
-      'sound moongate',
-      'pulse null',
-      'unpulse',
-    ]);
-  });
-
-  it('waits the first sound out before the far gate, whichever is longer, a press looked for meanwhile', async () => {
-    const { g, p } = party();
-    const drawn = gateDrawn(g, p);
-    let end!: () => void;
-    let first = true;
-    p.sound.named = (name) => {
-      drawn.push(`sound ${name}`);
-      if (!first) return Promise.resolve();
-      first = false;
-      return new Promise<void>((r) => (end = r));
-    };
-    // The sound outlasts the gate's sinking by forty ticks: the far gate drawn only once it ends.
-    let looked = 0;
-    let after = 0;
-    const done = moveSounds(
-      g,
-      ['moongate'],
-      () => void drawn.push('redraw'),
-      () => {},
-      () => {
-        looked++;
-        if (drawn.includes('tile 4 5,5') && ++after === 40) end();
-        return false;
-      },
-    );
-    await done;
-    expect(after).toBeGreaterThanOrEqual(40);
-    expect(looked).toBeGreaterThan(40);
-    expect(drawn.indexOf('redraw')).toBeGreaterThan(drawn.indexOf('tile 4 5,5'));
-  });
-
-  it('a press while the gate sinks cuts it short: the far gate drawn at once, no second sound (the owner’s, 2026-12-08)', async () => {
-    for (const tiles of ['pc-ega', 'modern-pc'] as const) {
-      const { g, p } = party();
-      g.options.tiles = tiles;
-      if (tiles === 'modern-pc') {
-        const tileOf = new Uint16Array(256).map((_, i) => i + 0x100);
-        g.remastered = { tileOf } as unknown as U4Game['remastered'];
-      }
-      const drawn = gateDrawn(g, p);
-      p.sound.named = (name) => (drawn.push(`sound ${name}`), new Promise<void>(() => {})); // never ends
-      let looks = 0;
-      await moveSounds(
-        g,
-        ['moongate'],
-        () => void drawn.push('redraw'),
-        () => void drawn.push('on the gate'),
-        () => ++looks === 5, // pressed on the fifth tick
-      );
-      expect(looks, tiles).toBe(5);
-      const shown = drawn.filter((d) => !d.startsWith('sleep'));
-      expect(shown.slice(0, 3), tiles).toEqual(['sound moongate', 'on the gate', shown[2]]);
-      expect(shown.slice(-1), tiles).toEqual(['redraw']);
-      expect(shown, tiles).not.toContain('revealed 256');
-      expect(
-        shown.filter((d) => d === 'sound moongate'),
-        tiles,
-      ).toHaveLength(1);
-    }
+  it('the far gate’s frames by the clock: over the party dissolving a pixel at a time, then sinking, then gone', () => {
+    expect(gateFrame(0)).toEqual({ over: 0, tile: 0x43 });
+    expect(gateFrame(10.5)).toEqual({ over: 80, tile: 0x43 });
+    expect(gateFrame(31.9)).toEqual({ over: 248, tile: 0x43 });
+    expect([32, 40, 48, 56, 63].map((t) => gateFrame(t))).toEqual([0x43, 0x42, 0x41, 0x40, 0x40].map((tile) => ({ over: null, tile })));
+    expect(gateFrame(GATE_TICKS)).toBeNull();
   });
 
   it('Retro, or no gate view: 1985’s two inversions, unchanged', async () => {
@@ -237,11 +150,10 @@ describe('a moongate in Enhanced (sounding.ts moveSounds, as Ultima V’s moonga
     expect(enhanced.at).toEqual([...data.exe.moongates[1]]);
     expect(retro.at).toEqual(enhanced.at);
     expect(enhanced.rolls).toBe(retro.rolls);
-    expect(enhanced.drawn.filter((d) => d === 'revealed 256')).toHaveLength(1);
-    expect(retro.drawn.filter((d) => d === 'revealed 256')).toHaveLength(0);
+    expect(retro.drawn.filter((d) => d === 'sound moongate')).toHaveLength(2);
   });
 
-  it('takes a press made while the gate sinks as the next command, the keys held let go once, at the gate', async () => {
+  it('plays the far gate on its own clock while the player goes on: over the party, then sinking, then gone (the owner’s, 2026-12-08)', async () => {
     const { g, p } = atShrine();
     const s = g.s;
     [s.trammel, s.felucca] = [0, 1];
@@ -249,25 +161,38 @@ describe('a moongate in Enhanced (sounding.ts moveSounds, as Ultima V’s moonga
     [s.x, s.y] = [gx - 1, gy];
     g.inPlay = true;
     g.random = (_lo, hi) => (hi === 255 ? 0x11 : 1);
-    const drawn = gateDrawn(g, p);
+    let now = 1000;
+    Object.assign(p, { now: () => now, breakHolds: () => void breaks++ }); // (the tests' platform has neither)
     let breaks = 0;
-    Object.assign(p, { breakHolds: () => void breaks++ }); // (the tests' platform holds nothing)
-    let reveals = 0;
-    p.draw.revealStep = () => void reveals++;
-    const printed: string[] = [];
-    const print = g.print.bind(g);
-    g.print = (text: string) => (printed.push(text), print(text));
-    // Space, Space, East into the gate; then, the gate sinking, a press of Space (Pass) - read by the gate, not the prompt.
+    let sleeps = 0;
+    p.sleep = async () => void sleeps++;
+    const over: number[][] = [];
+    p.draw.revealStep = (_t, x, y, step) => void over.at(-1)?.push(y * 11 + x === 60 ? step : -1);
+    const tick = 1000 / 18.2;
+    // Into the gate; then, the party at the far gate, three passes at 0, 20 and 70 ticks after it.
     steps(g, p, [K.Space, K.Space, K.Right]);
-    let stepsIn = 0;
-    const poll = p.pollKey.bind(p);
-    p.pollKey = () => (reveals > 0 && ++stepsIn === 3 ? K.Space : poll());
+    const at = [0, 20, 70];
+    let k = 0;
+    const script = p.next!;
+    p.next = () => {
+      const key = script();
+      if (key !== undefined) return key;
+      if (k >= at.length) return undefined;
+      now = 1000 + at[k++] * tick + 1;
+      over.push([]);
+      return K.Space;
+    };
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect([s.x, s.y]).toEqual([...data.exe.moongates[1]]);
-    expect(reveals).toBeLessThan(256); // cut short
-    expect(drawn.filter((d) => d === 'sound moongate')).toHaveLength(1);
-    expect(printed.join('').match(/Pass/g)).toHaveLength(3); // the two before the gate, and the one pressed in it
-    expect(breaks).toBe(1);
+    expect(sleeps).toBe(0); // nothing waited for
+    expect(breaks).toBe(1); // the keys held let go once, at the gate
+    // Each pass's view: the gate over the party, whole at first, its first 160 pixels gone at 20 ticks; none at 70.
+    const [first, twenty, seventy] = over.slice(-3);
+    expect(Math.min(...first)).toBe(0);
+    expect(first).toHaveLength(256);
+    expect(Math.min(...twenty)).toBe(160);
+    expect(twenty).toHaveLength(96);
+    expect(seventy).toHaveLength(0);
   });
 });
 
