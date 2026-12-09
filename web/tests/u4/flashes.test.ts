@@ -85,97 +85,24 @@ describe('a moongate in Enhanced (sounding.ts moveSounds, as Ultima V’s moonga
     p.draw.tile = (tile, x, y) => void drawn.push(`tile ${tile.toString(16)} ${x},${y}`);
     return drawn;
   }
-  const noSleeps = (drawn: string[]): string[] => drawn.filter((d) => !d.startsWith('sleep'));
 
-  it('PC EGA: the party drawn on the gate, the gate revealed over it, sinking through its own frames, then the far gate', async () => {
-    const { g, p } = party();
-    const drawn = gateDrawn(g, p);
-    await moveSounds(
-      g,
-      ['footstep', 'moongate'],
-      () => void drawn.push('redraw'),
-      () => void drawn.push('on the gate'),
-    );
-    expect(noSleeps(drawn)).toEqual([
-      'sound footstep',
-      'sound moongate',
-      'on the gate',
-      'reveal 43 at 5,5',
-      'revealed 256',
-      'tile 42 5,5',
-      'tile 41 5,5',
-      'tile 40 5,5',
-      'tile 4 5,5',
-      'redraw',
-      'sound moongate',
-      'pulse null',
-      'unpulse',
-    ]);
-    expect(drawn).not.toContain('invert');
-  });
-
-  it('Remastered: the art’s gate revealed, then sinking a row at a time (draw.moongate 15 to 1), then grass', async () => {
-    const { g, p } = party();
-    g.options.tiles = 'modern-pc';
-    const tileOf = new Uint16Array(256).map((_, i) => i + 0x100);
-    [tileOf[0x43], tileOf[0x04]] = [0xdc, 0x05];
-    g.remastered = { tileOf } as unknown as U4Game['remastered'];
-    const drawn = gateDrawn(g, p);
-    await moveSounds(
-      g,
-      ['moongate'],
-      () => void drawn.push('redraw'),
-      () => void drawn.push('on the gate'),
-    );
-    const gates = Array.from({ length: 15 }, (_, i) => `gate ${15 - i} grass 5,5`);
-    expect(noSleeps(drawn)).toEqual([
-      'sound moongate',
-      'on the gate',
-      'reveal dc at 5,5',
-      'revealed 256',
-      ...gates,
-      'tile 5 5,5',
-      'redraw',
-      'sound moongate',
-      'pulse null',
-      'unpulse',
-    ]);
-  });
-
-  it('waits the first sound out before the far gate, whichever is longer', async () => {
-    const { g, p } = party();
-    const drawn = gateDrawn(g, p);
-    let end!: () => void;
-    let first = true;
-    p.sound.named = (name) => {
-      drawn.push(`sound ${name}`);
-      if (!first) return Promise.resolve();
-      first = false;
-      return new Promise<void>((r) => (end = r));
-    };
-    const done = moveSounds(
-      g,
-      ['moongate'],
-      () => void drawn.push('redraw'),
-      () => {},
-    );
-    for (let i = 0; i < 50; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(drawn).not.toContain('redraw');
-    end();
-    await done;
-    expect(drawn).toContain('redraw');
+  it('Enhanced: the gate’s sound played, not waited for, and the far gate drawn at once - nothing held (the owner’s, 2026-12-08)', async () => {
+    for (const tiles of ['pc-ega', 'modern-pc'] as const) {
+      const { g, p } = party();
+      g.options.tiles = tiles;
+      const drawn = gateDrawn(g, p);
+      // The gate's sound never ends here: nothing waits for it.
+      p.sound.named = (name) => (drawn.push(`sound ${name}`), name === 'moongate' ? new Promise<void>(() => {}) : Promise.resolve());
+      await moveSounds(g, ['footstep', 'moongate'], () => void drawn.push('redraw'));
+      expect(drawn, tiles).toEqual(['sound footstep', 'sound moongate', 'redraw']);
+    }
   });
 
   it('Retro, or no gate view: 1985’s two inversions, unchanged', async () => {
     const { g, p } = party();
     g.options.tileSet = 'original';
     const drawn = gateDrawn(g, p);
-    await moveSounds(
-      g,
-      ['moongate'],
-      () => void drawn.push('redraw'),
-      () => void drawn.push('on the gate'),
-    );
+    await moveSounds(g, ['moongate'], () => void drawn.push('redraw'));
     expect(drawn).toEqual(['invert', 'sound moongate', 'invert', 'redraw', 'invert', 'sound moongate', 'invert']);
   });
 
@@ -200,8 +127,9 @@ describe('a moongate in Enhanced (sounding.ts moveSounds, as Ultima V’s moonga
     expect(enhanced.at).toEqual([...data.exe.moongates[1]]);
     expect(retro.at).toEqual(enhanced.at);
     expect(enhanced.rolls).toBe(retro.rolls);
-    expect(enhanced.drawn.filter((d) => d === 'revealed 256')).toHaveLength(1);
-    expect(retro.drawn.filter((d) => d === 'revealed 256')).toHaveLength(0);
+    expect(enhanced.drawn.filter((d) => d === 'revealed 256')).toHaveLength(0);
+    expect(enhanced.drawn.filter((d) => d === 'sound moongate')).toHaveLength(1);
+    expect(retro.drawn.filter((d) => d === 'sound moongate')).toHaveLength(2);
   });
 });
 

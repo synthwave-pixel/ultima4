@@ -59,7 +59,7 @@ import { autoShown } from './autocombat.ts';
 import { quickFight, type QuickView } from './quickFights.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
-import { chestRisk, chestUnder, deftest, openChest } from './chest.ts';
+import { chestRisk, chestUnder, deftest, openChest, townChestBeside, type Square } from './chest.ts';
 import { afterStep, creaturesTurn, fire, fireRisk, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
@@ -105,7 +105,7 @@ import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
 import { boxTitle, clearBoxTitle, drawEnhancedFrame, enhanced, enhancedBorders, enhancedPanel, LOG_RIGHT } from './enhanced.ts';
-import { figureWords, lookAt } from './look.ts';
+import { castleWindowAt, figureWords, lookAt } from './look.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import { BACK, bounced, chooseInPlay, counted, type Back } from './playList.ts';
@@ -117,6 +117,8 @@ type Offer = Item & {
   talk?: Dir;
   attack?: Dir;
   chest?: boolean;
+  /** A town's own chest beside the party, not underfoot: its square (chest.ts townChestBeside). */
+  chestAt?: Square;
   magic?: 'cast' | 'mix';
   /** A command that answers as `command` does: true, the turn passes; 'held', backed out of; BACK, this menu again. */
   run?: () => Promise<boolean | 'held' | Back>;
@@ -467,8 +469,11 @@ export class U4Play implements MoveWorld {
     const g = this.g;
     const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[d];
     const wrap = g.town ? (v: number) => v : (v: number) => v & 0xff;
-    const slot = slotAt(g, wrap(this.p.x + dx), wrap(this.p.y + dy));
-    return slot < 0 ? undefined : figureWords(g, g.monsters.baseTile[slot] || g.monsters.tile[slot]);
+    const [x, y] = [wrap(this.p.x + dx), wrap(this.p.y + dy)];
+    const slot = slotAt(g, x, y);
+    // No one there: a castle's window, which 1985 draws as its tables (look.ts castleWindowAt), named so.
+    if (slot < 0) return g.town && x >= 0 && y >= 0 && x < 32 && y < 32 && castleWindowAt(g.town.map, x, y) ? 'a window' : undefined;
+    return figureWords(g, g.monsters.baseTile[slot] || g.monsters.tile[slot]);
   }
   flushKeys(): void {
     this.g.p.flushKeys();
@@ -515,28 +520,7 @@ export class U4Play implements MoveWorld {
   }
   /** The effects a move or a command asked for, in order (sounding.ts moveSounds): a gate's about the view drawn anew. */
   private sounded(): Promise<void> {
-    return moveSounds(
-      this.g,
-      this.asked.splice(0),
-      () => this.refresh(),
-      () => this.onGate(),
-    );
-  }
-
-  /**
-   * The view drawn with the party standing on the gate it stepped into (Enhanced's moongate, sounding.ts moveSounds):
-   * the party is already at the far gate (move.ts C_2A91), so the view is drawn about the open gate's square (the
-   * moons' gate: the only one open) and the party's place put back at once. Drawing alone: no roll, no turn.
-   */
-  private onGate(): void {
-    const s = this.p;
-    const [x, y] = [s.x, s.y];
-    [s.x, s.y] = [this.moons.gateX, this.moons.gateY];
-    try {
-      this.refresh();
-    } finally {
-      [s.x, s.y] = [x, y];
-    }
+    return moveSounds(this.g, this.asked.splice(0), () => this.refresh());
   }
   say(text: string): void {
     const t = this.g.text;
@@ -999,6 +983,11 @@ export class U4Play implements MoveWorld {
     // A town's own chest costs karma: Steal chest (Ultima V's port), the same Get underneath.
     const chest = s.flying ? null : chestUnder(this.g);
     if (chest !== null) out.unshift({ label: chest === 'map' ? 'Steal chest' : 'Get chest', act: () => {}, chest: true });
+    else {
+      // Or one beside the party, taken from where it stands (chest.ts townChestBeside; the owner's, 2026-12-08).
+      const beside = s.flying ? null : townChestBeside(this.g);
+      if (beside) out.unshift({ label: 'Steal chest', act: () => {}, chest: true, chestAt: beside });
+    }
     // The cannon aboard ship: broadsides only, across the way she faces (CMD_Fire).
     if (onShip)
       for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
@@ -1324,7 +1313,7 @@ export class U4Play implements MoveWorld {
       // Named as the key's Attack names it (askDir: "Attack: East").
       this.say(`Attack: ${{ N: 'North', E: 'East', S: 'South', W: 'West' }[attack]}`);
       return this.attack(attack);
-    } else if (chest) return this.getChest(true);
+    } else if (chest) return this.getChest(true, item.chestAt);
     else item.act();
     return true;
   }
@@ -1489,8 +1478,8 @@ export class U4Play implements MoveWorld {
    * 'held' where Story's question was answered No.
    */
   private async getChest(): Promise<boolean | 'held'>;
-  private async getChest(fromMenu: boolean): Promise<boolean | 'held' | Back>;
-  private async getChest(fromMenu = false): Promise<boolean | 'held' | Back> {
+  private async getChest(fromMenu: boolean, at?: Square): Promise<boolean | 'held' | Back>;
+  private async getChest(fromMenu = false, at?: Square): Promise<boolean | 'held' | Back> {
     const g = this.g;
     const s = this.p;
     const say = (t: string): void => this.say(t);
@@ -1509,7 +1498,7 @@ export class U4Play implements MoveWorld {
       if (who < 0) return fromMenu ? BACK : false;
       if (fromMenu) say('Get Chest!');
     }
-    if (chestUnder(g) === 'map' && !(await keepsEighth(g, chestRisk(g)))) {
+    if (chestUnder(g, at) === 'map' && !(await keepsEighth(g, chestRisk(g)))) {
       this.refresh();
       return 'held';
     }
@@ -1517,7 +1506,7 @@ export class U4Play implements MoveWorld {
       say('Disabled!');
       return true;
     }
-    openChest(g, who, say);
+    openChest(g, who, say, at);
     this.panel();
     return true;
   }

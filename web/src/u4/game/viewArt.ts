@@ -22,6 +22,7 @@ import type { U4Game } from './game.ts';
 import { shipField } from './battle.ts';
 import { ON_FOOT } from './move.ts';
 import { UNSEEN } from './view.ts';
+import { BOARD_ALONE, isWindow } from './look.ts';
 
 /** The view's side in squares. */
 const SIDE = 11;
@@ -223,6 +224,9 @@ function covered(g: U4Game, x: number, y: number): boolean {
   return false;
 }
 
+/** Ultima V's window, at its own number in the art (artMap.ts's `u5` rows): a castle's window in Remastered. */
+export const WINDOW_ART = 0x4b;
+
 /** How Remastered draws the squares of `v`: each square's tile, ground, floor and place in the art's numbers. */
 class Squares {
   /** The ground a thing stands on where none round it is one: the town's brick floor, else grass. */
@@ -312,7 +316,10 @@ class Squares {
     } else {
       // A wall below ground (a room's, a corridor fight's) in the dungeon's light.
       const tint = shown === WALL ? this.light : 0;
-      d.tile(this.art(shown), x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place, tint);
+      // A castle's window, which 1985 draws as its tables (look.ts isWindow): Ultima V's window (the owner's, 2026-12-08).
+      const windowed = shown === BOARD_ALONE && isWindow((dx, dy) => this.mapAt(x + dx, y + dy));
+      const tile = windowed ? WINDOW_ART : this.art(shown);
+      d.tile(tile, x, y, U4_GROUNDS.has(shown) ? undefined : this.art(this.near(shown, x, y)), place, tint);
     }
     if (plain) d.dressAs?.(null);
   }

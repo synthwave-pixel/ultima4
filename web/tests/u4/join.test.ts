@@ -184,6 +184,36 @@ describe('JOIN (TLK_join)', () => {
     expect(bard.g.s.size).toBe(1);
   });
 
+  it('dims Join once the companion of the Avatar’s own class has said why he cannot; a refusal that may change, lit (the owner’s, 2026-12-08)', async () => {
+    const joinDim = (g: U4Game): boolean | undefined => {
+      const m = g.menuShown!;
+      return m.dim?.[m.labels.indexOf('Join')];
+    };
+    const bard = beside(1, (g) => void (g.s.members[0].cls = 1));
+    steps(bard.g, bard.p, ['Join', K.Escape]);
+    let first: boolean | undefined;
+    const next = bard.p.next;
+    bard.p.next = () => ((first ??= joinDim(bard.g)), next!());
+    await talkTo(bard.g, 'E');
+    expect(first).toBeFalsy();
+    steps(bard.g, bard.p, [K.Escape]);
+    let again: boolean | undefined;
+    const next2 = bard.p.next;
+    bard.p.next = () => ((again ??= joinDim(bard.g)), next2());
+    await talkTo(bard.g, 'E');
+    expect(again).toBe(true);
+    // Not compassionate enough: Join lit still, the Avatar may come back.
+    const meek = beside(1, (g) => void (g.s.karma[1] = 30));
+    steps(meek.g, meek.p, ['Join', K.Escape]);
+    await talkTo(meek.g, 'E');
+    steps(meek.g, meek.p, [K.Escape]);
+    let lit: boolean | undefined;
+    const next3 = meek.p.next;
+    meek.p.next = () => ((lit ??= joinDim(meek.g)), next3!());
+    await talkTo(meek.g, 'E');
+    expect(lit).toBeFalsy();
+  });
+
   it('says why, with Dialog on Play, in the speech box after the refusal - not in the log behind it (the owner’s, 2026-12-01)', async () => {
     const { g, p } = beside(1, (g) => {
       g.s.members[0].cls = 1;

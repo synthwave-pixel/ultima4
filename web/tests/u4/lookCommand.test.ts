@@ -125,6 +125,24 @@ describe("Look (look.ts; the owner's, 2026-12-01)", () => {
     expect(lookAt(g, 'E')).toBe('You see a horse.');
   });
 
+  it("names a castle's window a window - 1985's one-square board set in a wall - and a table still a counter (the owner's, 2026-12-08)", async () => {
+    const { g, p } = outdoors(86, 110);
+    [g.s.x, g.s.y] = g.data.exe.places[0]; // Lord British's castle
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.baseTile[i] = 0;
+    expect(g.town!.map[3 * 32 + 0]).toBe(0x7d);
+    [g.s.x, g.s.y] = [1, 3];
+    expect(lookAt(g, 'W')).toBe('You see a window.');
+    p.keys.push(K.Left);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(p.log).toMatch(/Blocked\s+by\s+a\s+window!/);
+    const { g: b } = besideJulio(); // Britain: its tavern's tables
+    for (let i = 0; i < 32; i++) b.monsters.baseTile[i] = 0;
+    expect(b.town!.map[4 * 32 + 18]).toBe(0x7d);
+    [b.s.x, b.s.y] = [18, 5];
+    expect(lookAt(b, 'N')).toBe('You see a counter.');
+  });
+
   it("names a creature drawn into a town's map, as Minoc's phantoms, by its 1985 name", () => {
     const { g } = outdoors(86, 110);
     [g.s.x, g.s.y] = g.data.exe.places[8]; // Minoc

@@ -109,6 +109,30 @@ export function figureWords(g: U4Game, tile: number): string {
   return SQUARES[tile] ?? named(creatureName(g.data.exe, tile));
 }
 
+/** The board alone (0x7D): a table of one square, the throne's arms - and set in a castle's wall, a window. */
+export const BOARD_ALONE = 0x7d;
+/** The walls a window stands in: the brick wall and the stone. */
+const WALLS = new Set([0x7f, 0x39]);
+
+/**
+ * Whether a square of 1985's board alone (BOARD_ALONE) is a window: walls on both sides of it, north and south or west
+ * and east, as in the keeps' corners of Lord British's castle, Serpent's Hold and the towns' (the owner's, 2026-12-08:
+ * 1985 draws them as its tables). `at(dx, dy)` the map's tile that far from it, undefined off the map.
+ */
+export function isWindow(at: (dx: number, dy: number) => number | undefined): boolean {
+  if (at(0, 0) !== BOARD_ALONE) return false;
+  const wall = (dx: number, dy: number): boolean => WALLS.has(at(dx, dy) ?? -1);
+  return (wall(0, -1) && wall(0, 1)) || (wall(-1, 0) && wall(1, 0));
+}
+
+/** Whether square (x, y) of town map `map` is a window (isWindow). */
+export function castleWindowAt(map: Uint8Array, x: number, y: number): boolean {
+  return isWindow((dx, dy) => {
+    const [ax, ay] = [x + dx, y + dy];
+    return ax < 0 || ay < 0 || ax > 31 || ay > 31 ? undefined : map[ay * 32 + ax];
+  });
+}
+
 /** What Look sees `d` of the party: the line said in the log. */
 export function lookAt(g: U4Game, d: Dir): string {
   const s = g.s;
@@ -132,6 +156,7 @@ export function lookAt(g: U4Game, d: Dir): string {
     return `You see ${figureWords(g, n.baseTile[slot] || n.tile[slot])}.`;
   }
   const tile = town ? town.map[y * 32 + x] : worldTile(g.world, x, y);
+  if (town && castleWindowAt(town.map, x, y)) return 'You see a window.';
   // A creature drawn into the map itself (Minoc's phantoms): its 1985 name, as a figure's.
   return `You see ${tile >= 0x80 ? figureWords(g, tile) : squareWords(tile)}.`;
 }

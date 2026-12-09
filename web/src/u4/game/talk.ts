@@ -388,8 +388,10 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
   // 256 conversations can join; Job, which everyone answers, keeps a little of the mystery) - lit, a refusal for want
   // of virtue or experience may go otherwise later. Typed, as 1985, anyone may be asked.
   // (Once anything of his has been asked - his Job, or the question that offers to join (Iolo's) - and for the
-  // companion of the Avatar's own class too, whose refusal says why: the owner's, 2026-12-01.)
-  if (placeCompanion(g, slot) && (heard('job') || heard('keyword1') || heard('keyword2'))) lines.push({ label: 'Join', said: 'join' });
+  // companion of the Avatar's own class too, whose refusal says why: the owner's, 2026-12-01 - dimmed once asked, as
+  // any topic heard, his refusal being for good: the owner's, 2026-12-08.)
+  if (placeCompanion(g, slot) && (heard('job') || heard('keyword1') || heard('keyword2')))
+    lines.push({ label: 'Join', said: 'join', dim: heard('join') && !companion(g, slot) });
   // Give for a beggar alone, whose gold is his (give): to anyone else it is only refused (the owner's, 2026-12-01).
   if (g.monsters.baseTile[slot] === BEGGAR) lines.push({ label: 'Give', said: 'give' });
   const shown = unaskedFirst(
@@ -615,6 +617,20 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
  * counter's row's (shops.ts, C_A686); one with nothing to say, in Enhanced, what Look sees; else "Funny, no response!".
  * `view` is the play screen's, for a shop's panel and the inn's fight.
  */
+/**
+ * Britain's two other Joes: 1985 gives three of its figures Joe's conversation (BRITAIN.ULT's 12, 14 and 17, all its
+ * record 7) - Joe kept the first, the tavern's wanderer; the other two drinkers with no name, a line each of the
+ * port's and no more (the owner's, 2026-12-08). By place and figure, where the figure has Joe's record still.
+ */
+const DRINKERS: Readonly<Record<string, readonly [record: number, look: string, line: string]>> = {
+  '6.14': [
+    7,
+    'You meet a fighter at the counter, deep in his cups.',
+    'He says: Joe? Yonder. I drink with him, friend - I do not speak for him.',
+  ],
+  '6.17': [7, 'You meet a fighter, unsteady on his feet.', 'He says: The tavern is that way, I am sure of it. Or it was.'],
+};
+
 export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null): Promise<void> {
   const town = g.town;
   const [dx, dy] = STEP[dir];
@@ -643,6 +659,18 @@ export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null):
     return;
   }
   const slot = at(x, y);
+  const drinker = slot >= 0 ? DRINKERS[`${g.s.location}.${slot}`] : undefined;
+  if (drinker && n.talk[slot] === drinker[0]) {
+    g.talkingTo = slot;
+    try {
+      await says(g, drinker[1]);
+      await says(g, drinker[2]);
+    } finally {
+      await speech.end(g, true);
+      g.talkingTo = -1;
+    }
+    return;
+  }
   const record = slot < 0 || n.talk[slot] === 0 ? null : town.talk[n.talk[slot] - 1];
   // Someone there with nothing to say: in Enhanced, what Look sees of them ("You see a child.", the owner's,
   // 2026-12-07); Retro, and no one there, 1985's "Funny, no response!".

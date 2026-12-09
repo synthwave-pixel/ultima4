@@ -143,6 +143,28 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
     expect(g.s.lastKarmaTalk).toBe(2);
   });
 
+  it('keeps one Joe in Britain: the two others 1985 gave his conversation drinkers with a line each (the owner’s, 2026-12-08)', async () => {
+    const { g, p, slot } = beside(7);
+    expect(slot).toBe(12);
+    const joes = [...g.monsters.talk].flatMap((t, i) => (t === 7 ? [i] : []));
+    expect(joes).toEqual([12, 14, 17]);
+    const lines: string[] = [];
+    for (const other of [14, 17]) {
+      const b = beside(7);
+      [b.g.s.x, b.g.s.y] = [b.g.monsters.x[other] - 1, b.g.monsters.y[other]];
+      drive(b.g, b.p, [Pad.A, Pad.A]);
+      await talkTo(b.g, 'E');
+      expect(b.p.log, `${other}`).not.toMatch(/drunken fighter|I am Joe|Your Interest|Bye\./);
+      expect(b.p.log, `${other}`).toMatch(/He says: /);
+      lines.push(b.p.log);
+    }
+    expect(lines[0]).not.toEqual(lines[1]);
+    // Joe himself as he was.
+    drive(g, p, [...LEAVE]);
+    await talkTo(g, 'E');
+    expect(p.log).toMatch(/drunken fighter/);
+  });
+
   it('turns away, or cries On guard! Fool! and turns hostile, by the record’s chance', async () => {
     const { g, p } = beside(7, () => 0); // Joe, 32 in 256: turns away
     drive(g, p, [Pad.A]);

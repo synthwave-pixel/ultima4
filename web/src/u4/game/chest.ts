@@ -30,13 +30,41 @@ export function trapOf(r1: number, r2: number): Trap {
   return (['acid', 'sleep', 'poison', 'bomb'] as const)[r1 & r2 & 3];
 }
 
-/** The chest underfoot: a thing on the map's (its slot), a town's own ('map'), a dungeon's cell (0x40 exactly), or none. */
-export function chestUnder(g: U4Game): number | 'map' | 'dungeon' | null {
+/** A square of a town's map: x, y. */
+export type Square = readonly [number, number];
+
+/**
+ * The chest underfoot - or at `at`, a town's own chest beside the party (townChestBeside): a thing on the map's (its
+ * slot), a town's own ('map'), a dungeon's cell (0x40 exactly), or none.
+ */
+export function chestUnder(g: U4Game, at?: Square): number | 'map' | 'dungeon' | null {
   const s = g.s;
   if (g.inDungeon) return here(g) === DUNGEON_CHEST ? 'dungeon' : null;
-  if (g.town && s.location !== 0 && g.town.map[s.y * 32 + s.x] === CHEST) return 'map';
+  const [x, y] = at ?? [s.x, s.y];
+  if (g.town && s.location !== 0 && g.town.map[y * 32 + x] === CHEST) return 'map';
+  if (at) return null;
   const n = g.monsters;
-  for (let i = 31; i >= 0; i--) if (n.baseTile[i] === CHEST && n.x[i] === s.x && n.y[i] === s.y) return i;
+  for (let i = 31; i >= 0; i--) if (n.baseTile[i] === CHEST && n.x[i] === x && n.y[i] === y) return i;
+  return null;
+}
+
+/**
+ * A town's own chest beside the party, north, east, south or west, where none is underfoot: its square, or null. The A
+ * menu's Steal chest takes it from where the party stands (Ultima V's Steal from chest; the owner's, 2026-12-08) -
+ * 1985's Get, and the keyboard's G, only the chest stood on.
+ */
+export function townChestBeside(g: U4Game): Square | null {
+  const s = g.s;
+  if (!g.town || g.inDungeon || s.location === 0) return null;
+  for (const [dx, dy] of [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ]) {
+    const [x, y] = [s.x + dx, s.y + dy];
+    if (x >= 0 && y >= 0 && x < 32 && y < 32 && g.town.map[y * 32 + x] === CHEST) return [x, y];
+  }
   return null;
 }
 
@@ -60,10 +88,14 @@ export function chestRisk(g: U4Game): number[] {
   return atRiskAll(g, [['townChest', TOWN_CHEST]]);
 }
 
-/** C_722F, C_7150, C_70F1: the chest underfoot opened by member `opener` (-1: no one, every trap evaded). */
-export function openChest(g: U4Game, opener: number, say: (text: string) => void): void {
+/**
+ * C_722F, C_7150, C_70F1: the chest underfoot (or a town's own at `at`, beside the party) opened by member `opener` (-1:
+ * no one, every trap evaded).
+ */
+export function openChest(g: U4Game, opener: number, say: (text: string) => void, at?: Square): void {
   const s = g.s;
-  const which = chestUnder(g);
+  const which = chestUnder(g, at);
+  const [x, y] = at ?? [s.x, s.y];
   if (which === null) {
     say('Not Here!');
     return;
@@ -72,7 +104,7 @@ export function openChest(g: U4Game, opener: number, say: (text: string) => void
   const before = movesMark(g);
   if (which === 'dungeon') setCell(g, s.z, s.x, s.y, 0);
   else if (which === 'map') {
-    g.town!.map[s.y * 32 + s.x] = FLOOR;
+    g.town!.map[y * 32 + x] = FLOOR;
     deed(g, 'townChest', say);
     // The new model's (karma/engine.ts, every mode): the town's chest.
     wrong(g, 'townChest', TOWN_CHEST, say);

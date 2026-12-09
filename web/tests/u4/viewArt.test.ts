@@ -13,6 +13,7 @@ import {
   partyFigures,
   PartyWalk,
   type ViewScene,
+  WINDOW_ART,
 } from '../../src/u4/game/viewArt.ts';
 import { presetLook } from '../../src/game/companionLooks.ts';
 import { K } from '../../src/game/io.ts';
@@ -168,6 +169,17 @@ describe('a town in Remastered', () => {
     // Ultima V's maps hold no figure: the chest's square is given its painters as the floor it stands on.
     expect(art(0x3c)).toBeGreaterThan(0xff);
     expect(chest.place!.around[12]).toBe(art(0x3e));
+  });
+
+  it('draws a window set in a castle’s wall as Ultima V’s window, a table of one square as the board (the owner’s, 2026-12-08)', async () => {
+    const s = town(16);
+    const map = s.g.town!.map;
+    [map[14 * 32 + 15], map[14 * 32 + 16], map[14 * 32 + 17]] = [0x7f, 0x7d, 0x7f]; // in a wall running west and east
+    map[14 * 32 + 19] = 0x7d; // on the floor
+    await drawOnce(s);
+    expect(s.at(5, 3).tile).toBe(WINDOW_ART);
+    expect(s.at(8, 3).tile).toBe(art(0x7d));
+    expect(WINDOW_ART).not.toBe(art(0x7d));
   });
 
   it('stands a chest among pillars on the town’s brick floor, no ground round it', async () => {
