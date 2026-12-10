@@ -408,16 +408,16 @@ export class StandardArt implements TileArt {
   private readonly wetCells = new Map<number, number>();
   private readonly redrawn = new Set<number>();
 
-  /**
-   * The actors, the furniture and the land out in the world drawn from the original tiles (originals.ts), `tiles` the
-   * game's own as the EGA animator keeps them: each put in its cell in place of the sheet's, and nothing of the sheet's
-   * own animation kept for it.
-   */
   /** Whether the forest takes part in the shores (ShoreStyle forest: Ultima IV's), the shores worked out so far forgotten. */
   shoreForest(on: boolean): void {
     this.shores.style = { ...this.shores.style, forest: on };
   }
 
+  /**
+   * The actors, the furniture and the land out in the world drawn from the original tiles (originals.ts), `tiles` the
+   * game's own as the EGA animator keeps them: each put in its cell in place of the sheet's, and nothing of the sheet's
+   * own animation kept for it.
+   */
   useOriginals(tiles: Uint8Array): void {
     // The dirt edges beside the water, plain grass: each in a cell of its own, drawn as the edge is (install). The
     // shores on the originals' grid, a fringe of sand along the grass in the edges' place.
