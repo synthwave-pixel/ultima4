@@ -1787,6 +1787,8 @@
         return 'No';
       }
       if (m.title === 'How much?') return { dial: 1 };
+      // A riddle's guess (talk.ts GUESSES: Presto's, the reagent his spells share).
+      if (m.title === 'Thy guess') return 'Nightshade';
       if (m.title === 'Thou asketh') {
         st.labels = L;
         const i = L.findIndex((l, k) => open(k) && !['Help', 'Health', 'Take leave'].includes(l));

@@ -212,6 +212,8 @@ function commit(g: U4Game, h: U4Game): void {
 
 /** 1985's hit tile (combat.ts HIT_TILE), and the frames of a quick fight won shown on the creature's square: hit, it, hit. */
 const HIT_TILE = 0x4f;
+/** A pirate ship, any way she faces (battle.ts PIRATE). */
+const PIRATE = 0x80;
 export const QUICK_FLASH: readonly ('hit' | 'foe')[] = ['hit', 'foe', 'hit'];
 /** How long each frame is held (ms). */
 const FLASH_MS = 90;
@@ -225,21 +227,31 @@ export interface QuickView {
 
 /**
  * A quick fight won, shown before the creature is gone (Ultima V's showWon): a blow's sound and the hit's, and out in
- * Britannia the creature's square flashed - 1985's hit tile, the creature, the hit tile (QUICK_FLASH).
+ * Britannia the creature's square flashed - 1985's hit tile, the creature, the hit tile (QUICK_FLASH). A creature not
+ * evil left in peace (`how` fled) was never struck (the owner's, 2026-12-09): the flee sound, and the creature alone
+ * shown, no hit tile - the fight's frames held as long.
  */
-async function showWon(g: U4Game, view: QuickView, foe: number, from: FoeFrom): Promise<void> {
-  void playEffect(g, 'partyAttack');
-  void playEffect(g, 'foeHit');
+async function showWon(g: U4Game, view: QuickView, foe: number, from: FoeFrom, how: Ending): Promise<void> {
+  const fled = how === 'fled';
+  if (fled) void playEffect(g, 'flees');
+  else {
+    void playEffect(g, 'partyAttack');
+    void playEffect(g, 'foeHit');
+  }
   const square = view.square;
   if (!square || g.inDungeon) return;
   const s = g.s;
   const [x, y] = [((from.x - s.x + 5 + 0x80) & 0xff) - 0x80, ((from.y - s.y + 5 + 0x80) & 0xff) - 0x80];
   if (x < 0 || x > 10 || y < 0 || y > 10) return;
   try {
-    for (const frame of QUICK_FLASH) {
-      square(x, y, frame === 'hit' ? HIT_TILE : foe);
-      await g.p.sleep(FLASH_MS);
-    }
+    if (fled) {
+      square(x, y, foe);
+      await g.p.sleep(FLASH_MS * QUICK_FLASH.length);
+    } else
+      for (const frame of QUICK_FLASH) {
+        square(x, y, frame === 'hit' ? HIT_TILE : foe);
+        await g.p.sleep(FLASH_MS);
+      }
   } finally {
     square(x, y, null);
   }
@@ -259,7 +271,8 @@ export async function quickFight(
   provoked = false,
   bound = QUICK_BOUND,
 ): Promise<Ending | null> {
-  if (!mayFightQuickly(g)) {
+  // Never a pirate ship (the owner's, 2026-12-09): the fight for her, and her taking, is always on the field.
+  if (!mayFightQuickly(g) || (foe & ~3) === PIRATE) {
     lastQuickWhy = 'not tried';
     return null;
   }
@@ -295,7 +308,7 @@ export async function quickFight(
   }
   lastQuickWhy = why;
   if (why !== null || !h) return null;
-  await showWon(g, view, foe, from);
+  await showWon(g, view, foe, from, how);
   commit(g, h);
   const say = (line: string): void => void (line && view.say(line));
   const name = creatureName(g.data.exe, foe);

@@ -267,6 +267,40 @@ async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
 }
 
 /**
+ * The riddles whose answer 1985 had typed after the question, a word nothing before teaches (the owner's, 2026-12-09,
+ * every mode, with the menus): Presto's - what his jinx, kill and view have in common, "What?" or "Guess!" - guessed
+ * among the eight reagents, Nightshade his answer about it (his second keyword). By place and record.
+ */
+const GUESSES: Readonly<Record<string, { title: string; right: string; topic: Said; wrong: string }>> = {
+  '11.4': { title: 'Thy guess', right: 'Nightshade', topic: 'keyword2', wrong: 'Ha! Wrong! Guess again!' },
+};
+
+/**
+ * After the question, where it is a riddle (GUESSES) and the menus are the input: the guess, from the reagents'
+ * names - the right one the topic it answers (said as the conversation says a topic), another the riddler's line, B
+ * none. Typed, as 1985, the guess is the word typed at "Your Interest:".
+ */
+async function guess(g: U4Game, r: TalkRecord, slot: number): Promise<Said | null> {
+  const riddle = GUESSES[`${g.s.location}.${g.monsters.talk[slot]}`];
+  if (!riddle || g.options.input !== 'controller') return null;
+  const names = g.data.exe.reagentNames;
+  const i = await choose(
+    g,
+    riddle.title,
+    names.map((label) => ({ label })),
+    0,
+    false,
+    speech.talkMenu(g),
+  );
+  await restoreView(g);
+  if (i < 0) return null;
+  log(g, names[i]);
+  if (names[i] === riddle.right) return riddle.topic;
+  await says(g, `${r.pronoun} says: ${riddle.wrong}`);
+  return null;
+}
+
+/**
  * Whether a humble answer or alms pay Classic's numbers now: once in the tier, the timer then set - Classic's
  * throttle, in every mode (Story's and Modern's karma is the new model's).
  */
@@ -620,8 +654,11 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
   }
   /** The topic asked last: the menu opens on it again, not back on Name. */
   const bar: { said: Said | null } = { said: null };
+  /** A topic chosen otherwise than from the menu: a riddle's guess (GUESSES). */
+  let guessed: Said | null = null;
   for (;;) {
-    const said = await interest(g, r, slot, bar);
+    const said = guessed ?? (await interest(g, r, slot, bar));
+    guessed = null;
     if (said === 'none') break;
     // Every answer first a chance the townsman will have none of it: turned away, or angered.
     const roll = g.random(0, 255);
@@ -652,7 +689,10 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
         await says(g, KEPT_LINE);
       }
     }
-    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r, slot);
+    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) {
+      await question(g, r, slot);
+      guessed = await guess(g, r, slot);
+    }
   }
   await says(g, 'Bye.');
 }

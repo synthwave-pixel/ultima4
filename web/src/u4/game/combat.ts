@@ -1154,6 +1154,9 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   const b = g.battle!;
   const say = (t: string): void => view.say(t);
   if (how === 'lost') return;
+  // Story and Modern: the sleepers woken as the field is left, however it ends (the owner's, 2026-12-09). 1985 woke
+  // none (COM_main ends; one move in eight after, U4_MAIN.C), as Classic keeps.
+  if (g.options.rules !== 'classic') for (const m of g.s.members.slice(0, g.s.size)) if (m.status === 'S') m.status = 'G';
   if (b.room) return leaveRoom(g, view);
   const since = logMark(g);
   const before = movesMark(g);

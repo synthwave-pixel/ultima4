@@ -8,7 +8,7 @@ import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { creatureName } from '../../src/u4/data/avatarExe.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
-import { before, judged, lastQuickWhy, mayFightQuickly, quickFight, QUICK_FLASH } from '../../src/u4/game/quickFights.ts';
+import { before, judged, lastQuickWhy, mayFightQuickly, quickFight, QUICK_FLASH, type QuickView } from '../../src/u4/game/quickFights.ts';
 import { cell, setCell } from '../../src/u4/game/dungeon.ts';
 import { inDungeon } from './dungeonHelpers.ts';
 import { party } from './magicHelpers.ts';
@@ -143,6 +143,44 @@ describe('quick fights', () => {
 
   it('flash in 1985’s hit tile, three frames', () => {
     expect(QUICK_FLASH).toHaveLength(3);
+  });
+
+  /** The tiles a quick fight lays on the creature's square, and the effects it plays. */
+  const watched = (g: U4Game): { laid: (number | null)[]; sounds: string[]; view: QuickView } => {
+    const laid: (number | null)[] = [];
+    const sounds: string[] = [];
+    g.soundOff = false;
+    g.sound.named = (n: string) => (sounds.push(n), Promise.resolve());
+    return { laid, sounds, view: { say: () => {}, square: (_x, _y, t) => void laid.push(t) } };
+  };
+
+  it('show a fight won with the hit tile, a blow and its hit (the owner’s, Ultima V’s showWon)', async () => {
+    const { g } = strong();
+    const w = watched(g);
+    expect(await quickFight(g, ORC, east(g), w.view)).toBe('won');
+    expect(w.laid).toContain(0x4f);
+    expect(w.sounds.slice(0, 2)).toEqual(['partyAttack', 'foeHit']);
+  });
+
+  it('let a creature not evil go with no hit tile, nor a blow’s sound: the creature shown, and the flee sound (the owner’s, 2026-12-09)', async () => {
+    const { g } = strong();
+    const w = watched(g);
+    expect(await quickFight(g, RAT, east(g), w.view)).toBe('fled');
+    expect(w.laid).not.toContain(0x4f);
+    expect(w.laid).toContain(RAT);
+    expect(w.sounds).toContain('flees');
+    expect(w.sounds).not.toContain('partyAttack');
+    expect(w.sounds).not.toContain('foeHit');
+  });
+
+  it('never take a pirate ship: the fight for her is always on the field (the owner’s, 2026-12-09)', async () => {
+    const { g } = strong();
+    const was = state(g);
+    for (const pirate of [0x80, 0x81, 0x82, 0x83]) {
+      expect(await quickFight(g, pirate, east(g), { say: () => {} })).toBeNull();
+      expect(lastQuickWhy).toBe('not tried');
+    }
+    expect(state(g)).toBe(was);
   });
 });
 
