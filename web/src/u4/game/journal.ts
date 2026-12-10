@@ -159,7 +159,9 @@ function listens(g: U4Game): Heard {
     p = {
       mantras: exe.shrine.mantras.map(whole),
       syllables: syllables(exe.codex.passage).map(whole),
-      stones: exe.items.stoneColours.map((c) => new RegExp(`\\b${c} stone`, 'i')),
+      // By its colour, or by its virtue ("the stone of sacrifice is orange", Minoc's Alkerion): the stones are the
+      // virtues', in their order (D_0884's).
+      stones: exe.items.stoneColours.map((c, i) => new RegExp(`\\b${c} stone|\\bstone of ${exe.names[151 + i]}\\b`, 'i')),
     };
     patterns.set(g.data, p);
   }
@@ -208,7 +210,10 @@ export function clueFields(g: U4Game, r: TalkRecord): Map<string, Clue> {
     const w = new Set([...words(f), ...(keyed[f] ? [keyed[f]] : [])]);
     if (w.size) out.set(f, { fields: [f], words: [...w] });
   }
-  if (after) out.set('reply', { fields: ['yes', 'no'], words: [...new Set([after, ...words('yes'), ...words('no')])] });
+  // A question that is a clue's (its keyword's, or its own words': Skara Brae's Ankh's "Hast thou found the shrine?")
+  // has its reply one too, taken down with it.
+  const asks = after ?? (r.questionAfter ? words('question')[0] : undefined);
+  if (asks) out.set('reply', { fields: ['yes', 'no'], words: [...new Set([asks, ...words('yes'), ...words('no')])] });
   else if (r.questionAfter) for (const f of ['yes', 'no'] as const) if (words(f).length) out.set(f, { fields: [f], words: words(f) });
   return out;
 }
@@ -255,8 +260,11 @@ export function shrineHeard(g: U4Game, v: number): JournalNote | null {
 /** Virtue `v`'s name, a whole word. */
 const virtueName = (g: U4Game, v: number): RegExp => new RegExp(`\\b${g.data.exe.names[151 + v]}\\b`, 'i');
 
-/** Where a shrine lies, said: a way to go, or the isle, lake or bank it is on. */
-const WHERE = /\b(north|south|east|west|isle|lake|bank)\b/i;
+/**
+ * Where a shrine lies, said: a way to go, the isle (Vesper's Joseph's "dark island"), lake or bank it is on, or the gate
+ * that goes there (Skara Brae's Ankh's "gate of full moons", Spirituality's).
+ */
+const WHERE = /\b(north|south|east|west|isle|island|lake|bank|gate)\b/i;
 
 /**
  * The virtue whose shrine a note's directions are to, where the note names none (the owner's, 2026-12-09): the one
@@ -271,6 +279,9 @@ function tellersVirtue(g: U4Game, n: JournalNote): number | null {
     if (!r || !FIELDS.some((f) => flow(r[f]) && n.text.endsWith(flow(r[f])))) continue;
     const all = flow([r.name, r.look, ...FIELDS.map((f) => r[f])].join(' '));
     const named = [0, 1, 2, 3, 4, 5, 6, 7].filter((v) => virtueName(g, v).test(all));
+    // Naming none, in a towne of a virtue (5-12, Honesty's Moonglow first): its virtue's - Moonglow's Calabrini's "isle
+    // to the north", Magincia's Wierdrum's "north bank" (the journal audit, 2026-12-10).
+    if (!named.length && n.place >= 5 && n.place <= 12) return n.place - 5;
     return named.length === 1 ? named[0] : null;
   }
   return null;

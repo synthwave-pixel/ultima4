@@ -16,7 +16,7 @@ const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
 
 const LORD_BRITISH = 0x5e;
-const [LCB, BRITAIN, YEW, MINOC, TRINSIC, DEN, VESPER] = [1, 6, 8, 9, 10, 14, 15];
+const [LCB, MOONGLOW, BRITAIN, YEW, MINOC, TRINSIC, SKARA, MAGINCIA, DEN, VESPER] = [1, 5, 6, 8, 9, 10, 11, 12, 14, 15];
 const talkOf = (loc: number): (TalkRecord | null)[] => readTalk(data.files.get(`${PLACE_FILES[loc - 1]}.TLK`));
 const floorsOf = (loc: number): (1 | 2)[] => (loc === LCB ? [1, 2] : [1]);
 const npcsOf = (loc: number, floor: 1 | 2) => readTown(data.files.get(`${loc === LCB ? `LCB_${floor}` : PLACE_FILES[loc - 1]}.ULT`)).npcs;
@@ -253,7 +253,7 @@ describe('every conversation in every place, once each (no one else changed)', (
 });
 
 describe('a shrine’s whereabouts told by someone whose talk is of its virtue (the owner’s, 2026-12-09)', () => {
-  const told = (loc: number, rec: number, field: 'answer2' | 'no'): U4Game => {
+  const told = (loc: number, rec: number, field: 'answer1' | 'answer2' | 'no'): U4Game => {
     const slot = npcsOf(loc, 1).talk.indexOf(rec);
     const { g } = meet(loc, slot);
     g.talkingTo = slot;
@@ -266,6 +266,20 @@ describe('a shrine’s whereabouts told by someone whose talk is of its virtue (
     expect(shrineHeard(told(MINOC, 15, 'no'), 4)).not.toBeNull(); // Sacrifice
     expect(shrineHeard(told(TRINSIC, 13, 'no'), 5)).not.toBeNull(); // Honor
     expect(shrineHeard(told(VESPER, 7, 'answer2'), 7)).not.toBeNull(); // Humility
+  });
+
+  it('takes the directions of those whose talk names no virtue as their towne’s, and the dark island and the gate as ways (the journal audit, 2026-12-10)', () => {
+    expect(shrineHeard(told(MOONGLOW, 13, 'no'), 0)?.text).toMatch(/isle to the north/); // Calabrini: Honesty
+    expect(shrineHeard(told(MAGINCIA, 10, 'answer2'), 7)?.text).toMatch(/north bank/); // Wierdrum: Humility
+    const joseph = told(VESPER, 9, 'answer2');
+    expect(shrineHeard(joseph, 7)?.text).toMatch(/dark island/); // Joseph: Humility
+    expect(shrineHeard(told(SKARA, 13, 'no'), 6)?.text).toMatch(/gate of full moons/); // the Ankh: Spirituality
+    expect([0, 1, 2, 3, 4, 5, 6].map((v) => shrineHeard(joseph, v))).toEqual(Array(7).fill(null));
+  });
+
+  it('hears of a stone named by its virtue: Minoc’s Alkerion’s of sacrifice (orange), Moonglow’s Tyrone’s of honesty (blue)', () => {
+    expect(told(MINOC, 7, 'answer2').journal.named).toEqual(['stone:4']);
+    expect(told(MOONGLOW, 16, 'answer1').journal.named).toEqual(['stone:0']);
   });
 
   it('takes no other virtue’s shrine from them, nor a word of a shrine that says not where it is', () => {
