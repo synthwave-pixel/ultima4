@@ -9,6 +9,7 @@
  */
 
 import { readTown } from '../../data/maps.ts';
+import { heardBy } from '../../data/talk.ts';
 import { readParty } from '../../state/party.ts';
 import { DUNGEON_VIRTUE, FIRST_DUNGEON } from '../dungeon.ts';
 import type { U4Game } from '../game.ts';
@@ -33,8 +34,9 @@ function talkOf(g: U4Game, where: number): Uint8Array[] {
   return (where === 1 ? ['LCB_1', 'LCB_2'] : [file]).map((f) => readTown(g.data.files.get(`${f}.ULT`)).npcs.talk);
 }
 
-/** Whether lead `l`'s keyword was asked of its giver and answered (talk.ts markHeard, by the giver's slot). */
+/** Whether lead `l`'s keyword was asked of its giver and answered (talk.ts topicSaid, by the record; before, the slot). */
 function leadHeard(g: U4Game, l: Lead): boolean {
+  if (g.words.wasHeard(l.where, heardBy(l.who), l.topic)) return true;
   return talkOf(g, l.where).some((talk) => [...talk].some((who, slot) => who === l.who && g.words.wasHeard(l.where, slot, l.topic)));
 }
 

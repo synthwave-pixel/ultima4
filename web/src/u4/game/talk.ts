@@ -19,7 +19,7 @@ import * as speech from '../../game/speech.ts';
 import { K, Pad } from '../../game/io.ts';
 import type { Rules } from '../../game/settings.ts';
 import { key } from '../../game/words.ts';
-import type { TalkRecord, Topic } from '../data/talk.ts';
+import { heardBy, type TalkRecord, type Topic } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import { levelFor, lordBritish, raiseTo } from './lordBritish.ts';
 import { placeXp, QUEST_XP, questRules, questXp, xpForLevel } from './questXp.ts';
@@ -194,7 +194,31 @@ export async function tell(g: U4Game, text: string): Promise<void> {
 }
 
 /** Who the townsman is called, as C_A4B4's anger names them: "a guard" and "the child" by their pronoun. */
-const calledBy = (r: TalkRecord): string => (/^(a |the )/i.test(r.name) ? r.pronoun : flow(r.name));
+const calledBy = (r: TalkRecord, name: string): string => (/^(a |the )/i.test(name) ? r.pronoun : flow(name));
+
+/**
+ * The two conversations whose name is only their job, given to four figures each: Buccaneer's Den's sailors and
+ * Vesper's hulking gate guards ("I am Sailor") - called by it as "a guard" is (the owner's, 2026-12-09, every mode). By
+ * place and record (the TLK's, 1-16).
+ */
+const ROLES: Readonly<Record<string, string>> = { '14.3': 'a sailor', '15.2': 'a guard' };
+
+/** Townsman `slot`'s name as they say it: their record's, or their job where that is all the name is (ROLES). */
+const nameOf = (g: U4Game, slot: number, r: TalkRecord): string => ROLES[`${g.s.location}.${g.monsters.talk[slot]}`] ?? r.name;
+
+/**
+ * Whether townsman `slot` has answered topic `n`, or anyone given the same conversation has (the owner's, 2026-12-09):
+ * kept by the record (heardBy), so Yew's gate guards are asked once, and on the castle's other floor someone else in
+ * the same slot is not; an older save's, kept by the figure, still counts for that figure's conversation.
+ */
+function topicHeard(g: U4Game, slot: number, n: string): boolean {
+  const record = g.monsters.talk[slot];
+  if (g.words.wasHeard(g.s.location, heardBy(record), n)) return true;
+  return [...g.monsters.talk].some((t, i) => t === record && g.words.wasHeard(g.s.location, i, n));
+}
+
+/** Topic `n` answered by townsman `slot`: heard for everyone of their conversation (topicHeard). */
+const topicSaid = (g: U4Game, slot: number, n: string): void => g.words.markHeard(g.s.location, heardBy(g.monsters.talk[slot]), n);
 
 /** The talk timer's tier (Party.f_1ec): the moves by sixteen, as the PC holds it (the Apple II's tens digit). */
 const talkTier = (g: U4Game): number => (g.s.moves >>> 4) & 0xffff;
@@ -368,15 +392,17 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
       .toLowerCase()
       .split(/[^a-z']+/),
   );
-  const heard = (n: string): boolean => g.words.wasHeard(g.s.location, slot, n);
+  const heard = (n: string): boolean => topicHeard(g, slot, n);
   // No Look: A's menu's Look says how anyone looks, in the log (look.ts; the owner's, 2026-12-01). Typed, LOOK is
   // answered still, as 1985.
   const lines: (Item & { said: Said })[] = [
     { label: 'Name', said: 'name', dim: heard('name') },
     { label: 'Job', said: 'job', dim: heard('job') },
   ];
-  // Health where it leads somewhere (healthLeads): most answer only that they are well (the owner's, 2026-12-01).
-  if (healthLeads(r)) lines.push({ label: 'Health', said: 'health', dim: heard('health') });
+  // Health where it leads somewhere (healthLeads): most answer only that they are well (the owner's, 2026-12-01); nor
+  // where it only says again a word the job has said (HEALTH_ECHOES).
+  if (healthLeads(r) && !HEALTH_ECHOES.has(`${g.s.location}.${g.monsters.talk[slot]}`))
+    lines.push({ label: 'Health', said: 'health', dim: heard('health') });
   for (const [k, said] of [
     [k1, 'keyword1'],
     [k2, 'keyword2'],
@@ -438,6 +464,13 @@ export const capitalWord = (word: string): string =>
  * their own keywords (Sprite's starving, Shazom's dying) - 33 of the 256 conversations; the rest answer that they
  * are well, and Health is still theirs to type.
  */
+/**
+ * The four whose Health answer says one of their keywords only as their Job already did, so leads nowhere new (the
+ * owner's, 2026-12-09, every mode): Yew's Silent ("Beh..."), Vesper's hulk, Britain's Cricket, Trinsic's guard of
+ * record 16. By place and record (1-16); typed, Health is answered still.
+ */
+const HEALTH_ECHOES: ReadonlySet<string> = new Set(['8.7', '15.2', '6.8', '10.16']);
+
 export function healthLeads(r: TalkRecord): boolean {
   if (r.questionAfter === 'health') return true;
   const words = flow(r.health)
@@ -549,8 +582,14 @@ async function give(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
 }
 
 /** The answer to a topic, as its TLK_ handler prints it; `moved` the karma it moved (a lead's: says). */
-async function answer(g: U4Game, r: TalkRecord, said: Exclude<Said, 'none' | 'bye' | 'join' | 'give'>, moved = 0): Promise<void> {
-  if (said === 'name') await says(g, `${r.pronoun} says: I am ${flow(r.name)}`, moved);
+async function answer(
+  g: U4Game,
+  r: TalkRecord,
+  name: string,
+  said: Exclude<Said, 'none' | 'bye' | 'join' | 'give'>,
+  moved = 0,
+): Promise<void> {
+  if (said === 'name') await says(g, `${r.pronoun} says: I am ${flow(name)}`, moved);
   else if (said === 'look') await says(g, `You see ${r.look.charAt(0).toLowerCase()}${r.look.slice(1)}`, moved);
   else if (said === 'job') await says(g, r.job, moved);
   else if (said === 'health') await says(g, r.health, moved);
@@ -575,8 +614,8 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
   g.words.learn(g, r.look);
   speech.begin(g);
   if (g.random(0, 255) & 1) {
-    await says(g, `${r.pronoun} says: I am ${flow(r.name)}`);
-    g.words.markHeard(g.s.location, slot, 'name'); // his name said: Name greyed, as asked (the owner's, 2026-11-27)
+    await says(g, `${r.pronoun} says: I am ${flow(nameOf(g, slot, r))}`);
+    topicSaid(g, slot, 'name'); // his name said: Name greyed, as asked (the owner's, 2026-11-27)
   }
   /** The topic asked last: the menu opens on it again, not back on Name. */
   const bar: { said: Said | null } = { said: null };
@@ -587,7 +626,7 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
     const roll = g.random(0, 255);
     if (roll < r.turnAway) {
       if (r.turnAway - roll >= angerMargin(g.options.rules, g.s.location, g.monsters.talk[slot] - 1)) {
-        await says(g, `${calledBy(r)} says: On guard! Fool!`);
+        await says(g, `${calledBy(r, nameOf(g, slot, r))} says: On guard! Fool!`);
         g.monsters.movement[slot] = 0xff;
       } else await says(g, `${r.pronoun} turns away!`);
       return;
@@ -597,7 +636,7 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
       log(g, 'That I cannot help thee with.');
       continue;
     }
-    g.words.markHeard(g.s.location, slot, said);
+    topicSaid(g, slot, said);
     if (said === 'join') {
       if (await join(g, r, slot)) return;
     } else if (said === 'give') await give(g, r, slot);
@@ -605,7 +644,7 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
       const before = movesMark(g);
       const lead = TOPIC_OF[said] && leadOf(g, id, TOPIC_OF[said]);
       if (lead) pay(g, lead, say);
-      await answer(g, r, said, movedSince(g, before));
+      await answer(g, r, nameOf(g, slot, r), said, movedSince(g, before));
     }
     if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r, slot);
   }
@@ -618,17 +657,28 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
  * `view` is the play screen's, for a shop's panel and the inn's fight.
  */
 /**
- * Britain's two other Joes: 1985 gives three of its figures Joe's conversation (BRITAIN.ULT's 12, 14 and 17, all its
- * record 7) - Joe kept the first, the tavern's wanderer; the other two drinkers with no name, a line each of the
- * port's and no more (the owner's, 2026-12-08). By place and figure, where the figure has Joe's record still.
+ * The stand-ins: where 1985 gives one named conversation to two figures or more, the first (the lowest slot) keeps it
+ * and the rest are someone else, with no name, a look and a line each of the port's and no more - Britain's two other
+ * Joes (the owner's, 2026-12-08), and Yew's four other Druids, its other Pinrod and Silent, the Den's other two
+ * Rankbreaths and Roofus, the Lycaeum's other Jon and the castle's other Le Chef (the owner's, 2026-12-09); every mode.
+ * Not the pairs named as pairs (the Jester Twins, Vesper's Twin Gates), nor Magincia's ghosts, nor ROLES. By place and
+ * figure, where the figure has that record still (so the castle's other floor, whose figure is someone else, is not).
+ * Their words teach no keyword anyone answers to (sharedTalk.test).
  */
-const DRINKERS: Readonly<Record<string, readonly [record: number, look: string, line: string]>> = {
-  '6.14': [
-    7,
-    'You meet a fighter at the counter, deep in his cups.',
-    'He says: Joe? Yonder. I drink with him, friend - I do not speak for him.',
-  ],
-  '6.17': [7, 'You meet a fighter, unsteady on his feet.', 'He says: The tavern is that way, I am sure of it. Or it was.'],
+const STAND_INS: Readonly<Record<string, readonly [record: number, look: string, line: string]>> = {
+  '6.14': [7, 'You meet a fighter at the bar, deep in his cups.', 'He says: Joe? Yonder. I drink with him - I do not speak for him.'],
+  '6.17': [7, 'You meet a fighter, unsteady on his feet.', 'He says: The tavern is that way, I am certain. Or nearly so.'],
+  '8.2': [16, 'You meet a druid gathering herbs.', 'She says: The forest gives freely to those who take only what they need.'],
+  '8.3': [16, 'You meet a druid in a mossy cloak.', 'She says: Seek the eldest of our circle; she will answer thee better than I.'],
+  '8.4': [16, 'You meet a druid, eyes closed in thought.', 'She says: Hush. The trees are speaking, if thou wouldst but listen.'],
+  '8.5': [16, 'You meet a young druid.', 'She says: I am but a novice; the elders could tell thee more.'],
+  '8.9': [14, 'You meet a scribe with ink-stained fingers.', 'He says: I only set down in ink what is decided here.'],
+  '8.21': [7, 'You meet a druid, humming softly.', 'He says: Mmm... mmm...'],
+  '14.22': [2, 'You meet a watchman picking his teeth.', 'He says: Move along, stranger.'],
+  '14.23': [2, 'You meet a watchman leaning on his spear.', 'He says: Our sergeant does the talking. I do the standing.'],
+  '14.31': [1, 'You meet a surly watchman.', 'He says: Go on, then, and be quick.'],
+  '2.25': [6, 'You meet a watchman standing at attention.', 'He says: I may not speak while on watch.'],
+  '1.22': [5, 'You meet a scullion, flour to the elbows.', 'He says: Out of the way, if thou please! There is bread to bake.'],
 };
 
 export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null): Promise<void> {
@@ -659,7 +709,7 @@ export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null):
     return;
   }
   const slot = at(x, y);
-  const drinker = slot >= 0 ? DRINKERS[`${g.s.location}.${slot}`] : undefined;
+  const drinker = slot >= 0 ? STAND_INS[`${g.s.location}.${slot}`] : undefined;
   if (drinker && n.talk[slot] === drinker[0]) {
     g.talkingTo = slot;
     try {

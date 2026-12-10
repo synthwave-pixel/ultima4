@@ -16,11 +16,12 @@
  */
 
 import { syllables } from '../data/codexText.ts';
-import type { TalkRecord } from '../data/talk.ts';
+import { readTalk, type TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import { pay } from './karma/engine.ts';
 import { placeXp, QUEST_XP, questXp } from './questXp.ts';
 import { log } from './talk.ts';
+import { PLACE_FILES } from './town.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 
 /** A note: who said it, where (a place 1-16, a shrine 0x19-0x20, 0 Britannia), the move, and the clue words in it. */
@@ -242,10 +243,45 @@ function note(g: U4Game, who: string, place: number, text: string, words: string
  * the world map names it (journalPages.ts virtueLine, worldMap.ts knowsU4).
  */
 export function shrineHeard(g: U4Game, v: number): JournalNote | null {
-  const name = new RegExp(`\\b${g.data.exe.names[151 + v]}\\b`, 'i');
+  const name = virtueName(g, v);
   const notes = g.journal.notes;
-  for (let i = notes.length - 1; i >= 0; i--) if (notes[i].words.includes('shrine') && name.test(notes[i].text)) return notes[i];
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const n = notes[i];
+    if (n.words.includes('shrine') && (name.test(n.text) || tellersVirtue(g, n) === v)) return n;
+  }
   return null;
+}
+
+/** Virtue `v`'s name, a whole word. */
+const virtueName = (g: U4Game, v: number): RegExp => new RegExp(`\\b${g.data.exe.names[151 + v]}\\b`, 'i');
+
+/** Where a shrine lies, said: a way to go, or the isle, lake or bank it is on. */
+const WHERE = /\b(north|south|east|west|isle|lake|bank)\b/i;
+
+/**
+ * The virtue whose shrine a note's directions are to, where the note names none (the owner's, 2026-12-09): the one
+ * virtue its teller's whole conversation names - Yew's Druid's "to the east then north" is Justice's, as her job
+ * says; Minoc's Merida's, Trinsic's Dergin's and Vesper's Simple's theirs. The note one of a townsman's own lines (a
+ * reply after its question), saying where; null where the teller names no virtue or more than one. Read from the
+ * note as kept, so a note taken before this counts too.
+ */
+function tellersVirtue(g: U4Game, n: JournalNote): number | null {
+  if (n.place < 1 || n.place > 16 || !WHERE.test(n.text)) return null;
+  for (const r of placeTalk(g, n.place)) {
+    if (!r || !FIELDS.some((f) => flow(r[f]) && n.text.endsWith(flow(r[f])))) continue;
+    const all = flow([r.name, r.look, ...FIELDS.map((f) => r[f])].join(' '));
+    const named = [0, 1, 2, 3, 4, 5, 6, 7].filter((v) => virtueName(g, v).test(all));
+    return named.length === 1 ? named[0] : null;
+  }
+  return null;
+}
+
+const talks = new WeakMap<U4Game['data'], (TalkRecord | null)[][]>();
+/** A place's conversations (its TLK), read once. */
+export function placeTalk(g: U4Game, place: number): (TalkRecord | null)[] {
+  let all = talks.get(g.data);
+  if (!all) talks.set(g.data, (all = PLACE_FILES.map((f) => readTalk(g.data.files.get(`${f}.TLK`)))));
+  return all[place - 1];
 }
 
 /** The games a note was taken in since it was last told (journalNotice), and the move it was last told in. */

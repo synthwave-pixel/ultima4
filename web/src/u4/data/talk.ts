@@ -34,6 +34,13 @@ export interface TalkRecord {
   keyword2: string;
 }
 
+/**
+ * Who a conversation's topics heard are kept for (the Vocabulary's npc, words.ts markHeard): its record (1-16), past
+ * the 32 figures a place's map holds, so every figure given the same conversation has heard what one of them said
+ * (game/talk.ts topicHeard; the owner's, 2026-12-09). An older save keeps them by the figure.
+ */
+export const heardBy = (record: number): number => 100 + record;
+
 const ENTRY = 0x120;
 const TOPICS: Record<number, Topic> = { 3: 'job', 4: 'health', 5: 'keyword1', 6: 'keyword2' };
 const FIELDS = ['name', 'pronoun', 'look', 'job', 'health', 'answer1', 'answer2', 'question', 'yes', 'no', 'keyword1', 'keyword2'] as const;

@@ -11,9 +11,8 @@
  */
 
 import { runeLetter, syllables } from '../data/codexText.ts';
-import { readTalk } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
-import { clueFields, placeName, shrineHeard, VISION, whoIs, type JournalNote } from './journal.ts';
+import { clueFields, placeName, placeTalk, shrineHeard, VISION, whoIs, type JournalNote } from './journal.ts';
 import { FIRST_SHRINE, SPIRITUALITY } from './britFog.ts';
 import {
   companionHint,
@@ -36,7 +35,6 @@ import { hintGroups, poolBands, statLines } from './karma/hints.ts';
 import { readVirtue } from './karma/model.ts';
 import { buildSources } from './karma/sources.ts';
 import { ITEM } from './search.ts';
-import { PLACE_FILES } from './town.ts';
 import { bandWord } from './virtue.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
 
@@ -315,14 +313,6 @@ function companionJoined(g: U4Game, place: number): boolean {
   if (place < 5 || place > 12) return false;
   for (let i = 1; i < s.size; i++) if (s.members[i].cls === place - 5) return true;
   return false;
-}
-
-const talks = new WeakMap<U4Game['data'], ReturnType<typeof readTalk>[]>();
-/** A place's conversations (its TLK), read once. */
-function placeTalk(g: U4Game, place: number): ReturnType<typeof readTalk> {
-  let all = talks.get(g.data);
-  if (!all) talks.set(g.data, (all = PLACE_FILES.map((f) => readTalk(g.data.files.get(`${f}.TLK`)))));
-  return all[place - 1];
 }
 
 /** A note's heading: who said it, where (if not themselves), and the move. */
