@@ -339,6 +339,30 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.9
+
+The apps for Windows, macOS, Linux and Android; the web game is not
+updated with this release.
+
+- **Talking**: a topic is offered once its townsman has led to it, named
+  as they say it; everyday words and a song's next verse wait their turn,
+  and no topic is offered by a word that only looks like it (night for
+  Nightshade, black for the Black stone, "of course" for Courage). Every
+  topic can be reached with a controller.
+- **Riddles** are guessed from a few choices: Publius's, Tymus's, Lord
+  Terence's, Nigel's, Little Jon's, Jeremy's, Green Beard's and Lori's;
+  Presto's and Swindrik's among the reagents.
+- **Towns**: one of each named person, the rest stand-ins; a topic asked
+  of one is asked of all who share it; Health only where it leads.
+- **Jhelom**: its housekeeper, asked of the strange room, leaves its
+  locked doors unbarred (Story and Modern).
+- **The journal**: more of the shrines' whereabouts are taken down; a
+  stone named by its virtue is heard of; a rune's whereabouts, once told,
+  are on its line, and its hint names who knows until then.
+- **Quick fights**: a creature let go is shown without the hit, with the
+  flee sound; pirates always fight on the field; sleepers wake as a fight
+  ends (Story and Modern).
+
 ### v1.0.8
 
 The apps for Windows, macOS, Linux and Android; the web game is not
