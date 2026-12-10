@@ -2421,6 +2421,12 @@
     if (row.held) return true;
     if (!(await B.into(loc))) return false;
     if (loc === 1) await B.toFloor(1);
+    // Story's and Modern's Jhelom: its housekeeper (record 13), asked of the strange room, leaves its locked doors
+    // unbarred (keptDoors.ts) - asked before any key is bought.
+    if (loc === 7 && g.options.rules !== 'classic' && !B.path(row.x, row.y, { fields: true, ghosts: true })) {
+      await B.talkFloor([13]);
+      B.note('housekeeper asked', { open: !!B.path(row.x, row.y, { fields: true, ghosts: true }) });
+    }
     // No way at all, fields or none (Jhelom's locked door: its rune's only way in is a locked door and three fields;
     // B.path opens one only with a key held): keys bought at the guild first, then in again. Twice: a walk to the guild
     // given up on the way (a fight's) leaves the purse as it was.

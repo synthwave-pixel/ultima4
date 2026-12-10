@@ -9,6 +9,7 @@
  * words are the port's.
  */
 
+import { KEPT_PLACE } from './keptDoors.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { readTalk } from '../data/talk.ts';
 import { dungeonSpells, type CalledSpell } from './dungeonSpells.ts';
@@ -255,19 +256,26 @@ export const COMPANIONS_BARRED: Readonly<Partial<Record<number, Barred>>> = { 2:
 /** The things Search finds in a place so barred, by what Search's table calls them: the Lycaeum's book, Empath Abbey's mystic armour. */
 export const THINGS_BARRED: Readonly<Partial<Record<string, Barred>>> = { book: 'key', mysticArmour: 'key' };
 
-/** What a hint adds for a thing or person behind a locked door, or fields too. */
-const barredHint = (b: Barred | undefined): string =>
-  b === 'key'
-    ? ' A locked door stands in the way: bring a key.'
+/**
+ * What a hint adds for a thing or person behind a locked door, or fields too; `kept`, where the door is one Jhelom's
+ * housekeeper leaves unbarred under Story and Modern (keptDoors.ts), his to ask rather than a key to bring.
+ */
+const barredHint = (b: Barred | undefined, kept = false): string => {
+  const key = kept ? 'the housekeeper keeps its key' : 'bring a key';
+  return b === 'key'
+    ? ` A locked door stands in the way: ${key}.`
     : b === 'keyAndFields'
-      ? ' A locked door and energy fields stand in the way: bring a key, and a spell to clear the fields.'
+      ? ` A locked door and energy fields stand in the way: ${key}, and ${kept ? 'a spell clears' : 'a spell to clear'} the fields.`
       : '';
+};
+/** Whether place `place`'s locked door is one its housekeeper keeps, under the rules in play (keptDoors.ts: Jhelom's). */
+const keptAt = (g: U4Game, place: number): boolean => g.options.rules !== 'classic' && place === KEPT_PLACE;
 
 /** Where a virtue's rune lies: the town to search in (D_2904's), never the square; and who tells of it. */
 export function runeHint(g: U4Game, v: number): string {
   const row = g.data.exe.items.search.runes.find((r) => r.bit === 1 << v);
   const town = row ? placeCalled(g, row.place) : '';
-  return `Its rune lies hidden in ${town}: ${ask(g, RUNE_TELLERS[v])} knows where.${barredHint(RUNES_BARRED[v])}`;
+  return `Its rune lies hidden in ${town}: ${ask(g, RUNE_TELLERS[v])} knows where.${barredHint(RUNES_BARRED[v], !!row && keptAt(g, row.place))}`;
 }
 
 /** A stone's hint: a dungeon's, its dungeon (D_0884's order); the white and black, who knows - once `known`. */
@@ -540,5 +548,5 @@ export function tips(g: U4Game): Tip[] {
 /** A companion's hint: their calling, town and virtue. */
 export function companionHint(g: U4Game, cls: number): string {
   const exe = g.data.exe;
-  return `A ${exe.classNames[cls].toLowerCase()} of ${placeCalled(g, 5 + cls)}, who joins one of enough ${exe.names[151 + cls]}.${barredHint(COMPANIONS_BARRED[cls])}`;
+  return `A ${exe.classNames[cls].toLowerCase()} of ${placeCalled(g, 5 + cls)}, who joins one of enough ${exe.names[151 + cls]}.${barredHint(COMPANIONS_BARRED[cls], keptAt(g, 5 + cls))}`;
 }

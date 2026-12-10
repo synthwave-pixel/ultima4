@@ -8,6 +8,7 @@
  * dungeon.ts.
  */
 
+import { openKept } from './keptDoors.ts';
 import type { AvatarTables } from '../data/avatarExe.ts';
 import { readNpcs, readTown, worldTile, type Npcs } from '../data/maps.ts';
 import { readTalk, type TalkRecord } from '../data/talk.ts';
@@ -88,6 +89,7 @@ export function load(g: U4Game, file: string, floor: 1 | 2): void {
   const town = readTown(g.data.files.get(`${file}.ULT`));
   g.monsters = town.npcs;
   g.town = { map: town.map, talk: readTalk(g.data.files.get(`${PLACE_FILES[g.s.location - 1]}.TLK`)), floor, door: null };
+  openKept(g); // Jhelom's doors its housekeeper has left unbarred (Story and Modern)
 }
 
 /** U4_LOC.H: Moonglow, the first of the eight towns, each its virtue's (Honesty's first). */

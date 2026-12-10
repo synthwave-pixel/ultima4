@@ -136,11 +136,16 @@ describe('what bars a rune or a companion (journalHints.ts RUNES_BARRED, COMPANI
       const i = t.monsters.talk.indexOf(1); // TLK_join's companion: the town's record 1
       expect([cls, barred(place)(t.monsters.x[i], t.monsters.y[i])]).toEqual([cls, COMPANIONS_BARRED[cls]]);
     }
+    // Classic's: a key to bring; Story's and Modern's, the housekeeper's to ask (keptDoors.test).
+    g.options.rules = 'classic';
     expect(runeHint(g, 2)).toMatch(/a key, and a spell to clear the fields\.$/);
     expect(runeHint(g, 0)).not.toMatch(/locked/);
     expect(companionHint(g, 2)).toMatch(/A locked door stands in the way: bring a key\.$/);
     expect(companionHint(g, 0)).not.toMatch(/locked/);
     expect(hints(g).places).toMatch(/locked doors/);
+    g.options.rules = 'story';
+    expect(runeHint(g, 2)).toMatch(/the housekeeper keeps its key, and a spell clears the fields\.$/);
+    expect(companionHint(g, 2)).toMatch(/the housekeeper keeps its key\.$/);
   });
   it('is what the places’ maps put between the way in and each thing Search finds there (THINGS_BARRED), and the hints say so', () => {
     const { g } = party(1);

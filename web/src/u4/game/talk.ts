@@ -14,6 +14,7 @@
  * What is said is learnt from as it is shown.
  */
 
+import { KEPT_LINE, keepsDoors, openKept } from './keptDoors.ts';
 import { choose, amount, restoreView, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import { K, Pad } from '../../game/io.ts';
@@ -645,6 +646,11 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
       const lead = TOPIC_OF[said] && leadOf(g, id, TOPIC_OF[said]);
       if (lead) pay(g, lead, say);
       await answer(g, r, nameOf(g, slot, r), said, movedSince(g, before));
+      // Jhelom's housekeeper on the strange room: its doors left unbarred (keptDoors.ts; Story and Modern).
+      if (keepsDoors(g, slot, said)) {
+        openKept(g);
+        await says(g, KEPT_LINE);
+      }
     }
     if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) await question(g, r, slot);
   }
