@@ -179,7 +179,7 @@ export function cluesIn(g: U4Game, said: string): string[] {
 }
 
 /** The fields of a record, as C_A4B4 answers them. */
-type Field = 'job' | 'health' | 'answer1' | 'answer2' | 'question' | 'yes' | 'no';
+export type Field = 'job' | 'health' | 'answer1' | 'answer2' | 'question' | 'yes' | 'no';
 const FIELDS: Field[] = ['job', 'health', 'answer1', 'answer2', 'question', 'yes', 'no'];
 
 /** A clue of a record: the fields that tell it (the reply's either), and the clue words it is kept under. */
@@ -253,6 +253,41 @@ export function shrineHeard(g: U4Game, v: number): JournalNote | null {
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
     if (n.words.includes('shrine') && (name.test(n.text) || tellersVirtue(g, n) === v)) return n;
+  }
+  return null;
+}
+
+/**
+ * The lines that tell where each virtue's rune lies (Honesty's first): their teller (a place 1-16, a record 1-16) and
+ * the field - Yew's Talfourd's penance in a cell, not his "hidden well"; Humility's from either of Paws's two.
+ */
+export const RUNE_WHERE: readonly (readonly [place: number, record: number, field: Field][])[] = [
+  [[5, 15, 'answer2']],
+  [[6, 5, 'answer2']],
+  [[7, 11, 'answer2']],
+  [[8, 5, 'no']],
+  [[9, 13, 'answer2']],
+  [[10, 7, 'answer2']],
+  [[11, 13, 'answer2']],
+  [
+    [13, 10, 'answer2'],
+    [13, 9, 'answer1'],
+  ],
+];
+
+/**
+ * The newest note that tells where virtue `v`'s rune lies (RUNE_WHERE's lines; the owner's, 2026-12-10): heard, the
+ * rune's journal line says so and its hint names the town it lies in (journalHints.ts runeHint), till then only who
+ * knows. Read from the notes as kept, so a note taken before this counts too.
+ */
+export function runeHeard(g: U4Game, v: number): JournalNote | null {
+  const notes = g.journal.notes;
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const n = notes[i];
+    if (
+      RUNE_WHERE[v].some(([place, record, f]) => n.place === place && n.text.endsWith(flow(placeTalk(g, place)[record - 1]?.[f] ?? '\0')))
+    )
+      return n;
   }
   return null;
 }

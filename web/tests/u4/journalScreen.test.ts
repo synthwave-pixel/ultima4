@@ -71,9 +71,9 @@ describe("the journal's screen (journalScreen.ts)", () => {
     expect(menus).toContain('Journal');
     expect(menus).toContain('Runes');
     expect(g.s.moves).toBe(300);
-    // The hint of Honesty's rune, the bar's first line, in the log: the town to search, who knows - never the square.
+    // The hint of Honesty's rune, the bar's first line, in the log: who knows, its town only once told (runeHeard).
     expect(honesty.startsWith(data.exe.names[151])).toBe(true);
-    expect(said(p)).toMatch(new RegExp(`Hint: Its rune lies hidden in ${data.exe.placeNames[4]}`));
+    expect(said(p)).toMatch(new RegExp(`Hint: [A-Z][a-z]+ of ${data.exe.placeNames[4]} knows where`));
     // Each line's state at the list's foot: the runes' "A mystery...".
     expect(said(p)).toContain('A mystery...');
   });

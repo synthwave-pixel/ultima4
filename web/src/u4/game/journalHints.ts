@@ -15,7 +15,7 @@ import { readTalk } from '../data/talk.ts';
 import { dungeonSpells, type CalledSpell } from './dungeonSpells.ts';
 import { gremlinTakes } from './foes.ts';
 import type { U4Game } from './game.ts';
-import { flow } from './journal.ts';
+import { flow, runeHeard } from './journal.ts';
 import { poisonKills, starvation } from '../../game/settings.ts';
 import { PLACE_FILES } from './town.ts';
 import { questRules } from './questXp.ts';
@@ -271,11 +271,16 @@ const barredHint = (b: Barred | undefined, kept = false): string => {
 /** Whether place `place`'s locked door is one its housekeeper keeps, under the rules in play (keptDoors.ts: Jhelom's). */
 const keptAt = (g: U4Game, place: number): boolean => g.options.rules !== 'classic' && place === KEPT_PLACE;
 
-/** Where a virtue's rune lies: the town to search in (D_2904's), never the square; and who tells of it. */
+/**
+ * Where a virtue's rune lies: who knows, till their words are heard (journal.ts runeHeard; the owner's, 2026-12-10: the
+ * quest followed, Spirituality's castle and Humility's Paws not given away); then the town to search in (D_2904's),
+ * never the square.
+ */
 export function runeHint(g: U4Game, v: number): string {
   const row = g.data.exe.items.search.runes.find((r) => r.bit === 1 << v);
-  const town = row ? placeCalled(g, row.place) : '';
-  return `Its rune lies hidden in ${town}: ${ask(g, RUNE_TELLERS[v])} knows where.${barredHint(RUNES_BARRED[v], !!row && keptAt(g, row.place))}`;
+  const barred = barredHint(RUNES_BARRED[v], !!row && keptAt(g, row.place));
+  if (!runeHeard(g, v)) return `${ask(g, RUNE_TELLERS[v])} knows where its rune lies.${barred}`;
+  return `Its rune lies hidden in ${row ? placeCalled(g, row.place) : ''}.${barred}`;
 }
 
 /** A stone's hint: a dungeon's, its dungeon (D_0884's order); the white and black, who knows - once `known`. */

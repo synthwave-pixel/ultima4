@@ -5,7 +5,9 @@ import { readTown } from '../../src/u4/data/maps.ts';
 import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { flow, heard, shrineHeard } from '../../src/u4/game/journal.ts';
+import { flow, heard, runeHeard, shrineHeard } from '../../src/u4/game/journal.ts';
+import { runeHint } from '../../src/u4/game/journalHints.ts';
+import { journalTop } from '../../src/u4/game/journalPages.ts';
 import { healthLeads, standIn, talkTo } from '../../src/u4/game/talk.ts';
 import { enter, load, PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -295,5 +297,57 @@ describe('a shrine’s whereabouts told by someone whose talk is of its virtue (
     const { g } = meet(YEW, 1);
     g.journal.notes.push({ who: 'Druid', place: YEW, text: flow(g.town!.talk[15]!.answer2), move: 0, words: ['shrine'] });
     expect(shrineHeard(g, 3)).not.toBeNull();
+  });
+});
+
+describe('a rune’s whereabouts heard (journal.ts runeHeard; the owner’s, 2026-12-10)', () => {
+  const told = (loc: number, rec: number, field: 'answer1' | 'answer2' | 'no'): U4Game => {
+    const slot = npcsOf(loc, 1).talk.indexOf(rec);
+    const { g } = meet(loc, slot);
+    g.talkingTo = slot;
+    heard(g, g.town!.talk[rec - 1]![field]);
+    return g;
+  };
+  /** The line that says where each virtue's rune lies: its teller, and the field. */
+  const WHERE: [number, number, 'answer1' | 'answer2' | 'no'][] = [
+    [5, 15, 'answer2'],
+    [6, 5, 'answer2'],
+    [7, 11, 'answer2'],
+    [8, 5, 'no'],
+    [9, 13, 'answer2'],
+    [10, 7, 'answer2'],
+    [11, 13, 'answer2'],
+    [13, 10, 'answer2'],
+  ];
+  const lies = (v: number): number => data.exe.items.search.runes.find((r) => r.bit === 1 << v)!.place;
+  const runes = (g: U4Game) => journalTop(g).find((l) => l.label.startsWith('Runes'))!.open!.lines;
+
+  it('hides the town in the hint till heard: only who knows; then the town, the page’s line heard where', () => {
+    WHERE.forEach(([loc, rec, field], v) => {
+      const { g } = meet(loc, 0);
+      expect(runeHeard(g, v), `${v}`).toBeNull();
+      expect(runeHint(g, v), `${v}`).toMatch(/knows where its rune lies/);
+      expect(runeHint(g, v), `${v}`).not.toMatch(/lies hidden in/);
+      const heardIt = told(loc, rec, field);
+      expect(runeHeard(heardIt, v)?.text, `${v}`).toContain(flow(heardIt.town!.talk[rec - 1]![field]));
+      expect(runeHint(heardIt, v), `${v}`).toMatch(/^Its rune lies hidden in /);
+      expect(runes(heardIt)[v].note, `${v}`).toBe('Heard where.');
+      expect(
+        [0, 1, 2, 3, 4, 5, 6, 7].filter((o) => runeHeard(heardIt, o)),
+        `${v}`,
+      ).toEqual([v]);
+      expect(lies(v)).toBeGreaterThan(0);
+    });
+  });
+
+  it('keeps Spirituality’s castle and Humility’s Paws out of the hint till told', () => {
+    const { g } = meet(11, 0);
+    expect(runeHint(g, 6)).not.toMatch(/castle/);
+    expect(runeHint(told(11, 13, 'answer2'), 6)).toMatch(/castle/);
+    expect(runeHint(told(13, 9, 'answer1'), 7)).toMatch(/^Its rune lies hidden in Paws/); // Wheatpin too
+  });
+
+  it('takes Talfourd’s "hidden well" for nothing: his penance in a cell says where', () => {
+    expect(runeHeard(told(8, 5, 'answer2'), 3)).toBeNull();
   });
 });

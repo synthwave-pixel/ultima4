@@ -12,7 +12,7 @@
 
 import { runeLetter, syllables } from '../data/codexText.ts';
 import type { U4Game } from './game.ts';
-import { clueFields, placeName, placeTalk, shrineHeard, VISION, whoIs, type JournalNote } from './journal.ts';
+import { clueFields, placeName, placeTalk, runeHeard, shrineHeard, VISION, whoIs, type JournalNote } from './journal.ts';
 import { FIRST_SHRINE, SPIRITUALITY } from './britFog.ts';
 import {
   companionHint,
@@ -115,6 +115,7 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   if (found) state.push('Shrine found.');
   else if (told) state.push('Shrine: heard where.');
   if (rune) state.push('Rune held.');
+  else if (runeHeard(g, v)) state.push('Rune: heard where.');
   if (mantra) state.push(`Mantra: ${mantra.toUpperCase()}.`);
   else if (turned) state.push(`Mantra heard: ${turned.toUpperCase()}.`);
   if (seen.length) state.push(`Visions seen: ${seen.length}.`);
@@ -175,7 +176,13 @@ function virtueLine(g: U4Game, v: number): JournalLine {
 function runeLines(g: U4Game): JournalLine[] {
   return EIGHT.map((v) => {
     const held = (g.s.runes & (1 << v)) !== 0;
-    return { ...row(virtueName(g, v), held ? 'held' : ''), note: held ? 'Held.' : MYSTERY, hint: runeHint(g, v) };
+    const told = held ? null : runeHeard(g, v);
+    return {
+      ...row(virtueName(g, v), held ? 'held' : ''),
+      note: held ? 'Held.' : told ? 'Heard where.' : MYSTERY,
+      hint: runeHint(g, v),
+      ...(told ? { read: [{ text: `${told.text} (${told.who}, ${placeName(g, told.place)})`, dim: false }] } : {}),
+    };
   });
 }
 
