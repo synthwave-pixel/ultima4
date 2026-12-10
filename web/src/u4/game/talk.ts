@@ -34,6 +34,7 @@ import { buildSources } from './karma/sources.ts';
 import { inTint, logMark } from './karma/tint.ts';
 import { heard, journalNotice, mantrasHeard, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
+import { learnPhrases, offeredWord, ownWords, RIDDLES, TOPIC_RULES, type Riddle } from './topicRules.ts';
 import { playEffect } from '../audio/effects.ts';
 import { enhanced } from './enhanced.ts';
 import { lookAt } from './look.ts';
@@ -141,6 +142,7 @@ function learnWords(g: U4Game, text: string): void {
   g.words.learn(g, text);
   learnTurned(g, text);
   learnSpaced(g, text);
+  learnPhrases(g.words, text, g.data.exe.shops.pub.topics);
   mantrasHeard(g);
 }
 
@@ -237,14 +239,14 @@ const askerOf = (g: U4Game, slot: number): string => `${g.s.location}.${g.monste
  * Modern's karma (karma/answers.ts): truth, or a lie and then the truth, the reply tinted for the karma it moved; a
  * beggar's plea answered Yes kept for the alms that follow.
  */
-async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
+async function question(g: U4Game, r: TalkRecord, slot: number): Promise<boolean | null> {
   await says(g, r.question);
   const id = askerOf(g, slot);
   // Story asks before a boast or a lie would lose an Eighth (decision 5), the question asked again on No.
   let yes: boolean | null;
   for (;;) {
     yes = await yesNo(g);
-    if (yes === null) return;
+    if (yes === null) return null;
     if (await keepsEighth(g, answerRisk(g, id, yes))) break;
   }
   log(g, `You say: ${yes ? 'Yes' : 'No'}`);
@@ -264,26 +266,19 @@ async function question(g: U4Game, r: TalkRecord, slot: number): Promise<void> {
     if (r.humility && tierPays(g)) deed(g, 'humble', say);
     await says(g, r.no, moved);
   }
+  return yes;
 }
 
 /**
- * The riddles whose answer 1985 had typed after the question, a word nothing before teaches (the owner's, 2026-12-09,
- * every mode, with the menus): Presto's - what his jinx, kill and view have in common, "What?" or "Guess!" - guessed
- * among the eight reagents, Nightshade his answer about it (his second keyword). By place and record.
- */
-const GUESSES: Readonly<Record<string, { title: string; right: string; topic: Said; wrong: string }>> = {
-  '11.4': { title: 'Thy guess', right: 'Nightshade', topic: 'keyword2', wrong: 'Ha! Wrong! Guess again!' },
-};
-
-/**
- * After the question, where it is a riddle (GUESSES) and the menus are the input: the guess, from the reagents'
- * names - the right one the topic it answers (said as the conversation says a topic), another the riddler's line, B
+ * A riddle's guess (topicRules.ts RIDDLES), where townsman `slot` has one asked `at` this point and the menus are the
+ * input: the right guess the topic it answers (said as the conversation says a topic), another the riddler's line, B
  * none. Typed, as 1985, the guess is the word typed at "Your Interest:".
  */
-async function guess(g: U4Game, r: TalkRecord, slot: number): Promise<Said | null> {
-  const riddle = GUESSES[`${g.s.location}.${g.monsters.talk[slot]}`];
+async function guess(g: U4Game, r: TalkRecord, slot: number, at: Riddle['at']): Promise<Said | null> {
+  const riddle = RIDDLES[`${g.s.location}.${g.monsters.talk[slot]}`];
   if (!riddle || g.options.input !== 'controller') return null;
-  const names = g.data.exe.reagentNames;
+  if (riddle.at !== at && !(riddle.at === 'question' && at === 'yes')) return null;
+  const names = riddle.options === 'reagents' ? g.data.exe.reagentNames : riddle.options;
   const i = await choose(
     g,
     riddle.title,
@@ -295,7 +290,8 @@ async function guess(g: U4Game, r: TalkRecord, slot: number): Promise<Said | nul
   await restoreView(g);
   if (i < 0) return null;
   log(g, names[i]);
-  if (names[i] === riddle.right) return riddle.topic;
+  const right = riddle.right[names[i]];
+  if (right) return right;
   await says(g, `${r.pronoun} says: ${riddle.wrong}`);
   return null;
 }
@@ -422,11 +418,8 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
     );
     return (masked ?? topics.find(([t]) => t && matches(t, typed)))?.[1] ?? ('' as Said);
   }
-  const own = new Set(
-    flow([r.name, r.look, r.job, r.health, r.answer1, r.answer2, r.question, r.yes, r.no].join(' '))
-      .toLowerCase()
-      .split(/[^a-z']+/),
-  );
+  const own = ownWords(r);
+  const place = `${g.s.location}.${g.monsters.talk[slot]}`;
   const heard = (n: string): boolean => topicHeard(g, slot, n);
   // No Look: A's menu's Look says how anyone looks, in the log (look.ts; the owner's, 2026-12-01). Typed, LOOK is
   // answered still, as 1985.
@@ -442,7 +435,8 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
     [k1, 'keyword1'],
     [k2, 'keyword2'],
   ] as const) {
-    const word = key(k) ? g.words.forStub(k, false, { own }) : null;
+    // What the menu offers it as, and when (topicRules.ts): its rule, the townsman's own word, or any that fits.
+    const word = key(k) ? offeredWord(g.words, k, own, TOPIC_RULES[`${place}.${key(k)}`], heard, said) : null;
     if (word) lines.push({ label: capitalWord(word), said, dim: heard(said) });
   }
   // Join for the place's companion alone, once his Job has been asked (the owner's, 2026-11-28, every mode: 8 of the
@@ -654,7 +648,7 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
   }
   /** The topic asked last: the menu opens on it again, not back on Name. */
   const bar: { said: Said | null } = { said: null };
-  /** A topic chosen otherwise than from the menu: a riddle's guess (GUESSES). */
+  /** A topic chosen otherwise than from the menu: a riddle's guess (topicRules.ts RIDDLES). */
   let guessed: Said | null = null;
   for (;;) {
     const said = guessed ?? (await interest(g, r, slot, bar));
@@ -689,9 +683,11 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
         await says(g, KEPT_LINE);
       }
     }
-    if (r.questionAfter && TOPIC_OF[said] === r.questionAfter) {
-      await question(g, r, slot);
-      guessed = await guess(g, r, slot);
+    // A riddle asked in a topic's answer (Publius's), else after the question, or its Yes (topicRules.ts RIDDLES).
+    if (said === 'keyword1') guessed = await guess(g, r, slot, 'keyword1');
+    if (!guessed && r.questionAfter && TOPIC_OF[said] === r.questionAfter) {
+      const yes = await question(g, r, slot);
+      if (yes !== null) guessed = await guess(g, r, slot, yes ? 'yes' : 'question');
     }
   }
   await says(g, 'Bye.');

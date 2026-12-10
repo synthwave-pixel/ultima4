@@ -134,7 +134,7 @@ const LONGER: Visit[] = [
     script: ['Ale', K.Right, K.Right, Pad.A, 'Black stone', 'No'],
     setup: (g) => {
       g.s.gold = 100;
-      g.words.add('black');
+      g.words.add('black stone');
     },
   },
   {

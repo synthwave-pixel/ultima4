@@ -31,6 +31,7 @@ import {
   type ShopView,
 } from './shops.ts';
 import { asked } from './merchantSpeech.ts';
+import { heardOf } from './topicRules.ts';
 import { atRisk } from './karma/engine.ts';
 import { ledger, owedTo } from './karma/vendors.ts';
 import { log, readLine } from './talk.ts';
@@ -147,7 +148,7 @@ async function topic(g: U4Game): Promise<number> {
     const typed = await readLine(g, '', 15);
     return typed ? topics.findIndex((t) => stub(t) === stub(typed)) : -1;
   }
-  const heard = topics.map((t, i) => (g.words.forStub(stub(t)) !== null ? i : -1)).filter((i) => i >= 0);
+  const heard = topics.map((t, i) => (heardOf(g.words, t) ? i : -1)).filter((i) => i >= 0);
   if (heard.length === 0) return -1;
   const i = await ask(
     g,

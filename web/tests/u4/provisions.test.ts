@@ -66,7 +66,7 @@ describe('the pub (SHP_pub)', () => {
     expect(said(p)).toMatch(/'Fraid I can't help ya there friend!/);
     const known = atShop(data, BRITAIN, 'pub');
     known.g.s.gold = 100;
-    known.g.words.add('black');
+    known.g.words.add('black stone');
     steps(known.g, known.p, ['Ale', K.Right, K.Right, Pad.A, 'Black stone', 'No']);
     await talkTo(known.g, known.dir, fakeView());
     expect(said(known.p)).toMatch(/Here's a mug of our best\. That'll be 2gp\. You pay\?/);
@@ -79,7 +79,7 @@ describe('the pub (SHP_pub)', () => {
   it('asks more gold where the rumour costs more', async () => {
     const { g, p, dir } = atShop(data, BRITAIN, 'pub');
     g.s.gold = 100;
-    g.words.add('black');
+    g.words.add('black stone');
     steps(g, p, ['Ale', K.Up, K.Up, K.Up, Pad.A, 'Black stone', K.Right, K.Up, K.Up, K.Up, K.Up, Pad.A, 'No']);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/That subject is a bit foggy, perhaps more gold will refresh my memory\. You give:/);

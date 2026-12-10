@@ -19,6 +19,7 @@ import { playSetPiece } from './music.ts';
 import { log, matches, readLine, says, unaskedFirst, yesNo } from './talk.ts';
 import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
+import { heardOf } from './topicRules.ts';
 import { movedSince, movesMark, pay } from './karma/engine.ts';
 
 /** mItems' bits (U4.H): the bell, book and candle; the key's three parts. */
@@ -169,8 +170,7 @@ async function asked(g: U4Game, bar: { asks: number | null }): Promise<number> {
   ];
   // (No Look: A's menu's Look says how he looks, in the log - look.ts; the owner's, 2026-12-01. Typed, it is answered.)
   for (let i = ANSWERED; i < topics.length; i++)
-    if (topics[i] !== 'look' && (i < ANSWERED + 3 || g.words.forStub(topics[i]) !== null))
-      lines.push({ label: named(i), asks: i, dim: heard(i) });
+    if (topics[i] !== 'look' && (i < ANSWERED + 3 || heardOf(g.words, topics[i]))) lines.push({ label: named(i), asks: i, dim: heard(i) });
   // What has not been asked first, Help and Health leading; the bar on the first line (talk.ts unaskedFirst, Ultima V's).
   const shown = unaskedFirst(
     lines,

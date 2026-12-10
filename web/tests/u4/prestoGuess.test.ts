@@ -37,7 +37,7 @@ function meetPresto() {
 const presto = readTalk(data.files.get(`${PLACE_FILES[SKARA - 1]}.TLK`))[PRESTO - 1]!;
 const flat = (s: string): string => s.replace(/\s+/g, ' ');
 
-describe("Presto's guess (talk.ts GUESSES)", () => {
+describe("Presto's guess (topicRules.ts RIDDLES)", () => {
   it('is his: Spells asks it, and nightshade is no word known before', () => {
     expect(presto.name).toBe('Presto');
     expect(presto.keyword2.trim()).toBe('NIGH');

@@ -4,7 +4,7 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { applyPatches, TALK_FIXES } from '../../src/u4/data/patches.ts';
-import { readTalk } from '../../src/u4/data/talk.ts';
+import { heardBy, readTalk } from '../../src/u4/data/talk.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { healthLeads, talkTo } from '../../src/u4/game/talk.ts';
@@ -28,7 +28,7 @@ const BRITAIN = 6;
 const DEN = PLACE_FILES.indexOf('DEN') + 1;
 
 /** The labels of townsman `name`'s Your Interest menu in place `loc`, after `heard` was heard; B leaves. */
-async function topics(loc: number, name: string, heard: string[]): Promise<string[]> {
+async function topics(loc: number, name: string, heard: string[], asked: string[] = []): Promise<string[]> {
   const { g, p } = inPlace(data, loc);
   const records = g.town!.talk;
   const at = records.findIndex((r) => r?.name.replace(/\s+/g, ' ') === name);
@@ -39,6 +39,7 @@ async function topics(loc: number, name: string, heard: string[]): Promise<strin
   [g.s.x, g.s.y] = [n.x[slot] - 1, n.y[slot]];
   g.random = () => 0xfe; // never turns away, never names themself
   for (const h of heard) g.words.learn(g, h);
+  for (const t of asked) g.words.markHeard(loc, heardBy(at + 1), t);
   let shown: string[] = [];
   p.next = () => {
     if (g.menuShown?.title === 'Your Interest') shown = [...g.menuShown.labels];
@@ -72,8 +73,9 @@ describe('words heard as C_A4B4 hears them', () => {
     expect(await topics(BRITAIN, name, ['Beggars, begone! Thou mayst beg.'])).toContain('Beg');
   });
 
-  it('offers Brigant’s IT as It, never Items', async () => {
-    expect(await topics(DEN, 'Brigant', ['Such items, and it.'])).toContain('It');
+  it('offers Brigant’s IT as It once his health has said "Shove it!" - not for any "it" heard - never Items', async () => {
+    expect(await topics(DEN, 'Brigant', ['Such items, and it.'])).not.toContain('It');
+    expect(await topics(DEN, 'Brigant', ['Shove it!'], ['health'])).toContain('It');
     expect(await topics(DEN, 'Brigant', ['Such items as these.'])).not.toContain('Items');
   });
 

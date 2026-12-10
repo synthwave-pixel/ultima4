@@ -1739,6 +1739,8 @@
    * its No - but a humility question's No always (Ruling 3); a beggar given a gold piece once a visit where the party
    * has two or more; Take leave. Lord British: every topic, Help, Health (No where hurt); Take leave.
    */
+  /** Every riddle's right answer (topicRules.ts RIDDLES). */
+  const RIDDLE_ANSWERS = ['Nightshade', 'Mandrake', 'Nothing', 'Four', 'Truth', 'Recall', 'Garam', 'Earth', 'Hythloth', 'Nowhere'];
   const talkPolicy = (slot, record) => {
     const r = g.town.talk[record - 1];
     const who = `${g.s.location}.${record}`;
@@ -1787,8 +1789,13 @@
         return 'No';
       }
       if (m.title === 'How much?') return { dial: 1 };
-      // A riddle's guess (talk.ts GUESSES: Presto's, the reagent his spells share).
-      if (m.title === 'Thy guess') return 'Nightshade';
+      // A riddle's guess (topicRules.ts RIDDLES): its right answer, whichever menu asks it.
+      const right = L.find((l) => RIDDLE_ANSWERS.includes(l));
+      if (
+        right &&
+        ['Thy guess', 'Thy answer', 'How many?', 'Which book?', 'The spell', 'Who?', 'Thy world', 'Which?', 'Where?'].includes(m.title)
+      )
+        return right;
       if (m.title === 'Thou asketh') {
         st.labels = L;
         const i = L.findIndex((l, k) => open(k) && !['Help', 'Health', 'Take leave'].includes(l));
