@@ -1720,11 +1720,15 @@
   /** karma/answers.ts: which answer is true (Story's and Modern's talk). */
   let answersMod = null;
   void import('/src/u4/game/karma/answers.ts').then((m) => (answersMod = m));
+  let talkGame = null;
+  void import('/src/u4/game/talk.ts').then((m) => (talkGame = m));
+  /** Everyone here with a conversation: [slot, x, y, record] - not a stand-in (talk.ts standIn), who has none of their own. */
   B.people = () => {
     const n = g.monsters;
     const out = [];
     if (!g.town) return out;
-    for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.talk[i] && g.town.talk[n.talk[i] - 1]) out.push([i, n.x[i], n.y[i], n.talk[i]]);
+    for (let i = 0; i < 32; i++)
+      if (n.baseTile[i] && n.talk[i] && g.town.talk[n.talk[i] - 1] && !talkGame?.standIn(g, i)) out.push([i, n.x[i], n.y[i], n.talk[i]]);
     return out;
   };
   const beggar = (slot) => g.monsters.baseTile[slot] === 0x58;

@@ -6,7 +6,7 @@ import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { flow, heard, shrineHeard } from '../../src/u4/game/journal.ts';
-import { healthLeads, talkTo } from '../../src/u4/game/talk.ts';
+import { healthLeads, standIn, talkTo } from '../../src/u4/game/talk.ts';
 import { enter, load, PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -98,6 +98,7 @@ describe('the townsfolk 1985 gave one conversation twice or more (the owner’s,
           const { g, p } = meet(loc, slot, floor);
           drive(g, p, []);
           await talkTo(g, 'E');
+          expect(standIn(g, slot), `${loc}.${floor}.${slot}`).toBe(!/Your Interest/.test(p.log)); // the pilot's own test
           if (!/Your Interest/.test(p.log)) {
             found.push(`${loc}.${floor}.${slot}`);
             // A look and one line of its own, said by the record's own pronoun; never the record's name nor its look.

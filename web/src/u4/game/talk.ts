@@ -681,6 +681,9 @@ const STAND_INS: Readonly<Record<string, readonly [record: number, look: string,
   '1.22': [5, 'You meet a scullion, flour to the elbows.', 'He says: Out of the way, if thou please! There is bread to bake.'],
 };
 
+/** Whether townsman `slot` is a stand-in (STAND_INS): a look and a line, no conversation of their own. */
+export const standIn = (g: U4Game, slot: number): boolean => STAND_INS[`${g.s.location}.${slot}`]?.[0] === g.monsters.talk[slot];
+
 export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null): Promise<void> {
   const town = g.town;
   const [dx, dy] = STEP[dir];
