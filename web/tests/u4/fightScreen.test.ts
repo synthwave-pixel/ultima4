@@ -49,6 +49,48 @@ describe("the play screen's show in a fight", () => {
       expect(squares.get('4,5')).toBe(0x04); // gone
     });
 
+  describe('a missile over who it crosses (the owner’s, 2026-12-10)', () => {
+    /** The fight on the play screen, what draw.icon lays on it noted: "tile@px,py tint". */
+    function icons(tileSet: 'standard' | 'original') {
+      const f = field([[4, 5]]);
+      const on = onScreen(f, tileSet);
+      const laid: string[] = [];
+      f.p.draw.icon = (tile, x, y, size, _trim, tint) => {
+        laid.push(`${tile.toString(16)}@${x},${y}/${size}${tint === undefined ? '' : ` ${tint.toString(16)}`}`);
+        return true;
+      };
+      refresh(on.play);
+      return { ...on, f, laid };
+    }
+
+    it('in Enhanced keeps the member or foe under it, the missile laid over them', () => {
+      const { squares, view, laid, f } = icons('standard');
+      const [mx, my] = [f.b.party[0]!.x, f.b.party[0]!.y];
+      const member = squares.get(`${mx},${my}`);
+      view.show!.tile(mx, my, 0x4e); // a sphere
+      expect(squares.get(`${mx},${my}`)).toBe(member);
+      expect(laid).toEqual([`4e@${8 + mx * 16},${8 + my * 16}/16`]);
+      view.show!.tile(4, 5, 0x44); // a poison field, over the orc
+      expect(squares.get('4,5')).toBe(0xc0);
+      expect(laid[1]).toMatch(/^4e@72,88\/16 [0-9a-f]+$/); // the sphere, in the field's colour
+    });
+
+    it('gives every foe’s missile a mark of its own, the fields each their colour', () => {
+      const { view, laid } = icons('standard');
+      for (const t of [0x44, 0x45, 0x46, 0x47, 0x4c, 0x4f, 0x37, 0x4d]) view.show!.tile(4, 5, t);
+      expect(laid).toHaveLength(8);
+      expect(new Set(laid.slice(0, 6)).size).toBe(6);
+      expect(laid[6]).toBe('37@72,88/16'); // rocks as they are
+    });
+
+    it('in Retro lays it in their place, as 1985', () => {
+      const { squares, view, laid } = icons('original');
+      view.show!.tile(4, 5, 0x4e);
+      expect(squares.get('4,5')).toBe(0x4e);
+      expect(laid).toEqual([]);
+    });
+  });
+
   it('inverts a member’s row on the panel: its fifteen columns inside the frame, in either interface', () => {
     for (const [tileSet, right] of [
       ['original', 311],

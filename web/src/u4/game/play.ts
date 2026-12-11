@@ -58,6 +58,7 @@ import { attackable, attackAt, attackRisk, costsKarma, slotAt, takeFromMap, trol
 import { shipBoarded, startFight, type CombatView, type Ending } from './combat.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
+import { missileOver } from './shots.ts';
 import { autoShown } from './autocombat.ts';
 import { quickFight, type QuickView } from './quickFights.ts';
 import { Ctl } from '../../ui/text.ts';
@@ -254,6 +255,13 @@ export class U4Play implements MoveWorld {
     tile: (x, y, tile, shot) => {
       const i = y * 11 + x;
       const v = this.scene;
+      // Enhanced: a missile laid over who stands there, never in their place (shots.ts missileOver); Retro's, 1985's.
+      const over = enhanced(this.g) && this.g.draw.icon ? missileOver(this.g, tile, shot) : null;
+      if (over)
+        return drawSquares(this.g, v, () => {
+          fightMarks(this.g);
+          this.g.draw.icon?.(over.tile, 8 + x * 16, 8 + y * 16, 16, false, over.tint);
+        });
       const shown = v.shown.slice();
       shown[i] = tile;
       // The square the tile's own: no figure drawn over it, no one gliding there - but in Remastered (the owner's,
