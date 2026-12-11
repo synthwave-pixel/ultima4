@@ -442,9 +442,10 @@ function flee(g: U4Game, view: CombatView, i: number): void {
 /**
  * C_7AE3: member `i` steps `d` - fled past the edge, blocked by what cannot be stood on or by another ('stuck': "Blocked!"),
  * slowed by the ground or kept to a room's one exit ('blocked'); or, walking into a foe, 'foe' (the caller strikes it,
- * Ultima V's way).
+ * Ultima V's way). Into a member asleep, Story and Modern shake them awake, the turn spent and the stepper staying
+ * ('woke': the owner's, 2026-12-11) - Awaken kept for one out of reach; Classic's is "Blocked!", as 1985.
  */
-export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'moved' | 'blocked' | 'stuck' | 'fled' | 'foe' {
+export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'moved' | 'blocked' | 'stuck' | 'fled' | 'foe' | 'woke' {
   const b = g.battle!;
   const at = b.party[i]!;
   const [x, y] = [at.x + STEP[d][0], at.y + STEP[d][1]];
@@ -455,7 +456,13 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
   }
   if (foeAt(b, x, y) >= 0) return 'foe';
   const t = b.field[y * 11 + x];
-  if (memberAt(b, x, y) >= 0 || !walkable(t)) {
+  const other = memberAt(b, x, y);
+  if (other >= 0 && g.s.members[other].status === 'S' && g.options.rules !== 'classic') {
+    wake(g, other);
+    view.say(`${g.s.members[other].name} wakes!`);
+    return 'woke';
+  }
+  if (other >= 0 || !walkable(t)) {
     view.say('Blocked!');
     soundAfter(g, 'blocked');
     return 'stuck';

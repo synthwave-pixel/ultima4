@@ -1479,6 +1479,10 @@ The Modern full run's Reaper room, ruled by the owner: options (b) and (c) above
   and marks the dead, and C_96B9 (U4_AI.C:116-140) adds the sound and the death's words - neither touches a sleeper's
   'S'. In a fight a sleeper wakes only by C_5D14's roll (outside one, also by the march's and the dungeon's rolls,
   U4_MAIN.C:124, U4_DNG.C:134).
+- **Bump to wake (the owner's, 2026-12-11).** In Story and Modern a member stepping into a sleeping member shakes
+  them awake ("<name> wakes!"), the stepper's turn spent and the stepper staying; the woken keep their next turn as
+  any who wakes. Awaken stays the way to wake one out of reach. Classic is 1985's "Blocked!" (C_7AE3 blocks any
+  member's square).
 - **The odds.** The Reaper room measured again (`tools/sim/u4sleep.ts`: the Abyss's room 34, its nine Reapers and its
   first Gazer, three members of the Late stage on the field and all asleep, 200 runs): the first member's turn comes
   after 3.3 rounds on average in Story and Modern (median 2, 95th percentile 9, the longest 14), against Classic's 6.8
