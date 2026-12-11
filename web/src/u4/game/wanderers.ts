@@ -379,6 +379,7 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
     // On foot on its square (X-it at sea), the party is carried off aboard the ship it stood on (C_7918 sets the ship).
     const carried = on && t === WHIRLPOOL && g.s.transport === ON_FOOT;
     if (on && t === WHIRLPOOL) {
+      g.whirled = { x: g.s.x, y: g.s.y, facing: isShip(g.s.transport) ? g.s.transport : SHIP_W };
       [g.s.x, g.s.y] = [0x7f, 0x4e];
       soundAfter(g, 'whirlpool');
       if (partyHit(g, say, harmFor(g, 'whirlpool'))) return;
@@ -389,6 +390,31 @@ export function hazards(g: U4Game, say: (text: string) => void): void {
     }
     swallow(g, i, carried);
   }
+}
+
+/** Where a whirlpool took the party from (hazards): its square, and the ship's facing there. */
+export interface Whirled {
+  x: number;
+  y: number;
+  facing: number;
+}
+
+/** A quarter turn of the ship in the whirlpool, and the least it turns: once round, a sound or none. */
+const SPIN_MS = 90;
+const SPIN_LEAST = 4;
+
+/**
+ * Enhanced: the ship taken by a whirlpool spins where it was (the owner's, 2026-12-10), clockwise from its facing - its
+ * four figures in turn, `show`n - while the whirlpool's sound plays (g.sounding), and once round at the least.
+ */
+export async function whirlSpin(g: U4Game, from: Whirled, show: (tile: number) => void): Promise<void> {
+  let done = false;
+  const sound = g.sounding.then(() => void (done = true));
+  for (let k = 0; !done || k < SPIN_LEAST; k++) {
+    show(SHIP_W + ((from.facing - SHIP_W + k) & 3));
+    await g.p.sleep(SPIN_MS);
+  }
+  await sound;
 }
 
 /**

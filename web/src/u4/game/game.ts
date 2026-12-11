@@ -18,6 +18,7 @@ import type { Battle } from './battle.ts';
 import { noAura, type Aura } from './aura.ts';
 import type { TownState } from './town.ts';
 import type { DungeonState } from './dungeon.ts';
+import type { Whirled } from './wanderers.ts';
 import { Vocabulary } from '../../game/words.ts';
 import { newVirtueState, type VirtueState } from './virtue.ts';
 import { newKarmaRecord, startsForClass, type KarmaRecord } from './karma/record.ts';
@@ -99,6 +100,8 @@ export class U4Game extends GameCore {
   questXp = new Set<string>();
   /** The development cheat Auto kill (cheats.ts): every foe falls at each member's turn while it is on (combat.ts). */
   autoKill = false;
+  /** Where a whirlpool took the party from this turn, and the ship's facing there (wanderers.ts hazards, whirlSpin). */
+  whirled: Whirled | null = null;
   /** The effects a rule that cannot wait has started, each after the last (sounding.ts soundAfter): done when all are. */
   sounding: Promise<void> = Promise.resolve();
   /**

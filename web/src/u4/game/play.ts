@@ -63,7 +63,20 @@ import { quickFight, type QuickView } from './quickFights.ts';
 import { Ctl } from '../../ui/text.ts';
 import { foesTurn } from './foes.ts';
 import { chestRisk, chestUnder, deftest, openChest, townChestBeside, type Square } from './chest.ts';
-import { afterStep, creaturesTurn, fire, fireRisk, follow, hazards, inWindow, spawn, windowAt, type Window } from './wanderers.ts';
+import {
+  afterStep,
+  creaturesTurn,
+  fire,
+  fireRisk,
+  follow,
+  hazards,
+  inWindow,
+  spawn,
+  whirlSpin,
+  windowAt,
+  type Whirled,
+  type Window,
+} from './wanderers.ts';
 import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { townsfolkFigures } from './townLooks.ts';
@@ -562,6 +575,8 @@ export class U4Play implements MoveWorld {
 
   /** The far gate playing (sounding.ts gateFrame): its square on Britannia, and when the party came out of it. */
   private gateFx: { x: number; y: number; at: number } | null = null;
+  /** The ship spinning in a whirlpool (hazardsShown): where it was taken, and its figure of the moment - else null. */
+  private spin: { x: number; y: number; transport: number } | null = null;
   /** The far gate as the view last drew it: its square in the view, and the gate's pixels over it from `over` on. */
   private gateShown: { x: number; y: number; over: number } | null = null;
 
@@ -701,7 +716,8 @@ export class U4Play implements MoveWorld {
       }
       return;
     }
-    const s = this.p;
+    // A whirlpool's spin (hazardsShown): the view where it took the ship, the ship in the facing of the moment.
+    const s = this.spin ? { ...this.p, ...this.spin } : this.p;
     const town = this.g.town;
     const map = town ? townWindow(town.map, s.x, s.y) : worldWindow(this.g.world, s.x, s.y);
     // The map's own squares, before anything is laid on them: the ground a figure stands on (viewArt.ts).
@@ -918,6 +934,30 @@ export class U4Play implements MoveWorld {
   }
 
   /** While a key is waited for: the water flowing and the creatures' frames, the view drawn again. */
+  /**
+   * C_7918 (wanderers.ts hazards) and its sounds waited out - in Enhanced, the ship a whirlpool takes spun where it was
+   * while the whirlpool's sound plays (whirlSpin), before the view goes to Lock Lake (the owner's, 2026-12-10).
+   */
+  private async hazardsShown(say: (text: string) => void): Promise<void> {
+    const g = this.g;
+    g.whirled = null;
+    hazards(g, say);
+    const from = g.whirled as Whirled | null; // set by hazards
+    g.whirled = null;
+    if (from && enhanced(g) && g.s.location === 0 && !partyDead(this.p)) {
+      try {
+        await whirlSpin(g, from, (transport) => {
+          this.spin = { x: from.x, y: from.y, transport };
+          this.refresh();
+        });
+      } finally {
+        this.spin = null;
+      }
+      this.refresh();
+    }
+    await g.sounding;
+  }
+
   private idle(): void {
     if (++this.idles < ANIMATE_IDLES) {
       // The far gate playing: drawn at every idle, at its own pace (sounding.ts gateFrame).
@@ -1912,14 +1952,12 @@ export class U4Play implements MoveWorld {
             if (partyDead(this.p)) raised(g, say);
             return g.s.location !== 0;
           };
-          hazards(g, say);
-          await g.sounding; // the whirlpool's or twister's sounds waited out (sounding.ts soundAfter)
+          await this.hazardsShown(say); // the whirlpool's or twister's sounds waited out (sounding.ts soundAfter)
           if (gone()) continue;
           await creaturesTurn(g, this.win, say, this.wind, (slot) => this.fightWith(slot, false, true));
           if (gone()) continue;
           spawn(g, this.win);
-          hazards(g, say);
-          await g.sounding;
+          await this.hazardsShown(say);
           gone();
         }
       }

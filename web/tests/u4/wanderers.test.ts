@@ -8,6 +8,7 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import {
+  whirlSpin,
   afterStep,
   creaturesTurn,
   fire,
@@ -339,6 +340,29 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     hazards(g, () => {});
     expect([g.s.x, g.s.y, g.s.transport]).toEqual([0x7f, 0x4e, 0x10]);
     expect(g.monsters.baseTile[9]).toBe(0);
+  });
+
+  it('notes where the whirlpool took the ship from, and the ship spins there till its sound ends (Enhanced, the owner’s)', async () => {
+    const { g } = game(sea, SHIP_N);
+    const from = [g.s.x, g.s.y];
+    put(g, 0, 0x8c, g.s.x, g.s.y);
+    g.random = () => 1;
+    hazards(g, () => {});
+    expect(g.whirled).toEqual({ x: from[0], y: from[1], facing: SHIP_N });
+    // The sound longer than a turn: the ship turns clockwise from its facing (north, east, south, west) till it ends.
+    let end!: () => void;
+    g.sounding = new Promise<void>((r) => (end = r));
+    const shown: number[] = [];
+    await whirlSpin(g, g.whirled!, (t) => {
+      shown.push(t);
+      if (shown.length === 6) end();
+    });
+    expect(shown.slice(0, 6)).toEqual([0x11, 0x12, 0x13, 0x10, 0x11, 0x12]);
+    // No sound (or a short one): a whole turn all the same.
+    g.sounding = Promise.resolve();
+    const quiet: number[] = [];
+    await whirlSpin(g, { x: 0, y: 0, facing: 0x10 }, (t) => void quiet.push(t));
+    expect(quiet).toEqual([0x10, 0x11, 0x12, 0x13]);
   });
 
   it('leaves a parked ship, horse or balloon alone under a whirlpool or twister in Story and Modern; Classic swallows it (the owner’s)', () => {
