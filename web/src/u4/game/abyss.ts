@@ -26,7 +26,7 @@ import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { codexChamber } from './codex.ts';
 import { movedSince, movesMark, pay } from './karma/engine.ts';
-import { logMark, tintSince } from './karma/tint.ts';
+import { knownInk, logMark, tintSince } from './karma/tint.ts';
 import { ITEM } from './search.ts';
 import { matches, readWord } from './talk.ts';
 import type { UseView } from './use.ts';
@@ -68,6 +68,8 @@ export const onAbyssAltar = (g: U4Game): boolean => g.s.location === ABYSS && !g
 /**
  * One of `words` answered: by a menu of the `offered` (their indexes; B none), or typed in Keyboard input and matched
  * on four letters (Escape or an empty line none). The index answered, -1 for a typed word none of them, null for none.
+ * In Story and Modern the word `mark` (the level's own, where offered) is marked and the cursor starts on it (the
+ * owner's, 2026-12-11: the answer is the party's to know - the virtues in the Abyss's order, the stone found for each).
  */
 async function answer(
   g: U4Game,
@@ -76,17 +78,20 @@ async function answer(
   words: string[],
   offered: number[],
   letters: number,
+  mark: number | null = null,
 ): Promise<number | null> {
   if (g.options.input !== 'controller') {
     const typed = await readWord(g, '', letters);
     if (!typed) return null;
     return words.findIndex((w) => matches(w, typed));
   }
+  const at = g.options.rules === 'classic' || mark === null ? -1 : offered.indexOf(mark);
+  const ink = knownInk(g);
   const i = await choose(
     g,
     title,
-    offered.map((k) => ({ label: words[k] })),
-    0,
+    offered.map((k, n) => (n === at && ink !== undefined ? { label: words[k], colour: ink } : { label: words[k] })),
+    Math.max(0, at),
   );
   view.draw();
   if (i < 0) return null;
@@ -123,14 +128,14 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   g.words.learn(g, question);
   const names = g.data.exe.names.slice(NAMES, NAMES + 8);
   const known = names.map((n, v) => (g.words.forStub(n, true) !== null ? v : -1)).filter((v) => v >= 0);
-  const v = await answer(g, view, 'Virtue', names, known, VIRTUE_LETTERS);
+  const v = await answer(g, view, 'Virtue', names, known, VIRTUE_LETTERS, z);
   if (v === null) return;
   if (v !== z) return view.say(noEffect);
   view.say(t.useStone);
   view.say(t.colour);
   const colours = g.data.exe.items.stoneColours;
   const held = colours.map((_, c) => c).filter((c) => s.stones & (1 << c));
-  const c = await answer(g, view, t.colour.replace(/:$/, ''), colours, held, COLOUR_LETTERS);
+  const c = await answer(g, view, t.colour.replace(/:$/, ''), colours, held, COLOUR_LETTERS, z);
   if (c === null) return;
   if (c < 0) return view.say(noEffect);
   if (!(s.stones & (1 << c))) return view.say(t.none);

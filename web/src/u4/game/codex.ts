@@ -39,8 +39,7 @@ import { matches, readWord, rubOut } from './talk.ts';
 import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
 import { logFit } from './logFit.ts';
-import { Colour } from '../../ui/colours.ts';
-import { enhanced } from './enhanced.ts';
+import { knownInk } from './karma/tint.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
 interface Chamber {
@@ -204,7 +203,8 @@ interface Picks {
  * Modern, every answer in Story. Classic marks nothing, as 1985.
  */
 function marked(g: U4Game, item: Item): Item {
-  return enhanced(g) ? { ...item, colour: Colour.virtueUp } : item;
+  const ink = knownInk(g);
+  return ink === undefined ? item : { ...item, colour: ink };
 }
 
 /** Whether Story or Modern marks the Word (its syllables heard), and Story alone the riddles and the last answer. */
@@ -337,6 +337,7 @@ async function aKey(g: U4Game): Promise<void> {
  */
 async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
   if (g.options.input !== 'controller') return typed(g);
+  if (g.options.rules !== 'classic') return infinityChosen(g, view);
   const codex = g.data.exe.codex;
   const letters = [...new Set(EIGHT.filter((v) => g.s.karma[v] === 0).map((v) => runeLetter(codex, v)))];
   const menu = (picked: string): Picks => {
@@ -358,6 +359,34 @@ async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
   for (;;) {
     const word = await spell(g, view, 'Answer:', menu);
     if (word !== null) return word;
+  }
+}
+
+/**
+ * Story's and Modern's last answer by controller (the owner's, 2026-12-11): one of six words, each one a player could
+ * believe of what the three principles join into - the answer among a world, a teaching, a foe and a home - rather
+ * than spelt; Story marks the answer and starts the cursor on it. B asks again (nothing lost); the word chosen is typed
+ * into the scroll, as a spelt one is.
+ */
+const LAST_WORDS = ['Sosaria', 'Karma', '', 'Eternity', 'Home', 'Mondain'];
+
+async function infinityChosen(g: U4Game, view: UseView): Promise<string> {
+  const word = g.data.exe.codex.infinity;
+  const answer = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  const at = LAST_WORDS.indexOf('');
+  const words = LAST_WORDS.map((w) => w || answer);
+  const mark = marksAll(g);
+  for (;;) {
+    const i = await chooseTwoColumns(
+      g,
+      'Answer:',
+      words.map((label, n) => (mark && n === at ? marked(g, { label }) : { label })),
+      mark ? at : 0,
+    );
+    view.draw();
+    if (i < 0) continue;
+    typeIn(g, `${words[i]}\n`);
+    return words[i];
   }
 }
 

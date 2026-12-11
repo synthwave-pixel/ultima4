@@ -456,7 +456,7 @@ describe('Ultima IV’s music at the end', () => {
       enter(g, () => {});
       const i = g.dungeon!.levels[7].indexOf(0xb0);
       [g.s.z, g.s.x, g.s.y, g.s.stones, g.s.flying] = [7, i & 7, i >> 3, 0xff, 99];
-      script(g, p, [...ALTAR, ...WORD, ...ELEVEN, Pad.A, ...'INFINITY', 'Done', ...Array<number>(11).fill(Pad.A)]);
+      script(g, p, [...ALTAR, ...WORD, ...ELEVEN, Pad.A, 'Infinity', ...Array<number>(11).fill(Pad.A)]);
       const use: UseView = { say: () => {}, panel: () => {}, draw: () => {} };
       await ranOut(useItem(g, use, 'stones'));
       const at = asked.findIndex(([t]) => t === T.Fanfare);

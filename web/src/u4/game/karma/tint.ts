@@ -11,6 +11,14 @@ import { Colour } from '../../../ui/colours.ts';
 import { enhanced } from '../enhanced.ts';
 import type { U4Game } from '../game.ts';
 
+/**
+ * The mark on an answer the party knows (the owner's, 2026-12-11: the Codex's Word, the Abyss's altars): the ink of a
+ * deed that raised the karma, in Story and Modern and the Standard look; undefined elsewhere.
+ */
+export function knownInk(g: U4Game): number | undefined {
+  return inkFor(g, 1) ?? undefined;
+}
+
 /** The log (talk.ts LOG, play.ts MESSAGES). */
 const LOG = 2;
 

@@ -208,7 +208,8 @@ function stoneLines(g: U4Game): JournalLine[] {
     const known = stoneKnown(g, i);
     return {
       ...(known ? row(colour, held ? 'held' : '') : { label: UNKNOWN }),
-      note: held ? 'Held.' : known ? 'Heard of.' : MYSTERY,
+      // Held, its virtue's (the altar it was found on, or the land's): the Abyss's altars ask it by virtue.
+      note: held ? `Held. ${virtueName(g, i)}'s stone.` : known ? 'Heard of.' : MYSTERY,
       hint: stoneHint(g, i, known),
     };
   });

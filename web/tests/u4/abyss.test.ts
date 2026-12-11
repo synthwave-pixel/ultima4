@@ -172,6 +172,44 @@ describe('the altars (C_0311 at 0x18)', () => {
     }
   });
 
+  it('marks the level’s virtue and stone in Story and Modern, the cursor on each; Classic as 1985 (the owner’s, 2026-12-11)', async () => {
+    for (const rules of ['modern', 'story', 'classic'] as const) {
+      const z = 3;
+      const { g, p } = onAltar(z);
+      g.options.rules = rules;
+      const inks: Record<string, number | undefined> = {};
+      const seen = script(g, p, [Pad.A, 'Use stones', VIRTUES[z], COLOURS[z]]);
+      const next = p.next!;
+      p.next = () => {
+        const m = g.menuShown;
+        if (m && (m.title === 'Virtue' || m.title === 'Color') && !(m.title in inks)) {
+          const cells = (g.text as unknown as { cells: { ch: string; fg: number; bg: number }[][] }).cells;
+          const word = m.title === 'Virtue' ? VIRTUES[z] : COLOURS[z];
+          const row = cells.find((r) =>
+            r
+              .map((c) => c.ch)
+              .join('')
+              .includes(word),
+          )!;
+          const c =
+            row[
+              row
+                .map((c) => c.ch)
+                .join('')
+                .indexOf(word)
+            ];
+          inks[m.title] = c.fg || c.bg; // (the bar's line inverse: its ink the background)
+        }
+        return next();
+      };
+      await ranOut(new U4Play(g).run());
+      const marks = rules !== 'classic';
+      expect(seen.find((m) => m.title === 'Virtue')!.at, rules).toBe(marks ? z : 0);
+      expect(seen.find((m) => m.title === 'Color')!.at, rules).toBe(marks ? z : 0);
+      expect(inks.Virtue === Colour.virtueUp && inks.Color === Colour.virtueUp, rules).toBe(marks);
+    }
+  });
+
   it('says the virtue and the colour chosen after their questions, as typed words were echoed', async () => {
     const { g, p, said, use } = onAltar(0);
     script(g, p, [VIRTUES[0], COLOURS[0]]);

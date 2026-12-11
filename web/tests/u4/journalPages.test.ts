@@ -502,7 +502,7 @@ describe("the journal's pages (journalPages.ts)", () => {
     g.journal.named.push('stone:1');
     g.s.stones = 1;
     expect(page(g, 'Stones')[0].label.startsWith(c[0])).toBe(true);
-    expect(page(g, 'Stones')[0].note).toBe('Held.');
+    expect(page(g, 'Stones')[0].note).toBe(`Held. ${exe.names[151]}'s stone.`);
     expect(page(g, 'Stones')[1]).toMatchObject({ label: c[1].padEnd(21), note: 'Heard of.' });
     // The white stone: the vision that tells of it seen, its teller named in the hint (none of its square).
     visionSeen(g, 6, 3);

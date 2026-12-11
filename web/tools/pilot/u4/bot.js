@@ -5729,8 +5729,11 @@
           if (picked === infinity) {
             await B.pick('Done');
             ending = 0;
-          } else if (!picked && whole) await B.pick(whole);
-          else {
+          } else if (!picked && whole) {
+            // The whole word offered (Story's and Modern's six, or Cheats' Add word): chosen, the answer taken.
+            await B.pick(whole);
+            ending = 0;
+          } else {
             const letter = m.labels.find((l) => l.toUpperCase() === infinity[picked.length]);
             if (!letter) {
               B.note('codex: letter not offered', { at: picked.length });

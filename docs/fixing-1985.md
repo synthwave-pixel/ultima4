@@ -1199,11 +1199,13 @@ dungeonPlay).
   stones are Used on it, the virtue that stems from its principles (the eighth: the one independent of them), then the
   stone, the level's own: "Hmm...No effect!" for a wrong one, "You have none!" for a colour not held, nothing for an
   empty answer; answered, the altar is a ladder down; on the eighth, the Codex. Nothing is lost for a wrong answer.
-- **The Codex's answers marked (the owner's, 2026-12-11).** By controller, in Story and Modern, the Word's next syllable
-  is drawn in the ink of a deed that raised the karma (the Standard look's) and the cursor starts on it - only where
-  the journal has it heard, as only the syllables heard are offered at all; a party that never heard one gets no mark.
-  Story marks every answer the same way: each of the eleven, and infinity's next letter (the runes' letters, which the
-  journal's virtues page shows) then Done. Classic marks nothing, as 1985 (codex.ts marked).
+- **The answers the party knows, marked (the owner's, 2026-12-11).** By controller, in Story and Modern, an answer the
+  journal holds is drawn in the ink of a deed that raised the karma (the Standard look's), the cursor started on it:
+  each Abyss altar's virtue and stone (the virtues in the Abyss's order; a held stone's journal line names its virtue),
+  and the Word's next syllable, only where the journal has it heard (a party that never heard one gets no mark). Story
+  marks the eleven too. The last answer, a puzzle rather than a note, is by controller in Story and Modern one of six
+  words that might be it (Sosaria, Karma, Infinity, Eternity, Home, Mondain), Story's marked; Classic spells it from the
+  runes' letters, marking nothing, as 1985 (abyss.ts answer, codex.ts marked, infinityChosen).
 - **By menus (the port's).** A's menu offers Enter on the mouth grey, "Can't!" its note, while a bit is missing, and
   Use first there while one of the three is still to use (as Search goes first where something lies). On an altar of
   the Abyss A's first line is "Use stones" (as U and the stones typed). The virtue is a menu of the eight the party

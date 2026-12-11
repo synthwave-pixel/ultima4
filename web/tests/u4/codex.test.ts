@@ -229,7 +229,7 @@ describe('the chamber (C_31F4)', () => {
 });
 
 describe('the ending (C_3025)', () => {
-  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, 'Done'];
+  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity'];
 
   it('plays the ending’s pages a key each, the pictures in the view, and goes back to the title - nothing saved', async () => {
     const reload = vi.fn();
@@ -283,6 +283,8 @@ describe('the ending (C_3025)', () => {
 /** The eleven's answers: the virtues, then Truth, Love and Courage. */
 const ALL = [...VIRTUES, ...data.exe.codex.principles.map((p) => p.charAt(0).toUpperCase() + p.slice(1))];
 const SPELT = [...'INFINITY'];
+/** Story's and Modern's last list by pad (codex.ts infinityChosen). */
+const LAST = ['Sosaria', 'Karma', 'Infinity', 'Eternity', 'Home', 'Mondain'];
 /** A run that may end in the ending's pages (Task 3) or with the keys run out there. */
 const played = (run: Promise<unknown>): Promise<void> =>
   run.then(
@@ -336,7 +338,7 @@ function union(names: string[]): Set<number> {
 const sorted = (s: Set<number>): number[] => [...s].sort((a, b) => a - b);
 
 describe('the ending’s waits for a key', () => {
-  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, 'Done'];
+  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity'];
 
   it('turns the cursor at each page’s, in Enhanced (a play-test of 2026-12-09: a wait with none looked hung)', async () => {
     vi.stubGlobal('location', { reload: vi.fn() });
@@ -415,6 +417,7 @@ describe('the eleven and infinity', () => {
 
   it('spells infinity from the runes’ letters, each pick shown, B rubbing out, no ninth', async () => {
     const { g, p, said, use } = atCodex();
+    g.options.rules = 'classic'; // spelt by pad in Classic alone
     const seen = script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, Pad.B, 'Y', 'Done']);
     await played(useItem(g, use, 'stones'));
     const letters = seen.filter((m) => m.title.startsWith('Answer:'));
@@ -434,6 +437,7 @@ describe('the eleven and infinity', () => {
 
   it('offers infinity whole at the top once it is known', async () => {
     const { g, p, said, use } = atCodex();
+    g.options.rules = 'classic'; // spelt by pad in Classic alone
     g.words.add('infinity');
     const seen = script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'infinity']);
     await played(useItem(g, use, 'stones'));
@@ -457,7 +461,7 @@ describe('the eleven and infinity', () => {
     }
     expect(end.returns[7]).toEqual([0xba, 0xab]);
     const { g, p, said, use } = atCodex();
-    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Done', 'N', 'Done', 'Y', 'Done']);
+    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Karma', 'Home', 'Mondain']);
     await useItem(g, use, 'stones');
     expect(inOrder(said, [c.whole, c.notPure, c.wholeAgain, c.notPure, c.wholeAgain, c.notUniverse])).toBe(true);
     expect([g.s.location, g.s.x, g.s.y]).toEqual([0, 0x59, 0x6a]);
@@ -501,7 +505,7 @@ function pictured(names: string[]): number[] {
 const differ = (px: Uint8Array, want: number[]): number => viewOf(px).filter((v, i) => v !== want[i]).length;
 
 describe('the review (plan 9d)', () => {
-  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, 'Done'];
+  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity'];
 
   it('takes a Word added in the chamber: B with nothing picked reads the syllables heard again (I1)', async () => {
     useLexicon(u4Lexicon(data));
@@ -655,6 +659,7 @@ describe('the review (plan 9d)', () => {
   it('rests the bar on Done after eight letters, infinity known whole or not (M3)', async () => {
     for (const known of [false, true]) {
       const { g, p, use } = atCodex();
+      g.options.rules = 'classic';
       if (known) g.words.add('infinity');
       const seen = script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT]);
       await ranOut(useItem(g, use, 'stones'));
@@ -699,7 +704,7 @@ describe('the review (plan 9d)', () => {
       events.push(t);
       said.push(t);
     };
-    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Done', ...SPELT, 'Done']);
+    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Eternity', 'Infinity']);
     await played(useItem(g, use, 'stones'));
     const i = events.indexOf(c.notPure, events.indexOf(c.whole));
     expect(events.slice(i - 1, i + 3)).toEqual([c.whole, c.notPure, 'sleep:750', c.wholeAgain]);
@@ -779,25 +784,25 @@ describe('the answers the party knows, marked (the owner’s, 2026-12-11)', () =
     expect(shown.every((m) => m.ink.every((i) => i !== Colour.virtueUp))).toBe(true);
   });
 
-  it('marks every answer in Story - the eleven and infinity’s letters - and none of the eleven in Modern', async () => {
+  it('marks every answer in Story - the eleven and infinity among the six - and none of the eleven in Modern', async () => {
     const story = atCodex();
     story.g.options.rules = 'story';
-    script(story.g, story.p, [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, 'Y', 'Done']);
+    script(story.g, story.p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity']);
     const answers = marks(story.g, story.p, 'Answer');
     await played(useItem(story.g, story.use, 'stones'));
     const eleven = answers.filter((m) => m.title === 'Answer');
     expect(eleven).toHaveLength(1); // one list, the same title: its first showing
     expect(eleven[0].at).toBe(0);
-    const letters = answers.filter((m) => m.title.startsWith('Answer:'));
-    expect(letters.map((m) => m.at)).toEqual([0, 1, 2, 0, 1, 0, 3, 4, 5]); // I N F I N I T Y, then Done
-    // (The eleven's last line, its bar's ink, stands in the text grid about the smaller box: the mark is among what is marked.)
-    letters.forEach((m, n) => expect(m.inMark).toContain([...'INFINITY', 'Done'][n]));
-    expect(eleven[0].inMark).toBe(ALL[0]);
+    expect(eleven[0].inMark).toContain(ALL[0]);
+    const last = answers.find((m) => m.title === 'Answer:')!;
+    expect(last.at).toBe(2);
+    expect(last.inMark).toContain('Infinity');
 
     const modern = atCodex();
-    script(modern.g, modern.p, [...ALTAR, ...WORD, ...ALL]);
+    const seen = script(modern.g, modern.p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity']);
     const none = marks(modern.g, modern.p, 'Answer');
-    await ranOut(useItem(modern.g, modern.use, 'stones'));
-    expect(none.every((m) => m.ink.every((i) => i !== Colour.virtueUp))).toBe(true);
+    await played(useItem(modern.g, modern.use, 'stones'));
+    expect(seen.find((m) => m.title === 'Answer:')!.labels).toEqual(LAST);
+    expect(none.every((m) => m.ink.every((ink) => ink !== Colour.virtueUp))).toBe(true);
   });
 });
