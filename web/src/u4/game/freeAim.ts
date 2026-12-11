@@ -134,7 +134,7 @@ export async function attackAt(g: U4Game, view: CombatView, i: number, x: number
   const d = distance(at.x, at.y, x, y);
   const shot = !kept && (w === DAGGER ? d > 1 : g.data.exe.weaponRanged[w] !== 0);
   if (!shot) {
-    view.show?.tile(x, y, BLOW_TILE);
+    view.show?.blow(x, y);
     if (view.show) await g.p.sleep(BLOW_MS);
     // Ground no blow enters (a zorn on a mountain): missed, as 1985's nextSquare - the crosshair may rest anywhere.
     const f = strikable(g, x, y) ? foeAt(b, x, y) : -1;

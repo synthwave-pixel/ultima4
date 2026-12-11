@@ -37,6 +37,7 @@ function shotRecorder(): { show: FightShow; shots: string[] } {
   const shots: string[] = [];
   const show: FightShow = {
     tile: (x, y, _t, shot) => void (shot && shots.push(`${x},${y} ${shot.kind}${shot.frame}`)),
+    blow: () => {},
     view: () => {},
     clear: () => {},
     row: () => {},
@@ -49,6 +50,7 @@ export function recorded(): { show: FightShow; drawn: string[] } {
   const drawn: string[] = [];
   const show: FightShow = {
     tile: (x, y, t) => void drawn.push(`tile ${x},${y} ${t.toString(16)}`),
+    blow: (x, y) => void drawn.push(`tile ${x},${y} 4d`), // a swing: 1985's blow tile, however Enhanced lays it
     view: () => void drawn.push('view'),
     clear: () => void drawn.push('clear'),
     row: (i) => void drawn.push(`row ${i}`),
@@ -335,6 +337,7 @@ describe("the foes' blows and missiles, and the hurt member's row (C_9BE5, C_978
       const spheres: boolean[] = [];
       const show: FightShow = {
         tile: (_x, _y, t, shot) => void (t === 0x4e && spheres.push(shot?.kind === 'evil')),
+        blow: () => {},
         view: () => {},
         clear: () => {},
         row: () => {},

@@ -150,6 +150,8 @@ const LOG_TOP = 0x0c;
 const ANIMATE_IDLES = 2;
 /** The open moongate (C_39BA's tile): the far gate's pixels over the party as it comes out (gateOver). */
 const FAR_GATE = 0x43;
+/** A swing's tile, hit or miss (C_61D1, C_9BE5): fightShow's blow. */
+const BLOW_TILE = 0x4d;
 /** C_9209's troll. */
 const TROLL = 0xa4;
 /** TIL_1E: a shrine's square (CMD_Enter); Spirituality's shrine, behind the full moons' gate (C_2A91). */
@@ -265,6 +267,16 @@ export class U4Play implements MoveWorld {
       const movers = new Map(v.movers);
       movers.delete(i);
       drawSquares(this.g, { ...v, shown, figures, movers }, () => fightMarks(this.g));
+    },
+    // Enhanced: who stands there kept, the attack's crosshair flashed over them (a hit's burst follows, fightShow.ts);
+    // Retro's, 1985's, in their place.
+    blow: (x, y) => {
+      const g = this.g;
+      if (!enhanced(g)) return this.fightShow.tile(x, y, BLOW_TILE);
+      drawSquares(g, this.scene, () => {
+        fightMarks(g);
+        g.draw.aim?.(x, y, 'attack');
+      });
     },
     view: () => drawSquares(this.g, this.scene, () => fightMarks(this.g)),
     clear: () => this.refresh(),

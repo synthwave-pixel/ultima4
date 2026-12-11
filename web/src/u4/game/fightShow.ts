@@ -29,6 +29,11 @@ export interface FightShow {
    * sphere (4E) as evil's casters cast it, red.
    */
   tile(x: number, y: number, tile: number, shot?: Shot): void;
+  /**
+   * A swing at field square (x, y) - C_61D1's and C_9BE5's blow (0x4D), hit or miss: in Retro 1985's, in place of who
+   * stands there; in Enhanced laid over them, who never seem gone for it (the owner's, 2026-12-10).
+   */
+  blow(x: number, y: number): void;
   /** The view as it was last drawn, nothing laid on it. */
   view(): void;
   /** The view drawn afresh from the fight as it stands now (C_3C54 with hit_tile 0). */

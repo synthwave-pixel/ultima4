@@ -48,8 +48,7 @@ const GREMLIN = 0xa8;
 const ROGUE = 0xc8;
 const LAVA_LIZARD = 0xe8;
 const CHEST = 0x3c;
-/** C_9BE5's hit tile: a foe's blow's square. CheckJinx's: a hit. */
-const BLOW_TILE = 0x4d;
+/** CheckJinx's hit tile: a hit. */
 const HIT_TILE = 0x4f;
 /** C_98E4's flyers (over water or land) and those that pass through anything but the energy field. */
 const FLYERS = new Set([0xb4, 0x8e, 0x94, 0xf0, 0xf8, 0xfc]);
@@ -154,7 +153,7 @@ async function blow(g: U4Game, view: CombatView, m: number, i: number, tile = 0)
 async function melee(g: U4Game, view: CombatView, i: number, m: number): Promise<boolean> {
   soundAfter(g, 'foeBlow'); // do_foe_melee_attack's sound(5), whether or not the blow is turned
   const at = g.battle!.party[m]!;
-  view.show?.tile(at.x, at.y, BLOW_TILE);
+  view.show?.blow(at.x, at.y);
   await shownFor(g, view, BLOW_MS);
   view.show?.clear();
   if (auraIs(g, 'P') && g.random(0, 255) & 1) return false;

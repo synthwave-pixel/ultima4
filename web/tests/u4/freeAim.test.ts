@@ -303,7 +303,13 @@ describe('Ranged: Ultima V, the small things (the owner’s, 2026-12-02)', () =>
     const f = u5([[5, 4]], 1, 11);
     f.b.foes[0]!.hp = 200;
     const tiles: [number, number, number][] = [];
-    f.view.show = { tile: (x, y, t) => void tiles.push([x, y, t]), view: () => {}, clear: () => {}, row: () => {} };
+    f.view.show = {
+      tile: (x, y, t) => void tiles.push([x, y, t]),
+      blow: (x, y) => void tiles.push([x, y, 0x4d]),
+      view: () => {},
+      clear: () => {},
+      row: () => {},
+    };
     f.g.options.input = 'letters';
     f.p.keys.push(0x41, K.Enter);
     await play(f.g, f);

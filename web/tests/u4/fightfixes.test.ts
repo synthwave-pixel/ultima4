@@ -4,6 +4,8 @@ import { useLexicon } from '../../src/game/lexicon.ts';
 import { fight, reachFoe } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { foesTurn } from '../../src/u4/game/foes.ts';
+import { attackAt } from '../../src/u4/game/freeAim.ts';
 import { field } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
 
@@ -109,6 +111,43 @@ describe('the owner’s fight fixes', () => {
       await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
       expect(said).toContain('Not Here!');
       expect([b.field[5 * 11 + 3], b.turn]).toEqual([CHEST, 1]);
+    });
+  });
+
+  describe('a swing shown over who is struck at, not in their place (the owner’s, 2026-12-10)', () => {
+    /** The fight's show, what it was asked noted: a swing ('blow') or a tile in place of what stands there. */
+    function shown(f: ReturnType<typeof field>): string[] {
+      const out: string[] = [];
+      f.g.options.input = 'letters'; // A and Space read as 1985's
+      f.view.show = {
+        tile: (x, y, t) => void out.push(`tile ${x},${y} ${t.toString(16)}`),
+        blow: (x, y) => void out.push(`blow ${x},${y}`),
+        view: () => {},
+        clear: () => {},
+        row: () => {},
+      };
+      return out;
+    }
+
+    it('a foe’s swing at a member', async () => {
+      const f = field([[3, 5]], 2);
+      const seen = shown(f);
+      f.b.foes[0]!.hp = 255;
+      await foesTurn(f.g, f.view); // the orc beside the first member swings
+      expect(seen).toContain('blow 2,5');
+      expect(seen.filter((t) => t.startsWith('tile 2,5'))).toEqual([]);
+    });
+
+    it('a member’s swing at a foe, by way and by the crosshair', async () => {
+      const way = field([[3, 5]]);
+      const seen = shown(way);
+      way.p.keys.push(0x41, K.Right);
+      await fight(way.g, way.view).catch(() => {});
+      expect(seen[0]).toBe('blow 3,5');
+      const aimed = field([[3, 5]]);
+      const at = shown(aimed);
+      await attackAt(aimed.g, aimed.view, 0, 3, 5);
+      expect(at[0]).toBe('blow 3,5');
     });
   });
 

@@ -352,7 +352,7 @@ export async function attackDir(g: U4Game, view: CombatView, i: number, d: Dir):
   const n = nextSquare(b, x, y, d);
   if (n) {
     // C_61D1: the blow's square drawn (0x4D) before the hit or the miss.
-    view.show?.tile(n[0], n[1], BLOW_TILE);
+    view.show?.blow(n[0], n[1]);
     if (view.show) await g.p.sleep(BLOW_MS);
     const f = foeAt(b, n[0], n[1]);
     if (f >= 0) return tryDamage(g, view, i, f);
