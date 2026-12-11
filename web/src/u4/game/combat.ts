@@ -417,7 +417,8 @@ async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir, since: 
 /**
  * C_7962: member `i` off the field - fled; valor and sacrifice down for fleeing an evil foe unhurt (fleeCosts), and
  * the new model's Valor alone (the spec drops the Sacrifice part); the first flight from an evil foe (none from a
- * room, nor from foes beyond reach) a misfortune that pays.
+ * room, nor from foes beyond reach) a misfortune that pays. Solo's member out of a room beaten and looted takes the
+ * party with them.
  */
 function flee(g: U4Game, view: CombatView, i: number): void {
   const b = g.battle!;
@@ -426,7 +427,11 @@ function flee(g: U4Game, view: CombatView, i: number): void {
   const fromEvil = !b.room && !notEvil(b.enemy) && !beyondReach(g);
   soundAfter(g, 'flees');
   b.party[i] = null;
-  if (b.solo === i) b.solo = null; // the one alone gone: the others fight on
+  // Solo's member walking out of a room beaten and looted - no foe standing, no chest left on its floor - takes every
+  // member still in it out the same side, asleep or not (Ultima V's leaveArena; the owner's, 2026-12-10): the room is
+  // left at once, not walked out of one by one. Else the one alone gone, the others fight on.
+  if (b.solo === i && b.room && b.foes.every((f) => f === null) && !b.field.includes(CHEST)) b.party.fill(null);
+  if (b.solo === i) b.solo = null;
   if (costs) {
     deed(g, 'fleeUnhurt', say);
     wrong(g, 'fleeUnhurt', 'fleeUnhurt', say);

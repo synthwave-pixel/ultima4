@@ -234,6 +234,48 @@ describe('cells', () => {
  * Room 1 of Deceit's level 2 (five of 0xDC, evil) begun, its foes as `foes` leaves them (all killed by default), and
  * left by its west side.
  */
+describe('Solo’s member walking out of a room beaten and looted takes the party with them (Ultima V’s; the owner’s, 2026-12-10)', () => {
+  /** Room 1 of Deceit begun with three, its foes gone and its chests taken but `chests`, member 0 alone at its west side. */
+  function room(chests = 0) {
+    const it = onRoom(1, 0, 1, 0, 3);
+    const b = beginRoom(it.g, () => {});
+    b.foes.fill(null);
+    b.field = b.field.map((t) => (t === 0x3c ? 0x16 : t));
+    for (let k = 0; k < chests; k++) b.field[k] = 0x3c;
+    b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
+    b.solo = 0;
+    return { ...it, b };
+  }
+
+  it('leaves with every member still in the room, by the same side', () => {
+    const { g, said, b } = room();
+    g.s.members[2].status = 'S'; // asleep, carried out too
+    expect(b.party[1]).not.toBeNull();
+    stepMember(g, view(said), 0, 'W');
+    expect(b.party.every((p) => p === null)).toBe(true);
+    expect(ended(b)).toBe(true);
+    endFight(g, view(said), 'fled');
+    expect(said.at(-1)).toBe('Leave Room!');
+  });
+
+  it('leaves alone while a chest is still in the room, or a foe stands', () => {
+    const chest = room(1);
+    stepMember(chest.g, view(chest.said), 0, 'W');
+    expect(chest.b.party[1]).not.toBeNull();
+    const foe = room();
+    foe.b.foes[0] = { tile: 0xc0, base: 0xc0, x: 9, y: 9, prevX: 9, prevY: 9, hp: 10, asleep: false };
+    stepMember(foe.g, view(foe.said), 0, 'W');
+    expect(foe.b.party[1]).not.toBeNull();
+  });
+
+  it('leaves alone where they were not Solo', () => {
+    const { g, said, b } = room();
+    b.solo = null;
+    stepMember(g, view(said), 0, 'W');
+    expect(b.party[1]).not.toBeNull();
+  });
+});
+
 function leaveRoom1(it: ReturnType<typeof onRoom>, foes: (b: ReturnType<typeof beginRoom>) => void = (b) => b.foes.fill(null)) {
   const b = beginRoom(it.g, () => {});
   foes(b);
