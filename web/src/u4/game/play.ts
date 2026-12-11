@@ -1727,6 +1727,13 @@ export class U4Play implements MoveWorld {
     const since = logMark(this.g);
     const slot = board(this, want);
     if (slot !== null) shipBoarded(this.g, slot, (t) => this.say(t), since);
+    // The balloon boarded the first time, in Story and Modern: how it goes up, for a direction only says "Drift Only!"
+    // (the owner's, 2026-12-11); kept among the tips given, so once a game.
+    const g = this.g;
+    if (this.p.transport === BALLOON && g.options.rules !== 'classic' && !g.tipsShown.has('balloon')) {
+      g.tipsShown.add('balloon');
+      this.say('Tip: Climb to take off!');
+    }
   }
 
   /**

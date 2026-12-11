@@ -498,6 +498,9 @@ has a Story and Modern difference: a spell refused for its place. Each holds a t
   PARTY.SAV has no other field for it; the port keeps the PC's (the Apple's spend: mixture and magic).
 - **The balloon (design: the Apple II's).** Blink and Gate from the balloon, Dispel aloft, and Open anywhere outdoors in
   it, are cast on the Apple; the PC refused each ("Failed!").
+- **The balloon's first boarding (the owner's, 2026-12-11).** A landed balloon answers a direction with only "Drift
+  Only!", and nothing says how it goes up. In Story and Modern the first boarding of a game adds "Tip: Climb to take
+  off!" (kept among the tips given, so once); Classic says nothing more.
 - **View in a fight (design: the Apple II's).** The Apple refuses it (`spell_view`: "Failed!", paid); the PC let it be
   cast. View's map is Peer's (C_C403), done in plan 5c (Items, Peer).
 - **Tremor (design: the Apple II's).** One roll a foe under 192 hit points: half struck for 255, a quarter frightened
