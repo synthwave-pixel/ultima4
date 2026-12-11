@@ -882,7 +882,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         'art/',
         'promo/',
         'screenshots/',
-        'showcase/',
+        'showcase4/',
         'docs/art/',
         'docs/screens/',
         'docs/banner.',

@@ -1,296 +1,456 @@
 /**
  * showcase.ts
  *
- * Saved games to import (Settings, Import saved game) at the game's interesting places, each with a party of the
- * level, gear and quest progress a player would have there: for screenshots, trailers and testing. Built from INIT.GAM
- * with the developer's own DOS files (gamedata/), as the tests are, and written as exported games into
- * showcase/ at the top of the repository, kept there for anyone to play (its README lists them).
+ * Ultima IV's showcase saves: games to import (Manage Saves, Import saved game) at the game's sights, each with a party
+ * of the level, arms and quest a player would have there - for trying the game, screenshots and video, and testing,
+ * the late game and the ending above all. Built from PARTY.NEW with the developer's own DOS files (gamedata/), as the
+ * tests are, and written as exported games into showcase4/ at the top of the repository (its README lists them).
  *
  *   npm run saves
  *
- * Every one is the same Avatar, "Showcase", so each import offers to replace the last (kept among its earlier saves)
- * rather than filling the eight places for characters. The settings are the game's defaults (controller play).
+ * Every one is the same Avatar, "Avatar", so each import offers to replace the last (kept among its earlier saves)
+ * rather than filling the eight places for characters. Modern rules; the game's other settings its defaults.
+ *
+ * A save made in a town is taken up outside it (saves.ts restoreU4, as 1985's): the party stands on the town's square,
+ * to Enter. One made below ground - a dungeon, the Abyss - is taken up where it was.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { actor, actorTileAt, canEnter } from '../../src/game/actors.ts';
-import type { Game } from '../../src/game/game.ts';
-import { unstashWorldActors } from '../../src/game/outdoors.ts';
-import { journeyOnward } from '../../src/game/run.ts';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
 import { DEFAULTS } from '../../src/game/settings.ts';
-import { enterTown, loadLevel } from '../../src/game/town.ts';
-import { tileAt } from '../../src/game/world.ts';
 import { exportText } from '../../src/game/transfer.ts';
-import { newGame } from '../../tests/helpers.ts';
+import { readTitleExe } from '../../src/u4/data/titleExe.ts';
+import { readNpcs } from '../../src/u4/data/maps.ts';
+import { readParty } from '../../src/u4/state/party.ts';
+import { ABYSS_MOUTH, USED } from '../../src/u4/game/abyss.ts';
+import { classMay } from '../../src/u4/game/arms.ts';
+import { CHEATS, DEV_CHEATS, addWord } from '../../src/u4/game/cheats.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { ABYSS, canRetreat, cell, enterDungeon, light, NORTH, EAST, SOUTH, WEST } from '../../src/u4/game/dungeon.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { atoneAll, elevate, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
+import { levelFor, raiseTo, TOP_LEVEL } from '../../src/u4/game/lordBritish.ts';
+import { BALLOON, manaCap, SHIP_W } from '../../src/u4/game/move.ts';
+import { newParty, readingFor, startsOf } from '../../src/u4/game/newGame.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { ITEM } from '../../src/u4/game/search.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { FakePlatform } from '../../tests/helpers.ts';
+import { u4Files } from '../../tests/u4/helpers.ts';
 
-const OUT = fileURLToPath(new URL('../../../showcase/', import.meta.url));
+const OUT = fileURLToPath(new URL('../../../showcase4/', import.meta.url));
 
-/** Companions to join the party (INIT.GAM's records, waiting to be met). */
-type Companion = 'Mariah' | 'Geoffrey' | 'Jaana' | 'Julia' | 'Dupre' | 'Katrina' | 'Gwenno' | 'Johne';
+const data = loadU4Data(u4Files());
+useLexicon(u4Lexicon(data));
+useSaves(ultima4Saves);
+const title = readTitleExe(data.files.get('TITLE.EXE'));
 
-/** Readied gear, [helm, armour, left hand, right hand, ring, amulet] (0xff none), by stage and class. */
-type Kit = [number, number, number, number, number, number];
-type Stage = 'early' | 'mid' | 'late' | 'end';
-const N = 0xff;
-const KITS: Record<Stage, Record<'A' | 'F' | 'B' | 'M', Kit>> = {
-  // Leather and short swords; the bard's bow, the mage's dagger.
-  early: { A: [1, 0xb, 0x17, 4, N, 0x2f], F: [0, 0xa, 0x17, 4, N, N], B: [0, 0xa, 0x1a, N, N, N], M: [N, 9, 0x10, N, N, N] },
-  // Chain and long swords; a crossbow.
-  mid: { A: [2, 0xd, 0x1e, 5, N, 0x2f], F: [2, 0xd, 0x1e, 5, N, N], B: [1, 0xc, 0x1c, N, N, N], M: [0, 0xa, 0x10, 4, N, N] },
-  // Plate and magic arms; rings of protection.
-  late: { A: [3, 0xe, 0x25, 7, 0x2b, 0x2f], F: [3, 0xe, 0x26, 6, 0x2b, N], B: [2, 0xd, 0x24, N, 0x2b, N], M: [1, 0xc, 0x10, 7, 0x2b, N] },
-  // Mystic arms and armour; jewel shields; regeneration.
-  end: { A: [3, 0xf, 0x29, 8, 0x2c, 0x2f], F: [3, 0xf, 0x29, 8, 0x2b, N], B: [3, 0xe, 0x24, N, 0x2b, 0x2d], M: [2, 0xf, 0x29, 8, 0x2c, N] },
+/** The virtues, as the karma and the classes number them. */
+const V = { honesty: 0, compassion: 1, valor: 2, justice: 3, sacrifice: 4, honor: 5, spirituality: 6, humility: 7 };
+/** The places, as AVATAR.EXE numbers them (1-32). */
+const P = {
+  castle: 1,
+  lycaeum: 2,
+  britain: 6,
+  magincia: 12,
+  buccaneersDen: 14,
+  deceit: 17,
+  shrineOfCompassion: 26,
+} as const;
+
+/** The arms by stage: the first each member's class may ready (weapons, then armour), as AVATAR.EXE numbers them. */
+type Stage = 'start' | 'early' | 'mid' | 'late' | 'end';
+const ARMS: Record<Exclude<Stage, 'start'>, { weapons: number[]; armour: number[] }> = {
+  // Swords and maces, leather and cloth.
+  early: { weapons: [6, 4, 2, 1], armour: [2, 1] },
+  // Crossbows, swords and maces; chain.
+  mid: { weapons: [6, 8, 4, 2, 1], armour: [3, 2, 1] },
+  // The magic arms and armour.
+  late: { weapons: [12, 11, 13, 14, 6, 2, 1], armour: [6, 5, 4, 3, 2, 1] },
+  // The mystic arms, readied by all.
+  end: { weapons: [15], armour: [7] },
 };
-/** Ammunition for the bows readied (arrows, quarrels). */
-const AMMO: Record<number, number> = { 0x1a: 0x1b, 0x1c: 0x1d, 0x24: 0x1b };
 
-interface Party {
+/** The party for a stage: companions joined (after the Avatar), the level, gold and food. */
+interface PartyOf {
   stage: Stage;
-  /** The members' level (the Avatar's; the others one less, but never below 1). */
   level: number;
-  /** Companions who have joined, after Shamino and Iolo. */
-  join?: Companion[];
+  /** How many companions have joined (0-7), in PARTY.NEW's order. */
+  companions: number;
   gold: number;
+  /** Rations. */
   food: number;
 }
 
-/** A member at `level`: its hit points, experience, a little more of each attribute, and full magic. */
-function raise(g: Game, i: number, level: number): void {
+/** A game begun as the gypsy reads it (newGame.ts): the Avatar, "Avatar", of `virtue`'s class, at its town. */
+function begin(virtue: number): U4Game {
+  const p = new FakePlatform();
+  const g = new U4Game(data, p);
+  g.options = { ...DEFAULTS, rules: 'modern' };
+  let r = 1;
+  const rand = (n: number): number => ((r = (r * 1103515245 + 12345) & 0x7fffffff) >> 8) % n;
+  g.random = (lo, hi) => lo + rand(hi - lo + 1);
+  const reading = readingFor(title, virtue, rand);
+  g.s = newParty(data.files.get('PARTY.NEW'), title, 'Avatar', 'M'.charCodeAt(0), reading);
+  g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+  g.monsters = readNpcs(new Uint8Array(256));
+  g.outMonsters = readNpcs(new Uint8Array(256));
+  g.words.clear();
+  syncKarma(g);
+  g.inPlay = true;
+  return g;
+}
+
+/** A member raised level by level to `level`, as Lord British raises them (raiseTo), its experience the level's. */
+function raise(g: U4Game, i: number, level: number): void {
   const m = g.s.members[i];
-  m.level = level;
-  m.maxHp = m.hp = level * 30;
-  m.exp = level === 1 ? 50 : (100 << (level - 2)) + 25;
-  const more = Math.max(0, level - 2) * 2;
-  m.str = Math.min(30, m.str + more);
-  m.dex = Math.min(30, m.dex + more);
-  m.int = Math.min(30, m.int + more);
-  m.mp = m.cls === 0x42 ? m.int >> 1 : m.cls === 0x41 || m.cls === 0x4d ? m.int : 0;
-  m.status = 0x47;
+  for (let l = Math.max(2, levelFor(m.xp) + 1); l <= level; l++) raiseTo(m, l, () => g.random(0, 255));
+  if (level > 1) m.xp = Math.max(m.xp, 100 << (level - 2));
+  m.status = 'G';
+  m.hp = m.maxHp;
+  m.mp = manaCap(m.cls, m.int);
 }
 
-/** The party: companions joined (their records moved up into the party's places), levels, gear, gold and food. */
-function party(g: Game, p: Party): void {
+/** The party for its stage: the companions joined, levels, arms readied, gold and food. */
+function party(g: U4Game, p: PartyOf): void {
   const s = g.s;
-  for (const [n, name] of (p.join ?? []).entries()) {
-    const at = 3 + n;
-    const from = s.members.findIndex((m) => m.name === name);
-    if (from < at) throw new Error(`${name} is not waiting to join`);
-    const a = s.members[at].b;
-    const b = s.members[from].b;
-    const keep = a.slice();
-    a.set(b);
-    b.set(keep);
-    s.members[at].mapId = 0;
+  const fresh = readParty(data.files.get('PARTY.NEW'));
+  // PARTY.NEW's seven, the Avatar's own class's companion (swapped into the Avatar's place by newParty) left out.
+  const others = fresh.members.filter((m) => m.cls !== s.members[0].cls).slice(0, 7);
+  for (let i = 0; i < p.companions; i++) s.members[1 + i] = { ...others[i] };
+  for (let i = 1 + p.companions; i < 8; i++) s.members[i] = { ...fresh.members[0], name: '' };
+  s.size = 1 + p.companions;
+  for (let i = 0; i < s.size; i++) raise(g, i, p.level);
+  if (p.stage !== 'start') {
+    const arms = ARMS[p.stage];
+    for (let i = 0; i < s.size; i++) {
+      s.members[i].weapon = arms.weapons.find((w) => classMay(g, 'weapon', i, w)) ?? s.members[i].weapon;
+      s.members[i].armour = arms.armour.find((a) => classMay(g, 'armour', i, a)) ?? s.members[i].armour;
+    }
   }
-  s.partySize = 3 + (p.join?.length ?? 0);
-  s.equipment.fill(0);
-  for (let i = 0; i < s.partySize; i++) {
-    const m = s.members[i];
-    raise(g, i, i === 0 ? p.level : Math.max(1, p.level - 1));
-    const kit = KITS[p.stage][String.fromCharCode(m.cls) as 'A' | 'F' | 'B' | 'M'];
-    m.equips.set(kit);
-    for (const item of kit) if (item !== N) s.equipment[item]++;
-    const ammo = AMMO[kit[2]];
-    if (ammo !== undefined) s.equipment[ammo] += 60;
-  }
-  s.equipment[0x13] += 4; // flaming oil
   s.gold = p.gold;
-  s.food = p.food;
-  s.keys = { early: 2, mid: 6, late: 10, end: 15 }[p.stage];
-  s.gems = { early: 1, mid: 5, late: 10, end: 20 }[p.stage];
-  s.torches = { early: 3, mid: 8, late: 12, end: 20 }[p.stage];
-  const reagents = { early: 2, mid: 10, late: 25, end: 40 }[p.stage];
-  s.reagents.fill(reagents);
-  // Spells mixed: the first circles from mid-game on, every one by the end.
-  const mixed = { early: 0, mid: 12, late: 24, end: 0x30 }[p.stage];
-  for (let i = 0; i < mixed; i++) s.mixtures[i] = p.stage === 'end' ? 9 : 4;
-  s.potions.fill({ early: 0, mid: 1, late: 2, end: 3 }[p.stage]);
-  s.scrolls.fill({ early: 0, mid: 0, late: 1, end: 2 }[p.stage]);
-  if (p.stage !== 'early') s.grapple = 1;
-  if (p.stage === 'late' || p.stage === 'end') {
-    s.spyglasses = s.sextants = s.pocketWatch = 0xff;
-    s.skullKeys = 3;
-    s.karma = 90;
-  }
-  if (p.stage === 'end') {
-    for (let i = 0; i < 3; i++) s.shards[i] = 0xff;
-    s.crown = s.sceptre = s.amulet = s.sandalwoodBox = s.blackBadge = 0xff;
-    s.carpets = 1;
-    s.skullKeys = 8;
-    s.karma = 99;
-  }
+  s.food = p.food * 100;
 }
 
-/** Into settlement `mapId` (1-32) on `level`, at (x, y); by default at the middle of its south edge, as arrived. */
-async function town(g: Game, mapId: number, hour: number, at?: { x: number; y: number; level: number }): Promise<void> {
+const cheat = (label: string) => {
+  const c = [...CHEATS, ...DEV_CHEATS].find((x) => x.label === label);
+  if (!c) throw new Error(`no cheat ${label}`);
+  return c;
+};
+/** A cheat's effect, uncharged (applyCheat's Modern Honesty is for a player's own use of it). */
+async function apply(g: U4Game, label: string): Promise<void> {
+  await cheat(label).apply(g);
+}
+
+/** The runes of `virtues`, found. */
+const runes = (g: U4Game, virtues: number[]): void => virtues.forEach((v) => (g.s.runes |= 1 << v));
+/** Every mantra heard (the shrines' words), the lists offering them at the shrines. */
+const mantras = (g: U4Game): void => data.exe.shrine.mantras.forEach((m) => void addWord(g, m));
+
+/** Virtue `v` taken to an Eighth of Avatarhood, as its shrine elevates it (karma/engine.ts). */
+function eighth(g: U4Game, v: number): void {
+  atoneAll(g, v);
+  runes(g, [v]);
+  elevate(g, v);
+}
+
+/** Virtue `v` atoned whole in the new model (the debt gone, the meter what it reads then). */
+const atone = (g: U4Game, v: number): void => atoneAll(g, v);
+
+/** The party on foot on Britannia's square (x, y). */
+function at(g: U4Game, x: number, y: number): void {
   const s = g.s;
-  // From Iolo's hut, where a new game begins: the world's actors are in their files already (not stashed again).
-  Object.assign(s, { mapId, level: 0, x: 15, y: 30, hour, minute: 0 });
-  await enterTown(g, true);
-  if (at) {
-    Object.assign(s, at);
-    loadLevel(g, true);
+  [s.location, s.x, s.y, s.z, s.flying] = [0, x, y, 0, 0];
+}
+/** The party on place `loc`'s square in Britannia, to Enter (a town's save is taken up there in any case). */
+const before = (g: U4Game, loc: number): void => at(g, ...data.exe.places[loc - 1]);
+
+/** Into dungeon `loc` (17-24) at its first level, as Enter takes the party in (dungeon.ts enterDungeon). */
+function below(g: U4Game, loc: number): void {
+  const s = g.s;
+  const [x, y] = loc === ABYSS ? ABYSS_MOUTH : data.exe.places[loc - 1];
+  [s.location, s.x, s.y, s.outX, s.outY, s.z, s.flying] = [loc, x, y, x, y, 0, 0];
+  if (!enterDungeon(g, () => {})) throw new Error('not on foot');
+  // A torch lit (two torches' turns), so the view shows from the first move.
+  light(g);
+  light(g);
+}
+
+/** The squares beside (x, y) on level z, and the way from each to face it. */
+function besideOf(g: U4Game, z: number, x: number, y: number): [number, number, number][] {
+  return [
+    [x, (y + 1) & 7, NORTH],
+    [x, (y - 1) & 7, SOUTH],
+    [(x + 1) & 7, y, WEST],
+    [(x - 1) & 7, y, EAST],
+  ].filter(([cx, cy]) => canRetreat(cell(g, z, cx, cy)) && (cell(g, z, cx, cy) & 0xf0) !== 0xb0) as [number, number, number][];
+}
+
+/** Level z's altar (0xB_): the first found, or null. */
+function altarOn(g: U4Game, z: number): [number, number] | null {
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if ((cell(g, z, x, y) & 0xf0) === 0xb0) return [x, y];
+  return null;
+}
+
+/** The party beside the dungeon's altar - the deepest level's that has one - facing it. */
+function besideAltar(g: U4Game): void {
+  const s = g.s;
+  for (let z = 7; z >= 0; z--) {
+    const a = altarOn(g, z);
+    if (!a) continue;
+    const side = besideOf(g, z, a[0], a[1]);
+    if (side.length === 0) continue;
+    const [x, y, facing] = side[0];
+    [s.z, s.x, s.y, s.facing] = [z, x, y, facing];
     return;
   }
-  // A few steps in from the edge, up the way the party came in, while the way is open.
-  for (let i = 0; i < 8 && canEnter(g, s.partyTile, tileAt(g, s.x, s.y - 1)) && !actorTileAt(g, s.x, s.y - 1, 0); i++) s.y--;
+  throw new Error(`no altar in ${g.placeName()}`);
 }
 
-/** Out in Britannia, or the Underworld (`under`), at (x, y): the world's actors brought back from its file. */
-function outdoors(g: Game, x: number, y: number, hour: number, under = false): void {
+/** Everything the Abyss and the Codex ask: the eight Eighths, stones, runes, the three, the key, the Word. */
+function questDone(g: U4Game): void {
+  for (let v = 0; v < 8; v++) eighth(g, v);
   const s = g.s;
-  Object.assign(s, { mapId: 0, level: under ? 0xff : 0, x, y, hour, minute: 0 });
-  unstashWorldActors(g);
-}
-
-/** A light spell cast (In Lor, as magic.ts gives it), for the dark below: the dungeons and the Underworld. */
-function lit(g: Game): void {
-  g.s.d58a6 = 0xf0;
-  g.s.light = 0x12;
-}
-
-/** At the top of dungeon `mapId` (0x21-0x28), as the cheats' Go to puts the party there: its Word of Power spoken. */
-function dungeon(g: Game, mapId: number): void {
-  const s = g.s;
-  const i = mapId - 0x21;
-  s.d58d0[i] = 1;
-  s.dungeon.set(g.data.files.get('DUNGEON.DAT').subarray(i * 0x200, i * 0x200 + 0x200));
-  Object.assign(s, { mapId, level: 0, x: 1, y: 1, facing: 1, d6602: 5 });
-  lit(g);
+  s.runes = s.stones = 0xff;
+  for (const it of ['skull', 'candle', 'book', 'bell', 'keyC', 'keyL', 'keyT', 'horn', 'wheel'] as const) s.items |= 1 << ITEM[it];
+  addWord(g, data.exe.codex.passage);
+  mantras(g);
 }
 
 interface Showcase {
   file: string;
-  what: string;
-  make(g: Game): Promise<void> | void;
+  where: string;
+  who: string;
+  make(): Promise<U4Game>;
 }
 
 const SHOWCASES: Showcase[] = [
   {
     file: '01-new-game',
-    what: "A new game at Iolo's hut, as INIT.GAM has it.",
-    make: () => undefined,
-  },
-  {
-    file: '02-britain-market',
-    what: 'Britain at noon: the early party arrives with gold for the shops.',
-    async make(g) {
-      party(g, { stage: 'early', level: 2, gold: 400, food: 150 });
-      await town(g, 0x02, 12);
+    where: 'Moonglow: a new game, as the gypsy sends a mage of Honesty to it',
+    who: 'the Avatar alone, as the game starts',
+    async make() {
+      return begin(V.honesty);
     },
   },
   {
-    file: '03-buccaneers-den',
-    what: "Buccaneer's Den, the pirates' town, Dupre along: gold for the guild and the shipwrights.",
-    async make(g) {
-      party(g, { stage: 'early', level: 3, join: ['Dupre'], gold: 1500, food: 200 });
-      await town(g, 0x18, 14);
+    file: '02-britain',
+    where: "Britain's gate, Lord British's castle across the water",
+    who: 'level 2, three companions, leather, 400 gold',
+    async make() {
+      const g = begin(V.compassion);
+      party(g, { stage: 'early', level: 2, companions: 2, gold: 400, food: 300 });
+      before(g, P.britain);
+      return g;
     },
   },
   {
-    file: '04-harpsichord',
-    what: "Lord British's study, on the stool at his harpsichord, Lord Kenneth's lesson in the journal: walk south.",
-    async make(g) {
-      party(g, { stage: 'early', level: 3, join: ['Dupre'], gold: 600, food: 200 });
-      await town(g, 0x11, 12, { x: 17, y: 17, level: 2 });
-      if (tileAt(g, 17, 17) !== 0x92 || tileAt(g, 17, 18) !== 0x8d) throw new Error('not on the harpsichord stool');
-      g.notes.push({ who: 'Lord Kenneth', where: 'Greyhaven', text: 'The first phrase goes 678 987 8767653.', date: '' });
+    file: '03-moongate',
+    where: 'Beside the moongate by Moonglow as it opens under the twin moons',
+    who: 'level 3, a party of three',
+    async make() {
+      const g = begin(V.honesty);
+      party(g, { stage: 'early', level: 3, companions: 2, gold: 300, food: 300 });
+      [g.s.trammel, g.s.felucca] = [0, 0];
+      const [gx, gy] = data.exe.moongates[0];
+      at(g, gx, gy + 2);
+      return g;
     },
   },
   {
-    file: '05-lycaeum',
-    what: "The Lycaeum, the mages' hall, Mariah along: reagents and spells mixed.",
-    async make(g) {
-      party(g, { stage: 'mid', level: 4, join: ['Dupre', 'Mariah'], gold: 900, food: 250 });
-      await town(g, 0x1e, 10);
+    file: '04-lycaeum',
+    where: 'The Lycaeum, the hall of the mages, its telescope and library inside',
+    who: 'level 3, reagents and spells mixed',
+    async make() {
+      const g = begin(V.honesty);
+      party(g, { stage: 'early', level: 3, companions: 2, gold: 600, food: 300 });
+      await apply(g, 'Reagents');
+      await apply(g, 'Mix 10 of every spell');
+      before(g, P.lycaeum);
+      return g;
     },
   },
   {
-    file: '06-shrine',
-    what: 'Beside a Shrine of Virtue in the south-west, on open grass, in the morning.',
-    make(g) {
-      party(g, { stage: 'mid', level: 4, join: ['Dupre', 'Mariah'], gold: 900, food: 250 });
-      outdoors(g, 35, 229, 10);
+    file: '05-shrine',
+    where: 'The Shrine of Compassion, its rune and mantra known: Enter and meditate',
+    who: 'level 3, Compassion almost elevated',
+    async make() {
+      const g = begin(V.compassion);
+      party(g, { stage: 'early', level: 3, companions: 2, gold: 300, food: 300 });
+      runes(g, [V.compassion]);
+      mantras(g);
+      atone(g, V.compassion);
+      before(g, P.shrineOfCompassion);
+      return g;
     },
   },
   {
-    file: '07-magic-carpet',
-    what: "Flying the magic carpet by Lord British's castle.",
-    make(g) {
-      party(g, { stage: 'mid', level: 5, join: ['Dupre', 'Jaana'], gold: 1200, food: 300 });
-      g.s.carpets = 1;
-      outdoors(g, 85, 108, 11);
-      g.s.partyTile = 0x14;
+    file: '06-buccaneers-den',
+    where: "Buccaneer's Den, the pirates' island town",
+    who: 'level 4, chain, 1500 gold for its shops',
+    async make() {
+      const g = begin(V.valor);
+      party(g, { stage: 'mid', level: 4, companions: 3, gold: 1500, food: 400 });
+      before(g, P.buccaneersDen);
+      return g;
     },
   },
   {
-    file: '08-frigate',
-    what: "Aboard a frigate off Buccaneer's Den.",
-    make(g) {
-      party(g, { stage: 'mid', level: 5, join: ['Dupre', 'Jaana'], gold: 1200, food: 400 });
-      outdoors(g, 138, 158, 13);
-      g.s.partyTile = 0x20;
-      actor(g, 0).b5 = 99; // the hull, whole
+    file: '07-frigate',
+    where: "Aboard a frigate off Buccaneer's Den, a pirate ship near",
+    who: 'level 4, a party of four',
+    async make() {
+      const g = begin(V.valor);
+      party(g, { stage: 'mid', level: 4, companions: 3, gold: 800, food: 400 });
+      const s = g.s;
+      at(g, 136, 162);
+      [s.transport, s.hull] = [SHIP_W, 50];
+      const n = g.monsters;
+      [n.tile[0], n.baseTile[0], n.x[0], n.y[0], n.prevX[0], n.prevY[0]] = [0x80, 0x80, 133, 164, 133, 164];
+      return g;
     },
   },
   {
-    file: '09-dungeon-deceit',
-    what: 'The top of Deceit, a light spell cast: the dungeons in first person.',
-    make(g) {
-      party(g, { stage: 'mid', level: 5, join: ['Dupre', 'Jaana', 'Geoffrey'], gold: 1500, food: 400 });
-      dungeon(g, 0x21);
+    file: '08-balloon',
+    where: "Aloft in the balloon over Lord British's castle: Drift with the wind, land on grass",
+    who: 'level 5, a party of five',
+    async make() {
+      const g = begin(V.justice);
+      party(g, { stage: 'mid', level: 5, companions: 4, gold: 800, food: 500 });
+      at(g, 86, 110);
+      [g.s.transport, g.s.flying] = [BALLOON, 1];
+      g.tipsShown.add('balloon');
+      return g;
     },
   },
   {
-    file: '10-underworld',
-    what: "The Underworld, out of Deceit's depths: a strong party of six.",
-    make(g) {
-      party(g, { stage: 'late', level: 6, join: ['Dupre', 'Jaana', 'Geoffrey'], gold: 2500, food: 500 });
-      g.s.d58d0.fill(1);
-      outdoors(g, 240, 75, 12, true);
-      lit(g);
+    file: '09-magincia',
+    where: 'Magincia, the city fallen to pride, its ruins and their ghosts',
+    who: 'level 5, a party of five',
+    async make() {
+      const g = begin(V.humility);
+      party(g, { stage: 'mid', level: 5, companions: 4, gold: 800, food: 500 });
+      before(g, P.magincia);
+      return g;
     },
   },
   {
-    file: '11-stonegate',
-    what: "Stonegate, the Shadowlords' keep: the air of their three falsehoods about the party.",
-    async make(g) {
-      party(g, { stage: 'late', level: 6, join: ['Dupre', 'Jaana', 'Geoffrey'], gold: 2500, food: 500 });
-      await town(g, 0x1d, 12);
+    file: '10-deceit',
+    where: 'Deceit, the first level, torches in the pack',
+    who: 'level 5, a party of five, chain and crossbows',
+    async make() {
+      const g = begin(V.honesty);
+      party(g, { stage: 'mid', level: 5, companions: 4, gold: 800, food: 500 });
+      await apply(g, 'Gems, keys, torches');
+      below(g, P.deceit);
+      return g;
     },
   },
   {
-    file: '12-blackthorns-palace',
-    what: "Blackthorn's palace, the Black Badge in hand: the late game.",
-    async make(g) {
-      party(g, { stage: 'late', level: 7, join: ['Dupre', 'Jaana', 'Geoffrey'], gold: 3500, food: 600 });
-      g.s.blackBadge = 0xff;
-      await town(g, 0x12, 12);
+    file: '11-dungeon-altar',
+    where: 'Deceit, beside the altar that keeps its stone: Search it',
+    who: 'level 6, a party of six, the magic arms',
+    async make() {
+      const g = begin(V.honesty);
+      party(g, { stage: 'late', level: 6, companions: 5, gold: 1500, food: 600 });
+      await apply(g, 'Gems, keys, torches');
+      below(g, P.deceit);
+      besideAltar(g);
+      return g;
     },
   },
   {
-    file: '13-doom',
-    what: "Doom, at the end: its first room's fight begins at once - level 8, mystic arms, the quest's items, every spell.",
-    make(g) {
-      party(g, { stage: 'end', level: 8, join: ['Dupre', 'Jaana', 'Geoffrey'], gold: 5000, food: 800 });
-      g.s.d58d0.fill(1);
-      dungeon(g, 0x28);
+    file: '12-castle-level-8',
+    where: "Outside Lord British's castle: the companions joined, as the least of the quest lets them, and nothing more",
+    who: "all eight at level 8, the magic arms; each companion's virtue high enough to join, nothing more",
+    async make() {
+      const g = begin(V.compassion);
+      party(g, { stage: 'late', level: TOP_LEVEL, companions: 7, gold: 1000, food: 800 });
+      // Each companion joins once the Avatar's virtue of their class is 40 or more (talk.ts join): the reading's
+      // starts are 45 at least, so no quest more than the levels is needed.
+      before(g, P.castle);
+      return g;
+    },
+  },
+  {
+    file: '13-avatarhood',
+    where: "Outside Lord British's castle, a partial Avatar in all eight virtues: an audience with him",
+    who: 'all eight at level 8, every rune and Eighth',
+    async make() {
+      const g = begin(V.honesty);
+      party(g, { stage: 'late', level: TOP_LEVEL, companions: 7, gold: 2000, food: 800 });
+      for (let v = 0; v < 8; v++) eighth(g, v);
+      mantras(g);
+      before(g, P.castle);
+      return g;
+    },
+  },
+  {
+    file: '14-abyss-mouth',
+    where: 'Aboard ship at the mouth of the Great Stygian Abyss: Use the bell, book and candle, then Enter',
+    who: 'all eight at level 8, mystic arms, the quest done: the stones, the key, the Word of Passage',
+    async make() {
+      const g = await endgame();
+      const s = g.s;
+      at(g, ABYSS_MOUTH[0], ABYSS_MOUTH[1] - 1);
+      [s.transport, s.hull] = [SHIP_W + 3, 50];
+      return g;
+    },
+  },
+  {
+    file: '15-abyss',
+    where: "The Abyss's first level, the bell, book and candle used: all eight levels and their altars below",
+    who: 'all eight at level 8, mystic arms, the quest done',
+    async make() {
+      const g = await endgame();
+      for (const t of ['bell', 'book', 'candle'] as const) g.s.items |= 1 << USED[t];
+      below(g, ABYSS);
+      return g;
+    },
+  },
+  {
+    file: '16-codex',
+    where: "The Abyss's eighth level, on its altar: Use the stones, answer it, and the Codex's chamber and the ending are next",
+    who: 'all eight at level 8, mystic arms, the quest done',
+    async make() {
+      const g = await endgame();
+      for (const t of ['bell', 'book', 'candle'] as const) g.s.items |= 1 << USED[t];
+      below(g, ABYSS);
+      // Its altar is reached only through the rooms about it: the party stands on it, the rooms' fights passed.
+      const s = g.s;
+      const a = altarOn(g, 7);
+      if (!a) throw new Error('the Abyss has no altar on its eighth level');
+      // Facing west, back towards the rooms it came through.
+      [s.z, s.x, s.y, s.facing] = [7, a[0], a[1], WEST];
+      return g;
     },
   },
 ];
 
-mkdirSync(OUT, { recursive: true });
-for (const show of SHOWCASES) {
-  const { g } = newGame();
-  journeyOnward(g);
-  g.s.members[0].name = 'Showcase';
-  await show.make(g);
-  g.options = { ...DEFAULTS };
-  g.inPlay = true;
-  const text = exportText(g);
-  if (!text) throw new Error(`${show.file}: nothing to export`);
-  writeFileSync(`${OUT}${show.file}.json`, text);
-  console.log(`${show.file}.json  ${show.what}`);
+/** The Abyss's party: the eight at level 8, mystic arms, every spell, the quest done. */
+async function endgame(): Promise<U4Game> {
+  const g = begin(V.honesty);
+  party(g, { stage: 'end', level: TOP_LEVEL, companions: 7, gold: 3000, food: 2000 });
+  questDone(g);
+  for (const c of ['Mystic arms', 'Reagents', 'Nightshade, mandrake', 'Mix 10 of every spell', 'Gems, keys, torches']) await apply(g, c);
+  return g;
 }
+
+export { SHOWCASES };
+
+async function main(): Promise<void> {
+  mkdirSync(OUT, { recursive: true });
+  for (const f of readdirSync(OUT)) if (f.endsWith('.json')) rmSync(`${OUT}${f}`);
+  for (const sc of SHOWCASES) {
+    const g = await sc.make();
+    const text = exportText(g);
+    if (!text) throw new Error(`${sc.file}: nothing to export`);
+    writeFileSync(`${OUT}${sc.file}.json`, `${text}\n`);
+    console.log(`${sc.file}.json`);
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) await main();

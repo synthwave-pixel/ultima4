@@ -1,0 +1,91 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { useLexicon } from '../../src/game/lexicon.ts';
+import { saveCodec, useSaves } from '../../src/game/saveCodec.ts';
+import { exportText } from '../../src/game/transfer.ts';
+import { abyssOpen, ABYSS_MOUTH, onAbyssAltar } from '../../src/u4/game/abyss.ts';
+import { ABYSS, ahead } from '../../src/u4/game/dungeon.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { isShip } from '../../src/u4/game/move.ts';
+import { restoreU4, ultima4Saves, type U4SaveData } from '../../src/u4/game/saves.ts';
+import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { SHOWCASES } from '../../tools/saves/showcase.ts';
+import { FakePlatform } from '../helpers.ts';
+import { data } from './magicHelpers.ts';
+
+beforeAll(() => {
+  useLexicon(u4Lexicon(data));
+  useSaves(ultima4Saves);
+});
+
+/** Showcase `file` made, exported and taken up again, as Import and Journey Onward would. */
+async function taken(file: string): Promise<{ g: U4Game; options: Record<string, unknown> }> {
+  const sc = SHOWCASES.find((s) => s.file === file)!;
+  const text = exportText(await sc.make())!;
+  const d = saveCodec().parse(text) as U4SaveData & { settings: Record<string, unknown> };
+  const g = new U4Game(data, new FakePlatform());
+  restoreU4(g, d, true);
+  return { g, options: d.settings };
+}
+
+describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
+  it('are sixteen, each the Avatar "Avatar" under Modern rules, taken up whole', async () => {
+    expect(SHOWCASES.map((s) => s.file)).toHaveLength(16);
+    for (const sc of SHOWCASES) {
+      const { g, options } = await taken(sc.file);
+      expect(g.s.members[0].name, sc.file).toBe('Avatar');
+      expect(options.rules, sc.file).toBe('modern');
+      expect(
+        g.s.members.slice(0, g.s.size).every((m) => m.status === 'G' && m.hp === m.maxHp),
+        sc.file,
+      ).toBe(true);
+    }
+  });
+
+  it('begins the new game alone, as the gypsy sends the Avatar out', async () => {
+    const { g } = await taken('01-new-game');
+    expect([g.s.size, g.s.location, g.s.members[0].maxHp]).toEqual([1, 0, 200]);
+  });
+
+  it('puts the frigate and the balloon under the party', async () => {
+    expect(isShip((await taken('07-frigate')).g.s.transport)).toBe(true);
+    const { g } = await taken('08-balloon');
+    expect([g.s.transport, g.s.flying]).toEqual([0x18, 1]);
+  });
+
+  it('stands the party before Deceit’s altar, its stone still there to find', async () => {
+    const { g } = await taken('11-dungeon-altar');
+    expect(g.s.location).toBe(17);
+    expect(ahead(g) & 0xf0).toBe(0xb0);
+    expect(g.s.stones).toBe(0);
+  });
+
+  it('gives the level-8 party its companions and nothing more of the quest', async () => {
+    const { g } = await taken('12-castle-level-8');
+    const s = g.s;
+    expect(s.size).toBe(8);
+    expect(s.members.every((m) => m.maxHp === 800)).toBe(true);
+    expect([s.runes, s.stones, s.items]).toEqual([0, 0, 0]);
+    expect(s.karma.every((k) => k >= 40)).toBe(true);
+    expect([s.location, s.x, s.y]).toEqual([0, ...data.exe.places[0]]);
+  });
+
+  it('makes a partial Avatar in all eight for Lord British’s audience', async () => {
+    const { g } = await taken('13-avatarhood');
+    expect(g.s.karma).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(g.s.runes).toBe(0xff);
+  });
+
+  it('brings the quest done to the Abyss: its mouth by ship, its first level, its last altar', async () => {
+    const mouth = (await taken('14-abyss-mouth')).g;
+    expect(isShip(mouth.s.transport)).toBe(true);
+    expect(Math.abs(mouth.s.x - ABYSS_MOUTH[0]) + Math.abs(mouth.s.y - ABYSS_MOUTH[1])).toBe(1);
+    expect([mouth.s.stones, mouth.s.karma.every((k) => k === 0)]).toEqual([0xff, true]);
+    expect(mouth.words.knows(data.exe.codex.passage)).toBe(true);
+    expect(abyssOpen(mouth)).toBe(false); // the bell, book and candle still to use there
+    const first = (await taken('15-abyss')).g;
+    expect([first.s.location, first.s.z, abyssOpen(first)]).toEqual([ABYSS, 0, true]);
+    const last = (await taken('16-codex')).g;
+    expect([last.s.location, last.s.z, onAbyssAltar(last)]).toEqual([ABYSS, 7, true]);
+    expect(last.s.members.every((m) => m.weapon === 15 && m.armour === 7)).toBe(true);
+  });
+});

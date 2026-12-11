@@ -139,7 +139,7 @@ Choose folder... opens the system's folder picker.
 
 ## Showcase saves
 
-Where the game has showcase saves - a `showcase/` folder at the
+Where the game has showcase saves - a `showcase4/` folder at the
 repository's root, its README saying what each shows - import one (Manage
 Saves → Import saved game) to jump straight to one of the game's sights.
 
