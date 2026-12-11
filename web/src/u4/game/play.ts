@@ -1750,10 +1750,14 @@ export class U4Play implements MoveWorld {
     return how;
   }
 
-  /** A Pass (1985's w_Pass), noted for the place's people (passAside). */
+  /**
+   * A Pass (1985's w_Pass), noted for the place's people (passAside); aloft in the balloon "Drift", the turn's wind
+   * carrying it, so a long float folds as "Drift (x100)" (the owner's, 2026-12-11, every mode).
+   */
   private pass(): void {
     this.g.text.moving = true; // passed again, it folds with a count as a move does: "Pass (x3)" (Ultima V's commands.ts)
-    this.say('Pass');
+    const aloft = this.p.transport === BALLOON && this.p.flying !== 0 && !this.inTown;
+    this.say(aloft ? 'Drift' : 'Pass');
     this.passed = true;
   }
 

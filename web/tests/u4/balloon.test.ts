@@ -35,6 +35,14 @@ function withBalloon(): ReturnType<typeof party> {
 }
 
 describe('the balloon (CMD_Board, CMD_Klimb, CMD_Descend, C_3C08)', () => {
+  it("says Drift for a Pass aloft, folded as a move; Pass on the ground (the owner's, 2026-12-11)", async () => {
+    const { g, p } = withBalloon();
+    p.keys.push(0x42, K.Space, 0x4b, K.Space, K.Space, K.Space);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    const log = p.log.replace(/\s+/g, ' ');
+    expect(log).toMatch(/Board Balloon!.*Pass.*Climb altitude.*Drift.*Drift.*Drift/);
+    expect(log.slice(log.indexOf('Climb altitude'))).not.toMatch(/Pass/);
+  });
   it('tips "Climb to take off!" the first time it is boarded, in Story and Modern alone (the owner\'s, 2026-12-11)', async () => {
     const board = async (rules: 'classic' | 'story' | 'modern', given = false): Promise<string> => {
       const { g, p } = withBalloon();
