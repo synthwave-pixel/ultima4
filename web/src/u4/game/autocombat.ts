@@ -17,7 +17,7 @@
  * kill). An evil creature's harmless partners (a nixie's seahorses) are its group, struck as it is: 1985 makes the
  * fight the creature's that began it (C_7DFE, C_837A), and their deaths cost nothing. In a fight the party began with
  * an innocent, theirs is the player's choice, as killing one costs karma in Modern: with only they left, it is handed
- * back, as a dungeon room is, its way out the player's. A fight one of them began
+ * back. A dungeon room's are struck as any: its fight is never the party's own, and they cost nothing. A fight one of them began
  * is left - each member by the shortest way off the field, fleeing the innocent being no wrong (combat.ts fleeCosts) -
  * but never while a member on the field sleeps, who would be left to it.
  */
@@ -112,10 +112,14 @@ export function autoShown(g: U4Game): boolean {
  * as 1985 has it (the fight the creature's that began it: C_7DFE, C_837A).
  */
 const evilsFight = (b: Battle): boolean => b.room === null && !notEvil(b.foe);
-/** Whether auto combat never strikes foe `f`: the innocent, but for an evil creature's partners. */
-const letBe = (b: Battle, f: { base: number }): boolean => notEvil(f.base) && !evilsFight(b);
-/** Whether auto combat hands the fight back for foe `f`: one it lets be, in a fight the party began or a room. */
-const spared = (b: Battle, f: { base: number }): boolean => (b.provoked || b.room !== null) && letBe(b, f);
+/**
+ * Whether auto combat never strikes foe `f`: the innocent, but for an evil creature's partners - and but in a dungeon
+ * room, a fight never the party's own, where they cost nothing (combat.ts innocentKilled) and fight on (the owner's,
+ * 2026-12-10).
+ */
+const letBe = (b: Battle, f: { base: number }): boolean => notEvil(f.base) && !evilsFight(b) && b.room === null;
+/** Whether auto combat hands the fight back for foe `f`: one it lets be, in a fight the party began. */
+const spared = (b: Battle, f: { base: number }): boolean => b.provoked && letBe(b, f);
 
 /**
  * The foes member `i` would strike from where they stand: snap.ts's, a dagger or oil at arm's length alone, the
@@ -292,7 +296,7 @@ export function autoKeys(g: U4Game, i: number, say: (text: string) => void = () 
     say('Room cleared');
     return [];
   }
-  // Only the innocent left, in a fight the party began or a room: theirs is the player's choice.
+  // Only the innocent left, in a fight the party began: theirs is the player's choice.
   if (b.foes.some(Boolean) && b.foes.every((f) => !f || spared(b, f))) {
     say('Auto combat spares the innocent');
     handBack(g, w, say);

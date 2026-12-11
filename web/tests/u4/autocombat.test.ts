@@ -232,17 +232,23 @@ describe('auto combat', () => {
       expect(autoKeys(f.g, 0)).toEqual([K.Space]);
     });
 
-    it('hands a room back with only creatures not evil left in it: the way out is the player’s', () => {
-      const here = inDungeon(DESPISE, 2);
-      const g = here.g;
-      g.options.autoCombat = 'all';
-      roomCell(g, 0);
-      const b = beginRoom(g, () => {});
-      b.foes.fill(null);
-      b.foes[0] = { tile: RAT, base: RAT, x: 5, y: 5, prevX: 5, prevY: 5, hp: 40, asleep: false };
-      const said: string[] = [];
-      expect(autoKeys(g, 0, (t) => void said.push(t))).toEqual([]);
-      expect(said).toContain('Auto combat spares the innocent');
+    // A room's fight is never one the party began (combat.ts innocentKilled): its creatures not evil cost nothing to
+    // kill, in any mode, and they fight on - struck down as any (the owner's, 2026-12-10).
+    it('fights a room’s creatures not evil, which cost nothing there: never handed back for them', () => {
+      for (const rules of ['story', 'modern', 'classic'] as const) {
+        const here = inDungeon(DESPISE, 2);
+        const g = here.g;
+        Object.assign(g.options, { autoCombat: 'all', rules });
+        roomCell(g, 0);
+        const b = beginRoom(g, () => {});
+        b.foes.fill(null);
+        const at = b.party[0]!;
+        b.foes[0] = { tile: RAT, base: RAT, x: at.x + 1, y: at.y, prevX: at.x + 1, prevY: at.y, hp: 40, asleep: false };
+        b.field[at.y * 11 + at.x + 1] = 0x16;
+        const said: string[] = [];
+        expect([rules, autoKeys(g, 0, (t) => void said.push(t))]).toEqual([rules, [0x41, K.Right]]);
+        expect(said).not.toContain('Auto combat spares the innocent');
+      }
     });
   });
 
