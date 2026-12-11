@@ -339,7 +339,7 @@ the player's own copy.
 
 ## Changes
 
-### v1.0.12
+### v1.0.13
 
 The apps for Windows, macOS, Linux and Android; the web game is not
 updated with this release.
@@ -358,7 +358,13 @@ updated with this release.
 - **Altar rooms**: leaving through a side that leads into another
   dungeon fades the view to black, and you feel disoriented.
 - **Dungeons**: in Enhanced, a gem shows the level drawn in the map's
-  own tiles.
+  own tiles. With a light, the dungeon map keeps all eight squares round
+  the party, the corners included.
+- **Balloon**: the first time it is boarded (Story and Modern), a tip
+  says to Climb to take off. A Pass aloft is logged as Drift, so a long
+  float reads "Drift (x100)".
+- **Smooth motion**: the water no longer stripes along the edge of the
+  view as it slides, most noticeable drifting in the balloon.
 - **Whirlpool**: in Enhanced, the ship it takes spins in place while its
   sound plays.
 
