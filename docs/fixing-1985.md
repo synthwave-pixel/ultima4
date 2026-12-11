@@ -215,6 +215,11 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   the arms and armour: a death costs the place, the dungeon and the aura (death.ts). Found by the pilot's lone Avatar,
   whose six deaths each took its gold; Story matches Modern for now, so the gentlest rules never cost more at a death.
   Kept for a closer look later (`u4-walkthrough-audit.md` section 12).
+- **All is lost (the port's, from Ultima V: the owner's, 2026-12-11).** 1985 leaps a dead party straight to Lord
+  British's side. Now, in every rule set, the view fades to black after the death's lines, and a menu offers the last
+  save, one of the seven before it (each greyed where there is none) or Lord British's aid; his words, and his castle,
+  come only once he is chosen. A save taken up begins play afresh from it (death.ts allIsLost, TakenUp; main.ts).
+  The raising itself is unchanged, Classic's included.
 - **A foe's hit points signed (PC bug, fixed).** `char _HP` (U4_COMBA.C:182): a foe left above 127 read as dead, and
   one struck more than 128 past 0 as standing. Unsigned, as the Apple's borrow.
 - **A creature's blow read as BCD (PC bug, fixed).** C_96B9 rolls 0 to power/4 less one and then reads it as BCD,

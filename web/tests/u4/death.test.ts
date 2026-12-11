@@ -1,12 +1,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { K } from '../../src/game/io.ts';
+import { K, Pad } from '../../src/game/io.ts';
+import { localSave } from '../../src/game/storage.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { readAvatarExe } from '../../src/u4/data/avatarExe.ts';
 import { endFight, fight, startFight } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
-import { partyDead, raised, SHIP_LOST } from '../../src/u4/game/death.ts';
+import { allIsLost, partyDead, raised, SHIP_LOST, TakenUp } from '../../src/u4/game/death.ts';
 import { harmFor, partyHit } from '../../src/u4/game/wanderers.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -201,7 +202,46 @@ describe('death and Lord British (C_10FD, C_0EB1)', () => {
       ['G', true],
     ]);
     expect([s.weapons[6], s.armours[2], s.members[0].weapon, s.food, s.gold]).toEqual([0, 0, 6, 20099, 200]);
-    expect(f.said.join('')).toMatch(/I have pulled thy spirit/);
+    // Lord British's words wait for the choice after the death (allIsLost).
+    expect(f.said.join('')).not.toMatch(/I have pulled thy spirit/);
+    expect(f.g.fallen).toBe(true);
+  });
+
+  describe('All is lost: a save taken up, or Lord British’s aid (as Ultima V’s)', () => {
+    const view = (said: string[]) => ({ say: (t: string) => void said.push(t), redraw: () => {} });
+
+    it('raises the party with Lord British’s words where no game is saved, the saves greyed', async () => {
+      const f = field([], 2);
+      f.g.battle = null;
+      raised(f.g, () => {});
+      const said: string[] = [];
+      f.p.keys.push(Pad.A);
+      await allIsLost(f.g, view(said));
+      expect(f.g.fallen).toBe(false);
+      expect(said.join('')).toMatch(/I have pulled thy spirit/);
+      expect(f.g.s.location).toBe(1);
+    });
+
+    it('takes up the last save, all since undone, and hands it to a fresh play screen', async () => {
+      const f = field([], 2);
+      f.g.battle = null;
+      [f.g.s.x, f.g.s.y, f.g.s.location] = [40, 50, 0];
+      f.g.s.gold = 777;
+      expect(localSave.write(f.g)).toBe(true);
+      f.g.s.gold = 5;
+      raised(f.g, () => {});
+      f.p.keys.push(Pad.A);
+      await expect(allIsLost(f.g, view([]))).rejects.toBeInstanceOf(TakenUp);
+      expect([f.g.s.location, f.g.s.x, f.g.s.y, f.g.s.gold]).toEqual([0, 40, 50, 777]);
+      expect(f.g.fallen).toBe(false);
+    });
+
+    it('does nothing where the party has not fallen', async () => {
+      const f = field([], 2);
+      const said: string[] = [];
+      await allIsLost(f.g, view(said));
+      expect(said).toEqual([]);
+    });
   });
 
   it('tells of the ship lost when the party dies aboard in Story and Modern - a fight lost at sea, or the blows - before the raising (the owner’s, after 12e)', async () => {

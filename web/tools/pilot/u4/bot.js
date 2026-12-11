@@ -270,9 +270,10 @@
     if (!(await B.pick('No'))) B.key('B');
     return true;
   };
-  /** Every menu up closed with B. */
+  /** Every menu up closed with B - but All is lost (death.ts allIsLost), which B does not answer: Lord British's aid. */
   B.closeMenus = async () => {
     for (let i = 0; i < 8 && B.menu(); i++) {
+      if (B.menu()?.title === 'All is lost' && (await B.pick("Lord British's aid"))) continue;
       B.key('B');
       await sleep(60);
       await B.ready(2000);

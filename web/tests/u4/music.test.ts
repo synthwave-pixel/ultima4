@@ -326,6 +326,7 @@ describe('Ultima IV’s music, as the game plays', () => {
     g.s.members[0].hp = 0;
     expect(await fightRoom(g, combatView(), foesTurn)).toBe('lost');
     expect(asked).toEqual([T.Combat, T.None, T.None]);
+    p.keys.push(Pad.A); // All is lost (death.ts allIsLost): no save, Lord British's aid
     await ranOut(new U4Play(g).run());
     expect(asked.at(-1)).toBe(T.Castles);
   });
@@ -341,9 +342,10 @@ describe('Ultima IV’s music, as the game plays', () => {
   });
 
   it('plays the party dead silent, then the castle’s at the prompt once raised', async () => {
-    const { g, asked } = listening();
+    const { g, p, asked } = listening();
     raised(g, () => {});
     expect(asked).toEqual([[T.None, undefined]]);
+    p.keys.push(Pad.A); // All is lost (death.ts allIsLost): no save, Lord British's aid
     await ranOut(new U4Play(g).run());
     expect(last(asked)).toEqual([T.Castles, undefined]);
   });

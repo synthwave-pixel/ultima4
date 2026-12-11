@@ -53,7 +53,7 @@ import {
 } from './move.ts';
 import { closeDoor, descend, enter, jimmy, klimb, leave, open, placeAt } from './town.ts';
 import { moveTownsfolk, passAside } from './townsfolk.ts';
-import { partyDead, raised } from './death.ts';
+import { allIsLost, partyDead, raised } from './death.ts';
 import { attackable, attackAt, attackRisk, costsKarma, slotAt, takeFromMap, trollAt } from './attack.ts';
 import { shipBoarded, startFight, type CombatView, type Ending } from './combat.ts';
 import { logMark, tintSince } from './karma/tint.ts';
@@ -692,6 +692,12 @@ export class U4Play implements MoveWorld {
   }
 
   private refresh(): void {
+    // The party fallen, All is lost not yet answered (death.ts allIsLost): the view dark, not his castle.
+    if (this.g.fallen) {
+      this.g.draw.pen = 0;
+      this.g.draw.fill(8, 8, 8 + 11 * 16 - 1, 8 + 11 * 16 - 1);
+      return;
+    }
     // The Codex's chamber (codex.ts): its pictures in the view, the level's map off the log.
     if (inChamber(this.g)) {
       liftDungeonMap(this.g);
@@ -1850,6 +1856,8 @@ export class U4Play implements MoveWorld {
     this.tick();
     autosave(g);
     for (;;) {
+      // The party fallen (death.ts raised): All is lost put to the player first - a save taken up, or Lord British's aid.
+      await allIsLost(g, { say: (t) => this.say(t), redraw: () => (this.refresh(), this.panel()) });
       // The karma the game reads kept to the rules (karma/engine.ts): swapped where they were changed (the Pause menu's
       // Gameplay); nothing otherwise.
       syncKarma(g);

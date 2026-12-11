@@ -98,6 +98,11 @@ export class U4Game extends GameCore {
   prizes = new Map<number, number>();
   /** The quest's milestones whose experience has been paid (questXp.ts), saved beside the party. */
   questXp = new Set<string>();
+  /**
+   * The party has fallen and been raised (death.ts raised), the choice of a save or Lord British's aid still to come
+   * (death.ts allIsLost): the view dark till it is made.
+   */
+  fallen = false;
   /** The development cheat Auto kill (cheats.ts): every foe falls at each member's turn while it is on (combat.ts). */
   autoKill = false;
   /** Where a whirlpool took the party from this turn, and the ship's facing there (wanderers.ts hazards, whirlSpin). */

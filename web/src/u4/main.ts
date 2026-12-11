@@ -43,6 +43,7 @@ import { loadU4Data } from './game/data.ts';
 import { U4Game } from './game/game.ts';
 import { u4ChromeTone } from './game/tone.ts';
 import { U4Play } from './game/play.ts';
+import { TakenUp } from './game/death.ts';
 import { ultima4Saves } from './game/saves.ts';
 import { U4Title } from './game/title.ts';
 import { ULTIMA4 } from './install/spec.ts';
@@ -131,8 +132,15 @@ async function start(): Promise<void> {
   (window as unknown as { u4: unknown }).u4 = { g, screen, get play() { return play; } }; // prettier-ignore
   canvas.focus();
   await new TitleMenu(g, new U4Title(g).content()).run();
-  play = new U4Play(g);
-  await play.run();
+  // A save taken up after a death (death.ts allIsLost) begins the play screen afresh from it.
+  for (;;) {
+    play = new U4Play(g);
+    try {
+      await play.run();
+    } catch (error) {
+      if (!(error instanceof TakenUp)) throw error;
+    }
+  }
 }
 
 // A game that cannot start, or that breaks in its running, gets the crash box.

@@ -12,12 +12,16 @@
 
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
-import { playSetPiece } from './music.ts';
+import { musicForPlace, playSetPiece } from './music.ts';
 import { isShip, ON_FOOT } from './move.ts';
 import { copyNpcs, load } from './town.ts';
 import { noAura } from './aura.ts';
 import { playEffect } from '../audio/effects.ts';
 import { misfortune } from './karma/engine.ts';
+import { choose } from '../../game/menu.ts';
+import { localSave, chooseSave, savedWhen, type Kept } from '../../game/storage.ts';
+import { fadeView } from './fightShow.ts';
+import { restoreU4, type U4SaveData } from './saves.ts';
 
 /** C_10FD: no member left alive (asleep is alive). */
 export function partyDead(p: Party): boolean {
@@ -52,7 +56,8 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   s.location = 1;
   s.flying = 0;
   load(g, 'LCB_2', 2);
-  line(t.raisedSays);
+  // Lord British's words wait for All is lost (allIsLost): the view dark till the player chooses.
+  g.fallen = true;
   misfortune(g, 'a:fell', say);
   for (let i = 0; i < s.size; i++) [s.members[i].status, s.members[i].hp] = ['G', s.members[i].maxHp];
   if (g.options.rules !== 'classic') {
@@ -64,4 +69,68 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   s.armours.fill(0);
   s.food = 20099;
   s.gold = 200;
+}
+
+/** A save taken up after a death (allIsLost): the play screen begun afresh from it (main.ts). */
+export class TakenUp extends Error {}
+
+/** What All is lost needs of the play screen: the log, and the view drawn again. */
+export interface FallenView {
+  say(text: string): void;
+  redraw(): void;
+}
+
+/** Where a save was made, for its note: Britannia, or below ground. */
+function savedWhere(d: U4SaveData): string {
+  return d.dngmap ? 'below ground' : 'in Britannia';
+}
+
+/**
+ * The port's, from Ultima V (its story.ts death; the owner's, 2026-12-11): after the party falls (raised), the view
+ * faded to black and All is lost put to the player - the last save taken up again, or one of the seven before it,
+ * each greyed where there is none, or Lord British's aid, his words said and his castle shown. A save taken up is
+ * handed to a fresh play screen (TakenUp, main.ts). Every rule set: Classic's raising is still 1985's.
+ */
+export async function allIsLost(g: U4Game, view: FallenView): Promise<void> {
+  if (!g.fallen) return;
+  await fadeView(g);
+  const kept = localSave.all<U4SaveData>();
+  const last = kept[0] ?? null;
+  const earlier = kept.slice(1);
+  const lines = [
+    {
+      label: 'Load the last save',
+      enabled: last !== null,
+      note: last
+        ? `Back to the game saved ${savedWhen(last.data.written, Date.now(), true)} (${savedWhere(last.data)}), all since undone.`
+        : 'No game has been saved yet.',
+    },
+    {
+      label: 'Load an earlier save',
+      enabled: earlier.length > 0,
+      note:
+        earlier.length === 0
+          ? 'No save before the last is kept yet.'
+          : `Back to one of the ${earlier.length} saves before the last, chosen by when and where each was made.`,
+    },
+    { label: "Lord British's aid", note: 'Raised in his castle, as in 1985.' },
+  ];
+  let at = last ? 0 : 2;
+  for (;;) {
+    const i = await choose(g, 'All is lost', lines, at);
+    let chosen: Kept<U4SaveData> | null = i === 0 ? last : null;
+    if (i === 1) chosen = (await chooseSave(g, 'Earlier saves', earlier)) as Kept<U4SaveData> | null;
+    if (chosen) {
+      g.fallen = false;
+      g.draw.chromeBox?.(null);
+      restoreU4(g, chosen.data);
+      throw new TakenUp();
+    }
+    if (i === 2) break;
+    at = i < 0 ? at : i;
+  }
+  g.fallen = false;
+  view.redraw();
+  view.say(g.data.exe.raisedSays.replace(/\n$/, ''));
+  musicForPlace(g);
 }
