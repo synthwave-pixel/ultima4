@@ -5,7 +5,17 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { readDungeon } from '../../src/u4/data/dungeons.ts';
 import { applyPatches, ROOM_FIXES } from '../../src/u4/data/patches.ts';
 import { ALTAR_LINKS, beginRoom, entryBlock } from '../../src/u4/game/battle.ts';
-import { endFight, ended, fightRoom, nextSquare, reachFoe, stepMember, type CombatView } from '../../src/u4/game/combat.ts';
+import {
+  crossesTo,
+  DISORIENTED,
+  endFight,
+  ended,
+  fightRoom,
+  nextSquare,
+  reachFoe,
+  stepMember,
+  type CombatView,
+} from '../../src/u4/game/combat.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { cell, stepFrom } from '../../src/u4/game/dungeon.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
@@ -162,9 +172,30 @@ describe('the altar rooms (C_7FFD, D_261A)', () => {
     // East of Truth is Shame: its map, its square the way out, one cell east of (1,1) on its level 8.
     expect([g.s.location, g.s.facing, g.s.x, g.s.y, g.s.z]).toEqual([0x16, 2, 2, 1, 7]);
     expect([g.s.outX, g.s.outY]).toEqual(data.exe.places[0x16 - 1]);
-    expect(said.slice(-4)).toEqual(['Leave Room!', 'into Dungeon', data.exe.placeNames[0x16 - 1], '+100 XP']);
+    // Carried into another dungeon: disoriented (the owner's, 2026-12-11), its view faded first (fightRoom: fadeView).
+    expect(said.slice(-5)).toEqual(['Leave Room!', DISORIENTED, 'into Dungeon', data.exe.placeNames[0x16 - 1], '+100 XP']);
     expect(g.dungeon!.file).toEqual(readDungeon(data.files.get('SHAME.DNG')));
     expect(g.journal.entered).toContain(0x16);
+  });
+  it('fades and disorients only where the side leads into another dungeon: Hythloth’s south side is Hythloth again', () => {
+    const { g, said } = onRoom(7, 1, 1, 2);
+    g.s.location = 0x17;
+    loadDungeon(g);
+    const b = beginRoom(g, () => {});
+    b.foes.fill(null);
+    b.party[0] = { x: 5, y: 10, prevX: 5, prevY: 10 };
+    stepMember(g, view(said), 0, 'S');
+    expect(crossesTo(g)).toBeNull();
+    endFight(g, view(said), 'fled');
+    expect(g.s.location).toBe(0x17);
+    expect(said).not.toContain(DISORIENTED);
+    // Its east side: Shame, another dungeon.
+    const east = onRoom(7, 1, 1, 2);
+    const e = beginRoom(east.g, () => {});
+    e.foes.fill(null);
+    e.party[0] = { x: 10, y: 5, prevX: 10, prevY: 5 };
+    stepMember(east.g, view(east.said), 0, 'E');
+    expect(crossesTo(east.g)).toBe(0x16);
   });
   it('links every altar room’s every side to an open cell of its dungeon’s eighth level', () => {
     expect(ALTAR_LINKS).toEqual([

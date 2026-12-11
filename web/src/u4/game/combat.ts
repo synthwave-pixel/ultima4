@@ -20,7 +20,7 @@ import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
 import { amount, type Item } from '../../game/menu.ts';
 import { creatureName } from '../data/avatarExe.ts';
-import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom } from './battle.ts';
+import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom, type RoomState } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { musicForPlace } from './music.ts';
@@ -50,7 +50,7 @@ import type { Mark } from './shops.ts';
 import { soundAfter } from './sounding.ts';
 import { craftAbout, farthestSlot, isCraft, isShipTile, spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
-import { BLOW_MS, fall, fly, HIT_MS, setCrosshair, shownFor, victoryCue, type FightShow } from './fightShow.ts';
+import { BLOW_MS, fadeView, fall, fly, HIT_MS, setCrosshair, shownFor, victoryCue, type FightShow } from './fightShow.ts';
 import { shotOf } from './shots.ts';
 import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
 import { watchWares } from './wareCard.ts';
@@ -1289,6 +1289,28 @@ export function roomLeft(g: U4Game, b: Battle, say: Say = () => {}): void {
   kindsBeaten(g, b.kinds, say);
 }
 
+/** What an altar room's crossing into another dungeon says (the owner's, 2026-12-11), its view faded first. */
+export const DISORIENTED = 'You feel... disoriented...';
+
+/** The way the party faces leaving a room: the side its first member walked off by (RoomState exitX, exitY). */
+function exitFacing(room: RoomState): number | null {
+  if (room.exitX) return room.exitX < 0 ? WEST : EAST;
+  if (room.exitY) return room.exitY < 0 ? NORTH : SOUTH;
+  return null;
+}
+
+/**
+ * The dungeon an altar room left now carries the party into (D_261A, by the side it went by), where it is another than
+ * this one; null for any other room, or Hythloth's south side into Hythloth again.
+ */
+export function crossesTo(g: U4Game): number | null {
+  const room = g.battle?.room;
+  const facing = room && room.altar >= 0 ? exitFacing(room) : null;
+  if (facing === null) return null;
+  const to = ALTAR_LINKS[room!.altar][(facing - 1) & 3];
+  return to === g.s.location ? null : to;
+}
+
 /**
  * C_837A's room: "Leave Room!" - never "Victory!", no chest, nothing for fleeing - the party facing the way it
  * left; out of an altar room's side into the dungeon it leads to (D_261A: "into Dungeon", its name, its map afresh as
@@ -1304,14 +1326,15 @@ function leaveRoom(g: U4Game, view: CombatView): void {
   roomLeft(g, b, (t) => view.say(t));
   view.say(w.leaveRoom);
   tintSince(g, since, movedSince(g, before));
-  if (room.exitX) s.facing = room.exitX < 0 ? WEST : EAST;
-  else if (room.exitY) s.facing = room.exitY < 0 ? NORTH : SOUTH;
+  const crossing = crossesTo(g) !== null;
+  s.facing = exitFacing(room) ?? s.facing;
   if (room.altar >= 0) {
     s.location = ALTAR_LINKS[room.altar][(s.facing - 1) & 3];
     [s.outX, s.outY] = g.data.exe.places[s.location - 1];
     const into = logMark(g);
     const was = movesMark(g);
     const say = (t: string): void => view.say(t);
+    if (crossing) say(DISORIENTED);
     say(w.intoDungeon);
     say(g.data.exe.placeNames[s.location - 1]);
     loadDungeon(g);
@@ -1334,6 +1357,8 @@ export async function fightRoom(g: U4Game, view: CombatView, theirTurn: TheirTur
   view.draw();
   try {
     const how = await fight(g, view, theirTurn);
+    // An altar room's side into another dungeon: the room's view faded to black before the crossing is told.
+    if (how !== 'lost' && crossesTo(g) !== null) await fadeView(g);
     endFight(g, view, how);
     g.battle = null;
     if (how === 'lost') raised(g, (t) => view.say(t));

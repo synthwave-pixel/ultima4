@@ -7,7 +7,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { drawEnhancedFrame, enhancedBorders } from '../../src/u4/game/enhanced.ts';
 import { autoShown } from '../../src/u4/game/autocombat.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { setCrosshair } from '../../src/u4/game/fightShow.ts';
+import { fadeView, setCrosshair } from '../../src/u4/game/fightShow.ts';
 import { field, type Fight } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
 
@@ -233,6 +233,27 @@ describe("the fight's marks, drawn at the end of every view (Ultima V's drawComb
     marks.length = 0;
     refresh(play);
     expect(marks).toContain('aim 3,5 small'); // the aim done: the snap target again
+  });
+
+  it('fades the view alone to black, a dithered step at a time, the pen put back (the altar rooms’ crossing)', async () => {
+    const { f } = marked('standard');
+    const d = f.g.draw;
+    d.pen = 7;
+    const dots: string[] = [];
+    let fills: number[][] = [];
+    d.plot = (x, y) => void dots.push(`${x},${y},${d.pen}`);
+    d.fill = (...r) => void (fills = [...fills, [...r, d.pen]]);
+    let waits = 0;
+    f.g.p.sleep = async () => void waits++;
+    await fadeView(f.g);
+    expect(fills).toEqual([[8, 8, 183, 183, 0]]); // the view's 11 squares of 16, from (8, 8): nothing beyond it
+    expect(dots.every((p) => p.endsWith(',0'))).toBe(true);
+    const at = dots.map((p) => p.split(',').map(Number));
+    expect(at.every(([x, y]) => x >= 8 && x <= 183 && y >= 8 && y <= 183)).toBe(true);
+    expect(new Set(dots).size).toBe(dots.length); // each dot once
+    expect(dots.length).toBe((176 * 176 * 3) / 4); // three steps of a quarter each, the last the fill
+    expect(waits).toBeGreaterThanOrEqual(4);
+    expect(d.pen).toBe(7);
   });
 
   it('marks nothing in the foes’ half', () => {

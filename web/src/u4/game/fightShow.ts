@@ -166,6 +166,36 @@ export function fightMarks(g: U4Game): void {
   }
 }
 
+/** The view's pixels: its 11 squares of 16 from (8, 8) - the play area alone, the panels and the text left as they are. */
+const VIEW_PX: readonly [number, number, number, number] = [8, 8, 8 + 11 * 16 - 1, 8 + 11 * 16 - 1];
+/** A 4x4 ordered dither: which quarter of the fade each pixel of a 4x4 block goes black in. */
+const DITHER = [0, 2, 0, 2, 3, 1, 3, 1, 0, 2, 0, 2, 3, 1, 3, 1];
+const FADE_STEP_MS = 90;
+const FADE_HOLD_MS = 250;
+
+/**
+ * The view faded to black (the altar rooms' crossing into another dungeon: the owner's, 2026-12-11), in every look: a
+ * quarter of its pixels at a time by an ordered dither, as the EGA would, then the rest filled, and a moment held.
+ * Drawn with the screen's own pen (black), put back after; only the play area, as a box or the text is not.
+ */
+export async function fadeView(g: U4Game): Promise<void> {
+  const d = g.draw;
+  const pen = d.pen;
+  const [x1, y1, x2, y2] = VIEW_PX;
+  d.pen = 0;
+  try {
+    for (let step = 0; step < 3; step++) {
+      for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) if (DITHER[(y & 3) * 4 + (x & 3)] === step) d.plot(x, y);
+      await g.p.sleep(FADE_STEP_MS);
+    }
+    d.fill(x1, y1, x2, y2);
+    await g.p.sleep(FADE_STEP_MS);
+  } finally {
+    d.pen = pen;
+  }
+  await g.p.sleep(FADE_HOLD_MS);
+}
+
 /**
  * Enhanced: a fight won (Ultima V's victoryTune, its Standard look's pulse) - the view washed bright while the victory
  * effect plays, before the screen cuts back to the map. Remastered plays the effect with no wash: a white flash at the
