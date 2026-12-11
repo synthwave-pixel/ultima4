@@ -114,7 +114,7 @@ const FIELD_TILE = [0x47, 0x44, 0x46, 0x45];
 
 /**
  * Remastered's cells (Ultima V's cellLook, ultima5DungeonMap.ts), in Ultima IV's tiles through the art (`art`): the
- * rock the brick wall in the dungeon's `light`, a passage the cobbles, a ladder or a door alone, the chest, the
+ * rock the brick wall in the dungeon's `light`, a passage the cobbles, a door alone, the ladders, the chest, the
  * fountain's water, the orb and the altar over the cobbles; a pit the cobbles and a black box, a trap found a red one,
  * a field the cobbles and its colour's box.
  */
@@ -126,7 +126,9 @@ function remasteredLook(kind: Kind, detail: number, art: (t: number) => number, 
   if (kind === 'field') return { tiles: tiles(COBBLES), box: FIELD_COLOURS[detail & 3] + 8 };
   if (kind === 'pit') return { tiles: tiles(COBBLES), box: Colour.black };
   if (kind === 'trap') return { tiles: tiles(COBBLES), box: Colour.red };
-  if (kind === 'up' || kind === 'down' || kind === 'updown') return { tiles: tiles(...STANDS[kind]!) };
+  // The ladders over the cobbles, open: their dark shaft lets the floor through (the owner's, 2026-12-11).
+  if (kind === 'up' || kind === 'down' || kind === 'updown')
+    return { tiles: [{ tile: art(COBBLES) }, ...STANDS[kind]!.map((t) => ({ tile: art(t), open: true }))] };
   if (kind === 'door' || kind === 'roomDoor') return { tiles: tiles(DOOR) };
   return { tiles: tiles(COBBLES, ...(STANDS[kind] ?? [FLOOR]).slice(1)) };
 }

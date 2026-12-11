@@ -293,8 +293,10 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     expect(lv.look('fountain', 0)).toEqual({ tiles: [cobbles, { tile: art(0x02) }] });
     expect(lv.look('orb', 0)).toEqual({ tiles: [cobbles, { tile: art(0x4e) }] });
     expect(lv.look('altar', 0)).toEqual({ tiles: [cobbles, { tile: art(0x4a) }] });
-    expect(lv.look('up', 0)).toEqual({ tiles: [{ tile: art(0x1b) }] });
-    expect(lv.look('updown', 0)).toEqual({ tiles: [{ tile: art(0x1c) }, { tile: art(0x1b) }] });
+    // The ladders over the cobbles, not black round them (the owner's, 2026-12-11).
+    expect(lv.look('up', 0)).toEqual({ tiles: [cobbles, { tile: art(0x1b), open: true }] });
+    expect(lv.look('down', 0)).toEqual({ tiles: [cobbles, { tile: art(0x1c), open: true }] });
+    expect(lv.look('updown', 0)).toEqual({ tiles: [cobbles, { tile: art(0x1c), open: true }, { tile: art(0x1b), open: true }] });
     expect(lv.look('door', 0)).toEqual({ tiles: [{ tile: art(0x3b) }] });
     expect(lv.look('roomDoor', 0)).toEqual({ tiles: [{ tile: art(0x3b) }] });
     expect(lv.look('field', 2)).toEqual({ tiles: [cobbles], box: FIELD_COLOURS[2] + 8 });
