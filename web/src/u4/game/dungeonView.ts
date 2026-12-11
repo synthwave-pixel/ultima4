@@ -342,6 +342,14 @@ export function shownCells(g: U4Game): [number, number][] {
   return out;
 }
 
+/** The eight cells round the party, wrapping, where there is light to see them; none in the dark. */
+function roundParty(g: U4Game): [number, number][] {
+  if (g.s.flying === 0) return [];
+  const out: [number, number][] = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx | dy) out.push([(g.s.x + dx) & 7, (g.s.y + dy) & 7]);
+  return out;
+}
+
 const markIn = creatureMark;
 
 /**
@@ -399,9 +407,10 @@ export function drawDungeon(g: U4Game, frame: number, roll: (mask: number) => nu
   } finally {
     if (!corridor) g.p.fx.viewInk?.(false);
   }
-  // What it shows, kept for the dungeon map (decision 7).
+  // What it shows, kept for the dungeon map (decision 7), and with light the eight round the party, the diagonals the
+  // view never faces too (the owner's, 2026-12-11) - in the dark they are felt, not kept (game/dungeonMap.ts).
   seen(
     g,
-    shownCells(g).map(([x, y]) => [g.s.z, x, y] as const),
+    [...shownCells(g), ...roundParty(g)].map(([x, y]) => [g.s.z, x, y] as const),
   );
 }

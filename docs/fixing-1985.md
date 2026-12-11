@@ -932,7 +932,8 @@ Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms,
   till it springs (C_9209); a secret door as the wall it looks till it is walked into (`levelMap.ts`). Peer and View
   (the owner's, 2026-12-10, as Ultima V's gem): Enhanced shows their flood (C_C23B) in the map's tiles, Retro in 1985's
   symbols; Story and Modern keep the rock it reached on the map - the level's shape, not what is in it, a secret door
-  a gap - and Classic nothing. In the dark the eight cells round the party are felt and shown while it stands there, never kept (Ultima V's
+  a gap - and Classic nothing. With light the eight cells round the party are kept too, the diagonals the view never
+  faces included (the owner's, 2026-12-11). In the dark the eight cells round the party are felt and shown while it stands there, never kept (Ultima V's
   port's rule, shared). The record is kept per dungeon and level beside the save (`mapped`, a level 64 digits), never in
   PARTY.SAV, so a save carried to DOS still plays; an older save has none, a damaged level is dropped; a new character
   forgets it. Orbs, altars and found traps have shapes of their own on the map (the shared map's new kinds).

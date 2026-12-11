@@ -153,7 +153,8 @@ describe('what the view shows, kept for the map (decision 7)', () => {
     expect(sorted(shownCells(it.g))).toEqual(shown.sort());
     const rec = levelRecord(it.g);
     const marked = [...rec.keys()].filter((i) => rec[i]).map((i) => `${i & 7},${i >> 3}`);
-    expect(marked.sort()).toEqual(shown);
+    // With the eight round the party (the owner's, 2026-12-11): here the three behind it.
+    expect(marked.sort()).toEqual([...shown, '2,4', '3,4', '4,4'].sort());
     expect(rec[3 * 8 + 3]).toBe(SEEN);
     // Four bare cells and the wall beyond at depth 4 (wrapping to (3,7)); an open cell there is not drawn, not kept.
     const far = view(1, [[3, 2, 0], [3, 1, 0], [3, 0, 0]]); // prettier-ignore
@@ -164,6 +165,18 @@ describe('what the view shows, kept for the map (decision 7)', () => {
     const open = view(1, [[3, 2, 0], [3, 1, 0], [3, 0, 0], [3, 7, 0]]); // prettier-ignore
     expect(shownCells(open.g)).not.toContainEqual([3, 6]);
     expect(shownCells(open.g)).not.toContainEqual([3, 7]);
+  });
+  it("keeps the eight round the party with light, the diagonals too (the owner's, 2026-12-11)", () => {
+    const it = view(1, [[3, 2, 0]]);
+    const rec = levelRecord(it.g);
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) expect(rec[((3 + dy) & 7) * 8 + ((3 + dx) & 7)], `${dx},${dy}`).toBe(SEEN);
+    // At the level's edge they wrap.
+    const edge = view(1, [], 50);
+    edge.g.s.x = 0;
+    edge.g.s.y = 0;
+    drawDungeon(edge.g, 0, () => 0);
+    expect(levelRecord(edge.g)[7 * 8 + 7]).toBe(SEEN);
   });
   it('keeps nothing in the dark; a trap seen is not a trap found', () => {
     const dark = view(1, [[3, 2, 0]], 0);

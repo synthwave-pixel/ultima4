@@ -845,7 +845,8 @@ set Input to Classic and type it.
   before the level below is drawn - the small view beside the whole-level
   map, inside its frame, when that is up.
 - **The dungeon map**: the graph paper of old, showing the level's eight
-  by eight grid of cells as far as the party has walked with a light (in
+  by eight grid of cells as far as the party has walked with a light,
+  the eight cells round the party always among them (in
   the dark it shows only the cells round the party, felt for, and keeps
   none of them), with the mark of what each cell is and which way the
   party faces, and the level's creature where the party can see it (down
