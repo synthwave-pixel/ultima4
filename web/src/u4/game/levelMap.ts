@@ -157,6 +157,15 @@ export function levelSeen(g: U4Game, location: number, z: number): Uint8Array | 
   return r && r.some((c) => c & SEEN) ? r : undefined;
 }
 
+/** A gem's sight of the level while it is shown (peer.ts dungeonVision): what the map draws in place of the record. */
+const gemSights = new WeakMap<U4Game, Uint8Array>();
+
+/** The level drawn as `sight` (y * 8 + x, non-zero what a gem shows) while it is set; null, the record again. */
+export function gemSight(g: U4Game, sight: Uint8Array | null): void {
+  if (sight) gemSights.set(g, sight);
+  else gemSights.delete(g);
+}
+
 /** The party's level as the dungeon map reads it (game/dungeonMap.ts MapLevel). */
 function u4Level(g: U4Game): MapLevel {
   const at = (x: number, y: number): number => cell(g, g.s.z, x, y);
@@ -185,10 +194,11 @@ function u4Level(g: U4Game): MapLevel {
     detail: (x, y) => ((at(x, y) & 0xf0) === 0xa0 ? FIELD_COLOUR[at(x, y) & 3] : 0),
     // A secret door joins the level up, found or not: 1985 walks through it.
     joins: (x, y) => (at(x, y) & 0xf0) === 0xe0 || passable(kind(x, y)),
-    known: () => g.mapped[keyOf(g.s.location, g.s.z)],
-    // No light: nothing is seen (the view's "It's Dark!"), and the eight round are felt, not kept (game/dungeonMap.ts).
+    known: () => gemSights.get(g) ?? g.mapped[keyOf(g.s.location, g.s.z)],
+    // No light: nothing is seen (the view's "It's Dark!"), and the eight round are felt, not kept (game/dungeonMap.ts) -
+    // but a gem's sight, which needs none.
     get dark() {
-      return g.s.flying === 0;
+      return g.s.flying === 0 && !gemSights.has(g);
     },
     // Each the view shows (dungeonView.ts shownCreatures), walking as its slot in the level's table where one stands there.
     creatures: () =>

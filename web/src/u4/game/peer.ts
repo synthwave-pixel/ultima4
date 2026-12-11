@@ -17,6 +17,8 @@ import { logMark } from './karma/tint.ts';
 import { playSetPiece } from './music.ts';
 import { inWindow, windowAt, type Window } from './wanderers.ts';
 import { cell, seen } from './dungeon.ts';
+import { drawDungeonMap, dungeonMapSource } from '../../game/dungeonMap.ts';
+import { gemSight, SEEN } from './levelMap.ts';
 import { artTile, groundNear, U4_GROUNDS } from './viewArt.ts';
 import { U4_OWN } from '../ui/fonts.ts';
 
@@ -226,11 +228,49 @@ const PARTY_GLYPH = 0x01;
  * C_C23B: the dungeon's level from above - the view cleared, the party's glyph at text cell (11, 11), and a flood out
  * from it through every cell but walls, each of the eight round a cell drawn as its kind's glyph (D_2FF2, Ultima IV's
  * own font) at its text cell, walls drawn but not passed, the level repeated as it wraps (22 cells across, 8 a level);
- * a key ends it. (1985's stack of 600 never fills: every start cell of every level checked, the audit.) Every cell
- * drawn is marked seen and found on the dungeon map (decision 7: levelMap.ts), its traps and secret doors shown there.
+ * a key ends it. (1985's stack of 600 never fills: every start cell of every level checked, the audit.) Retro draws
+ * 1985's symbols; Enhanced the level in the map's tiles. Story and Modern keep the rock it reached on the dungeon map
+ * (levelMap.ts), as Ultima V's gem; Classic keeps nothing.
  */
 export async function dungeonVision(g: U4Game, view: VisionView): Promise<void> {
   const s = g.s;
+  // C_C23B's flood: from the party's cell to the eight round each, on through all but rock, `VISION_CELLS` a side
+  // about the party - each cell reached with where it lies in the picture.
+  const reached: { col: number; row: number; x: number; y: number; at: number }[] = [];
+  const done = new Set<number>([PARTY_CELL * 32 + PARTY_CELL]);
+  const stack: [number, number, number, number][] = [[PARTY_CELL, PARTY_CELL, s.x, s.y]];
+  while (stack.length) {
+    const [col, row, x, y] = stack.pop()!;
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++) {
+        if (!(dx | dy)) continue;
+        const [c, r] = [col + dx, row + dy];
+        if (c < 1 || c > VISION_CELLS || r < 1 || r > VISION_CELLS || done.has(r * 32 + c)) continue;
+        const [cx, cy] = [(x + dx) & 7, (y + dy) & 7];
+        const at = cell(g, s.z, cx, cy);
+        reached.push({ col: c, row: r, x: cx, y: cy, at });
+        if ((at & 0xf0) === ROCK) continue;
+        done.add(r * 32 + c);
+        stack.push([c, r, cx, cy]);
+      }
+  }
+  if (dungeonMapSource(g)?.standard()) await gemInTiles(g, reached);
+  else await gemInSymbols(g, reached);
+  // As Ultima V's gem (its dungeon.ts dungeonView; the owner's, 2026-12-10): in Story and Modern the rock it reached kept
+  // on the map, the shape of the level and not what is in it - a secret door left a gap; in Classic nothing.
+  if (eased(g.options))
+    seen(
+      g,
+      reached.filter((c) => (c.at & 0xf0) === ROCK).map((c) => [s.z, c.x, c.y] as const),
+    );
+  view.draw();
+}
+
+/** Rock (0xF0): where the gem's flood stops. */
+const ROCK = 0xf0;
+
+/** 1985's (Retro's): the flood in C_C23B's symbols, the party's own in the middle, till a key. */
+async function gemInSymbols(g: U4Game, reached: readonly { col: number; row: number; at: number }[]): Promise<void> {
   const glyphs = g.data.exe.dungeon.peerGlyphs;
   const t = g.text;
   const was = t.current;
@@ -243,33 +283,38 @@ export async function dungeonVision(g: U4Game, view: VisionView): Promise<void> 
     t.moveTo(col, row);
     g.printChar(glyph);
   };
-  const done = new Set<number>([PARTY_CELL * 32 + PARTY_CELL]);
   put(PARTY_CELL, PARTY_CELL, PARTY_GLYPH);
-  const flooded: [number, number, number][] = [[s.z, s.x, s.y]];
-  const stack: [number, number, number, number][] = [[PARTY_CELL, PARTY_CELL, s.x, s.y]];
-  while (stack.length) {
-    const [col, row, x, y] = stack.pop()!;
-    for (let dx = -1; dx <= 1; dx++)
-      for (let dy = -1; dy <= 1; dy++) {
-        if (!(dx | dy)) continue;
-        const [c, r] = [col + dx, row + dy];
-        if (c < 1 || c > VISION_CELLS || r < 1 || r > VISION_CELLS || done.has(r * 32 + c)) continue;
-        const [cx, cy] = [(x + dx) & 7, (y + dy) & 7];
-        const at = cell(g, s.z, cx, cy);
-        put(c, r, glyphs[at >> 4]);
-        flooded.push([s.z, cx, cy]); // drawn: on the map, a wall too
-        if ((at & 0xf0) === 0xf0) continue;
-        done.add(r * 32 + c);
-        stack.push([c, r, cx, cy]);
-      }
-  }
+  for (const c of reached) put(c.col, c.row, glyphs[c.at >> 4]);
   t.font = 0;
   t.select(was);
-  seen(g, flooded, true); // the whole flood, its traps and secret doors found (decision 7)
+  await gemKey(g);
+}
+
+/**
+ * Enhanced's (the owner's, 2026-12-10): the flood as the whole-level map draws the level, in its tiles, the party in the
+ * middle (game/dungeonMap.ts) - the cells the gem reached its sight, the map's own record untouched - till a key.
+ */
+async function gemInTiles(g: U4Game, reached: readonly { x: number; y: number }[]): Promise<void> {
+  const sight = new Uint8Array(64);
+  sight[(g.s.y & 7) * 8 + (g.s.x & 7)] = SEEN;
+  for (const c of reached) sight[c.y * 8 + c.x] = SEEN;
+  const was = g.options.dungeonView;
+  gemSight(g, sight);
+  g.options.dungeonView = 'full';
+  try {
+    drawDungeonMap(g);
+    await gemKey(g);
+  } finally {
+    g.options.dungeonView = was;
+    gemSight(g, null);
+  }
+}
+
+/** The gem's picture held till a key, any held key let go first. */
+async function gemKey(g: U4Game): Promise<void> {
   g.p.breakHolds?.();
   g.p.flushKeys();
   await g.p.waitKey(() => {});
-  view.draw();
 }
 
 /**

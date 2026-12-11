@@ -71,15 +71,28 @@ describe('the record of what the party has seen below (decision 7)', () => {
     expect(levelRecord(g)[3 * 8 + 5] & FOUND).toBe(0);
   });
 
-  it('marks Peer’s whole flood seen and found, its walls too (C_C23B)', async () => {
+  it('keeps of Peer’s flood the rock alone in Story and Modern, as Ultima V’s gem (the owner’s, 2026-12-10)', async () => {
+    for (const rules of ['story', 'modern'] as const) {
+      const { g, p } = below();
+      g.options.rules = rules;
+      g.dungeon!.levels[0][3 * 8 + 6] = 0x80; // a trap down the corridor
+      g.dungeon!.levels[0][2 * 8 + 5] = 0xe0; // a secret door beside it
+      p.keys.push(0x20);
+      await dungeonVision(g, { draw: () => {} });
+      const rec = levelRecord(g);
+      for (let x = 0; x < 8; x++) expect(rec[3 * 8 + x], `corridor ${x}`).toBe(0);
+      expect(rec[2 * 8 + 3]).toBe(SEEN); // a wall beside it, the gem reached
+      expect(rec[2 * 8 + 5]).toBe(0); // the secret door: a gap, for a careful player to wonder at
+      expect(rec[0]).toBe(0); // a wall the flood never reached
+    }
+  });
+
+  it('keeps nothing of Peer’s flood in Classic, as Ultima V’s', async () => {
     const { g, p } = below();
-    g.dungeon!.levels[0][3 * 8 + 6] = 0x80; // a trap down the corridor
+    g.options.rules = 'classic';
     p.keys.push(0x20);
     await dungeonVision(g, { draw: () => {} });
-    const rec = levelRecord(g);
-    for (let x = 0; x < 8; x++) expect(rec[3 * 8 + x], `corridor ${x}`).toBe(SEEN | FOUND);
-    expect(rec[2 * 8 + 3]).toBe(SEEN | FOUND); // a wall beside it, drawn
-    expect(rec[0]).toBe(0); // a wall the flood never reached
+    expect(levelRecord(g).every((v) => v === 0)).toBe(true);
   });
 
   it('is saved beside PARTY.SAV and taken up again; an older save has none, a damaged one is dropped', () => {
@@ -316,6 +329,31 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
       { x: b[0], y: b[1], tile: art(0x90), mover: 'c0' },
       { x: c[0], y: c[1], tile: art(0x94), mover: 'a4' },
     ]);
+  });
+
+  it('shows Peer’s level in Enhanced in the map’s tiles, the whole flood, the map kept as it was (the owner’s, 2026-12-10)', async () => {
+    const { g, p, fills } = onScreen('standard');
+    g.options.dungeonView = 'mini';
+    const glyphs: number[] = [];
+    const print = g.printChar.bind(g);
+    g.printChar = (c: number) => (glyphs.push(c), print(c));
+    p.keys.push(0x20);
+    await dungeonVision(g, { draw: () => {} });
+    expect(fills).toContainEqual([8, 8, 8 + 0xb0 - 1, 8 + 0xb0 - 1, 0]); // the whole-level map in the view's place
+    expect(fills.filter(([, , , , c]) => c === Colour.lightGray).length).toBeGreaterThan(8); // the corridor, all of it
+    expect(glyphs).toEqual([]); // not 1985's symbols
+    expect(g.options.dungeonView).toBe('mini');
+    expect(dungeonMapSource(g)!.level()!.known()).toBe(levelRecord(g));
+  });
+
+  it('shows Peer’s level in Retro as 1985 did, in its symbols', async () => {
+    const { g, p } = onScreen('original');
+    const glyphs: number[] = [];
+    const print = g.printChar.bind(g);
+    g.printChar = (c: number) => (glyphs.push(c), print(c));
+    p.keys.push(0x20);
+    await dungeonVision(g, { draw: () => {} });
+    expect(glyphs.length).toBeGreaterThan(0);
   });
 
   it('puts the whole level in the view’s place, the view small beside it, copied off the screen first', () => {
