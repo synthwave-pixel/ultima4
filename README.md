@@ -339,6 +339,29 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.12
+
+The apps for Windows, macOS, Linux and Android; the web game is not
+updated with this release.
+
+- **Fights**: in Story and Modern, stepping into a sleeping party member
+  wakes them (Awaken still reaches them from afar); Blocked! no longer
+  spends the turn; Get chest reaches a chest beside the member and leads
+  the menu. Aiming by hand no longer shows the snap target. In
+  Enhanced, a swing no longer hides who it's aimed at, and a missile in
+  flight is drawn over whoever it crosses.
+- **Dungeon rooms**: once a room's foes and chests are gone, a Solo
+  member walking out takes the whole party along. A room kept cleared
+  (Story and Modern) comes back without its chests. Auto combat now
+  fights a room's creatures that aren't evil, such as bats, instead of
+  handing the fight back; killing them in a room costs no virtue.
+- **Altar rooms**: leaving through a side that leads into another
+  dungeon fades the view to black, and you feel disoriented.
+- **Dungeons**: in Enhanced, a gem shows the level drawn in the map's
+  own tiles.
+- **Whirlpool**: in Enhanced, the ship it takes spins in place while its
+  sound plays.
+
 ### v1.0.11
 
 The apps for Windows, macOS, Linux and Android; the web game is not
