@@ -9,6 +9,7 @@
 
 import { Fog } from '../../game/fog.ts';
 import type { U4Game } from './game.ts';
+import { isWindow } from './look.ts';
 import { SIZE, UNSEEN } from './view.ts';
 
 /**
@@ -59,4 +60,26 @@ export function seeWindow(fog: Fog, view: Uint8Array, x: number, y: number): voi
 export function seeTown(fog: Fog, view: Uint8Array, location: number, floor: number, x: number, y: number): void {
   for (let i = 0; i < view.length; i++)
     if (view[i] !== UNSEEN) fog.markPlace(location, floor - 1, x - REACH + (i % SIZE), y - REACH + Math.floor(i / SIZE));
+}
+
+/**
+ * What a gem keeps on the map in Modern and Story (Ultima V's fog.ts GEM_KEEPS; peer.ts vision): of all it shows, the
+ * shape alone - Britannia's mountains, a town's walls and the windows set in them. Not the ground, a door, a sign or
+ * a place's own square (a gem finds no place), nor a secret door (0x49), which looks a wall but the map leaves a gap.
+ */
+const GEM_KEEPS: ReadonlySet<number> = new Set([0x08, 0x39, 0x7f]);
+
+/**
+ * The mountains and walls of a gem's 32 by 32 `map` kept on the map: Britannia's window from (ox, oy), or - `town`
+ * given, its place and floor - the town's map. A window in a wall (look.ts isWindow) is kept with it.
+ */
+export function keepGemView(fog: Fog, map: Uint8Array, ox: number, oy: number, town?: { location: number; floor: number }): void {
+  const at = (x: number, y: number): number | undefined => (x < 0 || y < 0 || x > 31 || y > 31 ? undefined : map[y * 32 + x]);
+  for (let y = 0; y < 32; y++)
+    for (let x = 0; x < 32; x++) {
+      const kept = GEM_KEEPS.has(map[y * 32 + x]) || isWindow((dx, dy) => at(x + dx, y + dy));
+      if (!kept) continue;
+      if (town) fog.markPlace(town.location, town.floor - 1, x, y);
+      else fog.mark(false, (ox + x) & 0xff, (oy + y) & 0xff);
+    }
 }

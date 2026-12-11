@@ -21,6 +21,7 @@ import { drawDungeonMap, dungeonMapSource } from '../../game/dungeonMap.ts';
 import { gemSight, SEEN } from './levelMap.ts';
 import { artTile, groundNear, U4_GROUNDS } from './viewArt.ts';
 import { U4_OWN } from '../ui/fonts.ts';
+import { keepGemView } from './britFog.ts';
 
 /** EGA.DRV's colours for Gra_dot's 1-3 (its table at 0x1F3): green, blue, light grey (the decompile's "white"). */
 export const VISION_COLOURS = [0, Colour.green, Colour.blue, Colour.lightGray];
@@ -325,8 +326,11 @@ export async function vision(g: U4Game, view: VisionView, how: Vision = 'gem'): 
   const s = g.s;
   playSetPiece(g, 'peer'); // the Apple II's shrine tune over the map, a gem's or the View spell's (do_view; music.ts)
   if (g.inDungeon) return dungeonVision(g, view);
+  // Story and Modern keep the mountains and walls it shows on the map, as Ultima V's gem (britFog.ts keepGemView).
+  const keep = eased(g.options);
   if (g.town) {
     const party: [number, number] = [s.x, s.y];
+    if (keep) keepGemView(g.fog, g.town.map, 0, 0, { location: s.location, floor: g.town.floor });
     return showVision(g, view, g.town.map, party, how, standing(g, 0, 0, party));
   }
   let w = view.window?.() ?? windowAt(s.x, s.y);
@@ -335,6 +339,7 @@ export async function vision(g: U4Game, view: VisionView, how: Vision = 'gem'): 
   for (let y = 0; y < 32; y++)
     for (let x = 0; x < 32; x++) map[y * 32 + x] = g.world[((w.y * 16 + y) & 0xff) * 256 + ((w.x * 16 + x) & 0xff)];
   const party: [number, number] = [(s.x - w.x * 16) & 0xff, (s.y - w.y * 16) & 0xff];
+  if (keep) keepGemView(g.fog, map, w.x * 16, w.y * 16);
   await showVision(g, view, map, party, how, standing(g, w.x * 16, w.y * 16, party));
 }
 
