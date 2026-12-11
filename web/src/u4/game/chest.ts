@@ -148,17 +148,19 @@ export function springChest(g: U4Game, opener: number, say: (text: string) => vo
 }
 
 /**
- * C_7337: the chest member `i` stands on in a fight - "Not Here!" for none - its square tiled floor, the corridor's
- * own chest (a chest cell's fight, DNG4.CON) taken with it, its trap sprung on them. Whether there was one.
+ * C_7337: the chest member `i` stands on in a fight - or, in Story and Modern, the one beside them at `square`
+ * (combat.ts getChest) - "Not Here!" for none - its square tiled floor, the corridor's own chest (a chest cell's fight,
+ * DNG4.CON) taken with it, its trap sprung on them. Whether there was one.
  */
-export function chestInFight(g: U4Game, i: number, say: (text: string) => void): boolean {
+export function chestInFight(g: U4Game, i: number, say: (text: string) => void, square?: [number, number]): boolean {
   const b = g.battle!;
   const at = b.party[i];
-  if (!at || b.field[at.y * 11 + at.x] !== CHEST) {
+  const [x, y] = square ?? (at ? [at.x, at.y] : [-1, -1]);
+  if (!at || x < 0 || b.field[y * 11 + x] !== CHEST) {
     say(g.data.exe.items.common.notHere);
     return false;
   }
-  b.field[at.y * 11 + at.x] = TILED_FLOOR;
+  b.field[y * 11 + x] = TILED_FLOOR;
   const s = g.s;
   if (g.inDungeon && here(g) === DUNGEON_CHEST) setCell(g, s.z, s.x, s.y, 0);
   springChest(g, i, say);

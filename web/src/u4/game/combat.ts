@@ -50,7 +50,7 @@ import type { Mark } from './shops.ts';
 import { soundAfter } from './sounding.ts';
 import { craftAbout, farthestSlot, isCraft, isShipTile, spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
-import { BLOW_MS, fall, fly, HIT_MS, shownFor, victoryCue, type FightShow } from './fightShow.ts';
+import { BLOW_MS, fall, fly, HIT_MS, setCrosshair, shownFor, victoryCue, type FightShow } from './fightShow.ts';
 import { shotOf } from './shots.ts';
 import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
 import { watchWares } from './wareCard.ts';
@@ -545,6 +545,11 @@ async function askDir(key: () => Promise<number>): Promise<Dir | null> {
 function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
   const b = g.battle!;
+  // C_73B8: a chest in reach (a room's, or a chest cell's field) - underfoot, or in Story and Modern beside - first of
+  // all (the owner's, 2026-12-10); with none, greyed in its place below.
+  const chests = chestsInReach(g, i);
+  const chest = chests.under || chests.ways.length > 0;
+  if (chest) out.push({ label: 'Get chest', act: 'chest' });
   // Ranged: Ultima V (ranged.ts): one Attack, its crosshair on any foe in reach (freeAim.ts), where one is.
   if (rangedU5(g)) {
     // Modern: an innocent in reach, in a fight the party began, and Attack! (decision 5's marks), as Ultima IV's lines.
@@ -571,9 +576,7 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
   out.push({ label: 'Cast', act: 'cast' });
   out.push({ label: 'Use', act: 'use', enabled: held(g).length > 0 });
-  // C_73B8: the chest the member stands on (a room's, or a chest cell's field).
-  const at = b.party[i];
-  out.push({ label: 'Get chest', act: 'chest', enabled: !!at && b.field[at.y * 11 + at.x] === CHEST });
+  if (!chest) out.push({ label: 'Get chest', act: 'chest', enabled: false });
   out.push({ label: plainName(g, 'Ztats'), act: 'ztats' });
   // No Pass: B passes the member's turn (the owner's, 2026-12-01).
   return out;
@@ -778,8 +781,10 @@ async function commandLine(
     view.say(NAMES[line.d!]);
     return stepAsked(g, view, i, line.d!, since);
   } else if (line.act === 'ready') return ready(g, view, i, true);
-  else if (line.act === 'chest') getChest(g, view, i);
-  else if (line.act === 'cast') return castInFight(g, view, i, true);
+  else if (line.act === 'chest') {
+    // B at the arrows: Commands again, the turn kept.
+    if (!(await getChest(g, view, i, key))) return BACK;
+  } else if (line.act === 'cast') return castInFight(g, view, i, true);
   else if (line.act === 'use') return useCommand(g, useView(view), true);
   else if (line.act === 'ztats')
     return (await ztatsCommand(g, ztatsView(view)), false); // a look: the turn kept
@@ -819,10 +824,7 @@ async function lettered(g: U4Game, view: CombatView, i: number, k: number, raw: 
     return true;
   }
   if (k === 0x52) return ready(g, view, i);
-  if (k === 0x47) {
-    getChest(g, view, i);
-    return true;
-  }
+  if (k === 0x47) return getChest(g, view, i, key);
   if (k === 0x43) return castInFight(g, view, i); // C, or Y (the owner's)
   if (k === 0x55) return useCommand(g, useView(view)); // U: B leaves the list, the turn not spent
   if (k === 0x5a) return (await ztatsCommand(g, ztatsView(view)), false); // Z: the turn's member's page, the turn kept
@@ -835,11 +837,59 @@ async function lettered(g: U4Game, view: CombatView, i: number, k: number, raw: 
   return false;
 }
 
-/** C_73B8: "Get Chest!", and the chest member `i` stands on (chest.ts chestInFight). */
-function getChest(g: U4Game, view: CombatView, i: number): void {
+/**
+ * The chests member `i` can reach: underfoot (C_73B8's own), and in Story and Modern each way beside them (the
+ * owner's, 2026-12-10); Classic's underfoot alone, as 1985.
+ */
+function chestsInReach(g: U4Game, i: number): { under: boolean; ways: Dir[] } {
+  const b = g.battle!;
+  const at = b.party[i];
+  if (!at) return { under: false, ways: [] };
+  const chest = (x: number, y: number): boolean => x >= 0 && y >= 0 && x <= 10 && y <= 10 && b.field[y * 11 + x] === CHEST;
+  const ways = g.options.rules === 'classic' ? [] : DIRS.filter((d) => chest(at.x + STEP[d][0], at.y + STEP[d][1]));
+  return { under: chest(at.x, at.y), ways };
+}
+
+/**
+ * C_73B8: "Get Chest!", and the chest member `i` takes (chest.ts chestInFight): the only one in reach at once; of more
+ * than one, the way asked - arrows round the member (in Enhanced) and "Which way?" (by controller), as Britannia's
+ * (play.ts askDir), the d-pad a way with one, A the one underfoot - B none, the turn kept (false).
+ */
+async function getChest(g: U4Game, view: CombatView, i: number, key: () => Promise<number>): Promise<boolean> {
+  const { under, ways } = chestsInReach(g, i);
+  const at = g.battle!.party[i]!;
+  const beside = (d: Dir): [number, number] => [at.x + STEP[d][0], at.y + STEP[d][1]];
   view.say(g.data.exe.dungeon.lines.getChest);
-  if (chestInFight(g, i, (t) => view.say(t))) view.draw();
+  let square: [number, number] | undefined = ways.length === 1 && !under ? beside(ways[0]) : undefined;
+  if (ways.length > (under ? 0 : 1)) {
+    const shown = enhanced(g);
+    if (shown) setCrosshair(g, [at.x, at.y], 'direction');
+    if (shown && g.options.input === 'controller') boxTitle(g, 'Which way?');
+    view.draw();
+    try {
+      for (;;) {
+        const k = await key();
+        if ((k === Pad.A || k === K.Enter) && under) break;
+        if (k === Pad.B || k === K.Escape || k === K.Space) {
+          view.say('');
+          return false;
+        }
+        const d = KEYS[k];
+        if (d && ways.includes(d)) {
+          view.say(NAMES[d]);
+          square = beside(d);
+          break;
+        }
+      }
+    } finally {
+      setCrosshair(g, null);
+      if (shown && g.options.input === 'controller') clearBoxTitle(g);
+      view.draw();
+    }
+  }
+  if (chestInFight(g, i, (t) => view.say(t), square)) view.draw();
   view.panel();
+  return true;
 }
 
 /** Ztats' part of a fight's screen (ztats.ts). */

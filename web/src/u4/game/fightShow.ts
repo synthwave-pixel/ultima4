@@ -16,6 +16,7 @@
 
 import { playEffect } from '../audio/effects.ts';
 import { enhanced, turnColour } from './enhanced.ts';
+import type { Mark } from '../../game/io.ts';
 import type { U4Game } from './game.ts';
 import { shotAt, type Shot } from './shots.ts';
 import { markSnap } from './snap.ts';
@@ -125,14 +126,17 @@ export async function fall(g: U4Game, view: Shows, x: number, y: number, magic: 
  * turn it is marked round in their bar's colour (Ultima V's Standard outline; Retro's panel shows the turn as 1985's),
  * and the foe a snap attack would strike (snap.ts). Kept out of a menu or a box over the view (g.covers).
  */
-/** The square each fight's crosshair rests on while it waits (setCrosshair), drawn with the fight's marks. */
-const crosshairs = new WeakMap<object, [number, number]>();
+/** The square each fight's crosshair rests on while it waits (setCrosshair), and its mark, drawn with the fight's marks. */
+const crosshairs = new WeakMap<object, { at: [number, number]; mark: Mark }>();
 
-/** The crosshair of `g`'s fight on (x, y), or gone (null): fightMarks draws it with every view of the fight. */
-export function setCrosshair(g: U4Game, at: [number, number] | null): void {
+/**
+ * The crosshair of `g`'s fight on (x, y), or gone (null): fightMarks draws it with every view of the fight - `mark`
+ * 'direction' the arrows round a member while a way is asked (combat.ts getChest).
+ */
+export function setCrosshair(g: U4Game, at: [number, number] | null, mark: Mark = 'attack'): void {
   const b = g.battle;
   if (!b) return;
-  if (at) crosshairs.set(b, at);
+  if (at) crosshairs.set(b, { at, mark });
   else crosshairs.delete(b);
 }
 
@@ -150,7 +154,7 @@ export function fightMarks(g: U4Game): void {
     // The crosshair while one waits (freeAim.ts crosshair): drawn with the view, or the idle's view drawn again wipes it
     // till the next key (the play-test of 2026-12-10: Fireball's crosshair flickered, all but unseen).
     const aim = crosshairs.get(b);
-    if (aim) d.aim?.(aim[0], aim[1]);
+    if (aim) d.aim?.(aim.at[0], aim.at[1], aim.mark);
   } finally {
     d.mask?.(null);
   }

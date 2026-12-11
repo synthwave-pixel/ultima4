@@ -39,6 +39,79 @@ describe('the owner’s fight fixes', () => {
     }
   });
 
+  describe('Get chest beside the member, in Story and Modern (the owner’s, 2026-12-10)', () => {
+    const CHEST = 0x3c;
+    const FLOOR = 0x16;
+    /** A fight of two, the first at (2, 5), with chests at `at`. */
+    const chests = (at: [number, number][], rules: 'modern' | 'story' | 'classic' = 'modern'): ReturnType<typeof field> => {
+      const f = field([[8, 8]], 2);
+      f.g.options.rules = rules;
+      f.g.options.input = 'letters'; // G read as it is (the menu's test uses the controller's A)
+      for (const [x, y] of at) f.b.field[y * 11 + x] = CHEST;
+      return f;
+    };
+
+    it('takes the only chest in reach at once - beside, no way asked', async () => {
+      const { g, p, view, b, said } = chests([[3, 5]]);
+      const gold = g.s.gold;
+      p.keys.push(0x47); // G
+      await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+      expect(b.field[5 * 11 + 3]).toBe(FLOOR);
+      expect(g.s.gold).toBeGreaterThan(gold);
+      expect(said).toContain('The Chest Holds:');
+      expect(b.turn).toBe(1); // the turn spent
+    });
+
+    it('asks the way where more than one is in reach - arrows round the member; A the one underfoot', async () => {
+      const marks: [number, number, string | undefined][] = [];
+      const { g, p, view, b } = chests([
+        [2, 5],
+        [3, 5],
+      ]);
+      g.draw.aim = (x, y, mark) => void marks.push([x, y, mark]);
+      p.keys.push(0x47, Pad.A);
+      await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+      expect(marks).toContainEqual([2, 5, 'direction']);
+      expect(b.field[5 * 11 + 2]).toBe(FLOOR);
+      expect(b.field[5 * 11 + 3]).toBe(CHEST);
+      expect(b.turn).toBe(1);
+    });
+
+    it('takes the one the way chosen; a way with none is no answer; B keeps the turn', async () => {
+      const way = chests([
+        [2, 4],
+        [3, 5],
+      ]);
+      way.p.keys.push(0x47, K.Left, K.Right); // west has none: asked on
+      await expect(fight(way.g, way.view)).rejects.toThrow(/ran out of keys/);
+      expect(way.b.field[5 * 11 + 3]).toBe(FLOOR);
+      expect(way.b.field[4 * 11 + 2]).toBe(CHEST);
+      const back = chests([
+        [2, 4],
+        [3, 5],
+      ]);
+      back.p.keys.push(0x47, Pad.B);
+      await expect(fight(back.g, back.view)).rejects.toThrow(/ran out of keys/);
+      expect([back.b.field[4 * 11 + 2], back.b.field[5 * 11 + 3], back.b.turn]).toEqual([CHEST, CHEST, 0]);
+    });
+
+    it('is the first line of the menu, and takes the chest beside from there', async () => {
+      const { g, p, view, b } = chests([[2, 6]], 'story');
+      g.options.input = 'controller';
+      p.keys.push(Pad.A, Pad.A); // the menu, its first line
+      await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+      expect(b.field[6 * 11 + 2]).toBe(FLOOR);
+    });
+
+    it('in Classic only the chest underfoot, as 1985: beside it is Not Here!', async () => {
+      const { g, p, view, b, said } = chests([[3, 5]], 'classic');
+      p.keys.push(0x47);
+      await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+      expect(said).toContain('Not Here!');
+      expect([b.field[5 * 11 + 3], b.turn]).toEqual([CHEST, 1]);
+    });
+  });
+
   it('spends the turn on Slow progress! in every mode', async () => {
     const { g, p, view, said } = field([[8, 8]], 2);
     g.options.rules = 'modern';
