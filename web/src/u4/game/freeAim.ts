@@ -12,7 +12,7 @@ import { creatureName } from '../data/avatarExe.ts';
 import { K, Pad } from '../../game/io.ts';
 import { memberDamage, memberHits } from './blows.ts';
 import { foeAt, hurtMember, keepsLast, memberAt, missed, tryDamage, unstruck, wake, type CombatView } from './combat.ts';
-import { BLOW_MS, fall, fly, hurtShown } from './fightShow.ts';
+import { BLOW_MS, fall, fly, hurtShown, setCrosshair } from './fightShow.ts';
 import { shotOf } from './shots.ts';
 import type { U4Game } from './game.ts';
 import { clearLine, distance, flightSquares, lineSquares, scatter, WEAPON_RANGE } from './ranged.ts';
@@ -87,27 +87,32 @@ export async function crosshair(
   const b = g.battle!;
   const at = b.party[i]!;
   let [x, y] = start ?? [at.x, at.y];
-  for (;;) {
-    view.draw();
-    g.draw.aim?.(x, y);
-    rest?.(x, y);
-    const k = await key();
-    if (k === Pad.A || k === K.Enter || k === Pad.X) return [x, y];
-    if (k === Pad.B || k === K.Escape || k === K.Space) return null;
-    const move = MOVES[k];
-    if (move) {
-      const [nx, ny] = [x + move[0], y + move[1]];
-      if (nx >= 0 && ny >= 0 && nx <= 10 && ny <= 10 && distance(at.x, at.y, nx, ny) <= range) [x, y] = [nx, ny];
-      continue;
+  try {
+    for (;;) {
+      // Drawn with the fight's marks (fightShow.ts fightMarks), with this view and every one drawn again while it waits.
+      setCrosshair(g, [x, y]);
+      view.draw();
+      rest?.(x, y);
+      const k = await key();
+      if (k === Pad.A || k === K.Enter || k === Pad.X) return [x, y];
+      if (k === Pad.B || k === K.Escape || k === K.Space) return null;
+      const move = MOVES[k];
+      if (move) {
+        const [nx, ny] = [x + move[0], y + move[1]];
+        if (nx >= 0 && ny >= 0 && nx <= 10 && ny <= 10 && distance(at.x, at.y, nx, ny) <= range) [x, y] = [nx, ny];
+        continue;
+      }
+      if ((k === Pad.LB || k === Pad.RB) && targets.length) {
+        const now = targets.findIndex((j) => b.foes[j]?.x === x && b.foes[j]?.y === y);
+        const step = k === Pad.RB ? 1 : -1;
+        // From a square no foe stands on, RB to the first, LB to the last.
+        const next = targets[now < 0 ? (step > 0 ? 0 : targets.length - 1) : (now + step + targets.length) % targets.length];
+        const f = b.foes[next];
+        if (f) [x, y] = [f.x, f.y];
+      }
     }
-    if ((k === Pad.LB || k === Pad.RB) && targets.length) {
-      const now = targets.findIndex((j) => b.foes[j]?.x === x && b.foes[j]?.y === y);
-      const step = k === Pad.RB ? 1 : -1;
-      // From a square no foe stands on, RB to the first, LB to the last.
-      const next = targets[now < 0 ? (step > 0 ? 0 : targets.length - 1) : (now + step + targets.length) % targets.length];
-      const f = b.foes[next];
-      if (f) [x, y] = [f.x, f.y];
-    }
+  } finally {
+    setCrosshair(g, null);
   }
 }
 

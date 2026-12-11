@@ -125,6 +125,17 @@ export async function fall(g: U4Game, view: Shows, x: number, y: number, magic: 
  * turn it is marked round in their bar's colour (Ultima V's Standard outline; Retro's panel shows the turn as 1985's),
  * and the foe a snap attack would strike (snap.ts). Kept out of a menu or a box over the view (g.covers).
  */
+/** The square each fight's crosshair rests on while it waits (setCrosshair), drawn with the fight's marks. */
+const crosshairs = new WeakMap<object, [number, number]>();
+
+/** The crosshair of `g`'s fight on (x, y), or gone (null): fightMarks draws it with every view of the fight. */
+export function setCrosshair(g: U4Game, at: [number, number] | null): void {
+  const b = g.battle;
+  if (!b) return;
+  if (at) crosshairs.set(b, at);
+  else crosshairs.delete(b);
+}
+
 export function fightMarks(g: U4Game): void {
   const b = g.battle;
   if (!b) return;
@@ -132,9 +143,14 @@ export function fightMarks(g: U4Game): void {
   d.mask?.(g.covers.size > 0 ? [...g.covers.values()] : null);
   try {
     const at = b.turn >= 0 ? b.party[b.turn] : null;
-    if (!at) return;
-    if (enhanced(g)) d.marker?.(at.x, at.y, turnColour(g, b.turn));
-    markSnap(g, b.turn);
+    if (at) {
+      if (enhanced(g)) d.marker?.(at.x, at.y, turnColour(g, b.turn));
+      markSnap(g, b.turn);
+    }
+    // The crosshair while one waits (freeAim.ts crosshair): drawn with the view, or the idle's view drawn again wipes it
+    // till the next key (the play-test of 2026-12-10: Fireball's crosshair flickered, all but unseen).
+    const aim = crosshairs.get(b);
+    if (aim) d.aim?.(aim[0], aim[1]);
   } finally {
     d.mask?.(null);
   }

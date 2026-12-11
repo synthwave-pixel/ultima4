@@ -6,6 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { fightMarks } from '../../src/u4/game/fightShow.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
 import type { MagicView } from '../../src/u4/game/spellCard.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -22,7 +23,7 @@ function u5Magic(foes: [number, number][]): Fight & { mview: MagicView } {
   (f.g.options as unknown as { ranged: string }).ranged = 'u5';
   f.g.s.members[0].mp = 99;
   f.g.s.mixtures.fill(5);
-  const mview: MagicView = { say: (t) => f.view.say(t), panel: () => {}, draw: () => {}, idle: () => {} };
+  const mview: MagicView = { say: (t) => f.view.say(t), panel: () => {}, draw: () => f.view.draw(), idle: () => {} };
   return { ...f, mview };
 }
 
@@ -36,6 +37,30 @@ describe('Ranged: Ultima V, spells', () => {
     await castSpell(f.g, f.mview, 0, SP.MagicMisl);
     expect(marks[0]).toEqual([5, 1]); // the crosshair on the foe
     expect(f.said).toContain('Orc Killed!');
+  });
+
+  it('keeps the crosshair through the view drawn again while it waits, and drops it after (the play-test of 2026-12-10)', async () => {
+    const f = u5Magic([[5, 1]]);
+    f.b.turn = 0;
+    // The view drawn again (an idle's, play.ts drawView): the fight's marks with it - the crosshair's among them.
+    let redrawing = false;
+    const redrawn: [number, number][] = [];
+    f.g.draw.aim = (x, y, _mark, small) => void (redrawing && !small && redrawn.push([x, y]));
+    const redraw = (): void => {
+      redrawing = true;
+      fightMarks(f.g);
+      redrawing = false;
+    };
+    f.mview.draw = redraw;
+    f.p.keys.push(K.Up, Pad.B);
+    await castSpell(f.g, f.mview, 0, SP.Fireball);
+    expect(redrawn).toEqual([
+      [5, 1],
+      [5, 0],
+    ]);
+    redrawn.length = 0;
+    redraw();
+    expect(redrawn).toEqual([]);
   });
 
   it('a spell at a foe behind a mountain fails, nothing struck', async () => {

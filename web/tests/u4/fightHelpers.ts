@@ -4,6 +4,7 @@
 import { beginBattle, muster, type Battle } from '../../src/u4/game/battle.ts';
 import type { CombatView } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
+import { fightMarks } from '../../src/u4/game/fightShow.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
@@ -42,7 +43,8 @@ export function field(foes: [number, number][], size = 1, weapon = SWORD, tile =
   muster(b);
   g.random = () => 100;
   const said: string[] = [];
-  const view: CombatView = { draw: () => {}, say: (t) => void said.push(t), idle: () => {}, panel: () => {} };
+  // The view drawn, the fight's marks with it, as play.ts drawView draws them (the crosshair's among them).
+  const view: CombatView = { draw: () => fightMarks(g), say: (t) => void said.push(t), idle: () => {}, panel: () => {} };
   return { g, p, b, view, said };
 }
 
