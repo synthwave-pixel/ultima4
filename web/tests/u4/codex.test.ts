@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Colour } from '../../src/ui/colours.ts';
 import { localSave } from '../../src/game/storage.ts';
 import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
@@ -703,5 +704,100 @@ describe('the review (plan 9d)', () => {
     const i = events.indexOf(c.notPure, events.indexOf(c.whole));
     expect(events.slice(i - 1, i + 3)).toEqual([c.whole, c.notPure, 'sleep:750', c.wholeAgain]);
     expect(said).not.toContain(c.notUniverse);
+  });
+});
+
+describe('the answers the party knows, marked (the owner’s, 2026-12-11)', () => {
+  /** Each menu titled `prefix...` as first shown: where the bar stood, and the ink of each line's first letter. */
+  function marks(
+    g: Parameters<typeof script>[0],
+    p: Parameters<typeof script>[1],
+    prefix: string,
+  ): { title: string; at: number; ink: (number | undefined)[]; inMark: string }[] {
+    const out: { title: string; at: number; ink: (number | undefined)[]; inMark: string }[] = [];
+    const next = p.next!;
+    p.next = () => {
+      const m = g.menuShown;
+      if (m && m.title.startsWith(prefix) && out.at(-1)?.title !== m.title) {
+        // (The bar's line inverse: its ink the background.)
+        const cells = (g.text as unknown as { cells: { ch: string; fg: number; bg: number }[][] }).cells;
+        const inkOf = (label: string): number | undefined => {
+          for (const r of cells) {
+            const at = r
+              .map((c) => c.ch)
+              .join('')
+              .indexOf(label);
+            if (at >= 0) return r[at].fg || r[at].bg;
+          }
+          return undefined;
+        };
+        // Every letter on the screen in the mark's ink, read across: the marked line's label alone where one is marked.
+        const inMark = cells
+          .flat()
+          .filter((c) => c.fg === Colour.virtueUp || c.bg === Colour.virtueUp)
+          .map((c) => c.ch)
+          .join('')
+          .trim();
+        out.push({ title: m.title, at: m.at, ink: m.labels.map(inkOf), inMark });
+      }
+      return next();
+    };
+    return out;
+  }
+
+  it('marks the Word’s next syllable heard in Modern, the bar on it', async () => {
+    const { g, p, use } = atCodex();
+    g.journal.syllables = [2, 0, 1]; // heard out of order: offered in the Word's
+    script(g, p, [...ALTAR, ...WORD]);
+    const shown = marks(g, p, 'Word:');
+    await ranOut(useItem(g, use, 'stones'));
+    expect(shown.map((m) => [m.title, m.at])).toEqual([
+      ['Word:', 0],
+      ['Word: ver', 1],
+      ['Word: veramo', 2],
+    ]);
+    shown.forEach((m) => expect(m.ink[m.at]).toBe(Colour.virtueUp));
+    expect(shown[0].ink[1]).not.toBe(Colour.virtueUp);
+  });
+
+  it('marks nothing where the next syllable was never heard', async () => {
+    const { g, p, use } = atCodex();
+    g.journal.syllables = [1, 2]; // "ver" never heard: the Word cannot be said
+    script(g, p, [...ALTAR, 'amo']);
+    const shown = marks(g, p, 'Word:');
+    await ranOut(useItem(g, use, 'stones'));
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((m) => m.ink.every((i) => i !== Colour.virtueUp))).toBe(true);
+  });
+
+  it('marks nothing in Classic, as 1985', async () => {
+    const { g, p, use } = atCodex();
+    g.options.rules = 'classic';
+    script(g, p, [...ALTAR, ...WORD]);
+    const shown = marks(g, p, 'Word:');
+    await ranOut(useItem(g, use, 'stones'));
+    expect(shown.every((m) => m.ink.every((i) => i !== Colour.virtueUp))).toBe(true);
+  });
+
+  it('marks every answer in Story - the eleven and infinity’s letters - and none of the eleven in Modern', async () => {
+    const story = atCodex();
+    story.g.options.rules = 'story';
+    script(story.g, story.p, [...ALTAR, ...WORD, ...ALL, Pad.A, ...SPELT, 'Y', 'Done']);
+    const answers = marks(story.g, story.p, 'Answer');
+    await played(useItem(story.g, story.use, 'stones'));
+    const eleven = answers.filter((m) => m.title === 'Answer');
+    expect(eleven).toHaveLength(1); // one list, the same title: its first showing
+    expect(eleven[0].at).toBe(0);
+    const letters = answers.filter((m) => m.title.startsWith('Answer:'));
+    expect(letters.map((m) => m.at)).toEqual([0, 1, 2, 0, 1, 0, 3, 4, 5]); // I N F I N I T Y, then Done
+    // (The eleven's last line, its bar's ink, stands in the text grid about the smaller box: the mark is among what is marked.)
+    letters.forEach((m, n) => expect(m.inMark).toContain([...'INFINITY', 'Done'][n]));
+    expect(eleven[0].inMark).toBe(ALL[0]);
+
+    const modern = atCodex();
+    script(modern.g, modern.p, [...ALTAR, ...WORD, ...ALL]);
+    const none = marks(modern.g, modern.p, 'Answer');
+    await ranOut(useItem(modern.g, modern.use, 'stones'));
+    expect(none.every((m) => m.ink.every((i) => i !== Colour.virtueUp))).toBe(true);
   });
 });

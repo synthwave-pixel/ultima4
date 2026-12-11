@@ -39,6 +39,8 @@ import { matches, readWord, rubOut } from './talk.ts';
 import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
 import { logFit } from './logFit.ts';
+import { Colour } from '../../ui/colours.ts';
+import { enhanced } from './enhanced.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
 interface Chamber {
@@ -192,7 +194,22 @@ interface Picks {
   done?: number;
   whole?: number;
   full?: boolean;
+  /** The line the cursor starts on (the answer marked, `marked`), else the first. */
+  at?: number;
 }
+
+/**
+ * An answer the party knows, marked (the owner's, 2026-12-11): the line in the ink of a deed that raised the karma
+ * (karma/tint.ts, the Standard look's) and the cursor started on it - the Word's next syllable heard in Story and
+ * Modern, every answer in Story. Classic marks nothing, as 1985.
+ */
+function marked(g: U4Game, item: Item): Item {
+  return enhanced(g) ? { ...item, colour: Colour.virtueUp } : item;
+}
+
+/** Whether Story or Modern marks the Word (its syllables heard), and Story alone the riddles and the last answer. */
+const marksWord = (g: U4Game): boolean => g.options.rules !== 'classic';
+const marksAll = (g: U4Game): boolean => g.options.rules === 'story';
 
 /**
  * A word picked from a short list in a box low in the view, the view's pictures in sight above it (Ultima V's two
@@ -205,8 +222,8 @@ async function spell(g: U4Game, view: UseView, title: string, menu: (picked: str
   const picks: string[] = [];
   for (;;) {
     const word = picks.join('');
-    const { items, done, whole, full } = menu(word);
-    const i = await chooseTwoColumns(g, `${title}${word ? ` ${word}` : ''}`, items, full && done !== undefined ? done : 0);
+    const { items, done, whole, full, at } = menu(word);
+    const i = await chooseTwoColumns(g, `${title}${word ? ` ${word}` : ''}`, items, full && done !== undefined ? done : (at ?? 0));
     view.draw();
     if (i < 0) {
       const last = picks.pop();
@@ -240,12 +257,22 @@ async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
   if (g.options.input !== 'controller') return typed(g);
   const parts = syllables(g.data.exe.codex.passage);
   const heard = (): number[] => [...new Set(g.journal.syllables)].filter((i) => i >= 0 && i < parts.length).sort((a, b) => a - b);
-  const lines = (): Item[] => {
+  /** The syllable that comes next after `picked`, where what is picked so far is the Word's start; else -1. */
+  const next = (picked: string): number => {
+    for (let k = 0; k < parts.length; k++) if (parts.slice(0, k).join('') === picked) return k;
+    return -1;
+  };
+  const lines = (picked: string): Picks => {
     const h = heard();
-    return h.length ? h.map((i) => ({ label: parts[i] })) : [{ label: 'None heard', enabled: false }];
+    if (!h.length) return { items: [{ label: 'None heard', enabled: false }] };
+    // The next syllable marked where it was heard (the journal's): only a syllable heard is offered at all.
+    const k = marksWord(g) ? next(picked) : -1;
+    const at = h.indexOf(k);
+    const items = h.map((i, n) => (n === at ? marked(g, { label: parts[i] }) : { label: parts[i] }));
+    return at < 0 ? { items } : { items, at };
   };
   for (;;) {
-    const word = await spell(g, view, 'Word:', () => ({ items: lines() }), parts.join('').length);
+    const word = await spell(g, view, 'Word:', lines, parts.join('').length);
     if (word !== null) return word;
     if (!heard().length) return '';
   }
@@ -265,11 +292,12 @@ async function answered(g: U4Game, view: UseView, q: number): Promise<boolean> {
     return t !== '' && matches(all[q], t);
   }
   for (;;) {
+    const mark = marksAll(g);
     const i = await chooseTwoColumns(
       g,
       'Answer',
-      all.map((label) => ({ label })),
-      0,
+      all.map((label, n) => (mark && n === q ? marked(g, { label }) : { label })),
+      mark ? q : 0,
     );
     view.draw();
     if (i < 0) continue;
@@ -315,8 +343,17 @@ async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
     // Known whole now (Cheats' Add word, from the Pause menu over this list): offered first.
     const whole = g.words.forStub(codex.infinity, true);
     const full = picked.length >= MOST_LETTERS;
-    const items = [...(whole ? [{ label: whole }] : []), ...letters.map((label) => ({ label, enabled: !full })), { label: 'Done' }];
-    return { items, done: items.length - 1, full, ...(whole ? { whole: 0 } : {}) };
+    const items: Item[] = [...(whole ? [{ label: whole }] : []), ...letters.map((label) => ({ label, enabled: !full })), { label: 'Done' }];
+    // Story's mark: the next letter of the answer while what is picked is its start, Done once it is whole.
+    const answer = codex.infinity.toUpperCase();
+    const so = picked.toUpperCase();
+    let at = -1;
+    if (marksAll(g) && answer.startsWith(so)) {
+      at =
+        so === answer ? items.length - 1 : items.findIndex((it, n) => n >= (whole ? 1 : 0) && it.label.toUpperCase() === answer[so.length]);
+    }
+    if (at >= 0) items[at] = marked(g, items[at]);
+    return { items, done: items.length - 1, full, ...(whole ? { whole: 0 } : {}), ...(at >= 0 ? { at } : {}) };
   };
   for (;;) {
     const word = await spell(g, view, 'Answer:', menu);
