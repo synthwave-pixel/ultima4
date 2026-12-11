@@ -4,15 +4,18 @@ import { Shores } from '../../src/ui/shore.ts';
 import { CELL } from '../../src/ui/standardArt.ts';
 
 /**
- * Shores where the forest meets the water (shore.ts ShoreStyle forest; the owner's, 2026-12-09): Ultima IV's look lets a
- * wood give and take at the waterline as grass does, its land carried into the water as the grass it grows in. Without
- * it (Ultima V's) a wood keeps its square, as it always has.
+ * Shores where the forest meets the water (shore.ts ShoreStyle forest; the owner's, 2026-12-09): the Remastered look (Ultima IV's
+ * and Ultima V's alike) lets a wood give and take at the waterline as grass does, its land carried into the water as
+ * the grass it grows in. Without it (the other looks) a wood keeps its square.
  */
 describe('the forest’s shore', () => {
   const N = CELL;
   const FOREST = 0x0a;
   const GRASS = 0x05;
   const SEA = 0x03;
+  const HILLS = 0x0b;
+  const SHRUB = 0x0e;
+  const ROCKY = 0x0f;
   // A sheet of flat colours: the forest dark green, grass bright green, the waters blue.
   const COLOURS: Record<number, [number, number, number]> = {
     1: [0, 0, 100],
@@ -20,6 +23,9 @@ describe('the forest’s shore', () => {
     3: [0, 0, 220],
     [GRASS]: [0, 200, 0],
     [FOREST]: [0, 90, 0],
+    [HILLS]: [120, 100, 60],
+    [SHRUB]: [60, 140, 60],
+    [ROCKY]: [130, 130, 110],
   };
   const rgba = ([r, g, b]: [number, number, number]): number => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
   const sheet = { pixel: (t: number) => rgba(COLOURS[t] ?? [90, 90, 90]), land: () => undefined, roll: () => 0 };
@@ -58,7 +64,7 @@ describe('the forest’s shore', () => {
     expect(count(sea, COLOURS[FOREST])).toBe(0); // never trees standing in the water
   });
 
-  it('leaves the forest its square where the style does not ask for it (Ultima V’s)', () => {
+  it('leaves the forest its square where the style does not ask for it', () => {
     expect(Shores.drawn(place(coast, 1, 0), false)).toBe(false);
     expect(Shores.drawn(place(coast, 1, 0), true)).toBe(true);
     const sea = column(coast, 2, false);
@@ -70,4 +76,33 @@ describe('the forest’s shore', () => {
     const inland = Array.from({ length: 5 }, () => [FOREST, FOREST, FOREST, FOREST, FOREST]);
     expect(Shores.drawn(place(inland, 2, 2), true)).toBe(false);
   });
+  // The hills go with the woods (the owner's, 2026-12-10): with the style's forest they meet the water as grass does.
+  it('lets the water into the hills’ squares with the forest, their land carried into the water as grass', () => {
+    const hills = Array.from({ length: 8 }, () => [HILLS, HILLS, SEA, SEA]);
+    const land = column(hills, 1, true);
+    const sea = column(hills, 2, true);
+    const wet = land.reduce((n, sq) => n + sq.filter((v) => ((v >> 16) & 0xff) > ((v >> 8) & 0xff) + 100).length, 0);
+    expect(wet).toBeGreaterThan(200);
+    expect(count(sea, COLOURS[GRASS])).toBeGreaterThan(200);
+    expect(count(sea, COLOURS[HILLS])).toBe(0);
+  });
+
+  it('leaves the hills their square without the forest', () => {
+    const hills = Array.from({ length: 8 }, () => [HILLS, HILLS, SEA, SEA]);
+    expect(Shores.drawn(place(hills, 1, 0), false)).toBe(false);
+  });
+
+  // Shrub and rocky grass are grass (Ultima V's own; Ultima IV has neither): soft ground at the waterline in every
+  // look that draws shores, carried into the water as the grass they lie on.
+  for (const [name, t] of [
+    ['shrub', SHRUB],
+    ['rocky grass', ROCKY],
+  ] as const)
+    it(`lets the water into ${name} as into grass, with or without the forest`, () => {
+      const coast = Array.from({ length: 8 }, () => [t, t, SEA, SEA]);
+      expect(Shores.drawn(place(coast, 1, 0), false)).toBe(true);
+      const sea = column(coast, 2, false);
+      expect(count(sea, COLOURS[GRASS])).toBeGreaterThan(200);
+      expect(count(sea, COLOURS[t])).toBe(0);
+    });
 });
