@@ -322,6 +322,20 @@ describe('rooms left cleared (decision 5: Story and Modern; Classic refills)', (
     leaveRoom1(alive, (b) => b.foes.fill(null, 9));
     expect(foesIn(beginRoom(alive.g, () => {}))).toBe(5);
   });
+  it('lays a room left cleared without its chests: only gold, gone with the foes (the owner’s, 2026-12-10); Classic re-lays them', () => {
+    for (const rules of ['modern', 'story', 'classic'] as Rules[]) {
+      const it = onRoom(1, 0, 1, 0);
+      it.g.options.rules = rules;
+      const map = it.g.dungeon!.file.rooms[1].map;
+      map[12] = 0x3c; // a chest on its floor
+      expect(beginRoom(it.g, () => {}).field[12]).toBe(0x3c);
+      it.g.battle = null;
+      leaveRoom1(it);
+      const again = beginRoom(it.g, () => {});
+      expect([rules, again.field[12]]).toEqual([rules, rules === 'classic' ? 0x3c : 0x16]);
+      expect(map[12]).toBe(0x3c); // the file's own room untouched
+    }
+  });
   it('Classic: refills every time', () => {
     const it = onRoom(1, 0, 1, 0);
     it.g.options.rules = 'classic';

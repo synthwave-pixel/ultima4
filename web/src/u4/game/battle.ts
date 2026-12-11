@@ -264,6 +264,7 @@ export function beginBattle(g: U4Game, foeTile: number, from: FoeFrom | null, ca
 /** TIL_AC, shown as a chest (TIL_3C) till it moves. */
 const MIMIC = 0xac;
 const CHEST = 0x3c;
+const TILED_FLOOR = 0x16;
 /** The altar rooms' room. */
 const ALTAR_ROOM = 15;
 
@@ -297,12 +298,25 @@ export function altarOf(g: U4Game): -1 | 0 | 1 | 2 {
   return g.s.x === 3 ? 1 : g.s.x < 3 ? 0 : 2;
 }
 
+/** The party's room left with all its foes gone this trip, and kept so (decision 5: Story and Modern). */
+const keptCleared = (g: U4Game): boolean => g.options.rules !== 'classic' && g.dungeon!.cleared.has(roomIndex(g));
+
+/**
+ * The room's own field: its file's, but a room kept cleared has no chests (Story and Modern; the owner's, 2026-12-10) -
+ * a room chest holds only gold (chest.ts springChest), gone with its foes rather than laid again to be taken on every
+ * return. Classic lays them every time, as 1985.
+ */
+function roomField(g: U4Game, room: Room): Uint8Array {
+  const field = room.map.slice();
+  return keptCleared(g) ? field.map((t) => (t === CHEST ? TILED_FLOOR : t)) : field;
+}
+
 /**
  * The room's foes as its file has them, by slot - but none in a room left with all its foes gone this trip, under Story
  * and Modern (decision 5: it stays empty till the party leaves the dungeon); Classic fills it every time, as 1985.
  */
 export function roomFoes(g: U4Game, room: Room): { tile: number; x: number; y: number }[] {
-  const empty = g.options.rules !== 'classic' && g.dungeon!.cleared.has(roomIndex(g));
+  const empty = keptCleared(g);
   return Array.from(room.foeTile, (tile, i) => ({ tile: empty ? 0 : tile, x: room.foeX[i], y: room.foeY[i] }));
 }
 
@@ -329,7 +343,7 @@ export function beginRoom(g: U4Game, say: (text: string) => void): Battle {
     return { tile: tile === MIMIC ? CHEST : tile, base: tile, x, y, prevX: x, prevY: y, hp, asleep: false };
   });
   const battle: Battle = {
-    field: room.map.slice(),
+    field: roomField(g, room),
     foes,
     party,
     enemy: 0,

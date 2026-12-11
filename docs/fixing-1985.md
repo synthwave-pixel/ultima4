@@ -944,7 +944,9 @@ Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms,
   corner or off, 1985's keys (up Advance, down Retreat, left and right turn).
 - **Rooms left cleared (design: Story and Modern, decision 5; Classic 1985's).** A room left with none of the foes it
   began with on the field - each killed or fled - stays empty till the party leaves the dungeon (the dungeon read afresh
-  on entry, C_3E94, fills them all again; a save below keeps them); still a room, its triggers and exits as ever.
+  on entry, C_3E94, fills them all again; a save below keeps them); still a room, its triggers and exits as ever. Its
+  chests go with its foes (the owner's, 2026-12-10): a room chest holds only gold, and laid again on every return it was
+  gold for walking in and out.
   Classic fills it every time (O3, F3). A room left with a foe in it fills again. Counting the fled with the dead limits
   the small compassion-and-justice farm of a room of foes not evil wounded till they flee (7a's karma row, C_9C56) to
   once a trip under Story and Modern.
