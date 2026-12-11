@@ -339,6 +339,16 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.10
+
+The apps for Windows, macOS, Linux and Android; the web game is not
+updated with this release.
+
+- **Remastered look**: hills meet the water as the woods do, the
+  waterline running through them instead of along the squares' edges;
+  lava's edges wander into the land around it, with a dark crust, instead
+  of stopping at hard square edges.
+
 ### v1.0.9
 
 The apps for Windows, macOS, Linux and Android; the web game is not
