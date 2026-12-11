@@ -12,7 +12,18 @@
 
 import { runeLetter, syllables } from '../data/codexText.ts';
 import type { U4Game } from './game.ts';
-import { clueFields, placeName, placeTalk, runeHeard, shrineHeard, VISION, whoIs, type JournalNote } from './journal.ts';
+import {
+  clueFields,
+  dungeonNotes,
+  dungeonsNamed,
+  placeName,
+  placeTalk,
+  runeHeard,
+  shrineHeard,
+  VISION,
+  whoIs,
+  type JournalNote,
+} from './journal.ts';
 import { FIRST_SHRINE, SPIRITUALITY } from './britFog.ts';
 import {
   companionHint,
@@ -356,7 +367,10 @@ function placeLine(g: U4Game, place: number, count: { heard: number; all: number
   };
 }
 
-/** A dungeon's line (17-24, the Abyss the last): entered, its stone held (D_0884's, by the dungeon). */
+/**
+ * A dungeon's line (17-24, the Abyss the last): entered, or heard of (journal.ts dungeonNotes: who named it, read with
+ * A; the owner's, 2026-12-10), its stone held (D_0884's, by the dungeon); X: View, the world map on it, either way.
+ */
 function dungeonLine(g: U4Game, place: number): JournalLine {
   // (The Abyss's name, too long for its line beside "entered", by its last word: "The Great Stygian Abyss!", the Abyss.)
   const full = g.data.exe.placeNames[place - 1].replace(/!+$/, '');
@@ -364,11 +378,16 @@ function dungeonLine(g: U4Game, place: number): JournalLine {
   const been = g.journal.entered.includes(place);
   const d = place - 17;
   const stone = d < 6 && (g.s.stones & (1 << d)) !== 0;
+  const told = dungeonNotes(g, d);
+  const read: { text: string; dim: boolean }[] = [];
+  for (const n of told) read.push({ text: heading(g, n), dim: false }, { text: n.text, dim: false }, { text: '', dim: false });
+  const state = been ? 'Entered.' : told.length ? 'Heard of.' : 'Not yet entered.';
   return {
-    ...row(name, been ? 'entered' : ''),
-    note: `${been ? 'Entered.' : 'Not yet entered.'}${stone ? ' Its stone held.' : ''}`,
+    ...row(name, been ? 'entered' : told.length ? 'heard' : ''),
+    note: `${state}${stone ? ' Its stone held.' : ''}`,
     hint: placeHint(g, place),
-    ...(been ? { view: `place:${place}` } : {}),
+    ...(read.length ? { read } : {}),
+    ...(been || told.length ? { view: `place:${place}` } : {}),
   };
 }
 
@@ -402,6 +421,7 @@ const TOPICS: { name: string; words?: string[]; who?: 'vision' | 'lb' }[] = [
   { name: 'Mantras', words: ['mantra', 'shrine'] },
   { name: 'Runes', words: ['rune'] },
   { name: 'Stones', words: ['stone', 'key'] },
+  { name: 'Dungeons', words: ['dungeon'] },
   { name: 'The Abyss', words: ['abyss', 'codex', 'bell', 'book', 'candle', 'skull'] },
   { name: 'Word of Passage', words: ['syllable', 'word of passage'] },
   { name: 'Visions', who: 'vision' },
@@ -439,6 +459,9 @@ function clueDone(g: U4Game, n: JournalNote): boolean {
   g.data.exe.shrine.mantras.forEach((m, v) => {
     if (named(m)) targets.push(s.karma[v] === 0);
   });
+  // A dungeon named, done with once entered (the owner's, 2026-12-10) - not the Abyss, the quest's end, which its things'
+  // notes ("the candle of love to enter the abyss") name: theirs are done with once the things are held, as before.
+  for (const d of dungeonsNamed(g, text)) if (d < 7) targets.push(g.journal.entered.includes(17 + d));
   return targets.length > 0 && targets.every(Boolean);
 }
 

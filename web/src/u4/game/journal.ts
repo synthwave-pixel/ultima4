@@ -150,6 +150,7 @@ interface Heard {
   mantras: RegExp[];
   syllables: RegExp[];
   stones: RegExp[];
+  dungeons: RegExp[];
 }
 const patterns = new WeakMap<U4Game['data'], Heard>();
 function listens(g: U4Game): Heard {
@@ -162,19 +163,37 @@ function listens(g: U4Game): Heard {
       // By its colour, or by its virtue ("the stone of sacrifice is orange", Minoc's Alkerion): the stones are the
       // virtues', in their order (D_0884's).
       stones: exe.items.stoneColours.map((c, i) => new RegExp(`\\b${c} stone|\\bstone of ${exe.names[151 + i]}\\b`, 'i')),
+      dungeons: exe.placeNames.slice(16, 24).map(dungeonPattern),
     };
     patterns.set(g.data, p);
   }
   return p;
 }
 
-/** The clue words in what was said: CLUES', and "mantra" for a mantra, "syllable" for a syllable of the Word. */
+/**
+ * A dungeon named (places 17-24, by its name's last word: Deceit... Hythloth, the Abyss): the Abyss by "abyss" anywhere;
+ * the others, which are words too (a shame, the wrong cell), as a name - after "dungeon", in quotes ('Wrong'), or
+ * capitalised mid-sentence ("Covetous, Shame and Hythloth"), never a sentence's first word ("Shame!").
+ */
+function dungeonPattern(full: string): RegExp {
+  const name = full
+    .replace(/[^a-z ]/gi, '')
+    .trim()
+    .split(' ')
+    .at(-1)!;
+  if (/^abyss$/i.test(name)) return /\babyss\b/i;
+  const n = `${name.charAt(0).toUpperCase()}${name.slice(1).toLowerCase()}`;
+  return new RegExp(`[Dd]ungeon '?${n}\\b|'${n}'|[a-z,] ${n}\\b`);
+}
+
+/** The clue words in what was said: CLUES', and "mantra" for a mantra, "syllable" for a syllable of the Word, "dungeon" for a dungeon named. */
 export function cluesIn(g: U4Game, said: string): string[] {
   const out = new Set<string>();
   const p = listens(g);
   for (const m of said.matchAll(CLUE_RE)) out.add(m[1].toLowerCase().replace('moon gate', 'moongate'));
   if (p.mantras.some((m) => m.test(said))) out.add('mantra');
   if (p.syllables.some((s) => s.test(said))) out.add('syllable');
+  if (p.dungeons.some((d) => d.test(said))) out.add('dungeon');
   return [...out];
 }
 
@@ -256,6 +275,24 @@ export function shrineHeard(g: U4Game, v: number): JournalNote | null {
   }
   return null;
 }
+
+/**
+ * The notes that name dungeon `d` (0-7: places 17-24, the Abyss the last), newest first - the owner's, 2026-12-10: heard
+ * of, the dungeon's journal line says so and reads them, and the world map names it (journalPages.ts dungeonLine,
+ * worldMap.ts knowsU4). Read from the notes as kept, so a note taken before this counts too.
+ */
+export function dungeonNotes(g: U4Game, d: number): JournalNote[] {
+  const re = listens(g).dungeons[d];
+  return g.journal.notes.filter((n) => re.test(n.text)).reverse();
+}
+
+/** The dungeons (0-7) `text` names. */
+export function dungeonsNamed(g: U4Game, text: string): number[] {
+  return listens(g).dungeons.flatMap((re, d) => (re.test(text) ? [d] : []));
+}
+
+/** The newest note that names dungeon `d` (dungeonNotes), or null. */
+export const dungeonHeard = (g: U4Game, d: number): JournalNote | null => dungeonNotes(g, d)[0] ?? null;
 
 /**
  * The lines that tell where each virtue's rune lies (Honesty's first): their teller (a place 1-16, a record 1-16) and

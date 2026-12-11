@@ -5,12 +5,13 @@ import { readTown } from '../../src/u4/data/maps.ts';
 import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { flow, heard, runeHeard, shrineHeard } from '../../src/u4/game/journal.ts';
+import { dungeonHeard, flow, heard, runeHeard, shrineHeard } from '../../src/u4/game/journal.ts';
 import { runeHint } from '../../src/u4/game/journalHints.ts';
 import { journalTop } from '../../src/u4/game/journalPages.ts';
 import { healthLeads, standIn, talkTo } from '../../src/u4/game/talk.ts';
 import { enter, load, PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { knowsU4 } from '../../src/u4/ui/worldMap.ts';
 import { FakePlatform } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
 
@@ -349,5 +350,61 @@ describe('a rune’s whereabouts heard (journal.ts runeHeard; the owner’s, 202
 
   it('takes Talfourd’s "hidden well" for nothing: his penance in a cell says where', () => {
     expect(runeHeard(told(8, 5, 'answer2'), 3)).toBeNull();
+  });
+});
+
+describe('a dungeon heard of (journal.ts dungeonHeard; the owner’s, 2026-12-10)', () => {
+  const told = (loc: number, rec: number, field: 'answer1' | 'answer2' | 'yes' | 'no'): U4Game => {
+    const slot = npcsOf(loc, 1).talk.indexOf(rec);
+    expect(slot, `${loc}.${rec}`).toBeGreaterThanOrEqual(0);
+    const { g } = meet(loc, slot);
+    g.talkingTo = slot;
+    heard(g, g.town!.talk[rec - 1]![field]);
+    return g;
+  };
+  const ALL = [0, 1, 2, 3, 4, 5, 6, 7];
+  const heardOf = (g: U4Game): number[] => ALL.filter((d) => dungeonHeard(g, d));
+  const [JHELOM, PAWS_ABBEY] = [7, 3];
+  const dungeons = (g: U4Game) => journalTop(g).find((l) => l.label.startsWith('Dungeons'))!.open!.lines;
+
+  it('hears of each dungeon by its name in a townsman’s words (Deceit, Despise, Destard, Wrong, Covetous, Shame, Hythloth, the Abyss)', () => {
+    expect(heardOf(told(MOONGLOW, 16, 'answer1'))).toEqual([0]); // Tyrone: Deceit
+    expect(heardOf(told(BRITAIN, 7, 'answer1'))).toEqual([1]); // Joe: Despise
+    expect(heardOf(told(JHELOM, 4, 'answer1'))).toEqual([2]); // Bengrod: Destard
+    expect(heardOf(told(YEW, 16, 'yes'))).toEqual([3]); // the Druid: 'Wrong'
+    expect(heardOf(told(JHELOM, 4, 'yes'))).toEqual([4, 5, 6]); // Bengrod: Covetous, Shame and Hythloth
+    expect(heardOf(told(TRINSIC, 4, 'answer1'))).toEqual([5]); // Skitle: 'Shame'
+    expect(heardOf(told(DEN, 8, 'answer2'))).toEqual([6]); // Scirlock: Hythloth
+    expect(heardOf(told(PAWS_ABBEY, 16, 'answer2'))).toEqual([7]); // Brother Antos: the abyss
+  });
+
+  it('takes no dungeon from a word that only looks like one: a shame, the wrong cell', () => {
+    expect(heardOf(told(YEW, 9, 'yes'))).toEqual([]); // "the wrong cell"
+    expect(heardOf(told(MAGINCIA, 6, 'answer1'))).toEqual([]); // "shame cometh after"
+    expect(heardOf(told(MAGINCIA, 6, 'yes'))).toEqual([]);
+    expect(heardOf(told(MOONGLOW, 3, 'no'))).toEqual([]); // "Shame!"
+  });
+
+  it('says so on its journal line, reads who told it, and offers View; the world map names it', () => {
+    const g = told(MOONGLOW, 16, 'answer1');
+    const deceit = dungeons(g)[0];
+    expect(deceit.note).toBe('Heard of.');
+    expect(deceit.view).toBe('place:17');
+    expect(deceit.read!.map((r) => r.text).join(' ')).toContain('dungeon of Deceit');
+    expect(knowsU4(g, 'place:17')).toBe(true);
+    expect(knowsU4(g, 'place:18')).toBe(false);
+    expect(dungeons(g)[1].note).toBe('Not yet entered.');
+    expect(dungeons(g)[1].view).toBeUndefined();
+  });
+
+  it('files the note under Dungeons in the clues heard, greyed once the dungeon is entered', () => {
+    const g = told(JHELOM, 4, 'answer1'); // Bengrod: Destard
+    const topic = () =>
+      journalTop(g)
+        .find((l) => l.label.startsWith('Clues heard'))!
+        .open!.lines.find((l) => l.label.startsWith('Dungeons'))!;
+    expect(topic().read![1].dim).toBe(false);
+    g.journal.entered.push(19);
+    expect(topic().read![1].dim).toBe(true);
   });
 });

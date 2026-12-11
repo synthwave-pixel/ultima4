@@ -26,7 +26,7 @@ import type { U4Game } from '../game/game.ts';
 import { padKey } from '../game/keyboardPad.ts';
 import { padKeyAt } from '../../game/keyPlaces.ts';
 import { FIRST_SHRINE, SPIRITUALITY } from '../game/britFog.ts';
-import { shrineHeard } from '../game/journal.ts';
+import { dungeonHeard, shrineHeard } from '../game/journal.ts';
 import { charsetFont } from './fonts.ts';
 import { herePlace, placeMap } from './placeMaps.ts';
 
@@ -80,14 +80,20 @@ export function u4Marks(g: U4Game): Mark[] {
   return spread(marks);
 }
 
+/** The first dungeon's place (Deceit, 17; the Abyss the eighth). */
+const FIRST_DUNGEON = 17;
+
 /**
- * Whether the party has learnt a place's name (Mark.key "place:<n>"): entered (journal.entered), or a shrine come to or
- * told of (journal.ts shrineHeard: drawn in the paper's ink, named, till its square is seen).
+ * Whether the party has learnt a place's name (Mark.key "place:<n>"): entered (journal.entered), a dungeon heard of
+ * (journal.ts dungeonHeard; the owner's, 2026-12-10), or a shrine come to or told of (journal.ts shrineHeard) - drawn in
+ * the paper's ink, named, till its square is seen.
  */
 export function knowsU4(g: U4Game, key: string): boolean {
   const loc = Number(/^place:(\d+)$/.exec(key)?.[1] ?? NaN);
   if (!Number.isInteger(loc)) return false;
-  if (loc < FIRST_SHRINE) return g.journal.entered.includes(loc);
+  if (g.journal.entered.includes(loc)) return true;
+  if (loc >= FIRST_DUNGEON && loc < FIRST_SHRINE) return dungeonHeard(g, loc - FIRST_DUNGEON) !== null;
+  if (loc < FIRST_SHRINE) return false;
   const v = loc - FIRST_SHRINE;
   return g.journal.shrines.includes(v) || shrineHeard(g, v) !== null;
 }
