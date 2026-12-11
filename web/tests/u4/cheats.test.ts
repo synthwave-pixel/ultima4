@@ -200,6 +200,21 @@ describe('the players’ cheats (Ultima V’s tier)', () => {
     }
   });
 
+  it('Full restore stands the fallen on the field again, beside the living - not one who has left it', async () => {
+    const f = field([[9, 1]], 3);
+    const b = f.b;
+    const lead = b.party[0]!;
+    f.g.s.members[1].status = 'D';
+    b.party[1] = null; // fell
+    b.party[2] = null; // walked out of the room, alive
+    await cheat('Full restore').apply(f.g);
+    const up = b.party[1] as { x: number; y: number } | null; // set by the cheat, past the null above
+    expect(up).not.toBeNull();
+    expect(Math.max(Math.abs(up!.x - lead.x), Math.abs(up!.y - lead.y))).toBe(1); // a square beside the leader
+    expect([up!.x, up!.y]).not.toEqual([lead.x, lead.y]);
+    expect(b.party[2]).toBeNull();
+  });
+
   // Ultima V's #58 (a7468c1): the frigate the party sails mended too.
   it('Full restore mends the hull of the ship the party sails, and leaves it be on foot', async () => {
     const { g } = party(1);

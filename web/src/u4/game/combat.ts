@@ -466,6 +466,26 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
 }
 
 /**
+ * Member `i`, raised (the Full restore cheat), stood on the field again: on the free square nearest the first member
+ * still on it - ground they may stand on, no one there - the rings round them outward. False where no one stands on
+ * the field to stand beside, or no square is free.
+ */
+export function standAgain(g: U4Game, i: number): boolean {
+  const b = g.battle;
+  const by = b?.party.find((p) => p !== null);
+  if (!b || !by || b.party[i]) return false;
+  for (let r = 1; r <= 10; r++)
+    for (let y = by.y - r; y <= by.y + r; y++)
+      for (let x = by.x - r; x <= by.x + r; x++) {
+        if (Math.max(Math.abs(x - by.x), Math.abs(y - by.y)) !== r || x < 0 || y < 0 || x > 10 || y > 10) continue;
+        if (!walkable(b.field[y * 11 + x]) || memberAt(b, x, y) >= 0 || foeAt(b, x, y) >= 0) continue;
+        b.party[i] = { x, y, prevX: x, prevY: y };
+        return true;
+      }
+  return false;
+}
+
+/**
  * C_79C9: in a room, once one member has left by a side the rest must use it ("All must use same exit!", the turn
  * spent); the first sets it (D_96EE west or east, else D_96F4). True where the step off at (x, y) may be taken.
  */

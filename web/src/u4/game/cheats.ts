@@ -30,7 +30,7 @@ import { Colour } from '../../ui/colours.ts';
 import { worldTile } from '../data/maps.ts';
 import { readParty } from '../state/party.ts';
 import { ABYSS_MOUTH } from './abyss.ts';
-import { slayFoes } from './combat.ts';
+import { slayFoes, standAgain } from './combat.ts';
 import { inChamber } from './codex.ts';
 import { ABYSS, enterDungeon, FIRST_DUNGEON } from './dungeon.ts';
 import type { U4Game } from './game.ts';
@@ -146,9 +146,11 @@ export const CHEATS: Cheat[] = [
     available: () => true,
     apply(g) {
       // Every member Good, whole and their magic full, the dead raised: a member asleep in a fight is awake (its
-      // status is the fight's too); one fallen in a fight, off the field, stands again when it is over.
+      // status is the fight's too); one fallen in a fight stands on its field again beside the living (a room's after
+      // its foes are beaten too, which lasts till the party walks out) - not one who has left it.
       for (const m of members(g)) {
         const p = g.s.members[m];
+        if (p.status === 'D' && g.battle) standAgain(g, m);
         p.status = 'G';
         p.hp = p.maxHp;
         p.mp = manaCap(p.cls, p.int);
