@@ -7,6 +7,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { drawEnhancedFrame, enhancedBorders } from '../../src/u4/game/enhanced.ts';
 import { autoShown } from '../../src/u4/game/autocombat.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { setCrosshair } from '../../src/u4/game/fightShow.ts';
 import { field, type Fight } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
 
@@ -219,6 +220,19 @@ describe("the fight's marks, drawn at the end of every view (Ultima V's drawComb
     f.g.s.members[1].status = 'S';
     refresh(play);
     expect(marks).toContain('marker 2,6 29'); // lavender, asleep
+  });
+
+  it('leaves the snap target unmarked while the player aims by hand: the crosshair alone (the owner’s, 2026-12-10)', () => {
+    const { f, play, marks } = marked('standard');
+    f.b.turn = 0;
+    setCrosshair(f.g, [4, 5]);
+    refresh(play);
+    expect(marks).toContain('marker 2,5 15');
+    expect(marks.filter((m) => m.startsWith('aim'))).toEqual(['aim 4,5']);
+    setCrosshair(f.g, null);
+    marks.length = 0;
+    refresh(play);
+    expect(marks).toContain('aim 3,5 small'); // the aim done: the snap target again
   });
 
   it('marks nothing in the foes’ half', () => {

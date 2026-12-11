@@ -152,13 +152,14 @@ export function fightMarks(g: U4Game): void {
   d.mask?.(g.covers.size > 0 ? [...g.covers.values()] : null);
   try {
     const at = b.turn >= 0 ? b.party[b.turn] : null;
+    const aim = crosshairs.get(b);
     if (at) {
       if (enhanced(g)) d.marker?.(at.x, at.y, turnColour(g, b.turn));
-      markSnap(g, b.turn);
+      // The snap target, but not while the player aims by hand: the crosshair alone then (the owner's, 2026-12-10).
+      if (!aim) markSnap(g, b.turn);
     }
     // The crosshair while one waits (freeAim.ts crosshair): drawn with the view, or the idle's view drawn again wipes it
     // till the next key (the play-test of 2026-12-10: Fireball's crosshair flickered, all but unseen).
-    const aim = crosshairs.get(b);
     if (aim) d.aim?.(aim.at[0], aim.at[1], aim.mark);
   } finally {
     d.mask?.(null);
