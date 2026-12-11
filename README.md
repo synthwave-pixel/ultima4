@@ -339,6 +339,18 @@ the player's own copy.
 
 ## Changes
 
+### v1.0.11
+
+The apps for Windows, macOS, Linux and Android; the web game is not
+updated with this release.
+
+- **Journal**: a dungeon someone has told you about now reads "Heard
+  of." with who told you, and View opens the map on it; the Dungeons
+  topic greys out once you have been inside.
+- **Fights**: the crosshair (Ranged: Ultima V) stays on screen while it
+  waits for you, instead of flickering out between key presses - most
+  noticeable aiming Fireball and the other attack spells.
+
 ### v1.0.10
 
 The apps for Windows, macOS, Linux and Android; the web game is not
