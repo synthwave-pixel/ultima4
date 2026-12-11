@@ -398,9 +398,10 @@ const offField = (b: Battle, i: number, d: Dir): boolean => {
 /**
  * Member `i`'s step `d`, Story's question first where it would flee and lose an Eighth (virtue.ts keepsEighth): false
  * where the question was answered No (no turn spent). A flight's words, said from `since` (logMark: the way stepped),
- * tinted for the karma it moved.
+ * tinted for the karma it moved. "Blocked!" spends no turn in Story and Modern (the owner's, 2026-12-10) - but auto
+ * combat's step (`auto`), which must not be asked again for the same; Classic's spends it, as 1985's C_7AE3.
  */
-async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir, since: number): Promise<boolean> {
+async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir, since: number, auto = false): Promise<boolean> {
   if (offField(g.battle!, i, d) && !(await keepsEighth(g, fleeRisk(g, i)))) {
     view.draw();
     return false;
@@ -409,6 +410,7 @@ async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir, since: 
   const step = stepMember(g, view, i, d);
   if (step === 'foe') await attackDir(g, view, i, d);
   else if (step === 'fled') tintSince(g, since, movedSince(g, before));
+  else if (step === 'stuck' && !auto && g.options.rules !== 'classic') return false;
   return true;
 }
 
@@ -433,10 +435,11 @@ function flee(g: U4Game, view: CombatView, i: number): void {
 }
 
 /**
- * C_7AE3: member `i` steps `d` - fled past the edge, blocked by what cannot be stood on or by another, slowed by the
- * ground; or, walking into a foe, 'foe' (the caller strikes it, Ultima V's way).
+ * C_7AE3: member `i` steps `d` - fled past the edge, blocked by what cannot be stood on or by another ('stuck': "Blocked!"),
+ * slowed by the ground or kept to a room's one exit ('blocked'); or, walking into a foe, 'foe' (the caller strikes it,
+ * Ultima V's way).
  */
-export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'moved' | 'blocked' | 'fled' | 'foe' {
+export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'moved' | 'blocked' | 'stuck' | 'fled' | 'foe' {
   const b = g.battle!;
   const at = b.party[i]!;
   const [x, y] = [at.x + STEP[d][0], at.y + STEP[d][1]];
@@ -450,7 +453,7 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
   if (memberAt(b, x, y) >= 0 || !walkable(t)) {
     view.say('Blocked!');
     soundAfter(g, 'blocked');
-    return 'blocked';
+    return 'stuck';
   }
   if (slowGround(t, (mask) => g.random(0, 255) & mask)) {
     view.say('Slow progress!');
@@ -637,6 +640,7 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
   const key = (): Promise<number> => (auto.length ? Promise.resolve(auto.shift()!) : promptKey(g, () => view.idle()));
   // The member's command waited for (a lost focus opens the Pause menu: Auto Pause, ui/pageHooks.ts).
   g.awaitingCommand = auto.length === 0;
+  const played = auto.length > 0; // auto combat's turn, not the player's
   const raw = await key().finally(() => (g.awaitingCommand = false));
   // Start, Select, a lost focus - and Escape by controller (with letters 1985's pass): the Pause menu, the turn kept -
   // auto combat's own Start too (autocombat.ts), the turn then its again or the player's as the menu left it.
@@ -675,7 +679,7 @@ async function memberTurn(g: U4Game, shown: CombatView, i: number, named: Named)
       g.text.moving = true; // a move: said again, it folds with a count (ui/text.ts), as Ultima V's movePlayer
       view.say(NAMES[d]);
     }
-    return stepAsked(g, view, i, d, since);
+    return stepAsked(g, view, i, d, since, played);
   }
   // Y: Cast (the owner's), as C; X without snap attacks: Attack, asking which way, as A (Ultima V's).
   const k = raw === Pad.Y ? 0x43 : raw === Pad.X ? 0x41 : upper(raw);

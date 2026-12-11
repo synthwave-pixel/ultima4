@@ -23,6 +23,33 @@ describe('the owner’s fight fixes', () => {
     expect(said.filter((t) => / with /.test(t)).length).toBe(2); // the same member asked again
   });
 
+  it('keeps the turn on Blocked! in Story and Modern; Classic spends it, as 1985 (the owner’s, 2026-12-10)', async () => {
+    for (const [rules, turn] of [
+      ['modern', 0],
+      ['story', 0],
+      ['classic', 1],
+    ] as const) {
+      const { g, p, view, said } = field([[8, 8]], 2);
+      g.options.rules = rules;
+      g.battle!.field[5 * 11 + 3] = 0x08; // a mountain east of the first member, at (2, 5)
+      p.keys.push(K.Right);
+      await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+      expect(said).toContain('Blocked!');
+      expect([rules, g.battle!.turn]).toEqual([rules, turn]); // asked again, or the next member's turn
+    }
+  });
+
+  it('spends the turn on Slow progress! in every mode', async () => {
+    const { g, p, view, said } = field([[8, 8]], 2);
+    g.options.rules = 'modern';
+    g.battle!.field[5 * 11 + 3] = 0x05; // scrub east of the first member: slow
+    g.random = () => 0; // the roll that slows (none of its low bits)
+    p.keys.push(K.Right);
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    expect(said).toContain('Slow progress!');
+    expect(g.battle!.turn).toBe(1);
+  });
+
   it('lets the screen catch up each round while the whole party sleeps', async () => {
     const { g, p, view } = field([[8, 8]], 2);
     for (let i = 0; i < 2; i++) g.s.members[i].status = 'S';
