@@ -825,6 +825,13 @@
       if (k % 25 === 0 && g.s.food < 2000) await B.fed({ low: 2000, buy: false });
       // Poisoned or low between fights: patched up by the cheat where the run takes them (bot.patched).
       await B.patched();
+      // A member fallen: to a healer before another step (the full run of 2026-12-12 walked on with six of eight dead).
+      if (!mending && !g.town && !g.battle && B.mend && g.s.members.slice(0, g.s.size).some((m) => m.status === 'D')) {
+        await B.mend();
+        way = [];
+        at = null;
+        if (there()) return true;
+      }
       // The way planned again where the party is not where it was to be, every tenth step, or where it is used up.
       const here = `${g.s.location}.${g.town?.floor}.${g.s.x}.${g.s.y}`;
       if (!way.length || here !== at || k % 10 === 0)
@@ -833,6 +840,11 @@
         // Someone in the way, or nothing to be done: a turn passed for the townsfolk to move.
         // Longer in Britannia: a creature in a pass a square wide (a dungeon's mouth in the hills) comes on in its time.
         if (++stuck > (g.town ? 12 : 30)) return false;
+        // Pinned by a townsman beside the party: a step aside lets them by.
+        if (g.town && stuck % 3 === 0 && (await B.stepAside())) {
+          at = null;
+          continue;
+        }
         await B.pass(1);
         at = null;
         continue;
@@ -853,6 +865,10 @@
       // townsman never moves (Yew's beggar on its healer's counter square: an hour of bumps in plan 12e's full run).
       if (g.town && someoneAt(nx, ny)) {
         if (++held > 4) return false;
+        if (held === 2 && (await B.stepAside())) {
+          way = [];
+          continue;
+        }
         await B.pass(1);
         way = [];
         continue;
@@ -877,6 +893,33 @@
     }
     return false;
   };
+  /**
+   * In a place, a step to a free square beside the party where a townsman stands next to it: one posted in a doorway
+   * the party has walked up to has nowhere to go but the party's own square (Lord British's castle, the archer at a
+   * bedroom's door: 51,000 turns passed in the full run of 2026-12-12). Whether it stepped.
+   */
+  B.stepAside = async () => {
+    if (!g.town || g.battle) return false;
+    const n = g.monsters;
+    const at = (x, y) => {
+      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return true;
+      return false;
+    };
+    const [px, py] = [g.s.x, g.s.y];
+    if (!DIRS.some(([, dx, dy]) => at(px + dx, py + dy))) return false;
+    const free = DIRS.filter(([, dx, dy]) => {
+      const [x, y] = [px + dx, py + dy];
+      if (beyond(x, y) || at(x, y)) return false;
+      const t = g.town.map[y * 32 + x];
+      return t !== DOOR && t !== LOCKED && B.walkable(t);
+    });
+    if (!free.length) return false;
+    const [d] = free[Math.floor(Math.random() * free.length)];
+    await B.step(d);
+    B.note('stepped aside', { from: [px, py], to: [g.s.x, g.s.y] });
+    await B.pass(2);
+    return g.s.x !== px || g.s.y !== py;
+  };
   /** Out of the place by the nearest edge (Britannia's square of it after). Whether out. */
   B.leave = async (budget = 400) => {
     // Lord British's second floor has no way out but its ladders: down first.
@@ -886,6 +929,7 @@
       if (!g.town) break;
       const way = B.path(-1, -1);
       if (!way?.length) {
+        if (k % 3 === 2) await B.stepAside();
         await B.pass(1);
         continue;
       }
@@ -918,14 +962,23 @@
    * A fight played out: Auto combat plays the members' turns; where it hands one back (no foe hurt for a while), the
    * member's Commands menu's first Attack (a foe beside), else Pass. A won field is left (B).
    */
-  B.fight = async () => {
+  B.fight = async ({ asRoom = true } = {}) => {
     // A dungeon's room (plan 12d): fought, then walked out of by the plan's side.
-    if (g.inDungeon && g.battle?.room && B.roomFight) return B.roomFight();
+    if (asRoom && g.inDungeon && g.battle?.room && B.roomFight) return B.roomFight();
     const foe = g.battle?.foe;
     let swapped = false;
     /** The members a ranged weapon was tried for this fight (once each: a class may not ready it). */
     const tried = new Set();
+    let blockedAt = null;
     for (let n = 0; n < 5000 && g.battle && alive(); n++) {
+      // A room fought out by roomFight (its foes all down): the walk out is roomFight's again.
+      if (!asRoom && g.battle.room && !g.battle.foes.some(Boolean)) break;
+      // ...or every foe left stands where no blow reaches (ghosts in the walls: Destard in the full run of 2026-12-12):
+      // walked out of instead, as a player leaves them.
+      if (!asRoom && g.battle.room && g.battle.foes.filter(Boolean).every((f) => !B.walkable(g.battle.field[f.y * 11 + f.x]))) {
+        B.note('room: foes out of reach, out');
+        break;
+      }
       if (B.waiting() && g.battle.turn >= 0) {
         if (!B.menu()) {
           B.key('A');
@@ -994,11 +1047,17 @@
             toward = fieldStep(at, -1, f.x, f.y);
             if (toward !== null) break;
           }
-        if (toward !== null) {
+        // A step already Blocked! from this very square on this turn (a member in the way: a blocked step takes no
+        // turn, and the full run of 2026-12-12 bumped one 915 times): the turn passed instead.
+        const here = at ? `${b.turn},${at.x},${at.y}` : null;
+        if (toward !== null && here !== blockedAt) {
           await B.closeMenus();
           await B.ready(2000);
           B.key(['left', 'up', 'right', 'down'][toward]);
           await sleep(60);
+          await B.ready(2000);
+          const now = g.battle?.party[g.battle.turn];
+          if (g.battle && g.battle.turn === b.turn && now && now.x === at.x && now.y === at.y) blockedAt = here;
           continue;
         }
         await B.passTurn();
@@ -1867,6 +1926,7 @@
       for (const [x, y] of ls) if (await B.walk(x, y, { budget: 300 })) break;
       // Not on a ladder (a townsman on its square, the way shut a while): turns passed for them to move, and again.
       if (!ls.some(([x, y]) => g.s.x === x && g.s.y === y)) {
+        await B.stepAside();
         await B.pass(3);
         continue;
       }
@@ -3697,11 +3757,29 @@
 
   // --- Things and below (plan 12d): means, the ship kept, Search's things by their moons, the balloon by the wind,
   // the dungeons in the first person.
+  /** A fight's step that went nowhere ("Blocked!", which takes no turn): the member, square and key, its turn passed next. */
+  let pressBlocked = null;
   const press = async (name, ms = 3000) => {
     await B.ready(ms);
+    const b = g.battle;
+    const who = b?.turn;
+    const at = b && who >= 0 ? b.party[who] : null;
+    const key = at ? `${who},${at.x},${at.y},${name}` : null;
+    // The same step from the same square already blocked this turn (a room's walk out pressing into a wall on every
+    // turn, Despise in the full run of 2026-12-12): the turn passed.
+    if (key && key === pressBlocked) {
+      pressBlocked = null;
+      await B.passTurn();
+      B.observe();
+      return;
+    }
     B.key(name);
     await sleep(40);
     await B.ready(ms);
+    if (key) {
+      const now = g.battle?.party[g.battle.turn];
+      pressBlocked = g.battle && g.battle.turn === who && now && now.x === at.x && now.y === at.y ? key : null;
+    }
     B.observe();
   };
   /** Bit `b` of the party's things (search.ts ITEM). */
@@ -4313,6 +4391,9 @@
     let asked = 0;
     /** The room in play ("loc,z,x,y"): walked straight into the next room, the fight goes on - its own stall, Slay and way out. */
     let roomAt = null;
+    /** Handed-back turns passed in a row with no blow landed, and the foes' hit points as last seen. */
+    let idlePasses = 0;
+    let idleSig = '';
     // Rooms walked into, by square, across fights (roomBacks): two rooms walked between for ever (Hythloth's level 6,
     // rooms 7, 8 and 9), or one fled from and come back to each move (its dragon, level 3).
     const roomVisits = roomBacks;
@@ -4332,6 +4413,17 @@
       const foes = b.foes.some(Boolean);
       // A room come back to again and again with its foes standing (walked out of each time, weak or handed back): with
       // the grind cheats, Slay every foe (development tier, no karma), recorded as the Abyss's stalls are.
+      // Without the cheats, the room fought out where it stands, the turns the plain fight's (step toward, strike, pass),
+      // then walked out of as an empty room (the full run of 2026-12-12: Deceit's rooms 1 and 2 walked between for ever).
+      if (b.room && foes && !slain && !B.grindCheats && (roomVisits[here] ?? 0) >= 3 && B.waiting() && b.turn >= 0) {
+        slain = true;
+        B.note('room: back and forth, fought out', { room: b.room.number, at: here, visits: roomVisits[here] });
+        roomVisits[here] = 0;
+        await B.closeMenus();
+        if (g.options.autoCombat !== 'off') await B.autoCombat('off');
+        await B.fight({ asRoom: false });
+        continue;
+      }
       if (b.room && foes && !slain && B.grindCheats && (roomVisits[here] ?? 0) >= 3 && B.waiting() && b.turn >= 0) {
         slain = true;
         B.note('room: back and forth, slain', { room: b.room.number, at: here, visits: roomVisits[here] });
@@ -4381,7 +4473,18 @@
             B.key('A');
             await sleep(80);
             await B.ready(2000);
-            if (!(await B.pickAttack())) await B.passTurn();
+            if (!(await B.pickAttack())) {
+              await B.passTurn();
+              // Turns handed back and passed with no blow landed (ghosts in the walls, out of every reach: Destard in
+              // the full run of 2026-12-12): auto combat given up, the room walked out of.
+              const sig = JSON.stringify(b.foes.map((f) => f && f.hp));
+              idlePasses = sig === idleSig ? idlePasses + 1 : 0;
+              idleSig = sig;
+              if (idlePasses > 2 * s.size) {
+                auto = false;
+                B.note('room: auto idle, out', { passes: idlePasses });
+              }
+            } else idlePasses = 0;
             waitedOn = [-1, 0];
           }
         } else waitedOn = [-1, 0];
@@ -4510,7 +4613,20 @@
       // The foes gone: out round the members, the one who can Dispel first where a field bars the way (as the Abyss's
       // walk out: a member with no magic stood before the field with the mage behind, bumping it in Wrong's eighth level).
       else if (!foes) await abyssWalkOut(at);
-      else await fieldTake(fieldSide(at));
+      else {
+        // No way out (foes on every way, the rest of the party gone ahead): a foe in reach struck rather than the turn
+        // passed for ever (Destard in the full run of 2026-12-12: Iolo alone among three ghosts, Pass x56).
+        const side = fieldSide(at);
+        if (side === null) {
+          B.key('A');
+          await sleep(80);
+          await B.ready(2000);
+          if (!(await B.pickAttack())) {
+            await B.closeMenus();
+            await B.passTurn();
+          }
+        } else await fieldTake(side);
+      }
     }
     B.observe();
     return 'room left';
@@ -4767,7 +4883,9 @@
       B.key('A');
       await sleep(80);
       await B.ready(2000);
-      if (!(await B.pick(new RegExp(`^Attack \\(${FACING_WORD[f]}\\)$`)))) {
+      // Ranged Ultima V's one Attack (Story and Modern's default) where Ultima IV's lines a way at a time are not offered:
+      // its crosshair opens on the nearest foe (Destard in the full run of 2026-12-12: Iolo passed 244 turns among ghosts).
+      if (!(await B.pick(new RegExp(`^Attack \\(${FACING_WORD[f]}\\)$`))) && !(await B.pickAttack())) {
         await B.closeMenus();
         return passTurn();
       }
