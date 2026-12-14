@@ -147,7 +147,7 @@ describe('the Codex’s right answers (the owner’s, 2026-12-13)', () => {
       'spell5',
       'raise',
       'victory1',
-      'cue:DoorClose',
+      fx.suite('alarm'),
       fx.suite('dispel'),
       fx.suite('levelUp'),
       'cue:Upwards',
