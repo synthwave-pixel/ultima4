@@ -1030,11 +1030,11 @@ describe('the ending’s sounds (the owner’s, 2026-12-13)', () => {
   /** The Codex's effects asked for, in order. */
   const heard = (p: ReturnType<typeof atCodex>['p']): string[] => {
     const names: string[] = [];
-    p.sound.named = (name) => (name.startsWith('codex') && names.push(name), Promise.resolve());
+    p.sound.named = (name, arg) => (name.startsWith('codex') && names.push(arg === undefined ? name : `${name} ${arg}`), Promise.resolve());
     return names;
   };
 
-  it('sounds each right answer’s flash and its fire growing (Remastered), and each wrong one (any look)', async () => {
+  it('sounds each right answer with its own sound (Remastered), and each wrong one (any look)', async () => {
     for (const look of ['remastered', 'classic'] as const) {
       const { g, p, use } = atCodex();
       if (look === 'classic') g.options.tileSet = 'original';
@@ -1043,8 +1043,9 @@ describe('the ending’s sounds (the owner’s, 2026-12-13)', () => {
       await useItem(g, use, 'stones').catch((e: unknown) => {
         if (!(e instanceof Error && /ran out of keys/.test(e.message))) throw e;
       });
-      const right = look === 'remastered' ? ['codexFlash', 'codexFire'] : [];
-      expect(names, look).toEqual(['codexVoice', ...right, ...right, 'codexWrong', 'codexWrong', 'codexWrong']);
+      // Each right answer its own sound, by the answer (soundMap.ts codexFlash); the fire no more (the owner's, 2026-12-13).
+      const right = look === 'remastered' ? ['codexFlash 0', 'codexFlash 1'] : [];
+      expect(names, look).toEqual(['codexVoice', ...right, 'codexWrong', 'codexWrong', 'codexWrong']);
     }
   });
 

@@ -186,3 +186,8 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   lit key strobes for a second (KEY_FLASH_MS, four beats) before it goes out. In Story and Modern, when the last answer
   sends the party Home or to Mondain, the world is drawn again with the moongate sound and the log says "You
   feel... empty inside, that you missed something..." (the owner's own words), waiting for a key.
+- **A sound for each right answer** (owner, 2026-12-13): one chime and the fire for all eleven grew tiresome. Each
+  right answer now has a sound of its own from the adventure (soundMap.ts codexFlash, by the answer): Honesty a
+  spell's notes, Compassion the healer's cure, Valor a fight won, Justice a door shut, Sacrifice the dead raised,
+  Honor a horse mounted, Spirituality a ladder climbed (not the moongate, heard soon after), Humility the shrine's
+  chime, Truth an orb touched, Love a torch lit, Courage a fight begun. The fire's sound is gone.

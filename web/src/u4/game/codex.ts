@@ -741,9 +741,8 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       if (stars) {
         viewMask(readPicture(g.data.files, end.pictures[q], 'ega')).forEach((v, i) => (stars.strokes[i] |= v));
         tell(g, { kind: 'answer', q, strokes: stars.strokes.slice() });
-        // Heard with it: the flash, and the fire growing (the owner's, 2026-12-13).
-        void playEffect(g, 'codexFlash');
-        void playEffect(g, 'codexFire');
+        // Heard with it: the answer's own sound (soundMap.ts codexFlash; the owner's, 2026-12-13).
+        void playEffect(g, 'codexFlash', q);
       }
       if (q === 7) {
         await wait(g, 3);

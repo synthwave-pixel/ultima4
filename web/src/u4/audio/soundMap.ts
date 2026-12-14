@@ -69,6 +69,28 @@ const spellByCost = (mp: number): string => `spell${Math.min(8, COSTS.findIndex(
 /** The sexes as PARTY.SAV keeps them (0x0B a man, 0x0C a woman): a member's death in their own voice (game/cues.ts deathCue). */
 const deathBySex = (sex: number): string => (sex === 0x0c ? 'cue:DeathFemale' : 'cue:DeathMale');
 
+/**
+ * The Codex's eleven right answers, each a sound heard on the adventure, at least vaguely its own (the owner's,
+ * 2026-12-13: one sound for all grew tiresome): Honesty a spell's notes (Moonglow's mages); Compassion the healer's
+ * cure; Valor a fight won (Jhelom); Justice a door shut (Yew's cells); Sacrifice the dead raised (a life given);
+ * Honor a horse mounted (Trinsic's paladins); Spirituality a climb, rising (not the moongate: heard soon after);
+ * Humility the shrine's chime (kneeling); Truth an orb touched; Love a torch lit (the candle); Courage a fight begun.
+ */
+const CODEX_ANSWERS = [
+  'spell5',
+  'raise',
+  'victory1',
+  'cue:DoorClose',
+  'revive',
+  'cue:MountHorse',
+  'cue:Upwards',
+  'shrine1',
+  'shock',
+  'cue:TorchIgnite',
+  'cue:CombatStart',
+] as const;
+const codexAnswer = (q: number): string => CODEX_ANSWERS[Math.max(0, Math.min(CODEX_ANSWERS.length - 1, q))];
+
 /** Every event Ultima IV sounds, by name (§5's table): plan 11b's. */
 export const EFFECT_MAP = {
   // Steps and bumps (U4_MAP.C, U4_COMBB.C, U4_DNG.C).
@@ -156,8 +178,12 @@ export const EFFECT_MAP = {
   orb: { what: 'An orb touched', speaker: { routine: 7, arg: 3 }, suite: 'shock' },
   foulWater: { what: "A fountain's foul water", speaker: { routine: 7, arg: 3 }, suite: 'status' },
   codexVoice: { what: "The Codex's voice (1985: none)", speaker: null, suite: 'cue:Invocation' },
-  codexFlash: { what: "A Codex answer right: its virtue's flash (Remastered; 1985: none)", speaker: null, suite: 'shrine2' },
-  codexFire: { what: 'The fire burning through, grown at a right answer (Remastered; 1985: none)', speaker: null, suite: 'cue:Immolate' },
+  codexFlash: {
+    what: 'A Codex answer right, with its flash: a sound of the adventure for each (by the answer; Remastered; 1985: none)',
+    speaker: null,
+    suite: codexAnswer,
+    args: CODEX_ANSWERS.map((_, q) => q),
+  },
   codexWrong: { what: 'A Codex answer wrong, the Word too (1985: none)', speaker: null, suite: 'failure' },
 
   // The title (TITLE.EXE).
