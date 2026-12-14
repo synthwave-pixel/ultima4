@@ -1131,7 +1131,7 @@ describe('the vision in the stars (Remastered)', () => {
     g.remastered = testCorridor();
     // The face ahead each time the stone is drawn (9 a wall's, 13 a door's), and how far the voice had got.
     const faces: string[] = [];
-    const image = p.fx.image;
+    const image = p.fx.image.bind(p.fx);
     p.fx.image = (res, i, ...rest) => {
       if (rest[3] === 'dungeon' && rest[0] === 40) faces.push(`${i}${said.includes(c.granted) ? ' granted' : ''}`);
       image(res, i, ...rest);
