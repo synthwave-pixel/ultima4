@@ -99,21 +99,29 @@ async function askWho(g: U4Game, view: MagicView, likely: (i: number) => boolean
   return at < 0 ? null : at;
 }
 
-/** AskDir ("Dir:"): a controller's way from a menu (North, East, South, West); a keyboard's by the arrows, as 1985's. */
-export async function askWay(g: U4Game, view: MagicView, title: string, start: Dir = 'N'): Promise<Dir | null> {
+/**
+ * AskDir ("Dir:"): a controller's way from a menu (North, East, South, West); a keyboard's by the arrows, as 1985's.
+ * `only`: the ways offered, the rest left off the menu and their arrows unheard (Cast (Dispel): the ways to a field).
+ */
+export async function askWay(g: U4Game, view: MagicView, title: string, start: Dir = 'N', only?: readonly Dir[]): Promise<Dir | null> {
   const ways = g.data.exe.magic.ways; // North, South, East, West
-  const order: [Dir, string][] = [
-    ['N', ways[0]],
-    ['E', ways[2]],
-    ['S', ways[1]],
-    ['W', ways[3]],
-  ];
+  const order = (
+    [
+      ['N', ways[0]],
+      ['E', ways[2]],
+      ['S', ways[1]],
+      ['W', ways[3]],
+    ] as [Dir, string][]
+  ).filter(([d]) => !only || only.includes(d));
   if (g.options.input === 'controller') {
     const at = await chooseInPlay(
       g,
       title,
       order.map(([, label]) => ({ label })),
-      order.findIndex(([d]) => d === start),
+      Math.max(
+        0,
+        order.findIndex(([d]) => d === start),
+      ),
     );
     view.draw();
     if (at < 0) return null;
@@ -124,7 +132,7 @@ export async function askWay(g: U4Game, view: MagicView, title: string, start: D
   for (;;) {
     const k = await g.p.waitKey(() => view.idle?.());
     const d = keys[k];
-    if (d) {
+    if (d && order.some(([w]) => w === d)) {
       view.say(order.find(([w]) => w === d)![1]);
       return d;
     }
@@ -580,7 +588,7 @@ export async function castSpell(
   view: MagicView,
   caster: number,
   spell: number,
-  given?: number,
+  given?: number | Dir | (() => Promise<Dir | null>),
 ): Promise<'cast' | 'backed' | 'unasked'> {
   const s = g.s;
   const m = s.members[caster];
@@ -620,8 +628,10 @@ export async function castSpell(
     return 'cast';
   }
   // `given`: whom the spell is for, already chosen (shortcutCasts: A's menu's Cast (Heal), Cast (Cure)) - not asked.
-  const answer = given !== undefined ? given : h.ask ? await h.ask(g, view, caster) : null;
-  if (h.ask && answer === null) return 'unasked';
+  // Or a question of the caller's own (Cast (Dispel): only the ways to a field).
+  const asks = typeof given === 'function';
+  const answer = asks ? await given() : given !== undefined ? given : h.ask ? await h.ask(g, view, caster) : null;
+  if ((h.ask || asks) && answer === null) return 'unasked';
   pay();
   await playEffect(g, 'castNotes', cost); // C_63B4: sound(10, the cost), then the warble flashed
   await warble(g, 'warble', 0x60 + spell);
@@ -743,6 +753,63 @@ export function shortcutCasts(g: U4Game): Shortcut[] {
   return out;
 }
 
+const DISPEL = 3;
+const WAYS: readonly Dir[] = ['N', 'E', 'S', 'W'];
+
+/**
+ * The ways to a field Dispel would take, cast now: beside the party in Britannia or a town, beside member `member` in a
+ * fight; below ground the cell ahead ('N': Dispel there asks no way).
+ */
+export function fieldWays(g: U4Game, member = -1): Dir[] {
+  const s = g.s;
+  if (inFight(g))
+    return member < 0 || !g.battle!.party[member] ? [] : WAYS.filter((d) => isField(g.battle!.field[besideInFight(g, member, d) ?? -1]));
+  if (inDungeon(g)) return (ahead(g) & 0xf0) === 0xa0 ? ['N'] : [];
+  const town = g.town;
+  return WAYS.filter((d) => {
+    const [x, y] = [s.x + STEP[d][0], s.y + STEP[d][1]];
+    if (town) return x >= 0 && y >= 0 && x <= 31 && y <= 31 && isField(town.map[y * 32 + x]);
+    return isField(g.world[byte(y) * 256 + byte(x)]);
+  });
+}
+
+/** A's menu's Cast (Dispel): who casts it, the ways to the fields, and whether it can be cast (else why not). */
+export interface DispelLine {
+  label: string;
+  caster: number;
+  ways: Dir[];
+  enabled: boolean;
+  note?: string;
+}
+
+/**
+ * Cast (Dispel) for A's menu (the owner's, 2026-12-14), where a field lies beside (fieldWays); null where none does. In
+ * a fight member `member` casts it; out of one, the member awake with the most magic. Grey, its note saying why, where
+ * none is mixed or no one awake has the magic for it.
+ */
+export function dispelLine(g: U4Game, member = -1): DispelLine | null {
+  const ways = fieldWays(g, member);
+  if (!ways.length) return null;
+  const s = g.s;
+  const exe = g.data.exe;
+  const label = `Cast (${exe.spellNames[DISPEL]})`;
+  const able = (i: number): boolean => i >= 0 && conscious(g, i) && s.members[i].mp >= exe.spellMp[DISPEL];
+  let caster = -1;
+  if (inFight(g)) caster = able(member) ? member : -1;
+  else for (let i = 0; i < s.size; i++) if (able(i) && (caster < 0 || s.members[i].mp > s.members[caster].mp)) caster = i;
+  if (s.mixtures[DISPEL] === 0) return { label, caster, ways, enabled: false, note: exe.magic.lines.noneLeft };
+  if (caster < 0) return { label, caster, ways, enabled: false, note: exe.magic.lines.mpTooLow };
+  return { label, caster, ways, enabled: true };
+}
+
+/** Cast (Dispel) chosen: "Cast Spell!", and Dispel by its caster - the way to a lone field taken, else asked among theirs. */
+export function castDispel(g: U4Game, view: MagicView, line: DispelLine): Promise<'cast' | 'backed' | 'unasked'> {
+  view.say(g.data.exe.magic.lines.castSpell);
+  const [first] = line.ways;
+  const given = line.ways.length === 1 ? first : () => askWay(g, view, 'Dispel', first, line.ways);
+  return castSpell(g, view, line.caster, DISPEL, given);
+}
+
 /** A shortcut cast (shortcutCasts): "Cast Spell!", and the spell by its caster on its member, nothing asked. */
 export async function castShortcut(g: U4Game, view: MagicView, sc: Shortcut): Promise<boolean> {
   view.say(g.data.exe.magic.lines.castSpell);
@@ -801,6 +868,21 @@ export async function castCommand(g: U4Game, view: MagicView, fromMenu = false):
   }
 }
 
+/** A fight's view as a spell's. */
+const inFightView = (view: CombatView): MagicView => ({
+  say: (t) => view.say(t),
+  panel: () => view.panel(),
+  draw: () => view.draw(),
+  idle: () => view.idle(),
+  show: view.show,
+});
+
+/** Cast (Dispel) on member `i`'s Commands menu in a fight: their turn spent once it is cast; else the menu again. */
+export async function dispelInFightLine(g: U4Game, view: CombatView, i: number): Promise<boolean | Back> {
+  const dl = dispelLine(g, i);
+  return dl?.enabled && (await castDispel(g, inFightView(view), dl)) === 'cast' ? true : BACK;
+}
+
 /**
  * CMD_Cast in a fight (COM_main's C, the Commands menu's Cast, and Y: the owner's): the member whose turn it is casts.
  * False where nothing was cast (B): the turn not spent - or, asked from the Commands menu (`fromMenu`), BACK where B
@@ -809,13 +891,7 @@ export async function castCommand(g: U4Game, view: MagicView, fromMenu = false):
 export function castInFight(g: U4Game, view: CombatView, i: number): Promise<boolean>;
 export function castInFight(g: U4Game, view: CombatView, i: number, fromMenu: boolean): Promise<boolean | Back>;
 export async function castInFight(g: U4Game, view: CombatView, i: number, fromMenu = false): Promise<boolean | Back> {
-  const mview: MagicView = {
-    say: (t) => view.say(t),
-    panel: () => view.panel(),
-    draw: () => view.draw(),
-    idle: () => view.idle(),
-    show: view.show,
-  };
+  const mview = inFightView(view);
   // From the Commands menu, named once a spell is taken: B at the spells leaves the log as it was.
   const name = (): void => mview.say(g.data.exe.magic.lines.castSpell);
   if (!fromMenu) name();

@@ -140,8 +140,13 @@ export function pilot(g: U4Game, goals: Goal[], met: (goal: Goal) => boolean): (
         return Pad.A;
       }
       if (!isField(b.field[ny * 11 + nx])) return ARROW[f];
+      // A's Cast (Dispel), first beside a field (magic.ts dispelLine): the way asked only beside more than one.
       const ways = g.data.exe.magic.ways; // North, South, East, West
-      queued.push('Cast', 'Dispel', [ways[3], ways[0], ways[2], ways[1]][f]);
+      const fieldsBeside = DIRS.filter(([, dx, dy]) => {
+        const [x, y] = [at.x + dx, at.y + dy];
+        return x >= 0 && y >= 0 && x <= 10 && y <= 10 && isField(b.field[y * 11 + x]);
+      }).length;
+      queued.push('Cast (Dispel)', ...(fieldsBeside > 1 ? [[ways[3], ways[0], ways[2], ways[1]][f]] : []));
       return Pad.A;
     };
     // The triggers that open something (their tile one to walk on, a place of theirs not), but the one stood on.
@@ -202,7 +207,7 @@ export function pilot(g: U4Game, goals: Goal[], met: (goal: Goal) => boolean): (
     const f = way.first;
     if (s.facing !== f) return ((f - s.facing) & 3) === 1 ? K.Right : K.Left;
     if (ahead(g) === 0xa1) {
-      queued.push(Pad.A, 'Cast', 'Dispel');
+      queued.push(Pad.A, 'Cast (Dispel)'); // A's line for the field ahead (magic.ts dispelLine)
       return queued.shift() as number;
     }
     return K.Up;

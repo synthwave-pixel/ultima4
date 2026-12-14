@@ -53,7 +53,7 @@ import type { U4Game } from './game.ts';
 import { musicAtPrompt } from './music.ts';
 import { journalScreen, JOURNAL_KEY, type JournalView } from './journalScreen.ts';
 import { MAP_KEY } from './britFog.ts';
-import { castCommand, castShortcut, shortcutCasts, watchMana } from './magic.ts';
+import { castCommand, castDispel, castShortcut, dispelLine, shortcutCasts, watchMana } from './magic.ts';
 import { mixCommand } from './mix.ts';
 import { awake } from './move.ts';
 import { peer, type VisionView } from './peer.ts';
@@ -171,6 +171,18 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   // The spells the moment calls for - a heal, a cure, a light in the dark - cast without asking who (magic.ts
   // shortcutCasts, Ultima V's).
   for (const sc of shortcutCasts(g)) out.push({ label: sc.label, run: async () => (await castShortcut(g, screen.magic, sc)) || 'held' });
+  // A field ahead (magic.ts dispelLine; the owner's, 2026-12-14): Cast (Dispel) first, or grey just above Cast.
+  const dl = dispelLine(g);
+  if (dl) {
+    const line: Offer = {
+      label: dl.label,
+      enabled: dl.enabled,
+      ...(dl.note ? { note: dl.note } : {}),
+      run: async () => (await castDispel(g, screen.magic, dl)) === 'cast' || 'held',
+    };
+    if (dl.enabled) out.unshift(line);
+    else out.push(line);
+  }
   out.push({ label: 'Cast', run: async () => (await castCommand(g, screen.magic, true)) || 'held' });
   out.push({ label: 'Mix', run: async () => (await mixCommand(g, screen.magic), true) });
   out.push({ label: counted('Peer at a gem', s.gems), enabled: s.gems > 0, run: async () => (await peer(g, screen.vision, say), true) });

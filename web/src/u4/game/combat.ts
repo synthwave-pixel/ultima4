@@ -39,7 +39,7 @@ import { opensPause } from './pause.ts';
 import { boxTitle, clearBoxTitle, enhanced, logCursor } from './enhanced.ts';
 import { classMay, readyArm } from './arms.ts';
 import { auraIs } from './aura.ts';
-import { castInFight, watchMana } from './magic.ts';
+import { castInFight, dispelInFightLine, dispelLine, watchMana } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
 import { dungeonEntered, EAST, here, loadDungeon, NORTH, reached, setCell, SOUTH, stepFrom, WEST } from './dungeon.ts';
 import { entered } from './journal.ts';
@@ -606,6 +606,13 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const solo = b.solo;
   if (solo === i) out.push({ label: 'Cancel solo', act: 'solo' });
   else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
+  // A field beside the member (magic.ts dispelLine; the owner's, 2026-12-14): Cast (Dispel) first, or grey just above Cast.
+  const dl = dispelLine(g, i);
+  if (dl) {
+    const line = { label: dl.label, act: 'dispel', enabled: dl.enabled, ...(dl.note ? { note: dl.note } : {}) };
+    if (dl.enabled) out.unshift(line);
+    else out.push(line);
+  }
   out.push({ label: 'Cast', act: 'cast' });
   out.push({ label: 'Use', act: 'use', enabled: held(g).length > 0 });
   if (!chest) out.push({ label: 'Get chest', act: 'chest', enabled: false });
@@ -817,6 +824,7 @@ async function commandLine(
     // B at the arrows: Commands again, the turn kept.
     if (!(await getChest(g, view, i, key))) return BACK;
   } else if (line.act === 'cast') return castInFight(g, view, i, true);
+  else if (line.act === 'dispel') return dispelInFightLine(g, view, i);
   else if (line.act === 'use') return useCommand(g, useView(view), true);
   else if (line.act === 'ztats')
     return (await ztatsCommand(g, ztatsView(view)), false); // a look: the turn kept

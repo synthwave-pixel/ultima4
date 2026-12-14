@@ -88,7 +88,7 @@ import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
 import { mixCommand } from './mix.ts';
-import { castCommand, castShortcut, shortcutCasts, watchMana } from './magic.ts';
+import { castCommand, castDispel, castShortcut, dispelLine, shortcutCasts, watchMana } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
 import { search, somethingHere, type SearchView } from './search.ts';
 import { opensPause, pauseMenu } from './pause.ts';
@@ -1224,6 +1224,24 @@ export class U4Play implements MoveWorld {
           return cast || 'held';
         },
       });
+    // A field beside (magic.ts dispelLine; the owner's, 2026-12-14): Cast (Dispel) first, or grey just above Cast.
+    const dl = dispelLine(this.g);
+    if (dl) {
+      const line: Offer = {
+        label: dl.label,
+        enabled: dl.enabled,
+        ...(dl.note ? { note: dl.note } : {}),
+        act: () => {},
+        run: async () => {
+          const cast = await castDispel(this.g, this.magicView, dl);
+          this.refresh();
+          this.panel();
+          return cast === 'cast' || 'held';
+        },
+      };
+      if (dl.enabled) out.unshift(line);
+      else out.push(line);
+    }
     // Magic (CMD_Cast, CMD_Mix): anywhere out of a fight.
     out.push({ label: 'Cast', act: () => {}, magic: 'cast' });
     out.push({ label: 'Mix', act: () => {}, magic: 'mix' });
