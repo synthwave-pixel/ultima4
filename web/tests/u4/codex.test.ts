@@ -1045,7 +1045,9 @@ describe('the ending’s sounds (the owner’s, 2026-12-13)', () => {
       });
       // Each right answer its own sound, by the answer (soundMap.ts codexFlash); the fire no more (the owner's, 2026-12-13).
       const right = look === 'remastered' ? ['codexFlash 0', 'codexFlash 1'] : [];
-      expect(names, look).toEqual(['codexVoice', ...right, 'codexWrong', 'codexWrong', 'codexWrong']);
+      // Remastered: the key's flash, passage granted, with the twister's rush (the owner's, 2026-12-13).
+      const key = look === 'remastered' ? ['codexKey'] : [];
+      expect(names, look).toEqual(['codexVoice', ...key, ...right, 'codexWrong', 'codexWrong', 'codexWrong']);
     }
   });
 

@@ -712,6 +712,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     if (vision) {
       await goOn(g, () => voice(g, view, c.granted, true));
       tell(g, { kind: 'keyFlash' });
+      void playEffect(g, 'codexKey'); // a twister's rush with it (the owner's, 2026-12-13)
       await g.p.sleep(KEY_FLASH_MS);
     } else {
       await voice(g, view, c.granted, false);

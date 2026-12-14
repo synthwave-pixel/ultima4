@@ -192,3 +192,5 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   Honor a new level from Lord British, Spirituality a ladder climbed (not
   the moongate, heard soon after), Humility the shrine's chime, Truth the 45-point spell's notes, Love the whirlpool,
   Courage a fight begun. The fire's sound is gone.
+- **The key's sound** (owner, 2026-12-13): the twister's rush (as a twister swallows a creature) plays as the key
+  flashes, passage granted (soundMap.ts codexKey).

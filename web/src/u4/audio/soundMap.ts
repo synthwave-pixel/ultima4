@@ -185,6 +185,11 @@ export const EFFECT_MAP = {
     suite: codexAnswer,
     args: CODEX_ANSWERS.map((_, q) => q),
   },
+  codexKey: {
+    what: "The Key of Three Parts flashing as passage is granted: a twister's rush (Remastered; 1985: none)",
+    speaker: null,
+    suite: 'air',
+  },
   codexWrong: { what: 'A Codex answer wrong, the Word too (1985: none)', speaker: null, suite: 'failure' },
 
   // The title (TITLE.EXE).

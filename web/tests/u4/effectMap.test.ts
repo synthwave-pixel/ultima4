@@ -158,5 +158,7 @@ describe('the Codex’s right answers (the owner’s, 2026-12-13)', () => {
     ]);
     expect(MAP.codexFlash.args).toEqual(Array.from({ length: 11 }, (_, q) => q));
     expect(MAP.codexFire).toBeUndefined();
+    // The key's flash as passage is granted: a twister swallowing a creature (the owner's, 2026-12-13).
+    expect(fx.suite('codexKey')).toBe(fx.suite('swallowedTwister'));
   });
 });
