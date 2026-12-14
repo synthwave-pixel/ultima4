@@ -15,6 +15,7 @@ import type { Occasion } from '../audio/soundtracks.ts';
 import type { ChromeTone } from '../ui/framebuffer.ts';
 import type { ChoiceLayout } from '../ui/storyText.ts';
 import type { Text } from '../ui/text.ts';
+import type { CodexStarsEvent } from '../u4/game/codexStars.ts';
 import type { Appearance } from './appearance.ts';
 
 export const K = {
@@ -352,6 +353,8 @@ export interface Effects {
   darkenUnlit?(x1: number, y1: number, x2: number, y2: number): void;
   /** Whose dungeon's walls are being drawn (1-8), so the Standard look knows what light is in them. */
   dungeonTint?(dungeon: number): void;
+  /** Ultima IV's Codex in Remastered: what has happened in its vision, for the stars over the screen (codexStars.ts). */
+  codexStars?(e: CodexStarsEvent): void;
   /**
    * The Standard look's fall (dungeon.ts pitTrap): the box (EGA pixels) shown as it was when the fall began, slid up by
    * `k` of its height, black behind it; null when it is done.

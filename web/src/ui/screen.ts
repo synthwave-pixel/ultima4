@@ -13,6 +13,8 @@ import type { Font } from '../data/font.ts';
 import type { Appearance } from '../game/appearance.ts';
 import { K, type Draw, type Effects, type HarpView, type Platform, type Sound } from '../game/io.ts';
 import { padKeyAt } from '../game/keyPlaces.ts';
+import { TEXT_PANEL } from '../u4/game/codexStars.ts';
+import { CodexStarsOverlay } from './codexStarsOverlay.ts';
 import { bitPicture, picture, type Picture } from '../data/images.ts';
 import { TileAnimator, type TileEffects } from './animate.ts';
 import { menuUp } from './pageMenu.ts';
@@ -76,7 +78,7 @@ const OVER_VIEW = [
 ];
 const VIEW_RIGHT = 8 + 11 * 16 - 1;
 /** The effects that draw nothing: they settle no glide. */
-const QUIET_EFFECTS = new Set(['page', 'pageNow', 'keepScreen', 'emit', 'dungeonTint', 'readInk', 'readSign']);
+const QUIET_EFFECTS = new Set(['page', 'pageNow', 'keepScreen', 'emit', 'dungeonTint', 'readInk', 'readSign', 'codexStars']);
 /** An object's methods, wrapped by name (Screen.settling). */
 type Calls = Record<string, unknown>;
 
@@ -1023,6 +1025,14 @@ export class Screen implements Platform {
       viewSlide: (x1, y1, x2, y2, k) => {
         if (this.look === 'standard') fb.viewSlide(x1, y1, x2, y2, k);
       },
+      codexStars: (e) => {
+        this.stars ??= new CodexStarsOverlay(this.canvas, () => {
+          const box = this.fb.chromeBox;
+          const words = [TEXT_PANEL];
+          return box ? [...words, { x: box[0], y: box[1], w: box[2] - box[0] + 1, h: box[3] - box[1] + 1 }] : words;
+        });
+        this.stars.event(e);
+      },
       dungeonTint: (dungeon) => {
         this.tint = dungeon;
         fb.signInk = signInk(dungeon);
@@ -1571,6 +1581,8 @@ export class Screen implements Platform {
   private toneKey = '';
   /** Which dungeon's walls are being drawn (1-8, 0 outside one). */
   private tint = 0;
+  /** The Codex's vision in the stars, made the first time it is told of (Ultima IV, Remastered). */
+  private stars: CodexStarsOverlay | null = null;
 
   /** The Standard tile art if that is the set in use, for what is drawn outside the screen (the land map). */
   get standardArt(): StandardArt | null {
