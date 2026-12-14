@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { edgeCopy, flashAt, nextState, shownWords } from '../src/ui/codexStarsOverlay.ts';
-import { WHITE_PEAK_MS } from '../src/u4/game/codexStars.ts';
+import { edgeCopy, flashAt, keyFlashAt, nextState, shownWords } from '../src/ui/codexStarsOverlay.ts';
+import { KEY_FLASH_MS, WHITE_PEAK_MS } from '../src/u4/game/codexStars.ts';
 
 /** The Codex vision's overlay (ui/codexStarsOverlay.ts): what it shows after each thing the ending tells it. */
 
@@ -116,5 +116,17 @@ describe('the Codex vision’s principles, shake and log (the owner’s, 2026-12
     // In the log, the voice's pages are the log's: kept.
     const told = nextState(on, { kind: 'infinity', outline, interior, quietLog: false }, 1);
     expect(shownWords(told, { log, boxes })).toEqual([log, ...boxes]);
+  });
+});
+
+describe('the key’s flash as passage is granted (the owner’s, 2026-12-13)', () => {
+  it('is kept from the event, and strobes the glow brighter for a second, then is over', () => {
+    const on = nextState(undefined, { kind: 'start' }, 0);
+    expect(nextState(on, { kind: 'keyFlash' }, 40)).toMatchObject({ keyFlash: 40 });
+    const strobe = Array.from({ length: 20 }, (_, i) => keyFlashAt((i * KEY_FLASH_MS) / 20)!);
+    expect(Math.max(...strobe)).toBeGreaterThan(0.9);
+    expect(Math.min(...strobe)).toBeLessThan(0.2);
+    expect(keyFlashAt(KEY_FLASH_MS)).toBeNull();
+    expect(keyFlashAt(-1)).toBeNull();
   });
 });

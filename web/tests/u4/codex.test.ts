@@ -7,8 +7,17 @@ import { logFit } from '../../src/u4/game/logFit.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
-import { drawChamber, inChamber } from '../../src/u4/game/codex.ts';
-import { FADE_HOLD_MS, FADE_MS, WHITE_PEAK_MS, interiorOf, keyArms, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
+import { drawChamber, inChamber, waitsToGoOn } from '../../src/u4/game/codex.ts';
+import {
+  FADE_HOLD_MS,
+  FADE_MS,
+  KEY_FLASH_MS,
+  WHITE_PEAK_MS,
+  interiorOf,
+  keyArms,
+  viewMask,
+  type CodexStarsEvent,
+} from '../../src/u4/game/codexStars.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import { picture } from '../../src/data/images.ts';
 import { keys } from '../helpers.ts';
@@ -227,7 +236,8 @@ describe('the chamber (C_31F4)', () => {
   it('takes the Word typed whole in Keyboard input, not on four letters', async () => {
     const right = atCodex();
     right.g.options.input = 'letters';
-    right.p.keys.push(...keys('humility', K.Enter, 'black', K.Enter, 'VeRaMoCoR', K.Enter));
+    // A key to go on after the darkness and the key used, and after passage granted (codex.ts goOn).
+    right.p.keys.push(...keys('humility', K.Enter, 'black', K.Enter, K.Enter, K.Enter, 'VeRaMoCoR', K.Enter, K.Enter));
     await ranOut(useItem(right.g, right.use, 'stones'));
     expect(right.said).toContain(c.granted);
     const four = atCodex();
@@ -504,7 +514,7 @@ describe('the eleven and infinity', () => {
   it('takes typed answers on four letters in Keyboard input', async () => {
     const { g, p, said, use } = atCodex();
     g.options.input = 'letters';
-    p.keys.push(...keys('humility', K.Enter, 'black', K.Enter, 'veramocor', K.Enter));
+    p.keys.push(...keys('humility', K.Enter, 'black', K.Enter, K.Enter, K.Enter, 'veramocor', K.Enter, K.Enter));
     for (const a of ALL) p.keys.push(...keys(a.slice(0, 4).toLowerCase(), K.Enter));
     p.keys.push(K.Enter, ...keys('infi', K.Enter));
     await played(useItem(g, use, 'stones'));
@@ -938,7 +948,7 @@ describe('the voice in the play area’s box (the Dialog setting’s Play; the o
       };
       const next = p.next!;
       p.next = () => {
-        if (speech.waitsForKey(g) && !said.includes(c.rumbles) && pressedAt < 0) pressedAt = said.length;
+        if (speech.waitsForKey(g) && !waitsToGoOn(g) && !said.includes(c.rumbles) && pressedAt < 0) pressedAt = said.length;
         return next();
       };
       await ranOut(useItem(g, use, 'stones'));
@@ -984,6 +994,31 @@ describe('the last answer wrong: where the party is sent (the owner’s, 2026-12
 
   it('sends Home to where the game began: the start of the Avatar’s virtue (their class)', async () => {
     for (const cls of [0, 3, 7]) expect(await sentFor('Home', 'story', cls), `class ${cls}`).toEqual([0, ...returns[cls]]);
+  });
+
+  it('says, sent Home or to Mondain, that the party missed something, waiting for a key; Home through a moongate', async () => {
+    const EMPTY = 'You feel... empty inside, that you missed something...';
+    for (const word of ['Home', 'Mondain', 'Sosaria']) {
+      const { g, p, said, use } = atCodex();
+      g.options.rules = 'story';
+      const heard: string[] = [];
+      p.sound.named = (name) => (heard.push(`${name} ${g.s.location}`), Promise.resolve());
+      let waited = false;
+      script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, word, word, word]);
+      const next = p.next!;
+      p.next = () => {
+        if (waitsToGoOn(g) && said.at(-1)?.trim() === EMPTY) waited = true;
+        return next();
+      };
+      await useItem(g, use, 'stones').catch((e: unknown) => {
+        if (!(e instanceof Error && /ran out of keys/.test(e.message))) throw e;
+      });
+      const away = word !== 'Sosaria';
+      expect(said.at(-1)?.trim() === EMPTY, word).toBe(away);
+      expect(waited, word).toBe(away);
+      // The gate's sound as the party stands in Britannia again, Home only.
+      expect(heard.includes('moongate 0'), word).toBe(word === 'Home');
+    }
   });
 
   it('sends the rest beside Lord British’s castle, as 1985', async () => {
@@ -1072,6 +1107,7 @@ describe('the vision in the stars (Remastered)', () => {
       await ranOut(useItem(g, use, 'stones'));
       expect(events.map((e) => e.kind).filter((k) => k !== 'shake' && k !== 'key')).toEqual([
         'start',
+        'keyFlash',
         ...Array<string>(11).fill('answer'),
         'whole',
         'infinity',
@@ -1108,7 +1144,7 @@ describe('the vision in the stars (Remastered)', () => {
     const wrong = ALL[3];
     script(g, p, [...ALTAR, ...WORD, ...ALL.slice(0, 2), wrong, wrong, wrong]);
     await useItem(g, use, 'stones');
-    expect(events.map((e) => e.kind).filter((k) => k !== 'key')).toEqual(['start', 'answer', 'answer', 'end']);
+    expect(events.map((e) => e.kind).filter((k) => k !== 'key' && k !== 'keyFlash')).toEqual(['start', 'answer', 'answer', 'end']);
   });
 
   it('draws a plain stone wall behind the key, untinted, not the corridor (the owner’s, 2026-12-13)', async () => {
@@ -1123,6 +1159,39 @@ describe('the vision in the stars (Remastered)', () => {
     await ranOut(useItem(g, use, 'stones'));
     expect(tints.length).toBeGreaterThan(0);
     expect(new Set(tints)).toEqual(new Set([0]));
+  });
+
+  it('waits for a key after the darkness, the key used and passage granted, in Remastered (the owner’s, 2026-12-13)', async () => {
+    const { g, p, said, use } = atCodex();
+    remasteredOn(g);
+    const waited: string[] = [];
+    script(g, p, [...ALTAR, ...WORD]);
+    const next = p.next!;
+    p.next = () => {
+      if (!g.menuShown && said.length) waited.push(said.at(-1)!);
+      return next();
+    };
+    await ranOut(useItem(g, use, 'stones'));
+    expect(waited.slice(0, 3)).toEqual([c.darkness, c.useKey, c.granted]);
+  });
+
+  it('flashes the lit key for a second once passage is granted, then it is gone (the owner’s, 2026-12-13)', async () => {
+    const { g, p, use } = atCodex();
+    remasteredOn(g);
+    const seen: string[] = [];
+    let since: number | null = null;
+    const sleep = p.sleep.bind(p);
+    p.sleep = async (ms?: number) => {
+      if (since !== null) since += ms ?? 0;
+      return sleep();
+    };
+    p.fx.codexStars = (e) => {
+      if (e.kind === 'keyFlash') [since, seen[seen.length]] = [0, 'flash'];
+      if (e.kind === 'key' && e.n === 0 && since !== null) seen.push(`gone ${since}`);
+    };
+    script(g, p, [...ALTAR, ...WORD]);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(seen).toEqual(['flash', `gone ${KEY_FLASH_MS}`]);
   });
 
   it('puts a door in the stone as passage is granted, the plain wall before (the owner’s, 2026-12-13)', async () => {
@@ -1185,13 +1254,9 @@ describe('the vision in the stars (Remastered)', () => {
     const events = told(p);
     script(g, p, [Pad.A, 'Use stones', ...ALTAR, ...WORD, ...ALL.slice(0, 5), Pad.Start, 'Resume']);
     await ranOut(new U4Play(g).run());
-    expect(events.filter((e) => e.kind !== 'key').map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind))).toEqual([
-      'start',
-      ...Array<string>(5).fill('answer'),
-      'hidden true',
-      'hidden false',
-      'end',
-    ]);
+    expect(
+      events.filter((e) => e.kind !== 'key' && e.kind !== 'keyFlash').map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind)),
+    ).toEqual(['start', ...Array<string>(5).fill('answer'), 'hidden true', 'hidden false', 'end']);
   });
 
   it('lets no closed menu’s box stand: none is left when an answer is shown (its words redrawn over the stars)', async () => {
@@ -1222,13 +1287,9 @@ describe('the vision in the stars (Remastered)', () => {
       return next();
     };
     await ranOut(new U4Play(g).run());
-    expect(events.filter((e) => e.kind !== 'key').map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind))).toEqual([
-      'start',
-      'answer',
-      'answer',
-      'hidden true',
-      'end',
-    ]);
+    expect(
+      events.filter((e) => e.kind !== 'key' && e.kind !== 'keyFlash').map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind)),
+    ).toEqual(['start', 'answer', 'answer', 'hidden true', 'end']);
   });
 
   it('speaks the six pages right of the infinity, each a line lower than the last, from the top (the owner’s, 2026-12-13)', async () => {

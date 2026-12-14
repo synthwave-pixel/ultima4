@@ -44,6 +44,7 @@ import { knownInk } from './karma/tint.ts';
 import {
   FADE_HOLD_MS,
   FADE_MS,
+  KEY_FLASH_MS,
   WHITE_PEAK_MS,
   interiorOf,
   keyArms,
@@ -460,6 +461,21 @@ async function shake(g: U4Game): Promise<void> {
  * C_2F7E: a key (the port's: no time limit, O9) - the view kept as it is meanwhile, and in Enhanced Ultima V's cursor
  * turning at the log's end (promptKey): without it a page looked hung (a play-test of 2026-12-09).
  */
+/**
+ * The chamber waiting for a key to go on (Remastered's, after a line said: the owner's, 2026-12-13): A or any key, as
+ * speech.waitsForKey is the box's (the tests' scripts press it).
+ */
+const goingOn = new WeakSet<U4Game>();
+export const waitsToGoOn = (g: U4Game): boolean => goingOn.has(g);
+async function goOn(g: U4Game, wait: () => Promise<void>): Promise<void> {
+  goingOn.add(g);
+  try {
+    await wait();
+  } finally {
+    goingOn.delete(g);
+  }
+}
+
 async function aKey(g: U4Game): Promise<void> {
   g.p.flushKeys();
   await promptKey(g, () => {});
@@ -506,6 +522,8 @@ async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
  * into the scroll, as a spelt one is.
  */
 const LAST_WORDS = ['Sosaria', 'Karma', '', 'Eternity', 'Home', 'Mondain'];
+/** The port's line where the last answer sends the party Home or to Mondain (the owner's words, 2026-12-13). */
+const EMPTY_INSIDE = 'You feel... empty inside, that you missed something...\n';
 
 async function infinityChosen(g: U4Game, view: UseView): Promise<string> {
   const word = g.data.exe.codex.infinity;
@@ -639,7 +657,9 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     clearView(g);
     say(c.darkness);
     playSetPiece(g, 'chamber'); // the shrine tune from the sudden darkness, looped; the Upgrade's silence (music.ts)
-    await wait(g, 4);
+    // Remastered: a key to go on, after the darkness and after the key used (the owner's, 2026-12-13); 1985's waits else.
+    if (starsShown(g)) await goOn(g, () => aKey(g));
+    else await wait(g, 4);
     // Remastered's vision begun: the key over the Abyss's corridor, its arms to light as the Word is said.
     if (starsShown(g)) {
       chambers.get(g)!.stars = { strokes: new Uint8Array(STARS_VIEW.w * STARS_VIEW.h), corridor: true, keyLit: 0 };
@@ -652,7 +672,8 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       return await out(MOUTH);
     }
     say(c.useKey);
-    await wait(g, 3);
+    if (starsShown(g)) await goOn(g, () => aKey(g));
+    else await wait(g, 3);
     if (!starsShown(g)) say(c.voice); // Remastered shows who speaks without it (the owner's, 2026-12-13)
     void playEffect(g, 'codexVoice');
     const passage = g.data.exe.codex.passage.toLowerCase();
@@ -686,9 +707,17 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       vision.door = true;
       drawChamber(g);
     }
-    await voice(g, view, c.granted, false); // the voice's (the box's, with Play: the owner's, 2026-12-13)
-    await wait(g, 5);
-    await voiceDone(g);
+    // The voice's (the box's, with Play: the owner's, 2026-12-13); in Remastered read with a key, then the lit key's
+    // strobe a second before it goes.
+    if (vision) {
+      await goOn(g, () => voice(g, view, c.granted, true));
+      tell(g, { kind: 'keyFlash' });
+      await g.p.sleep(KEY_FLASH_MS);
+    } else {
+      await voice(g, view, c.granted, false);
+      await wait(g, 5);
+      await voiceDone(g);
+    }
     lightKey(g, 0);
     clearView(g);
     for (let q = 0; q < 11; q++) {
@@ -753,7 +782,17 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     if (!known) {
       await wait(g, 1);
       say(c.notUniverse);
-      return await out(wrongWay(g, last));
+      const row = wrongWay(g, last);
+      await out(row);
+      // Sent Home or to Mondain rather than to the end (Story and Modern): the world drawn again, Home's through a
+      // moongate, and a line that something was missed, read with a key (the owner's, 2026-12-13).
+      if (row !== LAST_QUESTION) {
+        view.draw();
+        if (row !== MOUTH) await playEffect(g, 'moongate');
+        say(EMPTY_INSIDE);
+        await goOn(g, () => aKey(g));
+      }
+      return;
     }
     tell(g, { kind: 'whole' });
     const stars = chambers.get(g)?.stars;

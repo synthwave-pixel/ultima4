@@ -14,6 +14,7 @@ import {
   CYCLE,
   FADE_MS,
   flashFor,
+  KEY_FLASH_MS,
   glowFor,
   STARS_VIEW,
   TEAR,
@@ -41,9 +42,21 @@ export interface StarsState {
   fade: number | null;
   /** The key's arms lit as the Word is said (0-3), before the questions: its glow grows with each. */
   keyLit: number;
+  /** When the lit key began to strobe, passage granted (keyFlashAt). */
+  keyFlash: number | null;
 }
 
-const OFF: StarsState = { on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false, fade: null, keyLit: 0 };
+const OFF: StarsState = {
+  on: false,
+  stage: 0,
+  strokes: null,
+  flash: null,
+  infinity: null,
+  hidden: false,
+  fade: null,
+  keyLit: 0,
+  keyFlash: null,
+};
 
 /** The state after event `e` at `now` (ms); a missing state is off. Off, only the start is heard. */
 export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: number): StarsState {
@@ -63,7 +76,9 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
     case 'fade':
       return { ...was, fade: now };
     case 'key':
-      return { ...was, strokes: e.n ? e.lit : null, keyLit: e.n };
+      return { ...was, strokes: e.n ? e.lit : null, keyLit: e.n, keyFlash: e.n ? was.keyFlash : null };
+    case 'keyFlash':
+      return { ...was, keyFlash: now };
     case 'shake':
       return was;
   }
@@ -101,6 +116,16 @@ export function flashAt(
   const rise = Math.sin(Math.PI * p);
   if (colour === 'dark') return { area: 'under', blend: 'source-over', colour: 0, alpha: Math.min(1, rise * 1.15) };
   return { area: whole ? 'screen' : 'view', blend: 'lighter', colour, alpha: 0.5 * rise };
+}
+
+/**
+ * The lit key's strobe `ms` after it began: how much brighter its glow is laid again (0-1), as a vector screen's beam
+ * flares - four bright beats, each falling away; null once KEY_FLASH_MS is over.
+ */
+export function keyFlashAt(ms: number): number | null {
+  if (ms < 0 || ms >= KEY_FLASH_MS) return null;
+  const beat = ((ms / KEY_FLASH_MS) * 4) % 1;
+  return Math.pow(1 - beat, 2);
 }
 
 /** Where a shake moved the drawing `off` pixels (down, positive), the sky drawn again at this height to fill the edge opened. */
@@ -331,6 +356,13 @@ export class CodexStarsOverlay {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.93 + 0.07 * Math.sin(now / 47) * Math.sin(now / 131);
       ctx.drawImage(glow.canvas, STARS_VIEW.x * kx - glow.pad, STARS_VIEW.y * ky - glow.pad);
+      // Passage granted: the key's glow laid again, strobing (keyFlashAt).
+      const strobe = s.keyFlash === null ? null : keyFlashAt(now - s.keyFlash);
+      if (strobe) {
+        ctx.globalAlpha = strobe;
+        ctx.drawImage(glow.canvas, STARS_VIEW.x * kx - glow.pad, STARS_VIEW.y * ky - glow.pad);
+        ctx.drawImage(glow.canvas, STARS_VIEW.x * kx - glow.pad, STARS_VIEW.y * ky - glow.pad);
+      }
     }
     const lobes = this.lobesAt(kx, ky);
     if (lobes) {

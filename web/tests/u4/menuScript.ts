@@ -5,6 +5,7 @@
  */
 
 import { K, Pad } from '../../src/game/io.ts';
+import { waitsToGoOn } from '../../src/u4/game/codex.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import type { FakePlatform } from '../helpers.ts';
 
@@ -26,6 +27,8 @@ export function script(g: U4Game, p: FakePlatform, keys: (string | number)[]): S
   /** The line being walked to, in the menu of that title; null when none. */
   let walking: { title: string; to: number; downs: number } | null = null;
   p.next = () => {
+    // The Codex's chamber waiting to go on (codex.ts goOn): A, the script's keys kept for what is asked.
+    if (waitsToGoOn(g)) return Pad.A;
     const m = g.menuShown;
     if (m && (seen.at(-1)?.title !== m.title || seen.at(-1)?.labels.join() !== m.labels.join()))
       seen.push({ title: m.title, labels: [...m.labels], enabled: [...m.enabled], at: m.at });

@@ -26,6 +26,8 @@ export type CodexStarsEvent =
   /** `quietLog`: the log's words not shown while it is up, the voice speaking in its box (the owner's, 2026-12-13). */
   | { kind: 'infinity'; outline: Uint8Array; interior: Uint8Array; quietLog?: boolean }
   | { kind: 'hidden'; on: boolean }
+  /** Passage granted: the lit key strobing for KEY_FLASH_MS before it is put out (the owner's, 2026-12-13). */
+  | { kind: 'keyFlash' }
   /** The view shaken (codex.ts shake): moved `dy` screen pixels, 0 put back. */
   | { kind: 'shake'; dy: number }
   /** The voice's last page before home: all into the black, over FADE_MS, before the plain screen comes back. */
@@ -65,6 +67,8 @@ export const FADE_MS = 1000;
  * there - the Codex turned to the infinity under it at its peak (codex.ts ending) - then falls away.
  */
 export const WHITE_PEAK_MS = 450;
+/** The lit key's strobe as passage is granted, before it goes (the owner's, 2026-12-13). */
+export const KEY_FLASH_MS = 1000;
 export const WHITE_HOLD_MS = 250;
 export const WHITE_FALL_MS = 700;
 export const FADE_HOLD_MS = 400;

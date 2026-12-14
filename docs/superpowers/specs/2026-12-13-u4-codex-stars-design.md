@@ -181,3 +181,8 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **The six pages beside the infinity** (owner, 2026-12-13): with Play, the voice's pages under the infinity are in a
   column right of the view (from column 24, 15 wide), the first on the top row and each a line lower than the one
   before. The speech box takes an optional column for this (speech.ts speakFrom), U5's boxes unchanged.
+- **Keys to go on, the key's flash, the way home** (owner, 2026-12-13): in Remastered the chamber waits for a key
+  after the sudden darkness, after the key is used, and after passage is granted (read in the box with Play). Then the
+  lit key strobes for a second (KEY_FLASH_MS, four beats) before it goes out. In Story and Modern, when the last answer
+  sends the party Home or to Mondain, the world is drawn again (Home's with the moongate sound) and the log says "You
+  feel... empty inside, that you missed something..." (the owner's own words), waiting for a key.
