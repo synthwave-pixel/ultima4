@@ -1231,6 +1231,37 @@ describe('the vision in the stars (Remastered)', () => {
     ]);
   });
 
+  it('speaks the six pages right of the infinity, each a line lower than the last, from the top (the owner’s, 2026-12-13)', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      const { g, p, use } = atCodex();
+      remasteredOn(g);
+      [g.inPlay, g.options.dialog] = [true, 'play'];
+      let shown = false;
+      p.fx.codexStars = (e) => void (e.kind === 'infinity' && (shown = true));
+      const boxes: { left: number; top: number; width: number; height: number }[] = [];
+      script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+      const next = p.next!;
+      p.next = () => {
+        if (!speech.waitsForKey(g)) return next();
+        const b = speech.boxShown(g);
+        if (shown && b) boxes.push(b);
+        return Pad.A;
+      };
+      await ranOut(useItem(g, use, 'stones')).catch(() => {});
+      const six = boxes.slice(0, 6);
+      expect(six.map((b) => b.top)).toEqual([1, 2, 3, 4, 5, 6]);
+      // Right of the view (24 columns), on the screen (40), clear of its edge.
+      for (const b of six) {
+        expect(b.left).toBe(24);
+        expect(b.left + b.width).toBeLessThanOrEqual(39);
+        expect(b.top + b.height).toBeLessThanOrEqual(24);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('hides the log’s words under the infinity where the voice speaks in its box, not where they are its (the owner’s, 2026-12-13)', async () => {
     vi.stubGlobal('location', { reload: vi.fn() });
     try {

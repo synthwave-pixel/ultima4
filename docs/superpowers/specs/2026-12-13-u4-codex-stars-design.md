@@ -178,3 +178,6 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   again into the edge opened, so none of the screen under it peeks through.
 - **The log is hidden under the infinity** with Play, the voice's pages being in its box; with the log as the Dialog,
   the log's words stay, the pages being there.
+- **The six pages beside the infinity** (owner, 2026-12-13): with Play, the voice's pages under the infinity are in a
+  column right of the view (from column 24, 15 wide), the first on the top row and each a line lower than the one
+  before. The speech box takes an optional column for this (speech.ts speakFrom), U5's boxes unchanged.

@@ -41,6 +41,9 @@ export interface Place {
   top: number;
   centre: number;
   rows: number;
+  /** A box set in a column of its own (Speaking.column): its left, and the most columns its words take. */
+  left?: number;
+  width?: number;
 }
 
 /** A townsman `dx`, `dy` squares away: one further than across a counter (a word shouted across a room) is as beside. */
@@ -66,9 +69,17 @@ export function talkMenuRows(dx: number, dy: number): { first: number; last: num
  * Who speaks, squares from the party, where it is not the townsman talked to (g.talk.npc): a guard, a prisoner, the
  * old man at the camp (merchantSpeech.ts withSpeaker); null for the townsman. `rows`: the most the box may hold where
  * no one stands in the view to keep it clear of (Ultima IV's Codex chamber, its voice), rather than placement's.
+ * `column`: the box out of the view, its left cell, top row and the most columns its words take (the Codex's voice
+ * beside the infinity, the owner's, 2026-12-13).
  */
-const speakers = new WeakMap<GameCore, { dx: number; dy: number; rows?: number }>();
-export function speakFrom(g: GameCore, at: { dx: number; dy: number; rows?: number } | null): void {
+interface Speaking {
+  dx: number;
+  dy: number;
+  rows?: number;
+  column?: { left: number; top: number; width: number };
+}
+const speakers = new WeakMap<GameCore, Speaking>();
+export function speakFrom(g: GameCore, at: Speaking | null): void {
   if (at) speakers.set(g, at);
   else speakers.delete(g);
 }
@@ -91,7 +102,7 @@ export function useSpeaker(g: GameCore, s: Speaker): void {
 }
 
 /** Where whoever speaks stands, squares from the party: the speaker set (speakFrom), else the one talked to. */
-function speaker(g: GameCore): { dx: number; dy: number; rows?: number } {
+function speaker(g: GameCore): Speaking {
   return speakers.get(g) ?? speakersOf.get(g)?.at() ?? { dx: 0, dy: 0 };
 }
 
@@ -117,15 +128,16 @@ export const speechOn = (g: GameCore): boolean => g.options.dialog === 'play' &&
  */
 export function begin(g: GameCore): void {
   if (!speechOn(g)) return;
-  const { dx, dy, rows } = speaker(g);
+  const { dx, dy, rows, column } = speaker(g);
   const place = placement(dx, dy);
   if (rows) place.rows = rows;
+  if (column) Object.assign(place, column);
   const was = talks.get(g);
   talks.set(g, { place, shown: was?.shown ?? null });
   putAway(g, true);
   const t = g.text;
   t.stageWindow = SPEECH;
-  t.setWindow(SPEECH, 0, 0, TEXT_WIDTH - 1, STAGE_ROWS - 1);
+  t.setWindow(SPEECH, 0, 0, (place.width ?? TEXT_WIDTH) - 1, STAGE_ROWS - 1);
   t.select(SPEECH);
   t.printChar(CLEAR_WINDOW);
 }
@@ -203,9 +215,9 @@ async function showPage(g: GameCore, wait: boolean): Promise<void> {
   // The arrow a column clear of the last line, inside the box.
   if (wait) width = Math.max(width, lines[lines.length - 1].length + 2);
   // An even width, so it is centred to the pixel: the view's middle lies between two columns.
-  width = Math.min(BOX_WIDTH, width + (width & 1));
+  width = Math.min(place.width ?? BOX_WIDTH, width + (width & 1));
   const height = lines.length;
-  const left = Math.max(2, Math.min(22 - width, place.centre - (width >> 1)));
+  const left = place.left ?? Math.max(2, Math.min(22 - width, place.centre - (width >> 1)));
   const top = place.top;
   frameBox(g, left, top, width, height);
   t.showStaged(from, height, left, top, width);

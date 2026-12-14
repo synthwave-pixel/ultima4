@@ -92,6 +92,12 @@ const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
 const VOICE_PAGES = 6;
 /** The voice's box's rows (the Dialog setting's Play): from the view's third text row down to just above the answers' list. */
 const VOICE_ROWS = 11;
+/**
+ * Remastered's six pages beside the infinity (the owner's, 2026-12-13): right of the view, the first at the top, each
+ * a line lower than the last, the words in a column clear of the screen's edge; the rows down to the screen's foot.
+ */
+const BESIDE = { left: 24, width: 15 } as const;
+const BESIDE_ROWS = 24;
 /** end.pictures' Key of Three Parts, shown as the chamber opens. */
 const KEY = 11;
 const STONE_CIRCLE = 12;
@@ -375,7 +381,13 @@ async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
  * the log's, as 1985 printed them. `read`: a page, read with a key (the box's arrow; in the log, aKey); else the box
  * left up while the answer is chosen below it, put away by voiceDone.
  */
-export async function voice(g: U4Game, view: UseView, text: string, read: boolean): Promise<void> {
+export async function voice(
+  g: U4Game,
+  view: UseView,
+  text: string,
+  read: boolean,
+  column?: { left: number; top: number; width: number },
+): Promise<void> {
   if (!speech.speechOn(g)) {
     view.say(text);
     if (read) await aKey(g);
@@ -383,7 +395,7 @@ export async function voice(g: U4Game, view: UseView, text: string, read: boolea
   }
   // No one in the view to keep clear of: the box as deep as the answers' list low in the view leaves room for, so a
   // question is whole as it is answered.
-  speech.speakFrom(g, { dx: 0, dy: 0, rows: VOICE_ROWS });
+  speech.speakFrom(g, column ? { dx: 0, dy: 0, rows: BESIDE_ROWS - column.top, column } : { dx: 0, dy: 0, rows: VOICE_ROWS });
   speech.begin(g);
   await boxed(g, [paragraph(text)]);
   g.words.learn(g, text);
@@ -563,7 +575,9 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
     symbol();
   }
   await wait(g, 3);
-  for (const text of end.ending.slice(0, VOICE_PAGES)) await voice(g, view, text, true);
+  const beside = !!chambers.get(g)?.stars;
+  for (const [i, text] of end.ending.slice(0, VOICE_PAGES).entries())
+    await voice(g, view, text, true, beside ? { ...BESIDE, top: 1 + i } : undefined);
   // Home again: the stars into the black, held a moment, then gone, the plain screen back for the stone circle (the
   // owner's comedown, 2026-12-13); the overlay lifts the black off it.
   if (chambers.get(g)?.stars) {
