@@ -176,7 +176,7 @@ describe('Ultima IV’s mirror scene', () => {
   });
 });
 
-/** The mirror in play (plan 8g): a line on A's menu in a castle, town or village - Ultima IV has no mirror to look at. */
+/** The mirror in play: an armourer's Change looks (the owner's, 2026-12-14) - Ultima IV has no mirror to look at. */
 describe('the mirror in a town, by controller alone', () => {
   beforeEach(() => {
     const m = new Map<string, string>();
@@ -225,8 +225,7 @@ describe('the mirror in a town, by controller alone', () => {
   it('changes a companion’s colours, kept by their class’s companion, no turn spent', async () => {
     const s = inBritain(true);
     // Whose reflection? Jaana; down past her Figure to Clothes, one on; down to Done.
-    lines(s, [K.Escape, 'Party looks', 'Jaana', K.Down, K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
-    await run(s.g);
+    await visit(s, armour, ['Change looks', 'Jaana', K.Down, K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
     expect(s.titles).toContain('Whose reflection?');
     expect(s.titles).toContain('Jaana');
     const was = presetLook('Jaana', false);
@@ -244,8 +243,7 @@ describe('the mirror in a town, by controller alone', () => {
     ] as const) {
       const s = inBritain(true);
       Object.assign(s.g.s.members[1], { name, cls, sex: '\x0b' });
-      lines(s, [K.Escape, 'Party looks', name, Pad.B]);
-      await run(s.g);
+      await visit(s, armour, ['Change looks', name, Pad.B]);
       expect(s.avatars.some(([, lady, b]) => lady === false && b === base)).toBe(true);
     }
   });
@@ -253,8 +251,7 @@ describe('the mirror in a town, by controller alone', () => {
   it('keeps a companion’s look by class, whatever they are called', async () => {
     const s = inBritain(true);
     s.g.s.members[1].name = 'Member1'; // a druid not named Jaana
-    lines(s, [K.Escape, 'Party looks', 'Member1', K.Down, K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
-    await run(s.g);
+    await visit(s, armour, ['Change looks', 'Member1', K.Down, K.Down, K.Down, K.Right, K.Down, K.Down, K.Down, K.Down, Pad.A]);
     expect([...s.g.companionLooks.keys()]).toEqual(['Jaana']);
   });
 
@@ -262,8 +259,7 @@ describe('the mirror in a town, by controller alone', () => {
     const s = inBritain(true);
     // Jaana: Figure right twice (her class's, the druid, then the tinker, then the knight); up to Done.
     const at = (name: string): number => FIGURES.findIndex((f) => f.name === name);
-    lines(s, [K.Escape, 'Party looks', 'Jaana', K.Right, K.Right, K.Up, Pad.A]);
-    await run(s.g);
+    await visit(s, armour, ['Change looks', 'Jaana', K.Right, K.Right, K.Up, Pad.A]);
     expect(s.g.companionLooks.get('Jaana')!.figure).toBe(at('Knight'));
     const druid = artTile(s.g, 0x26) - (artTile(s.g, 0x26) & 3);
     expect(FIGURES[at('Druid')].base).toBe(druid);
@@ -273,8 +269,7 @@ describe('the mirror in a town, by controller alone', () => {
 
   it('goes straight to the Avatar’s screen for a party of one, and keeps the look', async () => {
     const s = inBritain(false);
-    lines(s, [K.Escape, 'Party looks', K.Right, K.Up, Pad.A]);
-    await run(s.g);
+    await visit(s, armour, ['Change looks', K.Right, K.Up, Pad.A]);
     expect(s.titles).not.toContain('Whose reflection?');
     expect(s.titles).toContain('Appearance');
     expect(s.g.appearance).toEqual({ ...DEFAULT_APPEARANCE, figure: 1 });
@@ -283,13 +278,12 @@ describe('the mirror in a town, by controller alone', () => {
 
   it('leaves the look as it was on B', async () => {
     const s = inBritain(true);
-    lines(s, [K.Escape, 'Party looks', 'Jaana', K.Right, Pad.B]);
-    await run(s.g);
+    await visit(s, armour, ['Change looks', 'Jaana', K.Right, Pad.B]);
     expect(s.g.companionLooks.size).toBe(0);
     expect(s.g.appearance).toEqual(DEFAULT_APPEARANCE);
   });
 
-  it("is the Pause menu's Party looks, in a town or in Britannia - never A's menu, Ultima IV having no mirror (the owner's, 2026-11-30)", async () => {
+  it("is on neither the Pause menu nor A's menu: the looks are the armourer's, and a companion's as they join (the owner's, 2026-12-14)", async () => {
     /** The labels of the menu `key` opens. */
     const offered = async (s: ReturnType<typeof inBritain>, key: number): Promise<string[]> => {
       let labels: string[] = [];
@@ -302,16 +296,13 @@ describe('the mirror in a town, by controller alone', () => {
       await run(s.g);
       return labels;
     };
-    expect(await offered(inBritain(false), Pad.A)).not.toContain('Mirror');
-    expect(await offered(inBritain(false), Pad.A)).not.toContain('Party looks');
-    expect(await offered(inBritain(false), K.Escape)).toContain('Party looks');
-    expect(await offered(inBritain(false, false), K.Escape)).toContain('Party looks');
-    const ega = inBritain(false);
-    ega.g.options.tiles = 'pc-ega';
-    expect(await offered(ega, K.Escape)).not.toContain('Party looks');
-    const unmade = inBritain(false);
-    unmade.g.remastered = null;
-    expect(await offered(unmade, K.Escape)).not.toContain('Party looks');
+    for (const town of [true, false])
+      for (const key of [Pad.A, K.Escape]) {
+        const labels = await offered(inBritain(false, town), key);
+        expect(labels.length, `${town} ${key}`).toBeGreaterThan(0);
+        expect(labels, `${town} ${key}`).not.toContain('Mirror');
+        expect(labels, `${town} ${key}`).not.toContain('Party looks');
+      }
   });
 
   /** The visit to `shop` in Britain, by `script`, as far as the keys go; the labels of its Buy or Sell menu. */
@@ -330,7 +321,7 @@ describe('the mirror in a town, by controller alone', () => {
     return labels;
   };
 
-  it('offers Change looks at an armourer in Remastered: Party looks’ screen, free (the owner’s, 2026-12-14)', async () => {
+  it('offers Change looks at an armourer in Remastered: the party’s looks, free (the owner’s, 2026-12-14)', async () => {
     const s = inBritain(true);
     const gold = s.g.s.gold;
     const labels = await visit(s, armour, [
@@ -361,7 +352,7 @@ describe('the mirror in a town, by controller alone', () => {
   });
 });
 
-/** A companion's looks offered as they join (the owner's, 2026-12-14): Party looks' screen for them, in Remastered. */
+/** A companion's looks offered as they join (the owner's, 2026-12-14): the armourer's screen for them, in Remastered. */
 describe('the looks screen as a companion joins', () => {
   beforeEach(() => memoryStore());
   afterEach(() => useStore());

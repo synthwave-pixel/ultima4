@@ -780,8 +780,8 @@ export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null):
     await speech.end(g, true);
     g.talkingTo = -1;
   }
-  // A companion joined: in Remastered, their looks offered at once, Party looks' screen for them (the owner's,
-  // 2026-12-14) - B leaves them as they came.
+  // A companion joined: in Remastered, their looks offered at once, the armourer's screen for them (mirror.ts lookFor;
+  // the owner's, 2026-12-14) - B leaves them as they came.
   if (g.s.size > size && mirrorOffered(g)) {
     const { lookFor } = await import('./mirror.ts');
     await lookFor(g, g.s.size - 1);

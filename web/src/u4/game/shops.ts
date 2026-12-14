@@ -464,8 +464,8 @@ async function armsShop(g: U4Game, view: ShopView | null, a: Arms): Promise<void
   view?.panel();
   await narrate(g, `${l.welcome}${a.shop.names[shop]}`); // the shop's sign
   await sayAs(g, `${keeper}${l.buyOrSell}`);
-  // The armourer's fitting, in Remastered: the party's looks changed, free, as the Pause menu's Party looks change them
-  // (mirror.ts; the owner's, 2026-12-14) - Ultima IV having no mirror in its world, the place clothes are had.
+  // The armourer's fitting, in Remastered: the party's looks changed, free (mirror.ts atMirror; the owner's, 2026-12-14),
+  // the one place they are - Ultima IV having no mirror in its world, the place clothes are had.
   const fitting = a.kind === 'armour' && mirrorOffered(g);
   const i = await ask(g, 'Buy or Sell', [
     { label: 'Buy', key: letter('B') },

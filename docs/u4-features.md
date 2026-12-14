@@ -83,9 +83,10 @@ the signs keep 1985's own letters, painted in bone on the wooden board,
 lit above and shaded below.
 
 **Your own Avatar.** In the Remastered look a new character chooses a
-figure, skin, hair and clothes before a mirror, and Party looks on the
-Pause menu changes them again, anywhere but a fight. Ultima IV has no
-mirror in its world, so the command menu offers none.
+figure, skin, hair and clothes before a mirror. Ultima IV has no mirror
+in its world, so the party's looks are changed again at an armourer:
+Change looks, free, beside Buy and Sell. A companion who joins is shown
+their looks at once, to keep or change.
 
 **Play-test notes (2026-12-08).** The druid's hood takes its colour
 from the hair, as the bard's hat does; its staff is shorter and rises and

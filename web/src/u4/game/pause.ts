@@ -29,7 +29,6 @@ import { TakenUp } from './death.ts';
 import { restoreU4, type U4SaveData } from './saves.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, setAutoCombat } from './autocombat.ts';
-import { mirrorOffered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 import { inChamber } from './codex.ts';
 import { cheatsMenu } from './cheats.ts';
@@ -66,12 +65,6 @@ function noPartyOrder(g: U4Game, at: PausedAt): string | null {
   if (g.battle) return 'Not in a fight.';
   if (at.overMenu) return MID_COMMAND;
   return g.s.size >= 3 ? null : 'Needs two companions to swap: the Avatar always leads.';
-}
-
-/** Why the party's looks cannot be changed here, or null where they can: not in a fight, nor partway through a command. */
-function noLooks(g: U4Game, at: PausedAt): string | null {
-  if (g.battle) return 'Not in a fight.';
-  return at.overMenu ? MID_COMMAND : null;
 }
 
 /** Why the game cannot be saved here, or null where it can. */
@@ -131,21 +124,8 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
           ...(noPartyOrder(g, at) ? { enabled: false, rest: true, note: noPartyOrder(g, at)! } : {}),
           act: async () => 'partyOrder' as const,
         },
-        // The party's looks (mirror.ts: Ultima V's Appearance screen in a scene of Ultima IV's own), Remastered's alone.
-        // Here, not on A's menu: Ultima IV has no mirror in its world (the owner's, 2026-11-30).
-        ...(mirrorOffered(g)
-          ? [
-              {
-                label: 'Party looks',
-                ...(noLooks(g, at) ? { enabled: false, rest: true } : {}),
-                note: noLooks(g, at) ?? "The Avatar's and companions' figures, skin, hair and clothes.",
-                act: async () => {
-                  const { atMirror } = await import('./mirror.ts');
-                  await atMirror(g);
-                },
-              },
-            ]
-          : []),
+        // (The party's looks are not here: an armourer's Change looks and a companion's as they join - shops.ts, talk.ts;
+        // the owner's, 2026-12-14.)
         { label: 'Audio', note: 'The soundtrack, the sound effects, and how loud each is.', act: settings(() => audioMenu(g)) },
         { label: 'Gameplay', note: 'How the game plays: interface, input, rules and more.', act: settings(() => gameplayMenu(g)) },
         {

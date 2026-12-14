@@ -95,8 +95,8 @@ export function u4Mirror(g: U4Game, lady: () => boolean, banner: (name: string) 
 }
 
 /**
- * The mirror in play (Ultima V's look.ts at a mirror): the Pause menu's Party looks, an armourer's Change looks
- * (shops.ts) - whose reflection, where the party is more than the Avatar, then their screen (lookFor).
+ * The mirror in play (Ultima V's look.ts at a mirror): an armourer's Change looks (shops.ts) - whose reflection, where
+ * the party is more than the Avatar, then their screen (lookFor).
  */
 export async function atMirror(g: U4Game): Promise<void> {
   const s = g.s;
