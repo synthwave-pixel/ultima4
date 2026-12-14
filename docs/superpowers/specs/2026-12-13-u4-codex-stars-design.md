@@ -184,5 +184,5 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **Keys to go on, the key's flash, the way home** (owner, 2026-12-13): in Remastered the chamber waits for a key
   after the sudden darkness, after the key is used, and after passage is granted (read in the box with Play). Then the
   lit key strobes for a second (KEY_FLASH_MS, four beats) before it goes out. In Story and Modern, when the last answer
-  sends the party Home or to Mondain, the world is drawn again (Home's with the moongate sound) and the log says "You
+  sends the party Home or to Mondain, the world is drawn again with the moongate sound and the log says "You
   feel... empty inside, that you missed something..." (the owner's own words), waiting for a key.

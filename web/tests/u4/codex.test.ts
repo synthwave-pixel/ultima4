@@ -996,7 +996,7 @@ describe('the last answer wrong: where the party is sent (the owner’s, 2026-12
     for (const cls of [0, 3, 7]) expect(await sentFor('Home', 'story', cls), `class ${cls}`).toEqual([0, ...returns[cls]]);
   });
 
-  it('says, sent Home or to Mondain, that the party missed something, waiting for a key; Home through a moongate', async () => {
+  it('says, sent Home or to Mondain, that the party missed something, waiting for a key; through a moongate', async () => {
     const EMPTY = 'You feel... empty inside, that you missed something...';
     for (const word of ['Home', 'Mondain', 'Sosaria']) {
       const { g, p, said, use } = atCodex();
@@ -1016,8 +1016,8 @@ describe('the last answer wrong: where the party is sent (the owner’s, 2026-12
       const away = word !== 'Sosaria';
       expect(said.at(-1)?.trim() === EMPTY, word).toBe(away);
       expect(waited, word).toBe(away);
-      // The gate's sound as the party stands in Britannia again, Home only.
-      expect(heard.includes('moongate 0'), word).toBe(word === 'Home');
+      // The gate's sound as the party stands in Britannia again, Home or Mondain (the owner's, 2026-12-13).
+      expect(heard.includes('moongate 0'), word).toBe(away);
     }
   });
 

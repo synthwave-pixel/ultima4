@@ -784,11 +784,11 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       say(c.notUniverse);
       const row = wrongWay(g, last);
       await out(row);
-      // Sent Home or to Mondain rather than to the end (Story and Modern): the world drawn again, Home's through a
-      // moongate, and a line that something was missed, read with a key (the owner's, 2026-12-13).
+      // Sent Home or to Mondain rather than to the end (Story and Modern): the world drawn again, through a moongate's
+      // sound, and a line that something was missed, read with a key (the owner's, 2026-12-13).
       if (row !== LAST_QUESTION) {
         view.draw();
-        if (row !== MOUTH) await playEffect(g, 'moongate');
+        await playEffect(g, 'moongate');
         say(EMPTY_INSIDE);
         await goOn(g, () => aKey(g));
       }
