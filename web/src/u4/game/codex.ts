@@ -63,7 +63,7 @@ interface Chamber {
    * key and the strokes until infinity is answered (the view then all stars), the key's arms lit as the Word is said,
    * and the strokes so far as the view's mask, told the screen at each answer. Null in every other look.
    */
-  stars: { strokes: Uint8Array; corridor: boolean; keyLit: number } | null;
+  stars: { strokes: Uint8Array; corridor: boolean; keyLit: number; door?: boolean } | null;
 }
 const chambers = new WeakMap<U4Game, Chamber>();
 
@@ -136,7 +136,7 @@ export function drawChamber(g: U4Game): void {
   const stars = chambers.get(g)?.stars;
   // Behind the key and the vision's first steps, an empty stone chamber: a plain wall, untinted (the owner's, 2026-12-13).
   const art = stars?.corridor ? corridorOf(g) : null;
-  if (art) drawStoneWall(g, art);
+  if (art) drawStoneWall(g, art, stars?.door);
   // A closed menu's box is gone with the view drawn again: its words are no longer redrawn over the stars.
   if (stars) d.chromeBox?.(null);
   for (const name of chambers.get(g)?.pictures ?? []) plot(g, name);
@@ -664,6 +664,12 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     if (s.karma.some((k) => k !== 0)) {
       say(c.notReady);
       return await notGranted();
+    }
+    // Remastered: a door in the stone as passage is granted, the room no longer empty (the owner's, 2026-12-13).
+    const vision = chambers.get(g)?.stars;
+    if (vision) {
+      vision.door = true;
+      drawChamber(g);
     }
     await voice(g, view, c.granted, false); // the voice's (the box's, with Play: the owner's, 2026-12-13)
     await wait(g, 5);

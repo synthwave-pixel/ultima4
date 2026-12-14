@@ -97,6 +97,16 @@ describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s 
     expect([...images].sort()).toEqual([...view([]).images].sort());
   });
 
+  it('draws the chamber’s door, once passage is granted, as the view draws a door ahead in stone (the owner’s, 2026-12-13)', () => {
+    const it = inDungeon(DECEIT);
+    const images: string[] = [];
+    it.g.remastered = r;
+    it.p.fx.image = (res, i, x, y, flags = 0, style) => void images.push(`${names.get(res) ?? '?'} ${i} ${x},${y} ${flags} ${style}`);
+    drawStoneWall(it.g, c, true);
+    expect(images).toEqual(['DNG3 0 16,14 0 dungeon', 'DNG3 0 152,14 2 dungeon', 'DNG3 13 40,14 0 dungeon', 'DNG3 13 96,14 2 dungeon']);
+    expect([...images].sort()).toEqual([...view([[3, 2, 0xc0]]).images].sort());
+  });
+
   it('draws a corridor’s sides at each depth and the wall ahead, in its dungeon’s set and light', () => {
     const v = view(NORTH2);
     expect(v.fx).toEqual(['tint 1']);

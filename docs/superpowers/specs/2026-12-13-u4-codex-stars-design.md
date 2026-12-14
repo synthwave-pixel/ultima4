@@ -171,3 +171,5 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   visit or a failed fetch, past which the look comes in when ready, as before.
 - **"I ask again" waits for A** with Play (owner, 2026-12-13): after a wrong Word or a wrong answer the voice's reply
   holds in its box until A, then the question comes again. The log keeps 1985's timed wait.
+- **A door as passage is granted** (owner, 2026-12-13): the plain stone's wall ahead becomes the corridor's door
+  ahead (its rough stone arch), drawn as the voice grants passage and kept through the questions.

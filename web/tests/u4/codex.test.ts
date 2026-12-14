@@ -1125,6 +1125,26 @@ describe('the vision in the stars (Remastered)', () => {
     expect(new Set(tints)).toEqual(new Set([0]));
   });
 
+  it('puts a door in the stone as passage is granted, the plain wall before (the owner’s, 2026-12-13)', async () => {
+    const { g, p, said, use } = atCodex();
+    remasteredOn(g);
+    g.remastered = testCorridor();
+    // The face ahead each time the stone is drawn (9 a wall's, 13 a door's), and how far the voice had got.
+    const faces: string[] = [];
+    const image = p.fx.image;
+    p.fx.image = (res, i, ...rest) => {
+      if (rest[3] === 'dungeon' && rest[0] === 40) faces.push(`${i}${said.includes(c.granted) ? ' granted' : ''}`);
+      image(res, i, ...rest);
+    };
+    script(g, p, [...ALTAR, ...WORD]);
+    await ranOut(useItem(g, use, 'stones'));
+    const first = faces.findIndex((f) => f.startsWith('13'));
+    expect(first).toBeGreaterThan(0);
+    expect(faces.slice(0, first).every((f) => f === '9')).toBe(true);
+    expect(faces.slice(first).every((f) => f.startsWith('13'))).toBe(true);
+    expect(faces.at(-1)).toBe('13 granted');
+  });
+
   it('begins at the Key of Three Parts, an arm lit at each syllable said, the arms gone as the questions begin', async () => {
     const { g, p, use } = atCodex();
     remasteredOn(g);
