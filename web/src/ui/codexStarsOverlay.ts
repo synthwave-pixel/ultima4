@@ -44,6 +44,8 @@ export interface StarsState {
   keyLit: number;
   /** When the lit key began to strobe, passage granted (keyFlashAt). */
   keyFlash: number | null;
+  /** The log's words left out, told (the din's question and Infinity's), as under the infinity's quietLog. */
+  quietLog: boolean;
 }
 
 const OFF: StarsState = {
@@ -56,6 +58,7 @@ const OFF: StarsState = {
   fade: null,
   keyLit: 0,
   keyFlash: null,
+  quietLog: false,
 };
 
 /** The state after event `e` at `now` (ms); a missing state is off. Off, only the start is heard. */
@@ -73,6 +76,8 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
       return { ...was, stage: 12, strokes: null, infinity: { outline: e.outline, interior: e.interior, quietLog: e.quietLog ?? false } };
     case 'hidden':
       return { ...was, hidden: e.on };
+    case 'quietLog':
+      return { ...was, quietLog: e.on };
     case 'fade':
       return { ...was, fade: now };
     case 'key':
@@ -135,7 +140,7 @@ export function edgeCopy(off: number, h: number): number | null {
 
 /** The words drawn again over the stars: the log's and the boxes', the log's left out while a quiet infinity shows. */
 export function shownWords(s: StarsState, t: { log: Rect; boxes: readonly Rect[] }): Rect[] {
-  return s.infinity?.quietLog ? [...t.boxes] : [t.log, ...t.boxes];
+  return s.quietLog || s.infinity?.quietLog ? [...t.boxes] : [t.log, ...t.boxes];
 }
 
 /** How long an answer's burning takes to eat through to where it stops (ms), and how often the tears are worked out. */

@@ -762,6 +762,9 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     await wait(g, 5);
     // Above the din: the narration the log's, what the voice asks a page of its own (the box's, with Play).
     const [din, ...asks] = c.din.split('\n\n');
+    // With the voice in its box, the log hidden from its question through Infinity's (the owner's, 2026-12-13).
+    const quiet = speech.speechOn(g);
+    if (quiet) tell(g, { kind: 'quietLog', on: true });
     if (speech.speechOn(g) && asks.length) {
       say(din);
       await voice(g, view, asks.join('\n\n'), true);
@@ -782,6 +785,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       },
       [0, 3],
     );
+    if (quiet) tell(g, { kind: 'quietLog', on: false });
     if (!known) {
       await wait(g, 1);
       say(c.notUniverse);

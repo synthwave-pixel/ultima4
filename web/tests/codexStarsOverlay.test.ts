@@ -117,6 +117,14 @@ describe('the Codex vision’s principles, shake and log (the owner’s, 2026-12
     const told = nextState(on, { kind: 'infinity', outline, interior, quietLog: false }, 1);
     expect(shownWords(told, { log, boxes })).toEqual([log, ...boxes]);
   });
+
+  it('leaves them out from the din’s question, told, till told again (the owner’s, 2026-12-13)', () => {
+    const log = { x: 0, y: 0, w: 10, h: 10 };
+    const boxes = [{ x: 20, y: 0, w: 5, h: 5 }];
+    const quiet = nextState(on, { kind: 'quietLog', on: true }, 1);
+    expect(shownWords(quiet, { log, boxes })).toEqual(boxes);
+    expect(shownWords(nextState(quiet, { kind: 'quietLog', on: false }, 2), { log, boxes })).toEqual([log, ...boxes]);
+  });
 });
 
 describe('the key’s flash as passage is granted (the owner’s, 2026-12-13)', () => {

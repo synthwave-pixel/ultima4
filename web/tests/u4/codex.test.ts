@@ -1369,6 +1369,35 @@ describe('the vision in the stars (Remastered)', () => {
     }
   });
 
+  it('hides the log from the din’s question through the Infinity question, where the voice speaks in its box (the owner’s, 2026-12-13)', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      for (const last of ['Infinity', 'Home'] as const) {
+        for (const play of [true, false]) {
+          const { g, p, said, use } = atCodex();
+          remasteredOn(g);
+          g.options.rules = 'story';
+          if (play) [g.inPlay, g.options.dialog] = [true, 'play'];
+          const seen: string[] = [];
+          p.fx.codexStars = (e) => {
+            if (e.kind === 'quietLog') seen.push(`quiet ${e.on}${said.includes(c.notUniverse) ? ' after' : ''}`);
+            if (e.kind === 'whole') seen.push('whole');
+          };
+          const ask = Array<string>(last === 'Home' ? 3 : 1).fill(last);
+          // The din's page read with A: the log's wait, or the box's (readsPages).
+          script(g, p, [...ALTAR, ...WORD, ...ALL, ...(play ? [] : [Pad.A]), ...ask, ...Array<number>(11).fill(Pad.A)]);
+          if (play) readsPages(g, p);
+          await ranOut(useItem(g, use, 'stones')).catch(() => {});
+          const why = `${last}, ${play ? 'Play' : 'Log'}`;
+          if (!play) expect(seen, why).not.toContain('quiet true');
+          else expect(seen, why).toEqual(last === 'Infinity' ? ['quiet true', 'quiet false', 'whole'] : ['quiet true', 'quiet false']);
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('turns the Codex to the infinity under Infinity’s white, at its peak, the ending’s shakes after (the owner’s, 2026-12-13)', async () => {
     vi.stubGlobal('location', { reload: vi.fn() });
     try {

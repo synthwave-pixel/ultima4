@@ -26,6 +26,8 @@ export type CodexStarsEvent =
   /** `quietLog`: the log's words not shown while it is up, the voice speaking in its box (the owner's, 2026-12-13). */
   | { kind: 'infinity'; outline: Uint8Array; interior: Uint8Array; quietLog?: boolean }
   | { kind: 'hidden'; on: boolean }
+  /** The log's words not shown, the voice asking in its box (the din's question and Infinity's: the owner's, 2026-12-13). */
+  | { kind: 'quietLog'; on: boolean }
   /** Passage granted: the lit key strobing for KEY_FLASH_MS before it is put out (the owner's, 2026-12-13). */
   | { kind: 'keyFlash' }
   /** The view shaken (codex.ts shake): moved `dy` screen pixels, 0 put back. */

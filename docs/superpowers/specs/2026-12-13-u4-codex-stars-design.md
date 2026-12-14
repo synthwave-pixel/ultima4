@@ -197,3 +197,6 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **The frame after the pages** (owner, 2026-12-13): the six pages' boxes beside the infinity were framed over the
   screen's own frame, and putting them away left gaps once the stars faded. The screen is laid out again (the log
   kept) right after the sixth page, while the stars still cover it.
+- **The log hidden at the last two questions** (owner, 2026-12-13): with Play, the log is left out from the din's
+  question through the Infinity question (the `quietLog` event), as under the infinity, and shown again once the
+  answer is given, before a wrong one's line.
