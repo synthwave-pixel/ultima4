@@ -876,7 +876,7 @@ describe('the voice in the play area’s box (the Dialog setting’s Play; the o
       expect(wiped).toBe(0);
       // Above the din: the narration the log's, what the voice asks the box's first page.
       const [din, dinAsks] = c.din.split('\n\n');
-      const voiced = [c.word, ...end.questions, dinAsks, c.whole, ...end.ending.slice(0, VOICE_PAGES_SEEN)];
+      const voiced = [c.word, c.granted, ...end.questions, dinAsks, c.whole, ...end.ending.slice(0, VOICE_PAGES_SEEN)];
       for (const text of voiced) {
         expect(said.map(flat)).not.toContain(flat(text));
         expect(flat(p.log)).toContain(flat(text));
@@ -888,6 +888,18 @@ describe('the voice in the play area’s box (the Dialog setting’s Play; the o
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('says “Passage is not granted” in the box too, then out to the mouth with the box put away', async () => {
+    const { g, p, said, use } = atCodex();
+    g.inPlay = true;
+    g.options.dialog = 'play';
+    script(g, p, [...ALTAR, 'amo', 'ver', 'cor', 'amo', 'ver', 'cor', 'amo', 'ver', 'cor']);
+    readsPages(g, p);
+    await useItem(g, use, 'stones');
+    expect(said).not.toContain(c.notGranted);
+    expect(flat(p.log)).toContain(flat(c.notGranted));
+    expect([g.s.location, speech.boxShown(g)]).toEqual([0, null]);
   });
 
   it('says “I ask again” in the box too, as the question asked again', async () => {

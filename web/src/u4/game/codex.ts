@@ -175,11 +175,23 @@ function clearView(g: U4Game): void {
   drawChamber(g);
 }
 
+/** The games the chamber has sent out, till the play screen asks (sentOutOfChamber). */
+const sentOut = new WeakSet<U4Game>();
+
+/**
+ * Whether the party came out of the dungeon sent out of the Codex's chamber (sendOut), asked once: not saved there, as
+ * a dungeon left is (the owner's, 2026-12-13: harsh) - the last save the Abyss's last level's, the altar a step away.
+ */
+export function sentOutOfChamber(g: U4Game): boolean {
+  return sentOut.delete(g);
+}
+
 /**
  * C_2F9D: out of the chamber to Britannia, at the square of `row` of D_0BF0/D_0BFE - the size put back, on foot, the
  * light out, no spell at work - and Britannia's creatures and things back as the party left them (B1).
  */
 export function sendOut(g: U4Game, row: number): void {
+  sentOut.add(g);
   const s = g.s;
   [s.x, s.y] = g.data.exe.end.returns[row];
   s.size = chambers.get(g)?.was ?? s.size;
@@ -571,12 +583,13 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
   /** C_2F9D after a wait: out to the square of `row`. */
   const out = async (row: number): Promise<void> => {
     await wait(g, 5);
+    await voiceDone(g); // a box the voice left up ("not granted"), put away
     sendOut(g, row);
     view.panel();
   };
   /** C_3010: "Passage is not granted." and out to the mouth. */
   const notGranted = async (): Promise<void> => {
-    say(c.notGranted);
+    await voice(g, view, c.notGranted, false);
     await out(MOUTH);
   };
   try {
@@ -625,8 +638,9 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       say(c.notReady);
       return await notGranted();
     }
-    say(c.granted);
+    await voice(g, view, c.granted, false); // the voice's (the box's, with Play: the owner's, 2026-12-13)
     await wait(g, 5);
+    await voiceDone(g);
     lightKey(g, 0);
     clearView(g);
     for (let q = 0; q < 11; q++) {

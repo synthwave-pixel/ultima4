@@ -118,7 +118,7 @@ import {
 } from './viewArt.ts';
 import { logCursor, logInSight, printPrompt, remastered } from './enhanced.ts';
 import { playDungeon, type DungeonScreen } from './dungeonPlay.ts';
-import { drawChamber, inChamber } from './codex.ts';
+import { drawChamber, inChamber, sentOutOfChamber } from './codex.ts';
 import { drawDungeon } from './dungeonView.ts';
 import { drawDungeonMap, liftDungeonMap, useDungeonMap } from '../../game/dungeonMap.ts';
 import { u4DungeonMap } from './levelMap.ts';
@@ -1876,7 +1876,8 @@ export class U4Play implements MoveWorld {
             t.select(MESSAGES);
             t.moveTo(0, t.win.y);
           }
-          autosave(g);
+          // Not where the Codex's voice sent the party out: the last save kept the Abyss's last level's.
+          if (!sentOutOfChamber(g)) autosave(g);
         }
         this.prompted = standing && logCursor(g) === at;
         continue;

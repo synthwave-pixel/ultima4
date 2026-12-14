@@ -13,6 +13,7 @@ import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { field } from './fightHelpers.ts';
 import { script, type Shown } from './menuScript.ts';
 import { memoryStore, party } from './magicHelpers.ts';
+import { TakenUp } from '../../src/u4/game/death.ts';
 import { testArt } from './remasteredHelpers.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { liftDungeonMap } from '../../src/game/dungeonMap.ts';
@@ -37,6 +38,7 @@ const LINES = [
   'Settings',
   'Cheats',
   'Save game',
+  'Load a save',
   'Save and quit',
 ];
 
@@ -83,6 +85,26 @@ describe('the Pause menu at Britannia’s prompt', () => {
     expect(p.log).toMatch(/\(saved\)[^]*\(saved\)/);
   });
 
+  it('loads the last save or one of the seven before it, asked first, as Ultima V’s (the owner’s, 2026-12-13)', async () => {
+    const { g, p } = party(1);
+    [g.s.x, g.s.y, g.s.gold] = [40, 50, 777];
+    expect(localSave.write(g)).toBe(true);
+    [g.s.x, g.s.y, g.s.gold] = [60, 70, 5];
+    // The play's own save at its start the last; the one before it chosen (each save two rows: when, then where), then Yes.
+    script(g, p, [Pad.Start, 'Load a save', K.Down, Pad.A, 'Yes']);
+    await expect(new U4Play(g).run()).rejects.toBeInstanceOf(TakenUp);
+    expect([g.s.x, g.s.y, g.s.gold]).toEqual([40, 50, 777]);
+    expect(g.paused).toBe(false);
+  });
+
+  it('loads nothing where No is said', async () => {
+    const { g, p } = party(1);
+    g.s.gold = 5;
+    script(g, p, [Pad.Start, 'Load a save', Pad.A, 'No', Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(g.s.gold).toBe(5);
+  });
+
   it('greys both saving lines in a town, saying why', async () => {
     const { g, p } = party(1);
     [g.s.x, g.s.y] = g.data.exe.places[5];
@@ -90,7 +112,8 @@ describe('the Pause menu at Britannia’s prompt', () => {
     const seen = script(g, p, [Pad.Start, Pad.B]);
     await ranOut(new U4Play(g).run());
     const m = paused(seen)[0];
-    expect([m.enabled[8], m.enabled[9]]).toEqual([false, false]);
+    expect([m.enabled[8], m.enabled[10]]).toEqual([false, false]);
+    expect(m.enabled[9]).toBe(true); // a save may be loaded here, as Ultima V's (a fight going badly is when it is wanted)
   });
 
   it('says why in full: the note fits the four rows at the menu’s foot, nothing cut', async () => {
@@ -140,7 +163,8 @@ describe('the Pause menu below ground and in a fight', () => {
     };
     await expect(pauseMenu(g, { redraw: () => {}, relayout: async () => {} })).rejects.toThrow(/ran out of keys/);
     const m = paused(seen)[0];
-    expect([m.enabled[8], m.enabled[9]]).toEqual([false, false]);
+    expect([m.enabled[8], m.enabled[10]]).toEqual([false, false]);
+    expect(m.enabled[9]).toBe(true); // a save may be loaded here, as Ultima V's (a fight going badly is when it is wanted)
     expect(note).toBe('Save game'); // the bar rests on the grey line (its note says why)
   });
 

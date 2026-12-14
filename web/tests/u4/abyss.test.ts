@@ -11,6 +11,7 @@ import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { script } from './menuScript.ts';
+import { localSave } from '../../src/game/storage.ts';
 import * as speech from '../../src/game/speech.ts';
 
 /**
@@ -471,6 +472,21 @@ describe('the altars (C_0311 at 0x18)', () => {
       ).toBe(true);
       expect(g.mapOverLog, dialog).toBe(true); // the exchange over: the map back on the next prompt
     }
+  });
+
+  it('saves nothing where the chamber sends the party out: the last save the Abyss’s last level’s (the owner’s, 2026-12-13)', async () => {
+    const { g, p } = onAltar(7);
+    let at = -1;
+    script(g, p, [Pad.A, 'Use stones', VIRTUES[7], COLOURS[7]]);
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.title === 'Color') at = localSave.writes;
+      return next();
+    };
+    await ranOut(new U4Play(g).run());
+    expect(g.s.location).toBe(0); // out to the mouth, no Key of Three Parts
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(localSave.writes).toBe(at);
   });
 
   it('hands the eighth altar to the Codex, its own question asked', async () => {

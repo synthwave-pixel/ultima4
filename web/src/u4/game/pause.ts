@@ -24,7 +24,9 @@
 import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { appearanceMenu, audioMenu, choose, confirm, gameplayMenu, settingsMenu, showText, wrap, type Item } from '../../game/menu.ts';
 import { saveCodec } from '../../game/saveCodec.ts';
-import { autosave, localSave } from '../../game/storage.ts';
+import { autosave, chooseSave, localSave, savedWhen, type Kept } from '../../game/storage.ts';
+import { TakenUp } from './death.ts';
+import { restoreU4, type U4SaveData } from './saves.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, setAutoCombat } from './autocombat.ts';
 import { mirrorOffered } from './enhanced.ts';
@@ -169,6 +171,29 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
             say(g, 'Save game');
             autosave(g);
             return 'leave';
+          },
+        },
+        {
+          // The last save or one of the seven before it taken up again (storage.ts), as Ultima V's Pause menu and All is
+          // lost offer them (the owner's, 2026-12-13): asked first, all played since undone. Anywhere, a fight too, but
+          // not over a command's menu.
+          label: 'Load a save',
+          ...(at.overMenu ? { enabled: false, rest: true, note: MID_COMMAND } : {}),
+          act: async () => {
+            const kept = localSave.all<U4SaveData>();
+            if (kept.length === 0) {
+              await showText(g, 'Load a save', wrap('No game has been saved yet.'));
+              return;
+            }
+            const chosen = (await chooseSave(g, 'Load a save', kept)) as Kept<U4SaveData> | null;
+            if (!chosen) return;
+            if (
+              !(await confirm(g, `Back to the game saved ${savedWhen(chosen.data.written, Date.now(), true)}? All played since is undone.`))
+            )
+              return;
+            g.draw.chromeBox?.(null);
+            restoreU4(g, chosen.data);
+            throw new TakenUp(); // a fresh play screen from it (main.ts), as All is lost's
           },
         },
         {

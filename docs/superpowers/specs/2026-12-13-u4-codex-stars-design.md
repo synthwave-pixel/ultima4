@@ -157,3 +157,7 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **Where a wrong last answer sends the party** (Story and Modern; Classic as 1985, beside Lord British's castle):
   Mondain to the volcanic isle at the Abyss's mouth (the skull's square is sea, so the mouth: my call); Home to the
   start of the Avatar's virtue (their class), the game's own start squares; the others as 1985.
+- **"Passage is granted." (and "not granted") are the voice's**: in the box with Play.
+- **No save when the chamber sends the party out** (owner, 2026-12-13: harsh): the last save stays the one made on
+  reaching the Abyss's last level; and U4's Pause menu gains Ultima V's **Load a save** (the last save or one of the
+  seven before it, asked first; anywhere but over a command's menu).
