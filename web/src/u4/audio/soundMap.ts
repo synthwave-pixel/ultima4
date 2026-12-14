@@ -179,12 +179,12 @@ export const EFFECT_MAP = {
   orb: { what: 'An orb touched', speaker: { routine: 7, arg: 3 }, suite: 'shock' },
   foulWater: { what: "A fountain's foul water", speaker: { routine: 7, arg: 3 }, suite: 'status' },
   altarRight: {
-    what: "A stone used right on an altar of the Abyss: an orb's (the owner's, 2026-12-13; 1985: none)",
+    what: "A stone used right on an altar of the Abyss, or the key's stones in an altar room: an orb's (the owner's, 2026-12-13; 1985: none)",
     speaker: null,
     suite: 'shock',
   },
   altarWrong: {
-    what: "A wrong virtue or stone on an altar of the Abyss (the owner's, 2026-12-13; 1985: none)",
+    what: "A wrong virtue or stone on an altar of the Abyss, or wrong stones in an altar room (the owner's, 2026-12-13; 1985: none)",
     speaker: null,
     suite: 'blocked',
   },

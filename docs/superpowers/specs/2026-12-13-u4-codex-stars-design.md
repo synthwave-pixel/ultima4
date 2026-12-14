@@ -202,4 +202,4 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   answer is given, before a wrong one's line.
 - **The altars' stones sounded** (owner, 2026-12-13): on an altar of the Abyss, a stone used right plays the orb's
   sound (altarRight), and a wrong virtue, a wrong stone or one not held plays blocked (altarWrong); B plays nothing.
-  Any look. The altar rooms' key stones are not sounded.
+  Any look. The altar rooms' key stones too: the orb for the right four, blocked for wrong ones or a part held.

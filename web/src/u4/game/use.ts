@@ -23,6 +23,7 @@ import { BACK, chooseInPlay, type Back } from './playList.ts';
 import type { Usable } from '../data/itemText.ts';
 import { setAura } from './aura.ts';
 import type { U4Game } from './game.ts';
+import { playEffect } from '../audio/effects.ts';
 import { ITEM, KEY_COLOURS } from './search.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
@@ -251,7 +252,12 @@ async function altarRoomKey(g: U4Game, view: UseView): Promise<void> {
     put |= 1 << held[k].i;
   }
   const part = [ITEM.keyT, ITEM.keyL, ITEM.keyC][altar];
-  if (KEY_COLOURS[altar] !== put || has(g, part)) return view.say(l.noEffect);
+  // The stones put in, right or wrong, sounded as the Abyss's altars sound them (the owner's, 2026-12-13).
+  if (KEY_COLOURS[altar] !== put || has(g, part)) {
+    void playEffect(g, 'altarWrong');
+    return view.say(l.noEffect);
+  }
+  void playEffect(g, 'altarRight');
   s.items |= 1 << part;
   view.say(w.keyThird);
   questXp(g, `key:${part}`, QUEST_XP.keyPart, (t) => view.say(t)); // experience for the quest (Story and Modern)

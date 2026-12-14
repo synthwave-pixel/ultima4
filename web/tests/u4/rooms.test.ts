@@ -24,6 +24,11 @@ import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { DEEDS } from '../../src/u4/game/virtue.ts';
 import type { Rules } from '../../src/game/settings.ts';
 import { steamFiles, u4Files } from './helpers.ts';
+import { script } from './menuScript.ts';
+import { Pad } from '../../src/game/io.ts';
+import { useItem } from '../../src/u4/game/use.ts';
+import { ITEM } from '../../src/u4/game/search.ts';
+
 import { data, memoryStore } from './magicHelpers.ts';
 
 beforeEach(memoryStore);
@@ -197,6 +202,31 @@ describe('the altar rooms (C_7FFD, D_261A)', () => {
     stepMember(east.g, view(east.said), 0, 'E');
     expect(crossesTo(east.g)).toBe(0x16);
   });
+  it('sounds the orb for the key’s stones put in right, blocked for wrong ones; nothing for B (the owner’s, 2026-12-13)', async () => {
+    const COLOURS = data.exe.items.stoneColours;
+    // Truth's: KEY_COLOURS[0], 0x69.
+    const truth = [0, 3, 5, 6].map((c) => COLOURS[c]);
+    for (const [why, keysIn, expected, part] of [
+      ['right', truth, ['altarRight'], false],
+      ['wrong', [1, 2, 3, 4].map((c) => COLOURS[c]), ['altarWrong'], false],
+      ['the part held already', truth, ['altarWrong'], true],
+      ['B', [Pad.B], [], false],
+    ] as const) {
+      const { g, p, said } = onRoom(7, 1, 1, 2); // Deceit's level 8, (1,1): the Altar Room of Truth
+      const b = beginRoom(g, () => {});
+      b.foes.fill(null);
+      [b.turn, b.party[0]] = [0, { x: 5, y: 5, prevX: 5, prevY: 5 }];
+      g.s.stones = 0xff;
+      g.s.items = part ? 1 << ITEM.keyT : 0;
+      const names: string[] = [];
+      p.sound.named = (name) => (name.startsWith('altar') && names.push(name), Promise.resolve());
+      script(g, p, [...keysIn]);
+      await useItem(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} }, 'stones');
+      expect(names, why).toEqual(expected);
+      expect(!!(g.s.items & (1 << ITEM.keyT)), why).toBe(why !== 'wrong' && why !== 'B');
+    }
+  });
+
   it('links every altar room’s every side to an open cell of its dungeon’s eighth level', () => {
     expect(ALTAR_LINKS).toEqual([
       [0x11, 0x16, 0x17, 0x14],
