@@ -146,3 +146,6 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **The altars' voice in the box too**: with Play, the altar's question and its "use thy stone" are the box's while
   they are answered, the narration before each colon ("… rings out:", "… says:") the log's; the small map stays off
   the log through it.
+- **No lead-ins in Remastered** (owner, 2026-12-13): at the altars and the chamber's door, Remastered drops "A voice
+  rings out:", "The Voice says:" and the "Color:" prompt (kept where the stone is typed, Keyboard input, as the
+  prompt typed after); the voice's own words stand alone, in the box with Play, in the log with Log. Classic unchanged.

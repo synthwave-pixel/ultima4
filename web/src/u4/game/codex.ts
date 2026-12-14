@@ -582,7 +582,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     }
     say(c.useKey);
     await wait(g, 3);
-    say(c.voice);
+    if (!starsShown(g)) say(c.voice); // Remastered shows who speaks without it (the owner's, 2026-12-13)
     void playEffect(g, 'codexVoice');
     const passage = g.data.exe.codex.passage.toLowerCase();
     const word = await tries(g, view, async () => {

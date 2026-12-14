@@ -146,8 +146,10 @@ function altarOf(z: number): [number, number] {
 }
 
 /** A party of one in the Abyss on level z's altar, every stone held, lit; a view keeping what is said. */
-function onAltar(z: number): ReturnType<typeof party> & { use: UseView } {
+function onAltar(z: number, look: 'remastered' | 'classic' = 'remastered'): ReturnType<typeof party> & { use: UseView } {
   const it = atMouth(ALL_SIX);
+  // The classic look's log, 1985's narration in it ("A voice rings out:", "Color:"); Remastered's goes without.
+  if (look === 'classic') it.g.options.tileSet = 'original';
   enter(it.g, () => {});
   const s = it.g.s;
   [s.x, s.y] = altarOf(z);
@@ -158,47 +160,74 @@ function onAltar(z: number): ReturnType<typeof party> & { use: UseView } {
 }
 
 describe('the altars (C_0311 at 0x18)', () => {
-  it('has the voice ask in the play area’s box with the Dialog setting’s Play, its narration the log’s (the owner’s, 2026-12-13)', async () => {
-    for (const z of [0, 7]) {
-      const { g, p, said, use } = onAltar(z);
-      g.inPlay = true;
-      g.options.dialog = 'play';
-      const t = g.data.exe.end.altar;
-      const question = z === 7 ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`;
-      // Each line the voice's after its narration's colon ("… rings out:", "… says:").
-      const parts = (line: string): [string, string] => {
-        const at = line.indexOf(': ') + 1;
-        return [line.slice(0, at), line.slice(at).trim()];
-      };
-      const boxAt: Record<string, boolean> = {};
-      script(g, p, [VIRTUES[z], COLOURS[z]]);
-      const next = p.next!;
-      p.next = () => {
-        const m = g.menuShown;
-        if (m) boxAt[m.title] = speech.boxShown(g) !== null;
-        return next();
-      };
-      await endsOrRunsOut(useItem(g, use, 'stones'));
-      expect(boxAt, `level ${z + 1}`).toEqual({ Virtue: true, Color: true });
-      for (const line of [question, t.useStone]) {
-        const [narration, voiced] = parts(line);
-        expect(said, `level ${z + 1}`).toContain(narration);
-        expect(said.join(' '), `level ${z + 1}`).not.toContain(voiced);
-        expect(p.log.replace(/\s+/g, ' '), `level ${z + 1}`).toContain(voiced.replace(/\s+/g, ' '));
+  /** Each line the voice's after its narration's colon ("… rings out:", "… says:"). */
+  const parts = (line: string): [string, string] => {
+    const at = line.indexOf(': ') + 1;
+    return [line.slice(0, at), line.slice(at).trim()];
+  };
+  const flat = (t: string): string => t.replace(/\s+/g, ' ');
+
+  it('has the voice ask in the play area’s box with the Dialog setting’s Play; Remastered without its narration or “Color:” (the owner’s, 2026-12-13)', async () => {
+    for (const look of ['remastered', 'classic'] as const) {
+      for (const z of [0, 7]) {
+        const at = `${look}, level ${z + 1}`;
+        const { g, p, said, use } = onAltar(z);
+        if (look === 'classic') g.options.tileSet = 'original';
+        g.inPlay = true;
+        g.options.dialog = 'play';
+        const t = g.data.exe.end.altar;
+        const question = z === 7 ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`;
+        const boxAt: Record<string, boolean> = {};
+        script(g, p, [VIRTUES[z], COLOURS[z]]);
+        const next = p.next!;
+        p.next = () => {
+          const m = g.menuShown;
+          if (m) boxAt[m.title] = speech.boxShown(g) !== null;
+          return next();
+        };
+        await endsOrRunsOut(useItem(g, use, 'stones'));
+        expect(boxAt, at).toEqual({ Virtue: true, Color: true });
+        for (const line of [question, t.useStone]) {
+          const [narration, voiced] = parts(line);
+          expect(said.includes(narration), at).toBe(look === 'classic');
+          expect(said.join(' '), at).not.toContain(voiced);
+          expect(flat(p.log), at).toContain(flat(voiced));
+        }
+        // The list's own title says it: no prompt in the log for it in Remastered.
+        expect(said.includes(t.colour), at).toBe(look === 'classic');
+        // On into the chamber: the voice's Word question its own, without its narration in Remastered.
+        if (z === 7) expect(said.includes(end.codex.voice), at).toBe(look === 'classic');
+        expect(speech.boxShown(g), at).toBeNull();
       }
-      expect(speech.boxShown(g), `level ${z + 1}`).toBeNull();
     }
   });
 
-  it('says it all in the log with the Dialog setting’s Log', async () => {
+  it('says it all in the log with the Dialog setting’s Log; Remastered without the narration', async () => {
+    for (const look of ['remastered', 'classic'] as const) {
+      const { g, p, said, use } = onAltar(0);
+      if (look === 'classic') g.options.tileSet = 'original';
+      g.inPlay = true;
+      g.options.dialog = 'log';
+      const t = g.data.exe.end.altar;
+      const question = `${t.approach}${t.of[0]}?`;
+      script(g, p, [VIRTUES[0], COLOURS[0]]);
+      await endsOrRunsOut(useItem(g, use, 'stones'));
+      const whole = look === 'classic';
+      expect(said.slice(0, 2), look).toEqual([whole ? question : parts(question)[1], VIRTUES[0]]);
+      expect(said, look).toContain(whole ? t.useStone : parts(t.useStone)[1]);
+      expect(said.includes(t.colour), look).toBe(whole);
+    }
+  });
+
+  it('keeps “Color:” in Remastered where the stone is typed (Keyboard input): the prompt typed after', async () => {
     const { g, p, said, use } = onAltar(0);
     g.inPlay = true;
-    g.options.dialog = 'log';
+    g.options.input = 'letters';
     const t = g.data.exe.end.altar;
-    script(g, p, [VIRTUES[0], COLOURS[0]]);
+    p.keys.push(...keys(VIRTUES[0], K.Enter, COLOURS[0], K.Enter));
     await endsOrRunsOut(useItem(g, use, 'stones'));
-    expect(said.slice(0, 2)).toEqual([`${t.approach}${t.of[0]}?`, VIRTUES[0]]);
-    expect(said).toContain(t.useStone);
+    expect(said).toContain(t.colour);
+    expect(said).not.toContain(parts(t.useStone)[0]);
   });
 
   it('asks the virtue and the stone in a small box low in the view, two columns, as the Codex asks (the owner’s, 2026-12-13)', async () => {
@@ -219,7 +248,7 @@ describe('the altars (C_0311 at 0x18)', () => {
 
   it('asks the virtue then the stone, by pad, on every level: the altar a ladder down, a turn spent', async () => {
     for (let z = 0; z < 7; z++) {
-      const { g, p } = onAltar(z);
+      const { g, p } = onAltar(z, 'classic');
       g.options.dialog = 'log'; // the whole exchange the log's (with Play the voice's words are the box's: below)
       const moves = g.s.moves;
       const seen = script(g, p, [Pad.A, 'Use stones', VIRTUES[z], COLOURS[z]]);
@@ -277,7 +306,7 @@ describe('the altars (C_0311 at 0x18)', () => {
   });
 
   it('says the virtue and the colour chosen after their questions, as typed words were echoed', async () => {
-    const { g, p, said, use } = onAltar(0);
+    const { g, p, said, use } = onAltar(0, 'classic');
     script(g, p, [VIRTUES[0], COLOURS[0]]);
     await useItem(g, use, 'stones');
     const a = end.altar;
@@ -367,23 +396,23 @@ describe('the altars (C_0311 at 0x18)', () => {
   });
 
   it('takes typed answers in Keyboard input, on four letters: You have none! for a colour not held', async () => {
-    const red = onAltar(0);
+    const red = onAltar(0, 'classic');
     red.g.options.input = 'letters';
     red.g.s.stones = 0xff & ~(1 << 2); // no red
     red.p.keys.push(...keys('HoNeStY', K.Enter, 'RED', K.Enter));
     await useItem(red.g, red.use, 'stones');
     expect(red.said.at(-1)).toBe(end.altar.none);
-    const four = onAltar(0);
+    const four = onAltar(0, 'classic');
     four.g.options.input = 'letters';
     four.p.keys.push(...keys('hone', K.Enter, 'blue', K.Enter));
     await useItem(four.g, four.use, 'stones');
     expect(four.said.slice(-2)).toEqual([end.altar.changes, '+40 XP']); // and the quest's experience (questXp.ts)
-    const mauve = onAltar(0);
+    const mauve = onAltar(0, 'classic');
     mauve.g.options.input = 'letters';
     mauve.p.keys.push(...keys('honesty', K.Enter, 'mauve', K.Enter));
     await useItem(mauve.g, mauve.use, 'stones');
     expect(mauve.said.at(-1)).toBe(data.exe.items.use.lines.noEffect); // a word naming no colour (C_03A1 with a word)
-    const nothing = onAltar(0);
+    const nothing = onAltar(0, 'classic');
     nothing.g.options.input = 'letters';
     nothing.p.keys.push(K.Enter);
     await useItem(nothing.g, nothing.use, 'stones');
@@ -445,7 +474,7 @@ describe('the altars (C_0311 at 0x18)', () => {
   });
 
   it('hands the eighth altar to the Codex, its own question asked', async () => {
-    const { g, p, said, use } = onAltar(7);
+    const { g, p, said, use } = onAltar(7, 'classic');
     script(g, p, [VIRTUES[7], COLOURS[7]]);
     await useItem(g, use, 'stones');
     expect(said[0]).toBe(`${end.altar.of[7]}?`);

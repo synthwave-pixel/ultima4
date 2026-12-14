@@ -25,6 +25,7 @@ import { chooseTwoColumns } from '../../game/menu.ts';
 import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { codexChamber, voice, voiceDone } from './codex.ts';
+import { starsShown } from './codexStars.ts';
 import { speechOn } from '../../game/speech.ts';
 import { movedSince, movesMark, pay } from './karma/engine.ts';
 import { knownInk, logMark, tintSince } from './karma/tint.ts';
@@ -119,14 +120,17 @@ export function voiceView(g: U4Game, view: UseView): UseView {
 
 /**
  * A line the voice speaks after its narration's colon ("... rings out:", "... says:"): with the Dialog setting's Play the
- * narration the log's and the voice's words the play area's box, up while it is answered (voiceDone puts it away), as
- * the Codex's voice (the owner's, 2026-12-13); else the whole line the log's.
+ * voice's words the play area's box, up while it is answered (voiceDone puts it away), as the Codex's voice; else the
+ * log's. The narration the log's, but not in Remastered, which shows who speaks without it (the owner's, 2026-12-13).
  */
 async function voiceAsks(g: U4Game, view: UseView, line: string): Promise<void> {
   const at = line.indexOf(': ');
-  if (!speechOn(g) || at < 0) return view.say(line);
-  view.say(line.slice(0, at + 1));
-  await voice(g, view, line.slice(at + 2), false);
+  const remastered = starsShown(g);
+  if (at < 0 || (!remastered && !speechOn(g))) return view.say(line);
+  const voiced = line.slice(at + 2);
+  if (!speechOn(g)) return view.say(voiced);
+  if (!remastered) view.say(line.slice(0, at + 1));
+  await voice(g, view, voiced, false);
   liftDungeonMap(g); // the box drawn over the view drawn again, which laid the small map back over the log
 }
 
@@ -148,7 +152,8 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   if (v === null) return;
   if (v !== z) return view.say(noEffect);
   await voiceAsks(g, view, t.useStone);
-  view.say(t.colour);
+  // The stone's prompt: in Remastered only where it is typed after (Keyboard input), the list's title saying it.
+  if (!starsShown(g) || g.options.input !== 'controller') view.say(t.colour);
   const colours = g.data.exe.items.stoneColours;
   const held = colours.map((_, c) => c).filter((c) => s.stones & (1 << c));
   const c = await answer(g, view, t.colour.replace(/:$/, ''), colours, held, COLOUR_LETTERS, z);
