@@ -345,7 +345,7 @@ async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
  * the log's, as 1985 printed them. `read`: a page, read with a key (the box's arrow; in the log, aKey); else the box
  * left up while the answer is chosen below it, put away by voiceDone.
  */
-async function voice(g: U4Game, view: UseView, text: string, read: boolean): Promise<void> {
+export async function voice(g: U4Game, view: UseView, text: string, read: boolean): Promise<void> {
   if (!speech.speechOn(g)) {
     view.say(text);
     if (read) await aKey(g);
@@ -363,7 +363,7 @@ async function voice(g: U4Game, view: UseView, text: string, read: boolean): Pro
 }
 
 /** The voice's box put away, its question answered. */
-async function voiceDone(g: U4Game): Promise<void> {
+export async function voiceDone(g: U4Game): Promise<void> {
   if (!speech.speechOn(g)) return;
   await speech.end(g, false);
   speech.speakFrom(g, null);
@@ -615,7 +615,8 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     clearView(g);
     for (let q = 0; q < 11; q++) {
       await wait(g, 2);
-      say(c.asks);
+      // Remastered asks without the label, the voice's question its own (the box's, with Play); the classic look keeps it.
+      if (!starsShown(g)) say(c.asks);
       await wait(g, 2);
       const right = await tries(g, view, async () => {
         await voice(g, view, end.questions[q], false);
@@ -636,8 +637,10 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       }
       if (q === 7) {
         await wait(g, 3);
-        say(c.versed);
+        // The voice's too (the box's, with Play), up as long as the log's line waited: no page to turn.
+        await voice(g, view, c.versed, false);
         await wait(g, 5);
+        await voiceDone(g);
       }
     }
     say(c.rumbles);

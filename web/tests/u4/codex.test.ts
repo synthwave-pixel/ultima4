@@ -83,6 +83,7 @@ export function atCodex(size = 8): ReturnType<typeof party> & { use: UseView } {
 describe('the chamber (C_31F4)', () => {
   it('lets in a party with the key, the Word, eight and Avatarhood - the party shown as one', async () => {
     const { g, p, said, use } = atCodex();
+    g.options.tileSet = 'original'; // the classic look, which says "The voice asks:" (Remastered doesn't)
     let size = -1;
     const seen = script(g, p, [...ALTAR, ...WORD]);
     const next = p.next!;
@@ -889,6 +890,38 @@ describe('the voice in the play area’s box (the Dialog setting’s Play; the o
     }
   });
 
+  it('speaks “well versed” in the box too, the view waiting as long, no key asked', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      const { g, p, said, use } = atCodex();
+      g.inPlay = true;
+      g.options.dialog = 'play';
+      let shown = false;
+      let pressedAt = -1;
+      script(g, p, [...RIGHT(), ...Array<number>(11 - VOICE_PAGES_SEEN).fill(Pad.A)]);
+      readsPages(g, p);
+      const sleep = p.sleep.bind(p);
+      p.sleep = () => {
+        // Its box up while the view waits, the eighth answer's picture shown under it.
+        if (p.log.includes(c.versed.split(' ')[0]) && speech.boxShown(g)) shown = true;
+        return sleep();
+      };
+      const next = p.next!;
+      p.next = () => {
+        if (speech.waitsForKey(g) && !said.includes(c.rumbles) && pressedAt < 0) pressedAt = said.length;
+        return next();
+      };
+      await ranOut(useItem(g, use, 'stones'));
+      expect(said).not.toContain(c.versed);
+      expect(p.log.replace(/\s+/g, ' ')).toContain(c.versed.replace(/\s+/g, ' '));
+      expect(shown).toBe(true);
+      // No page of it to turn: the questions go on by themselves, as the log's line did.
+      expect(pressedAt).toBe(-1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps it all in the log with the Dialog setting’s Log', async () => {
     const { g, p, said, use } = atCodex();
     g.inPlay = true;
@@ -906,6 +939,18 @@ describe('the vision in the stars (Remastered)', () => {
     g.options.tileSet = 'standard';
     g.options.tiles = 'modern-pc';
   };
+  it('asks the eleven without “The voice asks:” in the log, the classic look keeping it', async () => {
+    for (const look of ['remastered', 'classic'] as const) {
+      const { g, p, said, use } = atCodex();
+      if (look === 'remastered') remasteredOn(g);
+      else g.options.tileSet = 'original';
+      script(g, p, [...ALTAR, ...WORD, ...ALL.slice(0, 3)]);
+      await ranOut(useItem(g, use, 'stones'));
+      expect(said.filter((t) => t === c.asks).length, look).toBe(look === 'remastered' ? 0 : 4);
+      expect(said, look).toContain(end.questions[2]);
+    }
+  });
+
   /** The events the ending tells the screen's overlay. */
   const told = (p: ReturnType<typeof atCodex>['p']): CodexStarsEvent[] => {
     const events: CodexStarsEvent[] = [];

@@ -24,7 +24,8 @@ import { liftDungeonMap } from '../../game/dungeonMap.ts';
 import { chooseTwoColumns } from '../../game/menu.ts';
 import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
-import { codexChamber } from './codex.ts';
+import { codexChamber, voice, voiceDone } from './codex.ts';
+import { speechOn } from '../../game/speech.ts';
 import { movedSince, movesMark, pay } from './karma/engine.ts';
 import { knownInk, logMark, tintSince } from './karma/tint.ts';
 import { ITEM } from './search.ts';
@@ -116,6 +117,19 @@ export function voiceView(g: U4Game, view: UseView): UseView {
   };
 }
 
+/**
+ * A line the voice speaks after its narration's colon ("... rings out:", "... says:"): with the Dialog setting's Play the
+ * narration the log's and the voice's words the play area's box, up while it is answered (voiceDone puts it away), as
+ * the Codex's voice (the owner's, 2026-12-13); else the whole line the log's.
+ */
+async function voiceAsks(g: U4Game, view: UseView, line: string): Promise<void> {
+  const at = line.indexOf(': ');
+  if (!speechOn(g) || at < 0) return view.say(line);
+  view.say(line.slice(0, at + 1));
+  await voice(g, view, line.slice(at + 2), false);
+  liftDungeonMap(g); // the box drawn over the view drawn again, which laid the small map back over the log
+}
+
 /** C_0311 below in the Abyss, on its altar: the virtue asked, then the stone; the altar a ladder down, or the Codex. */
 export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   const s = g.s;
@@ -124,19 +138,21 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   const noEffect = g.data.exe.items.use.lines.noEffect;
   const view = voiceView(g, use);
   const question = z === LAST ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`;
-  view.say(question);
+  await voiceAsks(g, view, question);
   // Its principles heard (the eighth names all three: the Codex's answers among them).
   g.words.learn(g, question);
   const names = g.data.exe.names.slice(NAMES, NAMES + 8);
   const known = names.map((n, v) => (g.words.forStub(n, true) !== null ? v : -1)).filter((v) => v >= 0);
   const v = await answer(g, view, 'Virtue', names, known, VIRTUE_LETTERS, z);
+  await voiceDone(g);
   if (v === null) return;
   if (v !== z) return view.say(noEffect);
-  view.say(t.useStone);
+  await voiceAsks(g, view, t.useStone);
   view.say(t.colour);
   const colours = g.data.exe.items.stoneColours;
   const held = colours.map((_, c) => c).filter((c) => s.stones & (1 << c));
   const c = await answer(g, view, t.colour.replace(/:$/, ''), colours, held, COLOUR_LETTERS, z);
+  await voiceDone(g);
   if (c === null) return;
   if (c < 0) return view.say(noEffect);
   if (!(s.stones & (1 << c))) return view.say(t.none);

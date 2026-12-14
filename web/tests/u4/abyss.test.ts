@@ -11,6 +11,7 @@ import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { script } from './menuScript.ts';
+import * as speech from '../../src/game/speech.ts';
 
 /**
  * The Great Stygian Abyss (plan 9c): Enter at its mouth (C_3FB9, U4_EXPLO.C) - the bell, book and candle held and
@@ -28,6 +29,11 @@ const ALL_SIX = Object.values(HELD)
   .reduce((a, b) => a | (1 << b), 0);
 const THREE_HELD = Object.values(HELD).reduce((a, b) => a | (1 << b), 0);
 const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
+/** Played till done, or till the script's keys run out (the eighth altar goes on into the Codex's chamber). */
+const endsOrRunsOut = (play: Promise<unknown>): Promise<unknown> =>
+  play.catch((e: unknown) => {
+    if (!(e instanceof Error && /ran out of keys/.test(e.message))) throw e;
+  });
 const NAME = data.exe.placeNames[ABYSS - 1];
 
 /** A party of one on foot at the Abyss's mouth holding `items`. */
@@ -152,6 +158,49 @@ function onAltar(z: number): ReturnType<typeof party> & { use: UseView } {
 }
 
 describe('the altars (C_0311 at 0x18)', () => {
+  it('has the voice ask in the play area’s box with the Dialog setting’s Play, its narration the log’s (the owner’s, 2026-12-13)', async () => {
+    for (const z of [0, 7]) {
+      const { g, p, said, use } = onAltar(z);
+      g.inPlay = true;
+      g.options.dialog = 'play';
+      const t = g.data.exe.end.altar;
+      const question = z === 7 ? `${t.of[z]}?` : `${t.approach}${t.of[z]}?`;
+      // Each line the voice's after its narration's colon ("… rings out:", "… says:").
+      const parts = (line: string): [string, string] => {
+        const at = line.indexOf(': ') + 1;
+        return [line.slice(0, at), line.slice(at).trim()];
+      };
+      const boxAt: Record<string, boolean> = {};
+      script(g, p, [VIRTUES[z], COLOURS[z]]);
+      const next = p.next!;
+      p.next = () => {
+        const m = g.menuShown;
+        if (m) boxAt[m.title] = speech.boxShown(g) !== null;
+        return next();
+      };
+      await endsOrRunsOut(useItem(g, use, 'stones'));
+      expect(boxAt, `level ${z + 1}`).toEqual({ Virtue: true, Color: true });
+      for (const line of [question, t.useStone]) {
+        const [narration, voiced] = parts(line);
+        expect(said, `level ${z + 1}`).toContain(narration);
+        expect(said.join(' '), `level ${z + 1}`).not.toContain(voiced);
+        expect(p.log.replace(/\s+/g, ' '), `level ${z + 1}`).toContain(voiced.replace(/\s+/g, ' '));
+      }
+      expect(speech.boxShown(g), `level ${z + 1}`).toBeNull();
+    }
+  });
+
+  it('says it all in the log with the Dialog setting’s Log', async () => {
+    const { g, p, said, use } = onAltar(0);
+    g.inPlay = true;
+    g.options.dialog = 'log';
+    const t = g.data.exe.end.altar;
+    script(g, p, [VIRTUES[0], COLOURS[0]]);
+    await endsOrRunsOut(useItem(g, use, 'stones'));
+    expect(said.slice(0, 2)).toEqual([`${t.approach}${t.of[0]}?`, VIRTUES[0]]);
+    expect(said).toContain(t.useStone);
+  });
+
   it('asks the virtue and the stone in a small box low in the view, two columns, as the Codex asks (the owner’s, 2026-12-13)', async () => {
     for (const z of [0, 7]) {
       const { g, p } = onAltar(z);
@@ -171,6 +220,7 @@ describe('the altars (C_0311 at 0x18)', () => {
   it('asks the virtue then the stone, by pad, on every level: the altar a ladder down, a turn spent', async () => {
     for (let z = 0; z < 7; z++) {
       const { g, p } = onAltar(z);
+      g.options.dialog = 'log'; // the whole exchange the log's (with Play the voice's words are the box's: below)
       const moves = g.s.moves;
       const seen = script(g, p, [Pad.A, 'Use stones', VIRTUES[z], COLOURS[z]]);
       await ranOut(new U4Play(g).run());
@@ -371,21 +421,27 @@ describe('the altars (C_0311 at 0x18)', () => {
   });
 
   it('keeps the small map off the log through the whole exchange in Enhanced, the stone’s menu too - then lays it back', async () => {
-    const { g, p } = onAltar(1);
-    g.options.tileSet = 'standard'; // Enhanced: the small map over the log below ground
-    const over: Record<string, boolean[]> = { Virtue: [], Color: [] };
-    script(g, p, [Pad.A, 'Use stones', VIRTUES[1], COLOURS[1]]);
-    const next = p.next!;
-    p.next = () => {
-      const title = g.menuShown?.title ?? '';
-      if (title in over) over[title].push(g.mapOverLog);
-      return next();
-    };
-    await ranOut(new U4Play(g).run());
-    expect(over.Virtue.length).toBeGreaterThan(0);
-    expect(over.Color.length).toBeGreaterThan(0);
-    expect([...over.Virtue, ...over.Color].every((o) => !o)).toBe(true);
-    expect(g.mapOverLog).toBe(true); // the exchange over: the map back on the next prompt
+    for (const dialog of ['play', 'log'] as const) {
+      const { g, p } = onAltar(1);
+      g.options.dialog = dialog;
+      g.options.tileSet = 'standard'; // Enhanced: the small map over the log below ground
+      const over: Record<string, boolean[]> = { Virtue: [], Color: [] };
+      script(g, p, [Pad.A, 'Use stones', VIRTUES[1], COLOURS[1]]);
+      const next = p.next!;
+      p.next = () => {
+        const title = g.menuShown?.title ?? '';
+        if (title in over) over[title].push(g.mapOverLog);
+        return next();
+      };
+      await ranOut(new U4Play(g).run());
+      expect(over.Virtue.length).toBeGreaterThan(0);
+      expect(over.Color.length).toBeGreaterThan(0);
+      expect(
+        [...over.Virtue, ...over.Color].every((o) => !o),
+        dialog,
+      ).toBe(true);
+      expect(g.mapOverLog, dialog).toBe(true); // the exchange over: the map back on the next prompt
+    }
   });
 
   it('hands the eighth altar to the Codex, its own question asked', async () => {

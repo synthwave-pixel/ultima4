@@ -140,3 +140,9 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   eleven questions, what the voice asks above the din (its own page), the infinity question, and the voice's six
   closing pages. Narration and the answers given stay in the log, as at a shrine. With no one standing in the
   chamber's view, the box may hold eleven rows (my call), so the longest question is whole while it is answered.
+- **No "The voice asks:" in Remastered** (owner, 2026-12-13): the eleven questions come without the label in the log;
+  the classic look keeps it.
+- **"Well versed" is the voice's too**: in the box with Play, up as long as the log's line waited, no key asked.
+- **The altars' voice in the box too**: with Play, the altar's question and its "use thy stone" are the box's while
+  they are answered, the narration before each colon ("… rings out:", "… says:") the log's; the small map stays off
+  the log through it.
