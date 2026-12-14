@@ -200,3 +200,6 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **The log hidden at the last two questions** (owner, 2026-12-13): with Play, the log is left out from the din's
   question through the Infinity question (the `quietLog` event), as under the infinity, and shown again once the
   answer is given, before a wrong one's line.
+- **The altars' stones sounded** (owner, 2026-12-13): on an altar of the Abyss, a stone used right plays the orb's
+  sound (altarRight), and a wrong virtue, a wrong stone or one not held plays blocked (altarWrong); B plays nothing.
+  Any look. The altar rooms' key stones are not sounded.

@@ -11,6 +11,9 @@ import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { script } from './menuScript.ts';
+import { u4Effects } from '../../src/u4/audio/effects.ts';
+
+const fx = u4Effects();
 import { localSave } from '../../src/game/storage.ts';
 import * as speech from '../../src/game/speech.ts';
 
@@ -394,6 +397,37 @@ describe('the altars (C_0311 at 0x18)', () => {
     script(g, p, [Pad.A, 'Use stones', Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(g.s.moves).toBe(moves + 1);
+  });
+
+  it('sounds the orb for a stone used right, and blocked for a wrong virtue or stone; nothing for B (the owner’s, 2026-12-13)', async () => {
+    const heard = (p: ReturnType<typeof onAltar>['p']): string[] => {
+      const names: string[] = [];
+      p.sound.named = (name) => (name.startsWith('altar') && names.push(name), Promise.resolve());
+      return names;
+    };
+    for (const [why, keysIn, expected] of [
+      ['right', [VIRTUES[0], COLOURS[0]], ['altarRight']],
+      ['wrong virtue', [VIRTUES[1]], ['altarWrong']],
+      ['wrong stone', [VIRTUES[0], COLOURS[1]], ['altarWrong']],
+      ['B', [Pad.B], []],
+      ['B at the stone', [VIRTUES[0], Pad.B], []],
+    ] as const) {
+      const { g, p, use } = onAltar(0);
+      const names = heard(p);
+      script(g, p, [...keysIn]);
+      await useItem(g, use, 'stones');
+      expect(names, why).toEqual(expected);
+    }
+    // A stone not held (typed): blocked too.
+    const red = onAltar(0, 'classic');
+    red.g.options.input = 'letters';
+    red.g.s.stones = 0xff & ~(1 << 2);
+    const names = heard(red.p);
+    red.p.keys.push(...keys('honesty', K.Enter, 'red', K.Enter));
+    await useItem(red.g, red.use, 'stones');
+    expect(names).toEqual(['altarWrong']);
+    expect(fx.suite('altarRight')).toBe(fx.suite('orb'));
+    expect(fx.suite('altarWrong')).toBe(fx.suite('blocked'));
   });
 
   it('takes typed answers in Keyboard input, on four letters: You have none! for a colour not held', async () => {

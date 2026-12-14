@@ -24,6 +24,7 @@ import { liftDungeonMap } from '../../game/dungeonMap.ts';
 import { chooseTwoColumns } from '../../game/menu.ts';
 import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
+import { playEffect } from '../audio/effects.ts';
 import { codexChamber, voice, voiceDone } from './codex.ts';
 import { starsShown } from './codexStars.ts';
 import { speechOn } from '../../game/speech.ts';
@@ -150,7 +151,12 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   const v = await answer(g, view, 'Virtue', names, known, VIRTUE_LETTERS, z);
   await voiceDone(g);
   if (v === null) return;
-  if (v !== z) return view.say(noEffect);
+  // The stone used, right or wrong, sounded (the owner's, 2026-12-13): an orb's, a wall's; B is nothing used.
+  const wrong = (line: string): void => {
+    void playEffect(g, 'altarWrong');
+    view.say(line);
+  };
+  if (v !== z) return wrong(noEffect);
   await voiceAsks(g, view, t.useStone);
   // The stone's prompt: in Remastered only where it is typed after (Keyboard input), the list's title saying it.
   if (!starsShown(g) || g.options.input !== 'controller') view.say(t.colour);
@@ -159,9 +165,10 @@ export async function abyssAltar(g: U4Game, use: UseView): Promise<void> {
   const c = await answer(g, view, t.colour.replace(/:$/, ''), colours, held, COLOUR_LETTERS, z);
   await voiceDone(g);
   if (c === null) return;
-  if (c < 0) return view.say(noEffect);
-  if (!(s.stones & (1 << c))) return view.say(t.none);
-  if (c !== z) return view.say(noEffect);
+  if (c < 0) return wrong(noEffect);
+  if (!(s.stones & (1 << c))) return wrong(t.none);
+  if (c !== z) return wrong(noEffect);
+  void playEffect(g, 'altarRight');
   // The altar of virtue z answered: its deed in the new model (karma/engine.ts; late, in no offer, but paid whenever),
   // the altar's change tinted where it moved a virtue (one not elevated).
   const before = movesMark(g);

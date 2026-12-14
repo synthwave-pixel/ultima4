@@ -178,6 +178,16 @@ export const EFFECT_MAP = {
   // Below ground and the Codex (U4_SRCH2.C, U4_USE.C, U4_END.C).
   orb: { what: 'An orb touched', speaker: { routine: 7, arg: 3 }, suite: 'shock' },
   foulWater: { what: "A fountain's foul water", speaker: { routine: 7, arg: 3 }, suite: 'status' },
+  altarRight: {
+    what: "A stone used right on an altar of the Abyss: an orb's (the owner's, 2026-12-13; 1985: none)",
+    speaker: null,
+    suite: 'shock',
+  },
+  altarWrong: {
+    what: "A wrong virtue or stone on an altar of the Abyss (the owner's, 2026-12-13; 1985: none)",
+    speaker: null,
+    suite: 'blocked',
+  },
   codexVoice: { what: "The Codex's voice (1985: none)", speaker: null, suite: 'cue:Invocation' },
   codexFlash: {
     what: 'A Codex answer right, with its flash: a sound of the adventure for each (by the answer; Remastered; 1985: none)',
