@@ -795,8 +795,10 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       },
       [0, 3],
     );
-    if (quiet) tell(g, { kind: 'quietLog', on: false });
     if (!known) {
+      // The log back for the way out; where Infinity is right it stays hidden through the flash, the infinity's own
+      // quiet (its event) taking over (the owner's, 2026-12-13).
+      if (quiet) tell(g, { kind: 'quietLog', on: false });
       await wait(g, 1);
       say(c.notUniverse);
       const row = wrongWay(g, last);

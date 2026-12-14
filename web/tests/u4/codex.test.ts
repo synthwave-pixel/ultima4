@@ -1372,7 +1372,7 @@ describe('the vision in the stars (Remastered)', () => {
     }
   });
 
-  it('hides the log from the din’s question through the Infinity question, where the voice speaks in its box (the owner’s, 2026-12-13)', async () => {
+  it('hides the log from the din’s question through the Infinity question, and on through its flash into the infinity where it is right, where the voice speaks in its box (the owner’s, 2026-12-13)', async () => {
     vi.stubGlobal('location', { reload: vi.fn() });
     try {
       for (const last of ['Infinity', 'Home'] as const) {
@@ -1385,6 +1385,7 @@ describe('the vision in the stars (Remastered)', () => {
           p.fx.codexStars = (e) => {
             if (e.kind === 'quietLog') seen.push(`quiet ${e.on}${said.includes(c.notUniverse) ? ' after' : ''}`);
             if (e.kind === 'whole') seen.push('whole');
+            if (e.kind === 'infinity') seen.push(`infinity ${e.quietLog}`);
           };
           const ask = Array<string>(last === 'Home' ? 3 : 1).fill(last);
           // The din's page read with A: the log's wait, or the box's (readsPages).
@@ -1392,8 +1393,13 @@ describe('the vision in the stars (Remastered)', () => {
           if (play) readsPages(g, p);
           await ranOut(useItem(g, use, 'stones')).catch(() => {});
           const why = `${last}, ${play ? 'Play' : 'Log'}`;
-          if (!play) expect(seen, why).not.toContain('quiet true');
-          else expect(seen, why).toEqual(last === 'Infinity' ? ['quiet true', 'quiet false', 'whole'] : ['quiet true', 'quiet false']);
+          if (!play)
+            expect(
+              seen.filter((s) => s.startsWith('quiet')),
+              why,
+            ).toEqual([]);
+          // Right, the log not back for the flash's blink: kept hidden till the infinity's own quiet takes it over.
+          else expect(seen, why).toEqual(last === 'Infinity' ? ['quiet true', 'whole', 'infinity true'] : ['quiet true', 'quiet false']);
         }
       }
     } finally {

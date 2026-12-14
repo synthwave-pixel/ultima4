@@ -213,3 +213,6 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **The empty chamber quiet** (owner, 2026-12-13): no music from the sudden darkness through the key and the Word
   (a silent set piece, emptyChamber); the shrine tune, looped, begins as passage is granted. This replaces the
   second's delay after the altar's sound. Every look.
+- **No log in Infinity's blink** (owner, 2026-12-13): the log came back between Infinity chosen and the infinity
+  shown, during the white flash. Right, it now stays hidden into the infinity (whose own quiet takes over); only a
+  wrong last answer brings it back, for the way out.
