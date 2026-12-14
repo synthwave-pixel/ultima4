@@ -48,16 +48,16 @@ describe('the square underfoot in Britannia and the towns', () => {
         expect(heard).not.toContain('shakeClicks');
       });
 
-  it('sounds lava underfoot once, as the damage it does', async () => {
+  it('sounds lava underfoot once, as fire (Immolate)', async () => {
     const { g, heard } = on(0x4c, 0x10);
     groundEffect(g, () => {});
     await g.sounding;
-    expect(suiteHeard(heard)).toEqual(['damage']);
+    expect(suiteHeard(heard)).toEqual(['cue:Immolate']);
     // Upgrade (2001): C_1584's sound(6) alone, as 1985.
     expect(heard.filter((n) => fx.speaker(n, undefined) !== null)).toEqual(['partyHit']);
   });
 
-  it('burns a member who stands on lava in a fight after their turn, with the damage sound', async () => {
+  it('burns a member who stands on lava in a fight after their turn, with the fire sound (Immolate)', async () => {
     const f = field([[9, 9]]);
     f.g.options.input = 'letters';
     f.b.field[5 * 11 + 2] = 0x4c;
@@ -66,7 +66,7 @@ describe('the square underfoot in Britannia and the towns', () => {
     f.p.keys.push(0x20); // Pass
     await expect(fight(f.g, f.view)).rejects.toThrow(/ran out of keys/);
     expect(f.g.s.members[0].hp).toBe(90); // burn: 100 % 30
-    expect(heard.filter((n) => fx.suite(n, undefined) === 'damage')).toEqual(['burning']);
+    expect(heard.filter((n) => fx.suite(n, undefined) === 'cue:Immolate')).toEqual(['burning']);
   });
 
   it('sounds lava’s damage after the step, a pause between: not lost under it', async () => {
