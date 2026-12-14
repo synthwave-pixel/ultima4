@@ -109,6 +109,15 @@ async function start(): Promise<void> {
   screen.toneOf = () => u4ChromeTone(game);
   currentCharacter();
   g.options = loadOptions();
+  // The chosen look's tiles made, and the lettering's faces had, before the title is drawn (as Ultima V's start-up has
+  // its Modern art first): not drawn in the EGA's a moment, then popped in (the owner's, 2026-12-13). A few seconds at
+  // most: a look that cannot be had (offline) is drawn when it comes, the EGA's till then (Screen.setTileArt).
+  const o = g.options;
+  const ega = o.tileSet === 'original' && (o.tiles === 'pc-ega' || o.tiles === 'modern-pc');
+  const soon = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
+    Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+  const [made] = await Promise.all([ega ? null : soon(looks.make(o.tiles), 8000), soon(screen.lettersLoaded, 4000)]);
+  if (made) screen.addTiles(o.tiles, made);
   // The sound: Ultima IV's effects by name, from its map (audio/soundMap.ts), its tunes set above; the words to read
   // Ultima V's effects' notes from are none (only the engine's menu sounds call by routine).
   const sound = new PcSound({ words: (_address, count) => new Array<number>(count).fill(0) }, u4Effects());

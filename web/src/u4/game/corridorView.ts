@@ -181,6 +181,13 @@ class Corridor {
     return false;
   }
 
+  /** A dead end's stone, as the view draws one: the walls at both sides of the party's cell, a wall's face ahead. */
+  deadEnd(): void {
+    this.piece(0, 0, 0);
+    this.piece(0, 0, 1);
+    this.both(this.t.bytes(0x2e8a, 6)[AS_ULTIMA_V[0xf] - 0xa] + 1, 0);
+  }
+
   /** DUNGEON_1682: the side at `depth`, `side` 0 left, 1 right: a passage's far face, a door, or the wall. */
   sideWall(side: number, depth: number): void {
     const kind = this.at(depth, side ? 1 : -1) >> 4;
@@ -311,6 +318,16 @@ export function drawCorridor(g: U4Game, art: CorridorArt, frame: number): void {
   }
   for (--depth; depth >= 0; depth--) v.contents(depth);
   if (dark) fx.darkenUnlit?.(...BOX);
+}
+
+/**
+ * The Codex's chamber in Remastered, behind the Key of Three Parts and the vision (the owner's, 2026-12-13): plain
+ * stone, a dead end's walls (both sides and ahead), in the dungeon's set but untinted - the flashes' colours their own
+ * over it - and lit, whatever the party's light.
+ */
+export function drawStoneWall(g: U4Game, art: CorridorArt): void {
+  g.p.fx.dungeonTint?.(0);
+  new Corridor(g, art, 0).deadEnd();
 }
 
 /** How long the slide takes, in milliseconds, and the frames it is shown in at least (Ultima V's FALL_MS, FALL_FRAMES). */

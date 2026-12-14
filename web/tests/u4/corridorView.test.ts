@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { K } from '../../src/game/io.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
-import { slide, viewDice } from '../../src/u4/game/corridorView.ts';
+import { drawStoneWall, slide, viewDice } from '../../src/u4/game/corridorView.ts';
 import { drawDungeon } from '../../src/u4/game/dungeonView.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
@@ -81,6 +81,22 @@ const NORTH2: [number, number, number][] = [
 ];
 
 describe('the corridor in Remastered (Ultima V’s drawDungeon in Ultima IV’s cells)', () => {
+  it('draws the Codex’s chamber plain stone: a dead end’s walls, untinted (the owner’s, 2026-12-13)', () => {
+    const it = inDungeon(DECEIT);
+    const images: string[] = [];
+    const fx: string[] = [];
+    it.g.remastered = r;
+    it.p.fx.image = (res, i, x, y, flags = 0, style) => void images.push(`${names.get(res) ?? '?'} ${i} ${x},${y} ${flags} ${style}`);
+    it.p.fx.dungeonTint = (n) => void fx.push(`tint ${n}`);
+    it.p.fx.darkenUnlit = () => void fx.push('dark');
+    it.g.s.flying = 0; // lit, whatever the party's light
+    drawStoneWall(it.g, c);
+    expect(fx).toEqual(['tint 0']);
+    // A dead end's stone, as the view draws one (walls at both sides and ahead), and nothing else.
+    expect(images).toEqual(['DNG3 0 16,14 0 dungeon', 'DNG3 0 152,14 2 dungeon', 'DNG3 9 40,14 0 dungeon', 'DNG3 9 96,14 2 dungeon']);
+    expect([...images].sort()).toEqual([...view([]).images].sort());
+  });
+
   it('draws a corridor’s sides at each depth and the wall ahead, in its dungeon’s set and light', () => {
     const v = view(NORTH2);
     expect(v.fx).toEqual(['tint 1']);

@@ -161,3 +161,10 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **No save when the chamber sends the party out** (owner, 2026-12-13: harsh): the last save stays the one made on
   reaching the Abyss's last level; and U4's Pause menu gains Ultima V's **Load a save** (the last save or one of the
   seven before it, asked first; anywhere but over a command's menu).
+- **The chamber is plain stone** (owner, 2026-12-13): behind the key and the vision, a dead end's walls (both sides and
+  ahead) in the Abyss's set, untinted, so the flashes keep their own colours; not the corridor in the Abyss's light.
+- **Humility's black falls under the Codex and the stars**: the rest of the screen goes dark, the strokes and stars shine on.
+- **Infinity's white covers the whole screen** (rise 450 ms, hold 250 ms, fall 700 ms); the Codex turns to the infinity
+  under it at its peak, and the ending's shakes come after, with the infinity shown.
+- **No pop-in on reload**: U4's start-up makes the chosen look's tiles (and has the lettering) before the title draws,
+  as U5's does (up to 8 s and 4 s; past that the look comes in when ready, as before).

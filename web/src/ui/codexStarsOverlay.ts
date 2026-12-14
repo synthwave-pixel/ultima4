@@ -9,7 +9,20 @@
  * virtues' colours; each answer washes the view in its colour; and at the voice's end all fades to black, then away.
  */
 import { CRUST } from './lavaEdges.ts';
-import { burnTimes, CYCLE, FADE_MS, flashFor, glowFor, STARS_VIEW, TEAR, tears, type CodexStarsEvent } from '../u4/game/codexStars.ts';
+import {
+  burnTimes,
+  CYCLE,
+  FADE_MS,
+  flashFor,
+  glowFor,
+  STARS_VIEW,
+  TEAR,
+  tears,
+  WHITE_FALL_MS,
+  WHITE_HOLD_MS,
+  WHITE_PEAK_MS,
+  type CodexStarsEvent,
+} from '../u4/game/codexStars.ts';
 import { drawStars, makeStars } from './starField.ts';
 
 /** What the overlay shows. */
@@ -18,7 +31,8 @@ export interface StarsState {
   /** 0 before any answer, q + 1 after question q's, 12 once infinity is answered. */
   stage: number;
   strokes: Uint8Array | null;
-  flash: { colour: number | 'dark'; at: number } | null;
+  /** An answer's flash: its virtue's colour, Humility's dark, or Infinity's white (flashAt). */
+  flash: { colour: number | 'dark' | 'white'; at: number } | null;
   infinity: { outline: Uint8Array; interior: Uint8Array } | null;
   /** Under the Pause menu. */
   hidden: boolean;
@@ -40,7 +54,7 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
     case 'answer':
       return { ...was, stage: e.q + 1, strokes: e.strokes, keyLit: 0, flash: { colour: flashFor(e.q), at: now } };
     case 'whole':
-      return { ...was, stage: 12, flash: { colour: 0xffffff, at: now } };
+      return { ...was, stage: 12, flash: { colour: 'white', at: now } };
     case 'infinity':
       return { ...was, stage: 12, strokes: null, infinity: { outline: e.outline, interior: e.interior } };
     case 'hidden':
@@ -59,6 +73,34 @@ type Rect = { x: number; y: number; w: number; h: number };
 /** A colour flash's rise and fall (ms), and Humility's fade to dark and back. */
 const FLASH_MS = 330;
 const DARK_MS = 600;
+/**
+ * A flash `ms` after it began, null once over: where it is laid and how strongly. A virtue's colour washes the view, over
+ * the Codex; Humility's black darkens all the rest of the screen, under the Codex and the stars, which shine on in it;
+ * Infinity's white covers the whole screen, all white at its peak, held, then gone (the owner's, 2026-12-13).
+ */
+export function flashAt(
+  colour: number | 'dark' | 'white',
+  ms: number,
+): { area: 'view' | 'under' | 'screen'; colour: number; alpha: number } | null {
+  const t = Math.max(0, ms);
+  if (colour === 'white') {
+    const end = WHITE_PEAK_MS + WHITE_HOLD_MS + WHITE_FALL_MS;
+    if (t >= end) return null;
+    const alpha =
+      t < WHITE_PEAK_MS
+        ? ease(t / WHITE_PEAK_MS)
+        : t < WHITE_PEAK_MS + WHITE_HOLD_MS
+          ? 1
+          : 1 - ease((t - WHITE_PEAK_MS - WHITE_HOLD_MS) / WHITE_FALL_MS);
+    return { area: 'screen', colour: 0xffffff, alpha };
+  }
+  const p = t / (colour === 'dark' ? DARK_MS : FLASH_MS);
+  if (p >= 1) return null;
+  const rise = Math.sin(Math.PI * p);
+  if (colour === 'dark') return { area: 'under', colour: 0, alpha: Math.min(1, rise * 1.15) };
+  return { area: 'view', colour, alpha: 0.5 * rise };
+}
+
 /** How long an answer's burning takes to eat through to where it stops (ms), and how often the tears are worked out. */
 const BURN_MS = 1500;
 const TEAR_STEP_MS = 50;
@@ -220,10 +262,11 @@ export class CodexStarsOverlay {
     const texts = this.texts();
     const burnt = this.burnt(now);
     const consumed = burnt >= 11 - 1e-6;
+    let sky: HTMLCanvasElement | null = null;
     if (burnt > 0) {
       const torn = this.tornAt(burnt, now);
       // The stars, kept to the holes.
-      const sky = this.skyAt(w, h, t, kx);
+      sky = this.skyAt(w, h, t, kx);
       const sc = sky.getContext('2d')!;
       sc.save();
       sc.globalCompositeOperation = 'destination-in';
@@ -241,6 +284,15 @@ export class CodexStarsOverlay {
       ctx.globalAlpha = 1;
       // The words over it all again, never under a tear's edge.
       if (!consumed) this.words(ctx, texts, kx, ky, true);
+    }
+    // Humility's black: all of the screen dark but the stars and the Codex - the stars drawn again over it, the
+    // Codex's glow after.
+    const flash = s.flash ? flashAt(s.flash.colour, sinceAnswer) : null;
+    if (flash?.area === 'under') {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = rgb(flash.colour, flash.alpha);
+      ctx.fillRect(0, 0, w, h);
+      if (sky) ctx.drawImage(sky, 0, 0);
     }
     // The strokes, or the infinity's outline, glowing; a phosphor's faint flicker. Not over the answer box while any
     // of the screen is left, which hides the game's own strokes where it lies over them; once all is consumed, the
@@ -277,21 +329,14 @@ export class CodexStarsOverlay {
     ctx.restore();
     ctx.globalAlpha = 1;
     if (consumed) this.words(ctx, texts, kx, ky, true);
-    if (s.flash) {
-      const dark = s.flash.colour === 'dark';
-      const p = Math.max(0, sinceAnswer) / (dark ? DARK_MS : FLASH_MS);
-      if (p < 1) {
-        const rise = Math.sin(Math.PI * p);
-        if (dark) {
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.fillStyle = `rgba(0,0,0,${Math.min(1, rise * 1.15)})`;
-          ctx.fillRect(0, 0, w, h);
-        } else {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = rgb(s.flash.colour as number, 0.5 * rise);
-          ctx.fillRect(STARS_VIEW.x * kx, STARS_VIEW.y * ky, STARS_VIEW.w * kx, STARS_VIEW.h * ky);
-        }
-      }
+    if (flash?.area === 'view') {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = rgb(flash.colour, flash.alpha);
+      ctx.fillRect(STARS_VIEW.x * kx, STARS_VIEW.y * ky, STARS_VIEW.w * kx, STARS_VIEW.h * ky);
+    } else if (flash?.area === 'screen') {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = rgb(flash.colour, flash.alpha);
+      ctx.fillRect(0, 0, w, h);
     }
     // The voice's end: all of it, stars, symbol and words, into the black.
     if (s.fade !== null) {

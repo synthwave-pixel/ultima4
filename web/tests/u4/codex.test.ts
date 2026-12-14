@@ -8,11 +8,12 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { drawChamber, inChamber } from '../../src/u4/game/codex.ts';
-import { FADE_HOLD_MS, FADE_MS, interiorOf, keyArms, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
+import { FADE_HOLD_MS, FADE_MS, WHITE_PEAK_MS, interiorOf, keyArms, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import { picture } from '../../src/data/images.ts';
 import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
+import { testCorridor } from './remasteredHelpers.ts';
 import { pickerKeys, script } from './menuScript.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import * as speech from '../../src/game/speech.ts';
@@ -1111,6 +1112,20 @@ describe('the vision in the stars (Remastered)', () => {
     expect(events.map((e) => e.kind).filter((k) => k !== 'key')).toEqual(['start', 'answer', 'answer', 'end']);
   });
 
+  it('draws a plain stone wall behind the key, untinted, not the corridor (the owner’s, 2026-12-13)', async () => {
+    const { g, p, use } = atCodex();
+    remasteredOn(g);
+    g.remastered = testCorridor();
+    let started = false;
+    const tints: number[] = [];
+    p.fx.codexStars = (e) => void (started ||= e.kind === 'start');
+    p.fx.dungeonTint = (n) => void (started && tints.push(n));
+    script(g, p, [...ALTAR, ...WORD]);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(tints.length).toBeGreaterThan(0);
+    expect(new Set(tints)).toEqual(new Set([0]));
+  });
+
   it('begins at the Key of Three Parts, an arm lit at each syllable said, the arms gone as the questions begin', async () => {
     const { g, p, use } = atCodex();
     remasteredOn(g);
@@ -1195,6 +1210,31 @@ describe('the vision in the stars (Remastered)', () => {
       'hidden true',
       'end',
     ]);
+  });
+
+  it('turns the Codex to the infinity under Infinity’s white, at its peak, the ending’s shakes after (the owner’s, 2026-12-13)', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      const { g, p, use } = atCodex();
+      remasteredOn(g);
+      const seen: string[] = [];
+      let sinceWhite: number | null = null;
+      const sleep = p.sleep.bind(p);
+      p.sleep = async (ms?: number) => {
+        if (sinceWhite !== null) sinceWhite += ms ?? 0;
+        return sleep();
+      };
+      p.fx.codexStars = (e) => {
+        if (e.kind === 'whole') sinceWhite = 0;
+        if (e.kind === 'infinity') seen.push(`infinity ${sinceWhite}`);
+        else if (sinceWhite !== null && e.kind === 'shake' && seen.length === 0) seen.push('shake');
+      };
+      script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+      await ranOut(useItem(g, use, 'stones'));
+      expect(seen).toEqual([`infinity ${WHITE_PEAK_MS}`]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shakes the stars with the view: twice at the rumble, four times at the end, put back after each', async () => {

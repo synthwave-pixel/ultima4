@@ -41,8 +41,18 @@ import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
 import { logFit } from './logFit.ts';
 import { knownInk } from './karma/tint.ts';
-import { FADE_HOLD_MS, FADE_MS, interiorOf, keyArms, STARS_VIEW, starsShown, viewMask, type CodexStarsEvent } from './codexStars.ts';
-import { corridorOf, drawCorridor } from './corridorView.ts';
+import {
+  FADE_HOLD_MS,
+  FADE_MS,
+  WHITE_PEAK_MS,
+  interiorOf,
+  keyArms,
+  STARS_VIEW,
+  starsShown,
+  viewMask,
+  type CodexStarsEvent,
+} from './codexStars.ts';
+import { corridorOf, drawStoneWall } from './corridorView.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
 interface Chamber {
@@ -124,8 +134,9 @@ export function drawChamber(g: U4Game): void {
   d.pen = 0;
   d.fill(...VIEW);
   const stars = chambers.get(g)?.stars;
-  const corridor = stars?.corridor ? corridorOf(g) : null;
-  if (corridor) drawCorridor(g, corridor, 0);
+  // Behind the key and the vision's first steps, an empty stone chamber: a plain wall, untinted (the owner's, 2026-12-13).
+  const art = stars?.corridor ? corridorOf(g) : null;
+  if (art) drawStoneWall(g, art);
   // A closed menu's box is gone with the view drawn again: its words are no longer redrawn over the stars.
   if (stars) d.chromeBox?.(null);
   for (const name of chambers.get(g)?.pictures ?? []) plot(g, name);
@@ -526,14 +537,26 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
     view.say(text);
     await aKey(g);
   };
-  await wait(g, 2);
-  for (let n = 0; n < 4; n++) await shake(g);
-  await wait(g, 3);
-  clearView(g);
-  show(g, end.symbol);
-  const outline = viewMask(readPicture(g.data.files, end.symbol, 'ega'));
-  tell(g, { kind: 'infinity', outline, interior: interiorOf(outline, STARS_VIEW.w, STARS_VIEW.h) });
-  playSetPiece(g, 'infinity'); // the Fanfare, played through, then Rule Britannia (music.ts)
+  const symbol = (): void => {
+    clearView(g);
+    show(g, end.symbol);
+    const outline = viewMask(readPicture(g.data.files, end.symbol, 'ega'));
+    tell(g, { kind: 'infinity', outline, interior: interiorOf(outline, STARS_VIEW.w, STARS_VIEW.h) });
+    playSetPiece(g, 'infinity'); // the Fanfare, played through, then Rule Britannia (music.ts)
+  };
+  if (chambers.get(g)?.stars) {
+    // Remastered: Infinity's white over the whole screen, the Codex turned to the infinity under it at its peak (the
+    // owner's, 2026-12-13); the shakes then, the infinity in the view.
+    await g.p.sleep(WHITE_PEAK_MS);
+    symbol();
+    await wait(g, 2);
+    for (let n = 0; n < 4; n++) await shake(g);
+  } else {
+    await wait(g, 2);
+    for (let n = 0; n < 4; n++) await shake(g);
+    await wait(g, 3);
+    symbol();
+  }
   await wait(g, 3);
   for (const text of end.ending.slice(0, VOICE_PAGES)) await voice(g, view, text, true);
   // Home again: the stars into the black, held a moment, then gone, the plain screen back for the stone circle (the

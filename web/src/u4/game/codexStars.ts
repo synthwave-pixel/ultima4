@@ -59,6 +59,13 @@ export function keyArms(mask: Uint8Array, side = STARS_VIEW.w): Uint8Array[] {
 
 /** The fade to black at the voice's end (ms), and the black held after it before home. */
 export const FADE_MS = 1000;
+/**
+ * Infinity's white over the whole screen (the owner's, 2026-12-13): how long it takes to rise to all white, and holds
+ * there - the Codex turned to the infinity under it at its peak (codex.ts ending) - then falls away.
+ */
+export const WHITE_PEAK_MS = 450;
+export const WHITE_HOLD_MS = 250;
+export const WHITE_FALL_MS = 700;
 export const FADE_HOLD_MS = 400;
 
 /** Whether the vision is shown: the Look Remastered, in the Enhanced interface (enhanced.ts remastered's test). */

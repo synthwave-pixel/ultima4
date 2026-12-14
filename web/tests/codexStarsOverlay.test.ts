@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nextState } from '../src/ui/codexStarsOverlay.ts';
+import { flashAt, nextState } from '../src/ui/codexStarsOverlay.ts';
+import { WHITE_PEAK_MS } from '../src/u4/game/codexStars.ts';
 
 /** The Codex vision's overlay (ui/codexStarsOverlay.ts): what it shows after each thing the ending tells it. */
 
@@ -19,7 +20,8 @@ describe('the Codex vision’s state', () => {
     s = nextState(s, { kind: 'answer', q: 7, strokes: m }, 50);
     expect(s).toMatchObject({ stage: 8, strokes: m, flash: { colour: 'dark', at: 50 } });
     s = nextState(s, { kind: 'whole' }, 90);
-    expect(s).toMatchObject({ stage: 12, flash: { colour: 0xffffff, at: 90 } });
+    // Infinity's white its own, not Spirituality's stone (white too): the whole screen's (flashAt).
+    expect(s).toMatchObject({ stage: 12, flash: { colour: 'white', at: 90 } });
     s = nextState(s, { kind: 'hidden', on: true }, 95);
     expect(s.hidden).toBe(true);
     s = nextState(s, { kind: 'hidden', on: false }, 96);
@@ -56,5 +58,28 @@ describe('the Codex vision’s state', () => {
   it('ignores what comes when it is off but the start', () => {
     expect(nextState(off, { kind: 'whole' }, 5)).toEqual(off);
     expect(nextState(off, { kind: 'answer', q: 2, strokes: new Uint8Array(1) }, 5)).toEqual(off);
+  });
+});
+
+/** Where each flash is laid, and how strongly (the owner's, 2026-12-13). */
+describe('the Codex vision’s flashes', () => {
+  it('washes the view in a virtue’s colour, over the Codex, and is gone', () => {
+    expect(flashAt(0x4070ff, 0)?.alpha).toBe(0);
+    expect(flashAt(0x4070ff, 165)).toMatchObject({ area: 'view', colour: 0x4070ff });
+    expect(flashAt(0x4070ff, 165)!.alpha).toBeCloseTo(0.5, 2);
+    expect(flashAt(0x4070ff, 400)).toBeNull();
+  });
+
+  it('puts Humility’s black under the Codex and the stars: all the rest of the screen dark at its depth', () => {
+    expect(flashAt('dark', 300)).toMatchObject({ area: 'under', colour: 0, alpha: 1 });
+    expect(flashAt('dark', 700)).toBeNull();
+  });
+
+  it('flashes Infinity’s white over the whole screen, all white at its peak, held a moment, then away', () => {
+    expect(flashAt('white', WHITE_PEAK_MS)).toMatchObject({ area: 'screen', colour: 0xffffff, alpha: 1 });
+    expect(flashAt('white', WHITE_PEAK_MS + 150)!.alpha).toBe(1);
+    expect(flashAt('white', WHITE_PEAK_MS / 2)!.alpha).toBeGreaterThan(0);
+    expect(flashAt('white', WHITE_PEAK_MS / 2)!.alpha).toBeLessThan(1);
+    expect(flashAt('white', 5000)).toBeNull();
   });
 });
