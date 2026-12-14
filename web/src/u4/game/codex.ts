@@ -231,10 +231,14 @@ async function tries(
   for (let i = 0; i < n; i++) {
     if (i > 0) {
       if (before) await wait(g, before);
-      // The voice's (the box's, with Play), up as long as the log's line waited (the owner's, 2026-12-13).
-      await voice(g, view, g.data.exe.end.codex.notPure, false);
-      await wait(g, after);
-      await voiceDone(g);
+      // The voice's: with Play in its box, held till A is pressed, so it is read before the question comes again (the
+      // owner's, 2026-12-13); in the log, 1985's wait.
+      const notPure = g.data.exe.end.codex.notPure;
+      if (speech.speechOn(g)) await voice(g, view, notPure, true);
+      else {
+        view.say(notPure);
+        await wait(g, after);
+      }
     }
     if (await ask(i > 0)) return true;
     void playEffect(g, 'codexWrong'); // (the owner's, 2026-12-13)

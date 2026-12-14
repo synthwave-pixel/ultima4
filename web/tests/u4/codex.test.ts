@@ -903,22 +903,21 @@ describe('the voice in the play area’s box (the Dialog setting’s Play; the o
     expect([g.s.location, speech.boxShown(g)]).toEqual([0, null]);
   });
 
-  it('says “I ask again” in the box too, as the question asked again', async () => {
+  it('holds “I ask again” in the box till A, the question not asked again before (the owner’s, 2026-12-13)', async () => {
     const { g, p, said, use } = atCodex();
     g.inPlay = true;
     g.options.dialog = 'play';
-    let shown = false;
-    script(g, p, [...ALTAR, ...WORD, 'Truth', ALL[0]]);
-    readsPages(g, p);
-    const sleep = p.sleep.bind(p);
-    p.sleep = () => {
-      if (flat(p.log).includes(flat(c.notPure)) && speech.boxShown(g) && !g.menuShown) shown = true;
-      return sleep();
+    let held = false;
+    // A wrong answer to the first question, A on the voice's reply, then the right one.
+    script(g, p, [...ALTAR, ...WORD, 'Truth', Pad.A, ALL[0]]);
+    const next = p.next!;
+    p.next = () => {
+      if (flat(p.log).includes(flat(c.notPure)) && speech.boxShown(g) && !g.menuShown) held = true;
+      return next();
     };
     await ranOut(useItem(g, use, 'stones'));
+    expect(held).toBe(true);
     expect(said).not.toContain(c.notPure);
-    expect(flat(p.log)).toContain(flat(c.notPure));
-    expect(shown).toBe(true);
   });
 
   it('speaks “well versed” in the box too, the view waiting as long, no key asked', async () => {

@@ -169,3 +169,5 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **No pop-in on reload**: U4's start-up makes the chosen look's tiles (and has the lettering) before the title draws,
   as U5's does. The sheets are precached, so the wait is the building; the 8 s and 4 s caps only cover a slow first
   visit or a failed fetch, past which the look comes in when ready, as before.
+- **"I ask again" waits for A** with Play (owner, 2026-12-13): after a wrong Word or a wrong answer the voice's reply
+  holds in its box until A, then the question comes again. The log keeps 1985's timed wait.
