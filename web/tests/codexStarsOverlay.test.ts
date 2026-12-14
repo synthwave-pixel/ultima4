@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flashAt, nextState } from '../src/ui/codexStarsOverlay.ts';
+import { edgeCopy, flashAt, nextState, shownWords } from '../src/ui/codexStarsOverlay.ts';
 import { WHITE_PEAK_MS } from '../src/u4/game/codexStars.ts';
 
 /** The Codex vision's overlay (ui/codexStarsOverlay.ts): what it shows after each thing the ending tells it. */
@@ -65,7 +65,7 @@ describe('the Codex vision’s state', () => {
 describe('the Codex vision’s flashes', () => {
   it('washes the view in a virtue’s colour, over the Codex, and is gone', () => {
     expect(flashAt(0x4070ff, 0)?.alpha).toBe(0);
-    expect(flashAt(0x4070ff, 165)).toMatchObject({ area: 'view', colour: 0x4070ff });
+    expect(flashAt(0x4070ff, 165)).toMatchObject({ area: 'view', colour: 0x4070ff, blend: 'lighter' });
     expect(flashAt(0x4070ff, 165)!.alpha).toBeCloseTo(0.5, 2);
     expect(flashAt(0x4070ff, 400)).toBeNull();
   });
@@ -81,5 +81,40 @@ describe('the Codex vision’s flashes', () => {
     expect(flashAt('white', WHITE_PEAK_MS / 2)!.alpha).toBeGreaterThan(0);
     expect(flashAt('white', WHITE_PEAK_MS / 2)!.alpha).toBeLessThan(1);
     expect(flashAt('white', 5000)).toBeNull();
+  });
+});
+
+describe('the Codex vision’s principles, shake and log (the owner’s, 2026-12-13)', () => {
+  const on = nextState(undefined, { kind: 'start' }, 0);
+  const m = new Uint8Array(1);
+
+  it('flashes Truth, Love and Courage over the whole screen, the virtues in the view', () => {
+    const virtue = nextState(on, { kind: 'answer', q: 0, strokes: m }, 0).flash!;
+    expect(flashAt(virtue.colour, 165, virtue.whole)).toMatchObject({ area: 'view' });
+    for (const q of [8, 9, 10]) {
+      const f = nextState(on, { kind: 'answer', q, strokes: m }, 0).flash!;
+      expect(f.whole).toBe(true);
+      expect(flashAt(f.colour, 165, f.whole)).toMatchObject({ area: 'screen', blend: 'lighter' });
+      expect(flashAt(f.colour, 165, f.whole)!.alpha).toBeCloseTo(0.5, 2);
+    }
+  });
+
+  it('fills the edge a shake opens with the sky again, from its other end', () => {
+    expect(edgeCopy(6, 1000)).toBe(-1000); // moved down: the top opened
+    expect(edgeCopy(-6, 1000)).toBe(1000); // moved up: the foot
+    expect(edgeCopy(0, 1000)).toBeNull();
+  });
+
+  it('leaves the log’s words out while the infinity shows, where the voice speaks in its box', () => {
+    const log = { x: 0, y: 0, w: 10, h: 10 };
+    const boxes = [{ x: 20, y: 0, w: 5, h: 5 }];
+    const outline = new Uint8Array(176 * 176);
+    const interior = new Uint8Array(176 * 176);
+    expect(shownWords(on, { log, boxes })).toEqual([log, ...boxes]);
+    const quiet = nextState(on, { kind: 'infinity', outline, interior, quietLog: true }, 1);
+    expect(shownWords(quiet, { log, boxes })).toEqual(boxes);
+    // In the log, the voice's pages are the log's: kept.
+    const told = nextState(on, { kind: 'infinity', outline, interior, quietLog: false }, 1);
+    expect(shownWords(told, { log, boxes })).toEqual([log, ...boxes]);
   });
 });

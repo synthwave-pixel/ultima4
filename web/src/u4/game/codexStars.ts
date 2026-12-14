@@ -23,7 +23,8 @@ export type CodexStarsEvent =
   | { kind: 'start' }
   | { kind: 'answer'; q: number; strokes: Uint8Array }
   | { kind: 'whole' }
-  | { kind: 'infinity'; outline: Uint8Array; interior: Uint8Array }
+  /** `quietLog`: the log's words not shown while it is up, the voice speaking in its box (the owner's, 2026-12-13). */
+  | { kind: 'infinity'; outline: Uint8Array; interior: Uint8Array; quietLog?: boolean }
   | { kind: 'hidden'; on: boolean }
   /** The view shaken (codex.ts shake): moved `dy` screen pixels, 0 put back. */
   | { kind: 'shake'; dy: number }

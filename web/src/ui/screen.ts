@@ -1027,7 +1027,6 @@ export class Screen implements Platform {
       },
       codexStars: (e) => {
         this.stars ??= new CodexStarsOverlay(this.canvas, () => {
-          const words = [TEXT_PANEL];
           // The boxes' words alone - the menu's, and the Dialog setting's with the voice's (speech.ts) - inside their
           // frames (half a character out from them), which burn away.
           const i = 3;
@@ -1037,7 +1036,7 @@ export class Screen implements Platform {
             w: b[2] - b[0] + 1 - 2 * i,
             h: b[3] - b[1] + 1 - 2 * i,
           });
-          return [...words, ...[this.fb.chromeBox, this.fb.chromeSpeech].filter((b) => b !== null).map(inside)];
+          return { log: TEXT_PANEL, boxes: [this.fb.chromeBox, this.fb.chromeSpeech].filter((b) => b !== null).map(inside) };
         });
         this.stars.event(e);
       },

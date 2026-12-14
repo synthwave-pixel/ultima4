@@ -173,3 +173,8 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   holds in its box until A, then the question comes again. The log keeps 1985's timed wait.
 - **A door as passage is granted** (owner, 2026-12-13): the plain stone's wall ahead becomes the corridor's door
   ahead (its rough stone arch), drawn as the voice grants passage and kept through the questions.
+- **Truth, Love and Courage flash over the whole screen** (owner, 2026-12-13); the virtues' stay in the view.
+- **The shake fills its edge with stars**: the overlay draws itself moved instead of being moved, and the sky is drawn
+  again into the edge opened, so none of the screen under it peeks through.
+- **The log is hidden under the infinity** with Play, the voice's pages being in its box; with the log as the Dialog,
+  the log's words stay, the pages being there.

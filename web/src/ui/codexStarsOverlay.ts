@@ -32,8 +32,9 @@ export interface StarsState {
   stage: number;
   strokes: Uint8Array | null;
   /** An answer's flash: its virtue's colour, Humility's dark, or Infinity's white (flashAt). */
-  flash: { colour: number | 'dark' | 'white'; at: number } | null;
-  infinity: { outline: Uint8Array; interior: Uint8Array } | null;
+  /** `whole`: over the whole screen (the principles', the owner's, 2026-12-13). */
+  flash: { colour: number | 'dark' | 'white'; at: number; whole?: boolean } | null;
+  infinity: { outline: Uint8Array; interior: Uint8Array; quietLog?: boolean } | null;
   /** Under the Pause menu. */
   hidden: boolean;
   /** When the fade to black began, at the voice's end. */
@@ -52,11 +53,11 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
   if (!was.on) return was;
   switch (e.kind) {
     case 'answer':
-      return { ...was, stage: e.q + 1, strokes: e.strokes, keyLit: 0, flash: { colour: flashFor(e.q), at: now } };
+      return { ...was, stage: e.q + 1, strokes: e.strokes, keyLit: 0, flash: { colour: flashFor(e.q), at: now, whole: e.q >= 8 } };
     case 'whole':
       return { ...was, stage: 12, flash: { colour: 'white', at: now } };
     case 'infinity':
-      return { ...was, stage: 12, strokes: null, infinity: { outline: e.outline, interior: e.interior } };
+      return { ...was, stage: 12, strokes: null, infinity: { outline: e.outline, interior: e.interior, quietLog: e.quietLog ?? false } };
     case 'hidden':
       return { ...was, hidden: e.on };
     case 'fade':
@@ -81,7 +82,8 @@ const DARK_MS = 600;
 export function flashAt(
   colour: number | 'dark' | 'white',
   ms: number,
-): { area: 'view' | 'under' | 'screen'; colour: number; alpha: number } | null {
+  whole = false,
+): { area: 'view' | 'under' | 'screen'; blend: 'lighter' | 'source-over'; colour: number; alpha: number } | null {
   const t = Math.max(0, ms);
   if (colour === 'white') {
     const end = WHITE_PEAK_MS + WHITE_HOLD_MS + WHITE_FALL_MS;
@@ -92,13 +94,23 @@ export function flashAt(
         : t < WHITE_PEAK_MS + WHITE_HOLD_MS
           ? 1
           : 1 - ease((t - WHITE_PEAK_MS - WHITE_HOLD_MS) / WHITE_FALL_MS);
-    return { area: 'screen', colour: 0xffffff, alpha };
+    return { area: 'screen', blend: 'source-over', colour: 0xffffff, alpha };
   }
   const p = t / (colour === 'dark' ? DARK_MS : FLASH_MS);
   if (p >= 1) return null;
   const rise = Math.sin(Math.PI * p);
-  if (colour === 'dark') return { area: 'under', colour: 0, alpha: Math.min(1, rise * 1.15) };
-  return { area: 'view', colour, alpha: 0.5 * rise };
+  if (colour === 'dark') return { area: 'under', blend: 'source-over', colour: 0, alpha: Math.min(1, rise * 1.15) };
+  return { area: whole ? 'screen' : 'view', blend: 'lighter', colour, alpha: 0.5 * rise };
+}
+
+/** Where a shake moved the drawing `off` pixels (down, positive), the sky drawn again at this height to fill the edge opened. */
+export function edgeCopy(off: number, h: number): number | null {
+  return off > 0 ? -h : off < 0 ? h : null;
+}
+
+/** The words drawn again over the stars: the log's and the boxes', the log's left out while a quiet infinity shows. */
+export function shownWords(s: StarsState, t: { log: Rect; boxes: readonly Rect[] }): Rect[] {
+  return s.infinity?.quietLog ? [...t.boxes] : [t.log, ...t.boxes];
 }
 
 /** How long an answer's burning takes to eat through to where it stops (ms), and how often the tears are worked out. */
@@ -155,11 +167,13 @@ export class CodexStarsOverlay {
   private torn: { at: number; when: number; holes: HTMLCanvasElement; fringe: HTMLCanvasElement; ember: HTMLCanvasElement } | null = null;
   /** The plain screen coming back out of the black: since when. */
   private unfade: number | null = null;
+  /** The view shaken: how far moved, in the screen's pixels (codex.ts shake). */
+  private shake = 0;
 
-  /** `texts`: the screen's pixels whose words are drawn again over the stars (the log, the answer box's words). */
+  /** `texts`: the screen's pixels whose words are drawn again over the stars: the log's, the boxes' (shownWords). */
   constructor(
     private readonly target: HTMLCanvasElement,
-    private readonly texts: () => readonly Rect[],
+    private readonly texts: () => { log: Rect; boxes: readonly Rect[] },
   ) {
     this.overlay.style.cssText = 'position:absolute;z-index:1;pointer-events:none;display:none;';
     this.overlay.setAttribute('aria-hidden', 'true');
@@ -172,9 +186,10 @@ export class CodexStarsOverlay {
   /** What the ending tells it (fx.codexStars). */
   event(e: CodexStarsEvent): void {
     if (e.kind === 'shake') {
-      // Moved with the view, as the game's canvas scrolls under it: the stars shake as the walls did.
-      const k = this.target.getBoundingClientRect().height / 200;
-      this.overlay.style.transform = e.dy ? `translateY(${e.dy * k}px)` : '';
+      // Moved with the view, as the game's canvas scrolls under it: the stars shake as the walls did - drawn moved within
+      // the overlay, the edge opened filled with the sky (edgeCopy), so none of the screen under it shows (the owner's,
+      // 2026-12-13).
+      this.shake = e.dy;
       return;
     }
     const before = this.state;
@@ -194,7 +209,7 @@ export class CodexStarsOverlay {
     const showing = (s.on && !s.hidden) || this.unfade !== null;
     this.overlay.style.display = showing ? 'block' : 'none';
     if (!s.on) {
-      this.overlay.style.transform = '';
+      this.shake = 0;
       [this.sky, this.glow, this.lobes, this.torn] = [null, null, null, null];
       if (this.unfade === null) this.overlay.getContext('2d')?.clearRect(0, 0, this.overlay.width, this.overlay.height);
     }
@@ -257,9 +272,14 @@ export class CodexStarsOverlay {
     const s = this.state;
     if (!s.on || s.hidden) return;
     const [kx, ky] = [w / 320, h / 200];
+    // A shake: all drawn moved, what is laid over the whole screen reaching the edge opened too.
+    const off = Math.round(this.shake * ky);
+    ctx.translate(0, off);
+    const all = [0, -Math.abs(off), w, h + 2 * Math.abs(off)] as const;
+    const edge = edgeCopy(off, h);
     const t = (now - this.born) / 1000;
     const sinceAnswer = s.flash ? now - s.flash.at : Infinity;
-    const texts = this.texts();
+    const texts = shownWords(s, this.texts());
     const burnt = this.burnt(now);
     const consumed = burnt >= 11 - 1e-6;
     let sky: HTMLCanvasElement | null = null;
@@ -274,6 +294,7 @@ export class CodexStarsOverlay {
       sc.drawImage(torn.holes, 0, 0, w, h);
       sc.restore();
       ctx.drawImage(sky, 0, 0);
+      if (edge !== null) ctx.drawImage(sky, 0, edge);
       // The fringe on the screen's own pixels, then the ember's glow, flickering.
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(torn.fringe, 0, 0, w, h);
@@ -287,12 +308,13 @@ export class CodexStarsOverlay {
     }
     // Humility's black: all of the screen dark but the stars and the Codex - the stars drawn again over it, the
     // Codex's glow after.
-    const flash = s.flash ? flashAt(s.flash.colour, sinceAnswer) : null;
+    const flash = s.flash ? flashAt(s.flash.colour, sinceAnswer, s.flash.whole) : null;
     if (flash?.area === 'under') {
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = rgb(flash.colour, flash.alpha);
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(...all);
       if (sky) ctx.drawImage(sky, 0, 0);
+      if (sky && edge !== null) ctx.drawImage(sky, 0, edge);
     }
     // The strokes, or the infinity's outline, glowing; a phosphor's faint flicker. Not over the answer box while any
     // of the screen is left, which hides the game's own strokes where it lies over them; once all is consumed, the
@@ -329,20 +351,17 @@ export class CodexStarsOverlay {
     ctx.restore();
     ctx.globalAlpha = 1;
     if (consumed) this.words(ctx, texts, kx, ky, true);
-    if (flash?.area === 'view') {
-      ctx.globalCompositeOperation = 'lighter';
+    if (flash && flash.area !== 'under') {
+      ctx.globalCompositeOperation = flash.blend;
       ctx.fillStyle = rgb(flash.colour, flash.alpha);
-      ctx.fillRect(STARS_VIEW.x * kx, STARS_VIEW.y * ky, STARS_VIEW.w * kx, STARS_VIEW.h * ky);
-    } else if (flash?.area === 'screen') {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = rgb(flash.colour, flash.alpha);
-      ctx.fillRect(0, 0, w, h);
+      if (flash.area === 'view') ctx.fillRect(STARS_VIEW.x * kx, STARS_VIEW.y * ky, STARS_VIEW.w * kx, STARS_VIEW.h * ky);
+      else ctx.fillRect(...all);
     }
     // The voice's end: all of it, stars, symbol and words, into the black.
     if (s.fade !== null) {
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = `rgba(0,0,0,${ease((now - s.fade) / FADE_MS)})`;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(...all);
     }
     this.frame = requestAnimationFrame((n) => this.draw(n));
   }

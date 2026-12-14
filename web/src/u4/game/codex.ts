@@ -545,7 +545,8 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
     clearView(g);
     show(g, end.symbol);
     const outline = viewMask(readPicture(g.data.files, end.symbol, 'ega'));
-    tell(g, { kind: 'infinity', outline, interior: interiorOf(outline, STARS_VIEW.w, STARS_VIEW.h) });
+    // The log's words hidden under it where the voice speaks in its box (the owner's, 2026-12-13); kept where they are its.
+    tell(g, { kind: 'infinity', outline, interior: interiorOf(outline, STARS_VIEW.w, STARS_VIEW.h), quietLog: speech.speechOn(g) });
     playSetPiece(g, 'infinity'); // the Fanfare, played through, then Rule Britannia (music.ts)
   };
   if (chambers.get(g)?.stars) {

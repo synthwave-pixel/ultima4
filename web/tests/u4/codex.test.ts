@@ -1231,6 +1231,25 @@ describe('the vision in the stars (Remastered)', () => {
     ]);
   });
 
+  it('hides the log’s words under the infinity where the voice speaks in its box, not where they are its (the owner’s, 2026-12-13)', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      for (const play of [true, false]) {
+        const { g, p, use } = atCodex();
+        remasteredOn(g);
+        if (play) [g.inPlay, g.options.dialog] = [true, 'play'];
+        let quiet: boolean | undefined;
+        p.fx.codexStars = (e) => void (e.kind === 'infinity' && (quiet = e.quietLog));
+        script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+        if (play) readsPages(g, p);
+        await ranOut(useItem(g, use, 'stones')).catch(() => {});
+        expect(quiet).toBe(play);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('turns the Codex to the infinity under Infinity’s white, at its peak, the ending’s shakes after (the owner’s, 2026-12-13)', async () => {
     vi.stubGlobal('location', { reload: vi.fn() });
     try {
