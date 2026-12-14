@@ -596,6 +596,9 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   const beside = !!chambers.get(g)?.stars;
   for (const [i, text] of end.ending.slice(0, VOICE_PAGES).entries())
     await voice(g, view, text, true, beside ? { ...BESIDE, top: 1 + i } : undefined);
+  // Their boxes, beside the view, were framed over the screen's own frame (speech.ts frameBox), which putting them away
+  // does not draw again: the screen laid out again, the log kept, while the stars still cover it (the owner's, 2026-12-13).
+  if (beside) await g.play.relayout?.();
   // Home again: the stars into the black, held a moment, then gone, the plain screen back for the stone circle (the
   // owner's comedown, 2026-12-13); the overlay lifts the black off it.
   if (chambers.get(g)?.stars) {

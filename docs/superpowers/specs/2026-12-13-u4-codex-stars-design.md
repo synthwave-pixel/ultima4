@@ -194,3 +194,6 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   Courage a fight begun. The fire's sound is gone.
 - **The key's sound** (owner, 2026-12-13): the twister's rush (as a twister swallows a creature) plays as the key
   flashes, passage granted (soundMap.ts codexKey).
+- **The frame after the pages** (owner, 2026-12-13): the six pages' boxes beside the infinity were framed over the
+  screen's own frame, and putting them away left gaps once the stars faded. The screen is laid out again (the log
+  kept) right after the sixth page, while the stars still cover it.

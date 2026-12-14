@@ -1326,6 +1326,30 @@ describe('the vision in the stars (Remastered)', () => {
     }
   });
 
+  it('lays the screen out again under the stars once the pages beside the infinity are read: their boxes ate the frame (the owner’s, 2026-12-13)', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      const { g, p, use } = atCodex();
+      remasteredOn(g);
+      [g.inPlay, g.options.dialog] = [true, 'play'];
+      const seen: string[] = [];
+      let pages = 0;
+      g.play = { ...g.play, relayout: () => (seen.push(`relayout after ${pages}`), Promise.resolve()) };
+      p.fx.codexStars = (e) => void (e.kind === 'fade' && seen.push('fade'));
+      script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+      const next = p.next!;
+      p.next = () => {
+        if (!speech.waitsForKey(g)) return next();
+        if (speech.boxShown(g)?.left === 24) pages++;
+        return Pad.A;
+      };
+      await ranOut(useItem(g, use, 'stones')).catch(() => {});
+      expect(seen.slice(0, 2)).toEqual(['relayout after 6', 'fade']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('hides the log’s words under the infinity where the voice speaks in its box, not where they are its (the owner’s, 2026-12-13)', async () => {
     vi.stubGlobal('location', { reload: vi.fn() });
     try {
