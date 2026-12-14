@@ -35,7 +35,8 @@ import { playSetPiece } from './music.ts';
 import { noAura } from './aura.ts';
 import { voiceView } from './abyss.ts';
 import { ITEM } from './search.ts';
-import { matches, readWord, rubOut } from './talk.ts';
+import { boxed, matches, paragraph, readWord, rubOut } from './talk.ts';
+import * as speech from '../../game/speech.ts';
 import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
 import { logFit } from './logFit.ts';
@@ -79,6 +80,8 @@ const MOST_LETTERS = 8;
 const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
 /** The ending's: the voice's pages before the vertigo; the stone circle's picture among exe.end.pictures. */
 const VOICE_PAGES = 6;
+/** The voice's box's rows (the Dialog setting's Play): from the view's third text row down to just above the answers' list. */
+const VOICE_ROWS = 11;
 /** end.pictures' Key of Three Parts, shown as the chamber opens. */
 const KEY = 11;
 const STONE_CIRCLE = 12;
@@ -126,6 +129,8 @@ export function drawChamber(g: U4Game): void {
   // A closed menu's box is gone with the view drawn again: its words are no longer redrawn over the stars.
   if (stars) d.chromeBox?.(null);
   for (const name of chambers.get(g)?.pictures ?? []) plot(g, name);
+  // The voice's box, where it is up, over the view drawn again (a syllable picked, an answer chosen, under it).
+  speech.redrawBox(g);
 }
 
 /** Gra_16 in the chamber: the picture drawn over the view, and kept for its redraws. */
@@ -334,6 +339,36 @@ async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
   }
 }
 
+/**
+ * The voice's words (the owner's, 2026-12-13): with the Dialog setting's Play, in the play area's box across the top
+ * of the view, as a shrine's visions are (shrine.ts vision) - the narration and the answers given the log's; with Log,
+ * the log's, as 1985 printed them. `read`: a page, read with a key (the box's arrow; in the log, aKey); else the box
+ * left up while the answer is chosen below it, put away by voiceDone.
+ */
+async function voice(g: U4Game, view: UseView, text: string, read: boolean): Promise<void> {
+  if (!speech.speechOn(g)) {
+    view.say(text);
+    if (read) await aKey(g);
+    return;
+  }
+  // No one in the view to keep clear of: the box as deep as the answers' list low in the view leaves room for, so a
+  // question is whole as it is answered.
+  speech.speakFrom(g, { dx: 0, dy: 0, rows: VOICE_ROWS });
+  speech.begin(g);
+  await boxed(g, [paragraph(text)]);
+  g.words.learn(g, text);
+  if (!read) return speech.listen(g);
+  await speech.end(g, true);
+  speech.speakFrom(g, null);
+}
+
+/** The voice's box put away, its question answered. */
+async function voiceDone(g: U4Game): Promise<void> {
+  if (!speech.speechOn(g)) return;
+  await speech.end(g, false);
+  speech.speakFrom(g, null);
+}
+
 /** The eleven's answers: the virtues, then the principles, capitalised as the virtues are. */
 function answers(g: U4Game): string[] {
   const exe = g.data.exe;
@@ -472,7 +507,7 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   tell(g, { kind: 'infinity', outline, interior: interiorOf(outline, STARS_VIEW.w, STARS_VIEW.h) });
   playSetPiece(g, 'infinity'); // the Fanfare, played through, then Rule Britannia (music.ts)
   await wait(g, 3);
-  for (const text of end.ending.slice(0, VOICE_PAGES)) await page(text);
+  for (const text of end.ending.slice(0, VOICE_PAGES)) await voice(g, view, text, true);
   // Home again: the stars into the black, held a moment, then gone, the plain screen back for the stone circle (the
   // owner's comedown, 2026-12-13); the overlay lifts the black off it.
   if (chambers.get(g)?.stars) {
@@ -551,8 +586,9 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     void playEffect(g, 'codexVoice');
     const passage = g.data.exe.codex.passage.toLowerCase();
     const word = await tries(g, view, async () => {
-      say(c.word);
+      await voice(g, view, c.word, false);
       const right = (await wordAnswered(g, view)).toLowerCase() === passage;
+      await voiceDone(g);
       if (!right) lightKey(g, 0);
       else if (g.options.input !== 'controller') {
         // Typed whole: the arms lit one after the other.
@@ -582,8 +618,10 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       say(c.asks);
       await wait(g, 2);
       const right = await tries(g, view, async () => {
-        say(end.questions[q]);
-        return answered(g, view, q);
+        await voice(g, view, end.questions[q], false);
+        const right = await answered(g, view, q);
+        await voiceDone(g);
+        return right;
       });
       if (!right) {
         await wait(g, 1);
@@ -606,15 +644,23 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     await shake(g);
     await shake(g);
     await wait(g, 5);
-    say(c.din);
-    await aKey(g);
+    // Above the din: the narration the log's, what the voice asks a page of its own (the box's, with Play).
+    const [din, ...asks] = c.din.split('\n\n');
+    if (speech.speechOn(g) && asks.length) {
+      say(din);
+      await voice(g, view, asks.join('\n\n'), true);
+    } else {
+      say(c.din);
+      await aKey(g);
+    }
     const infinity = g.data.exe.codex.infinity.toLowerCase();
     const known = await tries(
       g,
       view,
       async (again) => {
-        say(again ? c.wholeAgain : c.whole);
+        await voice(g, view, again ? c.wholeAgain : c.whole, false);
         const t = await infinityAnswered(g, view);
+        await voiceDone(g);
         return g.options.input === 'controller' ? t.toLowerCase() === infinity : t !== '' && matches(infinity, t);
       },
       [0, 3],

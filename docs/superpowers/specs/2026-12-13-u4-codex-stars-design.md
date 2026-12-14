@@ -125,3 +125,18 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   consumed, the whole Codex is drawn, the words over it.
 - **Fade to black, then home.** After the voice's sixth page the stars and the infinity fade to black (1 s), the black
   holds (0.4 s), then lifts off the plain screen (0.6 s) for the return home.
+
+## Revision (owner, 2026-12-13): the chamber's opening and the voice
+
+- **The altars ask in a small box.** At all eight Abyss altars, Virtue and Color are a two-column list low in the
+  view, as the Codex's answers are, not a full-height menu.
+- **The vision begins at the Key of Three Parts** (Remastered): the key is drawn over the Abyss corridor, and each
+  syllable of the Word picked lights one of its arms (the stem, then the lower right, then the lower left) with the
+  strokes' glow; a syllable rubbed out puts one out, a wrong Word puts them all out. Typed whole (Keyboard input), the
+  arms light one after the other.
+- **The tears burn from the middle of the Codex** outward.
+- **Half black under the words** in the stars: the log, the answer list and the voice's box.
+- **The voice in the play area's box** (the Dialog setting's Play, any look; Log unchanged): the Word's question, the
+  eleven questions, what the voice asks above the din (its own page), the infinity question, and the voice's six
+  closing pages. Narration and the answers given stay in the log, as at a shrine. With no one standing in the
+  chamber's view, the box may hold eleven rows (my call), so the longest question is whole while it is answered.

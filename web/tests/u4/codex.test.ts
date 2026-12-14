@@ -7,7 +7,7 @@ import { logFit } from '../../src/u4/game/logFit.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
-import { inChamber } from '../../src/u4/game/codex.ts';
+import { drawChamber, inChamber } from '../../src/u4/game/codex.ts';
 import { FADE_HOLD_MS, FADE_MS, interiorOf, keyArms, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import { picture } from '../../src/data/images.ts';
@@ -15,6 +15,7 @@ import { keys } from '../helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { pickerKeys, script } from './menuScript.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import * as speech from '../../src/game/speech.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { readWord } from '../../src/u4/game/talk.ts';
 
@@ -30,6 +31,11 @@ afterEach(() => {
 });
 
 const ranOut = (play: Promise<unknown>) => expect(play).rejects.toThrow(/ran out of keys/);
+/** Each page of the voice's box read with A as it waits (the Dialog setting's Play), the script's keys kept for the rest. */
+const readsPages = (g: ReturnType<typeof atCodex>['g'], p: ReturnType<typeof atCodex>['p']): void => {
+  const next = p.next!;
+  p.next = () => (speech.waitsForKey(g) ? Pad.A : next());
+};
 const VIRTUES = data.exe.names.slice(151, 159);
 const COLOURS = data.exe.items.stoneColours;
 const end = data.exe.end;
@@ -283,6 +289,7 @@ describe('the ending (C_3025)', () => {
         const { g, p } = atCodex();
         g.options.tileSet = look;
         script(g, p, [Pad.A, 'Use stones', ...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+        readsPages(g, p);
         await ranOut(new U4Play(g).run());
         expect(reload).toHaveBeenCalledTimes(1);
         expect(p.log.replace(/\s+/g, '')).toContain(end.congratulations[1].replace(/\s+/g, ''));
@@ -823,6 +830,76 @@ describe('the answers the party knows, marked (the owner’s, 2026-12-11)', () =
   });
 });
 
+describe('the voice in the play area’s box (the Dialog setting’s Play; the owner’s, 2026-12-13)', () => {
+  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity'];
+  const flat = (t: string): string => t.replace(/\s+/g, ' ').trim();
+
+  it('asks the Word, the eleven and infinity, and speaks its six pages, in the box: none of it in the log', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      const { g, p, said, use } = atCodex();
+      g.inPlay = true;
+      g.options.dialog = 'play';
+      const boxAt: Record<string, boolean> = {};
+      let asked: string | null = null;
+      // The view drawn again as the play screen draws it (the chamber's), the box drawn again over it each time.
+      let framed = false;
+      let wiped = 0;
+      p.draw.chromeSpeech = (r) => void (framed ||= r !== null);
+      use.draw = () => {
+        framed = false;
+        drawChamber(g);
+        if (speech.boxShown(g) && !framed) wiped++;
+      };
+      // The six pages read in the box, not as the log's (aKey): their keys the box's.
+      script(g, p, [...RIGHT(), ...Array<number>(11 - VOICE_PAGES_SEEN).fill(Pad.A)]);
+      readsPages(g, p);
+      const next = p.next!;
+      p.next = () => {
+        const m = g.menuShown;
+        if (m && !(m.title in boxAt)) boxAt[m.title] = speech.boxShown(g) !== null;
+        // The question whole in the box as it is answered, none of it paged away (the last's the longest).
+        const b = speech.boxShown(g);
+        if (m?.title === 'Answer:' && b && asked === null)
+          asked = p.rows
+            .slice(b.top, b.top + b.height)
+            .map((r) => r.slice(b.left, b.left + b.width).join(''))
+            .join(' ');
+        return next();
+      };
+      await ranOut(useItem(g, use, 'stones'));
+      // Up while each is answered: the Word's syllables, the eleven's list, the last answer's.
+      expect(boxAt).toMatchObject({ 'Word:': true, Answer: true, 'Answer:': true });
+      expect(flat(asked ?? '')).toBe(flat(c.whole));
+      // Drawn again over the view each time it is redrawn under it (a syllable picked, an answer chosen).
+      expect(wiped).toBe(0);
+      // Above the din: the narration the log's, what the voice asks the box's first page.
+      const [din, dinAsks] = c.din.split('\n\n');
+      const voiced = [c.word, ...end.questions, dinAsks, c.whole, ...end.ending.slice(0, VOICE_PAGES_SEEN)];
+      for (const text of voiced) {
+        expect(said.map(flat)).not.toContain(flat(text));
+        expect(flat(p.log)).toContain(flat(text));
+      }
+      // The rest is the log's, as at a shrine: the narration, the answers given.
+      expect(said).toContain(c.darkness);
+      expect(said).toContain(din);
+      expect(said).toContain(ALL[0]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps it all in the log with the Dialog setting’s Log', async () => {
+    const { g, p, said, use } = atCodex();
+    g.inPlay = true;
+    g.options.dialog = 'log';
+    script(g, p, [...ALTAR, ...WORD, ...ALL.slice(0, 2)]);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(said).toContain(c.word);
+    expect(said).toContain(end.questions[1]);
+  });
+});
+
 describe('the vision in the stars (Remastered)', () => {
   const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity'];
   const remasteredOn = (g: ReturnType<typeof atCodex>['g']): void => {
@@ -903,12 +980,11 @@ describe('the vision in the stars (Remastered)', () => {
   it('begins at the Key of Three Parts, an arm lit at each syllable said, the arms gone as the questions begin', async () => {
     const { g, p, use } = atCodex();
     remasteredOn(g);
-    const events = told(p);
+    const events: CodexStarsEvent[] = [];
     let menuAtStart: string | null | undefined;
-    const tell = p.fx.codexStars!;
     p.fx.codexStars = (e) => {
       if (e.kind === 'start') menuAtStart = g.menuShown?.title ?? null;
-      tell(e);
+      events.push(e);
     };
     script(g, p, [...ALTAR, ...WORD]);
     await ranOut(useItem(g, use, 'stones'));

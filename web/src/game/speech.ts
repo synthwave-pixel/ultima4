@@ -64,10 +64,11 @@ export function talkMenuRows(dx: number, dy: number): { first: number; last: num
 
 /**
  * Who speaks, squares from the party, where it is not the townsman talked to (g.talk.npc): a guard, a prisoner, the
- * old man at the camp (merchantSpeech.ts withSpeaker); null for the townsman.
+ * old man at the camp (merchantSpeech.ts withSpeaker); null for the townsman. `rows`: the most the box may hold where
+ * no one stands in the view to keep it clear of (Ultima IV's Codex chamber, its voice), rather than placement's.
  */
-const speakers = new WeakMap<GameCore, { dx: number; dy: number }>();
-export function speakFrom(g: GameCore, at: { dx: number; dy: number } | null): void {
+const speakers = new WeakMap<GameCore, { dx: number; dy: number; rows?: number }>();
+export function speakFrom(g: GameCore, at: { dx: number; dy: number; rows?: number } | null): void {
   if (at) speakers.set(g, at);
   else speakers.delete(g);
 }
@@ -90,7 +91,7 @@ export function useSpeaker(g: GameCore, s: Speaker): void {
 }
 
 /** Where whoever speaks stands, squares from the party: the speaker set (speakFrom), else the one talked to. */
-function speaker(g: GameCore): { dx: number; dy: number } {
+function speaker(g: GameCore): { dx: number; dy: number; rows?: number } {
   return speakers.get(g) ?? speakersOf.get(g)?.at() ?? { dx: 0, dy: 0 };
 }
 
@@ -116,8 +117,9 @@ export const speechOn = (g: GameCore): boolean => g.options.dialog === 'play' &&
  */
 export function begin(g: GameCore): void {
   if (!speechOn(g)) return;
-  const { dx, dy } = speaker(g);
+  const { dx, dy, rows } = speaker(g);
   const place = placement(dx, dy);
+  if (rows) place.rows = rows;
   const was = talks.get(g);
   talks.set(g, { place, shown: was?.shown ?? null });
   putAway(g, true);
