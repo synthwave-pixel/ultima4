@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import {
   burnTimes,
+  keyArms,
   CYCLE,
   flashFor,
   glowFor,
@@ -80,11 +81,14 @@ describe('the Codex vision model', () => {
     expect(Math.max(...t)).toBeLessThan(11);
     all.filter((i) => !inView(i)).forEach((i) => expect(t[i]).toBeGreaterThanOrEqual(4));
     all.filter(inText).forEach((i) => expect(t[i]).toBeGreaterThanOrEqual(8));
-    // The first answer's holes: some, in the view, above where the answer box lies.
+    // The first answer's holes: some, from the middle of the Codex (the view's) outward (the owner's, 2026-12-13).
     const first = all.filter((i) => t[i] < 1);
     expect(first.length).toBeGreaterThan(300);
     expect(first.length).toBeLessThan(3000);
-    first.forEach((i) => expect(Math.floor(i / 320)).toBeLessThan(116));
+    const [mx, my] = [STARS_VIEW.x + STARS_VIEW.w / 2, STARS_VIEW.y + STARS_VIEW.h / 2];
+    expect(first).toContain(my * 320 + mx);
+    const mean = (f: (i: number) => number) => first.reduce((a, i) => a + f(i), 0) / first.length;
+    expect(Math.hypot(mean((i) => i % 320) - mx, mean((i) => Math.floor(i / 320)) - my)).toBeLessThan(8);
     // More at every answer.
     for (let s = 1; s < 11; s++) expect(all.filter((i) => t[i] < s + 1).length).toBeGreaterThan(all.filter((i) => t[i] < s).length);
   });
@@ -115,5 +119,22 @@ describe('the Codex vision model', () => {
     seen.slice(1).forEach((n) => expect(n).toBeGreaterThan(0));
     expect(tears(t, 0).every((k) => k === TEAR.whole)).toBe(true);
     expect(tears(t, 11).every((k) => k === TEAR.hole)).toBe(true);
+  });
+
+  it('parts the Key of Three Parts into its arms: the stem first, then clockwise, every lit pixel in one', () => {
+    const key = viewMask(readPicture(data.files, data.exe.end.pictures[11], 'ega'));
+    const arms = keyArms(key);
+    expect(arms).toHaveLength(3);
+    const side = STARS_VIEW.w;
+    const centre = (m: Uint8Array) => {
+      let [x, y, n] = [0, 0, 0];
+      m.forEach((v, i) => v && ((x += i % side), (y += Math.floor(i / side)), n++));
+      return [x / n, y / n];
+    };
+    key.forEach((v, i) => expect(arms.filter((a) => a[i]).length).toBe(v ? 1 : 0));
+    arms.forEach((a) => expect(a.some((v) => v)).toBe(true));
+    const [top, right, left] = arms.map(centre);
+    expect(top[1]).toBeLessThan(Math.min(right[1], left[1]));
+    expect(right[0]).toBeGreaterThan(left[0]);
   });
 });

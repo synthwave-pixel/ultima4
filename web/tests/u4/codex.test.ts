@@ -8,7 +8,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { inChamber } from '../../src/u4/game/codex.ts';
-import { FADE_HOLD_MS, FADE_MS, interiorOf, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
+import { FADE_HOLD_MS, FADE_MS, interiorOf, keyArms, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import { picture } from '../../src/data/images.ts';
 import { keys } from '../helpers.ts';
@@ -859,7 +859,7 @@ describe('the vision in the stars (Remastered)', () => {
       };
       script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
       await ranOut(useItem(g, use, 'stones'));
-      expect(events.map((e) => e.kind).filter((k) => k !== 'shake')).toEqual([
+      expect(events.map((e) => e.kind).filter((k) => k !== 'shake' && k !== 'key')).toEqual([
         'start',
         ...Array<string>(11).fill('answer'),
         'whole',
@@ -871,14 +871,16 @@ describe('the vision in the stars (Remastered)', () => {
       // Gone by the page of the return home, the stone circle on the plain screen.
       expect(saidAtEnd).toContain(end.ending[VOICE_PAGES_SEEN - 1]);
       expect(saidAtEnd).not.toContain(end.ending[VOICE_PAGES_SEEN]);
-      events.forEach((e, i) => {
-        if (e.kind !== 'answer') return;
-        const q = i - 1;
-        expect(e.q).toBe(q);
-        const want = new Uint8Array(176 * 176);
-        for (const name of end.pictures.slice(0, q + 1)) viewMask(readPicture(data.files, name, 'ega')).forEach((v, at) => (want[at] |= v));
-        expect(e.strokes).toEqual(want);
-      });
+      events
+        .filter((e) => e.kind === 'answer')
+        .forEach((e, q) => {
+          if (e.kind !== 'answer') return;
+          expect(e.q).toBe(q);
+          const want = new Uint8Array(176 * 176);
+          for (const name of end.pictures.slice(0, q + 1))
+            viewMask(readPicture(data.files, name, 'ega')).forEach((v, at) => (want[at] |= v));
+          expect(e.strokes).toEqual(want);
+        });
       const inf = events.find((e) => e.kind === 'infinity')!;
       if (inf.kind !== 'infinity') throw new Error('no infinity');
       expect(inf.outline).toEqual(viewMask(readPicture(data.files, end.symbol, 'ega')));
@@ -895,16 +897,42 @@ describe('the vision in the stars (Remastered)', () => {
     const wrong = ALL[3];
     script(g, p, [...ALTAR, ...WORD, ...ALL.slice(0, 2), wrong, wrong, wrong]);
     await useItem(g, use, 'stones');
-    expect(events.map((e) => e.kind)).toEqual(['start', 'answer', 'answer', 'end']);
+    expect(events.map((e) => e.kind).filter((k) => k !== 'key')).toEqual(['start', 'answer', 'answer', 'end']);
   });
 
-  it('tells nothing when the Word is refused: the vision never began', async () => {
+  it('begins at the Key of Three Parts, an arm lit at each syllable said, the arms gone as the questions begin', async () => {
+    const { g, p, use } = atCodex();
+    remasteredOn(g);
+    const events = told(p);
+    let menuAtStart: string | null | undefined;
+    const tell = p.fx.codexStars!;
+    p.fx.codexStars = (e) => {
+      if (e.kind === 'start') menuAtStart = g.menuShown?.title ?? null;
+      tell(e);
+    };
+    script(g, p, [...ALTAR, ...WORD]);
+    await ranOut(useItem(g, use, 'stones'));
+    // Begun before the Word is asked: the key over the corridor.
+    expect(events[0].kind).toBe('start');
+    expect(menuAtStart).toBeNull();
+    const arms = keyArms(viewMask(readPicture(data.files, end.pictures[11], 'ega')));
+    const keys = events.flatMap((e) => (e.kind === 'key' ? [e] : []));
+    expect(keys.map((e) => e.n)).toEqual([1, 2, 3, 0]);
+    keys.slice(0, 3).forEach((e, k) => {
+      const want = new Uint8Array(176 * 176);
+      arms.slice(0, k + 1).forEach((a) => a.forEach((v, i) => (want[i] |= v)));
+      expect(e.lit).toEqual(want);
+    });
+  });
+
+  it('puts the key’s arms out at a wrong Word, and ends the vision when the Word is refused', async () => {
     const { g, p, use } = atCodex();
     remasteredOn(g);
     const events = told(p);
     script(g, p, [...ALTAR, 'cor', 'amo', 'ver', 'cor', 'amo', 'ver', 'cor', 'amo', 'ver']);
     await useItem(g, use, 'stones');
-    expect(events).toEqual([]);
+    const once = ['key 1', 'key 2', 'key 3', 'key 0'];
+    expect(events.map((e) => (e.kind === 'key' ? `key ${e.n}` : e.kind))).toEqual(['start', ...once, ...once, ...once, 'end']);
   });
 
   it('hides it under the Pause menu and brings it back on Resume', async () => {
@@ -913,7 +941,7 @@ describe('the vision in the stars (Remastered)', () => {
     const events = told(p);
     script(g, p, [Pad.A, 'Use stones', ...ALTAR, ...WORD, ...ALL.slice(0, 5), Pad.Start, 'Resume']);
     await ranOut(new U4Play(g).run());
-    expect(events.map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind))).toEqual([
+    expect(events.filter((e) => e.kind !== 'key').map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind))).toEqual([
       'start',
       ...Array<string>(5).fill('answer'),
       'hidden true',
@@ -950,7 +978,7 @@ describe('the vision in the stars (Remastered)', () => {
       return next();
     };
     await ranOut(new U4Play(g).run());
-    expect(events.map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind))).toEqual([
+    expect(events.filter((e) => e.kind !== 'key').map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind))).toEqual([
       'start',
       'answer',
       'answer',

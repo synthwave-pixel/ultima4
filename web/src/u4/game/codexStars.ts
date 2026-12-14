@@ -29,7 +29,33 @@ export type CodexStarsEvent =
   | { kind: 'shake'; dy: number }
   /** The voice's last page before home: all into the black, over FADE_MS, before the plain screen comes back. */
   | { kind: 'fade' }
+  /** The Key of Three Parts as the Word is said: `n` of its arms lit (keyArms), `lit` their mask; 0 none. */
+  | { kind: 'key'; lit: Uint8Array; n: number }
   | { kind: 'end' };
+
+/**
+ * The Key of Three Parts' picture (the view's mask) parted into its arms, lit one at a time as the Word is said (the
+ * owner's, 2026-12-13): by their angle from the key's middle, a third of the turn each - the stem first, straight up,
+ * then clockwise, the lower right and the lower left.
+ */
+export function keyArms(mask: Uint8Array, side = STARS_VIEW.w): Uint8Array[] {
+  let [cx, cy, n] = [0, 0, 0];
+  mask.forEach((v, i) => {
+    if (!v) return;
+    cx += i % side;
+    cy += Math.floor(i / side);
+    n++;
+  });
+  [cx, cy] = [cx / Math.max(1, n), cy / Math.max(1, n)];
+  const arms = [0, 1, 2].map(() => new Uint8Array(mask.length));
+  mask.forEach((v, i) => {
+    if (!v) return;
+    // Clockwise from straight up, in turns (0-1); the stem's third centred on 0.
+    const turn = (Math.atan2((i % side) - cx, cy - Math.floor(i / side)) / (2 * Math.PI) + 1 + 1 / 6) % 1;
+    arms[Math.min(2, Math.floor(turn * 3))][i] = 1;
+  });
+  return arms;
+}
 
 /** The fade to black at the voice's end (ms), and the black held after it before home. */
 export const FADE_MS = 1000;
@@ -93,18 +119,6 @@ export function interiorOf(outline: Uint8Array, w: number, h: number): Uint8Arra
   return outline.map((v, i) => (v || outside[i] ? 0 : 1));
 }
 
-/** A small seeded generator (mulberry32): the same tears every time. */
-function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const hash = (x: number, y: number, s: number): number =>
   (((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(s, 83492791)) >>> 0) % 10007) / 10007;
 
@@ -125,15 +139,15 @@ const H = 200;
 
 /**
  * When each of the screen's pixels burns through to the stars, in answers (0-11: a pixel whose time is under the
- * answers given is a hole). The view first, from a few places above where the answer box lies; the frame and the
+ * answers given is a hole). The view first, from the middle of the Codex outward; the frame and the
  * status panel from the fourth, spreading out from the view; the log - the text panel, where the questions are asked
  * - from the eighth; all of it before the eleventh is done, so the last question, infinity's, is asked among the stars.
  * The front wanders by the lava's noise, broad and fine, so each tear is ragged; within each part the pixels are
  * ranked, so how much has burnt by each answer is the same whatever the noise.
  */
 export function burnTimes(): Float32Array {
-  const rnd = seeded(0xc0de5);
-  const origins = [0, 1, 2].map(() => [24 + rnd() * 144, 16 + rnd() * 64]);
+  // From the middle of the Codex (the view's) outward (the owner's, 2026-12-13).
+  const origins = [[STARS_VIEW.x + STARS_VIEW.w / 2, STARS_VIEW.y + STARS_VIEW.h / 2]];
   const broad = noise(0x1a7a, 11);
   const fine = noise(0x2b8b, 3);
   const v = STARS_VIEW;

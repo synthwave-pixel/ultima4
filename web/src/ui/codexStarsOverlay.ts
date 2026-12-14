@@ -24,9 +24,11 @@ export interface StarsState {
   hidden: boolean;
   /** When the fade to black began, at the voice's end. */
   fade: number | null;
+  /** The key's arms lit as the Word is said (0-3), before the questions: its glow grows with each. */
+  keyLit: number;
 }
 
-const OFF: StarsState = { on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false, fade: null };
+const OFF: StarsState = { on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false, fade: null, keyLit: 0 };
 
 /** The state after event `e` at `now` (ms); a missing state is off. Off, only the start is heard. */
 export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: number): StarsState {
@@ -36,7 +38,7 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
   if (!was.on) return was;
   switch (e.kind) {
     case 'answer':
-      return { ...was, stage: e.q + 1, strokes: e.strokes, flash: { colour: flashFor(e.q), at: now } };
+      return { ...was, stage: e.q + 1, strokes: e.strokes, keyLit: 0, flash: { colour: flashFor(e.q), at: now } };
     case 'whole':
       return { ...was, stage: 12, flash: { colour: 0xffffff, at: now } };
     case 'infinity':
@@ -45,6 +47,8 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
       return { ...was, hidden: e.on };
     case 'fade':
       return { ...was, fade: now };
+    case 'key':
+      return { ...was, strokes: e.n ? e.lit : null, keyLit: e.n };
     case 'shake':
       return was;
   }
@@ -215,6 +219,7 @@ export class CodexStarsOverlay {
     const sinceAnswer = s.flash ? now - s.flash.at : Infinity;
     const texts = this.texts();
     const burnt = this.burnt(now);
+    const consumed = burnt >= 11 - 1e-6;
     if (burnt > 0) {
       const torn = this.tornAt(burnt, now);
       // The stars, kept to the holes.
@@ -235,12 +240,11 @@ export class CodexStarsOverlay {
       ctx.drawImage(torn.ember, 0, 0, w, h);
       ctx.globalAlpha = 1;
       // The words over it all again, never under a tear's edge.
-      this.words(ctx, texts, kx, ky);
+      if (!consumed) this.words(ctx, texts, kx, ky, true);
     }
     // The strokes, or the infinity's outline, glowing; a phosphor's faint flicker. Not over the answer box while any
     // of the screen is left, which hides the game's own strokes where it lies over them; once all is consumed, the
     // whole of the Codex among the stars, the words over it.
-    const consumed = burnt >= 11 - 1e-6;
     ctx.save();
     if (!consumed) {
       const clear = new Path2D();
@@ -272,7 +276,7 @@ export class CodexStarsOverlay {
     }
     ctx.restore();
     ctx.globalAlpha = 1;
-    if (consumed) this.words(ctx, texts, kx, ky);
+    if (consumed) this.words(ctx, texts, kx, ky, true);
     if (s.flash) {
       const dark = s.flash.colour === 'dark';
       const p = Math.max(0, sinceAnswer) / (dark ? DARK_MS : FLASH_MS);
@@ -301,8 +305,14 @@ export class CodexStarsOverlay {
   /**
    * The words over what the overlay has drawn: the game's own pixels in `texts`, the lighter of the two, so their
    * black lets the stars, the embers and the glow through. (Where nothing has burnt, they are what shows anyway.)
+   * `scrim`: half black under them first, so the fire and the glow behind do not crowd them (the owner's, 2026-12-13).
    */
-  private words(ctx: CanvasRenderingContext2D, texts: readonly Rect[], kx: number, ky: number): void {
+  private words(ctx: CanvasRenderingContext2D, texts: readonly Rect[], kx: number, ky: number, scrim: boolean): void {
+    if (scrim) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      for (const r of texts) ctx.fillRect(r.x * kx, r.y * ky, r.w * kx, r.h * ky);
+    }
     ctx.globalCompositeOperation = 'lighten';
     const [sx, sy] = [this.target.width / 320, this.target.height / 200];
     for (const r of texts) ctx.drawImage(this.target, r.x * sx, r.y * sy, r.w * sx, r.h * sy, r.x * kx, r.y * ky, r.w * kx, r.h * ky);
@@ -375,7 +385,7 @@ export class CodexStarsOverlay {
     const mask = s.infinity?.outline ?? s.strokes;
     if (!mask) return null;
     if (this.glow) return this.glow;
-    const { halo, strength } = glowFor(s.stage);
+    const { halo, strength } = glowFor(Math.max(s.stage, s.keyLit * 4));
     const pad = Math.ceil(Math.max(2, halo * 3) * kx);
     const c = document.createElement('canvas');
     [c.width, c.height] = [Math.round(STARS_VIEW.w * kx) + pad * 2, Math.round(STARS_VIEW.h * ky) + pad * 2];

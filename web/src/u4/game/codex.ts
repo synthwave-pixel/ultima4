@@ -40,7 +40,7 @@ import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
 import { logFit } from './logFit.ts';
 import { knownInk } from './karma/tint.ts';
-import { FADE_HOLD_MS, FADE_MS, interiorOf, STARS_VIEW, starsShown, viewMask, type CodexStarsEvent } from './codexStars.ts';
+import { FADE_HOLD_MS, FADE_MS, interiorOf, keyArms, STARS_VIEW, starsShown, viewMask, type CodexStarsEvent } from './codexStars.ts';
 import { corridorOf, drawCorridor } from './corridorView.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
@@ -48,11 +48,11 @@ interface Chamber {
   was: number;
   pictures: string[];
   /**
-   * Remastered's vision in the stars (codexStars.ts), once the questions have begun: the Abyss's corridor behind the
-   * strokes until infinity is answered (the view then all stars), and the strokes so far as the view's mask, told the
-   * screen at each answer. Null in every other look.
+   * Remastered's vision in the stars (codexStars.ts), from the Key of Three Parts on: the Abyss's corridor behind the
+   * key and the strokes until infinity is answered (the view then all stars), the key's arms lit as the Word is said,
+   * and the strokes so far as the view's mask, told the screen at each answer. Null in every other look.
    */
-  stars: { strokes: Uint8Array; corridor: boolean } | null;
+  stars: { strokes: Uint8Array; corridor: boolean; keyLit: number } | null;
 }
 const chambers = new WeakMap<U4Game, Chamber>();
 
@@ -79,6 +79,8 @@ const MOST_LETTERS = 8;
 const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
 /** The ending's: the voice's pages before the vertigo; the stone circle's picture among exe.end.pictures. */
 const VOICE_PAGES = 6;
+/** end.pictures' Key of Three Parts, shown as the chamber opens. */
+const KEY = 11;
 const STONE_CIRCLE = 12;
 /** How long the congratulations stand before a press goes back to the title (Ultima V's 0x40 ticks). */
 const MOMENT_MS = 1500;
@@ -143,6 +145,22 @@ function endStars(g: U4Game): void {
   if (!ch?.stars) return;
   g.p.fx.codexStars?.({ kind: 'end' });
   ch.stars = null;
+}
+
+/** The Key of Three Parts' arms (keyArms), read once. */
+const armsOf = new WeakMap<U4Data, Uint8Array[]>();
+
+/** The key's first `n` arms lit, as the Word is said (Remastered; the owner's, 2026-12-13): told when it changes. */
+function lightKey(g: U4Game, n: number): void {
+  const stars = chambers.get(g)?.stars;
+  n = Math.min(3, n);
+  if (!stars || stars.keyLit === n) return;
+  stars.keyLit = n;
+  let arms = armsOf.get(g.data);
+  if (!arms) armsOf.set(g.data, (arms = keyArms(viewMask(readPicture(g.data.files, g.data.exe.end.pictures[KEY], 'ega')))));
+  const lit = new Uint8Array(STARS_VIEW.w * STARS_VIEW.h);
+  for (const arm of arms.slice(0, n)) arm.forEach((v, i) => (lit[i] |= v));
+  tell(g, { kind: 'key', lit, n });
 }
 
 /** Gra_10: the view cleared. */
@@ -245,9 +263,17 @@ const marksAll = (g: U4Game): boolean => g.options.rules === 'story';
  * ends at the line `done`, or chosen whole at the line `whole`, or once it is `length` letters. The word, or null
  * where B came with nothing picked.
  */
-async function spell(g: U4Game, view: UseView, title: string, menu: (picked: string) => Picks, length?: number): Promise<string | null> {
+async function spell(
+  g: U4Game,
+  view: UseView,
+  title: string,
+  menu: (picked: string) => Picks,
+  length?: number,
+  picked?: (n: number) => void,
+): Promise<string | null> {
   const picks: string[] = [];
   for (;;) {
+    picked?.(picks.length);
     const word = picks.join('');
     const { items, done, whole, full, at } = menu(word);
     const i = await chooseTwoColumns(g, `${title}${word ? ` ${word}` : ''}`, items, full && done !== undefined ? done : (at ?? 0));
@@ -267,6 +293,7 @@ async function spell(g: U4Game, view: UseView, title: string, menu: (picked: str
       return items[i].label;
     }
     picks.push(items[i].label);
+    picked?.(picks.length);
     typeIn(g, items[i].label);
     if (length !== undefined && picks.join('').length >= length) {
       typeIn(g, '\n');
@@ -300,7 +327,8 @@ async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
     return at < 0 ? { items } : { items, at };
   };
   for (;;) {
-    const word = await spell(g, view, 'Word:', lines, parts.join('').length);
+    // Each syllable said lights an arm of the key (Remastered), each rubbed out puts one out.
+    const word = await spell(g, view, 'Word:', lines, parts.join('').length, (n) => lightKey(g, n));
     if (word !== null) return word;
     if (!heard().length) return '';
   }
@@ -506,7 +534,13 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     say(c.darkness);
     playSetPiece(g, 'chamber'); // silent from the sudden darkness, the Upgrade's (music.ts)
     await wait(g, 4);
-    show(g, end.pictures[11]);
+    // Remastered's vision begun: the key over the Abyss's corridor, its arms to light as the Word is said.
+    if (starsShown(g)) {
+      chambers.get(g)!.stars = { strokes: new Uint8Array(STARS_VIEW.w * STARS_VIEW.h), corridor: true, keyLit: 0 };
+      g.p.fx.codexStars?.({ kind: 'start' });
+      clearView(g);
+    }
+    show(g, end.pictures[KEY]);
     if (![ITEM.keyC, ITEM.keyT, ITEM.keyL].every((b) => s.items & (1 << b))) {
       say(c.noKey);
       return await out(MOUTH);
@@ -518,7 +552,16 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     const passage = g.data.exe.codex.passage.toLowerCase();
     const word = await tries(g, view, async () => {
       say(c.word);
-      return (await wordAnswered(g, view)).toLowerCase() === passage;
+      const right = (await wordAnswered(g, view)).toLowerCase() === passage;
+      if (!right) lightKey(g, 0);
+      else if (g.options.input !== 'controller') {
+        // Typed whole: the arms lit one after the other.
+        for (let n = 1; n <= 3; n++) {
+          lightKey(g, n);
+          await wait(g, 2);
+        }
+      }
+      return right;
     });
     if (!word) return await notGranted();
     if (chambers.get(g)!.was !== 8) {
@@ -532,10 +575,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     }
     say(c.granted);
     await wait(g, 5);
-    if (starsShown(g)) {
-      chambers.get(g)!.stars = { strokes: new Uint8Array(STARS_VIEW.w * STARS_VIEW.h), corridor: true };
-      g.p.fx.codexStars?.({ kind: 'start' });
-    }
+    lightKey(g, 0);
     clearView(g);
     for (let q = 0; q < 11; q++) {
       await wait(g, 2);

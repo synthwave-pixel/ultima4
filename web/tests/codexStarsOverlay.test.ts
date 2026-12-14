@@ -7,7 +7,7 @@ describe('the Codex vision’s state', () => {
   const off = nextState(undefined, { kind: 'end' }, 0);
 
   it('is off before the start', () => {
-    expect(off).toMatchObject({ on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false, fade: null });
+    expect(off).toMatchObject({ on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false, fade: null, keyLit: 0 });
   });
 
   it('turns on at the start, steps a stage and flashes at each answer, and is gone at the end', () => {
@@ -34,6 +34,16 @@ describe('the Codex vision’s state', () => {
     let s = nextState(nextState(off, { kind: 'start' }, 0), { kind: 'answer', q: 10, strokes: m }, 1);
     s = nextState(nextState(s, { kind: 'whole' }, 2), { kind: 'infinity', outline, interior }, 3);
     expect(s).toMatchObject({ on: true, stage: 12, strokes: null, infinity: { outline, interior } });
+  });
+
+  it('glows the key’s lit arms, more for each, and drops them when the questions begin', () => {
+    const arms = new Uint8Array(176 * 176);
+    let s = nextState(nextState(off, { kind: 'start' }, 0), { kind: 'key', lit: arms, n: 2 }, 1);
+    expect(s).toMatchObject({ on: true, stage: 0, strokes: arms, keyLit: 2, flash: null });
+    s = nextState(s, { kind: 'key', lit: new Uint8Array(1), n: 0 }, 2);
+    expect(s).toMatchObject({ strokes: null, keyLit: 0 });
+    s = nextState(nextState(s, { kind: 'key', lit: arms, n: 3 }, 3), { kind: 'answer', q: 0, strokes: arms }, 4);
+    expect(s).toMatchObject({ stage: 1, keyLit: 0 });
   });
 
   it('fades to black at the voice’s end, the stars kept under it till the end', () => {

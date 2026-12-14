@@ -21,7 +21,7 @@
  */
 
 import { liftDungeonMap } from '../../game/dungeonMap.ts';
-import { choose } from '../../game/menu.ts';
+import { chooseTwoColumns } from '../../game/menu.ts';
 import { ABYSS, here, setCell } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { codexChamber } from './codex.ts';
@@ -66,7 +66,7 @@ const COLOUR_LETTERS = 11;
 export const onAbyssAltar = (g: U4Game): boolean => g.s.location === ABYSS && !g.battle && (here(g) & 0xf0) === ALTAR;
 
 /**
- * One of `words` answered: by a menu of the `offered` (their indexes; B none), or typed in Keyboard input and matched
+ * One of `words` answered: by a two-column list of the `offered` (their indexes; B none), or typed in Keyboard input and matched
  * on four letters (Escape or an empty line none). The index answered, -1 for a typed word none of them, null for none.
  * In Story and Modern the word `mark` (the level's own, where offered) is marked and the cursor starts on it (the
  * owner's, 2026-12-11: the answer is the party's to know - the virtues in the Abyss's order, the stone found for each).
@@ -87,7 +87,8 @@ async function answer(
   }
   const at = g.options.rules === 'classic' || mark === null ? -1 : offered.indexOf(mark);
   const ink = knownInk(g);
-  const i = await choose(
+  // A small box low in the view, two columns, as the Codex asks (the owner's, 2026-12-13): the altar in sight.
+  const i = await chooseTwoColumns(
     g,
     title,
     offered.map((k, n) => (n === at && ink !== undefined ? { label: words[k], colour: ink } : { label: words[k] })),

@@ -152,6 +152,22 @@ function onAltar(z: number): ReturnType<typeof party> & { use: UseView } {
 }
 
 describe('the altars (C_0311 at 0x18)', () => {
+  it('asks the virtue and the stone in a small box low in the view, two columns, as the Codex asks (the owner’s, 2026-12-13)', async () => {
+    for (const z of [0, 7]) {
+      const { g, p } = onAltar(z);
+      script(g, p, [Pad.A, 'Use stones', VIRTUES[z], COLOURS[z]]);
+      const next = p.next!;
+      const columns: Record<string, number | undefined> = {};
+      p.next = () => {
+        const m = g.menuShown;
+        if (m && (m.title === 'Virtue' || m.title === 'Color')) columns[m.title] = m.columns;
+        return next();
+      };
+      await ranOut(new U4Play(g).run());
+      expect(columns, `level ${z + 1}`).toEqual({ Virtue: 2, Color: 2 });
+    }
+  });
+
   it('asks the virtue then the stone, by pad, on every level: the altar a ladder down, a turn spent', async () => {
     for (let z = 0; z < 7; z++) {
       const { g, p } = onAltar(z);
