@@ -73,8 +73,9 @@ const deathBySex = (sex: number): string => (sex === 0x0c ? 'cue:DeathFemale' : 
  * The Codex's eleven right answers, each a sound heard on the adventure, at least vaguely its own (the owner's,
  * 2026-12-13: one sound for all grew tiresome): Honesty a spell's notes (Moonglow's mages); Compassion the healer's
  * cure; Valor a fight won (Jhelom); Justice a door shut (Yew's cells); Sacrifice the dead raised (a life given);
- * Honor a horse mounted (Trinsic's paladins); Spirituality a climb, rising (not the moongate: heard soon after);
- * Humility the shrine's chime (kneeling); Truth an orb touched; Love a torch lit (the candle); Courage a fight begun.
+ * Honor a new level from Lord British (the owner's pick: the raising's sound too); Spirituality a climb, rising (not
+ * the moongate: heard soon after); Humility the shrine's chime (kneeling); Truth the dearest spell's notes (the owner's
+ * pick); Love the whirlpool (the owner's); Courage a fight begun.
  */
 const CODEX_ANSWERS = [
   'spell5',
@@ -82,11 +83,11 @@ const CODEX_ANSWERS = [
   'victory1',
   'cue:DoorClose',
   'revive',
-  'cue:MountHorse',
+  'revive',
   'cue:Upwards',
   'shrine1',
-  'shock',
-  'cue:TorchIgnite',
+  'spell8',
+  'whirl',
   'cue:CombatStart',
 ] as const;
 const codexAnswer = (q: number): string => CODEX_ANSWERS[Math.max(0, Math.min(CODEX_ANSWERS.length - 1, q))];

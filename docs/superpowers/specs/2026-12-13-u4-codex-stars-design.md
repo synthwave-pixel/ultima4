@@ -189,5 +189,6 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **A sound for each right answer** (owner, 2026-12-13): one chime and the fire for all eleven grew tiresome. Each
   right answer now has a sound of its own from the adventure (soundMap.ts codexFlash, by the answer): Honesty a
   spell's notes, Compassion the healer's cure, Valor a fight won, Justice a door shut, Sacrifice the dead raised,
-  Honor a horse mounted, Spirituality a ladder climbed (not the moongate, heard soon after), Humility the shrine's
-  chime, Truth an orb touched, Love a torch lit, Courage a fight begun. The fire's sound is gone.
+  Honor a new level from Lord British (the raising's sound too, the owner's pick), Spirituality a ladder climbed (not
+  the moongate, heard soon after), Humility the shrine's chime, Truth the 45-point spell's notes, Love the whirlpool,
+  Courage a fight begun. The fire's sound is gone.

@@ -138,9 +138,11 @@ describe('Ultima IV’s effects map', () => {
 });
 
 describe('the Codex’s right answers (the owner’s, 2026-12-13)', () => {
-  it('sounds each of the eleven with a sound of its own from the adventure, none the moongate heard after', () => {
+  it('sounds each of the eleven with a sound from the adventure, none the moongate heard after', () => {
     const keys = Array.from({ length: 11 }, (_, q) => fx.suite('codexFlash', q));
-    expect(new Set(keys).size).toBe(11);
+    // Honor's the level up, Sacrifice's the raising: the one sound in the suites (the owner's picks, 2026-12-13).
+    expect(new Set(keys).size).toBe(10);
+    expect(keys).not.toContain('moongate');
     // Honesty to Humility, then Truth, Love and Courage.
     expect(keys).toEqual([
       'spell5',
@@ -148,11 +150,11 @@ describe('the Codex’s right answers (the owner’s, 2026-12-13)', () => {
       'victory1',
       'cue:DoorClose',
       'revive',
-      'cue:MountHorse',
+      fx.suite('levelUp'),
       'cue:Upwards',
       'shrine1',
-      'shock',
-      'cue:TorchIgnite',
+      fx.suite('castNotes', 45),
+      fx.suite('whirlpool'),
       'cue:CombatStart',
     ]);
     expect(MAP.codexFlash.args).toEqual(Array.from({ length: 11 }, (_, q) => q));
