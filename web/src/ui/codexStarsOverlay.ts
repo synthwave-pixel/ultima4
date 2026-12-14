@@ -55,7 +55,7 @@ const CYCLE_MS = 1500;
 const HALO = [170, 200, 255];
 
 const PLAN = chunkPlan();
-const STARS = makeStars(420, 0x5ca1ab1e);
+const STARS = makeStars(1400, 0x5ca1ab1e);
 
 const rgb = (c: number, a: number): string => `rgba(${c >> 16},${(c >> 8) & 0xff},${c & 0xff},${a})`;
 
@@ -82,6 +82,7 @@ export class CodexStarsOverlay {
   private glow: { canvas: HTMLCanvasElement; pad: number } | null = null;
   private lobes: { canvas: HTMLCanvasElement; tint: HTMLCanvasElement; pad: number } | null = null;
   private paths: { w: number; stage: number; old: Path2D; fresh: Path2D } | null = null;
+  private rims: { w: number; stage: number; old: HTMLCanvasElement; fresh: HTMLCanvasElement } | null = null;
 
   /** `texts`: the screen's pixels whose words are drawn again over the stars (the log, the answer box). */
   constructor(
@@ -107,7 +108,7 @@ export class CodexStarsOverlay {
     const showing = s.on && !s.hidden;
     this.overlay.style.display = showing ? 'block' : 'none';
     if (!s.on) {
-      [this.sky, this.glow, this.lobes, this.paths] = [null, null, null, null];
+      [this.sky, this.glow, this.lobes, this.paths, this.rims] = [null, null, null, null, null];
       this.overlay.getContext('2d')?.clearRect(0, 0, this.overlay.width, this.overlay.height);
     }
     if (showing) {
@@ -135,7 +136,7 @@ export class CodexStarsOverlay {
     o.style.height = `${height / dpr}px`;
     if (o.width !== width || o.height !== height) {
       [o.width, o.height] = [width, height];
-      [this.sky, this.glow, this.lobes, this.paths] = [null, null, null, null];
+      [this.sky, this.glow, this.lobes, this.paths, this.rims] = [null, null, null, null, null];
     }
   }
 
@@ -153,6 +154,7 @@ export class CodexStarsOverlay {
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, w, h);
     const sinceAnswer = s.flash ? now - s.flash.at : Infinity;
+    const texts = this.texts();
     if (s.stage > 0) {
       const sky = this.skyAt(w, h, t, kx);
       const paths = this.pathsAt(w, kx, ky, s.stage);
@@ -162,11 +164,21 @@ export class CodexStarsOverlay {
       ctx.restore();
       ctx.save();
       ctx.clip(paths.fresh);
-      ctx.globalAlpha = Math.min(1, sinceAnswer / BREAK_MS);
+      const broken = Math.min(1, sinceAnswer / BREAK_MS);
+      ctx.globalAlpha = broken;
       ctx.drawImage(sky, 0, 0);
       ctx.restore();
+      // Light at the broken edges, round the gaps as a whole.
+      const rims = this.rimsAt(w, h, kx, ky, s.stage, paths);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 0.9);
+      ctx.drawImage(rims.fresh, 0, 0);
+      ctx.globalAlpha *= 1 - broken;
+      ctx.drawImage(rims.old, 0, 0);
+      ctx.restore();
       // The words under the stars, again: the game's own pixels, lighter of the two, so its black lets the stars through.
-      for (const r of this.texts()) {
+      for (const r of texts) {
         ctx.save();
         ctx.clip(paths.all);
         ctx.beginPath();
@@ -178,7 +190,13 @@ export class CodexStarsOverlay {
         ctx.restore();
       }
     }
-    // The strokes, or the infinity's outline, glowing; a phosphor's faint flicker.
+    // The strokes, or the infinity's outline, glowing; a phosphor's faint flicker. Never over the answer box, which
+    // hides the game's own strokes where it lies over them.
+    ctx.save();
+    const clear = new Path2D();
+    clear.rect(0, 0, w, h);
+    for (const r of texts) clear.rect(r.x * kx, r.y * ky, r.w * kx, r.h * ky);
+    ctx.clip(clear, 'evenodd');
     const glow = this.glowAt(kx, ky);
     if (glow) {
       ctx.globalCompositeOperation = 'lighter';
@@ -201,6 +219,7 @@ export class CodexStarsOverlay {
       ctx.globalAlpha = 0.75;
       ctx.drawImage(lobes.tint, STARS_VIEW.x * kx - lobes.pad, STARS_VIEW.y * ky - lobes.pad);
     }
+    ctx.restore();
     ctx.globalAlpha = 1;
     if (s.flash) {
       const dark = s.flash.colour === 'dark';
@@ -276,8 +295,15 @@ export class CodexStarsOverlay {
         [x1 - jit(), y2 + jit()],
         [x1 - jit(), my + jit() - 1],
       ];
-      path.moveTo(pts[0][0] * kx, pts[0][1] * ky);
-      for (const [x, y] of pts.slice(1)) path.lineTo(x * kx, y * ky);
+      // A chunk of the view stays in it, a chunk of the frame on the screen: the rough edge never crosses the border.
+      const inView = x1 >= STARS_VIEW.x && y1 >= STARS_VIEW.y && x2 <= STARS_VIEW.x + STARS_VIEW.w && y2 <= STARS_VIEW.y + STARS_VIEW.h;
+      const [lo, hiX, hiY] = inView ? [STARS_VIEW.x, STARS_VIEW.x + STARS_VIEW.w, STARS_VIEW.y + STARS_VIEW.h] : [0, 320, 200];
+      const at = ([x, y]: number[]): [number, number] => [
+        Math.max(lo, Math.min(hiX, x)) * kx,
+        Math.max(inView ? STARS_VIEW.y : 0, Math.min(hiY, y)) * ky,
+      ];
+      path.moveTo(...at(pts[0]));
+      for (const p of pts.slice(1)) path.lineTo(...at(p));
       path.closePath();
     };
     const old = new Path2D();
@@ -288,6 +314,38 @@ export class CodexStarsOverlay {
     PLAN[stage].forEach((c) => add(fresh, c));
     this.paths = { w, stage, old, fresh };
     return { old, fresh, all: this.union(old, fresh) };
+  }
+
+  /**
+   * The rim of light round the gaps: a line along their edges, the part within them rubbed out, so only the outer edge
+   * of the gaps as a whole shows (no grid where neighbours meet). `old` the rim before this stage's chunks, `fresh` with them.
+   */
+  private rimsAt(
+    w: number,
+    h: number,
+    kx: number,
+    ky: number,
+    stage: number,
+    paths: { old: Path2D; fresh: Path2D; all: Path2D },
+  ): { old: HTMLCanvasElement; fresh: HTMLCanvasElement } {
+    const r = this.rims;
+    if (r?.w === w && r.stage === stage) return r;
+    const rim = (path: Path2D): HTMLCanvasElement => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [w, h];
+      const ctx = c.getContext('2d')!;
+      ctx.strokeStyle = 'rgba(190,210,255,0.55)';
+      ctx.shadowColor = 'rgba(160,190,255,0.8)';
+      ctx.shadowBlur = 3 * kx;
+      ctx.lineWidth = 1.6 * Math.min(kx, ky);
+      ctx.stroke(path);
+      ctx.shadowBlur = 0;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fill(path);
+      return c;
+    };
+    this.rims = { w, stage, old: rim(paths.old), fresh: rim(paths.all) };
+    return this.rims;
   }
 
   private union(a: Path2D, b: Path2D): Path2D {
@@ -340,7 +398,7 @@ export class CodexStarsOverlay {
     ctx.imageSmoothingEnabled = false;
     ctx.shadowColor = 'rgba(255,255,255,0.9)';
     ctx.shadowBlur = 4 * kx;
-    ctx.globalAlpha = 0.6;
+    ctx.globalAlpha = 0.85;
     ctx.drawImage(maskCanvas(inf.interior), pad, pad, STARS_VIEW.w * kx, STARS_VIEW.h * ky);
     const tint = document.createElement('canvas');
     [tint.width, tint.height] = [c.width, c.height];

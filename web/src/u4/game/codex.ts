@@ -49,9 +49,10 @@ interface Chamber {
   pictures: string[];
   /**
    * Remastered's vision in the stars (codexStars.ts), once the questions have begun: the Abyss's corridor behind the
-   * strokes, and the strokes so far as the view's mask, told the screen at each answer. Null in every other look.
+   * strokes until infinity is answered (the view then all stars), and the strokes so far as the view's mask, told the
+   * screen at each answer. Null in every other look.
    */
-  stars: { strokes: Uint8Array } | null;
+  stars: { strokes: Uint8Array; corridor: boolean } | null;
 }
 const chambers = new WeakMap<U4Game, Chamber>();
 
@@ -117,7 +118,7 @@ export function drawChamber(g: U4Game): void {
   const d = g.draw;
   d.pen = 0;
   d.fill(...VIEW);
-  const corridor = chambers.get(g)?.stars ? corridorOf(g) : null;
+  const corridor = chambers.get(g)?.stars?.corridor ? corridorOf(g) : null;
   if (corridor) drawCorridor(g, corridor, 0);
   for (const name of chambers.get(g)?.pictures ?? []) plot(g, name);
 }
@@ -517,7 +518,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     say(c.granted);
     await wait(g, 5);
     if (starsShown(g)) {
-      chambers.get(g)!.stars = { strokes: new Uint8Array(STARS_VIEW.w * STARS_VIEW.h) };
+      chambers.get(g)!.stars = { strokes: new Uint8Array(STARS_VIEW.w * STARS_VIEW.h), corridor: true };
       g.p.fx.codexStars?.({ kind: 'start' });
     }
     clearView(g);
@@ -569,6 +570,8 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       return await out(LAST_QUESTION);
     }
     tell(g, { kind: 'whole' });
+    const stars = chambers.get(g)?.stars;
+    if (stars) stars.corridor = false;
     await ending(g, view);
   } finally {
     g.play = playWas;

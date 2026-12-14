@@ -65,6 +65,13 @@ export function starAt(s: Star, t: number, w: number, h: number): { x: number; y
   return { x: px, y: py, r };
 }
 
+/** The haze's patches: where (a share of the canvas), how wide, what colour at the heart. */
+const HAZE: [number, number, number, string][] = [
+  [0.28, 0.3, 0.45, 'rgba(70,40,120,0.16)'],
+  [0.7, 0.62, 0.5, 'rgba(30,60,130,0.14)'],
+  [0.55, 0.15, 0.3, 'rgba(120,50,80,0.08)'],
+];
+
 const SPRITE = 64;
 const sprites = new Map<number, HTMLCanvasElement>();
 
@@ -103,11 +110,16 @@ function sprite(rgb: number): HTMLCanvasElement {
 export function drawStars(ctx: CanvasRenderingContext2D, stars: Star[], t: number, w: number, h: number): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const haze = ctx.createRadialGradient(w * 0.62, h * 0.4, 0, w * 0.62, h * 0.4, Math.max(w, h) * 0.6);
-  haze.addColorStop(0, 'rgba(60,50,110,0.10)');
-  haze.addColorStop(1, 'rgba(10,10,30,0)');
-  ctx.fillStyle = haze;
-  ctx.fillRect(0, 0, w, h);
+  // A faint haze, as of far nebulae, drifting with the field.
+  for (const [cx, cy, r, c] of HAZE) {
+    const x = w * (cx + 0.03 * Math.sin(t / 41 + cx * 9));
+    const y = h * (cy + 0.03 * Math.cos(t / 59 + cy * 7));
+    const haze = ctx.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * r);
+    haze.addColorStop(0, c);
+    haze.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, w, h);
+  }
   for (const s of stars) {
     const p = starAt(s, t, w, h);
     if (!p) continue;

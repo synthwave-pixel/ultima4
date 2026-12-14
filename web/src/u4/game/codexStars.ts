@@ -131,7 +131,8 @@ export function chunkPlan(): Chunk[][] {
       const inText = x < t.x + t.w && t.x < x + c.w && y < t.y + t.h && t.y < y + c.h;
       (inView ? view : inText ? text : ui).push(c);
     }
-  const origins = [0, 1, 2].map(() => [8 + rnd() * 176, 8 + rnd() * 176]);
+  // Above where the answer box lies, low in the view: the first breaks seen.
+  const origins = [0, 1, 2].map(() => [24 + rnd() * 144, 16 + rnd() * 72]);
   const order = (cells: Chunk[], around: number[][]): Chunk[] =>
     cells
       .map((c) => {
@@ -150,7 +151,7 @@ export function chunkPlan(): Chunk[][] {
       at = Math.min(n, upto);
     }
   };
-  deal(order(view, origins), 1, 12, 1.3, 1);
+  deal(order(view, origins), 1, 12, 1.2, 1);
   deal(order(ui, [[184, 100]]), 5, 11, 1, 1 - UI_KEPT);
   deal(order(text, [[t.x + t.w / 2, t.y + t.h]]), 9, 12, 1, 1);
   return plan;
