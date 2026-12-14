@@ -156,6 +156,9 @@ export const EFFECT_MAP = {
   orb: { what: 'An orb touched', speaker: { routine: 7, arg: 3 }, suite: 'shock' },
   foulWater: { what: "A fountain's foul water", speaker: { routine: 7, arg: 3 }, suite: 'status' },
   codexVoice: { what: "The Codex's voice (1985: none)", speaker: null, suite: 'cue:Invocation' },
+  codexFlash: { what: "A Codex answer right: its virtue's flash (Remastered; 1985: none)", speaker: null, suite: 'shrine2' },
+  codexFire: { what: 'The fire burning through, grown at a right answer (Remastered; 1985: none)', speaker: null, suite: 'cue:Immolate' },
+  codexWrong: { what: 'A Codex answer wrong, the Word too (1985: none)', speaker: null, suite: 'failure' },
 
   // The title (TITLE.EXE).
   dissolve: { what: 'Ultima IV dissolving in', speaker: 'dissolve', suite: null },
@@ -217,7 +220,12 @@ export const MUSIC_MAP = {
   peer: { what: "A gem's map, by Peer or the View spell (the Apple II's do_view: the shrine tune)", tune: U4Tune.Shrines, holds: 'prompt' },
   camp: { what: "Hole up and camp: silent (an ambush has the fight's tune, then silence again)", tune: U4Tune.None, holds: 'prompt' },
   death: { what: "The party dead: silent, till raised in Lord British's castle", tune: U4Tune.None, holds: 'prompt' },
-  chamber: { what: "The Codex's chamber, from its sudden darkness: silent (the Upgrade's)", tune: U4Tune.None, holds: 'prompt' },
+  chamber: {
+    what: "The Codex's chamber, from its sudden darkness: the shrine tune, looped (the owner's, 2026-12-13); the Upgrade (2001) silent, as it was",
+    tune: U4Tune.Shrines,
+    occasion: 'shrine',
+    holds: 'prompt',
+  },
   // The end.
   infinity: { what: 'The end: the Fanfare, played through once as the infinity is shown', tune: U4Tune.Fanfare, holds: 'end' },
   voice: {

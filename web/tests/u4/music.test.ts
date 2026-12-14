@@ -166,7 +166,7 @@ describe('Ultima IV’s music, by where the party is', () => {
       ['peer', T.Shrines, undefined],
       ['camp', T.None, undefined],
       ['death', T.None, undefined],
-      ['chamber', T.None, undefined],
+      ['chamber', T.Shrines, 'shrine'],
       ['title', T.Towns, 'title'],
       ['story', T.None, undefined],
       ['fair', T.Towns, 'introduction'],
@@ -269,7 +269,7 @@ describe('Ultima IV’s music, by where the party is', () => {
       peer: [T.Shrines, undefined, 'prompt'],
       camp: [T.None, undefined, 'prompt'],
       death: [T.None, undefined, 'prompt'],
-      chamber: [T.None, undefined, 'prompt'],
+      chamber: [T.Shrines, 'shrine', 'prompt'],
       infinity: [T.Fanfare, undefined, 'end'],
       voice: [T.RuleBritannia, 'closing', 'end'],
     });
@@ -374,6 +374,20 @@ describe('Ultima IV’s music, as the game plays', () => {
     expect(asked).toEqual([[T.Shops, undefined]]);
   });
 
+  it('plays the shrine tune, looped, in the Codex’s chamber; the Upgrade (2001) keeps its silence (the owner’s, 2026-12-13)', () => {
+    for (const [choice, tune, occasion] of [
+      ['classical', T.Shrines, 'shrine'],
+      ['electronic', T.Shrines, 'shrine'],
+      ['ambient', T.Shrines, 'shrine'],
+      ['upgrade', T.None, undefined],
+    ] as const) {
+      const { g, asked } = listening();
+      g.options.soundChoice = choice;
+      playSetPiece(g, 'chamber');
+      expect(last(asked), choice).toEqual([tune, occasion]);
+    }
+  });
+
   it('plays the shrine tune once the rune seats the party, and none without it', async () => {
     const { g, asked } = listening();
     const view = { say: () => {}, panel: () => {}, show: () => {}, draw: () => {}, idle: () => {} };
@@ -443,7 +457,7 @@ const ELEVEN = [...VIRTUES, ...data.exe.codex.principles.map((p) => p.charAt(0).
 const SIX = [2, 3, 4, 10, 11, 12, 5, 6, 7].reduce((a, b) => a | (1 << b), 0);
 
 describe('Ultima IV’s music at the end', () => {
-  it('is silent in the chamber, then the Fanfare as the infinity is shown, played through, then Rule Britannia', async () => {
+  it('plays the shrine tune in the chamber, then the Fanfare as the infinity is shown, played through, then Rule Britannia', async () => {
     vi.stubGlobal('location', { reload: () => {} });
     try {
       const { g, p, asked, slept } = listening();
@@ -461,7 +475,7 @@ describe('Ultima IV’s music at the end', () => {
       await ranOut(useItem(g, use, 'stones'));
       const at = asked.findIndex(([t]) => t === T.Fanfare);
       expect(asked.slice(at - 1, at + 2)).toEqual([
-        [T.None, undefined],
+        [T.Shrines, 'shrine'],
         [T.Fanfare, undefined],
         [T.RuleBritannia, 'closing'],
       ]);

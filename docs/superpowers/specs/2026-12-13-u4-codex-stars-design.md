@@ -149,3 +149,11 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **No lead-ins in Remastered** (owner, 2026-12-13): at the altars and the chamber's door, Remastered drops "A voice
   rings out:", "The Voice says:" and the "Color:" prompt (kept where the stone is typed, Keyboard input, as the
   prompt typed after); the voice's own words stand alone, in the box with Play, in the log with Log. Classic unchanged.
+- **Music and sounds** (owner, 2026-12-13): the shrine tune, looped, from the chamber's sudden darkness to the
+  infinity's Fanfare (the Upgrade (2001) Sound choice keeps its silence). Effects from the suites' own: a right
+  answer's flash (the second shrine sound) and the fire growing (Immolate) in Remastered; a wrong answer, the Word
+  too, the "failure" sound in any look (none in Upgrade, as 1985).
+- **"I ask again" is the voice's**: in the box with Play, up as long as the log's line waited.
+- **Where a wrong last answer sends the party** (Story and Modern; Classic as 1985, beside Lord British's castle):
+  Mondain to the volcanic isle at the Abyss's mouth (the skull's square is sea, so the mouth: my call); Home to the
+  start of the Avatar's virtue (their class), the game's own start squares; the others as 1985.

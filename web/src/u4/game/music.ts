@@ -15,7 +15,7 @@
 
 import type { MusicManifest } from '../../audio/tuneSet.ts';
 import { MUSIC_MAP, type MusicEntry, type MusicName } from '../audio/soundMap.ts';
-import { U4_TUNES } from '../audio/tunes.ts';
+import { U4_TUNES, U4Tune } from '../audio/tunes.ts';
 import type { U4Game } from './game.ts';
 
 const MUSIC: Readonly<Record<MusicName, MusicEntry>> = MUSIC_MAP;
@@ -59,8 +59,12 @@ export function placeMusic(g: U4Game): MusicName {
   return 'britannia';
 }
 
+/** The set pieces the Upgrade (2001) left silent where the other soundtracks play (the map's), kept silent with it. */
+const UPGRADE_SILENT: ReadonlySet<MusicName> = new Set(['chamber']);
+
 /** Ask for `name`'s tune, on its occasion. */
 function ask(g: U4Game, name: MusicName): void {
+  if (UPGRADE_SILENT.has(name) && g.options.soundChoice === 'upgrade') return g.sound.music(U4Tune.None, undefined);
   const { tune, occasion } = MUSIC[name];
   g.sound.music(tune, occasion);
 }

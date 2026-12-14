@@ -485,7 +485,7 @@ describe('the eleven and infinity', () => {
     }
     expect(end.returns[7]).toEqual([0xba, 0xab]);
     const { g, p, said, use } = atCodex();
-    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Karma', 'Home', 'Mondain']);
+    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, 'Karma', 'Home', 'Eternity']);
     await useItem(g, use, 'stones');
     expect(inOrder(said, [c.whole, c.notPure, c.wholeAgain, c.notPure, c.wholeAgain, c.notUniverse])).toBe(true);
     expect([g.s.location, g.s.x, g.s.y]).toEqual([0, 0x59, 0x6a]);
@@ -890,6 +890,24 @@ describe('the voice in the play area’s box (the Dialog setting’s Play; the o
     }
   });
 
+  it('says “I ask again” in the box too, as the question asked again', async () => {
+    const { g, p, said, use } = atCodex();
+    g.inPlay = true;
+    g.options.dialog = 'play';
+    let shown = false;
+    script(g, p, [...ALTAR, ...WORD, 'Truth', ALL[0]]);
+    readsPages(g, p);
+    const sleep = p.sleep.bind(p);
+    p.sleep = () => {
+      if (flat(p.log).includes(flat(c.notPure)) && speech.boxShown(g) && !g.menuShown) shown = true;
+      return sleep();
+    };
+    await ranOut(useItem(g, use, 'stones'));
+    expect(said).not.toContain(c.notPure);
+    expect(flat(p.log)).toContain(flat(c.notPure));
+    expect(shown).toBe(true);
+  });
+
   it('speaks “well versed” in the box too, the view waiting as long, no key asked', async () => {
     vi.stubGlobal('location', { reload: vi.fn() });
     try {
@@ -930,6 +948,65 @@ describe('the voice in the play area’s box (the Dialog setting’s Play; the o
     await ranOut(useItem(g, use, 'stones'));
     expect(said).toContain(c.word);
     expect(said).toContain(end.questions[1]);
+  });
+});
+
+describe('the last answer wrong: where the party is sent (the owner’s, 2026-12-13)', () => {
+  /** The party's square once sent out, answering `word` each time the infinity is asked. */
+  const sentFor = async (word: string, rules: 'story' | 'classic' = 'story', cls = 3): Promise<[number, number, number]> => {
+    const { g, p, use } = atCodex();
+    g.options.rules = rules;
+    g.s.members[0].cls = cls;
+    const tries = rules === 'classic' ? 1 : 3;
+    script(g, p, [...ALTAR, ...WORD, ...ALL, Pad.A, ...Array<string>(tries).fill(word)]);
+    await useItem(g, use, 'stones').catch((e: unknown) => {
+      if (!(e instanceof Error && /ran out of keys/.test(e.message))) throw e;
+    });
+    return [g.s.location, g.s.x, g.s.y];
+  };
+  const returns = data.exe.end.returns;
+
+  it('sends Mondain to the volcanic isle, at the Abyss’s mouth', async () => {
+    expect(await sentFor('Mondain')).toEqual([0, ...returns[12]]);
+  });
+
+  it('sends Home to where the game began: the start of the Avatar’s virtue (their class)', async () => {
+    for (const cls of [0, 3, 7]) expect(await sentFor('Home', 'story', cls), `class ${cls}`).toEqual([0, ...returns[cls]]);
+  });
+
+  it('sends the rest beside Lord British’s castle, as 1985', async () => {
+    for (const word of ['Sosaria', 'Karma', 'Eternity']) expect(await sentFor(word), word).toEqual([0, ...returns[11]]);
+  });
+});
+
+describe('the ending’s sounds (the owner’s, 2026-12-13)', () => {
+  /** The Codex's effects asked for, in order. */
+  const heard = (p: ReturnType<typeof atCodex>['p']): string[] => {
+    const names: string[] = [];
+    p.sound.named = (name) => (name.startsWith('codex') && names.push(name), Promise.resolve());
+    return names;
+  };
+
+  it('sounds each right answer’s flash and its fire growing (Remastered), and each wrong one (any look)', async () => {
+    for (const look of ['remastered', 'classic'] as const) {
+      const { g, p, use } = atCodex();
+      if (look === 'classic') g.options.tileSet = 'original';
+      const names = heard(p);
+      script(g, p, [...ALTAR, ...WORD, ALL[0], ALL[1], 'Truth', 'Truth', 'Truth']);
+      await useItem(g, use, 'stones').catch((e: unknown) => {
+        if (!(e instanceof Error && /ran out of keys/.test(e.message))) throw e;
+      });
+      const right = look === 'remastered' ? ['codexFlash', 'codexFire'] : [];
+      expect(names, look).toEqual(['codexVoice', ...right, ...right, 'codexWrong', 'codexWrong', 'codexWrong']);
+    }
+  });
+
+  it('sounds a wrong Word', async () => {
+    const { g, p, use } = atCodex();
+    const names = heard(p);
+    script(g, p, [...ALTAR, 'amo', 'ver', 'cor']);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(names).toEqual(['codexVoice', 'codexWrong']);
   });
 });
 

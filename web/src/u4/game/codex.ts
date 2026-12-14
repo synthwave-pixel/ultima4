@@ -208,10 +208,13 @@ async function tries(
   for (let i = 0; i < n; i++) {
     if (i > 0) {
       if (before) await wait(g, before);
-      view.say(g.data.exe.end.codex.notPure);
+      // The voice's (the box's, with Play), up as long as the log's line waited (the owner's, 2026-12-13).
+      await voice(g, view, g.data.exe.end.codex.notPure, false);
       await wait(g, after);
+      await voiceDone(g);
     }
     if (await ask(i > 0)) return true;
+    void playEffect(g, 'codexWrong'); // (the owner's, 2026-12-13)
   }
   return false;
 }
@@ -486,6 +489,19 @@ async function infinityChosen(g: U4Game, view: UseView): Promise<string> {
 }
 
 /**
+ * Where the last answer, wrong, sends the party (D_0BF0/D_0BFE's row): beside Lord British's castle, as 1985; but in
+ * Story and Modern (the owner's, 2026-12-13) Mondain to the volcanic isle, at the Abyss's mouth (the skull's square is
+ * the sea's), and Home to where the game began - the start of the Avatar's virtue, their class (newGame.ts: the rows
+ * for the eight virtues are TITLE.EXE's starts).
+ */
+function wrongWay(g: U4Game, answer: string): number {
+  if (g.options.rules === 'classic' || !answer) return LAST_QUESTION;
+  if (matches('mondain', answer)) return MOUTH;
+  if (matches('home', answer)) return g.s.members[0].cls & 7;
+  return LAST_QUESTION;
+}
+
+/**
  * C_3025: the ending - four shakes; the infinity symbol (Gra_17's RUNE_5) in the view and the voice's six pages; the
  * view dark and the vertigo; the circle of stones (STONCRCL) and its three pages; the congratulations with the moves.
  * Each page waits for a key (the Apple's; the PC's a time or a key, O9). 1985 then looped for ever, nothing saved; the
@@ -567,7 +583,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     view.panel();
     clearView(g);
     say(c.darkness);
-    playSetPiece(g, 'chamber'); // silent from the sudden darkness, the Upgrade's (music.ts)
+    playSetPiece(g, 'chamber'); // the shrine tune from the sudden darkness, looped; the Upgrade's silence (music.ts)
     await wait(g, 4);
     // Remastered's vision begun: the key over the Abyss's corridor, its arms to light as the Word is said.
     if (starsShown(g)) {
@@ -634,6 +650,9 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       if (stars) {
         viewMask(readPicture(g.data.files, end.pictures[q], 'ega')).forEach((v, i) => (stars.strokes[i] |= v));
         tell(g, { kind: 'answer', q, strokes: stars.strokes.slice() });
+        // Heard with it: the flash, and the fire growing (the owner's, 2026-12-13).
+        void playEffect(g, 'codexFlash');
+        void playEffect(g, 'codexFire');
       }
       if (q === 7) {
         await wait(g, 3);
@@ -657,12 +676,13 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       await aKey(g);
     }
     const infinity = g.data.exe.codex.infinity.toLowerCase();
+    let last = '';
     const known = await tries(
       g,
       view,
       async (again) => {
         await voice(g, view, again ? c.wholeAgain : c.whole, false);
-        const t = await infinityAnswered(g, view);
+        const t = (last = await infinityAnswered(g, view));
         await voiceDone(g);
         return g.options.input === 'controller' ? t.toLowerCase() === infinity : t !== '' && matches(infinity, t);
       },
@@ -671,7 +691,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     if (!known) {
       await wait(g, 1);
       say(c.notUniverse);
-      return await out(LAST_QUESTION);
+      return await out(wrongWay(g, last));
     }
     tell(g, { kind: 'whole' });
     const stars = chambers.get(g)?.stars;
