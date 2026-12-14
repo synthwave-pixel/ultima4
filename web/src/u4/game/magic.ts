@@ -44,7 +44,7 @@ import { ABYSS, ahead, cell, light, reached, setCell, stepFrom } from './dungeon
 import { paid } from './karma/engine.ts';
 import { logMark } from './karma/tint.ts';
 import { playEffect } from '../audio/effects.ts';
-import { warble } from './sounding.ts';
+import { shaken, warble } from './sounding.ts';
 
 /** A spell's question answered: a member, a way, a phase, a field and a way - or null, backed out of (B). */
 type Answer = number | Dir | { field: number; d: Dir } | Aimed | { field: number; at: [number, number] } | null;
@@ -407,6 +407,7 @@ async function sleep(g: U4Game, view: MagicView): Promise<boolean> {
  */
 async function tremor(g: U4Game, view: MagicView, caster: number): Promise<boolean> {
   const b = g.battle!;
+  await shaken(g); // SPL_Tremor's shakefx, before the foes are struck
   for (let i = 15; i >= 0; i--) {
     const f = b.foes[i];
     if (!f || f.base === LORD_BRITISH || f.hp >= 192) continue;

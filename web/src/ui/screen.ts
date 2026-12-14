@@ -15,6 +15,7 @@ import { K, type Draw, type Effects, type HarpView, type Platform, type Sound } 
 import { padKeyAt } from '../game/keyPlaces.ts';
 import { TEXT_PANEL } from '../u4/game/codexStars.ts';
 import { CodexStarsOverlay } from './codexStarsOverlay.ts';
+import { TintFlash } from './tintFlash.ts';
 import { bitPicture, picture, type Picture } from '../data/images.ts';
 import { TileAnimator, type TileEffects } from './animate.ts';
 import { menuUp } from './pageMenu.ts';
@@ -1025,6 +1026,10 @@ export class Screen implements Platform {
       viewSlide: (x1, y1, x2, y2, k) => {
         if (this.look === 'standard') fb.viewSlide(x1, y1, x2, y2, k);
       },
+      tintFlash: (colour, whole) => {
+        this.tints ??= new TintFlash(this.canvas);
+        this.tints.show(colour, whole);
+      },
       codexStars: (e) => {
         this.stars ??= new CodexStarsOverlay(this.canvas, () => {
           // The boxes' words alone - the menu's, and the Dialog setting's with the voice's (speech.ts) - inside their
@@ -1590,6 +1595,7 @@ export class Screen implements Platform {
   private tint = 0;
   /** The Codex's vision in the stars, made the first time it is told of (Ultima IV, Remastered). */
   private stars: CodexStarsOverlay | null = null;
+  private tints: TintFlash | null = null;
 
   /** The Standard tile art if that is the set in use, for what is drawn outside the screen (the land map). */
   get standardArt(): StandardArt | null {

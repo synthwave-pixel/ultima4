@@ -97,6 +97,18 @@ describe('Cast in a fight', () => {
     expect(said).toContain('Orc Killed!');
   });
 
+  it('shakes the field with Tremor before it strikes, as 1985’s SPL_Tremor (shakefx)', async () => {
+    const { g, b, mview } = magicField([[5, 1]]);
+    b.foes[0]!.hp = 100;
+    const order: string[] = [];
+    // Each step of the shake while the orc stands unstruck.
+    g.p.draw.scroll = () => void order.push(b.foes[0]?.hp === 100 ? 'shake' : 'shaken after the blow');
+    rolls(g, [0x80]);
+    await castSpell(g, mview, 0, SP.Tremor);
+    expect(order).toEqual(Array(8).fill('shake'));
+    expect(b.foes[0]).toBeNull();
+  });
+
   it('shakes a zorn standing in rock no blow reaches with Tremor, and frightens a ghost there with Undead (the journal’s Tips)', async () => {
     const zorn = magicField([[5, 1]], 0xec);
     zorn.b.field[1 * 11 + 5] = 0x08; // a mountain: no blow, missile or other spell enters (combat.ts unstruck)

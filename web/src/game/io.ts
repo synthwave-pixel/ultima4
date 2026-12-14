@@ -356,6 +356,11 @@ export interface Effects {
   /** Ultima IV's Codex in Remastered: what has happened in its vision, for the stars over the screen (codexStars.ts). */
   codexStars?(e: CodexStarsEvent): void;
   /**
+   * Ultima IV's coloured flash in Enhanced (sounding.ts colourFlash): the view (or the whole screen) washed in `colour`
+   * (0xRRGGBB; 'dark' a fade to black and back, Humility's) as a Codex answer's flash is, rising and falling away.
+   */
+  tintFlash?(colour: number | 'dark', whole: boolean): void;
+  /**
    * The Standard look's fall (dungeon.ts pitTrap): the box (EGA pixels) shown as it was when the fall began, slid up by
    * `k` of its height, black behind it; null when it is done.
    */

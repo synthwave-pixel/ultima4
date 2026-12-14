@@ -23,7 +23,7 @@ import type { U4Game } from './game.ts';
 import { isShip, ON_FOOT, SHIP_W, slowGround, windLets, type Dir } from './move.ts';
 import { groundFor } from './townsfolk.ts';
 import { playEffect } from '../audio/effects.ts';
-import { soundAfter } from './sounding.ts';
+import { shakeAfter, soundAfter } from './sounding.ts';
 import { isCraft } from './slots.ts';
 import { atRisk, count, movedSince, movesMark, wrong } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
@@ -185,7 +185,7 @@ export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = AL
     }
   }
   soundAfter(g, 'partyHit'); // C_1584: sound(6), then shakefx
-  soundAfter(g, 'shakeClicks');
+  shakeAfter(g);
   for (let i = s.size - 1; i >= 0; i--) {
     const m = s.members[i];
     if (rnd(g) & 0x80 || m.status === 'D') continue;

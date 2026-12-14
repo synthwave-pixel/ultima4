@@ -23,6 +23,11 @@ import { deed } from './virtue.ts';
 import { PLACE_FILES } from './town.ts';
 import { dungeonHarm, here, setCell } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
+import * as speech from '../../game/speech.ts';
+import { findShown, questFind, spoken } from './questShow.ts';
+import { drawRune } from './shrine.ts';
+import { promptKey } from './keyboardPad.ts';
+import { enhanced } from './enhanced.ts';
 import { addStock, stockCap } from './stock.ts';
 import { logFit } from './logFit.ts';
 import { paid } from './karma/engine.ts';
@@ -98,13 +103,17 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   }
   const row = items.search.finds.find((f) => f.place === s.location && f.x === s.x && f.y === s.y);
   const nothing = (): true => (say(l.nothingHere), true);
+  /** The quest's find, shown once the search is done (questShow.ts): its words the box's in Dialog Play. */
+  let shown = null as { what: Found; text: string; boxed: boolean } | null;
   /** C_8D4B: "You find...", honor up 5; in the new model, `what`'s deeds (finding). */
   const found = (line: string, what: Found): void => {
     const since = logMark(g);
-    say(l.youFind);
+    const boxed = questFind(what) && speech.speechOn(g);
+    if (!boxed) say(l.youFind);
     deed(g, 'find', say);
-    say(line);
+    if (!boxed) say(line);
     finding(g, what, say, since);
+    shown = { what, text: `${l.youFind} ${line}`, boxed };
   };
   /** One of the bell, horn, wheel, book or candle: its bit, once. */
   const item = (bit: number, line: string, what: Found): true => {
@@ -167,6 +176,19 @@ export async function search(g: U4Game, view: SearchView): Promise<boolean> {
   else if (row.what === 'mysticWeapons') mystic('weapon', l.mysticWeapons);
   else if (row.what === 'rune') rune(g, found, nothing);
   else done = await telescope(g, view);
+  if (shown) {
+    findShown(g, shown.what);
+    // In Enhanced a rune is shown in the view as at an elevation (shrine.ts drawRune), till its words are read.
+    const v = /^rune(\d)$/.exec(shown.what);
+    const rune = v && enhanced(g) ? (): void => drawRune(g, Number(v[1])) : undefined;
+    rune?.();
+    if (shown.boxed) await spoken(g, view, shown.text, rune);
+    else if (rune) {
+      g.p.flushKeys();
+      await promptKey(g, () => {});
+    }
+    if (rune) view.draw();
+  }
   view.panel();
   return done;
 }
@@ -411,10 +433,14 @@ async function dungeonSearch(g: U4Game, view: SearchView): Promise<boolean> {
     const i = s.location - FIRST_DUNGEON;
     s.stones |= 1 << i;
     const since = logMark(g);
-    say(`${w.findThe} ${g.data.exe.items.stoneColours[i]} ${w.stone}`);
+    const line = `${w.findThe} ${g.data.exe.items.stoneColours[i]} ${w.stone}`;
+    const boxed = speech.speechOn(g);
+    if (!boxed) say(line);
     deed(g, 'find', say);
     finding(g, `stone${i}`, say, since);
     experience(g, 200);
+    findShown(g, `stone${i}`);
+    if (boxed) await spoken(g, view, line);
     return true;
   }
   say(w.nothing);

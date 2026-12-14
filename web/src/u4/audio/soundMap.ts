@@ -188,6 +188,37 @@ export const EFFECT_MAP = {
     speaker: null,
     suite: 'blocked',
   },
+  questFind: {
+    what: "A piece of the quest found: a rune, a stone, the Bell, Book, Candle, Skull, Horn or Wheel, the mystic arms (Ultima V's Sceptre reclaimed; the owner's, 2026-12-14; 1985: none)",
+    speaker: null,
+    suite: 'sceptre',
+  },
+  hornBlown: {
+    what: "The Horn blown: a horn's call, Lord British's and the healers' (the owner's, 2026-12-14; 1985: none)",
+    speaker: null,
+    suite: 'raise',
+  },
+  wheelMounted: {
+    what: "The Wheel mounted aboard ship: Ultima V's magic thing used (the owner's, 2026-12-14; 1985: none)",
+    speaker: null,
+    suite: 'artifact',
+  },
+  bellRung: {
+    what: "The Bell rung at the Abyss's mouth: bells struck (the owner's, 2026-12-14; 1985: none)",
+    speaker: null,
+    suite: 'chime',
+  },
+  bookRead: { what: "The Book read at the Abyss's mouth (the owner's, 2026-12-14; 1985: none)", speaker: null, suite: 'gatein' },
+  candleLit: {
+    what: "The Candle lit at the Abyss's mouth, before the tremor (the owner's, 2026-12-14; 1985: none)",
+    speaker: null,
+    suite: 'cue:TorchIgnite',
+  },
+  skullCast: {
+    what: "The Skull cast into the Abyss, before its shakes (the owner's, 2026-12-14; 1985: none)",
+    speaker: null,
+    suite: 'possess',
+  },
   codexVoice: { what: "The Codex's voice (1985: none)", speaker: null, suite: 'cue:Invocation' },
   codexFlash: {
     what: 'A Codex answer right, with its flash: a sound of the adventure for each (by the answer; Remastered; 1985: none)',

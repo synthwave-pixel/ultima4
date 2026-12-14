@@ -94,7 +94,8 @@ describe('the mouth (C_3FB9)', () => {
 
   it('offers Use first and Enter grey (Can’t!) till the three are used, then goes in - by pad alone', async () => {
     const { g, p } = atMouth(THREE_HELD);
-    const seen = script(g, p, [Pad.A, 'Use', 'Bell', Pad.A, 'Use', 'Book', Pad.A, 'Use', 'Candle', Pad.A, 'Enter']);
+    // Each line read with A in Dialog Play's box (the owner's, 2026-12-14), then the commands again.
+    const seen = script(g, p, [Pad.A, 'Use', 'Bell', Pad.A, Pad.A, 'Use', 'Book', Pad.A, Pad.A, 'Use', 'Candle', Pad.A, Pad.A, 'Enter']);
     await ranOut(new U4Play(g).run());
     const first = seen.find((m) => m.title === 'Commands')!;
     expect(first.labels[0]).toBe('Use');

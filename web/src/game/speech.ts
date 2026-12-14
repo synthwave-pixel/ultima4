@@ -101,6 +101,21 @@ export function useSpeaker(g: GameCore, s: Speaker): void {
   speakersOf.set(g, s);
 }
 
+/**
+ * `s` the speaker while `run` goes on, the game's own after: words over a picture of their own in the view (Ultima IV's
+ * rune found, questShow.ts), which the game's would draw over with the map.
+ */
+export async function speakingOver<T>(g: GameCore, s: Speaker, run: () => Promise<T>): Promise<T> {
+  const was = speakersOf.get(g);
+  speakersOf.set(g, s);
+  try {
+    return await run();
+  } finally {
+    if (was) speakersOf.set(g, was);
+    else speakersOf.delete(g);
+  }
+}
+
 /** Where whoever speaks stands, squares from the party: the speaker set (speakFrom), else the one talked to. */
 function speaker(g: GameCore): Speaking {
   return speakers.get(g) ?? speakersOf.get(g)?.at() ?? { dx: 0, dy: 0 };

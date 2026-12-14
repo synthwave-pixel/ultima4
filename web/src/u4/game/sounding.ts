@@ -62,6 +62,62 @@ export function soundAfter(g: U4Game, name: EffectName, arg?: number): void {
   g.sounding = g.sounding.then(() => playEffect(g, name, arg)).catch(() => undefined);
 }
 
+/** A shake's step (the view scrolled two pixels, then put back): shakefx's pace. */
+const SHAKE_MS = 60;
+
+/**
+ * shakefx (C_095E): the view shaken up and down four times (Gra_04, Gra_03), as Ultima V's shakeScreen - its scroll
+ * put back from the page kept before it. `moved` hears each step (the Codex's overlay moves its stars with it).
+ */
+export async function shakeView(g: U4Game, moved?: (dy: number) => void): Promise<void> {
+  const d = g.draw;
+  d.savePage();
+  for (let n = 0; n < 4; n++)
+    for (const by of [-2, 2]) {
+      d.scroll(...VIEW, by);
+      moved?.(by);
+      await g.p.sleep(SHAKE_MS);
+      d.restorePage();
+      moved?.(0);
+      await g.p.sleep(SHAKE_MS / 2);
+    }
+}
+
+/**
+ * The shake from a rule that cannot wait (`soundAfter`'s): its clicks (`shakeClicks`, the speaker's) as the view shakes,
+ * after the sounds so started before it.
+ */
+export function shakeAfter(g: U4Game): void {
+  g.sounding = g.sounding.then(() => shaken(g)).catch(() => undefined);
+}
+
+/** The view shaken (shakeView) to its clicks (`shakeClicks`, the speaker's). */
+export async function shaken(g: U4Game): Promise<void> {
+  await Promise.all([playEffect(g, 'shakeClicks'), shakeView(g)]);
+}
+
+/** How long Enhanced's coloured flash takes to rise and fall away (ui/codexStarsOverlay.ts flashAt's). */
+export const TINT_MS = 330;
+
+/** Enhanced's coloured flash (fx.tintFlash): the view, or the whole screen, washed in `colour`. Nothing in Retro. */
+export function colourFlash(g: U4Game, colour: number | 'dark', whole: boolean): void {
+  if (enhanced(g)) g.p.fx.tintFlash?.(colour, whole);
+}
+
+/**
+ * Gra_09 from a rule that cannot wait, after the sounds and shakes so started before it: in Retro the view inverted
+ * (and the next put back), as 1985's; in Enhanced washed in `colour` for a moment (colourFlash).
+ */
+export function flashAfter(g: U4Game, colour: number): void {
+  g.sounding = g.sounding
+    .then(async () => {
+      if (!enhanced(g)) return g.draw.invert(...VIEW);
+      colourFlash(g, colour, false);
+      await g.p.sleep(TINT_MS);
+    })
+    .catch(() => undefined);
+}
+
 /** A timer tick (Ultima V's effects.ts TICK_MS: the PC's 18.2 a second), the pace of the far gate's frames. */
 export const TICK_MS = 1000 / 18.2;
 /** The open gate (C_39BA's tile) and its rising frames below it, the last (0x40) all but sunk. */

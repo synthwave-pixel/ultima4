@@ -8,8 +8,11 @@ import { move, type MoveWorld } from '../../src/u4/game/move.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useCommand, type UseView } from '../../src/u4/game/use.ts';
+import { SKULL_FLASH } from '../../src/u4/game/questShow.ts';
+import { flashFor } from '../../src/u4/game/codexStars.ts';
 import { afterStep } from '../../src/u4/game/wanderers.ts';
 import { steps } from './helpers.ts';
+import * as speech from '../../src/game/speech.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 
 beforeEach(memoryStore);
@@ -134,6 +137,20 @@ describe('Use (CMD_Use)', () => {
     expect(auraIs(town.g, 'H')).toBe(false);
   });
 
+  it('sounds the horn blown and the wheel mounted, and nothing where they have no effect (the owner’s, 2026-12-14)', async () => {
+    const { g, p, view } = holding(bit(ST.horn) | bit(ST.wheel));
+    const heard: string[] = [];
+    p.sound.named = (name) => (heard.push(name), Promise.resolve());
+    steps(g, p, ['Wheel']); // on foot: no effect
+    await useCommand(g, view);
+    steps(g, p, ['Horn']);
+    await useCommand(g, view);
+    [g.s.transport, g.s.hull] = [0x12, 50];
+    steps(g, p, ['Wheel']);
+    await useCommand(g, view);
+    expect(heard.filter((n) => n === 'hornBlown' || n === 'wheelMounted')).toEqual(['hornBlown', 'wheelMounted']);
+  });
+
   it('mounts the wheel aboard ship at a hull of 50', async () => {
     const { g, p, said, view } = holding(bit(ST.wheel));
     steps(g, p, ['Wheel']);
@@ -178,6 +195,100 @@ describe('Use (CMD_Use)', () => {
     await useCommand(town.g, town.view);
     const left = [...town.g.monsters.baseTile].filter((t) => t !== 0);
     expect(left).toEqual([0x5e]);
+  });
+
+  it('shakes the view as 1985 did: once for the candle lit, three times for the skull cast in or held aloft', async () => {
+    const shakes = async (items: number, words: string[], at: [number, number] | null): Promise<number> => {
+      const { g, p, view } = holding(items);
+      if (at) [g.s.x, g.s.y] = at;
+      let steps8 = 0;
+      g.p.draw.scroll = () => void steps8++;
+      for (const word of words) {
+        steps(g, p, [word]);
+        await useCommand(g, view);
+      }
+      await g.sounding;
+      return steps8 / 8; // shakefx: up and down four times
+    };
+    expect(await shakes(bit(ST.bell) | bit(ST.book) | bit(ST.candle), ['Bell', 'Book'], ABYSS_MOUTH)).toBe(0);
+    expect(await shakes(bit(ST.bell) | bit(ST.book) | bit(ST.candle), ['Bell', 'Book', 'Candle'], ABYSS_MOUTH)).toBe(1);
+    expect(await shakes(bit(ST.skull), ['Skull'], ABYSS_MOUTH)).toBe(3);
+    expect(await shakes(bit(ST.skull), ['Skull!'], null)).toBe(3);
+  });
+
+  it('sounds the bell, book and candle at the mouth, each flashed in its principle’s colour in Enhanced (the Codex finale’s: Courage, Truth, Love); Retro flashes none (the owner’s, 2026-12-14)', async () => {
+    for (const retro of [false, true]) {
+      const { g, p, view } = holding(bit(ST.bell) | bit(ST.book) | bit(ST.candle));
+      if (retro) g.options.tileSet = 'original';
+      [g.s.x, g.s.y] = ABYSS_MOUTH;
+      const heard: string[] = [];
+      const flashes: [number | 'dark', boolean][] = [];
+      p.sound.named = (name) => (heard.push(name), Promise.resolve());
+      p.fx.tintFlash = (colour, whole) => void flashes.push([colour, whole]);
+      for (const word of ['Book', 'Bell', 'Book', 'Candle']) {
+        steps(g, p, [word]);
+        await useCommand(g, view);
+      }
+      await g.sounding;
+      expect(
+        heard.filter((n) => n !== 'badCommand' && n !== 'failed'),
+        `retro ${retro}`,
+      ).toEqual(['bellRung', 'bookRead', 'candleLit', 'tremor', 'shakeClicks']);
+      expect(flashes, `retro ${retro}`).toEqual(retro ? [] : [10, 8, 9].map((q) => [flashFor(q), true]));
+    }
+  });
+
+  it('flashes the view purple between the skull’s three shakes in Enhanced; Retro inverts it, as 1985’s Gra_09 (the owner’s, 2026-12-14)', async () => {
+    for (const [retro, words, at] of [
+      [false, ['Skull'], ABYSS_MOUTH],
+      [true, ['Skull'], ABYSS_MOUTH],
+      [false, ['Skull!'], null],
+    ] as const) {
+      const { g, p, view } = holding(bit(ST.skull));
+      if (retro) g.options.tileSet = 'original';
+      if (at) [g.s.x, g.s.y] = at;
+      const seen: string[] = [];
+      const heard: string[] = [];
+      p.sound.named = (name) => (heard.push(name), Promise.resolve());
+      g.p.draw.savePage = () => void seen.push('shake');
+      g.p.draw.invert = () => void seen.push('invert');
+      p.fx.tintFlash = (colour, whole) => void seen.push(`${colour === SKULL_FLASH ? 'purple' : colour} ${whole ? 'screen' : 'view'}`);
+      steps(g, p, [...words]);
+      await useCommand(g, view);
+      await g.sounding;
+      const flash = retro ? 'invert' : 'purple view';
+      expect(seen, `${retro} ${words.join()}`).toEqual(['shake', flash, 'shake', flash, 'shake']);
+      expect(heard[0] === 'skullCast', `${retro} ${words.join()}`).toBe(at !== null);
+    }
+    expect(SKULL_FLASH).toBe(0xa850ff);
+  });
+
+  it('speaks the bell’s, book’s, candle’s and skull’s lines in the dialog box in Dialog Play, each read with A (the owner’s, 2026-12-14)', async () => {
+    const { g, p, said, view } = holding(bit(ST.bell) | bit(ST.book) | bit(ST.candle) | bit(ST.skull));
+    g.options.dialog = 'play';
+    g.inPlay = true;
+    [g.s.x, g.s.y] = ABYSS_MOUTH;
+    const lines = g.data.exe.items.use.lines;
+    for (const [word, line] of [
+      ['Bell', lines.bell],
+      ['Book', lines.book],
+      ['Candle', lines.candle],
+      ['Skull', lines.skullCast],
+    ] as const) {
+      said.length = 0;
+      steps(g, p, [word, Pad.A]);
+      const next = p.next;
+      let boxedAtA = false;
+      p.next = () => {
+        const k = next?.();
+        if (k === Pad.A && speech.boxShown(g) !== null) boxedAtA = true;
+        return k;
+      };
+      await useCommand(g, view);
+      expect(boxedAtA, word).toBe(true);
+      expect(said.join(' '), word).not.toContain(line);
+      expect(speech.boxShown(g), word).toBeNull();
+    }
   });
 
   it('casts the skull into the Abyss: karma 10 up, gone for good', async () => {

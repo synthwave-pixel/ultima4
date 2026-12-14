@@ -240,6 +240,20 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     expect(sinking.g.s.location).toBe(1); // raised by Lord British
   });
 
+  it('shakes the view when the party is struck, as 1985’s shakefx: four times up and down, the page put back each time', async () => {
+    const { g } = game(grass);
+    const moved: number[] = [];
+    let saved = 0;
+    let restored = 0;
+    g.p.draw.scroll = (_x1, _y1, _x2, _y2, by) => void moved.push(by);
+    g.p.draw.savePage = () => void saved++;
+    g.p.draw.restorePage = () => void restored++;
+    partyHit(g, () => {});
+    await g.sounding;
+    expect(moved).toEqual([-2, 2, -2, 2, -2, 2, -2, 2]);
+    expect([saved, restored]).toEqual([1, 8]);
+  });
+
   it('harms ship and crew by the owner’s rules: broadsides, whirlpools and twisters', () => {
     const at = (rules: Rules, where = sea, transport = SHIP_N): U4Game => {
       const { g } = game(where, transport);

@@ -40,6 +40,7 @@ import * as speech from '../../game/speech.ts';
 import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
 import { logFit } from './logFit.ts';
+import { shakeView } from './sounding.ts';
 import { knownInk } from './karma/tint.ts';
 import {
   FADE_HOLD_MS,
@@ -104,8 +105,6 @@ const KEY = 11;
 const STONE_CIRCLE = 12;
 /** How long the congratulations stand before a press goes back to the title (Ultima V's 0x40 ticks). */
 const MOMENT_MS = 1500;
-/** A shake's step (the screen scrolled two pixels, then put back). */
-const SHAKE_MS = 60;
 
 /**
  * A picture's part in the view, as a picture resource (Effects.image's), its black see-through (Gra_16 plots only its
@@ -443,20 +442,10 @@ async function answered(g: U4Game, view: UseView, q: number): Promise<boolean> {
   }
 }
 
-/** shakefx: the view shaken up and down four times (Gra_04, Gra_03), as Ultima V's shakeScreen. */
+/** shakefx: the view shaken (sounding.ts shakeView), the stars moved with it, to the quake's clicks. */
 async function shake(g: U4Game): Promise<void> {
   void playEffect(g, 'quake'); // the clicks as the lines scroll (Gra_03, Gra_04)
-  const d = g.draw;
-  d.savePage();
-  for (let n = 0; n < 4; n++)
-    for (const by of [-2, 2]) {
-      d.scroll(...VIEW, by);
-      tell(g, { kind: 'shake', dy: by });
-      await g.p.sleep(SHAKE_MS);
-      d.restorePage();
-      tell(g, { kind: 'shake', dy: 0 });
-      await g.p.sleep(SHAKE_MS / 2);
-    }
+  await shakeView(g, (dy) => tell(g, { kind: 'shake', dy }));
 }
 
 /**

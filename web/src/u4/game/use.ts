@@ -28,7 +28,8 @@ import { ITEM, KEY_COLOURS } from './search.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { cell, setCell } from './dungeon.ts';
 import { ABYSS_MOUTH, abyssAltar, atMouth, onAbyssAltar, USED } from './abyss.ts';
-import { soundAfter } from './sounding.ts';
+import { colourFlash, flashAfter, shakeAfter, soundAfter } from './sounding.ts';
+import { PRINCIPLE_FLASH, SKULL_FLASH, spoken } from './questShow.ts';
 import { atRiskAll, movedSince, movesMark, pay, skullAloft, skullCast, wrong } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 
@@ -140,20 +141,38 @@ export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<v
     const before = what === 'book' ? USED.bell : what === 'candle' ? USED.book : -1;
     if (!atAbyss(g) || (before >= 0 && !has(g, before))) return noEffect();
     s.items |= 1 << USED[what];
-    say(l[what]);
+    // Each with a sound of its own, flashed in Enhanced in the colour the Codex's finale gives its principle; its line
+    // the dialog box's in Dialog Play (the owner's, 2026-12-14).
+    void playEffect(g, RITE_SOUNDS[what]);
+    colourFlash(g, PRINCIPLE_FLASH[what], true);
+    await spoken(g, view, l[what]);
     if (what === 'candle') soundAfter(g, 'tremor'); // the Earth trembles: sound(6), shakefx
-    if (what === 'candle') soundAfter(g, 'shakeClicks');
+    if (what === 'candle') shakeAfter(g);
   } else if (what === 'horn') {
     // C_0553: in Britannia, the horn's ten turns (spell_sta 1).
     if (s.location !== 0) return noEffect();
     say(l.horn);
+    void playEffect(g, 'hornBlown');
     setAura(g, 'H', HORN_TURNS);
   } else if (what === 'wheel') {
     // C_058C: aboard ship in Britannia, its hull whole.
     if (s.location !== 0 || s.transport > SHIP_LAST || s.hull !== HULL_WHOLE) return noEffect();
     say(l.wheel);
+    void playEffect(g, 'wheelMounted');
     s.hull = HULL_WHEEL;
-  } else skull(g, say);
+  } else await skull(g, view);
+}
+
+/** The bell's, book's and candle's sounds at the Abyss's mouth (the owner's, 2026-12-14; 1985's were silent). */
+const RITE_SOUNDS = { bell: 'bellRung', book: 'bookRead', candle: 'candleLit' } as const;
+
+/** C_05CE's three shakes, each to the tremor, the view flashed (Gra_09) between them. */
+function skullShakes(g: U4Game): void {
+  for (let k = 0; k < 3; k++) {
+    if (k > 0) flashAfter(g, SKULL_FLASH);
+    soundAfter(g, 'tremor');
+    shakeAfter(g);
+  }
 }
 
 /** Jude's promise (Minoc's record 6: Yes to his question, the word paid) to cast the skull away. */
@@ -176,18 +195,16 @@ function aloftRisk(g: U4Game): number[] {
  * creature about gone - a fight's foes, Britannia's creatures, a town's people - all but Lord British, every virtue
  * down 5, the skull kept (the Apple II's).
  */
-function skull(g: U4Game, say: (text: string) => void): void {
+async function skull(g: U4Game, view: UseView): Promise<void> {
   const s = g.s;
   const l = g.data.exe.items.use.lines;
-  // sound(6) and shakefx three times, the view flashed between (C_05CE).
-  for (let k = 0; k < 3; k++) {
-    soundAfter(g, 'tremor');
-    soundAfter(g, 'shakeClicks');
-  }
+  const say = (t: string): void => view.say(t);
   const since = logMark(g);
   const before = movesMark(g);
   if (atAbyss(g)) {
-    say(l.skullCast);
+    await spoken(g, view, l.skullCast);
+    soundAfter(g, 'skullCast');
+    skullShakes(g); // sound(6) and shakefx three times, the view flashed between (C_05CE)
     s.items = (s.items | (1 << ITEM.castSkull)) & ~(1 << ITEM.skull);
     deed(g, 'skullCast', say);
     // The new model (karma/engine.ts): the mark lifted, the deed of it; Jude's promise kept, made and never broken.
@@ -196,7 +213,8 @@ function skull(g: U4Game, say: (text: string) => void): void {
     tintSince(g, since, movedSince(g, before));
     return;
   }
-  say(l.skullAloft);
+  await spoken(g, view, l.skullAloft);
+  skullShakes(g);
   const b = g.battle;
   if (b) b.foes.forEach((f, i) => void (f && f.base !== LORD_BRITISH && (b.foes[i] = null)));
   const n = g.monsters;
