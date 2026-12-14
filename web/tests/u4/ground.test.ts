@@ -7,6 +7,13 @@ import { groundEffect } from '../../src/u4/game/ground.ts';
 import { BALLOON, endTurn } from '../../src/u4/game/move.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { memoryStore, party } from './magicHelpers.ts';
+import { fight } from '../../src/u4/game/combat.ts';
+import { u4Effects } from '../../src/u4/audio/effects.ts';
+import { field } from './fightHelpers.ts';
+
+const fx = u4Effects();
+/** What the suites play for the effects heard: those not silent. */
+const suiteHeard = (heard: string[]): (string | null)[] => heard.map((n) => fx.suite(n, undefined)).filter((k) => k !== 'silent');
 
 /**
  * C_9209's Britannia and towns half (U4_EVT.C): what the square under the party does to it at a turn's end. Lava and
@@ -40,6 +47,27 @@ describe('the square underfoot in Britannia and the towns', () => {
         expect(g.s.members.slice(0, 2).map((m) => m.status)).toEqual(['D', 'D']);
         expect(heard).not.toContain('shakeClicks');
       });
+
+  it('sounds lava underfoot once, as the damage it does', async () => {
+    const { g, heard } = on(0x4c, 0x10);
+    groundEffect(g, () => {});
+    await g.sounding;
+    expect(suiteHeard(heard)).toEqual(['damage']);
+    // Upgrade (2001): C_1584's sound(6) alone, as 1985.
+    expect(heard.filter((n) => fx.speaker(n, undefined) !== null)).toEqual(['partyHit']);
+  });
+
+  it('burns a member who stands on lava in a fight after their turn, with the damage sound', async () => {
+    const f = field([[9, 9]]);
+    f.g.options.input = 'letters';
+    f.b.field[5 * 11 + 2] = 0x4c;
+    const heard: string[] = [];
+    f.p.sound.named = (name) => (heard.push(name), Promise.resolve());
+    f.p.keys.push(0x20); // Pass
+    await expect(fight(f.g, f.view)).rejects.toThrow(/ran out of keys/);
+    expect(f.g.s.members[0].hp).toBe(90); // burn: 100 % 30
+    expect(heard.filter((n) => fx.suite(n, undefined) === 'damage')).toEqual(['burning']);
+  });
 
   it('burns a party in a town standing in fire', () => {
     const { g } = on(0x04, 0x10);

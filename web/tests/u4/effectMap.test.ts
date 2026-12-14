@@ -91,6 +91,7 @@ describe('Ultima IV’s effects map', () => {
         'foeBlow',
         'memberHurt',
         'burning',
+        'groundBurn',
         'ladderUp',
         'ladderDown',
         'torch',

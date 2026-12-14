@@ -6,9 +6,9 @@
  * in eight (C_91D1); lava and a fire field strike the whole party (C_1584); a sleep field puts each conscious member to
  * sleep one time in four (C_919A). Nothing to a balloon aloft.
  *
- * The owner's (2026-12-14), every rules setting: lava and fire may kill, the view left still (no shake for lava); swamp's
- * poison never kills, a poison field's may - kept on the member (party.ts POISON_FROM), read by the turn (move.ts
- * endTurn). 1985 ran C_9209 before every prompt; the port, as below ground (B3), once a turn has passed (play.ts).
+ * The owner's (2026-12-14), every rules setting: lava and fire may kill, heard as damage once a step, the view left still
+ * (no shake for lava); swamp's poison never kills, a poison field's may - kept on the member (party.ts POISON_FROM), read
+ * by the turn (move.ts endTurn). 1985 ran C_9209 before every prompt; the port, as below ground (B3), once a turn has passed (play.ts).
  */
 
 import { playEffect } from '../audio/effects.ts';
@@ -56,7 +56,7 @@ export function groundEffect(g: U4Game, say: (text: string) => void): void {
       void playEffect(g, 'poisonField'); // C_919A's sound(7)
     }
   } else if (t === FIRE_FIELD || t === LAVA) {
-    void playEffect(g, 'burning');
+    void playEffect(g, 'groundBurn'); // heard as damage, once (C_1584's own sound is the Upgrade's)
     partyHit(g, say, { hull: true, sink: true, kill: true, shake: false });
   }
 }

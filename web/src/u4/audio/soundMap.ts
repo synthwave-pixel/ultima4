@@ -151,7 +151,14 @@ export const EFFECT_MAP = {
   poisoned: { what: "Poison's hurt each turn", speaker: { routine: 6 }, suite: 'status' },
   starving: { what: 'Starving!', speaker: { routine: 6 }, suite: 'damage' },
   poisonField: { what: 'A poison or sleep field, a swamp: a member on it', speaker: { routine: 7 }, suite: 'status' },
-  burning: { what: 'A member on fire or lava', speaker: { routine: 7 }, suite: 'cue:Immolate', unducked: true },
+  // Lava and fire are heard as the damage they do (the owner's, 2026-12-14): a member's in a fight, the party's above.
+  burning: { what: 'A member on fire or lava in a fight', speaker: { routine: 7 }, suite: 'damage', unducked: true },
+  groundBurn: {
+    what: "Lava or a fire field underfoot in Britannia or a town (1985: C_1584's alone)",
+    speaker: null,
+    suite: 'damage',
+    unducked: true,
+  },
   partyHit: { what: 'Everyone struck (C_1584): its hiss', speaker: { routine: 6 }, suite: 'silent' },
   shakeClicks: { what: 'The screen shaken (C_1584, the candle, the Skull): its clicks', speaker: 'shake', suite: 'silent', timed: true },
   quake: { what: "The Codex's chamber shaken", speaker: 'shake', suite: 'shake', timed: true },

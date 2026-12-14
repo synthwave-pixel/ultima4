@@ -313,8 +313,8 @@ the 1985 column as it sounded.
 | A spell's missile hits; each foe Tremor hurts | 6 | U4_SPELL.C:135, 487 (`launch_attack_spell`, `spell_tremor`) | damage; shake |
 | Poison's hurt each turn; starving | 6 | U4_MAIN.C:128, 141; U4_DNG.C:139, 151 (`update_player_health`, `starving`) | status; damage |
 | Poison and sleep fields, swamp; a member on one in a fight | 7 | U4_EVT.C:16, 29, 58, 66 (`effect_poison_sleep`) | status |
-| A member on fire or lava in a fight | 7 | U4_EVT.C:71 | cue:Immolate |
-| Fire and lava in Britannia; a dungeon's falling-rocks, pit or fire trap | 6, the shake (everyone hurt) | U4_EVT.C:98, 82, 91 via C_1584 (U4_UTIL.C:679; `damage_party`) | cue:Immolate; trapfall |
+| A member on fire or lava in a fight | 7 | U4_EVT.C:71 | damage (the owner's, 2026-12-14; was cue:Immolate) |
+| Fire and lava in Britannia; a dungeon's falling-rocks, pit or fire trap | 6, the shake (everyone hurt) | U4_EVT.C:98, 82, 91 via C_1584 (U4_UTIL.C:679; `damage_party`) | damage, once a step (`groundBurn`, the owner's, 2026-12-14; was cue:Immolate); trapfall |
 | A chest's trap; evaded | 7; 8 | U4_GET.C:12, 55, 59; :48 (`trap_evaded`) | status; failure |
 | A moongate: leaving, arriving; to the Shrine of Spirituality | flash, 9 (0xA0), twice; once | U4_MAP.C:300-321 (`gate_to_gate`, `check_enter_moongate`) | moongate |
 | A whirlpool takes the ship | 11, then everyone hurt and the shake | U4_COMBB.C:45-46 (`enter_whirlpool`) | whirl |
