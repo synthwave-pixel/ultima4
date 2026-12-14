@@ -8,6 +8,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { inChamber } from '../../src/u4/game/codex.ts';
+import { interiorOf, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import { picture } from '../../src/data/images.ts';
 import { keys } from '../helpers.ts';
@@ -40,6 +41,8 @@ const WHOLE_KEY = KEY.reduce((a, b) => a | (1 << b), 0);
 /** The right answers to the eighth altar. */
 const ALTAR = [VIRTUES[7], COLOURS[7]];
 const WORD = ['ver', 'amo', 'cor'];
+/** The voice's pages before the return home (codex.ts VOICE_PAGES). */
+const VOICE_PAGES_SEEN = 6;
 
 /** Whether the screen shows `text` on a row (the picks typed into the log's window). */
 const onScreen = (p: { rows: string[][] }, text: string): boolean => p.rows.some((r) => r.join('').includes(text));
@@ -804,5 +807,108 @@ describe('the answers the party knows, marked (the owner’s, 2026-12-11)', () =
     await played(useItem(modern.g, modern.use, 'stones'));
     expect(seen.find((m) => m.title === 'Answer:')!.labels).toEqual(LAST);
     expect(none.every((m) => m.ink.every((ink) => ink !== Colour.virtueUp))).toBe(true);
+  });
+});
+
+describe('the vision in the stars (Remastered)', () => {
+  const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity'];
+  const remasteredOn = (g: ReturnType<typeof atCodex>['g']): void => {
+    g.options.tileSet = 'standard';
+    g.options.tiles = 'modern-pc';
+  };
+  /** The events the ending tells the screen's overlay. */
+  const told = (p: ReturnType<typeof atCodex>['p']): CodexStarsEvent[] => {
+    const events: CodexStarsEvent[] = [];
+    p.fx.codexStars = (e) => void events.push(e);
+    return events;
+  };
+
+  it('starts after the Word, steps at each answer with the strokes so far, and goes at the return home', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      const { g, p, said, use } = atCodex();
+      remasteredOn(g);
+      const events = told(p);
+      // What had been said when the vision ended: the voice's six pages, not yet the return home.
+      let saidAtEnd: string[] = [];
+      p.fx.codexStars = (e) => {
+        if (e.kind === 'end') saidAtEnd = [...said];
+        events.push(e);
+      };
+      script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+      await ranOut(useItem(g, use, 'stones'));
+      expect(events.map((e) => e.kind)).toEqual(['start', ...Array<string>(11).fill('answer'), 'whole', 'infinity', 'end']);
+      // Gone by the page of the return home, the stone circle on the plain screen.
+      expect(saidAtEnd).toContain(end.ending[VOICE_PAGES_SEEN - 1]);
+      expect(saidAtEnd).not.toContain(end.ending[VOICE_PAGES_SEEN]);
+      events.forEach((e, i) => {
+        if (e.kind !== 'answer') return;
+        const q = i - 1;
+        expect(e.q).toBe(q);
+        const want = new Uint8Array(176 * 176);
+        for (const name of end.pictures.slice(0, q + 1)) viewMask(readPicture(data.files, name, 'ega')).forEach((v, at) => (want[at] |= v));
+        expect(e.strokes).toEqual(want);
+      });
+      const inf = events.find((e) => e.kind === 'infinity')!;
+      if (inf.kind !== 'infinity') throw new Error('no infinity');
+      expect(inf.outline).toEqual(viewMask(readPicture(data.files, end.symbol, 'ega')));
+      expect(inf.interior).toEqual(interiorOf(inf.outline, 176, 176));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('ends the vision when a question is failed', async () => {
+    const { g, p, use } = atCodex();
+    remasteredOn(g);
+    const events = told(p);
+    const wrong = ALL[3];
+    script(g, p, [...ALTAR, ...WORD, ...ALL.slice(0, 2), wrong, wrong, wrong]);
+    await useItem(g, use, 'stones');
+    expect(events.map((e) => e.kind)).toEqual(['start', 'answer', 'answer', 'end']);
+  });
+
+  it('tells nothing when the Word is refused: the vision never began', async () => {
+    const { g, p, use } = atCodex();
+    remasteredOn(g);
+    const events = told(p);
+    script(g, p, [...ALTAR, 'cor', 'amo', 'ver', 'cor', 'amo', 'ver', 'cor', 'amo', 'ver']);
+    await useItem(g, use, 'stones');
+    expect(events).toEqual([]);
+  });
+
+  it('hides it under the Pause menu and brings it back on Resume', async () => {
+    const { g, p } = atCodex();
+    remasteredOn(g);
+    const events = told(p);
+    script(g, p, [Pad.A, 'Use stones', ...ALTAR, ...WORD, ...ALL.slice(0, 5), Pad.Start, 'Resume']);
+    await ranOut(new U4Play(g).run());
+    expect(events.map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind))).toEqual([
+      'start',
+      ...Array<string>(5).fill('answer'),
+      'hidden true',
+      'hidden false',
+      'end',
+    ]);
+  });
+
+  it('sends nothing in any look but Remastered', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      for (const [tileSet, tiles] of [
+        ['original', 'modern-pc'],
+        ['standard', 'pc-ega'],
+      ] as const) {
+        const { g, p, use } = atCodex();
+        g.options.tileSet = tileSet;
+        g.options.tiles = tiles;
+        const events = told(p);
+        script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+        await ranOut(useItem(g, use, 'stones'));
+        expect(events, `${tileSet} ${tiles}`).toEqual([]);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

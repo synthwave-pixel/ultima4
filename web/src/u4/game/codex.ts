@@ -40,11 +40,18 @@ import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
 import { logFit } from './logFit.ts';
 import { knownInk } from './karma/tint.ts';
+import { interiorOf, STARS_VIEW, starsShown, viewMask, type CodexStarsEvent } from './codexStars.ts';
+import { corridorOf, drawCorridor } from './corridorView.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
 interface Chamber {
   was: number;
   pictures: string[];
+  /**
+   * Remastered's vision in the stars (codexStars.ts), once the questions have begun: the Abyss's corridor behind the
+   * strokes, and the strokes so far as the view's mask, told the screen at each answer. Null in every other look.
+   */
+  stars: { strokes: Uint8Array } | null;
 }
 const chambers = new WeakMap<U4Game, Chamber>();
 
@@ -110,6 +117,8 @@ export function drawChamber(g: U4Game): void {
   const d = g.draw;
   d.pen = 0;
   d.fill(...VIEW);
+  const corridor = chambers.get(g)?.stars ? corridorOf(g) : null;
+  if (corridor) drawCorridor(g, corridor, 0);
   for (const name of chambers.get(g)?.pictures ?? []) plot(g, name);
 }
 
@@ -117,6 +126,19 @@ export function drawChamber(g: U4Game): void {
 function show(g: U4Game, name: string): void {
   chambers.get(g)?.pictures.push(name);
   plot(g, name);
+}
+
+/** The vision in the stars told `e`, once it has begun (Remastered). */
+function tell(g: U4Game, e: CodexStarsEvent): void {
+  if (chambers.get(g)?.stars) g.p.fx.codexStars?.(e);
+}
+
+/** The vision over, its stars gone and the corridor with them: at the return home, and every way out of the chamber. */
+function endStars(g: U4Game): void {
+  const ch = chambers.get(g);
+  if (!ch?.stars) return;
+  g.p.fx.codexStars?.({ kind: 'end' });
+  ch.stars = null;
 }
 
 /** Gra_10: the view cleared. */
@@ -134,6 +156,7 @@ export function sendOut(g: U4Game, row: number): void {
   const s = g.s;
   [s.x, s.y] = g.data.exe.end.returns[row];
   s.size = chambers.get(g)?.was ?? s.size;
+  endStars(g);
   chambers.delete(g);
   s.location = 0;
   s.flying = 0;
@@ -408,9 +431,13 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   await wait(g, 3);
   clearView(g);
   show(g, end.symbol);
+  const outline = viewMask(readPicture(g.data.files, end.symbol, 'ega'));
+  tell(g, { kind: 'infinity', outline, interior: interiorOf(outline, STARS_VIEW.w, STARS_VIEW.h) });
   playSetPiece(g, 'infinity'); // the Fanfare, played through, then Rule Britannia (music.ts)
   await wait(g, 3);
   for (const text of end.ending.slice(0, VOICE_PAGES)) await page(text);
+  // Home again: the stars gone, the plain screen back for the stone circle (the owner's comedown, 2026-12-13).
+  endStars(g);
   clearView(g);
   await page(end.ending[VOICE_PAGES]);
   show(g, end.pictures[STONE_CIRCLE]);
@@ -430,11 +457,22 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
   const c = end.codex;
   const view = voiceView(g, use);
   const say = (t: string): void => view.say(t);
-  chambers.set(g, { was: s.size, pictures: [] });
+  chambers.set(g, { was: s.size, pictures: [], stars: null });
   s.size = 1;
   // Start or Select at the chamber's menus: the Pause menu (game/input.ts menuKey), till the party leaves the chamber.
   const playWas = g.play;
-  if (use.pause) g.play = { ...playWas, pause: async () => void (await use.pause?.()) };
+  if (use.pause)
+    g.play = {
+      ...playWas,
+      pause: async () => {
+        tell(g, { kind: 'hidden', on: true });
+        try {
+          await use.pause?.();
+        } finally {
+          tell(g, { kind: 'hidden', on: false });
+        }
+      },
+    };
   /** C_2F9D after a wait: out to the square of `row`. */
   const out = async (row: number): Promise<void> => {
     await wait(g, 5);
@@ -478,6 +516,10 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     }
     say(c.granted);
     await wait(g, 5);
+    if (starsShown(g)) {
+      chambers.get(g)!.stars = { strokes: new Uint8Array(STARS_VIEW.w * STARS_VIEW.h) };
+      g.p.fx.codexStars?.({ kind: 'start' });
+    }
     clearView(g);
     for (let q = 0; q < 11; q++) {
       await wait(g, 2);
@@ -493,6 +535,11 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
         return await out(q);
       }
       show(g, end.pictures[q]);
+      const stars = chambers.get(g)!.stars;
+      if (stars) {
+        viewMask(readPicture(g.data.files, end.pictures[q], 'ega')).forEach((v, i) => (stars.strokes[i] |= v));
+        tell(g, { kind: 'answer', q, strokes: stars.strokes.slice() });
+      }
       if (q === 7) {
         await wait(g, 3);
         say(c.versed);
@@ -521,8 +568,10 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       say(c.notUniverse);
       return await out(LAST_QUESTION);
     }
+    tell(g, { kind: 'whole' });
     await ending(g, view);
   } finally {
     g.play = playWas;
+    endStars(g);
   }
 }
