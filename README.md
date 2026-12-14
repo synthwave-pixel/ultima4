@@ -339,11 +339,33 @@ the player's own copy.
 
 ## Changes
 
-### v1.0.13
+### v1.0.14
 
 The apps for Windows, macOS, Linux and Android; the web game is not
 updated with this release.
 
+- **The Codex** (Enhanced): the ending is now a vision. The Key of
+  Three Parts lights an arm for each syllable of the Word, then strobes
+  as the door opens. Each right answer flashes the screen in its
+  virtue's colour with a sound of its own, and its strokes glow as the
+  screen burns away into a field of stars. The infinity follows, with
+  the voice's pages beside it, then a story page for the return home.
+  The empty chamber is quiet until passage is granted; every line waits
+  for a key, and the console log stays out of the way while the voice
+  speaks in its box.
+- **The Codex, every look**: a failed ending at Home or Mondain says
+  something was missed, through a moongate's sound. By controller in
+  Story and Modern, the answers the party has learnt are marked (Story:
+  all; Modern: the Word), and the last answer is chosen from six words.
+- **The Abyss's altars**: the right stone sounds the orb, a wrong one is
+  blocked, in the altars and the altar rooms alike. By controller in
+  Story and Modern, each altar's virtue and stone are marked.
+- **All is lost**: after the party dies, the view fades and a menu
+  offers the last save, an earlier one, or Lord British's aid. Load a
+  save is in the Pause menu too.
+- **Gems** (Story and Modern): a gem keeps the mountains and walls it
+  shows on the map.
+- **Dungeon map** (Enhanced): the ladders sit over the cobbles.
 - **Fights**: in Story and Modern, stepping into a sleeping party member
   wakes them (Awaken still reaches them from afar); Blocked! no longer
   spends the turn; Get chest reaches a chest beside the member and leads
