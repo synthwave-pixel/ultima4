@@ -234,6 +234,19 @@ describe('the chamber (C_31F4)', () => {
 describe('the ending (C_3025)', () => {
   const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity'];
 
+  it('lets no press made while the voice speaks answer the next question (a play-test of 2026-12-13)', async () => {
+    const { g, p, said, use } = atCodex();
+    g.options.rules = 'classic'; // the cursor on the first answer, never the right one past the first question
+    p.flushKeys = () => void (p.keys.length = 0);
+    // A press in every pause once the questions have begun: as the voice asks, as the strokes are drawn.
+    p.sleep = async () => {
+      if (said.includes(ALL[0])) p.keys.push(Pad.A);
+    };
+    script(g, p, [...ALTAR, ...WORD, ...ALL]);
+    await ranOut(useItem(g, use, 'stones'));
+    expect(said.filter((l) => ALL.includes(l)).slice(-11)).toEqual(ALL);
+  });
+
   it('plays the ending’s pages a key each, the pictures in the view, and goes back to the title - nothing saved', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { reload });

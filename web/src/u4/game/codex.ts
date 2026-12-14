@@ -281,6 +281,7 @@ async function spell(g: U4Game, view: UseView, title: string, menu: (picked: str
  * none heard at all, it is the empty answer); typed in Keyboard input.
  */
 async function wordAnswered(g: U4Game, view: UseView): Promise<string> {
+  g.p.flushKeys(); // (as answered)
   if (g.options.input !== 'controller') return typed(g);
   const parts = syllables(g.data.exe.codex.passage);
   const heard = (): number[] => [...new Set(g.journal.syllables)].filter((i) => i >= 0 && i < parts.length).sort((a, b) => a - b);
@@ -314,6 +315,7 @@ function answers(g: U4Game): string[] {
 /** Question `q` answered, right or not: one list of the eleven (B does nothing), or typed (four letters). */
 async function answered(g: U4Game, view: UseView, q: number): Promise<boolean> {
   const all = answers(g);
+  g.p.flushKeys(); // (no press made while the voice spoke: a play-test of 2026-12-13)
   if (g.options.input !== 'controller') {
     const t = await typed(g);
     return t !== '' && matches(all[q], t);
@@ -365,6 +367,7 @@ async function aKey(g: U4Game): Promise<void> {
  * Keyboard input.
  */
 async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
+  g.p.flushKeys(); // (as answered)
   if (g.options.input !== 'controller') return typed(g);
   if (g.options.rules !== 'classic') return infinityChosen(g, view);
   const codex = g.data.exe.codex;
