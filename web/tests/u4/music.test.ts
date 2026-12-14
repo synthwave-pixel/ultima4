@@ -457,6 +457,29 @@ const ELEVEN = [...VIRTUES, ...data.exe.codex.principles.map((p) => p.charAt(0).
 const SIX = [2, 3, 4, 10, 11, 12, 5, 6, 7].reduce((a, b) => a | (1 << b), 0);
 
 describe('Ultima IV’s music at the end', () => {
+  it('starts the chamber’s tune a second after the altar’s sound, which it was lost under (the owner’s, 2026-12-13)', async () => {
+    const { g, p, asked } = listening();
+    [g.s.x, g.s.y] = ABYSS_MOUTH;
+    g.s.items = SIX;
+    g.s.karma.fill(0);
+    g.journal.syllables = [0, 1, 2];
+    enter(g, () => {});
+    const i = g.dungeon!.levels[7].indexOf(0xb0);
+    [g.s.z, g.s.x, g.s.y, g.s.stones, g.s.flying] = [7, i & 7, i >> 3, 0xff, 99];
+    // The time slept from the altar's sound to the chamber's tune.
+    let since: number | null = null;
+    let waited = -1;
+    p.sound.named = (name) => (name === 'altarRight' && (since = 0), Promise.resolve());
+    p.sleep = async (ms?: number) => void (since !== null && (since += ms ?? 0));
+    p.sound.music = (tune) => {
+      if (tune === T.Shrines && since !== null && waited < 0) waited = since;
+      asked.push([tune, undefined]);
+    };
+    script(g, p, [...ALTAR]);
+    await useItem(g, { say: () => {}, panel: () => {}, draw: () => {} }, 'stones').catch(() => {});
+    expect(waited).toBe(1000);
+  });
+
   it('plays the shrine tune in the chamber, then the Fanfare as the infinity is shown, played through, then Rule Britannia', async () => {
     vi.stubGlobal('location', { reload: () => {} });
     try {

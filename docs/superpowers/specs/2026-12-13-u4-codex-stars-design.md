@@ -203,3 +203,5 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **The altars' stones sounded** (owner, 2026-12-13): on an altar of the Abyss, a stone used right plays the orb's
   sound (altarRight), and a wrong virtue, a wrong stone or one not held plays blocked (altarWrong); B plays nothing.
   Any look. The altar rooms' key stones too: the orb for the right four, blocked for wrong ones or a part held.
+- **The chamber's tune a second late** (owner, 2026-12-13): the eighth altar's sound (altarRight) hid the start of
+  the shrine tune at the sudden darkness; the tune now starts a second after the darkness is said.
