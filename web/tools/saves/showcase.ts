@@ -6,7 +6,8 @@
  * the late game and the ending above all. Built from PARTY.NEW with the developer's own DOS files (gamedata/), as the
  * tests are, and written as exported games into showcase4/ at the top of the repository (its README lists them).
  *
- *   npm run saves
+ *   npm run saves              (all of them)
+ *   npm run saves -- 17-bell   (only those named)
  *
  * Every one is the same Avatar, "Avatar", so each import offers to replace the last (kept among its earlier saves)
  * rather than filling the eight places for characters. Modern rules; the game's other settings its defaults.
@@ -428,6 +429,21 @@ const SHOWCASES: Showcase[] = [
       return g;
     },
   },
+  {
+    file: '17-bell',
+    where: "Aboard ship on the Bell's square, in the sea: Search for it, then sail to the Abyss's mouth and Use the three",
+    who: 'all eight at level 8, mystic arms, the quest done but for the Bell',
+    async make() {
+      const g = await endgame();
+      const s = g.s;
+      s.items &= ~(1 << ITEM.bell);
+      const bell = data.exe.items.search.finds.find((f) => f.what === 'bell');
+      if (!bell) throw new Error('no square for the Bell');
+      at(g, bell.x, bell.y);
+      [s.transport, s.hull] = [SHIP_W, 50];
+      return g;
+    },
+  },
 ];
 
 /** The Abyss's party: the eight at level 8, mystic arms, every spell, the quest done. */
@@ -441,10 +457,13 @@ async function endgame(): Promise<U4Game> {
 
 export { SHOWCASES };
 
-async function main(): Promise<void> {
+/** All of them, written afresh; or, named (`npm run saves -- 17-bell`), only those, the rest left as they are. */
+async function main(only: readonly string[]): Promise<void> {
   mkdirSync(OUT, { recursive: true });
-  for (const f of readdirSync(OUT)) if (f.endsWith('.json')) rmSync(`${OUT}${f}`);
-  for (const sc of SHOWCASES) {
+  if (!only.length) for (const f of readdirSync(OUT)) if (f.endsWith('.json')) rmSync(`${OUT}${f}`);
+  const unknown = only.filter((f) => !SHOWCASES.some((sc) => sc.file === f));
+  if (unknown.length) throw new Error(`no showcase ${unknown.join(', ')}`);
+  for (const sc of SHOWCASES.filter((c) => !only.length || only.includes(c.file))) {
     const g = await sc.make();
     const text = exportText(g);
     if (!text) throw new Error(`${sc.file}: nothing to export`);
@@ -453,4 +472,4 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main();
+if (import.meta.url === `file://${process.argv[1]}`) await main(process.argv.slice(2));

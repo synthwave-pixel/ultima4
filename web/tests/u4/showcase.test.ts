@@ -6,6 +6,7 @@ import { abyssOpen, ABYSS_MOUTH, onAbyssAltar } from '../../src/u4/game/abyss.ts
 import { ABYSS, ahead } from '../../src/u4/game/dungeon.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { isShip } from '../../src/u4/game/move.ts';
+import { ITEM, search } from '../../src/u4/game/search.ts';
 import { restoreU4, ultima4Saves, type U4SaveData } from '../../src/u4/game/saves.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { SHOWCASES } from '../../tools/saves/showcase.ts';
@@ -28,8 +29,8 @@ async function taken(file: string): Promise<{ g: U4Game; options: Record<string,
 }
 
 describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
-  it('are sixteen, each the Avatar "Avatar" under Modern rules, taken up whole', async () => {
-    expect(SHOWCASES.map((s) => s.file)).toHaveLength(16);
+  it('are seventeen, each the Avatar "Avatar" under Modern rules, taken up whole', async () => {
+    expect(SHOWCASES.map((s) => s.file)).toHaveLength(17);
     for (const sc of SHOWCASES) {
       const { g, options } = await taken(sc.file);
       expect(g.s.members[0].name, sc.file).toBe('Avatar');
@@ -87,5 +88,18 @@ describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
     const last = (await taken('16-codex')).g;
     expect([last.s.location, last.s.z, onAbyssAltar(last)]).toEqual([ABYSS, 7, true]);
     expect(last.s.members.every((m) => m.weapon === 15 && m.armour === 7)).toBe(true);
+  });
+
+  it('puts the quest done but its Bell aboard ship on the Bell’s square: Search finds it, then sail to the Abyss (the owner’s, 2026-12-14)', async () => {
+    const { g } = await taken('17-bell');
+    const bell = data.exe.items.search.finds.find((f) => f.what === 'bell')!;
+    expect(isShip(g.s.transport)).toBe(true);
+    expect([g.s.location, g.s.x, g.s.y]).toEqual([0, bell.x, bell.y]);
+    expect(g.s.items & (1 << ITEM.bell)).toBe(0);
+    expect(g.s.items & (1 << ITEM.book) && g.s.items & (1 << ITEM.candle) && g.s.items & (1 << ITEM.skull)).toBeTruthy();
+    expect(g.s.stones).toBe(0xff);
+    const said: string[] = [];
+    await search(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} });
+    expect(g.s.items & (1 << ITEM.bell)).toBe(1 << ITEM.bell);
   });
 });

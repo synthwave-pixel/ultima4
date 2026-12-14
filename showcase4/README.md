@@ -37,6 +37,7 @@ where it was.
 | [14-abyss-mouth](14-abyss-mouth.json) | Aboard ship at the mouth of the Great Stygian Abyss: Use the bell, book and candle, then Enter | all eight at level 8, mystic arms, the quest done: the stones, the key, the Word of Passage |
 | [15-abyss](15-abyss.json) | The Abyss's first level, the bell, book and candle used: all eight levels and their altars below | all eight at level 8, mystic arms, the quest done |
 | [16-codex](16-codex.json) | The Abyss's eighth level, on its altar: Use the stones, answer it, and the Codex's chamber and the ending are next | all eight at level 8, mystic arms, the quest done |
+| [17-bell](17-bell.json) | Aboard ship on the Bell's square, in the sea: Search for it, then sail to the Abyss's mouth and Use the three | all eight at level 8, mystic arms, the quest done but for the Bell |
 
 Made by `npm run saves` in `web/` (`web/tools/saves/showcase.ts`), from
 the game's own files; `web/tests/u4/showcase.test.ts` checks each one is
