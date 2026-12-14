@@ -167,4 +167,5 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **Infinity's white covers the whole screen** (rise 450 ms, hold 250 ms, fall 700 ms); the Codex turns to the infinity
   under it at its peak, and the ending's shakes come after, with the infinity shown.
 - **No pop-in on reload**: U4's start-up makes the chosen look's tiles (and has the lettering) before the title draws,
-  as U5's does (up to 8 s and 4 s; past that the look comes in when ready, as before).
+  as U5's does. The sheets are precached, so the wait is the building; the 8 s and 4 s caps only cover a slow first
+  visit or a failed fetch, past which the look comes in when ready, as before.

@@ -110,8 +110,9 @@ async function start(): Promise<void> {
   currentCharacter();
   g.options = loadOptions();
   // The chosen look's tiles made, and the lettering's faces had, before the title is drawn (as Ultima V's start-up has
-  // its Modern art first): not drawn in the EGA's a moment, then popped in (the owner's, 2026-12-13). A few seconds at
-  // most: a look that cannot be had (offline) is drawn when it comes, the EGA's till then (Screen.setTileArt).
+  // its Modern art first): not drawn in the EGA's a moment, then popped in (the owner's, 2026-12-13). Its sheets are in
+  // the app's precache (vite.config.ts), so the wait is the making; a few seconds at most - a first visit's slow fetch,
+  // or a sheet not had, and the look is drawn when it comes, the EGA's till then (Screen.setTileArt).
   const o = g.options;
   const ega = o.tileSet === 'original' && (o.tiles === 'pc-ega' || o.tiles === 'modern-pc');
   const soon = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
