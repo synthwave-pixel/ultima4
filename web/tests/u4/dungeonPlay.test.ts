@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
+import { waitsToGoOn } from '../../src/u4/game/codex.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { localSave } from '../../src/game/storage.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
@@ -370,6 +371,8 @@ describe('the Abyss walked down, by the controller alone (plan 9c)', () => {
       const enter = it.p.next!;
       it.p.next = () => {
         if (g.s.location === 0) return enter();
+        // The chamber waiting to go on, after its darkness (codex.ts goOn): A, as the tests' scripts press it.
+        if (waitsToGoOn(g)) return Pad.A;
         if (++keys > 30000) throw new Error('the walk is too long');
         // The walk is the test, not the fights: the Abyss's rooms would kill a party of one going by, so it is kept whole, its Dispels, Tremors and magic too.
         [m.hp, m.mp, m.status, g.s.mixtures[3], g.s.mixtures[data.exe.spellNames.indexOf('Tremor')]] = [800, 99, 'G', 40, 40];
