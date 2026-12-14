@@ -16,6 +16,7 @@ import { worldTile } from '../data/maps.ts';
 import { POISON_FROM } from '../state/party.ts';
 import { isOpenMouth } from './abyssMouth.ts';
 import type { U4Game } from './game.ts';
+import { AFTER_STEP_MS, pauseSounds, soundAfter } from './sounding.ts';
 import { partyHit } from './wanderers.ts';
 
 const SWAMP = 0x03;
@@ -56,7 +57,9 @@ export function groundEffect(g: U4Game, say: (text: string) => void): void {
       void playEffect(g, 'poisonField'); // C_919A's sound(7)
     }
   } else if (t === FIRE_FIELD || t === LAVA) {
-    void playEffect(g, 'groundBurn'); // heard as damage, once (C_1584's own sound is the Upgrade's)
+    // Heard as damage, once, after the step's own sound: alike, together they are one (C_1584's is the Upgrade's).
+    pauseSounds(g, AFTER_STEP_MS);
+    soundAfter(g, 'groundBurn');
     partyHit(g, say, { hull: true, sink: true, kill: true, shake: false });
   }
 }

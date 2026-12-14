@@ -62,6 +62,17 @@ export function soundAfter(g: U4Game, name: EffectName, arg?: number): void {
   g.sounding = g.sounding.then(() => playEffect(g, name, arg)).catch(() => undefined);
 }
 
+/**
+ * How long a burn's sound waits after the step onto the fire or lava (the owner's, 2026-12-14): the step's thump and the
+ * damage's are alike and as short, so started together they are heard as one step.
+ */
+export const AFTER_STEP_MS = 150;
+
+/** The sounds to come (`soundAfter`) held `ms` more: a pause between those started before and after. */
+export function pauseSounds(g: U4Game, ms: number): void {
+  g.sounding = g.sounding.then(() => g.p.sleep(ms)).catch(() => undefined);
+}
+
 /** A shake's step (the view scrolled two pixels, then put back): shakefx's pace. */
 const SHAKE_MS = 60;
 

@@ -69,6 +69,33 @@ describe('the square underfoot in Britannia and the towns', () => {
     expect(heard.filter((n) => fx.suite(n, undefined) === 'damage')).toEqual(['burning']);
   });
 
+  it('sounds lava’s damage after the step, a pause between: not lost under it', async () => {
+    const { g, p, heard } = on(0x4c, 0x10);
+    Object.assign(p, { sleep: async (ms: number) => void heard.push(`sleep ${ms}`) });
+    heard.push('footstep'); // the step's own, started as the party moves (move.ts)
+    groundEffect(g, () => {});
+    await g.sounding;
+    const at = heard.indexOf('groundBurn');
+    expect(heard.slice(0, at)).toEqual(['footstep', expect.stringMatching(/^sleep /)]);
+    expect(Number(heard[at - 1].slice(6))).toBeGreaterThanOrEqual(150);
+    expect(heard.indexOf('partyHit')).toBeGreaterThan(at); // Upgrade's damage (C_1584's sound(6)) after the pause too
+  });
+
+  it('sounds a fight’s burn after the member’s step, a pause between', async () => {
+    const f = field([[9, 9]]);
+    f.g.options.input = 'letters';
+    f.b.field[5 * 11 + 3] = 0x4c;
+    const heard: string[] = [];
+    f.p.sound.named = (name) => (heard.push(name), Promise.resolve());
+    Object.assign(f.p, { sleep: async (ms: number) => void heard.push(`sleep ${ms}`) });
+    f.p.keys.push(K.Right); // east, onto the lava
+    await expect(fight(f.g, f.view)).rejects.toThrow(/ran out of keys/);
+    const at = heard.indexOf('burning');
+    expect(at).toBeGreaterThan(0);
+    expect(heard.slice(heard.indexOf('fightStep'), at)).toEqual(['fightStep', expect.stringMatching(/^sleep /)]);
+    expect(Number(heard[at - 1].slice(6))).toBeGreaterThanOrEqual(150);
+  });
+
   it('burns a party in a town standing in fire', () => {
     const { g } = on(0x04, 0x10);
     [g.s.x, g.s.y] = g.data.exe.places[5];

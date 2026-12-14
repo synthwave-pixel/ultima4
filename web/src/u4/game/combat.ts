@@ -47,7 +47,7 @@ import { chestInFight } from './chest.ts';
 import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import type { Mark } from './shops.ts';
-import { soundAfter } from './sounding.ts';
+import { AFTER_STEP_MS, pauseSounds, soundAfter } from './sounding.ts';
 import { craftAbout, farthestSlot, isCraft, isShipTile, spareSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
 import { BLOW_MS, fadeView, fall, fly, HIT_MS, setCrosshair, shownFor, victoryCue, type FightShow } from './fightShow.ts';
@@ -988,7 +988,10 @@ async function afterTurn(g: U4Game, view: CombatView, i: number): Promise<boolea
     at.woke = false;
     const t = b.field[at.y * 11 + at.x];
     if ((t === 0x03 || t === 0x44 || t === 0x47) && m.status === 'G') soundAfter(g, 'poisonField');
-    if (t === FIRE || t === 0x4c) soundAfter(g, 'burning');
+    if (t === FIRE || t === 0x4c) {
+      pauseSounds(g, AFTER_STEP_MS); // after their step's sound, not lost under it (sounding.ts)
+      soundAfter(g, 'burning');
+    }
     if ((t === 0x03 || t === 0x44) && m.status === 'G') m.status = 'P';
     else if (t === 0x47) m.status = 'S';
     else if (
