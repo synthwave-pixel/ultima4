@@ -216,3 +216,7 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
 - **No log in Infinity's blink** (owner, 2026-12-13): the log came back between Infinity chosen and the infinity
   shown, during the white flash. Right, it now stays hidden into the infinity (whose own quiet takes over); only a
   wrong last answer brings it back, for the way out.
+- **Every line read with a key** (owner, 2026-12-13): in Remastered the chamber's lines that went on by themselves
+  now wait for A: "well versed" (its box's page, with Play), the rumbling floor, "not pure" in the log, and each way
+  out - the wrong Word's, not eight, not ready, a question failed, the universe not answered - before the party is
+  sent out. Retro keeps 1985's timed waits.

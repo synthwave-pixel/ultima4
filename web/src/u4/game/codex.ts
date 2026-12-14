@@ -244,7 +244,9 @@ async function tries(
       if (speech.speechOn(g)) await voice(g, view, notPure, true);
       else {
         view.say(notPure);
-        await wait(g, after);
+        // Remastered: read with a key, as the box's is (the owner's, 2026-12-13); 1985's wait else.
+        if (starsShown(g)) await goOn(g, () => aKey(g));
+        else await wait(g, after);
       }
     }
     if (await ask(i > 0)) return true;
@@ -650,17 +652,24 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
         }
       },
     };
-  /** C_2F9D after a wait: out to the square of `row`. */
-  const out = async (row: number): Promise<void> => {
-    await wait(g, 5);
+  /**
+   * C_2F9D after a wait: out to the square of `row`. Remastered waits for a key to go on instead, the line before it
+   * read (the owner's, 2026-12-13) - unless `read` already.
+   */
+  const out = async (row: number, read = false): Promise<void> => {
+    if (!starsShown(g)) await wait(g, 5);
+    else if (!read) await goOn(g, () => aKey(g));
     await voiceDone(g); // a box the voice left up ("not granted"), put away
     sendOut(g, row);
     view.panel();
   };
   /** C_3010: "Passage is not granted." and out to the mouth. */
   const notGranted = async (): Promise<void> => {
-    await voice(g, view, c.notGranted, false);
-    await out(MOUTH);
+    // Remastered: read with a key (the box's page, with Play).
+    const read = starsShown(g);
+    if (read) await goOn(g, () => voice(g, view, c.notGranted, true));
+    else await voice(g, view, c.notGranted, false);
+    await out(MOUTH, read);
   };
   try {
     view.panel();
@@ -705,7 +714,8 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     if (!word) return await notGranted();
     if (chambers.get(g)!.was !== 8) {
       say(c.notEight);
-      await wait(g, 8);
+      if (starsShown(g)) await goOn(g, () => aKey(g));
+      else await wait(g, 8);
       return await notGranted();
     }
     if (s.karma.some((k) => k !== 0)) {
@@ -760,16 +770,22 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       }
       if (q === 7) {
         await wait(g, 3);
-        // The voice's too (the box's, with Play), up as long as the log's line waited: no page to turn.
-        await voice(g, view, c.versed, false);
-        await wait(g, 5);
-        await voiceDone(g);
+        // The voice's too (the box's, with Play): in Remastered read with a key (the owner's, 2026-12-13); else up as
+        // long as the log's line waited.
+        if (starsShown(g)) await goOn(g, () => voice(g, view, c.versed, true));
+        else {
+          await voice(g, view, c.versed, false);
+          await wait(g, 5);
+          await voiceDone(g);
+        }
       }
     }
     say(c.rumbles);
     await shake(g);
     await shake(g);
-    await wait(g, 5);
+    // Remastered: a key to go on once the floor is still (the owner's, 2026-12-13); 1985's wait else.
+    if (starsShown(g)) await goOn(g, () => aKey(g));
+    else await wait(g, 5);
     // Above the din: the narration the log's, what the voice asks a page of its own (the box's, with Play).
     const [din, ...asks] = c.din.split('\n\n');
     // With the voice in its box, the log hidden from its question through Infinity's (the owner's, 2026-12-13).

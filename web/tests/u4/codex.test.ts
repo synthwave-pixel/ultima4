@@ -242,7 +242,8 @@ describe('the chamber (C_31F4)', () => {
     expect(right.said).toContain(c.granted);
     const four = atCodex();
     four.g.options.input = 'letters';
-    four.p.keys.push(...keys('humility', K.Enter, 'black', K.Enter, 'vera', K.Enter));
+    // (The darkness and the key used gone on from; the wrong Word's line read with a key, then the Word asked again.)
+    four.p.keys.push(...keys('humility', K.Enter, 'black', K.Enter, K.Enter, K.Enter, 'vera', K.Enter, K.Enter));
     await ranOut(useItem(four.g, four.use, 'stones'));
     expect(four.said.at(-1)).toBe(c.word);
     expect(four.said).toContain(c.notPure);
@@ -251,6 +252,47 @@ describe('the chamber (C_31F4)', () => {
 
 describe('the ending (C_3025)', () => {
   const RIGHT = (): (string | number)[] => [...ALTAR, ...WORD, ...ALL, Pad.A, 'Infinity'];
+
+  it('waits for A after each line the chamber says before going on, in Remastered; 1985’s waits in Retro (the owner’s, 2026-12-13)', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      type Run = { size?: number; set?: (g: ReturnType<typeof atCodex>['g']) => void; retro?: boolean };
+      /** The lines on screen as the chamber waited to go on, running `keys`. */
+      const stops = async (keys: (string | number)[], { size = 8, set, retro }: Run = {}): Promise<string[]> => {
+        const { g, p, said, use } = atCodex(size);
+        if (retro) g.options.tileSet = 'original';
+        set?.(g);
+        const at: string[] = [];
+        script(g, p, [...keys, ...Array<number>(11).fill(Pad.A)]);
+        const next = p.next!;
+        p.next = () => {
+          if (waitsToGoOn(g) && said.length) at.push(said.at(-1)!);
+          return next();
+        };
+        await ranOut(useItem(g, use, 'stones')).catch(() => {});
+        return at;
+      };
+      const right = await stops(RIGHT());
+      expect(right).toContain(c.versed);
+      expect(right).toContain(c.rumbles);
+      const word = await stops([...ALTAR, 'cor', 'amo', 'ver', 'cor', 'amo', 'ver', 'cor', 'amo', 'ver']);
+      expect(word.filter((l) => l === c.notPure)).toHaveLength(2);
+      expect(word.at(-1)).toBe(c.notGranted);
+      expect((await stops([...ALTAR, ...WORD], { size: 7 })).slice(-2)).toEqual([c.notEight, c.notGranted]);
+      expect((await stops([...ALTAR, ...WORD], { set: (g) => (g.s.karma[3] = 1) })).at(-1)).toBe(c.notGranted);
+      const question = await stops([...ALTAR, ...WORD, ALL[1], ALL[1], ALL[1]]);
+      expect(question.filter((l) => l === c.notPure)).toHaveLength(2);
+      expect(question.at(-1)).toBe(c.notComplete);
+      const infinity = await stops([...ALTAR, ...WORD, ...ALL, Pad.A, 'Karma', 'Home', 'Eternity']);
+      expect(infinity.filter((l) => l === c.notPure)).toHaveLength(2);
+      expect(infinity.at(-1)).toBe(c.notUniverse);
+      // Retro: as 1985 had it, each going on by itself.
+      expect(await stops(RIGHT(), { retro: true })).toEqual([]);
+      expect(await stops([...ALTAR, ...WORD, ALL[1], ALL[1], ALL[1]], { retro: true })).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('lets no press made while the voice speaks answer the next question (a play-test of 2026-12-13)', async () => {
     const { g, p, said, use } = atCodex();
@@ -516,8 +558,9 @@ describe('the eleven and infinity', () => {
     const { g, p, said, use } = atCodex();
     g.options.input = 'letters';
     p.keys.push(...keys('humility', K.Enter, 'black', K.Enter, K.Enter, K.Enter, 'veramocor', K.Enter, K.Enter));
-    for (const a of ALL) p.keys.push(...keys(a.slice(0, 4).toLowerCase(), K.Enter));
-    p.keys.push(K.Enter, ...keys('infi', K.Enter));
+    // A key to go on after "well versed" and the rumbling floor (codex.ts goOn), and the din's page.
+    for (const [q, a] of ALL.entries()) p.keys.push(...keys(a.slice(0, 4).toLowerCase(), K.Enter), ...(q === 7 ? [K.Enter] : []));
+    p.keys.push(K.Enter, K.Enter, ...keys('infi', K.Enter));
     await played(useItem(g, use, 'stones'));
     expect(inOrder(said, [c.granted, c.versed, c.din, c.whole])).toBe(true);
     for (const wrong of [c.notPure, c.notComplete, c.notUniverse]) expect(said).not.toContain(wrong);
@@ -732,8 +775,9 @@ describe('the review (plan 9d)', () => {
     expect(said).toContain(c.granted);
   });
 
-  it('paces infinity’s second asking as 1985: no wait before "I ask again", three after (M2)', async () => {
+  it('paces infinity’s second asking as 1985 in Retro: no wait before "I ask again", three after (M2)', async () => {
     const { g, p, said, use } = atCodex();
+    g.options.tileSet = 'original'; // (Remastered reads the line with a key: the owner's, 2026-12-13)
     const events: string[] = [];
     p.sleep = async (ms?: number) => void events.push(`sleep:${ms}`);
     use.say = (t) => {
@@ -949,15 +993,15 @@ describe('the voice in the play area’s box (the Dialog setting’s Play; the o
       };
       const next = p.next!;
       p.next = () => {
-        if (speech.waitsForKey(g) && !waitsToGoOn(g) && !said.includes(c.rumbles) && pressedAt < 0) pressedAt = said.length;
+        if (waitsToGoOn(g) && speech.waitsForKey(g) && p.log.includes(c.versed.split(' ')[0]) && pressedAt < 0) pressedAt = said.length;
         return next();
       };
       await ranOut(useItem(g, use, 'stones'));
       expect(said).not.toContain(c.versed);
       expect(p.log.replace(/\s+/g, ' ')).toContain(c.versed.replace(/\s+/g, ' '));
       expect(shown).toBe(true);
-      // No page of it to turn: the questions go on by themselves, as the log's line did.
-      expect(pressedAt).toBe(-1);
+      // Its page read with A before the questions go on (the owner's, 2026-12-13).
+      expect(pressedAt).toBeGreaterThan(-1);
     } finally {
       vi.unstubAllGlobals();
     }
