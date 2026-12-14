@@ -46,6 +46,8 @@ export interface StarsState {
   keyFlash: number | null;
   /** The log's words left out, told (the din's question and Infinity's), as under the infinity's quietLog. */
   quietLog: boolean;
+  /** When the return home's story page came (the black, the view and the words), or null. */
+  story: number | null;
 }
 
 const OFF: StarsState = {
@@ -59,6 +61,7 @@ const OFF: StarsState = {
   keyLit: 0,
   keyFlash: null,
   quietLog: false,
+  story: null,
 };
 
 /** The state after event `e` at `now` (ms); a missing state is off. Off, only the start is heard. */
@@ -78,6 +81,8 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
       return { ...was, hidden: e.on };
     case 'quietLog':
       return { ...was, quietLog: e.on };
+    case 'story':
+      return { ...was, story: now, quietLog: e.quietLog, infinity: null, strokes: null, fade: null, flash: null, keyFlash: null };
     case 'fade':
       return { ...was, fade: now };
     case 'key':
@@ -302,6 +307,7 @@ export class CodexStarsOverlay {
     const s = this.state;
     if (!s.on || s.hidden) return;
     const [kx, ky] = [w / 320, h / 200];
+    if (s.story !== null) return this.storyPage(ctx, now, s.story, kx, ky);
     // A shake: all drawn moved, what is laid over the whole screen reaching the edge opened too.
     const off = Math.round(this.shake * ky);
     ctx.translate(0, off);
@@ -399,6 +405,28 @@ export class CodexStarsOverlay {
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = `rgba(0,0,0,${ease((now - s.fade) / FADE_MS)})`;
       ctx.fillRect(...all);
+    }
+    this.frame = requestAnimationFrame((n) => this.draw(n));
+  }
+
+  /**
+   * The return home as a story page (the owner's, 2026-12-13): the screen black but for the view (the dark, the stone
+   * circle) and the words beside it, coming up out of the fade's black.
+   */
+  private storyPage(ctx: CanvasRenderingContext2D, now: number, since: number, kx: number, ky: number): void {
+    const [w, h] = [this.overlay.width, this.overlay.height];
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    const v = STARS_VIEW;
+    const [sx, sy] = [this.target.width / 320, this.target.height / 200];
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.target, v.x * sx, v.y * sy, v.w * sx, v.h * sy, v.x * kx, v.y * ky, v.w * kx, v.h * ky);
+    ctx.imageSmoothingEnabled = true;
+    this.words(ctx, shownWords(this.state, this.texts()), kx, ky, false);
+    const k = (now - since) / UNFADE_MS;
+    if (k < 1) {
+      ctx.fillStyle = `rgba(0,0,0,${1 - ease(k)})`;
+      ctx.fillRect(0, 0, w, h);
     }
     this.frame = requestAnimationFrame((n) => this.draw(n));
   }

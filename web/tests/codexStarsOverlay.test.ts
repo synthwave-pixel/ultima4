@@ -127,6 +127,20 @@ describe('the Codex vision’s principles, shake and log (the owner’s, 2026-12
   });
 });
 
+describe('the return home’s story page (the owner’s, 2026-12-13)', () => {
+  it('is kept from the event: the vision’s symbol and black gone, the log left out where told', () => {
+    const on = nextState(undefined, { kind: 'start' }, 0);
+    const outline = new Uint8Array(176 * 176);
+    const faded = nextState(nextState(on, { kind: 'infinity', outline, interior: outline, quietLog: true }, 1), { kind: 'fade' }, 2);
+    const story = nextState(faded, { kind: 'story', quietLog: true }, 5);
+    expect(story).toMatchObject({ story: 5, infinity: null, fade: null, strokes: null, quietLog: true });
+    const log = { x: 0, y: 0, w: 10, h: 10 };
+    const boxes = [{ x: 20, y: 0, w: 5, h: 5 }];
+    expect(shownWords(story, { log, boxes })).toEqual(boxes);
+    expect(shownWords(nextState(faded, { kind: 'story', quietLog: false }, 5), { log, boxes })).toEqual([log, ...boxes]);
+  });
+});
+
 describe('the key’s flash as passage is granted (the owner’s, 2026-12-13)', () => {
   it('is kept from the event, and strobes the glow brighter for a second, then is over', () => {
     const on = nextState(undefined, { kind: 'start' }, 0);

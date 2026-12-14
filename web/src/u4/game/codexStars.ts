@@ -26,6 +26,11 @@ export type CodexStarsEvent =
   /** `quietLog`: the log's words not shown while it is up, the voice speaking in its box (the owner's, 2026-12-13). */
   | { kind: 'infinity'; outline: Uint8Array; interior: Uint8Array; quietLog?: boolean }
   | { kind: 'hidden'; on: boolean }
+  /**
+   * The return home a story page, after the fade (the owner's, 2026-12-13): black but for the view and the words,
+   * the log's among them unless `quietLog`; over only as the game goes to the title.
+   */
+  | { kind: 'story'; quietLog: boolean }
   /** The log's words not shown, the voice asking in its box (the din's question and Infinity's: the owner's, 2026-12-13). */
   | { kind: 'quietLog'; on: boolean }
   /** Passage granted: the lit key strobing for KEY_FLASH_MS before it is put out (the owner's, 2026-12-13). */

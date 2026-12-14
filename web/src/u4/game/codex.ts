@@ -569,10 +569,6 @@ function wrongWay(g: U4Game, answer: string): number {
  */
 async function ending(g: U4Game, view: UseView): Promise<void> {
   const end = g.data.exe.end;
-  const page = async (text: string): Promise<void> => {
-    view.say(text);
-    await aKey(g);
-  };
   const symbol = (): void => {
     clearView(g);
     show(g, end.symbol);
@@ -601,19 +597,30 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   // Their boxes, beside the view, were framed over the screen's own frame (speech.ts frameBox), which putting them away
   // does not draw again: the screen laid out again, the log kept, while the stars still cover it (the owner's, 2026-12-13).
   if (beside) await g.play.relayout?.();
-  // Home again: the stars into the black, held a moment, then gone, the plain screen back for the stone circle (the
-  // owner's comedown, 2026-12-13); the overlay lifts the black off it.
-  if (chambers.get(g)?.stars) {
+  // Home again: the stars into the black, held a moment; then, in Remastered, a story page out of it - the view and the
+  // voice's pages beside it, from the top, each a line lower, no frame and no log where the box speaks (the owner's,
+  // 2026-12-13: the plain screen read as sent back to Britannia). 1985's plain screen else.
+  let top = 0;
+  const story = beside;
+  if (story) {
     tell(g, { kind: 'fade' });
     await g.p.sleep(FADE_MS + FADE_HOLD_MS);
+    clearView(g);
+    tell(g, { kind: 'story', quietLog: speech.speechOn(g) });
+  } else {
+    endStars(g);
+    clearView(g);
   }
-  endStars(g);
-  clearView(g);
-  await page(end.ending[VOICE_PAGES]);
+  const told = async (text: string, read: boolean): Promise<void> => {
+    if (story) return voice(g, view, text, read, { ...BESIDE, top: ++top });
+    view.say(text);
+    if (read) await aKey(g);
+  };
+  await told(end.ending[VOICE_PAGES], true);
   show(g, end.pictures[STONE_CIRCLE]);
-  for (const text of end.ending.slice(VOICE_PAGES + 1)) await page(text);
+  for (const text of end.ending.slice(VOICE_PAGES + 1)) await told(text, true);
   // (Its first word one letter longer than the log is wide with its mark: fitted, logFit.ts.)
-  view.say(logFit(`${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`));
+  await told(logFit(`${end.congratulations[0]}${g.s.moves}${end.congratulations[1]}`), false);
   await g.p.sleep(MOMENT_MS);
   await aKey(g);
   if (typeof location !== 'undefined') location.reload();

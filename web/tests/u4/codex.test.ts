@@ -305,8 +305,9 @@ describe('the ending (C_3025)', () => {
         await ranOut(new U4Play(g).run());
         expect(reload).toHaveBeenCalledTimes(1);
         expect(p.log.replace(/\s+/g, '')).toContain(end.congratulations[1].replace(/\s+/g, ''));
-        // The first word whole on its row of the log's fifteen, no mark left alone on the next (logFit.ts).
-        const rows = p.rows.slice(0x0b, 0x18).map((r) => r.slice(0x18, 0x27).join('').trim());
+        // The first word whole on its row - of the log's fifteen, or of the story page's box beside the view (Remastered,
+        // the box speaking: the owner's, 2026-12-13) - no mark left alone on the next (logFit.ts).
+        const rows = p.rows.slice(1, 0x18).map((r) => r.slice(0x18, 0x27).join('').trim());
         expect(rows).toContain('CONGRATULATIONS');
         expect(rows).not.toContain('!');
       } finally {
@@ -1085,15 +1086,15 @@ describe('the vision in the stars (Remastered)', () => {
     return events;
   };
 
-  it('starts after the Word, steps at each answer with the strokes so far, and goes at the return home', async () => {
+  it('starts after the Word, steps at each answer with the strokes so far, turns to the story page at the return home', async () => {
     vi.stubGlobal('location', { reload: vi.fn() });
     try {
       const { g, p, said, use } = atCodex();
       remasteredOn(g);
       const events = told(p);
-      // What had been said when the vision ended: the voice's six pages, not yet the return home.
+      // What had been said when the story page came: the voice's six pages, not yet the return home.
       let saidAtEnd: string[] = [];
-      // The time slept between the fade to black and the end: the black settled before the plain screen is drawn.
+      // The time slept between the fade to black and the story page: the black settled first.
       let sinceFade: number | null = null;
       const sleep = p.sleep.bind(p);
       p.sleep = async (ms?: number) => {
@@ -1103,7 +1104,7 @@ describe('the vision in the stars (Remastered)', () => {
       let slept = -1;
       p.fx.codexStars = (e) => {
         if (e.kind === 'fade') sinceFade = 0;
-        if (e.kind === 'end') [saidAtEnd, slept] = [[...said], sinceFade ?? -1];
+        if (e.kind === 'story') [saidAtEnd, slept] = [[...said], sinceFade ?? -1];
         events.push(e);
       };
       script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
@@ -1115,10 +1116,12 @@ describe('the vision in the stars (Remastered)', () => {
         'whole',
         'infinity',
         'fade',
+        // The return home a story page (the owner's, 2026-12-13); the vision ended only as the game goes to the title.
+        'story',
         'end',
       ]);
       expect(slept).toBeGreaterThanOrEqual(FADE_MS + FADE_HOLD_MS);
-      // Gone by the page of the return home, the stone circle on the plain screen.
+      // The story page by the page of the return home, the stone circle on it.
       expect(saidAtEnd).toContain(end.ending[VOICE_PAGES_SEEN - 1]);
       expect(saidAtEnd).not.toContain(end.ending[VOICE_PAGES_SEEN]);
       events
@@ -1392,6 +1395,41 @@ describe('the vision in the stars (Remastered)', () => {
           if (!play) expect(seen, why).not.toContain('quiet true');
           else expect(seen, why).toEqual(last === 'Infinity' ? ['quiet true', 'quiet false', 'whole'] : ['quiet true', 'quiet false']);
         }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('tells the return home as a story page: its pages beside the view, from the top, a line lower each, the log hidden (the owner’s, 2026-12-13)', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      for (const play of [true, false]) {
+        const { g, p, said, use } = atCodex();
+        remasteredOn(g);
+        if (play) [g.inPlay, g.options.dialog] = [true, 'play'];
+        let story: boolean | null = null;
+        p.fx.codexStars = (e) => void (e.kind === 'story' && (story = e.quietLog));
+        const tops: number[] = [];
+        const look = (): void => {
+          const b = speech.boxShown(g);
+          if (story !== null && b && b.top !== tops.at(-1)) {
+            expect(b.left, 'beside the view').toBe(24);
+            tops.push(b.top);
+          }
+        };
+        script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+        const next = p.next!;
+        p.next = () => {
+          look();
+          return speech.waitsForKey(g) ? Pad.A : next();
+        };
+        await ranOut(useItem(g, use, 'stones')).catch(() => {});
+        expect(story, play ? 'Play' : 'Log').toBe(play);
+        // The vertigo, the stone circle's pages, and the congratulations.
+        const pages = end.ending.length - VOICE_PAGES_SEEN + 1;
+        if (play) expect(tops).toEqual(Array.from({ length: pages }, (_, i) => 1 + i));
+        else expect(said).toContain(end.ending.at(-1));
       }
     } finally {
       vi.unstubAllGlobals();
