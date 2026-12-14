@@ -262,8 +262,13 @@ export const MUSIC_MAP = {
   peer: { what: "A gem's map, by Peer or the View spell (the Apple II's do_view: the shrine tune)", tune: U4Tune.Shrines, holds: 'prompt' },
   camp: { what: "Hole up and camp: silent (an ambush has the fight's tune, then silence again)", tune: U4Tune.None, holds: 'prompt' },
   death: { what: "The party dead: silent, till raised in Lord British's castle", tune: U4Tune.None, holds: 'prompt' },
+  emptyChamber: {
+    what: "The Codex's chamber, empty, from its sudden darkness till passage is granted: silent (the owner's, 2026-12-13)",
+    tune: U4Tune.None,
+    holds: 'prompt',
+  },
   chamber: {
-    what: "The Codex's chamber, from its sudden darkness: the shrine tune, looped (the owner's, 2026-12-13); the Upgrade (2001) silent, as it was",
+    what: "The Codex's chamber, from passage granted: the shrine tune, looped (the owner's, 2026-12-13); the Upgrade (2001) silent, as it was",
     tune: U4Tune.Shrines,
     occasion: 'shrine',
     holds: 'prompt',

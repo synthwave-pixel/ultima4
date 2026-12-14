@@ -167,6 +167,7 @@ describe('Ultima IV’s music, by where the party is', () => {
       ['camp', T.None, undefined],
       ['death', T.None, undefined],
       ['chamber', T.Shrines, 'shrine'],
+      ['emptyChamber', T.None, undefined],
       ['title', T.Towns, 'title'],
       ['story', T.None, undefined],
       ['fair', T.Towns, 'introduction'],
@@ -270,6 +271,7 @@ describe('Ultima IV’s music, by where the party is', () => {
       camp: [T.None, undefined, 'prompt'],
       death: [T.None, undefined, 'prompt'],
       chamber: [T.Shrines, 'shrine', 'prompt'],
+      emptyChamber: [T.None, undefined, 'prompt'],
       infinity: [T.Fanfare, undefined, 'end'],
       voice: [T.RuleBritannia, 'closing', 'end'],
     });
@@ -457,27 +459,42 @@ const ELEVEN = [...VIRTUES, ...data.exe.codex.principles.map((p) => p.charAt(0).
 const SIX = [2, 3, 4, 10, 11, 12, 5, 6, 7].reduce((a, b) => a | (1 << b), 0);
 
 describe('Ultima IV’s music at the end', () => {
-  it('starts the chamber’s tune a second after the altar’s sound, which it was lost under (the owner’s, 2026-12-13)', async () => {
-    const { g, p, asked } = listening();
-    [g.s.x, g.s.y] = ABYSS_MOUTH;
-    g.s.items = SIX;
-    g.s.karma.fill(0);
-    g.journal.syllables = [0, 1, 2];
-    enter(g, () => {});
-    const i = g.dungeon!.levels[7].indexOf(0xb0);
-    [g.s.z, g.s.x, g.s.y, g.s.stones, g.s.flying] = [7, i & 7, i >> 3, 0xff, 99];
-    // The time slept from the altar's sound to the chamber's tune.
-    let since: number | null = null;
-    let waited = -1;
-    p.sound.named = (name) => (name === 'altarRight' && (since = 0), Promise.resolve());
-    p.sleep = async (ms?: number) => void (since !== null && (since += ms ?? 0));
-    p.sound.music = (tune) => {
-      if (tune === T.Shrines && since !== null && waited < 0) waited = since;
-      asked.push([tune, undefined]);
-    };
-    script(g, p, [...ALTAR]);
-    await useItem(g, { say: () => {}, panel: () => {}, draw: () => {} }, 'stones').catch(() => {});
-    expect(waited).toBe(1000);
+  it('keeps the empty chamber quiet, the shrine tune begun with passage granted (the owner’s, 2026-12-13)', async () => {
+    for (const look of ['standard', 'original'] as const) {
+      const { g, p } = listening();
+      g.options.tileSet = look;
+      g.s.size = 8;
+      for (let i = 0; i < 8; i++) Object.assign(g.s.members[i], { status: 'G', hp: 100, maxHp: 100, name: `M${i}` });
+      [g.s.x, g.s.y] = ABYSS_MOUTH;
+      g.s.items = SIX;
+      g.s.karma.fill(0);
+      g.journal.syllables = [0, 1, 2];
+      enter(g, () => {});
+      const i = g.dungeon!.levels[7].indexOf(0xb0);
+      [g.s.z, g.s.x, g.s.y, g.s.stones, g.s.flying] = [7, i & 7, i >> 3, 0xff, 99];
+      // From the altar's sound: the tunes asked for, and the darkness, the grant and the other words said, in order.
+      const { darkness, granted } = g.data.exe.end.codex;
+      const heard: string[] = [];
+      let from = false;
+      p.sound.named = (name) => (name === 'altarRight' && (from = true), Promise.resolve());
+      p.sound.music = (tune) => void (from && heard.push(`tune ${tune}`));
+      const print = g.print.bind(g);
+      g.print = (text: string) => {
+        const t = text.trim();
+        if (from && t) heard.push(t === granted.trim() ? 'granted' : t === darkness.trim() ? 'darkness' : 'word');
+        return print(text);
+      };
+      script(g, p, [...ALTAR, ...WORD]);
+      const say = (text: string): void => void g.print(text);
+      await useItem(g, { say, panel: () => {}, draw: () => {} }, 'stones').catch(() => {});
+      const tunes = heard.filter((h) => h.startsWith('tune'));
+      expect(tunes.slice(0, 2), look).toEqual([`tune ${T.None}`, `tune ${T.Shrines}`]);
+      // Quiet with the darkness, through the key and the Word; the tune just as the grant is said.
+      expect(heard.indexOf(`tune ${T.None}`), look).toBe(heard.indexOf('darkness') + 1);
+      const at = heard.indexOf(`tune ${T.Shrines}`);
+      expect(heard.slice(heard.indexOf('darkness'), at).filter((h) => h === 'word').length, look).toBeGreaterThan(3);
+      expect(heard[at + 1], look).toBe('granted');
+    }
   });
 
   it('plays the shrine tune in the chamber, then the Fanfare as the infinity is shown, played through, then Rule Britannia', async () => {

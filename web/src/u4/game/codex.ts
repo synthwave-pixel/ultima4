@@ -93,8 +93,6 @@ const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
 const VOICE_PAGES = 6;
 /** The voice's box's rows (the Dialog setting's Play): from the view's third text row down to just above the answers' list. */
 const VOICE_ROWS = 11;
-/** The chamber's tune held back after the altar's sound (abyss.ts altarRight), so its start is heard (ms). */
-const CHAMBER_TUNE_AFTER_MS = 1000;
 /**
  * Remastered's six pages beside the infinity (the owner's, 2026-12-13): right of the view, the first at the top, each
  * a line lower than the last, the words in a column clear of the screen's edge; the rows down to the screen's foot.
@@ -668,10 +666,8 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
     view.panel();
     clearView(g);
     say(c.darkness);
-    // The shrine tune from the sudden darkness, looped; the Upgrade's silence (music.ts) - a second after the altar's
-    // sound, which its start was lost under (the owner's, 2026-12-13).
-    await g.p.sleep(CHAMBER_TUNE_AFTER_MS);
-    playSetPiece(g, 'chamber');
+    // The empty chamber quiet, the dungeon's tune gone with the darkness (the owner's, 2026-12-13).
+    playSetPiece(g, 'emptyChamber');
     // Remastered: a key to go on, after the darkness and after the key used (the owner's, 2026-12-13); 1985's waits else.
     if (starsShown(g)) await goOn(g, () => aKey(g));
     else await wait(g, 4);
@@ -722,6 +718,8 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       vision.door = true;
       drawChamber(g);
     }
+    // The shrine tune, looped, begun with the grant (the owner's, 2026-12-13); the Upgrade's silence (music.ts).
+    playSetPiece(g, 'chamber');
     // The voice's (the box's, with Play: the owner's, 2026-12-13); in Remastered read with a key, then the lit key's
     // strobe a second before it goes.
     if (vision) {

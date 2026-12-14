@@ -210,3 +210,6 @@ After seeing the first build, the owner asked for the breaks to be tears burnt t
   and the pages in a box beside it, from the top a line lower each, the congratulations last; no frame, and no log
   where the box speaks. The vision's overlay holds the page till the game goes to the title. Retro keeps the plain
   screen and the log.
+- **The empty chamber quiet** (owner, 2026-12-13): no music from the sudden darkness through the key and the Word
+  (a silent set piece, emptyChamber); the shrine tune, looped, begins as passage is granted. This replaces the
+  second's delay after the altar's sound. Every look.
