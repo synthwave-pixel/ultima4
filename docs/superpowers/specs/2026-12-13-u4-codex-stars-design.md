@@ -109,3 +109,19 @@ The order chunks go in is fixed, the same every playthrough, so the picture buil
   run time), and the colour cycle's speed and blend.
 - Whether the overlay cuts or fades out (briefly) at the return home.
 - Whether bot.shot and the clip recorder composite the overlay (the recorder's composite.js already joins Scanlines).
+
+## Revision (owner, 2026-12-13): tears, not chunks
+
+After seeing the first build, the owner asked for the breaks to be tears burnt through the screen rather than chunks:
+
+- **Tears on the game's own pixels.** Each answer burns ragged holes further, spreading from their edges over about
+  1.5 s. The front wanders by the lava's noise (lavaEdges.ts), on whole screen pixels, so the tears read as pixel art
+  from the game's own tiles. The view burns first, the frame and status panel from the fourth answer, the log from
+  the eighth.
+- **The lava's fringe.** From the hole outward: the stars, a one-pixel ember (three heats, flickering, my call so the
+  edge stays readable against black space), the lava's dark crust, then its specks.
+- **All consumed.** By the end of the eleventh answer nothing of the interface is left: the infinity question is asked
+  with only the Codex, the stars and the words. The answer box's frame burns too; its answers float bare. Once all is
+  consumed, the whole Codex is drawn, the words over it.
+- **Fade to black, then home.** After the voice's sixth page the stars and the infinity fade to black (1 s), the black
+  holds (0.4 s), then lifts off the plain screen (0.6 s) for the return home.

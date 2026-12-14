@@ -40,7 +40,7 @@ import type { UseView } from './use.ts';
 import { playEffect } from '../audio/effects.ts';
 import { logFit } from './logFit.ts';
 import { knownInk } from './karma/tint.ts';
-import { interiorOf, STARS_VIEW, starsShown, viewMask, type CodexStarsEvent } from './codexStars.ts';
+import { FADE_HOLD_MS, FADE_MS, interiorOf, STARS_VIEW, starsShown, viewMask, type CodexStarsEvent } from './codexStars.ts';
 import { corridorOf, drawCorridor } from './corridorView.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
@@ -442,7 +442,12 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   playSetPiece(g, 'infinity'); // the Fanfare, played through, then Rule Britannia (music.ts)
   await wait(g, 3);
   for (const text of end.ending.slice(0, VOICE_PAGES)) await page(text);
-  // Home again: the stars gone, the plain screen back for the stone circle (the owner's comedown, 2026-12-13).
+  // Home again: the stars into the black, held a moment, then gone, the plain screen back for the stone circle (the
+  // owner's comedown, 2026-12-13); the overlay lifts the black off it.
+  if (chambers.get(g)?.stars) {
+    tell(g, { kind: 'fade' });
+    await g.p.sleep(FADE_MS + FADE_HOLD_MS);
+  }
   endStars(g);
   clearView(g);
   await page(end.ending[VOICE_PAGES]);

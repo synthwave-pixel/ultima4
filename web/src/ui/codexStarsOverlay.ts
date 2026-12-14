@@ -2,12 +2,14 @@
  * The Codex's vision in the stars (u4/game/codexStars.ts; docs/superpowers/specs/2026-12-13-u4-codex-stars-design.md),
  * drawn on its own canvas over the game's as the Scanlines setting is (scanlines.ts): in device pixels, following the
  * game canvas as the window changes, never in the way of a tap, under the virtual controller - and under Scanlines,
- * whose canvas, laid down first, comes after this one. The game's canvas is never drawn to. Through the chunks that
- * have broken away a drifting starfield shows, light streaking through; the log's words and the answer box are drawn
- * again over the stars, light on them; the strokes glow over everything as a vector screen's phosphor does, more at
- * each answer; the infinity's lobes cycle the virtues' colours; and each answer washes the view in its colour.
+ * whose canvas, laid down first, comes after this one. The game's canvas is never drawn to. The screen burns through
+ * in ragged tears on its own pixels, fringed as the lava's edge is (an ember, the crust, its specks), a drifting
+ * starfield shining through; the log's words and the answer box's are drawn again over the stars, light on them; the
+ * strokes glow over everything as a vector screen's phosphor does, more at each answer; the infinity's lobes cycle the
+ * virtues' colours; each answer washes the view in its colour; and at the voice's end all fades to black, then away.
  */
-import { chunkPlan, CYCLE, flashFor, glowFor, STARS_VIEW, type Chunk, type CodexStarsEvent } from '../u4/game/codexStars.ts';
+import { CRUST } from './lavaEdges.ts';
+import { burnTimes, CYCLE, FADE_MS, flashFor, glowFor, STARS_VIEW, TEAR, tears, type CodexStarsEvent } from '../u4/game/codexStars.ts';
 import { drawStars, makeStars } from './starField.ts';
 
 /** What the overlay shows. */
@@ -20,9 +22,11 @@ export interface StarsState {
   infinity: { outline: Uint8Array; interior: Uint8Array } | null;
   /** Under the Pause menu. */
   hidden: boolean;
+  /** When the fade to black began, at the voice's end. */
+  fade: number | null;
 }
 
-const OFF: StarsState = { on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false };
+const OFF: StarsState = { on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false, fade: null };
 
 /** The state after event `e` at `now` (ms); a missing state is off. Off, only the start is heard. */
 export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: number): StarsState {
@@ -39,6 +43,8 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
       return { ...was, stage: 12, strokes: null, infinity: { outline: e.outline, interior: e.interior } };
     case 'hidden':
       return { ...was, hidden: e.on };
+    case 'fade':
+      return { ...was, fade: now };
     case 'shake':
       return was;
   }
@@ -49,17 +55,24 @@ type Rect = { x: number; y: number; w: number; h: number };
 /** A colour flash's rise and fall (ms), and Humility's fade to dark and back. */
 const FLASH_MS = 330;
 const DARK_MS = 600;
-/** How long a stage's new chunks take to give way to the stars (ms). */
-const BREAK_MS = 700;
+/** How long an answer's burning takes to eat through to where it stops (ms), and how often the tears are worked out. */
+const BURN_MS = 1500;
+const TEAR_STEP_MS = 50;
+/** The plain screen coming back out of the black, once the vision is over (ms). */
+const UNFADE_MS = 600;
 /** How long the infinity's lobes hold each virtue's colour, blending to the next (ms). */
 const CYCLE_MS = 1500;
 /** The phosphor's halo. */
 const HALO = [170, 200, 255];
+/** The ember's glowing pixels (RGBA in memory order, as lavaEdges.ts's CRUST): bright, hot, dull. */
+const rgba = (r: number, g: number, b: number): number => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+const EMBER = [rgba(255, 196, 92), rgba(255, 136, 40), rgba(214, 78, 24)];
 
-const PLAN = chunkPlan();
 const STARS = makeStars(1400, 0x5ca1ab1e);
+let times: Float32Array | null = null;
 
 const rgb = (c: number, a: number): string => `rgba(${c >> 16},${(c >> 8) & 0xff},${c & 0xff},${a})`;
+const ease = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 
 /** A mask of the view (176x176, 1 lit) as white pixels on a canvas of its size. */
 function maskCanvas(mask: Uint8Array): HTMLCanvasElement {
@@ -75,6 +88,13 @@ function maskCanvas(mask: Uint8Array): HTMLCanvasElement {
   return c;
 }
 
+/** A canvas of the screen's 320 by 200 pixels. */
+function screenCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [320, 200];
+  return c;
+}
+
 export class CodexStarsOverlay {
   private readonly overlay = document.createElement('canvas');
   private state: StarsState = { ...OFF };
@@ -83,10 +103,14 @@ export class CodexStarsOverlay {
   private sky: HTMLCanvasElement | null = null;
   private glow: { canvas: HTMLCanvasElement; pad: number } | null = null;
   private lobes: { canvas: HTMLCanvasElement; tint: HTMLCanvasElement; pad: number } | null = null;
-  private paths: { w: number; stage: number; old: Path2D; fresh: Path2D } | null = null;
-  private rims: { w: number; stage: number; old: HTMLCanvasElement; fresh: HTMLCanvasElement } | null = null;
+  /** How far the burning has eaten (in answers): from, to, and since when. */
+  private burn = { from: 0, to: 0, at: 0 };
+  /** The tears as last worked out: the holes, the fringe, the ember alone (screen pixels). */
+  private torn: { at: number; when: number; holes: HTMLCanvasElement; fringe: HTMLCanvasElement; ember: HTMLCanvasElement } | null = null;
+  /** The plain screen coming back out of the black: since when. */
+  private unfade: number | null = null;
 
-  /** `texts`: the screen's pixels whose words are drawn again over the stars (the log, the answer box). */
+  /** `texts`: the screen's pixels whose words are drawn again over the stars (the log, the answer box's words). */
   constructor(
     private readonly target: HTMLCanvasElement,
     private readonly texts: () => readonly Rect[],
@@ -108,17 +132,25 @@ export class CodexStarsOverlay {
       return;
     }
     const before = this.state;
-    this.state = nextState(before, e, performance.now());
+    const now = performance.now();
+    this.state = nextState(before, e, now);
     const s = this.state;
-    if (e.kind === 'start') this.born = performance.now();
+    if (e.kind === 'start') {
+      this.born = now;
+      this.burn = { from: 0, to: 0, at: now };
+      this.unfade = null;
+    }
+    if (s.stage !== before.stage) this.burn = { from: this.burnt(now), to: Math.min(11, s.stage), at: now };
     if (s.strokes !== before.strokes || s.stage !== before.stage || s.infinity !== before.infinity) this.glow = null;
     if (s.infinity !== before.infinity) this.lobes = null;
-    const showing = s.on && !s.hidden;
+    // Over after the fade to black: the black kept a moment more, lifting off the plain screen.
+    if (e.kind === 'end' && before.on && before.fade !== null) this.unfade = now;
+    const showing = (s.on && !s.hidden) || this.unfade !== null;
     this.overlay.style.display = showing ? 'block' : 'none';
     if (!s.on) {
       this.overlay.style.transform = '';
-      [this.sky, this.glow, this.lobes, this.paths, this.rims] = [null, null, null, null, null];
-      this.overlay.getContext('2d')?.clearRect(0, 0, this.overlay.width, this.overlay.height);
+      [this.sky, this.glow, this.lobes, this.torn] = [null, null, null, null];
+      if (this.unfade === null) this.overlay.getContext('2d')?.clearRect(0, 0, this.overlay.width, this.overlay.height);
     }
     if (showing) {
       this.layout();
@@ -129,9 +161,15 @@ export class CodexStarsOverlay {
     }
   }
 
+  /** How far the burning has eaten at `now`, in answers. */
+  private burnt(now: number): number {
+    const b = this.burn;
+    return b.from + (b.to - b.from) * ease((now - b.at) / BURN_MS);
+  }
+
   /** Cover the game canvas exactly, on whole device pixels (scanlines.ts layout). */
   private layout(): void {
-    if (!this.state.on) return;
+    if (!this.state.on && this.unfade === null) return;
     const dpr = window.devicePixelRatio || 1;
     const r = this.target.getBoundingClientRect();
     const left = Math.round((r.left + window.scrollX) * dpr);
@@ -145,67 +183,71 @@ export class CodexStarsOverlay {
     o.style.height = `${height / dpr}px`;
     if (o.width !== width || o.height !== height) {
       [o.width, o.height] = [width, height];
-      [this.sky, this.glow, this.lobes, this.paths, this.rims] = [null, null, null, null, null];
+      [this.sky, this.glow, this.lobes] = [null, null, null];
     }
   }
 
   private draw(now: number): void {
     this.frame = 0;
-    const s = this.state;
-    if (!s.on || s.hidden) return;
     const o = this.overlay;
     const ctx = o.getContext('2d')!;
     const [w, h] = [o.width, o.height];
-    const [kx, ky] = [w / 320, h / 200];
-    const t = (now - this.born) / 1000;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, w, h);
+    if (this.unfade !== null) {
+      const k = (now - this.unfade) / UNFADE_MS;
+      if (k >= 1) {
+        this.unfade = null;
+        this.overlay.style.display = 'none';
+        return;
+      }
+      ctx.fillStyle = `rgba(0,0,0,${1 - ease(k)})`;
+      ctx.fillRect(0, 0, w, h);
+      this.frame = requestAnimationFrame((n) => this.draw(n));
+      return;
+    }
+    const s = this.state;
+    if (!s.on || s.hidden) return;
+    const [kx, ky] = [w / 320, h / 200];
+    const t = (now - this.born) / 1000;
     const sinceAnswer = s.flash ? now - s.flash.at : Infinity;
     const texts = this.texts();
-    if (s.stage > 0) {
+    const burnt = this.burnt(now);
+    if (burnt > 0) {
+      const torn = this.tornAt(burnt, now);
+      // The stars, kept to the holes.
       const sky = this.skyAt(w, h, t, kx);
-      const paths = this.pathsAt(w, kx, ky, s.stage);
-      ctx.save();
-      ctx.clip(paths.old);
+      const sc = sky.getContext('2d')!;
+      sc.save();
+      sc.globalCompositeOperation = 'destination-in';
+      sc.imageSmoothingEnabled = false;
+      sc.drawImage(torn.holes, 0, 0, w, h);
+      sc.restore();
       ctx.drawImage(sky, 0, 0);
-      ctx.restore();
-      ctx.save();
-      ctx.clip(paths.fresh);
-      const broken = Math.min(1, sinceAnswer / BREAK_MS);
-      ctx.globalAlpha = broken;
-      ctx.drawImage(sky, 0, 0);
-      ctx.restore();
-      // Light at the broken edges, round the gaps as a whole.
-      const rims = this.rimsAt(w, h, kx, ky, s.stage, paths);
-      ctx.save();
+      // The fringe on the screen's own pixels, then the ember's glow, flickering.
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(torn.fringe, 0, 0, w, h);
+      ctx.imageSmoothingEnabled = true;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 0.9);
-      ctx.drawImage(rims.fresh, 0, 0);
-      ctx.globalAlpha *= 1 - broken;
-      ctx.drawImage(rims.old, 0, 0);
-      ctx.restore();
-      // The words under the stars, again: the game's own pixels, lighter of the two, so its black lets the stars through.
-      for (const r of texts) {
-        ctx.save();
-        ctx.clip(paths.all);
-        ctx.beginPath();
-        ctx.rect(r.x * kx, r.y * ky, r.w * kx, r.h * ky);
-        ctx.clip();
-        ctx.globalCompositeOperation = 'lighten';
-        const [sx, sy] = [this.target.width / 320, this.target.height / 200];
-        ctx.drawImage(this.target, r.x * sx, r.y * sy, r.w * sx, r.h * sy, r.x * kx, r.y * ky, r.w * kx, r.h * ky);
-        ctx.restore();
-      }
+      ctx.globalAlpha = 0.45 + 0.2 * Math.sin(now / 90) * Math.sin(now / 237);
+      ctx.drawImage(torn.ember, 0, 0, w, h);
+      ctx.globalAlpha = 1;
+      // The words over it all again, never under a tear's edge.
+      this.words(ctx, texts, kx, ky);
     }
-    // The strokes, or the infinity's outline, glowing; a phosphor's faint flicker. Never over the answer box, which
-    // hides the game's own strokes where it lies over them.
+    // The strokes, or the infinity's outline, glowing; a phosphor's faint flicker. Not over the answer box while any
+    // of the screen is left, which hides the game's own strokes where it lies over them; once all is consumed, the
+    // whole of the Codex among the stars, the words over it.
+    const consumed = burnt >= 11 - 1e-6;
     ctx.save();
-    const clear = new Path2D();
-    clear.rect(0, 0, w, h);
-    for (const r of texts) clear.rect(r.x * kx, r.y * ky, r.w * kx, r.h * ky);
-    ctx.clip(clear, 'evenodd');
+    if (!consumed) {
+      const clear = new Path2D();
+      clear.rect(0, 0, w, h);
+      for (const r of texts) clear.rect(r.x * kx, r.y * ky, r.w * kx, r.h * ky);
+      ctx.clip(clear, 'evenodd');
+    }
     const glow = this.glowAt(kx, ky);
     if (glow) {
       ctx.globalCompositeOperation = 'lighter';
@@ -230,9 +272,10 @@ export class CodexStarsOverlay {
     }
     ctx.restore();
     ctx.globalAlpha = 1;
+    if (consumed) this.words(ctx, texts, kx, ky);
     if (s.flash) {
       const dark = s.flash.colour === 'dark';
-      const p = sinceAnswer / (dark ? DARK_MS : FLASH_MS);
+      const p = Math.max(0, sinceAnswer) / (dark ? DARK_MS : FLASH_MS);
       if (p < 1) {
         const rise = Math.sin(Math.PI * p);
         if (dark) {
@@ -246,10 +289,27 @@ export class CodexStarsOverlay {
         }
       }
     }
+    // The voice's end: all of it, stars, symbol and words, into the black.
+    if (s.fade !== null) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(0,0,0,${ease((now - s.fade) / FADE_MS)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
     this.frame = requestAnimationFrame((n) => this.draw(n));
   }
 
-  /** The sky behind the chunks at `t` seconds: black, the stars, and light streaking through. */
+  /**
+   * The words over what the overlay has drawn: the game's own pixels in `texts`, the lighter of the two, so their
+   * black lets the stars, the embers and the glow through. (Where nothing has burnt, they are what shows anyway.)
+   */
+  private words(ctx: CanvasRenderingContext2D, texts: readonly Rect[], kx: number, ky: number): void {
+    ctx.globalCompositeOperation = 'lighten';
+    const [sx, sy] = [this.target.width / 320, this.target.height / 200];
+    for (const r of texts) ctx.drawImage(this.target, r.x * sx, r.y * sy, r.w * sx, r.h * sy, r.x * kx, r.y * ky, r.w * kx, r.h * ky);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** The sky behind the tears at `t` seconds: black, the stars, and light streaking through. */
   private skyAt(w: number, h: number, t: number, kx: number): HTMLCanvasElement {
     let sky = this.sky;
     if (sky?.width !== w || sky.height !== h) {
@@ -281,86 +341,32 @@ export class CodexStarsOverlay {
     return sky;
   }
 
-  /** The broken chunks as paths: those of the stages before `stage`, those of `stage` itself, and both. */
-  private pathsAt(w: number, kx: number, ky: number, stage: number): { old: Path2D; fresh: Path2D; all: Path2D } {
-    const p = this.paths;
-    if (p?.w === w && p.stage === stage) return { ...p, all: this.union(p.old, p.fresh) };
-    const add = (path: Path2D, c: Chunk): void => {
-      // Its rough edge: the corners and sides' middles pushed outward a little, so no crack lies between neighbours.
-      let r = c.jag;
-      const jit = (): number => {
-        r = (r * 1103515245 + 12345) & 0x7fffffff;
-        return (r / 0x7fffffff) * 2.5;
-      };
-      const [x1, y1, x2, y2] = [c.x, c.y, c.x + c.w, c.y + c.h];
-      const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2];
-      const pts = [
-        [x1 - jit(), y1 - jit()],
-        [mx + jit() - 1, y1 - jit()],
-        [x2 + jit(), y1 - jit()],
-        [x2 + jit(), my + jit() - 1],
-        [x2 + jit(), y2 + jit()],
-        [mx + jit() - 1, y2 + jit()],
-        [x1 - jit(), y2 + jit()],
-        [x1 - jit(), my + jit() - 1],
-      ];
-      // A chunk of the view stays in it, a chunk of the frame on the screen: the rough edge never crosses the border.
-      const inView = x1 >= STARS_VIEW.x && y1 >= STARS_VIEW.y && x2 <= STARS_VIEW.x + STARS_VIEW.w && y2 <= STARS_VIEW.y + STARS_VIEW.h;
-      const [lo, hiX, hiY] = inView ? [STARS_VIEW.x, STARS_VIEW.x + STARS_VIEW.w, STARS_VIEW.y + STARS_VIEW.h] : [0, 320, 200];
-      const at = ([x, y]: number[]): [number, number] => [
-        Math.max(lo, Math.min(hiX, x)) * kx,
-        Math.max(inView ? STARS_VIEW.y : 0, Math.min(hiY, y)) * ky,
-      ];
-      path.moveTo(...at(pts[0]));
-      for (const p of pts.slice(1)) path.lineTo(...at(p));
-      path.closePath();
-    };
-    const old = new Path2D();
-    const fresh = new Path2D();
-    PLAN.slice(1, stage)
-      .flat()
-      .forEach((c) => add(old, c));
-    PLAN[stage].forEach((c) => add(fresh, c));
-    this.paths = { w, stage, old, fresh };
-    return { old, fresh, all: this.union(old, fresh) };
-  }
-
   /**
-   * The rim of light round the gaps: a line along their edges, the part within them rubbed out, so only the outer edge
-   * of the gaps as a whole shows (no grid where neighbours meet). `old` the rim before this stage's chunks, `fresh` with them.
+   * The tears at `burnt` answers on the screen's pixels: the holes as a mask, the fringe in the lava's colours (the
+   * ember's pixels hot, hotter or dull by a hash of where they lie, the crust and its specks the lava's own), and the
+   * ember alone, for its glow. Worked out again only as the burning moves, a few times a second.
    */
-  private rimsAt(
-    w: number,
-    h: number,
-    kx: number,
-    ky: number,
-    stage: number,
-    paths: { old: Path2D; fresh: Path2D; all: Path2D },
-  ): { old: HTMLCanvasElement; fresh: HTMLCanvasElement } {
-    const r = this.rims;
-    if (r?.w === w && r.stage === stage) return r;
-    const rim = (path: Path2D): HTMLCanvasElement => {
-      const c = document.createElement('canvas');
-      [c.width, c.height] = [w, h];
-      const ctx = c.getContext('2d')!;
-      ctx.strokeStyle = 'rgba(190,210,255,0.55)';
-      ctx.shadowColor = 'rgba(160,190,255,0.8)';
-      ctx.shadowBlur = 3 * kx;
-      ctx.lineWidth = 1.6 * Math.min(kx, ky);
-      ctx.stroke(path);
-      ctx.shadowBlur = 0;
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fill(path);
-      return c;
+  private tornAt(burnt: number, now: number): { holes: HTMLCanvasElement; fringe: HTMLCanvasElement; ember: HTMLCanvasElement } {
+    const was = this.torn;
+    if (was && (was.at === burnt || now - was.when < TEAR_STEP_MS)) return was;
+    times ??= burnTimes();
+    const l = tears(times, burnt);
+    const holes = was?.holes ?? screenCanvas();
+    const fringe = was?.fringe ?? screenCanvas();
+    const ember = was?.ember ?? screenCanvas();
+    const fill = (c: HTMLCanvasElement, of: (k: number, i: number) => number): void => {
+      const cx = c.getContext('2d')!;
+      const img = cx.createImageData(320, 200);
+      const px = new Uint32Array(img.data.buffer);
+      l.forEach((k, i) => (px[i] = of(k, i)));
+      cx.putImageData(img, 0, 0);
     };
-    this.rims = { w, stage, old: rim(paths.old), fresh: rim(paths.all) };
-    return this.rims;
-  }
-
-  private union(a: Path2D, b: Path2D): Path2D {
-    const all = new Path2D(a);
-    all.addPath(b);
-    return all;
+    const hot = (i: number): number => EMBER[(Math.imul(i, 2654435761) >>> 29) % 3];
+    fill(holes, (k) => (k === TEAR.hole ? 0xffffffff : 0));
+    fill(fringe, (k, i) => (k === TEAR.ember ? hot(i) : k === TEAR.crust ? CRUST[0] : k === TEAR.speck ? CRUST[1] : 0));
+    fill(ember, (k, i) => (k === TEAR.ember ? hot(i) : 0));
+    this.torn = { at: burnt, when: now, holes, fringe, ember };
+    return this.torn;
   }
 
   /** The strokes (or the infinity's outline) as the phosphor shows them at this stage: a halo, then a white core. */

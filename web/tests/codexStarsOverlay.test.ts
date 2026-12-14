@@ -7,7 +7,7 @@ describe('the Codex vision’s state', () => {
   const off = nextState(undefined, { kind: 'end' }, 0);
 
   it('is off before the start', () => {
-    expect(off).toMatchObject({ on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false });
+    expect(off).toMatchObject({ on: false, stage: 0, strokes: null, flash: null, infinity: null, hidden: false, fade: null });
   });
 
   it('turns on at the start, steps a stage and flashes at each answer, and is gone at the end', () => {
@@ -34,6 +34,13 @@ describe('the Codex vision’s state', () => {
     let s = nextState(nextState(off, { kind: 'start' }, 0), { kind: 'answer', q: 10, strokes: m }, 1);
     s = nextState(nextState(s, { kind: 'whole' }, 2), { kind: 'infinity', outline, interior }, 3);
     expect(s).toMatchObject({ on: true, stage: 12, strokes: null, infinity: { outline, interior } });
+  });
+
+  it('fades to black at the voice’s end, the stars kept under it till the end', () => {
+    let s = nextState(nextState(off, { kind: 'start' }, 0), { kind: 'whole' }, 1);
+    s = nextState(s, { kind: 'fade' }, 40);
+    expect(s).toMatchObject({ on: true, stage: 12, fade: 40 });
+    expect(nextState(s, { kind: 'end' }, 99)).toEqual(off);
   });
 
   it('ignores what comes when it is off but the start', () => {

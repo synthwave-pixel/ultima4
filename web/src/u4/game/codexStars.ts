@@ -27,7 +27,13 @@ export type CodexStarsEvent =
   | { kind: 'hidden'; on: boolean }
   /** The view shaken (codex.ts shake): moved `dy` screen pixels, 0 put back. */
   | { kind: 'shake'; dy: number }
+  /** The voice's last page before home: all into the black, over FADE_MS, before the plain screen comes back. */
+  | { kind: 'fade' }
   | { kind: 'end' };
+
+/** The fade to black at the voice's end (ms), and the black held after it before home. */
+export const FADE_MS = 1000;
+export const FADE_HOLD_MS = 400;
 
 /** Whether the vision is shown: the Look Remastered, in the Enhanced interface (enhanced.ts remastered's test). */
 export const starsShown = (g: U4Game): boolean => enhanced(g) && g.options.tiles === 'modern-pc';
@@ -87,16 +93,7 @@ export function interiorOf(outline: Uint8Array, w: number, h: number): Uint8Arra
   return outline.map((v, i) => (v || outside[i] ? 0 : 1));
 }
 
-/** A piece of the screen that breaks away to the stars (screen pixels); `jag` seeds its rough edge. */
-export interface Chunk {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  jag: number;
-}
-
-/** A small seeded generator (mulberry32): the same chunks every time. */
+/** A small seeded generator (mulberry32): the same tears every time. */
 function seeded(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -108,53 +105,96 @@ function seeded(seed: number): () => number {
   };
 }
 
-const CELL = 16;
-/** Of the interface outside the view and the log, the share that never breaks: a hint of the frame stays. */
-const UI_KEPT = 0.15;
+const hash = (x: number, y: number, s: number): number =>
+  (((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(s, 83492791)) >>> 0) % 10007) / 10007;
+
+/** A smooth noise over the screen's pixels, features about `scale` apart, from -1 to 1 (lavaEdges.ts's). */
+function noise(seed: number, scale: number): (x: number, y: number) => number {
+  const ease = (t: number): number => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const [fx, fy] = [x / scale, y / scale];
+    const [i, j] = [Math.floor(fx), Math.floor(fy)];
+    const [u, v] = [ease(fx - i), ease(fy - j)];
+    const h = (a: number, b: number): number => hash(a & 0xffff, b & 0xffff, seed) * 2 - 1;
+    return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
+  };
+}
+
+const W = 320;
+const H = 200;
 
 /**
- * The chunks added at each stage (0-12): the view's first, spreading from a few places as cracks do, all gone by the
- * whole; the frame and the status panel's from the fifth; the log's - the text panel, where the questions are asked -
- * last, from the ninth. A grid of 16-pixel squares laid on the view's corner, so none straddles the view's edge.
+ * When each of the screen's pixels burns through to the stars, in answers (0-11: a pixel whose time is under the
+ * answers given is a hole). The view first, from a few places above where the answer box lies; the frame and the
+ * status panel from the fourth, spreading out from the view; the log - the text panel, where the questions are asked
+ * - from the eighth; all of it before the eleventh is done, so the last question, infinity's, is asked among the stars.
+ * The front wanders by the lava's noise, broad and fine, so each tear is ragged; within each part the pixels are
+ * ranked, so how much has burnt by each answer is the same whatever the noise.
  */
-export function chunkPlan(): Chunk[][] {
+export function burnTimes(): Float32Array {
   const rnd = seeded(0xc0de5);
-  const plan: Chunk[][] = Array.from({ length: 13 }, () => []);
-  const view: Chunk[] = [];
-  const ui: Chunk[] = [];
-  const text: Chunk[] = [];
+  const origins = [0, 1, 2].map(() => [24 + rnd() * 144, 16 + rnd() * 64]);
+  const broad = noise(0x1a7a, 11);
+  const fine = noise(0x2b8b, 3);
+  const v = STARS_VIEW;
   const t = TEXT_PANEL;
-  for (let y0 = STARS_VIEW.y - CELL; y0 < 200; y0 += CELL)
-    for (let x0 = STARS_VIEW.x - CELL; x0 < 320; x0 += CELL) {
-      const x = Math.max(0, x0);
-      const y = Math.max(0, y0);
-      const c: Chunk = { x, y, w: Math.min(320, x0 + CELL) - x, h: Math.min(200, y0 + CELL) - y, jag: Math.floor(rnd() * 1e9) };
-      const inView = x >= 8 && y >= 8 && x + c.w <= 184 && y + c.h <= 184;
-      const inText = x < t.x + t.w && t.x < x + c.w && y < t.y + t.h && t.y < y + c.h;
-      (inView ? view : inText ? text : ui).push(c);
+  const parts: number[][] = [[], [], []];
+  const score = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const rough = broad(x, y) * 14 + fine(x, y) * 4;
+      const inView = x >= v.x && x < v.x + v.w && y >= v.y && y < v.y + v.h;
+      const inText = x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h;
+      let d: number;
+      if (inView) d = Math.min(...origins.map(([ox, oy]) => Math.hypot(x - ox, y - oy)));
+      else if (inText)
+        d = Math.min(x - t.x, t.x + t.w - 1 - x, t.y + t.h - 1 - y, y - t.y); // in from its edges
+      else d = Math.hypot(Math.max(v.x - x, 0, x - (v.x + v.w - 1)), Math.max(v.y - y, 0, y - (v.y + v.h - 1)));
+      score[i] = d + rough;
+      parts[inView ? 0 : inText ? 2 : 1].push(i);
     }
-  // Above where the answer box lies, low in the view: the first breaks seen.
-  const origins = [0, 1, 2].map(() => [24 + rnd() * 144, 16 + rnd() * 72]);
-  const order = (cells: Chunk[], around: number[][]): Chunk[] =>
-    cells
-      .map((c) => {
-        const d = Math.min(...around.map(([ox, oy]) => Math.hypot(c.x + c.w / 2 - ox, c.y + c.h / 2 - oy)));
-        return { c, key: d + rnd() * 48 };
-      })
-      .sort((a, b) => a.key - b.key)
-      .map((k) => k.c);
-  /** `cells` in order, dealt to stages `from`-`to`, the share by each stage growing as (k)^power, all by `share`. */
-  const deal = (cells: Chunk[], from: number, to: number, power: number, share: number): void => {
-    const n = Math.round(cells.length * share);
-    let at = 0;
-    for (let s = from; s <= to; s++) {
-      const upto = Math.max(at + 1, Math.round(n * Math.pow((s - from + 1) / (to - from + 1), power)));
-      plan[s].push(...cells.slice(at, Math.min(n, upto)));
-      at = Math.min(n, upto);
-    }
+  /** Each part's pixels ranked by score, and given times from `from` to `to`, the share burnt growing as a power. */
+  const out = new Float32Array(W * H);
+  const spread = (part: number[], from: number, to: number, power: number): void => {
+    part.sort((a, b) => score[a] - score[b]);
+    part.forEach((i, k) => (out[i] = from + (to - from) * Math.pow(k / part.length, 1 / power)));
   };
-  deal(order(view, origins), 1, 12, 1.2, 1);
-  deal(order(ui, [[184, 100]]), 5, 11, 1, 1 - UI_KEPT);
-  deal(order(text, [[t.x + t.w / 2, t.y + t.h]]), 9, 12, 1, 1);
-  return plan;
+  spread(parts[0], 0.5, 10.6, 1.1);
+  spread(parts[1], 4.1, 10.8, 1);
+  spread(parts[2], 8.2, 10.9, 1);
+  return out;
+}
+
+/** A pixel's part in a tear: still the screen, a hole to the stars, the ember at its edge, the crust, the crust's specks. */
+export const TEAR = { whole: 0, hole: 1, ember: 2, crust: 3, speck: 4 } as const;
+
+/**
+ * The tears at `answers` (burnTimes' times): the lava's edge (lavaEdges.ts) with the stars where the lava was - each
+ * hole ringed a whole pixel at a time by a glowing ember, then the cooled crust, then its specks here and there, the
+ * screen beyond.
+ */
+export function tears(times: Float32Array, answers: number): Uint8Array {
+  const out = new Uint8Array(W * H);
+  for (let i = 0; i < out.length; i++) if (times[i] < answers) out[i] = TEAR.hole;
+  const ring = (inner: number, outer: number, keep: (i: number) => boolean): void => {
+    const add: number[] = [];
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (out[i] !== TEAR.whole) continue;
+        let by = false;
+        for (let dy = -1; dy <= 1 && !by; dy++)
+          for (let dx = -1; dx <= 1 && !by; dx++) {
+            const [nx, ny] = [x + dx, y + dy];
+            by = nx >= 0 && ny >= 0 && nx < W && ny < H && out[ny * W + nx] === inner;
+          }
+        if (by && keep(i)) add.push(i);
+      }
+    for (const i of add) out[i] = outer;
+  };
+  ring(TEAR.hole, TEAR.ember, () => true);
+  ring(TEAR.ember, TEAR.crust, () => true);
+  ring(TEAR.crust, TEAR.speck, (i) => hash(i % W, Math.floor(i / W), 59) < 0.55);
+  return out;
 }

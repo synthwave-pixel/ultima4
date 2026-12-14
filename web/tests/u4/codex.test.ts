@@ -8,7 +8,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
 import { inChamber } from '../../src/u4/game/codex.ts';
-import { interiorOf, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
+import { FADE_HOLD_MS, FADE_MS, interiorOf, viewMask, type CodexStarsEvent } from '../../src/u4/game/codexStars.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import { picture } from '../../src/data/images.ts';
 import { keys } from '../helpers.ts';
@@ -831,8 +831,17 @@ describe('the vision in the stars (Remastered)', () => {
       const events = told(p);
       // What had been said when the vision ended: the voice's six pages, not yet the return home.
       let saidAtEnd: string[] = [];
+      // The time slept between the fade to black and the end: the black settled before the plain screen is drawn.
+      let sinceFade: number | null = null;
+      const sleep = p.sleep.bind(p);
+      p.sleep = async (ms?: number) => {
+        if (sinceFade !== null) sinceFade += ms ?? 0;
+        return sleep();
+      };
+      let slept = -1;
       p.fx.codexStars = (e) => {
-        if (e.kind === 'end') saidAtEnd = [...said];
+        if (e.kind === 'fade') sinceFade = 0;
+        if (e.kind === 'end') [saidAtEnd, slept] = [[...said], sinceFade ?? -1];
         events.push(e);
       };
       script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
@@ -842,8 +851,10 @@ describe('the vision in the stars (Remastered)', () => {
         ...Array<string>(11).fill('answer'),
         'whole',
         'infinity',
+        'fade',
         'end',
       ]);
+      expect(slept).toBeGreaterThanOrEqual(FADE_MS + FADE_HOLD_MS);
       // Gone by the page of the return home, the stone circle on the plain screen.
       expect(saidAtEnd).toContain(end.ending[VOICE_PAGES_SEEN - 1]);
       expect(saidAtEnd).not.toContain(end.ending[VOICE_PAGES_SEEN]);

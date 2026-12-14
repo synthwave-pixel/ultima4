@@ -1029,7 +1029,9 @@ export class Screen implements Platform {
         this.stars ??= new CodexStarsOverlay(this.canvas, () => {
           const box = this.fb.chromeBox;
           const words = [TEXT_PANEL];
-          return box ? [...words, { x: box[0], y: box[1], w: box[2] - box[0] + 1, h: box[3] - box[1] + 1 }] : words;
+          // The box's words alone, inside its frame (menu.ts: half a character out from them), which burns away.
+          const i = 3;
+          return box ? [...words, { x: box[0] + i, y: box[1] + i, w: box[2] - box[0] + 1 - 2 * i, h: box[3] - box[1] + 1 - 2 * i }] : words;
         });
         this.stars.event(e);
       },

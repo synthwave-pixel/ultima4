@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import {
-  chunkPlan,
+  burnTimes,
   CYCLE,
   flashFor,
   glowFor,
   interiorOf,
   STARS_VIEW,
   TEXT_PANEL,
+  tears,
+  TEAR,
   viewMask,
-  type Chunk,
 } from '../../src/u4/game/codexStars.ts';
 import { data } from './magicHelpers.ts';
 
@@ -17,16 +18,6 @@ import { data } from './magicHelpers.ts';
  * The Codex's vision in the stars (Remastered; docs/superpowers/specs/2026-12-13-u4-codex-stars-design.md): what can
  * be settled without a canvas - each answer's colour, the glow's growth, the strokes, the infinity's lobes, the chunks.
  */
-
-type Rect = { x: number; y: number; w: number; h: number };
-
-/** The fraction of `rect`'s pixels inside any of `chunks`' boxes. */
-function covered(chunks: Chunk[], rect: Rect): number {
-  let n = 0;
-  for (let y = rect.y; y < rect.y + rect.h; y++)
-    for (let x = rect.x; x < rect.x + rect.w; x++) if (chunks.some((c) => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h)) n++;
-  return n / (rect.w * rect.h);
-}
 
 describe('the Codex vision model', () => {
   it('flashes each question in its colour, Humility dark', () => {
@@ -73,24 +64,56 @@ describe('the Codex vision model', () => {
     });
   });
 
-  it('breaks the view first, the interface after, the text panel last, the same plan every time', () => {
-    const plan = chunkPlan();
-    expect(plan).toHaveLength(13);
-    expect(plan[0]).toEqual([]);
-    expect(chunkPlan()).toEqual(plan);
-    const inView = (c: Chunk) => c.x >= 8 && c.y >= 8 && c.x + c.w <= 184 && c.y + c.h <= 184;
-    const overlaps = (c: Chunk, r: Rect) => c.x < r.x + r.w && r.x < c.x + c.w && c.y < r.y + r.h && r.y < c.y + c.h;
-    expect(plan.slice(1, 5).flat().length).toBeGreaterThan(0);
-    plan
-      .slice(1, 5)
-      .flat()
-      .forEach((c) => expect(inView(c)).toBe(true));
-    plan
-      .slice(0, 9)
-      .flat()
-      .forEach((c) => expect(overlaps(c, TEXT_PANEL)).toBe(false));
-    plan.slice(1).forEach((s) => expect(s.length).toBeGreaterThan(0));
-    expect(covered(plan.flat(), STARS_VIEW)).toBeGreaterThanOrEqual(0.95);
-    expect(covered(plan.flat(), { x: 0, y: 0, w: 320, h: 200 })).toBeGreaterThanOrEqual(0.85);
+  /** The screen's pixels inside `r`. */
+  const within = (r: { x: number; y: number; w: number; h: number }) => (i: number) => {
+    const [x, y] = [i % 320, Math.floor(i / 320)];
+    return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+  };
+  const inView = within(STARS_VIEW);
+  const inText = within(TEXT_PANEL);
+
+  it('burns the view first, the interface after, the text panel last - all of it by the eleventh answer', () => {
+    const t = burnTimes();
+    expect(t).toHaveLength(320 * 200);
+    expect(burnTimes()).toEqual(t);
+    const all = [...t.keys()];
+    expect(Math.max(...t)).toBeLessThan(11);
+    all.filter((i) => !inView(i)).forEach((i) => expect(t[i]).toBeGreaterThanOrEqual(4));
+    all.filter(inText).forEach((i) => expect(t[i]).toBeGreaterThanOrEqual(8));
+    // The first answer's holes: some, in the view, above where the answer box lies.
+    const first = all.filter((i) => t[i] < 1);
+    expect(first.length).toBeGreaterThan(300);
+    expect(first.length).toBeLessThan(3000);
+    first.forEach((i) => expect(Math.floor(i / 320)).toBeLessThan(116));
+    // More at every answer.
+    for (let s = 1; s < 11; s++) expect(all.filter((i) => t[i] < s + 1).length).toBeGreaterThan(all.filter((i) => t[i] < s).length);
+  });
+
+  it('fringes each tear as the lava’s edge is: stars, an ember, the crust, its specks, on whole pixels', () => {
+    const t = burnTimes();
+    const at = 3.4;
+    const l = tears(t, at);
+    expect(l).toHaveLength(320 * 200);
+    const near = (i: number, kind: number): boolean => {
+      const [x, y] = [i % 320, Math.floor(i / 320)];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const [nx, ny] = [x + dx, y + dy];
+          if ((dx || dy) && nx >= 0 && ny >= 0 && nx < 320 && ny < 200 && l[ny * 320 + nx] === kind) return true;
+        }
+      return false;
+    };
+    const seen = [0, 0, 0, 0, 0];
+    l.forEach((k, i) => {
+      seen[k]++;
+      expect(k === TEAR.hole).toBe(t[i] < at);
+      if (k === TEAR.ember) expect(near(i, TEAR.hole)).toBe(true);
+      if (k === TEAR.crust) expect(near(i, TEAR.ember) && !near(i, TEAR.hole)).toBe(true);
+      if (k === TEAR.speck) expect(near(i, TEAR.crust) && !near(i, TEAR.ember)).toBe(true);
+      if (k === TEAR.whole) expect(near(i, TEAR.hole)).toBe(false);
+    });
+    seen.slice(1).forEach((n) => expect(n).toBeGreaterThan(0));
+    expect(tears(t, 0).every((k) => k === TEAR.whole)).toBe(true);
+    expect(tears(t, 11).every((k) => k === TEAR.hole)).toBe(true);
   });
 });
