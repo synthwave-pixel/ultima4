@@ -95,16 +95,23 @@ export function u4Mirror(g: U4Game, lady: () => boolean, banner: (name: string) 
 }
 
 /**
- * The mirror in play (Ultima V's look.ts at a mirror; play.ts offers it on A's menu in a castle, town or village):
- * whose reflection, where the party is more than the Avatar, then the screen - the Avatar's look, or a companion's:
- * their figure (their class's first, or any the Avatar may take) and colours, kept by their class's companion
- * (dressing.ts companionKey). Done keeps it, B leaves it as it was; the Avatar is drawn in their own look again after,
- * either way.
+ * The mirror in play (Ultima V's look.ts at a mirror): the Pause menu's Party looks, an armourer's Change looks
+ * (shops.ts) - whose reflection, where the party is more than the Avatar, then their screen (lookFor).
  */
 export async function atMirror(g: U4Game): Promise<void> {
   const s = g.s;
   const party = Array.from({ length: s.size }, (_, m) => ({ label: s.members[m].name }));
   const m = party.length > 1 ? await choose(g, 'Whose reflection?', party, 0, true) : 0;
+  if (m >= 0) await lookFor(g, m);
+}
+
+/**
+ * Member `m`'s screen: the Avatar's look, or a companion's - their figure (their class's first, or any the Avatar may
+ * take) and colours, kept by their class's companion (dressing.ts companionKey). Done keeps it, B leaves it as it was;
+ * the Avatar is drawn in their own look again after, either way. Shown by itself as a companion joins (talk.ts).
+ */
+export async function lookFor(g: U4Game, m: number): Promise<void> {
+  const s = g.s;
   const scene = u4Mirror(g, () => avatarLady(g));
   if (m === 0) {
     const look = await chooseLook(g, g.appearance, scene);
@@ -112,13 +119,13 @@ export async function atMirror(g: U4Game): Promise<void> {
       g.appearance = look;
       g.draw.avatar?.(look, avatarLady(g));
     }
-  } else if (m > 0) {
-    const p = s.members[m];
-    const key = companionKey(g, m);
-    // Their figure the class's, as the party is drawn (viewArt.ts partyFigures): its first frame.
-    const figure = artTile(g, 0x20 + p.cls * 2);
-    const who = { name: p.name, base: figure - (figure & 3), lady: p.sex.charCodeAt(0) === LADY, figures: true };
-    const look = await chooseLook(g, companionLook(g, m), scene, who);
-    if (look && key) g.companionLooks.set(key, look);
+    return;
   }
+  const p = s.members[m];
+  const key = companionKey(g, m);
+  // Their figure the class's, as the party is drawn (viewArt.ts partyFigures): its first frame.
+  const figure = artTile(g, 0x20 + p.cls * 2);
+  const who = { name: p.name, base: figure - (figure & 3), lady: p.sex.charCodeAt(0) === LADY, figures: true };
+  const look = await chooseLook(g, companionLook(g, m), scene, who);
+  if (look && key) g.companionLooks.set(key, look);
 }

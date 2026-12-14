@@ -32,7 +32,7 @@ import { log } from './talk.ts';
 import { asked, narrate, say, sayAs, visitDropped, visitEnds } from './merchantSpeech.ts';
 import { addStock, room, stockCap, weaponKind } from './stock.ts';
 import { listWidth } from './playList.ts';
-import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
+import { boxTitle, clearBoxTitle, enhanced, mirrorOffered } from './enhanced.ts';
 
 /** What a member's row of the party panel shows in place of the hit points while a ware is weighed. */
 export interface Mark {
@@ -464,12 +464,20 @@ async function armsShop(g: U4Game, view: ShopView | null, a: Arms): Promise<void
   view?.panel();
   await narrate(g, `${l.welcome}${a.shop.names[shop]}`); // the shop's sign
   await sayAs(g, `${keeper}${l.buyOrSell}`);
+  // The armourer's fitting, in Remastered: the party's looks changed, free, as the Pause menu's Party looks change them
+  // (mirror.ts; the owner's, 2026-12-14) - Ultima IV having no mirror in its world, the place clothes are had.
+  const fitting = a.kind === 'armour' && mirrorOffered(g);
   const i = await ask(g, 'Buy or Sell', [
     { label: 'Buy', key: letter('B') },
     { label: 'Sell', key: letter('S') },
+    ...(fitting ? [{ label: 'Change looks', key: letter('C') }] : []),
   ]);
   if (i === 0) await buyArms(g, view, a, shop, keeper);
   else if (i === 1) await sellArms(g, view, a);
+  else if (i === 2) {
+    const { atMirror } = await import('./mirror.ts');
+    await atMirror(g);
+  }
   view?.panel();
   await sayAs(g, `${keeper}${l.bye}`);
 }

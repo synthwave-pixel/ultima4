@@ -36,7 +36,7 @@ import { heard, journalNotice, mantrasHeard, refused, refusedNoMore } from './jo
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
 import { learnPhrases, offeredWord, ownWords, RIDDLES, TOPIC_RULES, type Riddle } from './topicRules.ts';
 import { playEffect } from '../audio/effects.ts';
-import { enhanced } from './enhanced.ts';
+import { enhanced, mirrorOffered } from './enhanced.ts';
 import { lookAt } from './look.ts';
 
 /** The message log (play.ts's window 2). */
@@ -771,6 +771,7 @@ export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null):
   // 2026-12-07); Retro, and no one there, 1985's "Funny, no response!".
   if (!record) return slot >= 0 && enhanced(g) ? log(g, lookAt(g, dir)) : nobody();
   g.talkingTo = slot;
+  const size = g.s.size;
   try {
     // His throne's figure (0x5E): Lord British, his own audience (lordBritish.ts, C_E59B).
     if (n.baseTile[slot] === 0x5e) await lordBritish(g);
@@ -778,5 +779,11 @@ export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null):
   } finally {
     await speech.end(g, true);
     g.talkingTo = -1;
+  }
+  // A companion joined: in Remastered, their looks offered at once, Party looks' screen for them (the owner's,
+  // 2026-12-14) - B leaves them as they came.
+  if (g.s.size > size && mirrorOffered(g)) {
+    const { lookFor } = await import('./mirror.ts');
+    await lookFor(g, g.s.size - 1);
   }
 }

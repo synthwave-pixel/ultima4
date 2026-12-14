@@ -16,6 +16,12 @@ import type { Place } from '../../src/game/io.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { MIRROR_RECT, u4Mirror, VIEW_SQUARE } from '../../src/u4/game/mirror.ts';
 import { artTile } from '../../src/u4/game/viewArt.ts';
+import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { talkTo } from '../../src/u4/game/talk.ts';
+import { waitsForKey } from '../../src/game/speech.ts';
+import { keys } from '../helpers.ts';
+import { memoryStore } from './magicHelpers.ts';
+import { armour, weapons, type Shop } from '../../src/u4/game/shops.ts';
 import { Framebuffer, HI, HI_WIDTH } from '../../src/ui/framebuffer.ts';
 import { CELL } from '../../src/ui/standardArt.ts';
 import { seen } from './viewHelpers.ts';
@@ -306,6 +312,102 @@ describe('the mirror in a town, by controller alone', () => {
     const unmade = inBritain(false);
     unmade.g.remastered = null;
     expect(await offered(unmade, K.Escape)).not.toContain('Party looks');
+  });
+
+  /** The visit to `shop` in Britain, by `script`, as far as the keys go; the labels of its Buy or Sell menu. */
+  const visit = async (s: ReturnType<typeof inBritain>, shop: Shop, script: (string | number)[]): Promise<string[]> => {
+    let labels: string[] = [];
+    s.g.inPlay = true; // a shop is visited in play (a menu at the title leaves its panel the title's: menu.ts titlePanel)
+    lines(s, script);
+    const next = s.p.next!;
+    s.p.next = () => {
+      if (s.g.menuShown?.title === 'Buy or Sell') labels = s.g.menuShown.labels;
+      return next();
+    };
+    await shop(s.g, null).catch((e: Error) => {
+      if (!/ran out of keys/.test(e.message)) throw e;
+    });
+    return labels;
+  };
+
+  it('offers Change looks at an armourer in Remastered: Party looks’ screen, free (the owner’s, 2026-12-14)', async () => {
+    const s = inBritain(true);
+    const gold = s.g.s.gold;
+    const labels = await visit(s, armour, [
+      'Change looks',
+      'Jaana',
+      K.Down,
+      K.Down,
+      K.Down,
+      K.Right,
+      K.Down,
+      K.Down,
+      K.Down,
+      K.Down,
+      Pad.A,
+    ]);
+    expect(labels).toEqual(['Buy', 'Sell', 'Change looks']);
+    expect(s.titles).toContain('Whose reflection?');
+    const was = presetLook('Jaana', false);
+    expect(s.g.companionLooks.get('Jaana')).toEqual({ ...was, main: was.main + 1 });
+    expect(s.g.s.gold).toBe(gold);
+  });
+
+  it('offers no Change looks at a weaponsmith, nor at an armourer but in Remastered', async () => {
+    expect(await visit(inBritain(false), weapons, [Pad.B])).toEqual(['Buy', 'Sell']);
+    const ega = inBritain(false);
+    ega.g.options.tiles = 'pc-ega';
+    expect(await visit(ega, armour, [Pad.B])).toEqual(['Buy', 'Sell']);
+  });
+});
+
+/** A companion's looks offered as they join (the owner's, 2026-12-14): Party looks' screen for them, in Remastered. */
+describe('the looks screen as a companion joins', () => {
+  beforeEach(() => memoryStore());
+  afterEach(() => useStore());
+
+  /** Beside Britain's companion, an Avatar they will join; the menus titled as the talk goes, and its end. */
+  const joining = async (remastered: boolean): Promise<{ titles: string[]; joined: string; ended: boolean }> => {
+    const s = seen(remastered);
+    const g = s.g;
+    Object.assign(g.options, { input: 'letters', dialog: 'log', rules: 'story' });
+    [g.s.x, g.s.y] = g.data.exe.places[5];
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+    const slot = g.monsters.talk.indexOf(1);
+    [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+    g.random = () => 0xfe;
+    Object.assign(g.s.members[0], { cls: 7, hp: 800, maxHp: 800 });
+    g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
+    syncKarma(g);
+    const titles: string[] = [];
+    const script = [...keys('join\r'), K.Enter];
+    s.p.next = () => {
+      const title = g.menuShown?.title;
+      if (title && titles[titles.length - 1] !== title) titles.push(title);
+      if (g.s.size > 1 && title === g.s.members[1].name) return Pad.B; // their look left as it is
+      return waitsForKey(g) ? K.Space : script.shift();
+    };
+    let ended = true;
+    await talkTo(g, 'E').catch((e: Error) => {
+      if (!/ran out of keys/.test(e.message)) throw e;
+      ended = false;
+    });
+    return { titles, joined: g.s.size > 1 ? g.s.members[1].name : '', ended };
+  };
+
+  it('shows the one who joins their looks, as the talk ends, in Remastered', async () => {
+    const r = await joining(true);
+    expect(r.joined).not.toBe('');
+    expect(r.titles).toContain(r.joined);
+    expect(r.titles).not.toContain('Whose reflection?');
+    expect(r.ended).toBe(true);
+  });
+
+  it('shows nothing more as they join in another look', async () => {
+    const r = await joining(false);
+    expect(r.joined).not.toBe('');
+    expect(r.titles).not.toContain(r.joined);
   });
 });
 
