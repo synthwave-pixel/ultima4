@@ -23,6 +23,7 @@
 import { liftDungeonMap } from '../../game/dungeonMap.ts';
 import { chooseTwoColumns } from '../../game/menu.ts';
 import { ABYSS, here, setCell } from './dungeon.ts';
+import { atMouth } from './abyssMouth.ts';
 import type { U4Game } from './game.ts';
 import { playEffect } from '../audio/effects.ts';
 import { codexChamber, voice, voiceDone } from './codex.ts';
@@ -34,25 +35,24 @@ import { ITEM } from './search.ts';
 import { matches, readWord } from './talk.ts';
 import type { UseView } from './use.ts';
 
-/** The Abyss's mouth in Britannia (C_0487 and its fellows' 0xE9, 0xE9; AVATAR.EXE's place 24). */
-export const ABYSS_MOUTH: [number, number] = [0xe9, 0xe9];
+export { ABYSS_MOUTH, atMouth } from './abyssMouth.ts';
 /** U4.H's ST_USE_ bits: the bell rung, the book read, the candle lit. */
 export const USED = { candle: 10, book: 11, bell: 12 } as const;
 const THREE = ['bell', 'book', 'candle'] as const;
 
 const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
 
-/** Whether the party stands on the mouth's square in Britannia. */
-export const atMouth = (g: U4Game): boolean => g.s.location === 0 && g.s.x === ABYSS_MOUTH[0] && g.s.y === ABYSS_MOUTH[1];
-
 /** C_3FB9's test: the bell, book and candle held, and each used at the mouth. */
 export function abyssOpen(g: U4Game): boolean {
   return THREE.every((t) => has(g, ITEM[t]) && has(g, USED[t]));
 }
 
-/** At the mouth, one of the three held and not yet used there: Use goes first on A's menu. */
-export function stillToUse(g: U4Game): boolean {
-  return atMouth(g) && THREE.some((t) => has(g, ITEM[t]) && !has(g, USED[t]));
+/**
+ * At the mouth, the three held and not yet used there, in their order - each a line of its own first on A's menu ("Use
+ * Bell", the owner's, 2026-12-14); none elsewhere.
+ */
+export function toUseAtMouth(g: U4Game): ('bell' | 'book' | 'candle')[] {
+  return atMouth(g) ? THREE.filter((t) => has(g, ITEM[t]) && !has(g, USED[t])) : [];
 }
 
 /** D_1E98[151 + v]: the virtues' names. */

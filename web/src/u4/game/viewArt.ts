@@ -15,6 +15,7 @@ import type { Dressing, Figure, Place, ViewCell } from '../../game/io.ts';
 import { ASLEEP_ART, CORPSE_ART, FIREPLACE_ART, WINDOW_ART, type U4Remastered } from '../ui/remastered.ts';
 
 export { ASLEEP_ART, CORPSE_ART, FIREPLACE_ART, WINDOW_ART };
+import { ABYSS_MOUTH, WHIRLPOOL } from './abyssMouth.ts';
 import { memberDressing } from './dressing.ts';
 import { dungeonLight } from './corridorView.ts';
 import { enhanced, remastered } from './enhanced.ts';
@@ -386,13 +387,22 @@ export function drawSquares(g: U4Game, v: ViewScene, marks?: () => void): void {
   const followers = new Map<number, string>();
   const figures = figuresOf(v, followers);
   const cells: ViewCell[] = [];
+  const mouth = mouthInView(g, v);
   if (smooth) d.viewBegin?.();
   for (let y = 0; y < SIDE; y++)
     for (let x = 0; x < SIDE; x++) {
       if (covered(g, x, y)) continue;
       const i = y * SIDE + x;
       const figure = figures.get(i);
-      if (squares) squares.draw(x, y, figure);
+      if (i === mouth && !figure && (v.ground?.[i] ?? v.shown[i]) === v.shown[i]) {
+        // The open mouth, nothing on it: the look's whirlpool turned to lava (abyssMouth.ts).
+        const whirl = WHIRLPOOL + (g.mouthFrame & 1);
+        const tile = r ? r.tileOf[whirl] : whirl;
+        const ground = r ? r.tileOf[LAVA] : undefined;
+        const place = squares?.place(x, y);
+        if (d.lavaWhirl) d.lavaWhirl(tile, x, y, ground, place);
+        else d.tile(tile, x, y, ground, place);
+      } else if (squares) squares.draw(x, y, figure);
       // (A member in a state's tint, as Ultima V's line is drawn in every look: world.ts drawView.)
       else if (figure) d.tile(figure.tile, x, y, undefined, undefined, figure.tint);
       else d.tile(v.shown[i], x, y);
@@ -413,6 +423,16 @@ export function drawSquares(g: U4Game, v: ViewScene, marks?: () => void): void {
   d.viewMarks?.();
   marks?.();
   d.viewDrawn?.({ scene: v.scene, origin: v.origin, wrap: v.wrap, cells, covered: g.covers.size > 0 });
+}
+
+const LAVA = 0x4c;
+
+/** The open Abyss mouth's square in view `v` (y * 11 + x), in Enhanced; -1 where it is shut, out of sight or Retro. */
+function mouthInView(g: U4Game, v: ViewScene): number {
+  if (!enhanced(g) || !g.mouthOpen || v.map !== 0 || !v.origin || !v.wrap) return -1;
+  const x = (ABYSS_MOUTH[0] - v.origin.x) & (v.wrap - 1);
+  const y = (ABYSS_MOUTH[1] - v.origin.y) & (v.wrap - 1);
+  return x < SIDE && y < SIDE ? y * SIDE + x : -1;
 }
 
 /**

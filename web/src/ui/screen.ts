@@ -14,6 +14,7 @@ import type { Appearance } from '../game/appearance.ts';
 import { K, type Draw, type Effects, type HarpView, type Platform, type Sound } from '../game/io.ts';
 import { padKeyAt } from '../game/keyPlaces.ts';
 import { TEXT_PANEL } from '../u4/game/codexStars.ts';
+import { lavaPixel } from '../u4/ui/lavaWhirl.ts';
 import { CodexStarsOverlay } from './codexStarsOverlay.ts';
 import { TintFlash } from './tintFlash.ts';
 import { bitPicture, picture, type Picture } from '../data/images.ts';
@@ -340,6 +341,10 @@ export class Screen implements Platform {
       invert: (x1, y1, x2, y2) => fb.xorFill(x1, y1, x2, y2, 15),
       tile: (tile, x, y, ground, place, tint, floor) =>
         fb.tile(tile, TILE_X + x * 16, TILE_Y + y * 16, undefined, ground, place, tint, floor),
+      lavaWhirl: (tile, x, y, ground, place) => {
+        fb.tile(tile, TILE_X + x * 16, TILE_Y + y * 16, undefined, ground, place);
+        fb.recolourSquare(TILE_X + x * 16, TILE_Y + y * 16, 16, lavaPixel);
+      },
       viewBegin: () => void (this.inView = true),
       viewMarks: () => {
         if (this.look === 'standard' && this.smoothMotion()) this.viewGlide.marks(fb.page);

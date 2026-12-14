@@ -14,7 +14,7 @@
 import { poisonKills, starvation, type Rules } from '../../game/settings.ts';
 import type { Npcs } from '../data/maps.ts';
 import type { EffectName } from '../audio/soundMap.ts';
-import type { Party } from '../state/party.ts';
+import { POISON_FROM, type Party } from '../state/party.ts';
 import { GATE_OPEN } from './moons.ts';
 import type { Around } from './view.ts';
 import { craftSlot } from './slots.ts';
@@ -468,8 +468,12 @@ export function endTurn(
   };
   for (let i = 0; i < p.size; i++) {
     const m = p.members[i];
+    // Where the poison came from forgotten once cured (ground.ts): poison caught after is the rules' again.
+    if (m.status !== 'P') m.spare &= ~(POISON_FROM.swamp | POISON_FROM.field);
+    // Swamp's never kills, a poison field's kills under any rules (the owner's, 2026-12-14); the rest by the rules.
+    const fatal = m.spare & POISON_FROM.swamp ? false : m.spare & POISON_FROM.field ? true : poisonKills(o);
     if (m.status === 'S' && rand(7) === 0) m.status = 'G';
-    else if (m.status === 'P') hit(i, 2, poisonKills(o) ? 0 : 1);
+    else if (m.status === 'P') hit(i, 2, fatal ? 0 : 1);
   }
   p.food -= p.size;
   const starving = p.food < 0;

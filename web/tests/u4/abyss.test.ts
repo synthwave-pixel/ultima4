@@ -75,7 +75,7 @@ describe('the mouth (C_3FB9)', () => {
     expect(g.s.location).toBe(ABYSS);
   });
 
-  it('puts Use first only at the mouth: the bell held and unrung elsewhere leaves it in its place', async () => {
+  it('puts the three’s lines first only at the mouth: the bell held and unrung elsewhere leaves Use in its place', async () => {
     const { g, p } = atMouth(THREE_HELD);
     [g.s.x, g.s.y] = data.exe.places[5]; // Britain's square: Enter first, as anywhere but the mouth
     p.keys.push(Pad.A);
@@ -92,18 +92,18 @@ describe('the mouth (C_3FB9)', () => {
     expect(g.s.location).toBe(0);
   });
 
-  it('offers Use first and Enter grey (Can’t!) till the three are used, then goes in - by pad alone', async () => {
+  it('offers Use Bell first and Enter grey (Can’t!) till the three are used, then goes in - by pad alone', async () => {
     const { g, p } = atMouth(THREE_HELD);
     // Each line read with A in Dialog Play's box (the owner's, 2026-12-14), then the commands again.
-    const seen = script(g, p, [Pad.A, 'Use', 'Bell', Pad.A, Pad.A, 'Use', 'Book', Pad.A, Pad.A, 'Use', 'Candle', Pad.A, Pad.A, 'Enter']);
+    const seen = script(g, p, [Pad.A, 'Use Bell', Pad.A, Pad.A, 'Use Book', Pad.A, Pad.A, 'Use Candle', Pad.A, Pad.A, 'Enter']);
     await ranOut(new U4Play(g).run());
     const first = seen.find((m) => m.title === 'Commands')!;
-    expect(first.labels[0]).toBe('Use');
+    expect(first.labels[0]).toBe('Use Bell');
     const enterAt = first.labels.indexOf('Enter');
     expect(first.enabled[enterAt]).toBe(false);
     const commands = seen.filter((m) => m.title === 'Commands');
     const last = commands.at(-1)!;
-    expect(last.labels[0]).not.toBe('Use');
+    expect(last.labels[0]).not.toMatch(/^Use/);
     expect(last.enabled[last.labels.indexOf('Enter')]).not.toBe(false);
     expect([g.s.location, g.s.z, g.s.x, g.s.y]).toEqual([ABYSS, 0, 1, 1]);
   });

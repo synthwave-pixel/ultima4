@@ -135,6 +135,8 @@ export interface Harm {
   kill: boolean;
   /** The hull as the party's armour (Story and Modern aboard ship): each blow scaled by what the hull lets through. */
   armour?: boolean;
+  /** False: the view left still (lava and fire in Britannia, the owner's, 2026-12-14); else shaken, as C_1584 shakes it. */
+  shake?: boolean;
 }
 
 const ALL: Harm = { hull: true, sink: true, kill: true };
@@ -185,7 +187,7 @@ export function partyHit(g: U4Game, say: (text: string) => void, harm: Harm = AL
     }
   }
   soundAfter(g, 'partyHit'); // C_1584: sound(6), then shakefx
-  shakeAfter(g);
+  if (harm.shake !== false) shakeAfter(g);
   for (let i = s.size - 1; i >= 0; i--) {
     const m = s.members[i];
     if (rnd(g) & 0x80 || m.status === 'D') continue;

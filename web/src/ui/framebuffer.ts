@@ -599,6 +599,20 @@ export class Framebuffer {
   }
 
   /** XOR with the pen (white inverts). */
+  /**
+   * The square of `size` pixels at (x, y) as drawn on the colour page, each pixel recoloured by `colour` - given it, and
+   * where it lies from the square's middle (-1 to 1 each way).
+   */
+  recolourSquare(x: number, y: number, size: number, colour: (v: number, dx: number, dy: number) => number): void {
+    const side = size * HI;
+    const half = side / 2;
+    for (let r = 0; r < side; r++) {
+      const row = (y * HI + r) * HI_WIDTH + x * HI;
+      for (let c = 0; c < side; c++) this.hx[row + c] = colour(this.hx[row + c], (c + 0.5 - half) / half, (r + 0.5 - half) / half);
+    }
+    this.dirty = true;
+  }
+
   xorFill(x1: number, y1: number, x2: number, y2: number, c = this.pen): void {
     if (this.softFlash && x1 === VIEW_LEFT && y1 === VIEW_LEFT && x2 === VIEW_RIGHT && y2 === VIEW_RIGHT && (c & 15) === 15) {
       this.flash(x1, y1, x2, y2);

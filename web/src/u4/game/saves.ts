@@ -30,6 +30,7 @@ import { buildSources } from './karma/sources.ts';
 import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } from './karma/record.ts';
 import { validJournalState, type JournalState } from './journal.ts';
 import { encodeMapped, validMapped } from './levelMap.ts';
+import { setMouth } from './abyssMouth.ts';
 import { seedFog } from './britFog.ts';
 import { settingsToSave, takeSavedSettings, type SavedSettings } from './savedSettings.ts';
 
@@ -64,6 +65,8 @@ export interface U4SaveData extends StoredSave {
   fog?: FogData;
   /** The quest's milestones whose experience has been paid (questXp.ts); older saves have none. */
   quests?: string[];
+  /** The Abyss's mouth opened by Dispel in Enhanced (abyssMouth.ts); older saves, and those before it opened, have none. */
+  mouth?: boolean;
 }
 
 const NPCS_SIZE = 256;
@@ -89,6 +92,7 @@ export function serializeU4(g: U4Game): U4SaveData {
     mapped: encodeMapped(g.mapped),
     fog: g.fog.encode(),
     quests: [...g.questXp],
+    ...(g.mouthOpen ? { mouth: true } : {}),
     settings: settingsToSave(g.options),
     ...(g.dungeon ? { dngmap: toBase64(writeDungeonState(g.dungeon.levels)), rooms: [...g.dungeon.cleared] } : {}),
   };
@@ -150,6 +154,7 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   g.virtue = validVirtueState(d.virtue);
   g.journal = validJournalState(d.journal);
   g.questXp = new Set(Array.isArray(d.quests) ? d.quests.filter((q): q is string => typeof q === 'string') : []);
+  setMouth(g, d.mouth === true);
   // A save from before the record (the spec's "Two systems"): begun empty, the Avatar's class's virtue starting at 35,
   // the rest at 20, and Classic's numbers PARTY.SAV's; then filled in from what the save's state proves was done (the
   // runes and stones found, the companions joined, the journal's places and visions: karma/migrate.ts), which no play

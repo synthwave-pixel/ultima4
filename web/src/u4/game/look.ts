@@ -10,6 +10,7 @@
 
 import { worldTile } from '../data/maps.ts';
 import { creatureName } from '../data/avatarExe.ts';
+import { isOpenMouth } from './abyssMouth.ts';
 import { slotAt } from './attack.ts';
 import type { U4Game } from './game.ts';
 import type { Dir } from './move.ts';
@@ -192,6 +193,9 @@ export function lookAt(g: U4Game, d: Dir): string {
       return `You see ${record.look.charAt(0).toLowerCase()}${record.look.slice(1).replace(/\s*\n\s*/g, ' ')}.`.replace(/\.\.$/, '.');
     return `You see ${figureWords(g, n.baseTile[slot] || n.tile[slot])}.`;
   }
+  // The Abyss's open mouth (abyssMouth.ts), by the place's name (journalHints.ts placeCalled's).
+  if (!town && isOpenMouth(g, x, y))
+    return `You see the mouth of ${g.data.exe.placeNames[23].replace(/!+$/, '').replace(/^The /, 'the ')}.`;
   const tile = town ? town.map[y * 32 + x] : worldTile(g.world, x, y);
   const borrowed = town ? townWords(town.map, x, y) : undefined;
   if (borrowed) return `You see ${borrowed}.`;

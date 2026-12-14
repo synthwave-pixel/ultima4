@@ -7,6 +7,9 @@
  */
 
 /** One of the eight (struct tChara, 0x27 bytes). */
+/** Where a member's poison came from (Member.spare's low bits; ground.ts): swamp's never kills, a poison field's always may. */
+export const POISON_FROM = { swamp: 1, field: 2 } as const;
+
 export interface Member {
   hp: number;
   maxHp: number;
@@ -15,7 +18,10 @@ export interface Member {
   dex: number;
   int: number;
   mp: number;
-  /** +0x0E, two bytes the game does not use. */
+  /**
+   * +0x0E, two bytes 1985 does not use: the port keeps where a member's poison came from in them (POISON_FROM), as
+   * the ground decides how it hurts (ground.ts).
+   */
   spare: number;
   weapon: number;
   armour: number;

@@ -93,8 +93,9 @@ import { peer, vision, type VisionView } from './peer.ts';
 import { search, somethingHere, type SearchView } from './search.ts';
 import { opensPause, pauseMenu } from './pause.ts';
 import { newOrder, readyCommand } from './arms.ts';
-import { held, useCommand, type UseView } from './use.ts';
-import { abyssOpen, atMouth, stillToUse } from './abyss.ts';
+import { held, useCommand, useNamed, type UseView } from './use.ts';
+import { groundEffect } from './ground.ts';
+import { abyssOpen, atMouth, toUseAtMouth } from './abyss.ts';
 import { isCraft } from './slots.ts';
 import { campWanted, holeUp, restNote, type CampView } from './camp.ts';
 import type { MagicView } from './spellCard.ts';
@@ -999,6 +1000,8 @@ export class U4Play implements MoveWorld {
     // Below ground the creatures' table is the level's (their marks in the cells): a frame for the view's instead.
     else if (this.g.inDungeon) this.frame4 = this.rand(3);
     else animateCreatures(this.npcs, (m) => this.rand(m));
+    // The open Abyss mouth's whirlpool turned as a whirlpool's frames are (view.ts animateCreatures), on the view's dice.
+    if (this.g.mouthOpen && this.frameRand(1) !== 0 && 192 > this.frameRand(0xff)) this.g.mouthFrame ^= 1;
     this.refresh();
   }
 
@@ -1184,12 +1187,19 @@ export class U4Play implements MoveWorld {
     const hint = somethingHere(this.g);
     if (hint) out.unshift(searchLine);
     // Use (CMD_Use): the list of what is held, where anything is.
-    // First at the Abyss's mouth while one of the bell, book and candle is still to use there (abyss.ts).
-    if (held(this.g).length) {
-      const use: Offer = { label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView, true)) || 'held' };
-      if (stillToUse(this.g)) out.unshift(use);
-      else out.push(use);
-    }
+    if (held(this.g).length)
+      out.push({ label: 'Use', act: () => {}, run: async () => (await useCommand(this.g, this.useView, true)) || 'held' });
+    // At the Abyss's mouth, the bell, book and candle still to use there, each a line of its own, first, in their order
+    // (abyss.ts toUseAtMouth; the owner's, 2026-12-14).
+    const rites = toUseAtMouth(this.g);
+    const word = (t: string): string => held(this.g).find((h) => h.what === t)!.label;
+    out.unshift(
+      ...rites.map((t) => ({
+        label: `Use ${word(t)}`,
+        act: () => {},
+        run: async (): Promise<true> => (await useNamed(this.g, this.useView, t), true),
+      })),
+    );
     // A camp that would heal (camp.ts campWanted, Ultima V's): after what the place itself offers, at the head of the
     // rest. Else Camp in its own place, below.
     const camp: Offer = {
@@ -1943,6 +1953,8 @@ export class U4Play implements MoveWorld {
         if (hurt.length && !starved) void playEffect(g, 'poisoned');
         if (starved) void playEffect(g, 'starving');
         auraTurn(g); // the Apple II's end_turn (aura.ts)
+        // C_9209: the square underfoot - swamp, the fields, lava (ground.ts).
+        groundEffect(g, (t) => this.say(t));
         // C_10FD: no one left alive - Lord British raises the party (C_0EB1).
         if (partyDead(this.p)) {
           raised(g, (t) => this.say(t));

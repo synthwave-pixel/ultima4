@@ -5,7 +5,8 @@ import { exportText } from '../../src/game/transfer.ts';
 import { abyssOpen, ABYSS_MOUTH, onAbyssAltar } from '../../src/u4/game/abyss.ts';
 import { ABYSS, ahead } from '../../src/u4/game/dungeon.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { isShip } from '../../src/u4/game/move.ts';
+import { isShip, ON_FOOT } from '../../src/u4/game/move.ts';
+import { worldTile } from '../../src/u4/data/maps.ts';
 import { ITEM, search } from '../../src/u4/game/search.ts';
 import { restoreU4, ultima4Saves, type U4SaveData } from '../../src/u4/game/saves.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -76,10 +77,17 @@ describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
     expect(g.s.runes).toBe(0xff);
   });
 
-  it('brings the quest done to the Abyss: its mouth by ship, its first level, its last altar', async () => {
+  it('brings the quest done to the Abyss: on foot by its mouth, its first level, its last altar', async () => {
+    // On foot on the hills by the mouth, two lava squares away - no ship sails the lava (the owner's, 2026-12-14) - their
+    // ship moored at the landing where the inlet ends, on water it sails.
     const mouth = (await taken('14-abyss-mouth')).g;
-    expect(isShip(mouth.s.transport)).toBe(true);
-    expect(Math.abs(mouth.s.x - ABYSS_MOUTH[0]) + Math.abs(mouth.s.y - ABYSS_MOUTH[1])).toBe(1);
+    expect([mouth.s.transport, mouth.s.x, mouth.s.y]).toEqual([ON_FOOT, ABYSS_MOUTH[0] + 2, ABYSS_MOUTH[1] - 1]);
+    expect(worldTile(mouth.world, mouth.s.x, mouth.s.y)).toBe(0x07);
+    const n = mouth.monsters;
+    const ship = Array.from({ length: 32 }, (_, i) => i).find((i) => isShip(n.baseTile[i]))!;
+    expect(ship).toBeDefined();
+    expect([n.x[ship], n.y[ship]]).toEqual([0xe6, 0xe0]);
+    expect(worldTile(mouth.world, n.x[ship], n.y[ship])).toBeLessThan(2);
     expect([mouth.s.stones, mouth.s.karma.every((k) => k === 0)]).toEqual([0xff, true]);
     expect(mouth.words.knows(data.exe.codex.passage)).toBe(true);
     expect(abyssOpen(mouth)).toBe(false); // the bell, book and candle still to use there

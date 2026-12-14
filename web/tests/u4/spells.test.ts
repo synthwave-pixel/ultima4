@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { worldTile } from '../../src/u4/data/maps.ts';
+import { MOUTH_INDEX } from '../../src/u4/game/abyssMouth.ts';
 import { castSpell } from '../../src/u4/game/magic.ts';
 import { walkable } from '../../src/u4/game/move.ts';
 import { enter } from '../../src/u4/game/town.ts';
@@ -100,11 +101,11 @@ describe('Britannia’s spells', () => {
       }
     }
     expect(done).toBe(true);
-    // In Britannia: the fire fields by the Abyss.
+    // In Britannia: the fire fields by the Abyss - not its mouth's, which Dispel opens in Enhanced (abyssMouth.test.ts).
     const { g, p, view } = party();
     g.s.mixtures[SP.Dispel] = 1;
     let at = -1;
-    for (let i = 0; i < 65536 && at < 0; i++) if (isField(data.world[i]) && walkable(data.world[i - 1])) at = i;
+    for (let i = 0; i < 65536 && at < 0; i++) if (i !== MOUTH_INDEX && isField(data.world[i]) && walkable(data.world[i - 1])) at = i;
     [g.s.x, g.s.y] = [(at & 0xff) - 1, at >> 8];
     steps(g, p, ['East']);
     await castSpell(g, view, 0, SP.Dispel);

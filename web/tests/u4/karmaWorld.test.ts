@@ -206,7 +206,8 @@ describe('karma in the world (Story and Modern)', () => {
   });
 
   it('pays the rune of Honor found: its deed and the find', async () => {
-    const { g, said } = live(party());
+    const { g, p, said } = live(party());
+    p.next = () => K.Space; // the rune's picture, held till a key (search.ts)
     [g.s.x, g.s.y] = data.exe.places[TRINSIC - 1];
     enter(g, () => {});
     const row = data.exe.items.search.finds.find((f) => f.what === 'rune' && f.place === TRINSIC)!;
@@ -356,7 +357,8 @@ describe('karma in the world (Story and Modern)', () => {
   });
 
   it('tints a town’s chest’s words red, and a find’s blue', async () => {
-    const { g } = live(party());
+    const { g, p } = live(party());
+    p.next = () => K.Space; // the rune's picture, held till a key (search.ts)
     [g.s.x, g.s.y] = data.exe.places[PAWS - 1];
     enter(g, () => {});
     [g.s.x, g.s.y] = [10, 10];

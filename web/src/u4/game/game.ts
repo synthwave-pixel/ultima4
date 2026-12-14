@@ -76,6 +76,10 @@ export class U4Game extends GameCore {
   fog = new Fog();
   /** The squares of Britannia a spell changed (Dispel's), by their index in `world`, till the window is read again. */
   readonly worldEdits = new Set<number>();
+  /** The Abyss's mouth opened by Dispel in Enhanced (abyssMouth.ts), saved beside PARTY.SAV. */
+  mouthOpen = false;
+  /** The open mouth's whirlpool frame (0 or 1), turned as the creatures' are (play.ts idle). */
+  mouthFrame = 0;
   private ownWorld: Uint8Array | null = null;
   /** Remastered's art, once made (u4/ui/looks.ts): what the drawing points map Ultima IV's tiles by (enhanced.ts remastered). */
   remastered: U4Remastered | null = null;

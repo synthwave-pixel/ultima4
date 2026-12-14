@@ -112,15 +112,21 @@ export async function useCommand(g: U4Game, view: UseView, fromMenu = false): Pr
   return true;
 }
 
-/** A's "Use stones" on an altar of the Abyss: as U and the stones' word typed - said so, then used (C_0311). */
-export async function useStones(g: U4Game, view: UseView): Promise<void> {
-  const stones = held(g).find((t) => t.what === 'stones');
-  if (!stones) return;
-  view.say(`${g.data.exe.items.use.lines.which} ${stones.word}`);
-  await useItem(g, view, 'stones');
+/**
+ * A line of A's naming the thing: as U and its word typed - said so, then used. "Use stones" on an altar of the Abyss
+ * (C_0311); "Use Bell", "Use Book", "Use Candle" at its mouth (the owner's, 2026-12-14: abyss.ts toUseAtMouth).
+ */
+export async function useNamed(g: U4Game, view: UseView, what: Usable): Promise<void> {
+  const thing = held(g).find((t) => t.what === what);
+  if (!thing) return;
+  view.say(`${g.data.exe.items.use.lines.which} ${thing.word}`);
+  await useItem(g, view, what);
   view.panel();
   view.draw();
 }
+
+/** A's "Use stones" on an altar of the Abyss (useNamed). */
+export const useStones = (g: U4Game, view: UseView): Promise<void> => useNamed(g, view, 'stones');
 
 /** D_0434's routines: `what` used. */
 export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<void> {

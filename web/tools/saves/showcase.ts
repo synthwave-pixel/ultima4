@@ -24,6 +24,7 @@ import { DEFAULTS } from '../../src/game/settings.ts';
 import { exportText } from '../../src/game/transfer.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { readNpcs } from '../../src/u4/data/maps.ts';
+import { craftSlot } from '../../src/u4/game/slots.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 import { ABYSS_MOUTH, USED } from '../../src/u4/game/abyss.ts';
 import { classMay } from '../../src/u4/game/arms.ts';
@@ -160,6 +161,9 @@ function eighth(g: U4Game, v: number): void {
 
 /** Virtue `v` atoned whole in the new model (the debt gone, the meter what it reads then). */
 const atone = (g: U4Game, v: number): void => atoneAll(g, v);
+
+/** The water where the inlet to the Abyss's isle ends, beside the landing (journalHints.ts DUNGEON_WAYS 'abyss'). */
+const INLET: [number, number] = [0xe6, 0xe0];
 
 /** The party on foot on Britannia's square (x, y). */
 function at(g: U4Game, x: number, y: number): void {
@@ -391,13 +395,20 @@ const SHOWCASES: Showcase[] = [
   },
   {
     file: '14-abyss-mouth',
-    where: 'Aboard ship at the mouth of the Great Stygian Abyss: Use the bell, book and candle, then Enter',
+    where:
+      'On the hills by the mouth of the Great Stygian Abyss, the ship moored in the inlet: cross the lava, Use the bell, book and candle, then Enter',
     who: 'all eight at level 8, mystic arms, the quest done: the stones, the key, the Word of Passage',
     async make() {
       const g = await endgame();
       const s = g.s;
-      at(g, ABYSS_MOUTH[0], ABYSS_MOUTH[1] - 1);
-      [s.transport, s.hull] = [SHIP_W + 3, 50];
+      // On foot, two lava squares from the mouth: no ship sails the lava ringed by mountains (the owner's, 2026-12-14).
+      at(g, ABYSS_MOUTH[0] + 2, ABYSS_MOUTH[1] - 1);
+      s.hull = 50;
+      // Their ship moored where the inlet ends, at the landing the walk in starts from.
+      const n = g.monsters;
+      const i = craftSlot(n, 0x10, INLET);
+      [n.baseTile[i], n.tile[i], n.x[i], n.y[i], n.movement[i], n.talk[i]] = [SHIP_W, SHIP_W, INLET[0], INLET[1], 0, 0];
+      [g.shipX, g.shipY] = INLET;
       return g;
     },
   },
@@ -431,7 +442,8 @@ const SHOWCASES: Showcase[] = [
   },
   {
     file: '17-bell',
-    where: "Aboard ship on the Bell's square, in the sea: Search for it, then sail to the Abyss's mouth and Use the three",
+    where:
+      "Aboard ship on the Bell's square, in the sea: Search for it, then sail to the Abyss's isle, walk to its mouth and Use the three",
     who: 'all eight at level 8, mystic arms, the quest done but for the Bell',
     async make() {
       const g = await endgame();

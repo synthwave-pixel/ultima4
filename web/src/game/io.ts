@@ -176,6 +176,11 @@ export interface Draw {
    */
   tile(tile: number, x: number, y: number, ground?: number, place?: Place, tint?: number, floor?: number): void;
   /**
+   * Ultima IV's open Abyss mouth (abyssMouth.ts): `tile` (the look's whirlpool, a frame of it) drawn as `tile` draws it,
+   * then its colours turned to lava's and its heart black. Absent, the whirlpool as it is.
+   */
+  lavaWhirl?(tile: number, x: number, y: number, ground?: number, place?: Place): void;
+  /**
    * Smooth motion: the view begins to be drawn (world.ts drawView, the dungeon's whole-level map), and has been, with
    * what each square shows - or null, a view that does not glide (the dungeon's first-person view).
    */

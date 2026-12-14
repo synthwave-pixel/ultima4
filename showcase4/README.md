@@ -34,10 +34,10 @@ where it was.
 | [11-dungeon-altar](11-dungeon-altar.json) | Deceit, beside the altar that keeps its stone: Search it | level 6, a party of six, the magic arms |
 | [12-castle-level-8](12-castle-level-8.json) | Outside Lord British's castle: the companions joined, as the least of the quest lets them, and nothing more | all eight at level 8, the magic arms; each companion's virtue high enough to join, nothing more |
 | [13-avatarhood](13-avatarhood.json) | Outside Lord British's castle, a partial Avatar in all eight virtues: an audience with him | all eight at level 8, every rune and Eighth |
-| [14-abyss-mouth](14-abyss-mouth.json) | Aboard ship at the mouth of the Great Stygian Abyss: Use the bell, book and candle, then Enter | all eight at level 8, mystic arms, the quest done: the stones, the key, the Word of Passage |
+| [14-abyss-mouth](14-abyss-mouth.json) | On the hills by the mouth of the Great Stygian Abyss, the ship moored in the inlet: cross the lava, Use the bell, book and candle, then Enter | all eight at level 8, mystic arms, the quest done: the stones, the key, the Word of Passage |
 | [15-abyss](15-abyss.json) | The Abyss's first level, the bell, book and candle used: all eight levels and their altars below | all eight at level 8, mystic arms, the quest done |
 | [16-codex](16-codex.json) | The Abyss's eighth level, on its altar: Use the stones, answer it, and the Codex's chamber and the ending are next | all eight at level 8, mystic arms, the quest done |
-| [17-bell](17-bell.json) | Aboard ship on the Bell's square, in the sea: Search for it, then sail to the Abyss's mouth and Use the three | all eight at level 8, mystic arms, the quest done but for the Bell |
+| [17-bell](17-bell.json) | Aboard ship on the Bell's square, in the sea: Search for it, then sail to the Abyss's isle, walk to its mouth and Use the three | all eight at level 8, mystic arms, the quest done but for the Bell |
 
 Made by `npm run saves` in `web/` (`web/tools/saves/showcase.ts`), from
 the game's own files; `web/tests/u4/showcase.test.ts` checks each one is

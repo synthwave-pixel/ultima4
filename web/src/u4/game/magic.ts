@@ -32,6 +32,7 @@ import { promptKey } from './keyboardPad.ts';
 import { clearLine, distance, lineSquares, rangedU5, SPELL_RANGE } from './ranged.ts';
 import { fly, sleptShown } from './fightShow.ts';
 import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
+import { MOUTH_INDEX, setMouth } from './abyssMouth.ts';
 import type { Mark } from './shops.ts';
 import type { U4Game } from './game.ts';
 import { manaCap, walkable, type Dir } from './move.ts';
@@ -256,6 +257,12 @@ function dispel(g: U4Game, view: MagicView, caster: number, d: Dir): boolean {
   } else {
     const i = byte(y) * 256 + byte(x);
     if (!isField(g.world[i])) return false;
+    // The Abyss's mouth, in Enhanced: opened, for good (abyssMouth.ts), not made the caster's ground as 1985 makes it.
+    if (i === MOUTH_INDEX && enhanced(g)) {
+      setMouth(g, true);
+      view.draw();
+      return true;
+    }
     g.world[i] = worldTile(g.world, s.x, s.y);
     g.worldEdits.add(i);
   }
