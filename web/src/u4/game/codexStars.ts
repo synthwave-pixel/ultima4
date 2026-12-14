@@ -25,6 +25,8 @@ export type CodexStarsEvent =
   | { kind: 'whole' }
   | { kind: 'infinity'; outline: Uint8Array; interior: Uint8Array }
   | { kind: 'hidden'; on: boolean }
+  /** The view shaken (codex.ts shake): moved `dy` screen pixels, 0 put back. */
+  | { kind: 'shake'; dy: number }
   | { kind: 'end' };
 
 /** Whether the vision is shown: the Look Remastered, in the Enhanced interface (enhanced.ts remastered's test). */

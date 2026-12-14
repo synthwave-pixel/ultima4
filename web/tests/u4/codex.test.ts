@@ -837,7 +837,13 @@ describe('the vision in the stars (Remastered)', () => {
       };
       script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
       await ranOut(useItem(g, use, 'stones'));
-      expect(events.map((e) => e.kind)).toEqual(['start', ...Array<string>(11).fill('answer'), 'whole', 'infinity', 'end']);
+      expect(events.map((e) => e.kind).filter((k) => k !== 'shake')).toEqual([
+        'start',
+        ...Array<string>(11).fill('answer'),
+        'whole',
+        'infinity',
+        'end',
+      ]);
       // Gone by the page of the return home, the stone circle on the plain screen.
       expect(saidAtEnd).toContain(end.ending[VOICE_PAGES_SEEN - 1]);
       expect(saidAtEnd).not.toContain(end.ending[VOICE_PAGES_SEEN]);
@@ -890,6 +896,67 @@ describe('the vision in the stars (Remastered)', () => {
       'hidden false',
       'end',
     ]);
+  });
+
+  it('lets no closed menu’s box stand: none is left when an answer is shown (its words redrawn over the stars)', async () => {
+    const { g, p } = atCodex();
+    remasteredOn(g);
+    let box: [number, number, number, number] | null = null;
+    let boxes = 0;
+    p.draw.chromeBox = (r) => {
+      box = r;
+      if (r) boxes++;
+    };
+    const atAnswers: ([number, number, number, number] | null)[] = [];
+    p.fx.codexStars = (e) => void (e.kind === 'answer' && atAnswers.push(box));
+    script(g, p, [Pad.A, 'Use stones', ...ALTAR, ...WORD, ...ALL.slice(0, 3)]);
+    await ranOut(new U4Play(g).run());
+    expect(boxes).toBeGreaterThan(3);
+    expect(atAnswers).toEqual([null, null, null]);
+  });
+
+  it('ends the vision when the Look is changed from Remastered at the Pause menu', async () => {
+    const { g, p } = atCodex();
+    remasteredOn(g);
+    const events = told(p);
+    script(g, p, [Pad.A, 'Use stones', ...ALTAR, ...WORD, ...ALL.slice(0, 2), Pad.Start, 'Resume']);
+    const next = p.next!;
+    p.next = () => {
+      if (g.menuShown?.title === 'Paused') g.options.tiles = 'pc-ega';
+      return next();
+    };
+    await ranOut(new U4Play(g).run());
+    expect(events.map((e) => (e.kind === 'hidden' ? `hidden ${e.on}` : e.kind))).toEqual([
+      'start',
+      'answer',
+      'answer',
+      'hidden true',
+      'end',
+    ]);
+  });
+
+  it('shakes the stars with the view: twice at the rumble, four times at the end, put back after each', async () => {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    try {
+      const { g, p, use } = atCodex();
+      remasteredOn(g);
+      const events = told(p);
+      script(g, p, [...RIGHT(), ...Array<number>(11).fill(Pad.A)]);
+      await ranOut(useItem(g, use, 'stones'));
+      const shakes = events.flatMap((e) => (e.kind === 'shake' ? [e.dy] : []));
+      expect(shakes.filter((dy) => dy !== 0)).toEqual(
+        Array<number[]>(6 * 4)
+          .fill([-2, 2])
+          .flat(),
+      );
+      expect(shakes.at(-1)).toBe(0);
+      // Each step put back: no two moves without a return between.
+      shakes.forEach((dy, i) => {
+        if (dy !== 0) expect(shakes[i + 1]).toBe(0);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('sends nothing in any look but Remastered', async () => {

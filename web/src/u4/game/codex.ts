@@ -118,8 +118,11 @@ export function drawChamber(g: U4Game): void {
   const d = g.draw;
   d.pen = 0;
   d.fill(...VIEW);
-  const corridor = chambers.get(g)?.stars?.corridor ? corridorOf(g) : null;
+  const stars = chambers.get(g)?.stars;
+  const corridor = stars?.corridor ? corridorOf(g) : null;
   if (corridor) drawCorridor(g, corridor, 0);
+  // A closed menu's box is gone with the view drawn again: its words are no longer redrawn over the stars.
+  if (stars) d.chromeBox?.(null);
   for (const name of chambers.get(g)?.pictures ?? []) plot(g, name);
 }
 
@@ -338,8 +341,10 @@ async function shake(g: U4Game): Promise<void> {
   for (let n = 0; n < 4; n++)
     for (const by of [-2, 2]) {
       d.scroll(...VIEW, by);
+      tell(g, { kind: 'shake', dy: by });
       await g.p.sleep(SHAKE_MS);
       d.restorePage();
+      tell(g, { kind: 'shake', dy: 0 });
       await g.p.sleep(SHAKE_MS / 2);
     }
 }
@@ -470,7 +475,9 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
         try {
           await use.pause?.();
         } finally {
-          tell(g, { kind: 'hidden', on: false });
+          // The Look or the Interface changed from Remastered at the Pause menu: the vision is over.
+          if (starsShown(g)) tell(g, { kind: 'hidden', on: false });
+          else endStars(g);
         }
       },
     };

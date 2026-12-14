@@ -39,6 +39,8 @@ export function nextState(s: StarsState | undefined, e: CodexStarsEvent, now: nu
       return { ...was, stage: 12, strokes: null, infinity: { outline: e.outline, interior: e.interior } };
     case 'hidden':
       return { ...was, hidden: e.on };
+    case 'shake':
+      return was;
   }
 }
 
@@ -99,6 +101,12 @@ export class CodexStarsOverlay {
 
   /** What the ending tells it (fx.codexStars). */
   event(e: CodexStarsEvent): void {
+    if (e.kind === 'shake') {
+      // Moved with the view, as the game's canvas scrolls under it: the stars shake as the walls did.
+      const k = this.target.getBoundingClientRect().height / 200;
+      this.overlay.style.transform = e.dy ? `translateY(${e.dy * k}px)` : '';
+      return;
+    }
     const before = this.state;
     this.state = nextState(before, e, performance.now());
     const s = this.state;
@@ -108,6 +116,7 @@ export class CodexStarsOverlay {
     const showing = s.on && !s.hidden;
     this.overlay.style.display = showing ? 'block' : 'none';
     if (!s.on) {
+      this.overlay.style.transform = '';
       [this.sky, this.glow, this.lobes, this.paths, this.rims] = [null, null, null, null, null];
       this.overlay.getContext('2d')?.clearRect(0, 0, this.overlay.width, this.overlay.height);
     }
