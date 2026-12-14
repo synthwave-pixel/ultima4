@@ -1,0 +1,111 @@
+# Ultima IV: the Codex vision in the stars (Remastered)
+
+The owner's requests and answers, 2026-12-13. Remastered (Enhanced) only.
+
+## Why
+
+The Codex's eleven questions build its symbol one stroke at a time: 1985's thin white lines on black, the same in
+every port but the Master System's and the Upgrade's. It is the game's last test and it looks like any other
+picture. The owner wants it to honour the old concept and still bring something fresh: the dungeon the player has
+stared at all game gives way, a piece at a time, to the stars, and the Codex is left glowing among them like a line
+on a Vectrex screen - a nod to the Vectrex port of Akalabeth and to a timeline where Ultima went vector. As the
+stars come through they eat the game's own frame and menus too, breaking the fourth wall.
+
+## What the player sees
+
+1. **The questions begin in the dungeon.** Where 1985 clears the view to black after "Passage is granted"
+   (codex.ts `clearView` before the question loop), Remastered shows the Abyss's corridor as the player last saw
+   it at the altar. Honesty's stroke, once answered, appears floating in the air in front of the walls: a thin
+   1985 line.
+2. **Each right answer** (the eleven of `end.questions`: the eight virtues, then Truth, Love, Courage):
+   - **A colour flash**: the view washes briefly in that question's colour and fades back. The eight virtues take
+     their stones' colours (`exe.items.stoneColours`: blue, yellow, red, green, orange, purple, white, black).
+     **Humility** (black) is not a flash: everything fades briefly to black and back. Truth, Love and Courage take
+     the principles' blue, yellow and red.
+   - **The strokes glow more.** Every stroke so far is redrawn with a phosphor glow - a bright core and a soft halo,
+     the halo wider and brighter with each answer - so the symbol warms up as it fills, like a vector monitor.
+   - **Chunks break away.** Pieces of the dungeon wall in the view disappear, and behind them is a slowly drifting
+     starfield. Light streaks through the gaps.
+3. **The breaking spreads past the view.** Chunks of the game's frame, its status panel and the text panel -
+   the questions and the answer menu included - are covered over by stars. They are drawn over the screen, so
+   nothing under them changes and every control keeps working.
+4. **The finale.** At the last answer and "infinity" the walls and nearly all of the interface are gone: the whole
+   Codex glows in the stars, the voice's question and the answer floating as bare text among them.
+
+5. **The infinity symbol.** After "infinity" the view clears and 1985 shows the infinity symbol (`end.symbol`, Gra_17)
+   through the voice's six pages (codex.ts `ending`). In Remastered the stars stay, still drifting, and the symbol
+   is drawn as a vector line: its outline glowing white, like the Codex's strokes, and its interior filled with the
+   same phosphor glow, slowly cycling through the virtues' colours in turn (the eight stones' colours; Humility's
+   black a dim moment in the cycle, not a hole) for as long as the pages last.
+6. **Home again: the comedown.** When the voice's pages end and the view clears for the return home (the page
+   before the stone circle), the overlay is gone and the regular interface is back, showing the final art (the
+   stone circle) and the last pages as 1985 does. It is meant to feel like a comedown from the starfield: the
+   owner's, and it fits the theme.
+
+The order chunks go in is fixed, the same every playthrough, so the picture builds the same way each time.
+
+## Decisions
+
+- **Remastered only.** The other looks are left as they are now or as the looks plan has them: PC EGA keeps 1985's
+  pictures, PC VGA takes the Upgrade's own Codex pictures when the player's copy has them, every other look 1985's
+  lines (recoloured to suit). Those are not this design's work.
+- **The strokes are 1985's.** The glow is computed from the eleven pictures the game already reads (HONESTY.EGA ...
+  COURAGE.EGA): their lit pixels are the lines. Nothing needs the Upgrade, so Steam's copy (no Upgrade) gets the
+  same ending as GOG's.
+- **The dungeon is the Abyss's own corridor**, the walls the player has been looking at, not the Upgrade's stone
+  wall.
+- **The stars are our own**, drawn on the CPU, in the spirit of the owner's reference (Fabrice Neyret's "realistic
+  display of star in Hubble images", Shadertoy XdsGWs): a few hundred stars of varied brightness and colour (white,
+  blue-white, red), each a bright point with a soft glow and thin cross-shaped spikes, the whole field turning and
+  drifting slowly; a faint grain behind them. No code is taken from the shader.
+- **Humility fades to black** instead of flashing.
+- **The menu is affected too**: the text panel dissolves with the rest, so the last questions float as bare text.
+
+## Constraints
+
+- **Over the screen, not in it.** The effect is drawn on its own canvas laid over the game's, the way the Scanlines
+  setting is (`src/ui/scanlines.ts`: device pixels, following the game canvas as the window changes, never in the
+  way of a tap, under the virtual controller). The game's canvas and its drawing are unchanged; the ending's logic
+  (codex.ts) only tells the overlay what has happened. Scanlines, when on, lie over this overlay.
+- **Readable to the end.** The question text and the answer menu stay readable at every stage: where stars cover
+  the text panel, its words are drawn again on top, light on the stars.
+- **Flashes are gentle.** Each flash is one rise and fall of about a third of a second, eleven in all, minutes
+  apart: never a strobe.
+- **Every exit cleans up.** Failing a question, "Passage is not granted", a reload, quitting to the title: the overlay
+  is cleared and hidden, and nothing of it is saved.
+- **Controller and keyboard alike.** The answer menus and typed answers work as now.
+- **Copyright.** The repos ship only pixels drawn for the port: the overlay's stars, glow and chunks are made by code
+  at run time; the strokes are read from the player's own files as now.
+
+## Approaches
+
+- **(Chosen) An overlay canvas over the game's**, as Scanlines is, drawn in device pixels and animated while the
+  chamber is on screen. The glow and stars can be smooth and high-resolution (a Vectrex line is not a pixel-art
+  line), the game's own drawing is untouched, and covering the interface is just drawing over it. The cost: what
+  captures the game canvas alone (bot.shot, the clip recorder) misses the overlay unless it composites it, as the
+  recorder already does for Scanlines.
+- **Into the game's own picture** (the 320x200 screen). Captures get it free, but the glow and stars would be as
+  coarse as the tiles, and every redraw of the screen would have to draw it again.
+- **A WebGL overlay**: the same as the chosen one on the GPU. More headroom, but new technology in a codebase that
+  draws everything in 2D canvas, with fallbacks to write; the owner was content with the CPU.
+
+## Settled after the builder check (my calls)
+
+- **Humility's fade is the whole screen**, interface and view alike, then back: "everything", as the black stone is.
+- **The overlay draws over the game's own thin strokes**: it reads the stroke pixels from the same pictures and lays
+  the glowing lines exactly over them, additively, so the 1985 line underneath becomes the glow's core.
+
+## Left to the builder
+
+- How the overlay animates (a frame loop while the chamber is shown, stopped otherwise), the star count, drift
+  speed, flash and glow timings and curves, and the chunks' shapes (rough-edged, irregular), sizes and order -
+  within what is described above.
+- How the corridor at the altar is drawn into the view for the chamber (the Remastered dungeon view, `corridorView.ts`
+  / `dungeonView.ts`), and what shows during the darkness and the key picture before "Passage is granted" (1985's,
+  as now, is fine).
+- Exactly which interface pieces are covered at each stage, as long as the finale leaves the Codex and the current
+  question in the stars and little else.
+- How the infinity symbol's interior is found (its lobes filled from inside its outline in the picture's pixels, at
+  run time), and the colour cycle's speed and blend.
+- Whether the overlay cuts or fades out (briefly) at the return home.
+- Whether bot.shot and the clip recorder composite the overlay (the recorder's composite.js already joins Scanlines).
