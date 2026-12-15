@@ -1,8 +1,28 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { APPLE2_MONO_FILE, APPLE2_TILES_FILE, BLACK, BLUE, GREEN, ORANGE, VIOLET, WHITE } from '../../src/u4/ui/apple2Map.ts';
+import {
+  APPLE2_MONO_FILE,
+  APPLE2_TILES_FILE,
+  APPLE2_TITLE_FILE,
+  BLACK,
+  BLUE,
+  GREEN,
+  ORANGE,
+  VIOLET,
+  WHITE,
+} from '../../src/u4/ui/apple2Map.ts';
 import { decodePng } from '../../tools/png.ts';
-import { appleTileBytes, colourSheet, DEFAULT_DISKS, diskSides, dos33Binary, dos33Catalog, monoSheet } from '../../tools/art/u4apple2.ts';
+import {
+  appleTileBytes,
+  colourSheet,
+  DEFAULT_DISKS,
+  diskSides,
+  dos33Binary,
+  dos33Catalog,
+  hiresAt,
+  monoSheet,
+  titleSheet,
+} from '../../tools/art/u4apple2.ts';
 
 /**
  * The Apple II's sheets (tools/art/u4apple2.ts, plan 10b): the DOS 3.3 reader and the tiles' decoders against the
@@ -46,6 +66,42 @@ describe.skipIf(!have)('the tool, from the developer’s Apple II disks', () => 
   });
 });
 
+describe.skipIf(!have)('the title’s sheet, from the developer’s Apple II disks', () => {
+  const a = () => diskSides(DEFAULT_DISKS).get('A')!;
+
+  it('finds the title’s two hi-res pages on the Program side: BGND (its picture) and ANIM (the creatures’ frames)', () => {
+    expect(dos33Binary(a(), 'BGND')!.length).toBe(0x1ffc);
+    expect(dos33Binary(a(), 'ANIM')!.length).toBe(0x2000);
+  });
+
+  it('lays a page’s rows as the Apple’s hi-res screen has them', () => {
+    expect([hiresAt(0), hiresAt(1), hiresAt(8), hiresAt(64), hiresAt(191)]).toEqual([0, 0x400, 0x80, 0x28, 0x1c00 + 0x380 + 0x50]);
+  });
+
+  it('writes the sheet as shipped: each pixel black, or lit white (its byte’s palette 0) or yellow (palette 1)', () => {
+    const [bgnd, anim] = [dos33Binary(a(), 'BGND')!, dos33Binary(a(), 'ANIM')!];
+    const img = titleSheet(bgnd, anim);
+    expect([img.width, img.height]).toEqual([280, 384]);
+    expect(Buffer.from(shipped(APPLE2_TITLE_FILE).data).equals(Buffer.from(img.data))).toBe(true);
+    // A byte of each page, pixel by pixel.
+    for (const [page, bytes] of [
+      [0, bgnd],
+      [1, anim],
+    ] as const)
+      for (const [y, b] of [
+        [40, 20],
+        [100, 5],
+        [20, 2],
+      ]) {
+        const v = bytes[hiresAt(y) + b] ?? 0;
+        for (let k = 0; k < 7; k++)
+          expect(rgb(img, (page * 192 + y) * 280 + b * 7 + k), `${page} ${y} ${b} ${k}`).toBe(
+            ((v >> k) & 1) === 0 ? BLACK : v & 0x80 ? 0xffff00 : WHITE,
+          );
+      }
+  });
+});
+
 describe('the Apple II’s sheets as shipped', () => {
   const colour = shipped(APPLE2_TILES_FILE);
   const mono = shipped(APPLE2_MONO_FILE);
@@ -61,6 +117,16 @@ describe('the Apple II’s sheets as shipped', () => {
     for (let i = 0; i < 448 * 128; i++) {
       if (!six.has(rgb(colour, i))) expect(rgb(colour, i).toString(16)).toBe('one of six');
       if (!two.has(rgb(mono, i))) expect(rgb(mono, i).toString(16)).toBe('black or white');
+    }
+  });
+
+  it('have the title’s two pages, 280 by 384, opaque, each pixel black, white or yellow', () => {
+    const title = shipped(APPLE2_TITLE_FILE);
+    expect([title.width, title.height]).toEqual([280, 384]);
+    const three = new Set([BLACK, WHITE, 0xffff00]);
+    for (let i = 0; i < 280 * 384; i++) {
+      if (title.data[i * 4 + 3] !== 0xff) expect(i).toBe(-1);
+      if (!three.has(rgb(title, i))) expect(rgb(title, i).toString(16)).toBe('black, white or yellow');
     }
   });
 

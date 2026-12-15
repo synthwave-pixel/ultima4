@@ -24,6 +24,9 @@
  *   - apple2-u4-tiles.png: each tile as a colour monitor showed it (apple2Map.ts hiresRow: Ultima V's rule).
  *   - apple2-u4-mono.png: each tile's lit bits white on black, as a monochrome monitor showed it; the //e's and //c's
  *     looks tint it green and white at run time (as Ultima V's apple2-u5-mono.png).
+ *   - apple2-u4-title.png: the title's two hi-res pages from the Program side, BGND (its picture) above ANIM (the
+ *     creatures' frames), 280 by 384, a pixel black, white (lit, palette 0) or yellow (lit, palette 1): the Apple
+ *     looks' title (u4/ui/apple2Title.ts), in the Apple's colours or a monitor's tint at run time.
  *
  * To change which Apple tile draws one of Ultima IV's: add it to TILE_OVERRIDES in u4/ui/apple2Map.ts and run this
  * tool. tests/u4/u4apple2.test.ts checks the committed sheets are what the tool makes from the disks (where the disks
@@ -38,12 +41,14 @@ import { unzipSync } from 'fflate';
 import {
   APPLE2_MONO_FILE,
   APPLE2_TILES_FILE,
+  APPLE2_TITLE_FILE,
   APPLE_COLUMNS,
   APPLE_H,
   APPLE_TILE_OF,
   APPLE_W,
   bitsOf,
   hiresRow,
+  TITLE_HIGH,
 } from '../../src/u4/ui/apple2Map.ts';
 import { encodePng, newImage, type Image } from '../png.ts';
 
@@ -142,6 +147,28 @@ export function monoSheet(shp0: Uint8Array, shp1: Uint8Array): Image {
   return sheetOf(shp0, shp1, (b0, b1) => bitsOf(b0, b1).map((b) => (b ? 0xffffff : 0)));
 }
 
+/** Where row `y` (0-191) of a hi-res page begins in its 8K: the Apple's interleave (thirds, then eighths, then lines). */
+export const hiresAt = (y: number): number => (y % 8) * 0x400 + ((y >> 3) % 8) * 0x80 + (y >> 6) * 0x28;
+
+/**
+ * The title's sheet (APPLE2_TITLE_FILE): BGND's page above ANIM's, 280 by 192 each, a pixel black where dark, white
+ * where lit in a byte of palette 0, yellow (TITLE_HIGH) where lit in a byte of palette 1 - what the colour rule needs.
+ */
+export function titleSheet(bgnd: Uint8Array, anim: Uint8Array): Image {
+  const img = newImage(280, 384);
+  [bgnd, anim].forEach((page, p) => {
+    for (let y = 0; y < 192; y++)
+      for (let b = 0; b < 40; b++) {
+        const v = page[hiresAt(y) + b] ?? 0;
+        for (let k = 0; k < 7; k++) {
+          const c = ((v >> k) & 1) === 0 ? 0 : v & 0x80 ? TITLE_HIGH : 0xffffff;
+          img.data.set([c >> 16, (c >> 8) & 0xff, c & 0xff, 0xff], ((p * 192 + y) * 280 + b * 7 + k) * 4);
+        }
+      }
+  });
+  return img;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const path = process.argv[2] ?? DEFAULT_DISKS;
   if (!existsSync(path)) {
@@ -160,4 +187,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     writeFileSync(out, encodePng(img));
     console.log(`${fileURLToPath(out)}: 256 tiles, ${img.width} by ${img.height}`);
   }
+  const [bgnd, anim] = [dos33Binary(program, 'BGND'), dos33Binary(program, 'ANIM')];
+  if (!bgnd || !anim) throw new Error(`${path}: side A has no BGND and ANIM`);
+  const title = new URL(`../../public/graphics/${APPLE2_TITLE_FILE}`, import.meta.url);
+  writeFileSync(title, encodePng(titleSheet(bgnd, anim)));
+  console.log(`${fileURLToPath(title)}: the title's two pages, 280 by 384`);
 }

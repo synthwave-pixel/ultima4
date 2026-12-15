@@ -292,7 +292,10 @@ export interface Effects {
    * corridor's walls, 'thing' for what stands in it, 'creature' for a half of its wandering creature, 'scene' for a
    * game's scene that asks to be toned as Remastered's tiles are (the Standard look's, standardPictures.ts toned);
    * `name` the file's name, for a machine's skin to draw its own (skins.ts). `tint` (0xRRGGBB) draws all of it in that
-   * colour, its shading kept as light: a creature beaten in a quick fight, flashed (quickFights.ts).
+   * colour, its shading kept as light: a creature beaten in a quick fight, flashed (quickFights.ts). `colours`, the
+   * picture's own pixels at the colour page's finer grid (RGBA in memory order, HI to a pixel each way): drawn as they
+   * are over its place, the picture's EGA pixels kept on the page beneath - a game's art in colours of its own
+   * (Ultima IV's Apple looks' title, u4/ui/apple2Title.ts). Ultima V passes none.
    */
   image(
     res: Uint8Array,
@@ -303,6 +306,7 @@ export interface Effects {
     style?: 'dungeon' | 'thing' | 'creature' | 'scene',
     name?: string,
     tint?: number,
+    colours?: Uint32Array,
   ): void;
   /**
    * Whether the corridor's view is being drawn (true) or done (false): a machine's skin draws its lines and dots in

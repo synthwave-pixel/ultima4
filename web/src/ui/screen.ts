@@ -1018,9 +1018,13 @@ export class Screen implements Platform {
         const shot = fb.snapshot(0);
         return () => fb.restorePage(0, shot);
       },
-      image: (res, i, x, y, flags = 0, style, name, tint) => {
+      image: (res, i, x, y, flags = 0, style, name, tint, colours) => {
         const v = picture(res, i);
         if (!v) return;
+        if (colours) {
+          fb.image(v, x, y, flags, { kind: 'rgba', px: colours, width: v.width * HI, scale: HI });
+          return;
+        }
         const over = this.skinned(name, i) ?? this.styled(res, i, v, style);
         fb.image(v, x, y, flags, tint ? this.tintedPicture(v, over, tint) : over);
       },

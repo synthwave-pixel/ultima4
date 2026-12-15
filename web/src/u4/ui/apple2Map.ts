@@ -15,6 +15,13 @@
 /** The sheets in public/graphics/: the tiles in the Apple's colours, and their lit bits alone (white on black). */
 export const APPLE2_TILES_FILE = 'apple2-u4-tiles.png';
 export const APPLE2_MONO_FILE = 'apple2-u4-mono.png';
+/**
+ * The title's two hi-res pages (tools/art/u4apple2.ts), 280 by 384: BGND (its picture) above ANIM (the creatures'
+ * frames), each pixel black where dark, white where lit in a byte of palette 0, yellow where lit in a byte of palette 1.
+ */
+export const APPLE2_TITLE_FILE = 'apple2-u4-title.png';
+/** A palette 1 byte's lit pixel on the title's sheet. */
+export const TITLE_HIGH = 0xffff00;
 
 /** A tile in the sheets: fourteen of the Apple's pixels across, sixteen down, 32 tiles to a row. */
 export const APPLE_W = 14;
@@ -44,11 +51,21 @@ const hue = (x: number, high: number): number => (high ? (x % 2 ? BLUE : ORANGE)
  * their colour, as a run of alternate pixels is seen as one colour. Fourteen colours (0xRRGGBB).
  */
 export function hiresRow(b0: number, b1: number): number[] {
-  const on = (x: number): boolean => x >= 0 && x < APPLE_W && ((x < 7 ? b0 >> x : b1 >> (x - 7)) & 1) === 1;
-  const high = (x: number): number => (x < 7 ? b0 : b1) >> 7;
-  return Array.from({ length: APPLE_W }, (_, x) => {
-    if (on(x)) return on(x - 1) || on(x + 1) ? WHITE : hue(x, high(x));
-    return on(x - 1) && on(x + 1) && !on(x - 2) && !on(x + 2) ? hue(x - 1, high(x - 1)) : BLACK;
+  return hiresColours(
+    bitsOf(b0, b1),
+    Array.from({ length: APPLE_W }, (_, x) => (x < 7 ? b0 : b1) >> 7),
+  );
+}
+
+/**
+ * A run of hi-res pixels as a colour monitor showed them (hiresRow's rule): `lit` 1 where lit, `high` each pixel's
+ * byte's palette bit, `x0` the run's first column on the screen (its colours alternate by column). 0xRRGGBB each.
+ */
+export function hiresColours(lit: ArrayLike<number>, high: ArrayLike<number>, x0 = 0): number[] {
+  const on = (x: number): boolean => x >= 0 && x < lit.length && lit[x] === 1;
+  return Array.from({ length: lit.length }, (_, x) => {
+    if (on(x)) return on(x - 1) || on(x + 1) ? WHITE : hue(x0 + x, high[x]);
+    return on(x - 1) && on(x + 1) && !on(x - 2) && !on(x + 2) ? hue(x0 + x - 1, high[x - 1]) : BLACK;
   });
 }
 

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GAME_ID } from '../../src/brand.ts';
 import { K, Pad, type Place } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
@@ -14,6 +15,8 @@ import { parseU4, restoreU4, serializeU4, ultima4Saves } from '../../src/u4/game
 import { DEFAULT_APPEARANCE, TRADE_FIGURE } from '../../src/game/appearance.ts';
 import type { Tiles } from '../../src/game/settings.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
+import { APPLE2_TITLE_FILE, BLUE, GREEN, ORANGE, VIOLET, WHITE } from '../../src/u4/ui/apple2Map.ts';
+import { APPLE_GREEN, APPLE_WHITE } from '../../src/ui/skins.ts';
 import { picture } from '../../src/data/images.ts';
 import { MockRandom } from '../mockRandom.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -488,5 +491,83 @@ describe("Ultima IV's view of Britannia at the title (C_05A4), by controller alo
     polled(p, title, [K.Escape, ...idle(), ...idle(12), Pad.B, ...idle(3)]);
     await expect(new TitleMenu(g, title.content()).run()).rejects.toThrow('spent');
     expect(holes).toEqual([[8, 104, 311, 183], null]);
+  });
+});
+
+describe("Ultima IV's title in the Apple looks (the owner's, 2026-12-15)", () => {
+  const sheet = new Uint8Array(readFileSync(new URL(`../../public/graphics/${APPLE2_TITLE_FILE}`, import.meta.url)));
+  afterEach(() => vi.unstubAllGlobals());
+  /** 0xRRGGBB as RGBA in memory order, opaque. */
+  const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
+  type Drawn = { width: number; height: number; x: number; y: number; colours: Uint32Array | undefined };
+  /** The title run to the name's question (B cuts the opening, A starts a new game), what it drew. */
+  const run = async (tiles: Tiles, tileSet: 'standard' | 'original' = 'original'): Promise<Drawn[]> => {
+    vi.stubGlobal('fetch', async () => new Response(new Blob([sheet])));
+    const { g, p } = make();
+    g.options.tileSet = tileSet;
+    g.options.tiles = tiles;
+    const drawn: Drawn[] = [];
+    p.fx.image = (res, i, x, y, _f, _s, _n, _t, colours) => {
+      const v = picture(res, i);
+      if (v) drawn.push({ width: v.width, height: v.height, x, y, colours });
+    };
+    const keys = [Pad.B, Pad.A];
+    p.pollKey = () => keys.shift() ?? 0;
+    p.next = () => keys.shift();
+    await expect(new TitleMenu(g, new U4Title(g).content()).run()).rejects.toThrow(/ran out of keys/);
+    return drawn;
+  };
+  const coloured = (drawn: Drawn[]): Drawn[] => drawn.filter((d) => d.colours);
+
+  it('draws the Apple’s own art above the box, and its creatures, in the monitor’s tint on the //e and the //c', async () => {
+    for (const [look, tint] of [
+      ['apple2e', APPLE_GREEN],
+      ['apple2c', APPLE_WHITE],
+    ] as const)
+      for (const tileSet of ['original', 'standard'] as const) {
+        const drawn = coloured(await run(look, tileSet));
+        const art = drawn.filter((d) => d.width === 320 && d.height === 96 && d.x === 0 && d.y === 0);
+        const daemon = drawn.filter((d) => d.width === 48 && d.height === 32 && d.x === 0);
+        const dragon = drawn.filter((d) => d.width === 48 && d.height === 32 && d.x === 272);
+        expect([art.length > 0, daemon.length > 0, dragon.length > 0], `${look} ${tileSet}`).toEqual([true, true, true]);
+        for (const d of [...art, ...daemon, ...dragon]) {
+          expect(d.colours!.length).toBe(d.width * 4 * d.height * 4);
+          for (const c of new Set(d.colours)) expect([rgba(0), rgba(tint)], `${look} ${tileSet}`).toContain(c);
+        }
+        // The title whole, and its creatures, lit in the tint.
+        for (const d of [art.at(-1)!, daemon.at(-1)!, dragon.at(-1)!]) expect(d.colours!.includes(rgba(tint))).toBe(true);
+      }
+  });
+
+  it('draws it in the Apple’s colours in Apple Color, and the EGA’s own in PC EGA', async () => {
+    const art = coloured(await run('apple2'))
+      .filter((d) => d.width === 320 && d.height === 96)
+      .at(-1)!;
+    const seen = new Set(art.colours);
+    // The logo in its palette 1 bytes' orange and blue, the lettering white; nothing but the Apple's six.
+    for (const c of [WHITE, ORANGE, BLUE]) expect(seen.has(rgba(c)), c.toString(16)).toBe(true);
+    for (const c of seen) expect([0, WHITE, GREEN, VIOLET, ORANGE, BLUE].map(rgba)).toContain(c);
+    expect(coloured(await run('pc-ega'))).toEqual([]);
+  });
+
+  it('plays the opening in the Apple’s art too, the box’s view the game’s', async () => {
+    vi.stubGlobal('fetch', async () => new Response(new Blob([sheet])));
+    const { g, p } = make();
+    g.options.tiles = 'apple2e';
+    const drawn: Drawn[] = [];
+    p.fx.image = (res, i, x, y, _f, _s, _n, _t, colours) => {
+      const v = picture(res, i);
+      if (v) drawn.push({ width: v.width, height: v.height, x, y, colours });
+    };
+    let polls = 0;
+    // Let the opening run some way (the signature, "and", the line), then cut it.
+    const keys = [Pad.B, Pad.A];
+    p.pollKey = () => (++polls > 60 ? (keys.shift() ?? 0) : 0);
+    p.next = () => keys.shift();
+    await expect(new TitleMenu(g, new U4Title(g).content()).run()).rejects.toThrow(/ran out of keys/);
+    const frames = coloured(drawn).filter((d) => d.width === 320 && d.height === 96);
+    expect(frames.length).toBeGreaterThan(30);
+    const lit = frames.map((d) => d.colours!.filter((c) => c === rgba(APPLE_GREEN)).length);
+    expect(lit[0]).toBeLessThan(lit[30]); // the signature written dot by dot
   });
 });
