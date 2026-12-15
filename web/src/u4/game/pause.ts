@@ -154,7 +154,7 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
           },
         },
         {
-          // The last save or one of the seven before it taken up again (storage.ts), as Ultima V's Pause menu and All is
+          // The last save or one of those before it taken up again (storage.ts), as Ultima V's Pause menu and All is
           // lost offer them (the owner's, 2026-12-13): asked first, all played since undone. Anywhere, a fight too, but
           // not over a command's menu.
           label: 'Load a save',

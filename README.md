@@ -211,8 +211,10 @@ pad), where **Cheats** help with the grind if you would rather skip it.
 
 The game saves itself when you enter or leave a town, castle or dungeon;
 you can also save from the Pause menu, in Britannia or below ground (not
-in a town or a fight). It keeps the seven saves before the
-last, and when all is lost you can go back to any of them.
+in a town or a fight). It keeps your last eight saves made by hand and
+its own last four autosaves apart, so neither pushes the other out, and
+you can go back to any of them: when all is lost, from the Pause menu's
+Load a save, or from the title's Manage Saves, Load save.
 
 **More than one character.** A new game adds a character beside any you
 have; it never replaces one. With two or more, going on with a game asks

@@ -87,7 +87,7 @@ function savedWhere(d: U4SaveData): string {
 
 /**
  * The port's, from Ultima V (its story.ts death; the owner's, 2026-12-11): after the party falls (raised), the view
- * faded to black and All is lost put to the player - the last save taken up again, or one of the seven before it,
+ * faded to black and All is lost put to the player - the last save taken up again, or one of those before it,
  * each greyed where there is none, or Lord British's aid, his words said and his castle shown. A save taken up is
  * handed to a fresh play screen (TakenUp, main.ts). Every rule set: Classic's raising is still 1985's.
  */

@@ -466,7 +466,8 @@ found.
 - The game saves itself when you enter or leave a place, and when you come
   out of a dungeon or climb a level; Save game in the Pause menu saves in
   Britannia or below ground, not in a town or a fight.
-- The seven saves before the last are kept, to go back to.
+- Eight saves made by hand and four autosaves are kept apart, to go back to: when all is lost, from the Pause
+  menu's Load a save, or from the title's Manage Saves, Load save (a character, then one of their saves).
 - Up to eight characters, each with their own saves and settings.
 - A save keeps the settings it was made under, and a game taken up goes
   back to them without a word: the rules, Ranged, the interface and look,
