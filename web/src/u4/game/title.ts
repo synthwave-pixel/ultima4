@@ -15,7 +15,7 @@ import { newJournalState } from './journal.ts';
 import { chooseCharacter, markPlayed, newCharacter } from '../../game/characters.ts';
 import type { Effects } from '../../game/io.ts';
 import { titleShown } from '../../game/menu.ts';
-import { saveOptions } from '../../game/settings.ts';
+import { holdGameSettings, loadOptions, saveOptions } from '../../game/settings.ts';
 import { localSave } from '../../game/storage.ts';
 import type { TitleContent } from '../../game/titleMenu.ts';
 import { readPicture } from '../data/pictures.ts';
@@ -344,7 +344,9 @@ export class U4Title {
   private async newCharacter(): Promise<void> {
     const g = this.g;
     g.titleIdle = () => this.tick();
-    let made: boolean;
+    let made = false;
+    // The preset chosen is the new character's, not the one still chosen's: held from their record until made.
+    holdGameSettings(true);
     try {
       const redraw = (): void => {
         this.draw();
@@ -353,6 +355,12 @@ export class U4Title {
       made = await newGame(g, this.tables, { clearBox: () => this.clearBox(), redraw, banner: (n) => this.bottom(n) });
     } finally {
       g.titleIdle = null;
+      holdGameSettings(false);
+      // Backed out (or failed): the settings in use again, the preset's given up.
+      if (!made) {
+        g.options = loadOptions();
+        g.hooks.applyOptions?.(g.options);
+      }
     }
     if (made) {
       forgetCharacter(g);

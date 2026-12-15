@@ -2,8 +2,9 @@
  * newGame.ts
  *
  * Ultima IV's new game, after TITLE.EXE (C_3030, C_2883, C_2C12, C_2E04): the Avatar's name and how the Avatar is
- * addressed (the engine's own questions, characterQuestions.ts, as Ultima V asks them), in Remastered the Avatar's
- * look (Ultima V's Appearance screen, in Ultima IV's mirror scene: mirror.ts), Thine Adventure; then the story
+ * addressed (the engine's own questions, characterQuestions.ts, as Ultima V asks them), Thine Adventure (a preset of
+ * every game setting: presets.ts), Classic's look or in Remastered the Avatar's (Ultima V's Appearance screen, in
+ * Ultima IV's mirror scene: mirror.ts); then the story
  * (storyPages.ts), the gypsy's reading - in Classic her seven questions on the cards (gypsyCards.ts), in Story and
  * Modern those or a virtue chosen from a menu, the owner's decision 1(b) - and the farewell's two pages. Then the
  * party: PARTY.NEW, the virtue's companion swapped into the Avatar's place, the Avatar's name, address and the
@@ -11,7 +12,6 @@
  * about.
  */
 
-import type { Ranged } from './ranged.ts';
 import { DEFAULT_APPEARANCE, LADY } from '../../game/appearance.ts';
 import { askAddress, askName } from '../../game/characterQuestions.ts';
 import { choose } from '../../game/menu.ts';
@@ -19,6 +19,7 @@ import { readNpcs } from '../data/maps.ts';
 import type { TitleTables } from '../data/titleExe.ts';
 import { readParty, type Party } from '../state/party.ts';
 import { mirrorOffered } from './enhanced.ts';
+import { applyPreset, askClassicLook, type Preset } from './presets.ts';
 import type { U4Game } from './game.ts';
 import { farewell, tellStory } from './storyPages.ts';
 import { consultGypsy, threadBeads } from './gypsyCards.ts';
@@ -42,16 +43,17 @@ export const ADVENTURES = [
   { label: 'Story (relaxed)', note: 'As Modern, never hungry; fights eased.' },
 ];
 
-/** How hard a game the new character has (Ultima V's question, its answers Ultima IV's); B leaves the rules as they are. */
-async function askAdventure(g: U4Game): Promise<void> {
+/**
+ * How the new character plays (Thine Adventure, asked right after Lady or Sir: the owner's, 2026-12-15): Modern, Classic
+ * or Story, each a preset of every game setting (presets.ts), Classic's look asked after it; null on B.
+ */
+async function askAdventure(g: U4Game): Promise<Preset | null> {
   const i = await choose(g, 'Thine Adventure', ADVENTURES, 0, true);
-  if (i < 0) return;
-  const o = g.options;
-  o.rules = i === 1 ? 'classic' : i === 0 ? 'modern' : 'story';
-  // Ranged as the rules have it (the owner's, 2026-12-02): 1985's fights for Classic, Ultima V's for Modern and Story -
-  // Gameplay's Ranged line changes it after.
-  (o as typeof o & { ranged?: Ranged }).ranged = o.rules === 'classic' ? 'u4' : 'u5';
-  g.hooks.applyOptions?.(o);
+  if (i < 0) return null;
+  const preset: Preset = i === 1 ? 'classic' : i === 0 ? 'modern' : 'story';
+  applyPreset(g.options, preset);
+  g.hooks.applyOptions?.(g.options);
+  return preset;
 }
 
 /** The Avatar's name: eleven letters at most (C_2656, its limit of 12 less one). */
@@ -164,9 +166,9 @@ export interface TitleBox {
 }
 
 /**
- * The questions, in the title's box: the name, how the Avatar is addressed (B goes back to the name), the Avatar's look
- * where the mirror is offered (B goes back to the address), Thine Adventure, and the virtue; the game made anew from
- * them. False if the player backed out of the name. A new character's looks begin afresh, as Ultima V's intro.ts has it.
+ * The questions, in the title's box: the name, how the Avatar is addressed (B goes back to the name), Thine Adventure
+ * (B back to the address), in Classic its look (B back to Thine Adventure), else the Avatar's look where the mirror is
+ * offered (B back to Thine Adventure), and the virtue; the game made anew from them. False if the player backed out of the name. A new character's looks begin afresh, as Ultima V's intro.ts has it.
  */
 export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise<boolean> {
   const text = g.text;
@@ -181,7 +183,7 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   let address: number | null = null;
   g.appearance = { ...DEFAULT_APPEARANCE };
   g.companionLooks.clear();
-  let step: 'name' | 'address' | 'appearance' = 'name';
+  let step: 'name' | 'address' | 'adventure' | 'look' | 'appearance' = 'name';
   for (;;) {
     if (step === 'name') {
       question();
@@ -190,7 +192,19 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
       step = 'address';
     } else if (step === 'address') {
       address = await askAddress(g);
-      step = address === null ? 'name' : 'appearance';
+      step = address === null ? 'name' : 'adventure';
+    } else if (step === 'adventure') {
+      const preset = await askAdventure(g);
+      step = preset === null ? 'address' : preset === 'classic' ? 'look' : 'appearance';
+    } else if (step === 'look') {
+      const look = await askClassicLook(g);
+      if (look === null) {
+        step = 'adventure';
+        continue;
+      }
+      g.options.tiles = look;
+      g.hooks.applyOptions?.(g.options);
+      break;
     } else {
       if (mirrorOffered(g)) {
         const { chooseLook } = await import('../../game/appearanceMenu.ts');
@@ -207,7 +221,7 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
           ),
         );
         if (!look) {
-          step = 'address';
+          step = 'adventure';
           continue;
         }
         g.appearance = look;
@@ -215,7 +229,6 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
       break;
     }
   }
-  await askAdventure(g);
   // The story (C_2883) on a screen of its own, the title gone (Enhanced's copper too, as Ultima V's gypsy's pages), and
   // its creatures with it: the menus' waits no longer turn them over the pictures.
   g.titleIdle = null;

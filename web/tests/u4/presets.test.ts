@@ -1,0 +1,199 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { K, Pad } from '../../src/game/io.ts';
+import { charKey, chooseCharacter, newCharacter } from '../../src/game/characters.ts';
+import { kept, useStore } from '../../src/game/keyStore.ts';
+import { holdGameSettings, loadOptions, looksOffered, saveOptions, useSettingsSplit, type Options } from '../../src/game/settings.ts';
+import { readTitleExe } from '../../src/u4/data/titleExe.ts';
+import { loadU4Data } from '../../src/u4/game/data.ts';
+import { U4Game } from '../../src/u4/game/game.ts';
+import { newGame } from '../../src/u4/game/newGame.ts';
+import { U4Title } from '../../src/u4/game/title.ts';
+import { useSaves } from '../../src/game/saveCodec.ts';
+import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { applyPreset, CLASSIC_FIRST_LOOK, type Preset } from '../../src/u4/game/presets.ts';
+import { GAME_SETTINGS, MACHINE_SETTINGS, U4_DEFAULTS } from '../../src/u4/game/savedSettings.ts';
+import { FakePlatform } from '../helpers.ts';
+import { testArt } from './remasteredHelpers.ts';
+import { u4Files } from './helpers.ts';
+import { memoryStore } from './magicHelpers.ts';
+
+const files = u4Files();
+const data = loadU4Data(files);
+const t = readTitleExe(files.get('TITLE.EXE'));
+const SKIP_STORY = [Pad.B, K.Up, Pad.A];
+const NAME = [K.Down, Pad.A];
+const SIR = [K.Right, Pad.A];
+/** The story left, Choose thy virtue: Compassion, the farewell's two pages. */
+const READING = [...SKIP_STORY, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
+/** Classic's reading: the gypsy's seven questions, A each, then the farewell. */
+const CARDS = [...SKIP_STORY, ...Array<number>(14).fill(Pad.A), Pad.A, Pad.A];
+/** The mirror's Appearance screen, left as it is. */
+const MIRROR = [K.Up, Pad.A];
+
+const COMMON = { quickFights: false, autoCombat: 'off', font: 'sixtyfour', dungeonMap: 'small', dungeonView: 'mini' };
+const COLUMNS: Record<Preset, Record<string, unknown>> = {
+  modern: {
+    ...COMMON,
+    tileSet: 'standard',
+    rules: 'modern',
+    ranged: 'u5',
+    autoAim: true,
+    tiles: 'modern-pc',
+    dialog: 'play',
+    scanlines: false,
+    pcScanlines: true,
+    smoothMotion: true,
+    statusLetters: false,
+    soundChoice: 'classical',
+  },
+  story: {
+    ...COMMON,
+    tileSet: 'standard',
+    rules: 'story',
+    ranged: 'u5',
+    autoAim: true,
+    tiles: 'modern-pc',
+    dialog: 'play',
+    scanlines: false,
+    pcScanlines: true,
+    smoothMotion: true,
+    statusLetters: false,
+    soundChoice: 'ambient',
+  },
+  classic: {
+    ...COMMON,
+    tileSet: 'original',
+    rules: 'classic',
+    ranged: 'u4',
+    autoAim: false,
+    tiles: CLASSIC_FIRST_LOOK,
+    dialog: 'log',
+    scanlines: true,
+    pcScanlines: true,
+    smoothMotion: false,
+    statusLetters: true,
+    soundChoice: 'upgrade',
+  },
+};
+
+/** A new game driven by `keys`, Remastered made; the menus' titles as they came up, and the list the Look offered. */
+function play(keys: number[]) {
+  const p = new FakePlatform();
+  const g = new U4Game(data, p);
+  g.options = { ...loadOptions(), input: 'controller' };
+  g.remastered = testArt();
+  g.text.select(0);
+  const titles: string[] = [];
+  let looks: { labels: string[]; at: number } | null = null;
+  let last: string | undefined;
+  let n = 0;
+  p.next = () => {
+    const shown = g.menuShown;
+    if (shown?.title !== last && shown?.title) titles.push(shown.title);
+    if (shown?.title === 'Look' && !looks) looks = { labels: [...shown.labels], at: shown.at ?? -1 };
+    last = shown?.title;
+    return keys[n++];
+  };
+  return { g, titles, looks: () => looks, made: () => newGame(g, t, { clearBox: () => {}, redraw: () => {} }) };
+}
+
+beforeEach(() => {
+  memoryStore();
+  useSettingsSplit({ game: GAME_SETTINGS, machine: MACHINE_SETTINGS, defaults: U4_DEFAULTS });
+  chooseCharacter(null);
+});
+afterEach(() => {
+  holdGameSettings(false);
+  useSettingsSplit(null);
+  chooseCharacter(null);
+  useStore();
+});
+
+describe('the three presets (the owner’s, 2026-12-15)', () => {
+  it('each preset sets exactly its column', () => {
+    for (const p of ['modern', 'story', 'classic'] as const) {
+      const o = { ...U4_DEFAULTS, tiles: 'apple2', rules: 'story', soundChoice: 'electronic', quickFights: true } as Options;
+      applyPreset(o, p);
+      const got = Object.fromEntries(GAME_SETTINGS.map((k) => [k, (o as unknown as Record<string, unknown>)[k]]));
+      expect(got, p).toEqual(COLUMNS[p]);
+    }
+  });
+
+  it('Classic asks the look with C64 first and offers Retro’s looks', async () => {
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, K.Up, Pad.A, ...CARDS]);
+    expect(await s.made()).toBe(true);
+    const offered = looksOffered('original');
+    expect(s.looks()!.labels).toHaveLength(offered.length);
+    expect(offered[s.looks()!.at]).toBe(CLASSIC_FIRST_LOOK);
+    expect(s.g.options.tiles).toBe(offered[offered.indexOf(CLASSIC_FIRST_LOOK) - 1]);
+    expect(s.g.options).toMatchObject({ tileSet: 'original', rules: 'classic', dialog: 'log' });
+  });
+
+  it('B at Thine Adventure goes back to Lady/Sir', async () => {
+    const s = play([...NAME, ...SIR, Pad.B, K.Left, Pad.A, Pad.A, ...MIRROR, ...READING]);
+    expect(await s.made()).toBe(true);
+    expect(s.titles.filter((x) => x === 'Thine Adventure')).toHaveLength(2);
+    expect(s.g.s.members[0].sex.charCodeAt(0)).toBe(0x0c); // Lady, the second time
+  });
+
+  it('B at the Look goes back to Thine Adventure', async () => {
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, Pad.B, Pad.A, ...MIRROR, ...READING]);
+    expect(await s.made()).toBe(true);
+    expect(s.titles.filter((x) => x === 'Thine Adventure')).toHaveLength(2);
+    expect(s.g.options).toMatchObject({ rules: 'modern', tiles: 'modern-pc' });
+  });
+
+  it('Modern reaches the mirror after Thine Adventure, and B there goes back to it', async () => {
+    const s = play([...NAME, ...SIR, Pad.A, Pad.B, Pad.A, ...MIRROR, ...READING]);
+    expect(await s.made()).toBe(true);
+    const at = s.titles.indexOf('Thine Adventure');
+    expect(s.titles.indexOf('Appearance')).toBeGreaterThan(at);
+    expect(s.titles.filter((x) => x === 'Thine Adventure')).toHaveLength(2);
+  });
+
+  it('Classic never reaches the mirror', async () => {
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, Pad.A, ...CARDS]);
+    expect(await s.made()).toBe(true);
+    expect(s.titles).not.toContain('Appearance');
+  });
+});
+
+describe('a new character’s settings, held while they are made', () => {
+  it('abandoning a new game leaves the previous character’s record unchanged and no new character', async () => {
+    const a = newCharacter();
+    chooseCharacter(a);
+    saveOptions({ ...loadOptions(), tiles: 'apple2', rules: 'story' });
+    const before = kept().getItem(charKey(a, 'settings'));
+    holdGameSettings(true);
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, Pad.B, Pad.B]);
+    await expect(s.made()).rejects.toThrow(/ran out of keys/);
+    saveOptions(s.g.options);
+    holdGameSettings(false);
+    expect(kept().getItem(charKey(a, 'settings'))).toBe(before);
+    const ids = Array.from({ length: kept().length }, (_, i) => kept().key(i)!).filter((k) => k.includes('.char.'));
+    expect(ids.every((k) => k.includes(`.char.${a}.`))).toBe(true);
+  });
+
+  it('a new character never takes the previous character’s settings', async () => {
+    const a = newCharacter();
+    chooseCharacter(a);
+    saveOptions({ ...loadOptions(), dungeonMap: 'full', soundChoice: 'electronic', tiles: 'apple2' });
+    const s = play([...NAME, ...SIR, Pad.A, ...MIRROR, ...READING]);
+    expect(await s.made()).toBe(true);
+    expect(s.g.options).toMatchObject({ dungeonMap: 'small', soundChoice: 'classical', tiles: 'modern-pc' });
+  });
+
+  it('backing out at the title gives the preset up: the previous character’s settings again, their record untouched', async () => {
+    useSaves(ultima4Saves);
+    const a = newCharacter();
+    chooseCharacter(a);
+    saveOptions({ ...loadOptions(), tiles: 'apple2', rules: 'story' });
+    const before = kept().getItem(charKey(a, 'settings'));
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, ...Array<number>(20).fill(Pad.B)]); // back through each question, and the name rubbed out
+    // A setting kept the moment it is applied, as Settings keeps each.
+    s.g.hooks.applyOptions = (o) => saveOptions(o);
+    await new U4Title(s.g).content().newCharacter();
+    expect(kept().getItem(charKey(a, 'settings'))).toBe(before);
+    expect(s.g.options).toMatchObject({ tiles: 'apple2', rules: 'story' });
+  });
+});

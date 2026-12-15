@@ -1210,6 +1210,9 @@ const TILES_NOTES: Record<Tiles, string> = {
   c64: "C64: the Commodore 64's own tiles.",
 };
 
+/** What look `t` is, as the Look line says it: a game's own words first (lookNote), else Ultima V's. */
+export const tilesNote = (t: Tiles): string => lookNote(t) ?? TILES_NOTES[t];
+
 /** The fonts' names in Appearance (Options.font), and what each is. */
 const FONT_NAMES: Record<FontChoice, string> = { sixtyfour: 'SixtyFour', legible: 'Legible', dyslexic: 'Dyslexic', dos: 'DOS' };
 /** Ultima V's words for each font, a game's own first (settingWords). */

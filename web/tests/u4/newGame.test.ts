@@ -188,7 +188,7 @@ describe('a new game, by controller alone', () => {
   });
 });
 
-/** The mirror at the new game (plan 8g): Ultima V's Appearance step, after the address, in Remastered alone. */
+/** The mirror at the new game (plan 8g): Ultima V's Appearance step, after Thine Adventure (the owner's, 2026-12-15), in Remastered alone. */
 /** The reading by the rules (the owner's decision 1(b)): Classic the gypsy's cards; Story and Modern a choice first. */
 describe('a new game’s reading, by controller alone', () => {
   const NAME = [K.Down, Pad.A, K.Right, Pad.A]; // "Suggest a name", Continue; Sir
@@ -223,7 +223,7 @@ describe('a new game’s reading, by controller alone', () => {
   const FAREWELL = [Pad.A, Pad.A];
 
   it('in Classic consults the gypsy, no choice offered', async () => {
-    const s = play([...NAME, K.Down, Pad.A, ...SKIP_STORY, ...cards(Pad.A), ...FAREWELL]); // Thine Adventure: Classic
+    const s = play([...NAME, K.Down, Pad.A, Pad.A, ...SKIP_STORY, ...cards(Pad.A), ...FAREWELL]); // Thine Adventure: Classic, its look C64
     expect(await s.made()).toBe(true);
     expect(s.g.options.rules).toBe('classic');
     expect((s.g.options as unknown as { ranged: string }).ranged).toBe('u4'); // 1985's fights for Classic
@@ -302,8 +302,9 @@ describe('a new game’s reading, by controller alone', () => {
 describe('a new game’s mirror, by controller alone', () => {
   const NAME = [K.Down, Pad.A]; // "Suggest a name", then Continue
   const SIR = [K.Right, Pad.A];
-  // Thine Adventure: Modern; the story left; Choose thy virtue: Compassion; the farewell's two pages.
-  const REST = [Pad.A, ...SKIP_STORY, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
+  const MODERN = [Pad.A]; // Thine Adventure: Modern, Remastered's preset
+  // The story left; Choose thy virtue: Compassion; the farewell's two pages.
+  const REST = [...SKIP_STORY, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
   const play = (remastered: boolean | 'unmade', keys: number[]) => {
     const p = new FakePlatform();
     const g = new U4Game(loadU4Data(files), p);
@@ -328,43 +329,40 @@ describe('a new game’s mirror, by controller alone', () => {
     return { g, p, titles, avatars, made: () => newGame(g, t, { clearBox: () => {}, redraw: () => {} }) };
   };
 
-  it('asks the Avatar’s look after the address, Ultima V’s screen, and keeps it', async () => {
-    const s = play(true, [...NAME, ...SIR, K.Right, K.Up, Pad.A, ...REST]);
+  it('asks the Avatar’s look after Thine Adventure, Ultima V’s screen, and keeps it', async () => {
+    const s = play(true, [...NAME, ...SIR, ...MODERN, K.Right, K.Up, Pad.A, ...REST]);
     expect(await s.made()).toBe(true);
     expect(s.titles).toContain('Appearance');
     expect(s.g.appearance).toEqual({ ...DEFAULT_APPEARANCE, figure: 1 });
     expect(s.g.s.members[0].sex.charCodeAt(0)).toBe(0x0b);
   });
 
-  it('goes back to the address with B, and on again', async () => {
-    const s = play(true, [...NAME, ...SIR, K.Right, Pad.B, K.Left, Pad.A, K.Up, Pad.A, ...REST]);
+  it('goes back to Thine Adventure with B, and on again', async () => {
+    const s = play(true, [...NAME, ...SIR, ...MODERN, K.Right, Pad.B, ...MODERN, K.Up, Pad.A, ...REST]);
     expect(await s.made()).toBe(true);
     expect(s.titles.filter((x) => x === 'Appearance')).toHaveLength(2);
+    expect(s.titles.filter((x) => x === 'Thine Adventure')).toHaveLength(2);
     expect(s.g.appearance).toEqual(DEFAULT_APPEARANCE); // the turned figure given up with B
-    expect(s.g.s.members[0].sex.charCodeAt(0)).toBe(0x0c); // Lady, the second time
   });
 
   it('draws a Lady as she is from the address just chosen, before her party exists', async () => {
-    const s = play(true, [...NAME, K.Left, Pad.A, K.Right, K.Up, Pad.A, ...REST]);
+    const s = play(true, [...NAME, K.Left, Pad.A, ...MODERN, K.Right, K.Up, Pad.A, ...REST]);
     expect(await s.made()).toBe(true);
     expect(s.avatars.length).toBeGreaterThan(0);
     expect(s.avatars.every(([, lady]) => lady === true)).toBe(true);
   });
 
-  it('asks nothing of the look in PC EGA, in Retro, or while Remastered is not yet made', async () => {
+  // Classic, which never reaches it: presets.test.ts.
+  it('asks nothing of the look while Remastered is not yet made', async () => {
     for (const mode of [false, 'unmade'] as const) {
-      const s = play(mode, [...NAME, ...SIR, ...REST]);
+      const s = play(mode, [...NAME, ...SIR, ...MODERN, ...REST]);
       expect(await s.made()).toBe(true);
       expect(s.titles).not.toContain('Appearance');
     }
-    const ega = play(true, [...NAME, ...SIR, ...REST]);
-    ega.g.options.tiles = 'pc-ega';
-    expect(await ega.made()).toBe(true);
-    expect(ega.titles).not.toContain('Appearance');
   });
 
   it('begins the character’s looks afresh', async () => {
-    const s = play(false, [...NAME, ...SIR, ...REST]);
+    const s = play(false, [...NAME, ...SIR, ...MODERN, ...REST]);
     s.g.appearance = { ...DEFAULT_APPEARANCE, figure: 3 };
     s.g.companionLooks.set('Iolo', { ...DEFAULT_APPEARANCE, main: 2 });
     expect(await s.made()).toBe(true);
@@ -381,7 +379,7 @@ describe('the title’s box at the mirror', () => {
     const g = new U4Game(loadU4Data(files), p);
     Object.assign(g.options, { input: 'controller', tileSet: 'standard', tiles: 'modern-pc' });
     g.remastered = testArt();
-    const keys = [K.Down, Pad.A, K.Right, Pad.A, K.Up, Pad.A, Pad.A, ...SKIP_STORY, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
+    const keys = [K.Down, Pad.A, K.Right, Pad.A, Pad.A, K.Up, Pad.A, ...SKIP_STORY, K.Down, Pad.A, K.Down, Pad.A, Pad.A, Pad.A];
     let n = 0;
     let border = '';
     p.next = () => {
