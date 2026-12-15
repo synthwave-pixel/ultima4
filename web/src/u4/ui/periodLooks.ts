@@ -74,12 +74,16 @@ function rgba(c: number): number {
 }
 
 /**
- * A machine's colours (Ultima V's, skins.ts SKIN_SPECS) as a colour skin, its greyed lines in its frame's dark line:
- * the CGA's cyan, the Apple's blue, a monitor's half tint - each a colour the machine showed beside its white.
+ * A machine's colours (Ultima V's, skins.ts SKIN_SPECS) as a colour skin, its greyed lines (a disabled line, a note)
+ * at half its white (the owner's, 2026-12-15: grey, or a much darker shade of the look's colour, whatever the look): the
+ * CGA's dark grey, the Apple's grey, a monitor's half tint. A grey the CGA's palette and the Apple's colours lack, read
+ * as greyed before the palette is kept.
  */
 function machineSkin(name: Tiles): Skin {
   const colours = SKIN_SPECS[name]!.colours;
-  return colourSkin(name, colours, colours.frame.blue);
+  const w = colours.frame.white;
+  const half = (((w >> 17) & 0x7f) << 16) | (((w >> 9) & 0x7f) << 8) | ((w >> 1) & 0x7f);
+  return colourSkin(name, colours, half);
 }
 
 /**

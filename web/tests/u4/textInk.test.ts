@@ -51,7 +51,22 @@ describe("a period look's lettering", () => {
       expect(text.length, t).toBe(16);
       expect(rgb(text[15]), t).toBe(m.white);
       expect(rgb(text[0]), t).toBe(0);
-      for (let k = 0; k < 16; k++) expect(m.palette, `${t}: EGA colour ${k}`).toContain(rgb(text[k]));
+      for (let k = 0; k < 16; k++) if (k !== 7 && k !== 8) expect(m.palette, `${t}: EGA colour ${k}`).toContain(rgb(text[k]));
+    }
+  });
+
+  it('greys a greyed line (a disabled one, a note) in every look: a grey, or the monitor’s tint, well darker than its white', () => {
+    const level = (c: number): number => Math.max((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+    const grey = (c: number): boolean => ((c >> 16) & 0xff) === ((c >> 8) & 0xff) && ((c >> 8) & 0xff) === (c & 0xff);
+    for (const [t, m] of Object.entries(MACHINES) as [Tiles, { white: number }][]) {
+      const text = textOf(t);
+      for (const k of [7, 8]) {
+        const c = rgb(text[k]);
+        const mono = t === 'apple2e' || t === 'apple2c';
+        expect(mono ? c === half(m.white) : grey(c), `${t}: ${k} is ${c.toString(16)}`).toBe(true);
+        // A disabled line (8) well darker than the white; a note (7) at least below it.
+        expect(level(c), `${t}: ${k}`).toBeLessThanOrEqual(level(m.white) * (k === 8 ? 0.6 : 0.8));
+      }
     }
   });
 
