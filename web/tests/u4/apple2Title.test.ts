@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
 import { APPLE2_TITLE_FILE, BLUE, GREEN, ORANGE, TITLE_HIGH, VIOLET, WHITE } from '../../src/u4/ui/apple2Map.ts';
-import { appleTables, appleTitle, packedPages, PAD, titleColours } from '../../src/u4/ui/apple2Title.ts';
+import { APPLE_LAYOUT, appleTables, appleTitle, packedPages, PAD, titleColours } from '../../src/u4/ui/apple2Title.ts';
 import { BAR, composeTitle, SIGNATURE } from '../../src/u4/ui/titlePicture.ts';
 import { HI } from '../../src/ui/framebuffer.ts';
 import { decodePng } from '../../tools/png.ts';
@@ -52,6 +52,22 @@ describe('the Apple’s title pages', () => {
     let lit = 0;
     for (let y = 34; y < 79; y++) for (let x = 40; x < 280; x++) if (whole.pixels[y * 320 + x] === 2) lit++;
     expect(lit).toBeGreaterThan(1000);
+  });
+
+  it('lays out the Apple’s lettering whole, wider than the PC’s: Origin’s 22 bytes and the Quest’s 35 (the owner’s, 2026-12-15)', () => {
+    const { bgnd } = packedPages(px, sheet.width);
+    const whole = composeTitle(appleTitle(packedPages(px, sheet.width), readPicture(files, 'TITLE', 'ega')), appleTables(t), APPLE_LAYOUT);
+    /** Lit pixels in rows y0 to y1 (exclusive) of bytes b0 to b1 (exclusive). */
+    const lit = (p: { pixels: Uint8Array }, y0: number, y1: number, b0: number, b1: number): number => {
+      let n = 0;
+      for (let y = y0; y < y1; y++) for (let x = b0 * 8; x < b1 * 8; x++) if (p.pixels[y * 320 + x]) n++;
+      return n;
+    };
+    // "Origin Systems, Inc." from rows 21-29 to the same rows (bytes 9-30, the creatures' corners apart); "Quest of
+    // the Avatar" from 81-92 a row up (bytes 3-37).
+    expect(lit(whole, 21, 30, 6, 34)).toBe(lit(bgnd, 21, 30, 6, 34));
+    expect(lit(whole, 80, 92, 0, 40)).toBe(lit(bgnd, 81, 93, 0, 40));
+    expect(APPLE_LAYOUT).toEqual({ origin: 22, quest: 35 });
   });
 
   it('has Lord British’s signature on the Apple’s pixels: TITLE.EXE’s less the PC’s 20 to the right', () => {

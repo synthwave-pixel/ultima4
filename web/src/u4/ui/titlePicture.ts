@@ -61,8 +61,18 @@ export function dot(to: Indexed, x: number, y: number, c: number): void {
   if (x >= 0 && x < to.width && y >= 0 && y < to.height) to.pixels[y * to.width + x] = c;
 }
 
+/**
+ * How wide (in bytes) the title's lettering is copied: "Origin Systems Inc." from byte 9, "Quest of the Avatar" from
+ * byte 3. TITLE.EXE's (the PC's); the Apple's lettering runs wider (apple2Title.ts APPLE_LAYOUT).
+ */
+export interface TitleLayout {
+  origin: number;
+  quest: number;
+}
+export const PC_LAYOUT: TitleLayout = { origin: 21, quest: 33 };
+
 /** The title whole, on black, without the creatures (C_0BCA). */
-export function composeTitle(title: Indexed, t: TitleTables): Indexed {
+export function composeTitle(title: Indexed, t: TitleTables, layout: TitleLayout = PC_LAYOUT): Indexed {
   const out = blank(W, H, title.palette);
   // Lord British's signature (C_02D1), each dot two pixels wide.
   for (const [x, y] of t.signature) {
@@ -71,13 +81,13 @@ export function composeTitle(title: Indexed, t: TitleTables): Indexed {
   }
   copy(out, title, 4, 4, 19, 17, 17, 19); // "and"
   for (let x = 86; x < 238; x++) dot(out, x, 31, BAR); // the line
-  copy(out, title, 21, 9, 9, 21, 21, 9); // "Origin Systems Inc."
+  copy(out, title, layout.origin, 9, 9, 21, 21, 9); // "Origin Systems Inc."
   copy(out, title, 30, 45, 5, 34, 34, 5); // "Ultima IV"
   // "present", from the picture's top to between Origin and the logo. Its five rows reach down over the logo's top;
   // drawn with its black left clear, the logo's tips there stay (the port's: TITLE.EXE's own copy is not known).
   copy(out, title, 15, 5, 14, 0, 33, 14, true);
-  copy(out, title, 33, 6, 3, 81, 80, 3); // "Quest of the Avatar", in two halves, each a row up
-  copy(out, title, 33, 6, 3, 87, 86, 3);
+  copy(out, title, layout.quest, 6, 3, 81, 80, 3); // "Quest of the Avatar", in two halves, each a row up
+  copy(out, title, layout.quest, 6, 3, 87, 86, 3);
   copy(out, title, 40, 96, 0, 96, 96, 0); // the box
   return out;
 }

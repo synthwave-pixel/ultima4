@@ -36,11 +36,13 @@ import {
   sceneOver,
   VIEW_RECT,
   viewPicture,
+  type TitleLayout,
 } from '../ui/titlePicture.ts';
 import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
 import { openingSteps } from '../ui/opening.ts';
 import { recolouredIn } from '../ui/retroFrame.ts';
 import {
+  APPLE_LAYOUT,
   APPLE_TITLE_INK,
   appleTables,
   appleTitle,
@@ -129,7 +131,7 @@ export class U4Title {
    * sheet has come (null till then, or where it cannot be had: the EGA's art then).
    */
   private apple: {
-    art: { title: Indexed; animate: Indexed };
+    art: { title: Indexed; animate: Indexed; layout: TitleLayout };
     tables: TitleTables;
     /** The title whole, packed, and its pixels under the colours drawn over it (above the box). */
     whole: Indexed;
@@ -183,8 +185,8 @@ export class U4Title {
   /** The Apple's pages laid out (apple2Title.ts): its art above the box, the box the PC's; its creatures' frames. */
   private takeApple(pages: ApplePages, pc: Indexed): void {
     const tables = appleTables(this.tables);
-    const art = { title: appleTitle(pages, pc), animate: pages.anim };
-    const whole = composeTitle(art.title, tables);
+    const art = { title: appleTitle(pages, pc), animate: pages.anim, layout: APPLE_LAYOUT };
+    const whole = composeTitle(art.title, tables, APPLE_LAYOUT);
     const frames = (dragon: boolean): Indexed[] => Array.from({ length: 18 }, (_, f) => creatureFrame(pages.anim, tables, dragon, f));
     const [daemon, dragon] = [frames(false), frames(true)];
     const under = (fs: Indexed[]): Uint8Array => asResource(fs.map((f) => underColours(f, 0, 0, 6, FRAME_H)));

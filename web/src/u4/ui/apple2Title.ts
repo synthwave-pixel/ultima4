@@ -24,8 +24,11 @@ import { HI } from '../../ui/framebuffer.ts';
 import { APPLE_GREEN, APPLE_WHITE } from '../../ui/skins.ts';
 import type { Tiles } from '../../game/settings.ts';
 import { APPLE2_TITLE_FILE, BLUE, hiresColours, ORANGE, TITLE_HIGH } from './apple2Map.ts';
-import { BAR, BOX_Y, SIGNATURE } from './titlePicture.ts';
+import { BAR, BOX_Y, SIGNATURE, type TitleLayout } from './titlePicture.ts';
 import { fetchSheet } from './remastered.ts';
+
+/** The Apple's lettering, wider than the PC's: "Origin Systems, Inc." bytes 9-30, "Quest of the Avatar" 3-37. */
+export const APPLE_LAYOUT: TitleLayout = { origin: 22, quest: 35 };
 
 /** The pixel of each packed byte that is not the Apple's: always dark. */
 export const PAD = 7;

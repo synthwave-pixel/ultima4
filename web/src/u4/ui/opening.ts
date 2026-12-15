@@ -16,7 +16,18 @@ import type { Indexed } from '../data/shapes.ts';
 import type { TitleTables } from '../data/titleExe.ts';
 import { TICK_MS } from '../../game/effects.ts';
 import type { TitleView } from '../game/titleView.ts';
-import { BAR, composeTitle, copy, creatureFrame, dot, SIGNATURE, VIEW_RECT, viewPicture } from './titlePicture.ts';
+import {
+  BAR,
+  composeTitle,
+  copy,
+  creatureFrame,
+  dot,
+  PC_LAYOUT,
+  SIGNATURE,
+  VIEW_RECT,
+  viewPicture,
+  type TitleLayout,
+} from './titlePicture.ts';
 
 export type Piece = 'wait' | 'signature' | 'and' | 'line' | 'origin' | 'present' | 'ultima' | 'quest' | 'box' | 'creatures';
 
@@ -25,6 +36,8 @@ export interface OpeningArt {
   title: Indexed;
   animate: Indexed;
   tiles: readonly Indexed[];
+  /** How wide its lettering is (the PC's where none). */
+  layout?: TitleLayout;
 }
 
 /** The port's waits, in ms (1985's u_delay(1, 1) a second; its busy loops the rest). */
@@ -80,6 +93,7 @@ export function* openingSteps(
   rand: () => number,
 ): Generator<{ piece: Piece; ms: number }, number, boolean> {
   const { title, animate, tiles } = art;
+  const layout = art.layout ?? PC_LAYOUT;
   let cut = false;
   const step = function* (piece: Piece, ms: number): Generator<{ piece: Piece; ms: number }, void, boolean> {
     if (!cut) cut = (yield { piece, ms }) === true;
@@ -100,7 +114,7 @@ export function* openingSteps(
   }
   // "Origin Systems Inc.": its first rows first, just above the line, rising.
   for (let k = cut ? 9 : 1; k < 10; k++) {
-    copy(screen, title, 21, k, 9, 21, 30 - k, 9);
+    copy(screen, title, layout.origin, k, 9, 21, 30 - k, 9);
     yield* step('origin', RISE);
   }
   yield* step('wait', SECOND);
@@ -124,8 +138,8 @@ export function* openingSteps(
   }
   // "Quest of the Avatar", opening from its middle (row 86) up and down.
   for (let k = cut ? 6 : 1; k <= 6; k++) {
-    copy(screen, title, 33, k, 3, 81, 86 - k, 3);
-    copy(screen, title, 33, k, 3, 93 - k, 86, 3);
+    copy(screen, title, layout.quest, k, 3, 81, 86 - k, 3);
+    copy(screen, title, layout.quest, k, 3, 93 - k, 86, 3);
     yield* step('quest', QUEST);
   }
   // The box unrolled from its middle, the view's squares laid in it (Gra_C into the picture, then its middle copied).
@@ -154,7 +168,7 @@ export function* openingSteps(
     yield* step('creatures', 2 * TICK_MS);
   }
   // The title whole about the box's inside and the creatures (composeTitle's "present" over the logo's top).
-  const whole = composeTitle(title, t);
+  const whole = composeTitle(title, t, layout);
   for (let y = 0; y < 200; y++)
     for (let x = 0; x < 320; x++) {
       const creature = y < FRAME_ROWS && (x < 48 || x >= 272);
