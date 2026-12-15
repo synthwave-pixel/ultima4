@@ -474,13 +474,20 @@ export class TitleMenu {
           break;
         }
         case 0x4d: {
-          // Manage Saves: Export and Import saved game, Delete Character, Remove game files (characterMenu.ts).
+          // Manage Saves: Load save, Export and Import saved game, Delete Character, Remove game files (characterMenu.ts).
           const { manageSavesMenu } = await import('./characterMenu.ts');
           const redraw = async (): Promise<void> => {
             await this.content.drawTitle();
             this.draw(keys.indexOf('M'));
           };
-          if ((await manageSavesMenu(g, redraw)) === 'deleted') this.useCharacter(null);
+          const managed = await manageSavesMenu(g, redraw);
+          if (typeof managed === 'object' && managed) {
+            // Load save: that character's, that save of theirs taken up, as Journey Onward takes up their last.
+            this.useCharacter(managed.id);
+            saveCodec().restore(g, managed.data, true);
+            return;
+          }
+          if (managed === 'deleted') this.useCharacter(null);
           await this.content.drawTitle();
           break;
         }

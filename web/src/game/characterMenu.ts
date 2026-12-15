@@ -3,14 +3,14 @@
  *
  * The title's choice of character (the port's), where more than one is kept: Journey Onward's list of them, the
  * newest last save first, each by name and level, where they are and when they last saved - and at its foot, Delete a
- * character..., asked twice. And the title's Manage Saves: Export and Import saved game, Delete Character, and Remove
- * game files.
+ * character..., asked twice. And the title's Manage Saves: Load save (a character, then any of their saves kept),
+ * Export and Import saved game, Delete Character, and Remove game files.
  */
 
 import { GAME_NAME } from '../brand.ts';
 import type { GameCore } from './gameCore.ts';
 import { choose, confirm, transferLines, WIDTH, type Item, type Setting } from './menu.ts';
-import { characters, deleteCharacter, savedWhen, type Character } from './storage.ts';
+import { characters, chooseSave, deleteCharacter, keptOf, savedWhen, type Character } from './storage.ts';
 import { saveCodec, type StoredSave } from './saveCodec.ts';
 
 /** How many lines of the list each character takes. */
@@ -114,20 +114,60 @@ export async function pickCharacter(g: GameCore, redraw: () => Promise<void>): P
 }
 
 /**
- * The title's Manage Saves (the port's): Export and Import saved game (menu.ts transferLines), Delete Character, and
- * Remove game files, in a box of its own over the title's picture, which `redraw` puts back under each box after the
- * first. Export and Delete want a character kept; Import does not, so a new machine's first game can come in here.
- * Returns 'deleted' where a character went (the title then forgets whose game it had), 'left' where the game is to be
- * taken up anew (an import, the files removed), else null.
+ * The title's Load save (the owner's, 2026-12-14): whose - each character's card, as Journey Onward's picker shows
+ * them, skipped where only one is kept - then which of their saves, the last and the seven before it (storage.ts),
+ * newest first. B on their saves goes back to whose, B there out. The character and the save chosen, or null.
  */
-export async function manageSavesMenu(g: GameCore, redraw: () => Promise<void>): Promise<'deleted' | 'left' | null> {
+async function loadSave(g: GameCore, box: () => Promise<void>): Promise<{ id: string; data: StoredSave } | null> {
+  let at = 0;
+  for (;;) {
+    const all = characters();
+    if (all.length === 0) return null;
+    let c = all[0];
+    if (all.length > 1) {
+      await box();
+      const i = await choose(g, 'Whose save?', linesOf(g, all), at, true);
+      if (i === -2) continue; // to be drawn anew
+      if (i < 0) return null;
+      at = i;
+      c = all[Math.floor(i / LINES)];
+    }
+    await box();
+    const chosen = await chooseSave(g, 'Which save?', keptOf(c.id), true);
+    if (chosen) return { id: c.id, data: chosen.data };
+    if (all.length === 1) return null;
+  }
+}
+
+/**
+ * The title's Manage Saves (the port's): Load save, Export and Import saved game (menu.ts transferLines), Delete
+ * Character, and Remove game files, in a box of its own over the title's picture, which `redraw` puts back under each
+ * box after the first. Load, Export and Delete want a character kept; Import does not, so a new machine's first game
+ * can come in here. Returns the character and save chosen to Load, to be played; 'deleted' where a character went
+ * (the title then forgets whose game it had), 'left' where the game is to be taken up anew (an import, the files
+ * removed), else null.
+ */
+export async function manageSavesMenu(
+  g: GameCore,
+  redraw: () => Promise<void>,
+): Promise<{ id: string; data: StoredSave } | 'deleted' | 'left' | null> {
   const box = boxes(redraw);
   let deleted = false;
+  let loaded: { id: string; data: StoredSave } | null = null;
   let at = 0;
   for (;;) {
     const kept = characters().length > 0;
     const [exporting, importing] = transferLines(g);
     const lines: Setting[] = [
+      {
+        label: 'Load save',
+        key: 0x4c,
+        note: 'A character’s last save, or one before.',
+        enabled: kept,
+        act: async () => {
+          loaded = await loadSave(g, box);
+        },
+      },
       // Notes short enough for the box's three lines (Settings' are wider).
       { ...exporting, note: 'A game, to the clipboard or a file.', enabled: exporting.enabled !== false && kept },
       { ...importing, note: 'A game from the clipboard or a file.' },
@@ -167,5 +207,6 @@ export async function manageSavesMenu(g: GameCore, redraw: () => Promise<void>):
     if (at === -2) continue; // to be drawn anew
     if (at < 0) return deleted ? 'deleted' : null;
     if (typeof (await lines[at].act?.()) === 'number') return 'left';
+    if (loaded) return loaded;
   }
 }
