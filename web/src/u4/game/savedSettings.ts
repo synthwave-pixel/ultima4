@@ -1,25 +1,34 @@
 /**
  * savedSettings.ts
  *
- * The settings a save keeps and is taken up in (the owner's, 2026-12-07): the game's own - Gameplay's and
- * Appearance's lines, the rules above all, and Auto combat - so a game saved under Classic plays on under Classic
- * whatever the setting stood at when it is loaded, silently. The device's are left as the player set them: Input, the
- * Keyboard's names, Max input, Auto Pause, the Audio and the Battery saver.
+ * Ultima IV's settings in two (the owner's, 2026-12-15; settings.ts useSettingsSplit): the game's own (GAME_SETTINGS)
+ * kept with the character, changed the moment the player changes them, and the machine's (MACHINE_SETTINGS) kept with
+ * the device. A save carries a copy of the game's (since 2026-12-07), taken up only where the character's record lacks
+ * a key (an older or imported game): loading never takes a character back to the settings they had when they saved.
+ * Snap targets is neither: never kept, always on, so Snap attacks alone decides (snap.ts).
  */
 
 import type { GameCore } from '../../game/gameCore.ts';
-import { FONTS, looksOffered, normaliseOptions, saveOptions, type FontChoice, type Options } from '../../game/settings.ts';
+import {
+  DEFAULTS,
+  FONTS,
+  looksOffered,
+  normaliseOptions,
+  saveOptions,
+  storedGameKeys,
+  type FontChoice,
+  type Options,
+} from '../../game/settings.ts';
 import type { Ranged } from './ranged.ts';
 
 type U4Options = Options & { ranged?: Ranged };
 
-/** The settings a save keeps, by their keys in the options. */
-export const SAVED_SETTINGS = [
+/** The game's own settings, kept with the character and copied into each save, by their keys in the options. */
+export const GAME_SETTINGS = [
+  'tileSet',
   'rules',
   'ranged',
-  'tileSet',
   'autoAim',
-  'snapTargets',
   'quickFights',
   'autoCombat',
   'tiles',
@@ -27,22 +36,37 @@ export const SAVED_SETTINGS = [
   'dialog',
   'scanlines',
   'pcScanlines',
-  'smoothMotion',
   'statusLetters',
+  'smoothMotion',
   'dungeonMap',
   'dungeonView',
+  'soundChoice',
 ] as const satisfies readonly (keyof U4Options)[];
 
-export type SavedSettings = Partial<Pick<U4Options, (typeof SAVED_SETTINGS)[number]>>;
+/** The machine's settings, kept with the device for every character. */
+export const MACHINE_SETTINGS = [
+  'input',
+  'keyboard',
+  'maxInput',
+  'autoPause',
+  'musicLevel',
+  'effectsLevel',
+  'batterySaver',
+] as const satisfies readonly (keyof Options)[];
+
+/** Ultima IV's defaults: the engine's, and Ultima V's ranged fights (Modern's and Story's; a missing one reads as Ultima IV's). */
+export const U4_DEFAULTS: Options & { ranged: Ranged } = { ...DEFAULTS, ranged: 'u5' };
+
+export type SavedSettings = Partial<Pick<U4Options, (typeof GAME_SETTINGS)[number]>>;
 
 /** The settings to keep with a save. */
 export function settingsToSave(o: Options): SavedSettings {
   const from: U4Options = o;
-  return Object.fromEntries(SAVED_SETTINGS.flatMap((k) => (from[k] === undefined ? [] : [[k, from[k]]])));
+  return Object.fromEntries(GAME_SETTINGS.flatMap((k) => (from[k] === undefined ? [] : [[k, from[k]]])));
 }
 
 /** Each kept setting's own check, where settings.ts normaliseOptions has none: a value this build has. */
-const VALID: Partial<Record<(typeof SAVED_SETTINGS)[number], (v: unknown) => boolean>> = {
+const VALID: Partial<Record<(typeof GAME_SETTINGS)[number], (v: unknown) => boolean>> = {
   ranged: (v) => v === 'u4' || v === 'u5',
   tileSet: (v) => v === 'standard' || v === 'original',
   autoAim: (v) => typeof v === 'boolean',
@@ -57,8 +81,8 @@ const VALID: Partial<Record<(typeof SAVED_SETTINGS)[number], (v: unknown) => boo
 
 /**
  * A save's settings taken up (a save from before they were kept has none, and changes nothing): each the save has and
- * this build can use laid over the player's, the look put to one the interface offers, kept as the player's own and
- * applied. Nothing said.
+ * this build can use, where the character's own record does not already say it (the record wins: approach A), laid
+ * over the player's, the look put to one the interface offers, kept as the character's own and applied. Nothing said.
  */
 export function takeSavedSettings(g: GameCore, saved: unknown): void {
   if (!saved || typeof saved !== 'object') return;
@@ -67,7 +91,9 @@ export function takeSavedSettings(g: GameCore, saved: unknown): void {
   const o: U4Options = g.options;
   const into = o as unknown as Record<string, unknown>;
   let changed = false;
-  for (const k of SAVED_SETTINGS) {
+  const theirs = storedGameKeys();
+  for (const k of GAME_SETTINGS) {
+    if (theirs.has(k)) continue;
     // What normaliseOptions dropped or changed it has checked; what it never looks at, checked here.
     const v = VALID[k] ? (VALID[k](raw[k]) ? raw[k] : undefined) : checked[k];
     if (v === undefined || o[k] === v) continue;

@@ -3,7 +3,7 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { fight, hurtMember } from '../../src/u4/game/combat.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
-import { snapTarget } from '../../src/u4/game/snap.ts';
+import { markSnap, snapTarget } from '../../src/u4/game/snap.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { field } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
@@ -84,5 +84,17 @@ describe('the fight menu’s words', () => {
     };
     await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
     expect(labels).toContain('Cancel solo');
+  });
+
+  it('old snapTargets ignored: the mark follows Snap attacks alone (the owner’s, 2026-12-15)', () => {
+    const { g } = field([[3, 5]]);
+    Object.assign(g.options, { snapTargets: false, autoAim: true });
+    const marked: [number, number][] = [];
+    g.draw.aim = (x, y) => void marked.push([x, y]);
+    markSnap(g, 0);
+    expect(marked).toEqual([[3, 5]]);
+    g.options.autoAim = false;
+    markSnap(g, 0);
+    expect(marked).toHaveLength(1);
   });
 });

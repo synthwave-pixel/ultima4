@@ -26,7 +26,8 @@ import { chooseStore, gameFiles, steamNote } from '../boot.ts';
 import { currentCharacter } from '../game/storage.ts';
 import { useLexicon } from '../game/lexicon.ts';
 import { useSaves } from '../game/saveCodec.ts';
-import { loadOptions, useLooks } from '../game/settings.ts';
+import { loadOptions, moveToSplit, useLooks, useSettingsSplit } from '../game/settings.ts';
+import { GAME_SETTINGS, MACHINE_SETTINGS, U4_DEFAULTS } from './game/savedSettings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
 import { useGameSpec } from '../install/gameFiles.ts';
 import { installCrashHandler, reportCrash } from '../ui/crash.ts';
@@ -107,7 +108,11 @@ async function start(): Promise<void> {
   const game = g;
   // The frame's tone by Ultima IV's places (tone.ts), in the Enhanced interface.
   screen.toneOf = () => u4ChromeTone(game);
+  // The game's settings kept with the character and the machine's with the machine (the owner's, 2026-12-15): set
+  // before the first character's are read, and the machine's moved out of the character's record once.
+  useSettingsSplit({ game: GAME_SETTINGS, machine: MACHINE_SETTINGS, defaults: U4_DEFAULTS });
   currentCharacter();
+  moveToSplit();
   g.options = loadOptions();
   // The chosen look's tiles made, and the lettering's faces had, before the title is drawn (as Ultima V's start-up has
   // its Modern art first): not drawn in the EGA's a moment, then popped in (the owner's, 2026-12-13). Its sheets are in

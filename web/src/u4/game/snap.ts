@@ -49,9 +49,9 @@ export function cycleSnap(g: U4Game, i: number, step: 1 | -1): void {
   g.battle!.snap = all[(at + step + all.length) % all.length].foe;
 }
 
-/** The target's mark (Snap targets on, the Standard look's): small arrows round its square. */
+/** The target's mark (Snap attacks on: Snap targets follows it, the owner's 2026-12-15): small arrows round its square. */
 export function markSnap(g: U4Game, i: number): void {
-  if (!g.options.snapTargets || !g.options.autoAim) return;
+  if (!g.options.autoAim) return;
   const t = snapTarget(g, i);
   const f = t && g.battle!.foes[t.foe];
   if (f) g.draw.aim?.(f.x, f.y, undefined, true);

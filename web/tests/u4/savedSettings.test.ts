@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
-import { DEFAULTS, type Options } from '../../src/game/settings.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULTS, loadOptions, saveOptions, useSettingsSplit, type Options } from '../../src/game/settings.ts';
+import { useStore } from '../../src/game/keyStore.ts';
+import { chooseCharacter, newCharacter } from '../../src/game/characters.ts';
+import { memoryStore } from './magicHelpers.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
-import { SAVED_SETTINGS } from '../../src/u4/game/savedSettings.ts';
+import { GAME_SETTINGS, MACHINE_SETTINGS, U4_DEFAULTS } from '../../src/u4/game/savedSettings.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 
@@ -23,7 +26,6 @@ describe("a save's settings", () => {
     tileSet: 'original',
     tiles: 'pc-cga',
     autoAim: false,
-    snapTargets: false,
     quickFights: true,
     autoCombat: 'allies',
     font: 'dos',
@@ -34,10 +36,11 @@ describe("a save's settings", () => {
     statusLetters: true,
     dungeonMap: 'full',
     dungeonView: 'full',
+    soundChoice: 'upgrade',
   };
 
   it('keeps every Gameplay and Appearance line but the device', () => {
-    expect([...SAVED_SETTINGS].sort()).toEqual(Object.keys(played).sort());
+    expect([...GAME_SETTINGS].sort()).toEqual(Object.keys(played).sort());
   });
 
   it('switches to the settings it was saved under, silently', () => {
@@ -103,5 +106,73 @@ describe("a save's settings", () => {
     expect(g.options.tiles).not.toBe('modern-pc');
     expect(g.options.font).toBe(DEFAULTS.font);
     expect(g.options.quickFights).toBe(false);
+  });
+});
+
+/** Approach A (the owner's, 2026-12-15): the game's settings are the character's; a save's copy fills only what they lack. */
+describe('settings kept with the character', () => {
+  const split = (): string => {
+    memoryStore();
+    useSettingsSplit({ game: GAME_SETTINGS, machine: MACHINE_SETTINGS, defaults: U4_DEFAULTS });
+    const id = newCharacter();
+    chooseCharacter(id);
+    return id;
+  };
+  afterEach(() => {
+    useSettingsSplit(null);
+    chooseCharacter(null);
+    useStore();
+  });
+
+  it('lists the game keys and the machine keys, Snap targets in neither, Ranged Ultima V by default', () => {
+    expect([...GAME_SETTINGS]).toEqual([
+      'tileSet',
+      'rules',
+      'ranged',
+      'autoAim',
+      'quickFights',
+      'autoCombat',
+      'tiles',
+      'font',
+      'dialog',
+      'scanlines',
+      'pcScanlines',
+      'statusLetters',
+      'smoothMotion',
+      'dungeonMap',
+      'dungeonView',
+      'soundChoice',
+    ]);
+    expect([...MACHINE_SETTINGS]).toEqual(['input', 'keyboard', 'maxInput', 'autoPause', 'musicLevel', 'effectsLevel', 'batterySaver']);
+    expect([...GAME_SETTINGS, ...MACHINE_SETTINGS]).not.toContain('snapTargets');
+    expect(U4_DEFAULTS.ranged).toBe('u5');
+  });
+
+  it("a save never overrides the character's look", () => {
+    split();
+    const g = newGame();
+    g.options = { ...loadOptions(), tiles: 'apple2' };
+    const d = parseU4(JSON.stringify(serializeU4(g)));
+    g.options = { ...loadOptions(), tiles: 'c64' };
+    saveOptions(g.options);
+    restoreU4(g, d, true);
+    expect(g.options.tiles).toBe('c64');
+  });
+
+  it('a save fills what the record lacks', () => {
+    split();
+    const g = newGame();
+    g.options = { ...loadOptions(), dialog: 'log' };
+    const d = parseU4(JSON.stringify(serializeU4(g)));
+    g.options = loadOptions();
+    restoreU4(g, d, true);
+    expect(g.options.dialog).toBe('log');
+    expect(loadOptions().dialog).toBe('log');
+  });
+
+  it('a change in play survives quitting without a save', () => {
+    split();
+    saveOptions({ ...loadOptions(), tiles: 'c64' });
+    expect(loadOptions().tiles).toBe('c64');
   });
 });
