@@ -98,6 +98,40 @@ describe('riddles guessed (topicRules.ts RIDDLES)', () => {
     expect(flat(p.log)).toContain(flat(r.answer2));
   });
 
+  it.each([
+    { who: 'Father Antos', place: 2, record: 5, topic: 'Knowledge', title: 'Thou seekest', right: 'Book', then: [] },
+    // (Brother's and Sister's answers ask a question after: Yes.)
+    { who: 'Brother Antos', place: 3, record: 16, topic: 'Wisdom', title: 'Thou askest', right: 'Candle', then: ['Yes'] },
+    { who: 'Sister Antos', place: 4, record: 14, topic: 'Information', title: 'The subject', right: 'Bell', then: ['Yes'] },
+  ])('$who: what is sought guessed among the bell, book and candle; $right his answer', async (c) => {
+    const { g, p, r } = meet(c.place, c.record);
+    expect(r.name).toBe(c.who);
+    const guesses = await talk(g, p, ['Job', c.topic, c.right, ...c.then, 'Take leave'], c.title);
+    expect(guesses[0]).toEqual(['Bell', 'Book', 'Candle']);
+    expect(flat(p.log)).toContain(flat(r.answer2));
+  });
+
+  it('Father Antos: a wrong guess has his line, not the answer', async () => {
+    const { g, p, r } = meet(2, 5);
+    await talk(g, p, ['Job', 'Knowledge', 'Bell', 'Take leave'], 'Thou seekest');
+    expect(flat(p.log)).not.toContain(flat(r.answer2));
+  });
+
+  it.each(['Recall', 'Resurrect'])('Nigel: %s names his spell - Shazom’s word for it, or the one the Mix menu knows', async (said) => {
+    const { g, p, r } = meet(2, 15);
+    expect(r.name).toMatch(/^Nigel/);
+    const guesses = await talk(g, p, ['Job', 'Spells', 'Yes', said, 'Take leave'], 'The spell');
+    expect(guesses[0]).toEqual(['Raise', 'Recall', 'Resurrect', 'Revive']);
+    expect(flat(p.log)).toContain(flat(r.answer2));
+  });
+
+  it('Nigel: a wrong guess blames no apprentice (none told the party)', async () => {
+    const { g, p, r } = meet(2, 15);
+    await talk(g, p, ['Job', 'Spells', 'Yes', 'Raise', 'Take leave'], 'The spell');
+    expect(flat(p.log)).not.toContain(flat(r.answer2));
+    expect(p.log).not.toMatch(/apprentice/i);
+  });
+
   it('Tymus: No asks nothing', async () => {
     const { g, p } = meet(2, 9);
     const guesses = await talk(g, p, ['Job', 'Welcome', 'No', 'Take leave'], 'How many?');

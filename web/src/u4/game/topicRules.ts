@@ -116,6 +116,29 @@ export interface Riddle {
  * port's, and teach no keyword anyone answers to (topicRules.test).
  */
 export const RIDDLES: Readonly<Record<string, Riddle>> = {
+  // The three Antos, each asking what the party would know of him: the relic he knows of, among the three (the
+  // owner's, 2026-12-14) - Father Antos the book, Brother Antos the candle, Sister Antos the bell.
+  '2.5': {
+    at: 'keyword1',
+    title: 'Thou seekest',
+    options: ['Bell', 'Book', 'Candle'],
+    right: { Book: 'keyword2' },
+    wrong: 'Of that I cannot tell thee.',
+  },
+  '3.16': {
+    at: 'keyword1',
+    title: 'Thou askest',
+    options: ['Bell', 'Book', 'Candle'],
+    right: { Candle: 'keyword2' },
+    wrong: 'Of that I cannot tell thee.',
+  },
+  '4.14': {
+    at: 'keyword1',
+    title: 'The subject',
+    options: ['Bell', 'Book', 'Candle'],
+    right: { Bell: 'keyword2' },
+    wrong: 'Of that I cannot tell thee.',
+  },
   // Tymus: "Know ye how many cities follow the principles of truth?" - "How many?" (Jon: four townes).
   '2.9': {
     at: 'yes',
@@ -132,13 +155,14 @@ export const RIDDLES: Readonly<Record<string, Riddle>> = {
     right: { Truth: 'keyword2' },
     wrong: 'Nay, look elsewhere for that.',
   },
-  // Nigel: "What do I call the spell?" - Shazom's recall.
+  // Nigel: what he calls the spell - Shazom's word for it, or the spell's own name as the Mix menu has it (the
+  // owner's, 2026-12-14: either right).
   '2.15': {
     at: 'yes',
     title: 'The spell',
-    options: ['Raise', 'Recall', 'Revive'],
-    right: { Recall: 'keyword2' },
-    wrong: 'No, no. Thou hast misheard my apprentice.',
+    options: ['Raise', 'Recall', 'Resurrect', 'Revive'],
+    right: { Recall: 'keyword2', Resurrect: 'keyword2' },
+    wrong: 'No, no. That is not its name.',
   },
   // Lori and Samuel, guarding the passage: "Who?" - Garam to the west, Durham to the east.
   '4.11': { at: 'yes', title: 'Who?', options: ['Garam', 'Durham'], right: { Garam: 'keyword1', Durham: 'keyword2' }, wrong: '' },

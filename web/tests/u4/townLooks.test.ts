@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HAIR, HUES, SKIN } from '../../src/game/appearance.ts';
+import { FIGURES, HAIR, HUES, SKIN } from '../../src/game/appearance.ts';
 import { presetLook } from '../../src/game/companionLooks.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
@@ -123,6 +123,29 @@ describe('townsfolkFigure', () => {
     const { g, slot } = find((p) => p.base === 0x52 && p.she);
     g.monsters.tile[slot] = 0x52;
     expect(townsfolkFigure(g, { ...r, women: [] }, slot)).toMatchObject({ tile: r.tileOf[0x2e], dress: { lady: true } });
+  });
+
+  it.each([
+    // The Frasiers (the Lycaeum) in purple and gold; Lord Robert and Lady Marcy (the Empath Abbey) in blue and white;
+    // Sentri (Serpent's Hold) in crimson and grey (the owner's, 2026-12-14: each house in colours of its own).
+    { name: 'Robert Frasier', loc: 2, figure: 'Knight', main: 270, trim: 60 },
+    { name: 'Beth Frasier', loc: 2, figure: null, main: 270, trim: 60 },
+    { name: 'Lord Robert', loc: 3, figure: 'Knight', main: 240, trim: 'white' },
+    { name: 'Lady Marcy', loc: 3, figure: null, main: 240, trim: 'white' },
+    { name: 'Sentri', loc: 4, figure: 'Paladin', main: 0, trim: 'grey' },
+  ])('dresses $name, a noble on the Avatar’s own tile, in their house’s colours', (c) => {
+    const { g, slot } = find((p) => p.base === 0x1f && p.name.split('\n')[0].trim() === c.name);
+    const f = townsfolkFigure(g, r, slot)!;
+    expect(f).not.toBeNull();
+    expect(f.dress!.look.main).toBe(HUES.indexOf(c.main));
+    expect(f.dress!.look.trim).toBe(HUES.indexOf(c.trim as (typeof HUES)[number]));
+    if (c.figure) {
+      expect(f.dress!.look.figure).toBe(FIGURES.findIndex((k) => k.name === c.figure));
+      expect(f.dress!.lady).toBe(false);
+    } else {
+      expect(WOMEN).toContain(f.tile); // a lady, as the townswomen are
+      expect(f.dress!.lady).toBe(true);
+    }
   });
 
   it('leaves the merchants (townsmen with no conversation) as drawn', () => {

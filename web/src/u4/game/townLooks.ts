@@ -9,11 +9,11 @@
  *
  * A townsman with no conversation is a merchant (all fifty in the sixteen places keep a shop's counter: they follow the
  * party along it or step about behind it), drawn as Ultima V's merchant is; a companion waiting in their town wears
- * their own colours, as in the party (dressing.ts). Guards, minstrels, jesters, beggars, children, Lord British and
- * every creature are drawn as ever.
+ * their own colours, as in the party (dressing.ts); the few nobles 1985 stood on the Avatar's tile in their houses'
+ * colours (NOBLES). Guards, minstrels, jesters, beggars, children, Lord British and every creature are drawn as ever.
  */
 
-import { type Appearance, HAIR, HUES, SKIN, TRADE_FIGURE } from '../../game/appearance.ts';
+import { type Appearance, FIGURES, HAIR, HUES, SKIN, TRADE_FIGURE } from '../../game/appearance.ts';
 import type { Figure } from '../../game/io.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
 import { CLASS_COMPANION, companionPreset } from './dressing.ts';
@@ -22,6 +22,27 @@ import type { U4Game } from './game.ts';
 /** The townsman's tile (52), and the shepherd's (2E) whose figure the townsmen who talk walk in. */
 const TOWNSMAN = 0x52;
 const SHEPHERD = 0x2e;
+/** The Avatar's own tile, which 1985's few nobles stand on in their towns (NOBLES). */
+const AVATAR = 0x1f;
+
+const figureNamed = (name: string): number => FIGURES.findIndex((f) => f.name === name);
+const hue = (h: (typeof HUES)[number]): number => HUES.indexOf(h);
+
+/**
+ * The nobles 1985 stood on the Avatar's own tile, by place and conversation, each house in colours of its own (the
+ * owner's, 2026-12-14): a lord in his figure, a lady as the townswomen are. Drawn as the Avatar, they were all the
+ * default fighter.
+ */
+const NOBLES: Readonly<Record<string, { figure: string | null; main: number; trim: number }>> = {
+  // The Frasiers, at the Lycaeum: purple and gold.
+  '2.1': { figure: 'Knight', main: hue(270), trim: hue(60) },
+  '2.2': { figure: null, main: hue(270), trim: hue(60) },
+  // Lord Robert and Lady Marcy, at the Empath Abbey: blue and white.
+  '3.1': { figure: 'Knight', main: hue(240), trim: hue('white') },
+  '3.2': { figure: null, main: hue(240), trim: hue('white') },
+  // Sentri, at Serpent's Hold: crimson and grey.
+  '4.1': { figure: 'Paladin', main: hue(0), trim: hue('grey') },
+};
 
 /** Hair in town: as drawn, and the colours people have (no green, no purple). */
 const TOWN_HAIR: readonly number[] = ['default', 'blonde', 'brown', 'brunette', 'black', 'white', 'auburn'].map((name) =>
@@ -64,6 +85,13 @@ export function townsfolkFigure(g: U4Game, r: U4Remastered, slot: number): Figur
   const tile = n.tile[slot];
   const trade = tile >= 0x20 && tile <= 0x2f;
   const record = n.talk[slot] ? (town.talk[n.talk[slot] - 1] ?? null) : null;
+  const noble = tile === AVATAR ? NOBLES[`${g.s.location}.${n.talk[slot]}`] : undefined;
+  if (noble) {
+    const look = { ...townLook(g.s.location, town.floor, slot), main: noble.main, trim: noble.trim };
+    const women = r.women[draw(g.s.location, town.floor, slot, 4) % Math.max(1, r.women.length)];
+    if (noble.figure === null) return { tile: women ? women[0] : r.tileOf[SHEPHERD], tint: 0, dress: { look, lady: true } };
+    return { tile: r.tileOf[SHEPHERD], tint: 0, dress: { look: { ...look, figure: figureNamed(noble.figure) }, lady: false } };
+  }
   if (!trade && ((tile & ~1) !== TOWNSMAN || !record)) return null;
   const lady = /^she/i.test(record?.pronoun ?? '');
   const companion = trade && record && CLASS_COMPANION.includes(record.name) ? record.name : null;
