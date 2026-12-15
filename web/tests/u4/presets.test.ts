@@ -212,6 +212,22 @@ describe('the three presets (the owner’s, 2026-12-15)', () => {
     expect(look[3]).toBeGreaterThanOrEqual(adventure[3]);
   });
 
+  it('the title drawn again for a look keeps its menu box in the look’s frame (its chrome), as the title menu draws it', async () => {
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, K.Up, ...Array<number>(20).fill(Pad.B)]);
+    const chromed: unknown[][] = [];
+    s.g.draw.chrome = (...a: unknown[]) => void chromed.push(a);
+    let lookShown = -1;
+    s.g.hooks.applyOptions = () => {
+      if (s.g.menuShown?.title === 'Look') lookShown = chromed.length;
+    };
+    await new U4Title(s.g).content().newCharacter();
+    expect(lookShown).toBeGreaterThanOrEqual(0);
+    const after = chromed.slice(lookShown);
+    const off = after.findIndex((a) => a[0] === false);
+    expect(off).toBeGreaterThanOrEqual(0); // the title drawn again: its chrome let go
+    expect(after.slice(off).some((a) => a[0] === true && typeof a[1] === 'number' && a[2] === undefined)).toBe(true);
+  });
+
   it('Classic never reaches the mirror', async () => {
     const s = play([...NAME, ...SIR, K.Down, Pad.A, Pad.A, ...CARDS]);
     expect(await s.made()).toBe(true);

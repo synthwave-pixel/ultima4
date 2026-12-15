@@ -348,9 +348,11 @@ export class U4Title {
     // The preset chosen is the new character's, not the one still chosen's: held from their record until made.
     holdGameSettings(true);
     try {
+      // (The menu's box in its frame again, as the title menu draws it: draw lets the chrome go.)
       const redraw = (): void => {
         this.draw();
         this.banner();
+        g.draw.chrome?.(true, BOX_Y);
       };
       made = await newGame(g, this.tables, { clearBox: () => this.clearBox(), redraw, banner: (n) => this.bottom(n) });
     } finally {
