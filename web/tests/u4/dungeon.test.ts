@@ -379,7 +379,7 @@ describe('the creatures below (C_95AA, C_9414, C_8743)', () => {
     expect(level[3 * 8 + 3]).toBe(0x10);
     g.battle = null;
   });
-  it('takes every creature and its mark with the skull below (B4)', () => {
+  it('takes every creature and its mark with the skull below (B4)', async () => {
     const { g, said } = bare();
     const n = g.monsters;
     const level = (z: number): Uint8Array => g.dungeon!.levels[z];
@@ -389,7 +389,8 @@ describe('the creatures below (C_95AA, C_9414, C_8743)', () => {
     level(2)[4 * 8 + 2] = 0x14; // a ghost on a chest
     g.s.items |= 1; // the skull
     g.s.karma.fill(50);
-    void useItem(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} }, 'skull'); // the skull's is at once
+    // Its line said first (questShow.ts spoken: Dialog Play's box waits on it), then every creature gone.
+    await useItem(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} }, 'skull');
     expect([n.tile[0], n.tile[9], level(0)[5 * 8 + 5], level(2)[4 * 8 + 2]]).toEqual([0, 0, 0, 0x10]);
     expect(g.s.karma[0]).toBe(45);
   });
