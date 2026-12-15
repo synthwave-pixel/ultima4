@@ -8,7 +8,7 @@ alone, hence the folder's name.)
 
 **To play one:** download its `.json` file, then in the game open
 **Manage Saves → Import saved game → From a file** on the title menu
-(or **Settings → Import saved game** in play) and pick it. Choose
+(or the Pause menu's **Manage Saves**) and pick it. Choose
 **Add Avatar** the first time, or **Replace Avatar's game** after that,
 then **Journey Onward**. They all belong to the same Avatar, *Avatar*, so
 they take up one of the game's eight character places, and each game

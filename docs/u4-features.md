@@ -8,7 +8,7 @@ made. Back to the [README](../README.md).
 
 ## The interfaces and the looks
 
-Two interfaces (Gameplay → Interface):
+Two interfaces (Appearance → Interface):
 
 - **Enhanced**, the default: the screen drawn at four times the EGA's
   size, the party's panel for all eight members, the moons and the wind
@@ -36,7 +36,8 @@ Remastered asks first, then changes to PC EGA.
 
 Appearance also sets the status letters, the font (SixtyFour, a legible
 one, one for dyslexia, or the DOS lettering), scanlines, smooth motion and
-the dungeon map.
+the dungeon map. The three Apple looks always have scanlines: they look
+right only with them.
 
 **Flashes, prompt and panel (2026-11-23).** In Enhanced, a spell, a
 healer, Lord British's blessings and the gates flash the view for a
@@ -253,12 +254,12 @@ The music and the effects each have their own level.
   place; the search line names the act (Touch (orb), Drink (fountain));
   "Who touches?" starts on the hardiest able member, "Who drinks?" on one
   already poisoned; and "Blocked!" lets go keys typed ahead.
-- **Classic input** (Gameplay, offered with a keyboard): every command a
+- **Classic input** (System, offered with a keyboard): every command a
   letter again, as in 1985 (K still climbs and Z shows the stats, though
   every mode calls them Climb and Stats).
-- **Snap attacks.** In a fight, X strikes the foe marked for the member
-  whose turn it is, without aiming; LB and RB mark another, and the mark
-  stays on that foe while it stands.
+- **Snap attacks** (Gameplay). In a fight, X strikes the foe marked for
+  the member whose turn it is, without aiming; LB and RB mark another, and
+  the mark stays on that foe while it stands. Off, there is no mark.
 - **Ranged: Ultima IV or Ultima V** (Gameplay). A new game starts on
   **Ultima V** in Modern and Story and on **Ultima IV** in Classic; the
   Gameplay line changes it any time. With **Ultima IV**, fights play as
@@ -276,7 +277,7 @@ The music and the effects each have their own level.
     within Ultima V's reach for them. In Story, armour can turn a foe's
     shot. In Modern and Classic, a shot that reaches always lands, as in 1985.
   - **Dispel** stays beside you.
-- **Auto combat** (Pause menu): All fights the battle for the whole party,
+- **Auto combat** (Gameplay): All fights the battle for the whole party,
   Allies for everyone but the Avatar while you play the Avatar yourself;
   B twice, quickly, stops it. It fights as the Avatar would: it never
   strikes the innocent (an evil foe fleeing it strikes down, as any, and
@@ -466,15 +467,27 @@ found.
 - The game saves itself when you enter or leave a place, and when you come
   out of a dungeon or climb a level; Save game in the Pause menu saves in
   Britannia or below ground, not in a town or a fight.
-- Eight saves made by hand and four autosaves are kept apart, to go back to: when all is lost, from the Pause
-  menu's Load a save, or from the title's Manage Saves, Load save (a character, then one of their saves).
+- Eight saves made by hand and four autosaves are kept apart, to go back to: when all is lost, from Load a save
+  under the Pause menu's Manage Saves, or from the title's Manage Saves, Load save (a character, then one of their
+  saves).
 - Up to eight characters, each with their own saves and settings.
-- A save keeps the settings it was made under, and a game taken up goes
-  back to them without a word: the rules, Ranged, the interface and look,
-  the font, the dialog, the scanlines, the dungeon map and view, and
-  Gameplay's other lines. Input, the keyboard, Max input, Auto Pause, the
-  sound and the battery saver stay as this device has them. Saves from
-  before this keep the settings as they stand.
+- The game's settings are the character's, kept the moment they change,
+  saved game or not: the rules, Ranged, Snap attacks, Quick fights, Auto
+  combat, the interface and look, the font, the dialog, the scanlines,
+  smooth motion, the status letters, the dungeon map and view, and the
+  soundtrack. A new character's come from Thine Adventure's answer. The
+  machine's stay with the device for every character: the music and sound
+  effects' levels, Input, the keyboard, Max input, Auto Pause and the
+  battery saver. Loading a save never takes a character back to the
+  settings they had when they saved; a game imported starts from the
+  settings it was exported with. On Steam, a character's settings travel
+  with their saves.
+- The menus: the Pause menu has Audio, Gameplay (Rules, Auto combat, Quick
+  fights, Ranged, Snap attacks), Appearance (the Interface, the Look and
+  the rest), System (Input, the keyboard, Max input, Auto Pause, the
+  battery saver) and Manage Saves (Load a save, Export, Import). The
+  title's Settings holds the machine's alone: Audio's two levels and
+  System. The title opens in the look of the character played last.
 - Export and Import carry a game between browsers, devices and the apps.
 
 ## Cheats

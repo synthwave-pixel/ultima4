@@ -146,7 +146,7 @@ Run in `web/` unless the path says otherwise.
 | `npm run x68k-dungeon -- <disk 1> <game folder>` | Reads the Sharp X68k look's dungeon (`x68k-u5-dungeon.png`) off the Sharp X68000 version's disk 1 (a `.dim` image, a Human68k disk): its walls, things and creatures (`MON0-7.DAT`, packed with the PC's LZW), at twice the PC's size; the PC game's folder for the two doorways it has none of. |
 | `npm run music` | Renders the soundtracks (`web/tools/music/`). |
 | `npm run sfx` | Renders the effects suites and checks them (`web/tools/sfx/`). |
-| `npm run saves` | Writes Ultima IV's showcase saves to [`showcase4/`](../showcase4/README.md): twenty exported games at the game's sights, from a new game to the Abyss's last altar before the Codex (Britain, a moongate, the Lycaeum, a shrine, Buccaneer's Den, a frigate, the balloon, Magincia, Deceit and its altar, a level-8 party at Lord British's castle, Avatarhood, the Abyss's mouth, its first level, the Bell, the full moons' gate to Spirituality, the Horn and Humility's daemons, the Skull), each with a party of the level, arms and quest for it, under the Modern rules. Import them from Settings (`showcase4/GUIDE.md`, spoilers and all, says what each is for); they all share one Avatar, "Avatar", so each replaces the last. The places and parties are listed in `web/tools/saves/showcase.ts`. |
+| `npm run saves` | Writes Ultima IV's showcase saves to [`showcase4/`](../showcase4/README.md): twenty exported games at the game's sights, from a new game to the Abyss's last altar before the Codex (Britain, a moongate, the Lycaeum, a shrine, Buccaneer's Den, a frigate, the balloon, Magincia, Deceit and its altar, a level-8 party at Lord British's castle, Avatarhood, the Abyss's mouth, its first level, the Bell, the full moons' gate to Spirituality, the Horn and Humility's daemons, the Skull), each with a party of the level, arms and quest for it, under the Modern rules. Import them from Manage Saves (`showcase4/GUIDE.md`, spoilers and all, says what each is for); they all share one Avatar, "Avatar", so each replaces the last. The places and parties are listed in `web/tools/saves/showcase.ts`. |
 | `node tools/icons.mjs` | Redraws the icons. |
 | `node tools/key-art.mjs` | Draws the key art from the box's painting: Steam's library artwork, the boot screen, the README's banner, and each at its native size in `art/`. |
 | `node tools/promo.mjs` | Puts together the README's sheets of screenshots (`promo/`) from the dev server's screenshots in `screenshots/` (the script lists the scenes). |
@@ -284,6 +284,23 @@ The workflows in `.github/workflows/`:
 | A push to `release` (`git push origin main:release`) | One release to every platform, in one run: the checks, then every app and the web game built, then the GitHub release published and the site deployed. A failure anywhere stops it before anything is published, and the web game changes only with a release. |
 | Redeploy the latest release, run by hand from the Actions tab | Puts the newest full release back on GitHub Pages (`pages.yml`), for when a release's deploy failed. It builds that release's tag and nothing else. |
 | Desktop and Android builds, run by hand from the Actions tab | Runs the checks, then builds by "kind": `dev-builds` (the default) keeps the builds as artifacts, with nothing published and the Mac app not notarized; `prerelease` publishes a pre-release for testers, without the site; `release` is a release, site included. "Android only" builds just the APK. |
+
+### Settings: the game's and the machine's
+
+Ultima IV keeps a game's settings with the character and the device's with
+the machine (the owner's, 2026-12-15). `game/settings.ts useSettingsSplit`
+names the two lists (`u4/game/savedSettings.ts GAME_SETTINGS`,
+`MACHINE_SETTINGS`, over `U4_DEFAULTS`); `loadOptions` and `saveOptions`
+read and write each to its record: `ultima4.char.<id>.settings` (a Steam
+key) and `ultima4.settings` (local). `holdGameSettings` keeps a new game's
+preset (`u4/game/presets.ts`) off the character still chosen until the new
+one is made. `moveToSplit` moves the machine's keys out of the character's
+record once. `characters.ts markPlayed` and `ultima4.lastPlayed` (local)
+say whose settings the title opens in. The menus are
+`u4/game/settingsLists.ts`, the engine's lines arranged; the title's
+Settings and Manage Saves take theirs through `GameHooks.titleSettings`
+and `manageSavesLines`. Ultima V sets none of these, and plays as before:
+[the seams](upstream-settings-split-notes.md).
 
 ### Merging from Ultima V
 

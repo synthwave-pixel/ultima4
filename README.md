@@ -127,8 +127,8 @@ keep it updated:
 
 The game keeps your saves in the browser's storage (the desktop and Android
 apps each keep their own), and resumes on the next visit. Export saved
-game and Import saved game (Manage Saves on the title menu, or Settings
-in play) carry a game between browsers, devices and the apps, as text on
+game and Import saved game (Manage Saves, on the title menu or the Pause
+menu) carry a game between browsers, devices and the apps, as text on
 the clipboard or in a file.
 
 **Back up your saved game.** Browsers can clear a site's storage on their
@@ -187,14 +187,17 @@ lays them (Z is A, X is B):
 | Y | E, V, Y, . (full stop) | Cast; in the Journal, a hint |
 | Start, Select | Escape at the prompt | Pause menu |
 
-A name is typed. Classic input (Gameplay, with a keyboard) makes every
+A name is typed. Classic input (System, with a keyboard) makes every
 command a letter again, as in 1985.
 
 **Starting out.** Start a new game from the title. You give your name and how
-you are addressed, and in the Remastered look choose how your Avatar looks,
-before a mirror. Then Thine Adventure asks how hard a game you want -
-Modern is the recommended one - and a gypsy's questions about virtue shape
-your character. The game begins in the open, beside the town of the virtue
+you are addressed, then Thine Adventure asks how you want to play. Modern,
+the recommended one, and Story, the gentler, are the updated game in the
+Remastered look; in them you choose how your Avatar looks, before a mirror.
+Classic is 1985's game in its own lettering and log, and asks which of the
+original machines' looks you want, the C64's first. Each sets the game's
+settings to suit it, and any of them can be changed later from the Pause
+menu. Then a gypsy's questions about virtue shape your character. The game begins in the open, beside the town of the virtue
 she reads in you.
 
 **When you are stuck**, look in the command menu (A, or Enter):
@@ -213,8 +216,8 @@ The game saves itself when you enter or leave a town, castle or dungeon;
 you can also save from the Pause menu, in Britannia or below ground (not
 in a town or a fight). It keeps your last eight saves made by hand and
 its own last four autosaves apart, so neither pushes the other out, and
-you can go back to any of them: when all is lost, from the Pause menu's
-Load a save, or from the title's Manage Saves, Load save.
+you can go back to any of them: when all is lost, from Load a save under
+the Pause menu's Manage Saves, or from the title's Manage Saves, Load save.
 
 **More than one character.** A new game adds a character beside any you
 have; it never replaces one. With two or more, going on with a game asks
@@ -222,7 +225,11 @@ whose journey it is, the one played last first, and that list can also
 delete a character; so can Delete Character under Manage Saves on the
 title menu. Up to eight characters are kept. Each has their own saves
 and their own settings, so people sharing a device each play their own
-game their own way.
+game their own way: the rules, the look, the soundtrack and the rest of
+Gameplay and Appearance are the character's, kept the moment you change
+them. The volume, input and the rest of System are this device's, for
+every character, and the title's Settings holds those alone. The title
+opens in the look of the character played last.
 
 ## Played it in 1985?
 
