@@ -77,7 +77,9 @@ behind. Daemons guard the valley: every step south brings them out in
 front of you, unless the Silver Horn is sounding. The party carries the
 Horn, the rune of Humility and its mantra, and the virtue is ready. Use
 the Horn and walk straight south to the shrine, or walk without it to
-meet the daemons.
+meet the daemons. Blown once they have come, even in the middle of the
+fight, the Horn flashes red and drives every daemon in the valley off
+(Story and Modern), with nothing given for it.
 
 **20-skull:** aboard ship on the square of open sea where the Skull of
 Mondain lies, with both moons new. Search to find it. It can only be

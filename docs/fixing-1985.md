@@ -611,6 +611,12 @@ player's AVATAR.EXE, unpacked as DOS unpacks it (EXEPACK packed D_2F72 into runs
   `aura.ts`); a spell cast puts its own in the horn's place, and the daemons may come again. (Plan 5b's record says the
   PC counted an aura only in fights and dungeons; its C_1C53 counts spell_cnt each turn too, as the Apple's `end_turn`:
   the port's count is both versions'.)
+- **The horn drives off the daemons already out (Story and Modern; the owner's, 2026-12-14).** In 1985 the horn only
+  keeps more from coming; those already out stay and fight. Blown in the valley that leads down to the Shrine of
+  Humility, the horn now drives off every daemon there, on the map and on a fight's field (the fight simply ends): no
+  fight is played, and nothing comes of it, no experience, no karma, no chest. Anywhere else it drives off nothing, so
+  it is no way to be rid of daemons at large (`hornRout.ts`). Classic keeps 1985's horn. In Enhanced, wherever it is
+  blown, the screen flashes in Courage's colour, the Bell's in the Codex's finale.
 - **Peer (both; the PC's colours).** C_B9EF's twelve patterns of dots, by D_2F72's class of each tile (0x80 and up as a
   town's square), in EGA.DRV's colours for Gra_dot's 1-3 (its table at 0x1F3: green, blue, light grey); the party's
   cell flashed a column at a time (Gra_dot_XOR) till a key; Britannia's window about the party (read afresh where the
