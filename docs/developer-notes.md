@@ -295,8 +295,10 @@ read and write each to its record: `ultima4.char.<id>.settings` (a Steam
 key) and `ultima4.settings` (local). `holdGameSettings` keeps a new game's
 preset (`u4/game/presets.ts`) off the character still chosen until the new
 one is made. `moveToSplit` moves the machine's keys out of the character's
-record once. `characters.ts markPlayed` and `ultima4.lastPlayed` (local)
-say whose settings the title opens in. The menus are
+record once, and gives each kept character the split's `moved` keys they
+lack (`U4_SPLIT`: `ranged: 'u4'`, how a character who never chose Ranged
+fought before). `characters.ts markPlayed` and `ultima4.lastPlayed` (local)
+say whose settings the title opens in, under a split only. The menus are
 `u4/game/settingsLists.ts`, the engine's lines arranged; the title's
 Settings and Manage Saves take theirs through `GameHooks.titleSettings`
 and `manageSavesLines`. Ultima V sets none of these, and plays as before:

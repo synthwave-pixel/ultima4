@@ -18,6 +18,7 @@ import {
   storedGameKeys,
   type FontChoice,
   type Options,
+  type SettingsSplit,
 } from '../../game/settings.ts';
 import type { Ranged } from './ranged.ts';
 
@@ -56,6 +57,17 @@ export const MACHINE_SETTINGS = [
 
 /** Ultima IV's defaults: the engine's, and Ultima V's ranged fights (Modern's and Story's; a missing one reads as Ultima IV's). */
 export const U4_DEFAULTS: Options & { ranged: Ranged } = { ...DEFAULTS, ranged: 'u5' };
+
+/**
+ * Ultima IV's split (main.ts; the owner's, 2026-12-15). A character kept from before it who never chose Ranged fought
+ * Ultima IV's way (no `ranged` read as 'u4'), and keeps that over the defaults' 'u5' (the final review, 2026-12-15).
+ */
+export const U4_SPLIT: SettingsSplit = {
+  game: GAME_SETTINGS,
+  machine: MACHINE_SETTINGS,
+  defaults: U4_DEFAULTS,
+  moved: { ranged: 'u4' },
+};
 
 export type SavedSettings = Partial<Pick<U4Options, (typeof GAME_SETTINGS)[number]>>;
 

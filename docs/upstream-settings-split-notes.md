@@ -20,11 +20,12 @@ Settings showed everything, and the Pause menu's lists were Ultima V's.
     is always the default's. None set: as before, the whole of the settings in one record.
   - `holdGameSettings(on)`: the game's keys not written while on (a new character being made).
   - `gameSettingsOf(o)`, `storedGameKeys()`, `moveToSplit()` (once: the machine's keys taken from the character in
-    use).
+    use; each kept character given the split's `moved` keys their record lacks, a default changed since kept as
+    they read it).
   - `useAlwaysScanlines(looks)`, `scanlinesAlways(t)`, `scanlinesOn(o)`: looks drawn with scanlines whatever the
     setting says. `ui/pageHooks.ts` asks `scanlinesOn`; the Scanlines line says On and changes nothing under them.
 - `game/storage.ts deleteCharacter`: under a split, the last character's settings are not copied to the machine's
-  record. `currentCharacter` prefers `characters.ts lastPlayed()` (`LAST_PLAYED_KEY`, set by `markPlayed` where a
+  record. Under a split only, `currentCharacter` prefers `characters.ts lastPlayed()` (`LAST_PLAYED_KEY`, set by `markPlayed` where a
   game is taken up at the title or made) over the newest save's character; `keyStore.ts` leaves it local.
 - `game/transfer.ts`: under a split, Export carries the game's keys alone; an added import starts from the split's
   defaults and the file's game keys (not the settings in play); a replace takes only the file's game keys.

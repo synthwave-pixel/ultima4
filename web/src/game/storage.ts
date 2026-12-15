@@ -307,8 +307,9 @@ export function currentCharacter(): string | null {
   migrate();
   const id = chosenCharacter();
   if (id !== null) return id;
-  // The one this machine played last, where there is one still kept; else the newest save's.
-  const latest = lastPlayed() ?? characters()[0]?.id ?? null;
+  // Under a split (Ultima IV's), the one this machine played last, where there is one still kept; else, and always
+  // without one (Ultima V's, which marks only some of its ways in), the newest save's.
+  const latest = (settingsSplit() ? lastPlayed() : null) ?? characters()[0]?.id ?? null;
   chooseCharacter(latest);
   return latest;
 }

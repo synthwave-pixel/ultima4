@@ -68,6 +68,15 @@ describe('the last-played character (the owner’s, 2026-12-15)', () => {
     expect(isSteamKey(charKey('a', 'settings'))).toBe(true);
   });
 
+  it('without a split (Ultima V) the title follows the newest save, not the mark', () => {
+    const b = keptCharacter('Bea', 1000, 'apple2');
+    const a = keptCharacter('Ann', 2000, 'c64');
+    markPlayed(b);
+    useSettingsSplit(null);
+    chooseCharacter(null);
+    expect(currentCharacter()).toBe(a);
+  });
+
   it('browsing characters keeps machine settings', () => {
     const a = keptCharacter('Ann', 2000, 'c64');
     const b = keptCharacter('Bea', 1000, 'apple2');

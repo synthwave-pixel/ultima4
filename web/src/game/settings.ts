@@ -10,7 +10,7 @@ import { storageKey } from '../brand.ts';
 import { INPUT_PACE_NAMES, type InputPace } from '../ui/holds.ts';
 import type { Suite } from '../audio/sfxKeys.ts';
 import type { Soundtrack } from '../audio/soundtracks.ts';
-import { charKey, chosenCharacter } from './characters.ts';
+import { characterIds, charKey, chosenCharacter } from './characters.ts';
 import { kept } from './keyStore.ts';
 import { KEYBOARDS, type KeyboardLayout } from './keyPlaces.ts';
 
@@ -490,6 +490,11 @@ export interface SettingsSplit {
   game: readonly string[];
   machine: readonly string[];
   defaults: Options;
+  /**
+   * Game keys as each character read them before the move, where their record lacks them (moveToSplit): a default
+   * that has changed since, kept for those who never chose it.
+   */
+  moved?: Readonly<Record<string, unknown>>;
 }
 
 let split: SettingsSplit | null = null;
@@ -546,13 +551,24 @@ export function storedGameKeys(): Set<string> {
 
 /**
  * Once, as the split is first used: the machine's record takes its keys from the character in use (what the player
- * has been setting, as each character's record held them all), and is marked moved. Their game keys stay as they are.
+ * has been setting, as each character's record held them all), and is marked moved. Their game keys stay as they are,
+ * each kept character's record given the split's `moved` keys it lacks.
  */
 export function moveToSplit(): void {
   if (!split) return;
   try {
     const machine = readRecord(SETTINGS_KEY) ?? {};
     if (machine.split === 1) return;
+    const moved = Object.entries(split.moved ?? {});
+    if (moved.length > 0) {
+      for (const each of characterIds()) {
+        const theirs = readRecord(charKey(each, 'settings')) ?? {};
+        const lacked = moved.filter(([key]) => theirs[key] === undefined);
+        if (lacked.length > 0) {
+          kept()?.setItem(charKey(each, 'settings'), JSON.stringify({ ...theirs, ...Object.fromEntries(lacked) }));
+        }
+      }
+    }
     const id = chosenCharacter();
     const theirs = id === null ? null : readRecord(charKey(id, 'settings'));
     const from = normaliseOptions({ ...machine, ...(theirs ?? {}) });
