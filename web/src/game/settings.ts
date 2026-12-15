@@ -465,10 +465,107 @@ export function normaliseOptions(from: Saved): Partial<Options> {
 }
 
 /**
+ * Settings split in two (a game's own, useSettingsSplit; Ultima IV's, the owner's 2026-12-15): `game`, the keys kept with
+ * the character (their record, a Steam key); `machine`, those kept with the machine (SETTINGS_KEY, local); `defaults`,
+ * what neither record says. A key in neither list is never stored and always the default's. None set (Ultima V's): the
+ * whole of the settings kept with the character chosen, or the machine's with none.
+ */
+export interface SettingsSplit {
+  game: readonly string[];
+  machine: readonly string[];
+  defaults: Options;
+}
+
+let split: SettingsSplit | null = null;
+/** While a new character is being made (holdGameSettings): the game keys not written to the character still chosen. */
+let held = false;
+
+/** Settings kept in two from now on (a game's entry), or as one again (null). */
+export function useSettingsSplit(to: SettingsSplit | null): void {
+  split = to;
+}
+
+/** The split in use, if any. */
+export function settingsSplit(): SettingsSplit | null {
+  return split;
+}
+
+/** Hold the game keys back from the character chosen (a new game being made: its preset is not theirs), or let them go. */
+export function holdGameSettings(on: boolean): void {
+  held = on;
+}
+
+/** Only these keys of `o`. */
+function pick(o: object, keys: readonly string[]): Record<string, unknown> {
+  const from = o as Record<string, unknown>;
+  return Object.fromEntries(keys.flatMap((k) => (from[k] === undefined ? [] : [[k, from[k]]])));
+}
+
+/** A record kept, read (null: none, or one that will not read). */
+function readRecord(key: string): Record<string, unknown> | null {
+  const raw = kept()?.getItem(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** The game's own keys of `o`, with a split; all of it with none. */
+export function gameSettingsOf(o: Partial<Options>): Partial<Options> {
+  return split ? pick(o, split.game) : { ...o };
+}
+
+/** The game keys the chosen character's record holds (none chosen, or no split: none). */
+export function storedGameKeys(): Set<string> {
+  const id = chosenCharacter();
+  if (!split || id === null) return new Set();
+  try {
+    return new Set(Object.keys(pick(readRecord(charKey(id, 'settings')) ?? {}, split.game)));
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Once, as the split is first used: the machine's record takes its keys from the character in use (what the player
+ * has been setting, as each character's record held them all), and is marked moved. Their game keys stay as they are.
+ */
+export function moveToSplit(): void {
+  if (!split) return;
+  try {
+    const machine = readRecord(SETTINGS_KEY) ?? {};
+    if (machine.split === 1) return;
+    const id = chosenCharacter();
+    const theirs = id === null ? null : readRecord(charKey(id, 'settings'));
+    const from = normaliseOptions({ ...machine, ...(theirs ?? {}) });
+    kept()?.setItem(SETTINGS_KEY, JSON.stringify({ ...pick(from, split.machine), split: 1 }));
+  } catch {
+    // Storage refused: the split reads what there is, and tries again next time.
+  }
+}
+
+/**
  * The saved settings over the defaults (storage may be missing or refuse): the chosen character's - or, where they
- * have none kept yet, the machine's.
+ * have none kept yet, the machine's. With a split, the machine's keys from the machine's record and the game's from
+ * the character's, over the split's defaults.
  */
 export function loadOptions(): Options {
+  if (split) {
+    const s = split;
+    const out: Options = { ...s.defaults };
+    try {
+      const machine = readRecord(SETTINGS_KEY);
+      if (machine) Object.assign(out, pick(normaliseOptions(machine as Saved), s.machine));
+      const id = chosenCharacter();
+      const theirs = id === null ? null : readRecord(charKey(id, 'settings'));
+      if (theirs) Object.assign(out, pick(normaliseOptions(theirs as Saved), s.game));
+    } catch {
+      return lookOffered({ ...s.defaults });
+    }
+    return lookOffered(out);
+  }
   try {
     const raw = kept()?.getItem(settingsKey()) ?? kept()?.getItem(SETTINGS_KEY);
     if (raw) return lookOffered({ ...DEFAULTS, ...normaliseOptions(JSON.parse(raw) as Saved) });
@@ -487,6 +584,12 @@ function lookOffered(o: Options): Options {
 
 export function saveOptions(o: Options): void {
   try {
+    if (split) {
+      kept()?.setItem(SETTINGS_KEY, JSON.stringify({ ...pick(o, split.machine), split: 1 }));
+      const id = chosenCharacter();
+      if (!held && id !== null) kept()?.setItem(charKey(id, 'settings'), JSON.stringify(pick(o, split.game)));
+      return;
+    }
     kept()?.setItem(settingsKey(), JSON.stringify(o));
   } catch {
     // Nowhere to keep them; they last the session.

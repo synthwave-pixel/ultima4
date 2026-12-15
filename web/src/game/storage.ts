@@ -17,7 +17,7 @@
 import { storageKey } from '../brand.ts';
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import { Win } from './frame.ts';
-import { SETTINGS_KEY } from './settings.ts';
+import { SETTINGS_KEY, settingsSplit } from './settings.ts';
 import { kept } from './keyStore.ts';
 import {
   characterIds,
@@ -319,7 +319,8 @@ export function deleteCharacter(id: string): void {
   const rest = characterIds().filter((other) => other !== id);
   try {
     const settings = kept().getItem(charKey(id, 'settings'));
-    if (rest.length === 0 && settings !== null) kept().setItem(SETTINGS_KEY, settings);
+    // With settings split (settings.ts useSettingsSplit) the machine's record holds the machine's keys alone: kept.
+    if (rest.length === 0 && settings !== null && !settingsSplit()) kept().setItem(SETTINGS_KEY, settings);
   } catch {
     /* the defaults will do */
   }
