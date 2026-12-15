@@ -805,9 +805,11 @@ journalScreen, journalHints).
 - **A boast is no clue (the owner's, after 12b).** A place's clues never count a humility question's Yes, which costs
   karma: a humble player can hear them all (journalPages.ts placeCount). The Yes is still taken down when said. Lord
   British's prisoner ("Are you a pirate?") was the case the pilot found.
-- **Locked doors and fields (the owner's, after 12c and 12d).** Valor's rune (a locked door and energy fields), Jhelom's
-  fighter, the Lycaeum's book and Empath Abbey's mystic armour (locked doors), and the places' line (some wait behind
-  locked doors), pinned by a walk of the places' maps (journalHints.ts THINGS_BARRED).
+- **Locked doors and fields (the owner's, after 12c and 12d; 2026-12-14).** The places' line says some wait behind locked
+  doors; Valor's rune's hint names its energy fields. No hint names a lock or a key: under Story and Modern each door the
+  quest needs is opened by a townsman (keptDoors.ts) - Jhelom's by its housekeeper, the Lycaeum's library by Lady Beth,
+  Empath Abbey's grove by Sir Simon - and Classic's players find their own way in. What bars each is pinned by a walk of
+  the places' maps (journalHints.ts THINGS_BARRED).
 - **How four dungeons are reached (the owner's, after 12d).** Pinned by a walk of WORLD.MAP from each mouth: Deceit's on
   a small isle, Covetous's a lone patch of shore walled in by mountains, Shame's in a hollow an inlet of the sea
   reaches: each "bring a ship"; Hythloth's in a valley no ship reaches, entered from below Lord British's castle; the Abyss's

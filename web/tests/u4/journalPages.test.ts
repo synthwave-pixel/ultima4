@@ -136,30 +136,26 @@ describe('what bars a rune or a companion (journalHints.ts RUNES_BARRED, COMPANI
       const i = t.monsters.talk.indexOf(1); // TLK_join's companion: the town's record 1
       expect([cls, barred(place)(t.monsters.x[i], t.monsters.y[i])]).toEqual([cls, COMPANIONS_BARRED[cls]]);
     }
-    // Classic's: a key to bring; Story's and Modern's, the housekeeper's to ask (keptDoors.test).
-    g.options.rules = 'classic';
-    expect(runeHint(g, 2)).toMatch(/a key, and a spell to clear the fields\.$/);
-    expect(runeHint(g, 0)).not.toMatch(/locked/);
-    expect(companionHint(g, 2)).toMatch(/A locked door stands in the way: bring a key\.$/);
-    expect(companionHint(g, 0)).not.toMatch(/locked/);
+    // No hint names a lock or a key (the owner's, 2026-12-14): Story's and Modern's are opened by townsfolk
+    // (keptDoors.ts), and Classic's players find their own way in. Valor's fields, which want a spell in every mode, are.
+    for (const rules of ['classic', 'story'] as const) {
+      g.options.rules = rules;
+      expect(runeHint(g, 2)).toMatch(/ Energy fields stand in the way: a spell clears them\.$/);
+      for (const h of [runeHint(g, 2), runeHint(g, 0), companionHint(g, 2), companionHint(g, 0)]) expect(h).not.toMatch(/locked|key/i);
+    }
     expect(hints(g).places).toMatch(/locked doors/);
-    g.options.rules = 'story';
-    expect(runeHint(g, 2)).toMatch(/the housekeeper keeps its key, and a spell clears the fields\.$/);
-    expect(companionHint(g, 2)).toMatch(/the housekeeper keeps its key\.$/);
   });
   it('is what the places’ maps put between the way in and each thing Search finds there (THINGS_BARRED), and the hints say so', () => {
     const { g } = party(1);
     for (const f of exe.items.search.finds.filter((f) => f.place > 0 && f.what !== 'rune'))
       expect([f.what, barred(f.place)(f.x, f.y)]).toEqual([f.what, THINGS_BARRED[f.what]]);
     expect(THINGS_BARRED).toEqual({ book: 'key', mysticArmour: 'key' });
-    const locked = /A locked door stands in the way: bring a key\.$/;
-    expect(thingHint(g, ITEM_TELLERS.book, THINGS_BARRED.book)).toMatch(locked);
-    expect(thingHint(g, THING_TELLERS.mysticArmour, THINGS_BARRED.mysticArmour)).toMatch(locked);
-    expect(thingHint(g, THING_TELLERS.telescope, THINGS_BARRED.telescope)).not.toMatch(/locked/);
-    // The journal's own lines carry it: the book's (the items' page) and the mystic armour's (the things' page).
+    // Named by no hint (the owner's, 2026-12-14): the library and the grove are opened by Lady Beth and Sir Simon.
+    const locked = /locked|key/i;
+    expect(thingHint(g, ITEM_TELLERS.book, THINGS_BARRED.book)).not.toMatch(locked);
+    expect(thingHint(g, THING_TELLERS.mysticArmour, THINGS_BARRED.mysticArmour)).not.toMatch(locked);
     const hintsOf = (name: string): string[] => page(g, name).map((l) => l.hint ?? '');
-    expect(hintsOf('Three relics').filter((h) => locked.test(h))).toHaveLength(1);
-    expect(hintsOf('Other things').filter((h) => locked.test(h))).toHaveLength(1);
+    expect([...hintsOf('Three relics'), ...hintsOf('Other things')].filter((h) => /locked door/.test(h))).toEqual([]);
   });
 });
 

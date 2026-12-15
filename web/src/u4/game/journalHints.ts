@@ -9,7 +9,6 @@
  * words are the port's.
  */
 
-import { KEPT_PLACE } from './keptDoors.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { readTalk } from '../data/talk.ts';
 import { dungeonSpells, type CalledSpell } from './dungeonSpells.ts';
@@ -257,19 +256,11 @@ export const COMPANIONS_BARRED: Readonly<Partial<Record<number, Barred>>> = { 2:
 export const THINGS_BARRED: Readonly<Partial<Record<string, Barred>>> = { book: 'key', mysticArmour: 'key' };
 
 /**
- * What a hint adds for a thing or person behind a locked door, or fields too; `kept`, where the door is one Jhelom's
- * housekeeper leaves unbarred under Story and Modern (keptDoors.ts), his to ask rather than a key to bring.
+ * What a hint adds for a thing or person so barred: the energy fields, which want a spell in every mode. A locked door
+ * is named by none (the owner's, 2026-12-14): under Story and Modern a townsman opens each (keptDoors.ts), and Classic's
+ * players find their own way in.
  */
-const barredHint = (b: Barred | undefined, kept = false): string => {
-  const key = kept ? 'the housekeeper keeps its key' : 'bring a key';
-  return b === 'key'
-    ? ` A locked door stands in the way: ${key}.`
-    : b === 'keyAndFields'
-      ? ` A locked door and energy fields stand in the way: ${key}, and ${kept ? 'a spell clears' : 'a spell to clear'} the fields.`
-      : '';
-};
-/** Whether place `place`'s locked door is one its housekeeper keeps, under the rules in play (keptDoors.ts: Jhelom's). */
-const keptAt = (g: U4Game, place: number): boolean => g.options.rules !== 'classic' && place === KEPT_PLACE;
+const barredHint = (b: Barred | undefined): string => (b === 'keyAndFields' ? ' Energy fields stand in the way: a spell clears them.' : '');
 
 /**
  * Where a virtue's rune lies: who knows, till their words are heard (journal.ts runeHeard; the owner's, 2026-12-10: the
@@ -278,7 +269,7 @@ const keptAt = (g: U4Game, place: number): boolean => g.options.rules !== 'class
  */
 export function runeHint(g: U4Game, v: number): string {
   const row = g.data.exe.items.search.runes.find((r) => r.bit === 1 << v);
-  const barred = barredHint(RUNES_BARRED[v], !!row && keptAt(g, row.place));
+  const barred = barredHint(RUNES_BARRED[v]);
   if (!runeHeard(g, v)) return `${ask(g, RUNE_TELLERS[v])} knows where its rune lies.${barred}`;
   return `Its rune lies hidden in ${row ? placeCalled(g, row.place) : ''}.${barred}`;
 }
@@ -553,5 +544,5 @@ export function tips(g: U4Game): Tip[] {
 /** A companion's hint: their calling, town and virtue. */
 export function companionHint(g: U4Game, cls: number): string {
   const exe = g.data.exe;
-  return `A ${exe.classNames[cls].toLowerCase()} of ${placeCalled(g, 5 + cls)}, who joins one of enough ${exe.names[151 + cls]}.${barredHint(COMPANIONS_BARRED[cls], keptAt(g, 5 + cls))}`;
+  return `A ${exe.classNames[cls].toLowerCase()} of ${placeCalled(g, 5 + cls)}, who joins one of enough ${exe.names[151 + cls]}.${barredHint(COMPANIONS_BARRED[cls])}`;
 }

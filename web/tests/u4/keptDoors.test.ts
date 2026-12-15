@@ -181,10 +181,137 @@ describe("Jhelom's locked doors, kept by its housekeeper (keptDoors.ts)", () => 
     expect([...stubs].filter((k) => g.words.forStub(k, false))).toEqual(known);
   });
 
-  it('are what the journal’s Valor and Geoffrey hints point to, under Story and Modern', () => {
+  it('are named by no journal hint: Valor’s gives only its fields, Geoffrey’s nothing', () => {
     const { g } = inJhelom('story');
-    expect(runeHint(g, 2)).toMatch(/the housekeeper keeps its key, and a spell clears the fields\.$/);
-    expect(companionHint(g, 2)).toMatch(/A locked door stands in the way: the housekeeper keeps its key\.$/);
-    expect(runeHint(g, 0)).not.toMatch(/locked|housekeeper/);
+    expect(runeHint(g, 2)).toMatch(/ Energy fields stand in the way: a spell clears them\.$/);
+    expect(runeHint(g, 2)).not.toMatch(/locked|key|housekeeper/i);
+    expect(companionHint(g, 2)).not.toMatch(/locked|key|housekeeper/i);
+  });
+});
+
+describe('the Lycaeum library and the Abbey grove, opened by Lady Beth and Sir Simon (keptDoors.ts)', () => {
+  const [LYCAEUM, EMPATH, PAWS] = [2, 3, 13];
+  const BETH = 2; // Lady Beth Frasier's record
+  const SIMON = 12; // Sir Simon's, in Paws
+  const LIBRARY: [number, number] = [8, 12];
+  const GROVE: [number, number] = [15, 6];
+  const BOOK = 6 * 32 + 6;
+  const ARMOUR = 4 * 32 + 22;
+
+  /** A party of one entering `place` under `rules`, its people still: the map, and the squares reached from the way in. */
+  function at(place: number, rules: Rules, g = new U4Game(data, new FakePlatform())): { g: U4Game; reached: () => Set<number> } {
+    g.options.input = 'controller';
+    g.options.rules = rules;
+    g.s.size = 1;
+    [g.s.x, g.s.y] = data.exe.places[place - 1];
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+    g.random = () => 0xfe;
+    const start = g.s.y * 32 + g.s.x;
+    const reached = (): Set<number> => {
+      const map = g.town!.map;
+      const seen = new Set([start]);
+      const todo = [start];
+      while (todo.length) {
+        const i0 = todo.pop()!;
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const [x, y] = [(i0 % 32) + dx, Math.floor(i0 / 32) + dy];
+          const i = y * 32 + x;
+          if (x < 0 || y < 0 || x > 31 || y > 31 || seen.has(i)) continue;
+          if (walkable(map[i]) || map[i] === DOOR) {
+            seen.add(i);
+            todo.push(i);
+          }
+        }
+      }
+      return seen;
+    };
+    return { g, reached };
+  }
+  const door = (g: U4Game, [x, y]: [number, number]): number => g.town!.map[y * 32 + x];
+
+  /** Lady Beth asked of her province, and her question answered `answer`; what was said. */
+  async function askBeth(g: U4Game, p: FakePlatform, answer: 'Yes' | 'No'): Promise<string> {
+    const i = slotOf(g, BETH);
+    [g.s.x, g.s.y] = [g.monsters.x[i], g.monsters.y[i] + 1];
+    const before = p.log.length;
+    steps(g, p, ['Job', 'Rule', 'Province', answer, 'Take leave']);
+    await talkTo(g, 'N');
+    return p.log.slice(before).replace(/\s+/g, ' ');
+  }
+
+  /** Sir Simon, in Paws, asked of the mystics (the word heard of Zircon) and his question answered Yes. */
+  async function askSimon(g: U4Game, p: FakePlatform): Promise<string> {
+    g.words.learn(g, 'the mystic weapons');
+    const i = slotOf(g, SIMON);
+    [g.s.x, g.s.y] = [g.monsters.x[i] - 1, g.monsters.y[i]];
+    const before = p.log.length;
+    steps(g, p, ['Mystic', 'Yes', 'Take leave']);
+    await talkTo(g, 'E');
+    return p.log.slice(before).replace(/\s+/g, ' ');
+  }
+
+  it('are the two places’ only locked doors, the book and the mystic armour behind them', () => {
+    for (const [place, d, thing] of [
+      [LYCAEUM, LIBRARY, BOOK],
+      [EMPATH, GROVE, ARMOUR],
+    ] as const) {
+      const { g, reached } = at(place, 'story');
+      const locked = [...g.town!.map.keys()].filter((i) => g.town!.map[i] === LOCKED);
+      expect(locked).toEqual([d[1] * 32 + d[0]]);
+      expect(reached().has(thing)).toBe(false);
+    }
+  });
+
+  for (const rules of ['story', 'modern'] as Rules[])
+    it(`open the library once Lady Beth is told the party seeks truth, under ${rules}`, async () => {
+      const p = new FakePlatform();
+      const { g, reached } = at(LYCAEUM, rules, new U4Game(data, p));
+      const said = await askBeth(g, p, 'Yes');
+      expect(said).toMatch(/Then may thou find it! She says: The library is now open to you\./);
+      expect(door(g, LIBRARY)).toBe(DOOR);
+      expect(reached().has(BOOK)).toBe(true);
+    });
+
+  it('keep the library locked where the party seeks no truth, and under Classic', async () => {
+    const p = new FakePlatform();
+    const { g } = at(LYCAEUM, 'story', new U4Game(data, p));
+    expect(await askBeth(g, p, 'No')).not.toMatch(/library/);
+    expect(door(g, LIBRARY)).toBe(LOCKED);
+    const q = new FakePlatform();
+    const { g: c } = at(LYCAEUM, 'classic', new U4Game(data, q));
+    expect(await askBeth(c, q, 'Yes')).not.toMatch(/library/);
+    expect(door(c, LIBRARY)).toBe(LOCKED);
+  });
+
+  it('keep the library open on the next visit, and in a save taken up again', async () => {
+    const p = new FakePlatform();
+    const { g } = at(LYCAEUM, 'story', new U4Game(data, p));
+    await askBeth(g, p, 'Yes');
+    leave(g, () => {});
+    at(LYCAEUM, 'story', g);
+    expect(door(g, LIBRARY)).toBe(DOOR);
+    leave(g, () => {});
+    const h = new U4Game(data, new FakePlatform());
+    restoreU4(h, parseU4(JSON.stringify(serializeU4(g))));
+    at(LYCAEUM, 'story', h);
+    expect(door(h, LIBRARY)).toBe(DOOR);
+  });
+
+  it('open the Abbey grove once Sir Simon, in Paws, has sent the party there; never under Classic', async () => {
+    for (const rules of ['story', 'modern', 'classic'] as Rules[]) {
+      const p = new FakePlatform();
+      const { g } = at(PAWS, rules, new U4Game(data, p));
+      expect(await askSimon(g, p)).toMatch(/The mystic armour lies in the center of the oak grove!/);
+      leave(g, () => {});
+      const { reached } = at(EMPATH, rules, g);
+      expect([rules, door(g, GROVE)]).toEqual([rules, rules === 'classic' ? LOCKED : DOOR]);
+      expect(reached().has(ARMOUR)).toBe(rules !== 'classic');
+    }
   });
 });

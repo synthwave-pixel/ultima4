@@ -429,8 +429,11 @@ updated with this release.
   Presto's and Swindrik's among the reagents.
 - **Towns**: one of each named person, the rest stand-ins; a topic asked
   of one is asked of all who share it; Health only where it leads.
-- **Jhelom**: its housekeeper, asked of the strange room, leaves its
-  locked doors unbarred (Story and Modern).
+- **Locked doors the quest needs** are opened for you in Story and
+  Modern, never picked: Jhelom's housekeeper, asked of the strange room,
+  leaves its doors unbarred; Lady Beth, told you seek truth, opens the
+  Lycaeum's library; Sir Simon, sending you to the mystic armour, has the
+  Abbey's grove opened.
 - **The journal**: more of the shrines' whereabouts are taken down; a
   stone named by its virtue is heard of; a rune's whereabouts, once told,
   are on its line, and its hint names who knows until then.

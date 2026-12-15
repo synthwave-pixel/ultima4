@@ -14,7 +14,7 @@
  * What is said is learnt from as it is shown.
  */
 
-import { KEPT_LINE, keepsDoors, openKept } from './keptDoors.ts';
+import { keeperAnswered } from './keptDoors.ts';
 import { choose, amount, restoreView, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import { K, Pad } from '../../game/io.ts';
@@ -270,6 +270,12 @@ async function question(g: U4Game, r: TalkRecord, slot: number): Promise<boolean
     await says(g, r.no, moved);
   }
   return yes;
+}
+
+/** Where townsman `slot`'s answer `said` opens doors they keep (keptDoors.ts), the doors opened and their line said. */
+async function keptBy(g: U4Game, r: TalkRecord, slot: number, said: string): Promise<void> {
+  const line = keeperAnswered(g, slot, said);
+  if (line) await says(g, `${r.pronoun} says: ${line}`);
 }
 
 /**
@@ -684,15 +690,14 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
       if (lead) pay(g, lead, say);
       await answer(g, r, nameOf(g, slot, r), said, movedSince(g, before));
       // Jhelom's housekeeper on the strange room: its doors left unbarred (keptDoors.ts; Story and Modern).
-      if (keepsDoors(g, slot, said)) {
-        openKept(g);
-        await says(g, KEPT_LINE);
-      }
+      await keptBy(g, r, slot, said);
     }
     // A riddle asked in a topic's answer (Publius's), else after the question, or its Yes (topicRules.ts RIDDLES).
     if (said === 'keyword1') guessed = await guess(g, r, slot, 'keyword1');
     if (!guessed && r.questionAfter && TOPIC_OF[said] === r.questionAfter) {
       const yes = await question(g, r, slot);
+      // Lady Beth's library, Sir Simon's grove: opened on Yes (keptDoors.ts; Story and Modern).
+      if (yes) await keptBy(g, r, slot, 'yes');
       if (yes !== null) guessed = await guess(g, r, slot, yes ? 'yes' : 'question');
     }
   }
