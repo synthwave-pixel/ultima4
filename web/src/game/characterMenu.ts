@@ -162,7 +162,7 @@ export async function manageSavesMenu(
       {
         label: 'Load save',
         key: 0x4c,
-        note: 'A character’s last save, or one before.',
+        note: "A character's last save, or one before.",
         enabled: kept,
         act: async () => {
           loaded = await loadSave(g, box);
