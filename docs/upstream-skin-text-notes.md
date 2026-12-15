@@ -31,13 +31,29 @@ line) in `dim`:
 
 | Look                       | Lettering                                       | Greyed lines                         |
 | -------------------------- | ----------------------------------------------- | ------------------------------------ |
-| PC CGA                     | the CGA's light grey                            | cyan                                 |
-| Apple Color                | the Apple's white                               | the Apple's blue                     |
+| PC CGA                     | the CGA's light grey                            | dark grey, half its white            |
+| Apple Color                | the Apple's white                               | grey, half its white                 |
 | Apple //e, //c             | the monitor's tint                              | half the tint, the frame's dark line |
 | Upgrade VGA                | its palette's first sixteen                     | its palette's first sixteen          |
 | C64 (`c64Look.ts c64Skin`) | the nearest of the C64's sixteen, by EGA colour | the C64's light grey                 |
 
 PC EGA has no skin and keeps 1985's own.
+
+A greyed line reads as grey (or as the monitor's darker tint) in every look, never in a colour (the owner's,
+2026-12-15): where a look's palette has no grey, `machineSkin` takes half its white, its palette set aside for once.
+
+## A flat frame's caps
+
+The border's caps (IBM.CH 1 and 2, its wedge in the frame's blue, and the two white lines `screen.ts cap` draws to join
+it to the bar) are no part of the frame's classes (`chromeCells`): the copper draws them itself (`cutCaps`, `capOf`).
+A skin's flat frame (`flatFrame`) drew none, so they showed as the page left them - the wedge in the lettering's ink
+and the lines in the EGA's white, white tips on the //e's green (the owner's, 2026-12-15).
+
+- `flatFrame` now finds each cap beside a bar (`capOnPage`, the test `capsInText` made, now shared) and draws its cell
+  as the colour page has it: blue the skin's blue, white its white, the rest black. The prompts' arrows (`textCaps`)
+  are drawn as before.
+- Ultima V's skins draw a flat frame through the same code, so their caps change the same way. The copper (no skin) is
+  untouched.
 
 ## For Ultima V
 

@@ -2124,6 +2124,35 @@ export class Framebuffer {
             colour.push(c === 1 ? blue : white);
           }
       });
+      // The border's caps, which the classes leave out for the copper to draw (cutCaps), the prompts' arrows apart
+      // (textCaps, below): as the colour page has them, beside the bar they end - its blue the skin's blue, the white
+      // of their joining lines its white, the rest black (the owner's, 2026-12-15: white tips on the //e's).
+      const p = this.pages[0];
+      const rows = this.fonts[0].rows;
+      const cols = WIDTH / 8;
+      const prompts = new Set(this.textCaps.map(({ cx, cy }) => cy * cols + cx));
+      const barAt = (cx: number, cy: number): boolean => {
+        if (cx < 0 || cx >= cols) return false;
+        for (let y = cy * 8; y < cy * 8 + 8; y++)
+          for (let x = cx * 8; x < cx * 8 + 8; x++) if (entry.cells[y * WIDTH + x] === 1) return true;
+        return false;
+      };
+      for (let cy = 0; cy < HEIGHT / 8; cy++)
+        for (let cx = 0; cx < cols; cx++) {
+          if (prompts.has(cy * cols + cx)) continue;
+          const side = capOnPage(p, rows, cx, cy);
+          if (!side || !barAt(side === 2 ? cx - 1 : cx + 1, cy)) continue;
+          for (let y = cy * 8; y < cy * 8 + 8; y++)
+            for (let x = cx * 8; x < cx * 8 + 8; x++) {
+              const k = p[y * WIDTH + x];
+              const v = k === 1 ? blue : k === 15 ? white : EGA_RGBA[0];
+              for (let dy = 0; dy < HI; dy++)
+                for (let dx = 0; dx < HI; dx++) {
+                  at.push((y * HI + dy) * HI_WIDTH + x * HI + dx);
+                  colour.push(v);
+                }
+            }
+        }
       flat = { at: Uint32Array.from(at), colour: Uint32Array.from(colour) };
       entry.flat.set(key, flat);
     }
@@ -2315,27 +2344,10 @@ export class Framebuffer {
     const rows = this.fonts[0].rows;
     const caps: { cx: number; cy: number; side: number }[] = [];
     for (const [cx, r1, , r2] of this.textAreas())
-      for (let cy = r1; cy <= r2 && cy < HEIGHT / 8; cy++)
-        for (const side of [1, 2]) {
-          // As capIn has it: the glyph's ink the border's blue or the white of its joining lines, none of the blue
-          // beside it, and blue for most of it.
-          let blue = 0;
-          let fits = true;
-          for (let r = 0; r < 8 && fits; r++)
-            for (let c = 0; c < 8; c++) {
-              const k = p[(cy * 8 + r) * WIDTH + cx * 8 + c];
-              const ink = (rows[side * 8 + r] & (0x80 >> c)) !== 0;
-              if (ink ? k !== 1 && k !== 15 : k === 1) {
-                fits = false;
-                break;
-              }
-              if (k === 1) blue++;
-            }
-          if (fits && blue >= 16) {
-            caps.push({ cx, cy, side });
-            break;
-          }
-        }
+      for (let cy = r1; cy <= r2 && cy < HEIGHT / 8; cy++) {
+        const side = capOnPage(p, rows, cx, cy);
+        if (side) caps.push({ cx, cy, side });
+      }
     return caps;
   }
 
@@ -2732,6 +2744,30 @@ const ARROW_LENGTH = 6 * HI;
  * The column of the bar a cap at text column `cx` is drawn from (colour page pixels): two EGA pixels back along the
  * bar from the cap's cell, before what the EPX doubling rounded where the bar met it.
  */
+/**
+ * Which of the border's caps cell (cx, cy) of colour page `p` holds (2 or 1; 0 none), as capIn has it from the
+ * classes: the glyph's ink (`rows`, IBM.CH's) the border's blue or the white of its joining lines, none of the blue
+ * beside it, and blue for most of it.
+ */
+function capOnPage(p: Uint8Array, rows: Uint8Array, cx: number, cy: number): number {
+  for (const side of [1, 2]) {
+    let blue = 0;
+    let fits = true;
+    for (let r = 0; r < 8 && fits; r++)
+      for (let c = 0; c < 8; c++) {
+        const k = p[(cy * 8 + r) * WIDTH + cx * 8 + c];
+        const ink = (rows[side * 8 + r] & (0x80 >> c)) !== 0;
+        if (ink ? k !== 1 && k !== 15 : k === 1) {
+          fits = false;
+          break;
+        }
+        if (k === 1) blue++;
+      }
+    if (fits && blue >= 16) return side;
+  }
+  return 0;
+}
+
 const capBase = (cx: number, side: number): number => (side === 2 ? cx * 8 * HI - 1 - 2 * HI : (cx + 1) * 8 * HI + 2 * HI);
 
 /**
