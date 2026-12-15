@@ -2157,13 +2157,17 @@ export class Framebuffer {
       entry.flat.set(key, flat);
     }
     for (let i = 0; i < flat.at.length; i++) out[flat.at[i]] = flat.colour[i];
-    // The log's prompts, the border's caps it prints (capsInText), the frame's blue too.
-    const [p, blue] = [this.pages[0], rgba(skin.blue)];
+    // The log's prompts, the border's caps it prints (capsInText), the frame's blue too - and a cap's white lines (the
+    // log's foot, where its bar ends) its white.
+    const [p, blue, white] = [this.pages[0], rgba(skin.blue), rgba(skin.white)];
     for (const { cx, cy } of this.textCaps)
       for (let y = cy * 8; y < cy * 8 + 8; y++)
-        for (let x = cx * 8; x < cx * 8 + 8; x++)
-          if (p[y * WIDTH + x] === 1)
-            for (let dy = 0; dy < HI; dy++) out.fill(blue, (y * HI + dy) * HI_WIDTH + x * HI, (y * HI + dy) * HI_WIDTH + x * HI + HI);
+        for (let x = cx * 8; x < cx * 8 + 8; x++) {
+          const k = p[y * WIDTH + x];
+          if (k !== 1 && k !== 15) continue;
+          const v = k === 1 ? blue : white;
+          for (let dy = 0; dy < HI; dy++) out.fill(v, (y * HI + dy) * HI_WIDTH + x * HI, (y * HI + dy) * HI_WIDTH + x * HI + HI);
+        }
   }
 
   /** The frame's tone: the place's (chromeTone) - Remastered's copper's alone, a set's own frame being flat. */

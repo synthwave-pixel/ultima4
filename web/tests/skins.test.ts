@@ -488,10 +488,17 @@ describe("a skin's frame", () => {
     rows.set([0x80, 0xc0, 0xe0, 0xf0, 0xf0, 0xe0, 0xc0, 0x80], 2 * 8);
     const capFonts = [{ rows }, { rows: new Uint8Array(128 * 8) }];
     const green = SKIN_SPECS.apple2e!.colours.frame;
-    for (const enhanced of [true, false]) {
+    // Where a text window's first column holds the cap (the log's foot, where its bar ends): a prompt's arrow's cell.
+    for (const [enhanced, inText] of [
+      [true, false],
+      [false, false],
+      [true, true],
+      [false, true],
+    ]) {
       const fb = new Framebuffer(new Uint8Array(512 * 128), capFonts);
       fb.chrome = enhanced;
       fb.chromeAlso = [[0, 0, 319, 199]];
+      if (inText) fb.textAreas = () => [[9, 0, 39, 23]];
       fb.fill(0, 0, 319, 199, 0);
       fb.fill(0, 0, 71, 6, 1); // the bar, cells 0-8 of the top row
       fb.fill(0, 7, 71, 7, 15); // its rim
@@ -502,7 +509,7 @@ describe("a skin's frame", () => {
       const out = shown(fb);
       const seen = new Set<number>();
       for (let y = 0; y < 8 * HI; y++) for (let x = 9 * 8 * HI; x < 10 * 8 * HI; x++) seen.add(out[y * HI_WIDTH + x]);
-      const name = enhanced ? 'Enhanced' : 'Retro';
+      const name = `${enhanced ? 'Enhanced' : 'Retro'}${inText ? ', in a text window' : ''}`;
       expect(seen.has(rgbaOf(green.blue)), `${name}: the wedge in the frame's blue`).toBe(true);
       expect(seen.has(rgbaOf(green.white)), `${name}: its lines in the frame's white`).toBe(true);
       for (const v of seen) expect([rgbaOf(green.blue), rgbaOf(green.white), EGA_RGBA[0]], `${name}: 0x${v.toString(16)}`).toContain(v);

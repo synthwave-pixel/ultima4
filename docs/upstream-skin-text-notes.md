@@ -51,7 +51,7 @@ and the lines in the EGA's white, white tips on the //e's green (the owner's, 20
 
 - `flatFrame` now finds each cap beside a bar (`capOnPage`, the test `capsInText` made, now shared) and draws its cell
   as the colour page has it: blue the skin's blue, white its white, the rest black. The prompts' arrows (`textCaps`)
-  are drawn as before.
+  had their blue in it before; now a cap's white lines there (the log's foot, where its bar ends) take its white too.
 - Ultima V's skins draw a flat frame through the same code, so their caps change the same way. The copper (no skin) is
   untouched.
 
