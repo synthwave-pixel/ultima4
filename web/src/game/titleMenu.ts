@@ -12,7 +12,7 @@
 import { GAME_NAME } from '../brand.ts';
 import { Colour } from '../ui/colours.ts';
 import { desktopModeWay } from '../ui/updates.ts';
-import { chooseCharacter, MAX_CHARACTERS } from './characters.ts';
+import { chooseCharacter, markPlayed, MAX_CHARACTERS } from './characters.ts';
 import { TICK_MS } from './effects.ts';
 import type { GameCore } from './gameCore.ts';
 import { asPad, upper } from './input.ts';
@@ -438,6 +438,7 @@ export class TitleMenu {
           }
           this.useCharacter(who.id);
           saveCodec().restore(g, who.data, true);
+          markPlayed(who.id);
           return;
         }
         case 0x43: {
@@ -485,6 +486,7 @@ export class TitleMenu {
             // Load save: that character's, that save of theirs taken up, as Journey Onward takes up their last.
             this.useCharacter(managed.id);
             saveCodec().restore(g, managed.data, true);
+            markPlayed(managed.id);
             return;
           }
           if (managed === 'deleted') this.useCharacter(null);

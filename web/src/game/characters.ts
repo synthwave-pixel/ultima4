@@ -115,6 +115,31 @@ export function newCharacter(): string {
   return id;
 }
 
+/**
+ * Which character this machine played last (the owner's, 2026-12-15): kept with the machine, not Steam's (isSteamKey:
+ * it says what this device last played), so the title opens in their settings rather than the newest save's.
+ */
+export const LAST_PLAYED_KEY = storageKey('lastPlayed');
+
+/** Character `id` the one this machine played last: as a game of theirs is taken up, or they are made. */
+export function markPlayed(id: string): void {
+  try {
+    kept().setItem(LAST_PLAYED_KEY, id);
+  } catch {
+    /* nowhere to keep it: the newest save's character stands for it */
+  }
+}
+
+/** The character this machine played last, where they are still kept; else null. */
+export function lastPlayed(): string | null {
+  try {
+    const id = kept().getItem(LAST_PLAYED_KEY);
+    return id !== null && (made.has(id) || characterIds().includes(id)) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Character `id` the one in play (null: none chosen, the latest stands for it). */
 export function chooseCharacter(id: string | null): void {
   chosen = id;

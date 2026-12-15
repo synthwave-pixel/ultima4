@@ -12,7 +12,7 @@
 
 import { newVirtueState } from './virtue.ts';
 import { newJournalState } from './journal.ts';
-import { chooseCharacter, newCharacter } from '../../game/characters.ts';
+import { chooseCharacter, markPlayed, newCharacter } from '../../game/characters.ts';
 import type { Effects } from '../../game/io.ts';
 import { titleShown } from '../../game/menu.ts';
 import { saveOptions } from '../../game/settings.ts';
@@ -356,7 +356,9 @@ export class U4Title {
     }
     if (made) {
       forgetCharacter(g);
-      chooseCharacter(newCharacter());
+      const id = newCharacter();
+      chooseCharacter(id);
+      markPlayed(id);
       saveOptions(g.options);
       localSave.write(g);
     }

@@ -27,6 +27,7 @@ import {
   forgetMade,
   freshId,
   haveCharacterList,
+  lastPlayed,
   MAX_CHARACTERS,
   newCharacter,
   writeCharacterIds,
@@ -306,7 +307,8 @@ export function currentCharacter(): string | null {
   migrate();
   const id = chosenCharacter();
   if (id !== null) return id;
-  const latest = characters()[0]?.id ?? null;
+  // The one this machine played last, where there is one still kept; else the newest save's.
+  const latest = lastPlayed() ?? characters()[0]?.id ?? null;
   chooseCharacter(latest);
   return latest;
 }
