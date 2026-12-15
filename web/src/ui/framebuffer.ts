@@ -235,6 +235,14 @@ const MARK_COLOURS: Record<Mark, [number[], number[]]> = {
   ],
 };
 
+/**
+ * The marks' two colours as EGA colour numbers, for a look that letters in its own (textInk, Ultima IV's period looks):
+ * each the look's version of it - the nearest its machine has - and where the two come out one, the second its half.
+ */
+const MARK_EGA: Record<Mark, [number, number]> = { attack: [4, 6], spell: [5, 9], heal: [10, 2], direction: [15, 15] };
+/** The burst's body (a blow's, magic's) and its rim as EGA colour numbers, for such a look; its centre the body's half. */
+const BURST_EGA = { blow: [4, 12], magic: [9, 11] } as const;
+
 /** A colour-page pixel (RGBA in memory order) at half its brightness: a rim's half black over what is there. */
 function halfDark(v: number): number {
   const half = (sh: number): number => ((v >>> sh) & 0xff) >> 1;
@@ -553,6 +561,14 @@ export class Framebuffer {
     return this.textInk ? this.textInk[c & 15] : colourRGBA(c);
   }
 
+  /**
+   * A colour number as a fight's marks show it (the turn's outline: Screen's marker): as the lettering does, so the
+   * outline is in the colour the panel letters that member in.
+   */
+  inkRGBA(c: number): number {
+    return this.textRGBA(c);
+  }
+
   private block(page: Uint32Array, x: number, y: number, rgba: number): void {
     const o = y * HI * HI_WIDTH + x * HI;
     for (let r = 0; r < HI; r++) {
@@ -782,12 +798,20 @@ export class Framebuffer {
         if (!cells.has(next)) rim.add(next);
       }
     for (const at of rim) fill(at, 0, true);
-    const [from, to] = MARK_COLOURS[mark];
+    const [from, to] = this.markColours(mark);
     const k = (1 - Math.cos((2 * Math.PI * (ms % 1000)) / 1000)) / 2;
     const [r, gr, b] = [0, 1, 2].map((i) => Math.round(from[i] + (to[i] - from[i]) * k));
     const colour = (0xff000000 | (b << 16) | (gr << 8) | r) >>> 0;
     for (const at of cells) fill(at, colour, false);
     this.dirty = true;
+  }
+
+  /** A mark's two colours as [r, g, b]: the port's own, or a look's version of them (MARK_EGA). */
+  private markColours(mark: Mark): [number[], number[]] {
+    if (!this.textInk) return MARK_COLOURS[mark];
+    const parts = (v: number): number[] => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff];
+    const [a, b] = MARK_EGA[mark].map((c) => this.textInk![c]);
+    return [parts(a), parts(a === b && mark !== 'direction' ? halfDark(a) : b)];
   }
 
   /**
@@ -803,7 +827,7 @@ export class Framebuffer {
     const [hw, hh, r] = [2.5 * g, 3.5 * g, 1.5 * g]; // its half width and half height, and its corners' radius
     const lo = VIEW_LEFT * HI;
     const hi = (VIEW_RIGHT + 1) * HI;
-    const red = (0xff000000 | (36 << 16) | (36 << 8) | 228) >>> 0;
+    const red = this.textInk ? this.textInk[4] : (0xff000000 | (36 << 16) | (36 << 8) | 228) >>> 0;
     // The mark, a game pixel wide: its stroke from a game pixel below the badge's top to just below its middle, its dot
     // below that.
     const punched = (px: number, py: number): boolean =>
@@ -860,7 +884,9 @@ export class Framebuffer {
     }
     if (this.covered) this.uncover();
     this.cover(left, top, size, size);
-    const [centre, body, rim] = magic ? BURST_BLUE : BURST_RED;
+    const ink = this.textInk;
+    const [b, r] = magic ? BURST_EGA.magic : BURST_EGA.blow;
+    const [centre, body, rim] = ink ? [halfDark(ink[b]), ink[b], ink[r]] : magic ? BURST_BLUE : BURST_RED;
     const radius = [0, 2.6, 4.6, 6.8][frame] ?? 6.8;
     const inner = frame === 3 ? 4.6 : frame === 2 ? 3.0 : 0;
     for (let py = 0; py < 16; py++)

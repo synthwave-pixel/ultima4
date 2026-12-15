@@ -21,7 +21,6 @@ import { bitPicture, picture, type Picture } from '../data/images.ts';
 import { TileAnimator, type TileEffects } from './animate.ts';
 import { menuUp } from './pageMenu.ts';
 import {
-  colourRGBA,
   EgaArt,
   EGA_RGBA,
   TilesAlone,
@@ -383,7 +382,8 @@ export class Screen implements Platform {
         fb.drawScaled(tint === undefined ? px : this.tintedFigure(px, tint), [x, y, size, size], trim);
         return true;
       },
-      marker: (x, y, colour) => fb.marker(TILE_X + x * 16, TILE_Y + y * 16, colourRGBA(colour)),
+      // In the look's lettering colours, where it has its own (Skin.text): the member's line's colour on the panel.
+      marker: (x, y, colour) => fb.marker(TILE_X + x * 16, TILE_Y + y * 16, fb.inkRGBA(colour)),
       harpsichord: (view) => {
         this.harp = view;
         fb.dirty = true;

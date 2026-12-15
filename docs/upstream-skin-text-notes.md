@@ -55,6 +55,21 @@ and the lines in the EGA's white, white tips on the //e's green (the owner's, 20
 - Ultima V's skins draw a flat frame through the same code, so their caps change the same way. The copper (no skin) is
   untouched.
 
+## A fight's marks in the lettering's colours
+
+A fight's marks were the port's own colours whatever the skin: the turn's outline in its state's EGA colour, the
+arrows red to orange (attack), violet to blue (spell), green (heal), the Standard look's burst red or blue and its
+warning badge red - a white outline and red arrows on the //e's green monitor (the owner's, 2026-12-15).
+
+- `Framebuffer.inkRGBA(c)`: a colour number as the lettering draws it; `screen.ts marker` draws the turn's outline in
+  it, so the outline is in the colour the panel letters that member in (the //e's green whatever the state; the C64's
+  nearest of each state's colour).
+- With `textInk` set, `aim` takes each mark's two colours as the skin's version of two EGA colours (`MARK_EGA`: attack
+  4 and 6, spell 5 and 9, heal 10 and 2), the second at half the first where they come out one (a monitor's tint
+  pulses bright to dim); `burst` its body and rim as `textInk[4]` and `[12]` (magic `[9]` and `[11]`), its centre the
+  body's half; `warn` its badge `textInk[4]`.
+- No `textInk` (no skin, or a skin without `text`: all of Ultima V's), the marks are drawn as before.
+
 ## For Ultima V
 
 Its machine skins could take the same field: the //e's and //c's monitors and the CGA show the same white. Nothing
