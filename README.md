@@ -433,7 +433,9 @@ updated with this release.
   Modern, never picked: Jhelom's housekeeper, asked of the strange room,
   leaves its doors unbarred; Lady Beth, told you seek truth, opens the
   Lycaeum's library; Sir Simon, sending you to the mystic armour, has the
-  Abbey's grove opened.
+  Abbey's grove opened; Landri, told you will go on, opens the way to
+  Hythloth's ladder in Lord British's castle; and the castle prison's
+  corridor stands open, to Zorin and the reaper (the cells stay locked).
 - **The journal**: more of the shrines' whereabouts are taken down; a
   stone named by its virtue is heard of; a rune's whereabouts, once told,
   are on its line, and its hint names who knows until then.

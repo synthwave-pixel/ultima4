@@ -9,7 +9,7 @@ import { KEPT_DOORS } from '../../src/u4/game/keptDoors.ts';
 import { walkable } from '../../src/u4/game/move.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
-import { enter, leave, PLACE_FILES } from '../../src/u4/game/town.ts';
+import { descend, enter, klimb, leave, PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
@@ -313,5 +313,141 @@ describe('the Lycaeum library and the Abbey grove, opened by Lady Beth and Sir S
       expect([rules, door(g, GROVE)]).toEqual([rules, rules === 'classic' ? LOCKED : DOOR]);
       expect(reached().has(ARMOUR)).toBe(rules !== 'classic');
     }
+  });
+});
+
+describe("Lord British's castle: Landri's door to Hythloth's ladder, and the prison's corridor (keptDoors.ts)", () => {
+  const LANDRI = 16;
+  const PRISONER = 7;
+  const ZORIN = 8;
+  const HYTHLOTH: [number, number] = [8, 2]; // the ground floor's
+  const CORRIDOR: [number, number][] = [
+    [6, 26],
+    [6, 27],
+    [24, 26],
+    [24, 27],
+  ]; // the upper floor's
+  const CELLS: [number, number][] = [
+    [8, 19],
+    [8, 23],
+  ];
+  const doorsAt = (g: U4Game, ds: [number, number][]): number[] => ds.map(([x, y]) => g.town!.map[y * 32 + x]);
+
+  /** A party of one in the castle under `rules`, its people still. */
+  function inCastle(rules: Rules, p = new FakePlatform()): { g: U4Game; p: FakePlatform } {
+    const g = new U4Game(data, p);
+    g.options.input = 'controller';
+    g.options.rules = rules;
+    g.s.size = 1;
+    [g.s.x, g.s.y] = data.exe.places[0];
+    enter(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+    g.random = () => 0xfe;
+    return { g, p };
+  }
+  /** Up the north-east tower's ladder to the upper floor, its people still. */
+  function upstairs(g: U4Game): void {
+    [g.s.x, g.s.y] = [27, 3];
+    klimb(g, () => {});
+    for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
+  }
+  /** The squares of the floor in hand reached from (x0, y0), through doors shut but not locked; people standing block. */
+  function walk(g: U4Game, x0: number, y0: number): Set<number> {
+    const map = g.town!.map;
+    const n = g.monsters;
+    const standing = new Set([...Array(32).keys()].filter((i) => n.tile[i]).map((i) => n.y[i] * 32 + n.x[i]));
+    const seen = new Set([y0 * 32 + x0]);
+    const todo = [y0 * 32 + x0];
+    while (todo.length) {
+      const at = todo.pop()!;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const [x, y] = [(at % 32) + dx, Math.floor(at / 32) + dy];
+        const i = y * 32 + x;
+        if (x < 0 || y < 0 || x > 31 || y > 31 || seen.has(i) || standing.has(i)) continue;
+        if (walkable(map[i]) || map[i] === DOOR || map[i] === 0x1b || map[i] === 0x1c) {
+          seen.add(i);
+          todo.push(i);
+        }
+      }
+    }
+    return seen;
+  }
+
+  /** Landri asked of the peril ahead, and "Wilt thou go on?" answered `answer`; what was said. */
+  async function askLandri(g: U4Game, p: FakePlatform, answer: 'Yes' | 'No'): Promise<string> {
+    const i = slotOf(g, LANDRI);
+    [g.s.x, g.s.y] = [g.monsters.x[i] + 1, g.monsters.y[i]];
+    const before = p.log.length;
+    steps(g, p, ['Job', 'Warn', 'Perilous', answer, 'Take leave']);
+    await talkTo(g, 'W');
+    return p.log.slice(before).replace(/\s+/g, ' ');
+  }
+
+  for (const rules of ['story', 'modern'] as Rules[])
+    it(`open the door to Hythloth's ladder once Landri is told the party will go on, under ${rules}`, async () => {
+      const { g, p } = inCastle(rules);
+      expect(doorsAt(g, [HYTHLOTH])).toEqual([LOCKED]);
+      const said = await askLandri(g, p, 'Yes');
+      expect(said).toMatch(/Then thou art doomed! He says: The way is open\./);
+      expect(doorsAt(g, [HYTHLOTH])).toEqual([DOOR]);
+      const i = slotOf(g, LANDRI);
+      expect(walk(g, g.monsters.x[i] + 1, g.monsters.y[i]).has(2 * 32 + 7)).toBe(true); // the ladder down
+    });
+
+  it('keep it locked on No, and under Classic', async () => {
+    const { g, p } = inCastle('story');
+    expect(await askLandri(g, p, 'No')).not.toMatch(/The way is open/);
+    expect(doorsAt(g, [HYTHLOTH])).toEqual([LOCKED]);
+    const c = inCastle('classic');
+    expect(await askLandri(c.g, c.p, 'Yes')).not.toMatch(/The way is open/);
+    expect(doorsAt(c.g, [HYTHLOTH])).toEqual([LOCKED]);
+  });
+
+  it('keep it open up the stairs and down again, on the next visit, and in a save taken up again', async () => {
+    const { g, p } = inCastle('story');
+    await askLandri(g, p, 'Yes');
+    upstairs(g);
+    [g.s.x, g.s.y] = [27, 3];
+    descend(g, () => {});
+    expect(doorsAt(g, [HYTHLOTH])).toEqual([DOOR]);
+    leave(g, () => {});
+    const h = new U4Game(data, new FakePlatform());
+    restoreU4(h, parseU4(JSON.stringify(serializeU4(g))));
+    h.options.rules = 'story';
+    [h.s.x, h.s.y] = data.exe.places[0];
+    enter(h, () => {});
+    expect(doorsAt(h, [HYTHLOTH])).toEqual([DOOR]);
+  });
+
+  it('leave the prison’s corridor open under Story and Modern, the cells locked; Classic all locked', () => {
+    for (const rules of ['story', 'modern', 'classic'] as Rules[]) {
+      const { g } = inCastle(rules);
+      upstairs(g);
+      const open = rules !== 'classic';
+      expect([rules, doorsAt(g, CORRIDOR)]).toEqual([rules, Array<number>(4).fill(open ? DOOR : LOCKED)]);
+      expect([rules, doorsAt(g, CELLS)]).toEqual([rules, [LOCKED, LOCKED]]);
+      const r = walk(g, 27, 3);
+      const z = slotOf(g, ZORIN);
+      expect([rules, besideReached(r, g.monsters.x[z], g.monsters.y[z])]).toEqual([rules, open]);
+    }
+  });
+
+  it('let the party talk to Zorin, and to the south cell’s prisoner from its back, the north cell’s four still behind their door', async () => {
+    const { g, p } = inCastle('story');
+    upstairs(g);
+    const r = walk(g, 27, 3);
+    const prisoners = [...Array(32).keys()].filter((i) => g.monsters.tile[i] && g.monsters.talk[i] === PRISONER);
+    const spoken = prisoners.filter((i) => besideReached(r, g.monsters.x[i], g.monsters.y[i]));
+    expect(spoken.map((i) => [g.monsters.x[i], g.monsters.y[i]])).toEqual([[4, 22]]);
+    [g.s.x, g.s.y] = [4, 23];
+    const before = p.log.length;
+    steps(g, p, ['Job', 'Take leave']);
+    await talkTo(g, 'N');
+    expect(p.log.slice(before).replace(/\s+/g, ' ')).toMatch(/You meet a ragged soul\. .*I have none\./);
   });
 });

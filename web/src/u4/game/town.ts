@@ -89,7 +89,7 @@ export function load(g: U4Game, file: string, floor: 1 | 2): void {
   const town = readTown(g.data.files.get(`${file}.ULT`));
   g.monsters = town.npcs;
   g.town = { map: town.map, talk: readTalk(g.data.files.get(`${PLACE_FILES[g.s.location - 1]}.TLK`)), floor, door: null };
-  openKept(g); // Jhelom's doors its housekeeper has left unbarred (Story and Modern)
+  openKept(g); // the doors kept for the Avatar (keptDoors.ts; Story and Modern)
 }
 
 /** U4_LOC.H: Moonglow, the first of the eight towns, each its virtue's (Honesty's first). */
@@ -270,6 +270,7 @@ function floor(g: U4Game, n: 1 | 2): void {
   g.monsters = town.npcs;
   const left = g.town?.left;
   g.town = { ...g.town!, map: town.map, floor: n, door: null, left: left ? { ...left, slot: -1 } : null };
+  openKept(g); // Landri's door, the prison's corridor (Story and Modern)
 }
 
 /**

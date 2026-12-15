@@ -808,7 +808,9 @@ journalScreen, journalHints).
 - **Locked doors and fields (the owner's, after 12c and 12d; 2026-12-14).** The places' line says some wait behind locked
   doors; Valor's rune's hint names its energy fields. No hint names a lock or a key: under Story and Modern each door the
   quest needs is opened by a townsman (keptDoors.ts) - Jhelom's by its housekeeper, the Lycaeum's library by Lady Beth,
-  Empath Abbey's grove by Sir Simon - and Classic's players find their own way in. What bars each is pinned by a walk of
+  Empath Abbey's grove by Sir Simon, the door to Hythloth's ladder in Lord British's castle by Landri (no ship reaches
+  Hythloth's mouth, where the balloon waits) - and the castle prison's corridor stands open, to Zorin (who alone sends
+  the party to the three Antos) and the reaper, the cells locked; Classic's players find their own way in. What bars each is pinned by a walk of
   the places' maps (journalHints.ts THINGS_BARRED).
 - **How four dungeons are reached (the owner's, after 12d).** Pinned by a walk of WORLD.MAP from each mouth: Deceit's on
   a small isle, Covetous's a lone patch of shore walled in by mountains, Shame's in a hollow an inlet of the sea
