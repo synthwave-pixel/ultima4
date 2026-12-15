@@ -393,7 +393,9 @@ describe("Lord British's castle: Landri's door to Hythloth's ladder, and the pri
       const { g, p } = inCastle(rules);
       expect(doorsAt(g, [HYTHLOTH])).toEqual([LOCKED]);
       const said = await askLandri(g, p, 'Yes');
-      expect(said).toMatch(/Then thou art doomed! He says: The way is open\./);
+      // His own Then thou art doomed! says enough: nothing added (the owner's, 2026-12-14).
+      expect(said).toMatch(/Then thou art doomed! Your Interest/);
+      expect(said).not.toMatch(/He says/);
       expect(doorsAt(g, [HYTHLOTH])).toEqual([DOOR]);
       const i = slotOf(g, LANDRI);
       expect(walk(g, g.monsters.x[i] + 1, g.monsters.y[i]).has(2 * 32 + 7)).toBe(true); // the ladder down
@@ -401,10 +403,10 @@ describe("Lord British's castle: Landri's door to Hythloth's ladder, and the pri
 
   it('keep it locked on No, and under Classic', async () => {
     const { g, p } = inCastle('story');
-    expect(await askLandri(g, p, 'No')).not.toMatch(/The way is open/);
+    expect(await askLandri(g, p, 'No')).toMatch(/That is good\./);
     expect(doorsAt(g, [HYTHLOTH])).toEqual([LOCKED]);
     const c = inCastle('classic');
-    expect(await askLandri(c.g, c.p, 'Yes')).not.toMatch(/The way is open/);
+    expect(await askLandri(c.g, c.p, 'Yes')).toMatch(/Then thou art doomed!/);
     expect(doorsAt(c.g, [HYTHLOTH])).toEqual([LOCKED]);
   });
 
@@ -435,6 +437,19 @@ describe("Lord British's castle: Landri's door to Hythloth's ladder, and the pri
       const z = slotOf(g, ZORIN);
       expect([rules, besideReached(r, g.monsters.x[z], g.monsters.y[z])]).toEqual([rules, open]);
     }
+  });
+
+  it('let the party reach the reaper in his cell off the corridor, and talk to him', async () => {
+    const { g, p } = inCastle('story');
+    upstairs(g);
+    const reaper = slotOf(g, 6);
+    expect([g.monsters.x[reaper], g.monsters.y[reaper]]).toEqual([14, 23]);
+    expect(walk(g, 27, 3).has(24 * 32 + 14)).toBe(true); // the square below him
+    [g.s.x, g.s.y] = [14, 24];
+    const before = p.log.length;
+    steps(g, p, ['Job', 'Take leave']);
+    await talkTo(g, 'N');
+    expect(p.log.slice(before).replace(/\s+/g, ' ')).toMatch(/I kill adventurers!/);
   });
 
   it('let the party talk to Zorin, and to the south cell’s prisoner from its back, the north cell’s four still behind their door', async () => {

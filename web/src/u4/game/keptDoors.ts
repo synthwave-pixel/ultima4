@@ -25,7 +25,7 @@ interface Keeper {
   record: number;
   /** What opens the doors: a topic of theirs answered, or Yes said to their question. */
   on: 'keyword2' | 'yes';
-  /** What they add, after "<pronoun> says: "; none where nothing is said (Sir Simon's door is far off). */
+  /** What they add, after "<pronoun> says: "; none where their own words say enough (Landri's) or the door is far off (Sir Simon's). */
   line?: string;
 }
 
@@ -64,7 +64,7 @@ const KEPT: readonly Kept[] = [
   // Sir Simon, in Paws, on the mystics, his question answered Yes - he names the grove: Empath Abbey's grove door.
   { opens: 3, doors: [[15, 6]], keeper: { place: 13, record: 12, on: 'yes' } },
   // Landri, by the door to Hythloth's ladder on the castle's ground floor, told the party will go on.
-  { opens: 1, floor: 1, doors: [[8, 2]], keeper: { place: 1, record: 16, on: 'yes', line: 'The way is open.' } },
+  { opens: 1, floor: 1, doors: [[8, 2]], keeper: { place: 1, record: 16, on: 'yes' } },
   // The prison's corridor on the castle's upper floor, its two pairs of doors: open, the cells' locked.
   {
     opens: 1,
