@@ -1255,6 +1255,8 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   // none (COM_main ends; one move in eight after, U4_MAIN.C), as Classic keeps.
   if (g.options.rules !== 'classic') for (const m of g.s.members.slice(0, g.s.size)) if (m.status === 'S') m.status = 'G';
   if (b.room) return leaveRoom(g, view);
+  // The daemons driven off by the horn (hornRout.ts): no fight won, so no Victory, no karma, nothing left behind.
+  if (b.routed) return;
   const since = logMark(g);
   const before = movesMark(g);
   if (how === 'fled') {
@@ -1413,7 +1415,7 @@ export async function startFight(
   try {
     const how = await fight(g, view, theirTurn);
     endFight(g, view, how);
-    if (how === 'won') await victoryCue(g, view); // Enhanced's, on the field still (fightShow.ts)
+    if (how === 'won' && !g.battle?.routed) await victoryCue(g, view); // Enhanced's, on the field still (fightShow.ts)
     g.battle = null;
     if (how === 'lost') raised(g, (t) => view.say(t));
     musicForPlace(g); // the music back to the set piece or the place (music.ts)

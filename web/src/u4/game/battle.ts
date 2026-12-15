@@ -83,6 +83,8 @@ export interface Battle {
   thief: boolean;
   /** Auto combat played a turn of the party's (a quick fight's are all its): no karma by hand (combat.ts endFight). */
   auto: boolean;
+  /** The foes driven off by the Silver Horn (hornRout.ts): the fight over, nothing given for it. */
+  routed?: boolean;
 }
 
 /** The field as it begins counted (Battle.startFoes, startMembers, kinds): beginBattle's and beginRoom's, a test's. */

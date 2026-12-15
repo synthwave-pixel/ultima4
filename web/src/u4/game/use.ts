@@ -22,6 +22,7 @@ import type { Item } from '../../game/menu.ts';
 import { BACK, chooseInPlay, type Back } from './playList.ts';
 import type { Usable } from '../data/itemText.ts';
 import { setAura } from './aura.ts';
+import { routDaemons } from './hornRout.ts';
 import type { U4Game } from './game.ts';
 import { playEffect } from '../audio/effects.ts';
 import { ITEM, KEY_COLOURS } from './search.ts';
@@ -159,7 +160,11 @@ export async function useItem(g: U4Game, view: UseView, what: Usable): Promise<v
     if (s.location !== 0) return noEffect();
     say(l.horn);
     void playEffect(g, 'hornBlown');
+    // Flashed in Courage's colour in Enhanced, the Bell's (the owner's, 2026-12-14); and in the valley of the Shrine of
+    // Humility, its daemons driven off (hornRout.ts: Story and Modern).
+    colourFlash(g, PRINCIPLE_FLASH.bell, true);
     setAura(g, 'H', HORN_TURNS);
+    if (routDaemons(g)) say('The daemons flee!');
   } else if (what === 'wheel') {
     // C_058C: aboard ship in Britannia, its hull whole.
     if (s.location !== 0 || s.transport > SHIP_LAST || s.hull !== HULL_WHOLE) return noEffect();
