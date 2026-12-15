@@ -26,7 +26,7 @@ import { chooseStore, gameFiles, steamNote } from '../boot.ts';
 import { currentCharacter } from '../game/storage.ts';
 import { useLexicon } from '../game/lexicon.ts';
 import { useSaves } from '../game/saveCodec.ts';
-import { loadOptions, moveToSplit, useLooks, useSettingsSplit } from '../game/settings.ts';
+import { loadOptions, moveToSplit, useAlwaysScanlines, useLooks, useSettingsSplit } from '../game/settings.ts';
 import { GAME_SETTINGS, MACHINE_SETTINGS, U4_DEFAULTS } from './game/savedSettings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
 import { useGameSpec } from '../install/gameFiles.ts';
@@ -111,6 +111,8 @@ async function start(): Promise<void> {
   // The game's settings kept with the character and the machine's with the machine (the owner's, 2026-12-15): set
   // before the first character's are read, and the machine's moved out of the character's record once.
   useSettingsSplit({ game: GAME_SETTINGS, machine: MACHINE_SETTINGS, defaults: U4_DEFAULTS });
+  // The Apple looks look right only with scanlines: always on under them (the owner's, 2026-12-15).
+  useAlwaysScanlines(['apple2', 'apple2e', 'apple2c']);
   currentCharacter();
   moveToSplit();
   g.options = loadOptions();

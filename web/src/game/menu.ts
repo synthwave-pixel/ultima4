@@ -25,6 +25,7 @@ import {
   RULES,
   LEVELS,
   lookNote,
+  scanlinesAlways,
   looksOffered,
   saveOptions,
   TILES_NAMES,
@@ -1263,12 +1264,15 @@ export function appearanceLines(g: GameCore): Setting[] {
       note: 'Play: what is said, in the play area. Log: in the message log.',
       act: () => void (o.dialog = o.dialog === 'play' ? 'log' : 'play'),
     },
-    {
-      // Each look its own: the PC (1988) look's on until turned off.
-      label: `Scanlines: ${onOff(pc ? o.pcScanlines : o.scanlines)}`,
-      note: 'Dark bands over the picture, as an old monitor had; each interface its own.',
-      act: () => void (pc ? (o.pcScanlines = !o.pcScanlines) : (o.scanlines = !o.scanlines)),
-    },
+    // Each look its own: the PC (1988) look's on until turned off; a look always scanlined (useAlwaysScanlines) On, and
+    // nothing to change.
+    scanlinesAlways(o.tiles)
+      ? { label: 'Scanlines: On', note: 'The Apple looks always have scanlines.', act: () => {} }
+      : {
+          label: `Scanlines: ${onOff(pc ? o.pcScanlines : o.scanlines)}`,
+          note: 'Dark bands over the picture, as an old monitor had; each interface its own.',
+          act: () => void (pc ? (o.pcScanlines = !o.pcScanlines) : (o.scanlines = !o.scanlines)),
+        },
     // The Modern look's alone: the PC (1988) look steps from square to square, as 1988 did.
     ...(pc
       ? []

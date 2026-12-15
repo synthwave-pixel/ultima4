@@ -14,7 +14,7 @@ import type { GameCore } from '../game/gameCore.ts';
 import { asPad } from '../game/input.ts';
 import { learnLayout, type LayoutSource } from '../game/keyPlaces.ts';
 import { LOST_FOCUS, Pad } from '../game/io.ts';
-import { effectsOf, saveOptions, soundtrackOf, type Options } from '../game/settings.ts';
+import { effectsOf, saveOptions, scanlinesOn, soundtrackOf, type Options } from '../game/settings.ts';
 import { clearInstalled } from '../install/store.ts';
 import { reportArgs, steamLaunch, steamNative } from '../install/sources.ts';
 import { cloudSaves } from '../game/keyStore.ts';
@@ -346,7 +346,7 @@ export function installPageHooks(g: GameCore, screen: Screen, canvas: HTMLCanvas
   const apply = (o: Options): void => {
     wakeInput();
     screen.holds.pace = INPUT_PACES[o.maxInput];
-    scanlines.enabled = o.tileSet === 'standard' ? o.scanlines : o.pcScanlines;
+    scanlines.enabled = scanlinesOn(o);
     g.soundOff = o.effectsLevel === 0;
     sound.setEffects(effectsOf(o.soundChoice), o.effectsLevel);
     sound.setMusicVoice(soundtrackOf(o.soundChoice));

@@ -464,6 +464,22 @@ export function normaliseOptions(from: Saved): Partial<Options> {
   return saved as Partial<Options>;
 }
 
+/** The looks drawn with scanlines whatever the setting says (a game's own, useAlwaysScanlines): none, Ultima V's. */
+let alwaysScanlines: readonly Tiles[] = [];
+
+/** Looks `looks` always scanlined (Ultima IV's Apple looks, the owner's 2026-12-15: they look right only so). */
+export function useAlwaysScanlines(looks: readonly Tiles[]): void {
+  alwaysScanlines = looks;
+}
+
+/** Whether look `t` is always scanlined. */
+export const scanlinesAlways = (t: Tiles): boolean => alwaysScanlines.includes(t);
+
+/** Whether the screen is scanlined: always under such a look, else as the interface's own setting says. */
+export function scanlinesOn(o: Options): boolean {
+  return scanlinesAlways(o.tiles) || (o.tileSet === 'standard' ? o.scanlines : o.pcScanlines);
+}
+
 /**
  * Settings split in two (a game's own, useSettingsSplit; Ultima IV's, the owner's 2026-12-15): `game`, the keys kept with
  * the character (their record, a Steam key); `machine`, those kept with the machine (SETTINGS_KEY, local); `defaults`,
