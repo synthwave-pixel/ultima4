@@ -165,6 +165,18 @@ const atone = (g: U4Game, v: number): void => atoneAll(g, v);
 /** The water where the inlet to the Abyss's isle ends, beside the landing (journalHints.ts DUNGEON_WAYS 'abyss'). */
 const INLET: [number, number] = [0xe6, 0xe0];
 
+/** The channel's end below the Shrine of Humility's valley, where a ship comes in; the grass of the landing beside it. */
+const CHANNEL: [number, number] = [0xe7, 0xcf];
+
+/** Their ship moored at (x, y) on the water, the party ashore (as Board finds it there). */
+function moored(g: U4Game, [x, y]: [number, number]): void {
+  const n = g.monsters;
+  const i = craftSlot(n, 0x10, [x, y]);
+  [n.baseTile[i], n.tile[i], n.x[i], n.y[i], n.movement[i], n.talk[i]] = [SHIP_W, SHIP_W, x, y, 0, 0];
+  [g.shipX, g.shipY] = [x, y];
+  g.s.hull = 50;
+}
+
 /** The party on foot on Britannia's square (x, y). */
 function at(g: U4Game, x: number, y: number): void {
   const s = g.s;
@@ -400,15 +412,10 @@ const SHOWCASES: Showcase[] = [
     who: 'all eight at level 8, mystic arms, the quest done: the stones, the key, the Word of Passage',
     async make() {
       const g = await endgame();
-      const s = g.s;
       // On foot, two lava squares from the mouth: no ship sails the lava ringed by mountains (the owner's, 2026-12-14).
       at(g, ABYSS_MOUTH[0] + 2, ABYSS_MOUTH[1] - 1);
-      s.hull = 50;
       // Their ship moored where the inlet ends, at the landing the walk in starts from.
-      const n = g.monsters;
-      const i = craftSlot(n, 0x10, INLET);
-      [n.baseTile[i], n.tile[i], n.x[i], n.y[i], n.movement[i], n.talk[i]] = [SHIP_W, SHIP_W, INLET[0], INLET[1], 0, 0];
-      [g.shipX, g.shipY] = INLET;
+      moored(g, INLET);
       return g;
     },
   },
@@ -453,6 +460,60 @@ const SHOWCASES: Showcase[] = [
       if (!bell) throw new Error('no square for the Bell');
       at(g, bell.x, bell.y);
       [s.transport, s.hull] = [SHIP_W, 50];
+      return g;
+    },
+  },
+  {
+    file: '18-spirituality',
+    where:
+      "Beside the moongate that opens when both moons are full, a little before they are: wait for it (Hole up's wait for the gate), step in, and the Shrine of Spirituality",
+    who: 'level 5, a party of five, the rune of Spirituality and its mantra, the virtue ready to be elevated',
+    async make() {
+      const g = begin(V.spirituality);
+      party(g, { stage: 'mid', level: 5, companions: 4, gold: 800, food: 500 });
+      runes(g, [V.spirituality]);
+      mantras(g);
+      atone(g, V.spirituality);
+      // Trammel's full phase names this gate; both moons full as it opens. Taken up at Trammel's and Felucca's third
+      // phases, the moons come round to it within a few turns (moons.ts: the counters from the saved phases).
+      const [gx, gy] = data.exe.moongates[4];
+      at(g, gx, gy + 1);
+      [g.s.trammel, g.s.felucca] = [3, 3];
+      return g;
+    },
+  },
+  {
+    file: '19-humility',
+    where:
+      'Ashore above the valley of the Shrine of Humility, their ship moored in the channel: Use the Horn and walk south to the shrine, or walk without it and meet the daemons',
+    who: 'level 6, a party of six, the magic arms, the Silver Horn, the rune of Humility and its mantra, the virtue ready',
+    async make() {
+      const g = begin(V.humility);
+      party(g, { stage: 'late', level: 6, companions: 5, gold: 1500, food: 800 });
+      runes(g, [V.humility]);
+      mantras(g);
+      atone(g, V.humility);
+      g.s.items |= 1 << ITEM.horn;
+      // At the valley's head, its last grass: every step south from here to the shrine is in the daemons' reach.
+      at(g, 0xe7, 0xd3);
+      moored(g, CHANNEL);
+      return g;
+    },
+  },
+  {
+    file: '20-skull',
+    where: "Aboard ship on the Skull of Mondain's square, in the sea, both moons new: Search for it",
+    who: 'level 7, a party of seven, the magic arms',
+    async make() {
+      const g = begin(V.justice);
+      party(g, { stage: 'late', level: 7, companions: 6, gold: 2000, food: 1000 });
+      const skull = data.exe.items.search.finds.find((f) => f.what === 'skull');
+      if (!skull) throw new Error('no square for the Skull');
+      at(g, skull.x, skull.y);
+      const s = g.s;
+      [s.transport, s.hull] = [SHIP_W, 50];
+      // Found only while both moons are new: some twenty turns of it from here.
+      [s.trammel, s.felucca] = [0, 0];
       return g;
     },
   },

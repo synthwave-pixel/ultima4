@@ -15,6 +15,9 @@ they take up one of the game's eight character places, and each game
 replaced is kept among Avatar's earlier saves. They play under the Modern
 rules, the game's other settings at their defaults.
 
+For what each save is for and what to try there, see the
+[guide](GUIDE.md). It's full of spoilers.
+
 A game saved in a town is taken up outside it, as in 1985: the party
 stands on the town's square, to Enter. One saved below ground is taken up
 where it was.
@@ -38,6 +41,9 @@ where it was.
 | [15-abyss](15-abyss.json) | The Abyss's first level, the bell, book and candle used: all eight levels and their altars below | all eight at level 8, mystic arms, the quest done |
 | [16-codex](16-codex.json) | The Abyss's eighth level, on its altar: Use the stones, answer it, and the Codex's chamber and the ending are next | all eight at level 8, mystic arms, the quest done |
 | [17-bell](17-bell.json) | Aboard ship on the Bell's square, in the sea: Search for it, then sail to the Abyss's isle, walk to its mouth and Use the three | all eight at level 8, mystic arms, the quest done but for the Bell |
+| [18-spirituality](18-spirituality.json) | Beside the moongate that opens when both moons are full, a little before they are: wait for it, step in, and the Shrine of Spirituality | level 5, a party of five, the rune of Spirituality and its mantra, the virtue ready |
+| [19-humility](19-humility.json) | Ashore above the valley of the Shrine of Humility, the ship moored in the channel: Use the Horn and walk south to the shrine, or meet the daemons without it | level 6, a party of six, the magic arms, the Silver Horn, the rune of Humility and its mantra, the virtue ready |
+| [20-skull](20-skull.json) | Aboard ship on the Skull of Mondain's square, both moons new: Search for it | level 7, a party of seven, the magic arms |
 
 Made by `npm run saves` in `web/` (`web/tools/saves/showcase.ts`), from
 the game's own files; `web/tests/u4/showcase.test.ts` checks each one is

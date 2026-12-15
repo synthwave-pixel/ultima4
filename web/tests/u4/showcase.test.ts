@@ -7,6 +7,7 @@ import { ABYSS, ahead } from '../../src/u4/game/dungeon.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { isShip, ON_FOOT } from '../../src/u4/game/move.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
+import { GATE_OPEN, Moons } from '../../src/u4/game/moons.ts';
 import { ITEM, search } from '../../src/u4/game/search.ts';
 import { restoreU4, ultima4Saves, type U4SaveData } from '../../src/u4/game/saves.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -30,8 +31,8 @@ async function taken(file: string): Promise<{ g: U4Game; options: Record<string,
 }
 
 describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
-  it('are seventeen, each the Avatar "Avatar" under Modern rules, taken up whole', async () => {
-    expect(SHOWCASES.map((s) => s.file)).toHaveLength(17);
+  it('are twenty, each the Avatar "Avatar" under Modern rules, taken up whole', async () => {
+    expect(SHOWCASES.map((s) => s.file)).toHaveLength(20);
     for (const sc of SHOWCASES) {
       const { g, options } = await taken(sc.file);
       expect(g.s.members[0].name, sc.file).toBe('Avatar');
@@ -109,5 +110,53 @@ describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
     const said: string[] = [];
     await search(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} });
     expect(g.s.items & (1 << ITEM.bell)).toBe(1 << ITEM.bell);
+  });
+
+  it('stands the party beside the gate that opens under both full moons, Spirituality ready: a wait, and through to its shrine (the owner’s, 2026-12-14)', async () => {
+    const { g } = await taken('18-spirituality');
+    const gates = data.exe.moongates;
+    const [gx, gy] = gates[4]; // Trammel's full phase: the gate it opens
+    expect([g.s.location, g.s.transport]).toEqual([0, ON_FOOT]);
+    expect(Math.abs(g.s.x - gx) + Math.abs(g.s.y - gy)).toBe(1); // beside it: Hole up's wait for the gate offered
+    expect(g.s.runes & (1 << 6)).toBe(1 << 6);
+    expect(g.words.knows(data.exe.shrine.mantras[6])).toBe(true);
+    // The moons as Journey Onward takes them up (play.ts), stepped a turn at a time: the gate opens there, both full.
+    const m = new Moons(g.s, gates);
+    const p = { trammel: g.s.trammel, felucca: g.s.felucca };
+    let turns = 0;
+    while (!(m.gateTile === GATE_OPEN && m.gateX === gx && m.gateY === gy) && turns < 100) {
+      m.step(p, gates);
+      turns++;
+    }
+    expect(turns).toBeGreaterThan(4);
+    expect(turns).toBeLessThanOrEqual(30);
+    expect([p.trammel, p.felucca]).toEqual([4, 4]);
+  });
+
+  it('lands the party above the daemons’ valley, the Horn held and their ship moored in the channel: the Shrine of Humility below (the owner’s, 2026-12-14)', async () => {
+    const { g } = await taken('19-humility');
+    const s = g.s;
+    expect([s.location, s.transport, s.x, s.y]).toEqual([0, ON_FOOT, 0xe7, 0xd3]);
+    expect(s.items & (1 << ITEM.horn)).toBe(1 << ITEM.horn);
+    expect(s.runes & (1 << 7)).toBe(1 << 7);
+    expect(g.words.knows(data.exe.shrine.mantras[7])).toBe(true);
+    const n = g.monsters;
+    const ship = Array.from({ length: 32 }, (_, i) => i).find((i) => isShip(n.baseTile[i]))!;
+    expect([n.x[ship], n.y[ship]]).toEqual([0xe7, 0xcf]);
+    expect(worldTile(g.world, 0xe7, 0xcf)).toBeLessThan(2);
+    // The way down: straight south to the shrine, every step of it in the daemons' reach (move.ts C_2C8A).
+    for (let y = 0xd4; y < 0xd8; y++) expect(worldTile(g.world, 0xe7, y), y.toString(16)).toBe(0x07);
+    expect(worldTile(g.world, 0xe7, 0xd8)).toBe(0x1e);
+  });
+
+  it('puts the party aboard ship on the Skull’s square under two new moons: Search finds it (the owner’s, 2026-12-14)', async () => {
+    const { g } = await taken('20-skull');
+    const skull = data.exe.items.search.finds.find((f) => f.what === 'skull')!;
+    expect(isShip(g.s.transport)).toBe(true);
+    expect([g.s.location, g.s.x, g.s.y, g.s.trammel, g.s.felucca]).toEqual([0, skull.x, skull.y, 0, 0]);
+    expect(g.s.items & ((1 << ITEM.skull) | (1 << ITEM.castSkull))).toBe(0);
+    const said: string[] = [];
+    await search(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} });
+    expect(g.s.items & (1 << ITEM.skull)).toBe(1 << ITEM.skull);
   });
 });
