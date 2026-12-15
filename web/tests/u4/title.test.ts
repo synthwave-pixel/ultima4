@@ -213,9 +213,10 @@ describe("Ultima IV's title box", () => {
     return out;
   };
   /** The title run by its keys: B (the opening cut), A (Initiate New Game), then waiting at the name. */
-  const atName = async (tileSet: 'standard' | 'original'): Promise<{ g: U4Game; p: FakePlatform; drawn: Px[] }> => {
+  const atName = async (tileSet: 'standard' | 'original', tiles?: Tiles): Promise<{ g: U4Game; p: FakePlatform; drawn: Px[] }> => {
     const { g, p } = make();
     g.options.tileSet = tileSet;
+    if (tiles) g.options.tiles = tiles;
     const drawn = wholes(p);
     const keys = [Pad.B, Pad.A];
     p.pollKey = () => keys.shift() ?? 0;
@@ -259,6 +260,26 @@ describe("Ultima IV's title box", () => {
         if (e !== r && !(e === 1 && r === 9 && border)) differ.push(`${x},${y}`);
       }
     expect(differ).toEqual([]);
+  });
+
+  it('in Retro, draws its border in the frame’s blue in a look with frame colours of its own, for them to colour it', async () => {
+    const whole = (drawn: Px[]): Px => drawn.filter((d) => d.height === 200).at(-1)!;
+    const border = (d: Px): number[] => [d.at(100, 97), d.at(2, 150), d.at(200, 190), d.at(317, 120)];
+    const own = whole((await atName('original', 'pc-ega')).drawn);
+    expect(border(own)).toEqual([9, 9, 9, 9]); // PC EGA: 1985's own
+    for (const look of ['apple2e', 'c64', 'pc-cga'] as const) {
+      const { drawn } = await atName('original', look);
+      const d = whole(drawn);
+      expect(border(d), look).toEqual([1, 1, 1, 1]);
+      for (const r of drawn.filter((x) => x.height === 8)) expect(r.at(100, 2), look).toBe(1);
+      // Its light grey along the blue the frame's white; the picture above the box as 1985's.
+      for (let y = 0; y < 200; y++)
+        for (let x = 0; x < 320; x++) {
+          const [a, b] = [own.at(x, y), d.at(x, y)];
+          if (a === b) continue;
+          expect(y >= 96 && ((a === 9 && b === 1) || (a === 7 && b === 15)), `${look} ${x},${y}: ${a} -> ${b}`).toBe(true);
+        }
+    }
   });
 
   it('asks the name with the top border bare: no Options: nor its spinner', async () => {

@@ -38,6 +38,7 @@ import {
 } from '../ui/titlePicture.ts';
 import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
 import { openingSteps } from '../ui/opening.ts';
+import { recolouredIn } from '../ui/retroFrame.ts';
 import { TICK_MS } from '../../game/effects.ts';
 import { TitleView, VIEW_COLUMNS, VIEW_ROWS } from './titleView.ts';
 import { enhanced, remastered } from './enhanced.ts';
@@ -92,6 +93,11 @@ export class U4Title {
   readonly tables: TitleTables;
   /** The title whole, then its box's bottom border and its top border on their own: 1985's (Retro), Enhanced's. */
   private readonly retroTitle: Uint8Array;
+  /**
+   * Retro's in a look with frame colours of its own (retroFrame.ts recolouredIn): the box's border in the EGA's blue
+   * and its light grey white, as START is drawn there, for the screen's flat frame to show in the look's two.
+   */
+  private readonly flatTitle: Uint8Array;
   private readonly enhancedTitle: Uint8Array;
   /** The title's art above the box, drawn over the title as a scene (sceneOver: Remastered tones it). */
   private readonly art: Uint8Array;
@@ -125,6 +131,11 @@ export class U4Title {
     const box = whole.pixels.slice();
     for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === BORDER) box[i] = 1;
     this.enhancedTitle = pieces({ ...whole, pixels: box });
+    const flat = whole.pixels.slice();
+    for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++)
+      if (flat[i] === BORDER) flat[i] = 1;
+      else if (flat[i] === 7) flat[i] = 15;
+    this.flatTitle = pieces({ ...whole, pixels: flat });
     this.art = sceneOver(whole, false);
     const animate = readPicture(files, 'ANIMATE', 'ega');
     const frames = (dragon: boolean): Indexed[] => Array.from({ length: 18 }, (_, f) => creatureFrame(animate, this.tables, dragon, f));
@@ -138,9 +149,13 @@ export class U4Title {
     return this.g.p.fx;
   }
 
-  /** The title's picture in the interface's way (Enhanced's box border bevelled, Retro's 1985's). */
+  /**
+   * The title's picture in the interface's way (Enhanced's box border bevelled, Retro's 1985's - in a look with frame
+   * colours of its own, in them).
+   */
   private get title(): Uint8Array {
-    return enhanced(this.g) ? this.enhancedTitle : this.retroTitle;
+    if (enhanced(this.g)) return this.enhancedTitle;
+    return recolouredIn(this.g.options.tiles, this.g.data.files) ? this.flatTitle : this.retroTitle;
   }
 
   /**
