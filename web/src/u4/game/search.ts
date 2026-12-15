@@ -17,6 +17,8 @@
 import { chooseInPlay } from './playList.ts';
 import { pickMember } from './memberPick.ts';
 import { readTown } from '../data/maps.ts';
+import { eased } from '../../game/settings.ts';
+import { keepGemView } from './britFog.ts';
 import type { U4Game } from './game.ts';
 import { showVision, type VisionView } from './peer.ts';
 import { deed } from './virtue.ts';
@@ -282,8 +284,8 @@ export function somethingHere(g: U4Game): boolean {
 
 /**
  * C_8FB1: "You see a knob on the Telescope marked A-P", a letter chosen (1985 marks the knob no more than that), and
- * that place's map from above (C_B9EF, no mark on it: the Apple II flashed the party's own square there). False where
- * the knob is left (B).
+ * that place's map from above (C_B9EF, no mark on it: the Apple II flashed the party's own square there), its walls
+ * kept on the place's map in Story and Modern as a gem keeps them. False where the knob is left (B).
  */
 async function telescope(g: U4Game, view: SearchView): Promise<boolean> {
   const l = g.data.exe.items.search.lines;
@@ -294,6 +296,9 @@ async function telescope(g: U4Game, view: SearchView): Promise<boolean> {
   if (i < 0) return false;
   // D_0824: the castle's first floor for A.
   const map = readTown(g.data.files.get(`${i === 0 ? 'LCB_1' : PLACE_FILES[i]}.ULT`)).map;
+  // Story and Modern keep the walls it shows on that place's map, as a gem (britFog.ts keepGemView; the owner's,
+  // 2026-12-14): the castle's first floor for A.
+  if (eased(g.options)) keepGemView(g.fog, map, 0, 0, { location: i + 1, floor: 1 });
   await showVision(g, view, map, null, 'telescope');
   return true;
 }

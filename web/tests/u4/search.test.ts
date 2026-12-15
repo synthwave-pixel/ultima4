@@ -360,6 +360,24 @@ describe('Search (CMD_Search)', () => {
     expect(back.g.s.karma[HONOR]).toBe(50);
   });
 
+  it('keeps the walls of the place it shows on that place’s map, as a gem (Modern and Story); Classic nothing', async () => {
+    const BRITAIN = 6; // F on the knob (D_0824's sixth)
+    const map = readTown(data.files.get('BRITAIN.ULT')).map;
+    const where = (t: (v: number) => boolean): number[] => [...map.keys()].filter((i) => t(map[i]));
+    const walls = where((v) => v === 0x7f || v === 0x39);
+    const floor = where((v) => v === 0x3e);
+    expect(walls.length).toBeGreaterThan(0);
+    for (const rules of ['modern', 'story', 'classic'] as const) {
+      const { g, p, view } = on('telescope');
+      g.options.rules = rules;
+      steps(g, p, ['F', Pad.A]);
+      await search(g, view);
+      const seen = (i: number): boolean => (g.fog.placeSeen(BRITAIN, 0)?.[i] ?? 0) !== 0;
+      expect(walls.every(seen), rules).toBe(rules !== 'classic');
+      expect(floor.some(seen), rules).toBe(false);
+    }
+  });
+
   it('searches from the balloon aloft, as the Apple II', async () => {
     const { g, said, view } = on('wheel');
     [g.s.transport, g.s.flying] = [0x18, 1];
