@@ -274,8 +274,11 @@ export class GameCore {
   mapOverLog = false;
   /** What the party box's top border names now (frame.ts clearBorderTitle), so it is drawn again only when it changes. */
   partyTitle = '';
-  /** Told which line of a menu the bar is on, each time it is drawn: a shop shows who wears what beside its wares. */
-  choiceWatch: ((at: number, title: string) => void) | null = null;
+  /**
+   * Told which line of a menu the bar is on, each time it is drawn: a shop shows who wears what beside its wares. True
+   * if it drew the screen again under the menu (Ultima IV's Look, each look shown): the menu drawn again over it.
+   */
+  choiceWatch: ((at: number, title: string) => void | boolean) | null = null;
   /** A key a menu does not know, offered with the line the bar is on (the journal's Y, a hint); true if it was taken. */
   choiceKey: ((k: number, at: number, title: string) => boolean | 'leave') | null = null;
   /**

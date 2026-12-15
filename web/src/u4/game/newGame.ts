@@ -154,6 +154,8 @@ export function newParty(partyNew: Uint8Array, t: TitleTables, name: string, add
  */
 const QUESTION_ROW = 16;
 const NAME_ROW_AT = (40 - NAME_MAX) >> 1;
+/** The row the name is typed on (characterQuestions.ts askName). */
+const NAME_ROW = 0x13;
 /** The name's menu under it, in the box's last three rows (Ultima V's stands a row lower). */
 const NAME_MENU_ROW = 0x14;
 
@@ -197,7 +199,13 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
       const preset = await askAdventure(g);
       step = preset === null ? 'address' : preset === 'classic' ? 'look' : 'appearance';
     } else if (step === 'look') {
-      const look = await askClassicLook(g);
+      // Each look shown in full as the bar reaches it: the title drawn again in it, and the questions so far.
+      const look = await askClassicLook(g, () => {
+        box.redraw();
+        question();
+        text.moveTo(NAME_ROW_AT, NAME_ROW);
+        g.print(name);
+      });
       if (look === null) {
         step = 'adventure';
         continue;

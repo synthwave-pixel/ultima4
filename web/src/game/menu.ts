@@ -147,13 +147,13 @@ let cols = WIDTH;
  * with two or three answers should not blot out the whole view (the
  * ultima3 port's placed windows). The text window is left selected. At the title, `room` as framedBox's.
  */
-export function box(g: GameCore, title: string, width: number, rows: number, room = 0): void {
+export function box(g: GameCore, title: string, width: number, rows: number, room = 0, over = false): void {
   const d = g.draw;
   const t = g.text;
   cols = Math.max(6, Math.min(WIDTH, width));
   const head = title ? 2 : 0; // a box with no title is its answers and nothing else
   if (!g.inPlay && !titlePanel) {
-    framedBox(g, title, width, rows, room);
+    framedBox(g, title, width, rows, room, over);
     return;
   }
   // In the map's square (at the title, the one Settings is centred in), as in play.
@@ -181,21 +181,33 @@ export function box(g: GameCore, title: string, width: number, rows: number, roo
   if (title) put(g, Math.max(0, (cols - title.length) >> 1), 0, title);
 }
 
+/** The top text row of the last box framed at the title (framedBox): where a box asked over it begins. */
+let framedTop = 1;
+
 /**
  * A box as the title has it: across the middle of the screen, in a frame of its own, the picture about it left as it
  * is - above the title menu's box, clear of its border (their copper would run together), where it fits there. The
  * text window is left selected. (box does this at the title; a screen in play that wants the title's arrangement, the
  * Appearance screen, asks for it.) Too tall for the room above the title's box, it is centred on the screen - but for
  * one that fits in `room` rows from the screen's top (a scene below it it must keep clear of: the Appearance
- * screen's), which takes the top.
+ * screen's), which takes the top. `over`: from the top of the box framed before it, where it fits on the screen from
+ * there - a question that follows another, over it (Ultima IV's Look, after Thine Adventure).
  */
-export function framedBox(g: GameCore, title: string, width: number, rows: number, room = 0): void {
+export function framedBox(g: GameCore, title: string, width: number, rows: number, room = 0, over = false): void {
   const t = g.text;
   cols = Math.max(6, Math.min(WIDTH, width));
   const head = title ? 2 : 0;
   const tall = rows + head + 2;
-  const above = tall <= titleAbove ? (titleAbove - tall) >> 1 : tall <= room ? 0 : Math.max(0, (25 - tall) >> 1);
+  const above =
+    over && framedTop - 1 + tall <= 25
+      ? framedTop - 1
+      : tall <= titleAbove
+        ? (titleAbove - tall) >> 1
+        : tall <= room
+          ? 0
+          : Math.max(0, (25 - tall) >> 1);
   const [left, top] = [(40 - cols) >> 1, 1 + above];
+  framedTop = top;
   framed(g, (left - 1) * 8, (top - 1) * 8, (left + cols + 1) * 8 - 1, (top + rows + head + 1) * 8 - 1);
   t.setWindow(WIN, left, top, left + cols - 1, top + rows + head - 1);
   t.select(WIN);
@@ -455,9 +467,17 @@ export const LEFT_FOR_HOOK = -3;
  * A list to choose from, over the map. Up and down move (and wrap), left
  * and right a page where the list is longer than it shows (else as up and
  * down), Enter or A chooses, Escape, B or Space goes back; a letter
- * chooses the item it stands for. The index chosen, or -1 (-2: to be drawn anew, Game.choiceSeen).
+ * chooses the item it stands for. The index chosen, or -1 (-2: to be drawn anew, Game.choiceSeen). `boxed`, a box of
+ * its own; 'over', at the title, from the top of the box before it, over it (framedBox).
  */
-export async function choose(g: GameCore, title: string, items: Item[], start = 0, boxed = false, talkRows?: TalkRows): Promise<number> {
+export async function choose(
+  g: GameCore,
+  title: string,
+  items: Item[],
+  start = 0,
+  boxed: boolean | 'over' = false,
+  talkRows?: TalkRows,
+): Promise<number> {
   // What was said for the Dialog setting's box shown first: the box drawn before the menu, not over it - and a list
   // low in the view, as a townsman's talk has it, the merchant's words in sight above it (merchantSpeech.ts).
   if (g.beforeRead) await g.beforeRead();
@@ -494,6 +514,8 @@ export async function choose(g: GameCore, title: string, items: Item[], start = 
         title,
         boxNotes ? WIDTH : Math.max(title.length, ...items.map((it) => it.label.length + (lettered ? 2 : 0))) + 1,
         lead + rows + foot + (boxNotes ? boxNotes + 1 : 0),
+        0,
+        boxed === 'over',
       );
     // (Two columns more where it scrolls, for the arrows that say there are more lines above or below: drawTalkMarks.)
     else if (talking)
@@ -532,8 +554,13 @@ export async function choose(g: GameCore, title: string, items: Item[], start = 
     draw();
     if (g.choiceWatch) {
       const here = t.current;
-      g.choiceWatch(at, title);
+      const drawn = g.choiceWatch(at, title);
       t.select(here);
+      // The screen drawn again under it (a look shown as the bar reaches it): the list drawn again over it.
+      if (drawn === true) {
+        frame();
+        draw();
+      }
     }
     g.menuShown = {
       title,

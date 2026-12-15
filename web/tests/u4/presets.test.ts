@@ -87,14 +87,46 @@ function play(keys: number[]) {
   let looks: { labels: string[]; at: number } | null = null;
   let last: string | undefined;
   let n = 0;
+  let redraws = 0;
+  /** The look in use and the title's redraws so far, each time the Look and Thine Adventure read a key. */
+  const atLook: { tiles: string; redraws: number }[] = [];
+  const atAdventure: { tiles: string; redraws: number }[] = [];
+  /** Each menu's frame (its blue's bounds, EGA pixels) as first drawn: the fills since the key before it. */
+  const frames: Record<string, [number, number, number, number]> = {};
+  let blue: [number, number, number, number][] = [];
+  const fill = g.draw.fill.bind(g.draw);
+  g.draw.fill = (x1, y1, x2, y2) => {
+    if (g.draw.pen === 1) blue.push([x1, y1, x2, y2]);
+    fill(x1, y1, x2, y2);
+  };
   p.next = () => {
     const shown = g.menuShown;
-    if (shown?.title !== last && shown?.title) titles.push(shown.title);
+    if (shown?.title !== last && shown?.title) {
+      titles.push(shown.title);
+      if (!frames[shown.title] && blue.length)
+        frames[shown.title] = [
+          Math.min(...blue.map((f) => f[0])),
+          Math.min(...blue.map((f) => f[1])),
+          Math.max(...blue.map((f) => f[2])),
+          Math.max(...blue.map((f) => f[3])),
+        ];
+    }
+    blue = [];
     if (shown?.title === 'Look' && !looks) looks = { labels: [...shown.labels], at: shown.at ?? -1 };
+    if (shown?.title === 'Look') atLook.push({ tiles: g.options.tiles, redraws });
+    if (shown?.title === 'Thine Adventure' && shown.title !== last) atAdventure.push({ tiles: g.options.tiles, redraws });
     last = shown?.title;
     return keys[n++];
   };
-  return { g, titles, looks: () => looks, made: () => newGame(g, t, { clearBox: () => {}, redraw: () => {} }) };
+  return {
+    g,
+    titles,
+    atLook,
+    atAdventure,
+    frames,
+    looks: () => looks,
+    made: () => newGame(g, t, { clearBox: () => {}, redraw: () => void redraws++ }),
+  };
 }
 
 beforeEach(() => {
@@ -149,6 +181,35 @@ describe('the three presets (the owner’s, 2026-12-15)', () => {
     const at = s.titles.indexOf('Thine Adventure');
     expect(s.titles.indexOf('Appearance')).toBeGreaterThan(at);
     expect(s.titles.filter((x) => x === 'Thine Adventure')).toHaveLength(2);
+  });
+
+  it('the Look shows each look as the bar reaches it: the look applied and the title drawn again in it', async () => {
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, K.Up, K.Up, K.Down, Pad.A, ...CARDS]);
+    expect(await s.made()).toBe(true);
+    const offered = looksOffered('original');
+    const at = offered.indexOf(CLASSIC_FIRST_LOOK);
+    expect(s.atLook.map((x) => x.tiles)).toEqual([CLASSIC_FIRST_LOOK, offered[at - 1], offered[at - 2], offered[at - 1]]);
+    // Drawn again each time the look changed, before the bar was read on it - and not for the look it opened on.
+    expect(s.atLook.map((x) => x.redraws)).toEqual([0, 1, 2, 3]);
+    expect(s.g.options.tiles).toBe(offered[at - 1]);
+  });
+
+  it('B at the Look puts the preset’s look back, the title drawn again for Thine Adventure', async () => {
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, K.Up, Pad.B, Pad.A, ...MIRROR, ...READING]);
+    expect(await s.made()).toBe(true);
+    const again = s.atAdventure[1];
+    expect(again.tiles).toBe(CLASSIC_FIRST_LOOK);
+    expect(again.redraws).toBe(2); // the look shown, then the title as it was
+  });
+
+  it('the Look is boxed over Thine Adventure: its frame from the same top, covering it', async () => {
+    const s = play([...NAME, ...SIR, K.Down, Pad.A, Pad.A, ...CARDS]);
+    expect(await s.made()).toBe(true);
+    const [adventure, look] = [s.frames['Thine Adventure'], s.frames.Look];
+    expect(look[1]).toBe(adventure[1]);
+    expect(look[0]).toBeLessThanOrEqual(adventure[0]);
+    expect(look[2]).toBeGreaterThanOrEqual(adventure[2]);
+    expect(look[3]).toBeGreaterThanOrEqual(adventure[3]);
   });
 
   it('Classic never reaches the mirror', async () => {

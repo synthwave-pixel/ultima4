@@ -71,10 +71,34 @@ export function applyPreset(o: Options, p: Preset): void {
   });
 }
 
-/** Classic's look, from Retro's looks, each with the Look line's note, C64 first; null on B. */
-export async function askClassicLook(g: U4Game): Promise<Tiles | null> {
+/**
+ * Classic's look, from Retro's looks, each with the Look line's note, C64 first; null on B. Boxed over Thine Adventure,
+ * and each look shown as the bar reaches it (the owner's, 2026-12-15): applied, and the title drawn again in it by
+ * `redraw` - its frames, its letters, its creatures. On B the look it began with is put back, and the title drawn
+ * again for Thine Adventure, the Look's box gone.
+ */
+export async function askClassicLook(g: U4Game, redraw: () => void = () => {}): Promise<Tiles | null> {
   const looks = looksOffered('original');
   const items = looks.map((t) => ({ label: TILES_NAMES[t], note: tilesNote(t) }));
-  const i = await choose(g, 'Look', items, Math.max(0, looks.indexOf(CLASSIC_FIRST_LOOK)), true);
-  return i < 0 ? null : looks[i];
+  const began = g.options.tiles;
+  const show = (t: Tiles): void => {
+    g.options.tiles = t;
+    g.hooks.applyOptions?.(g.options);
+    redraw();
+  };
+  const watch = g.choiceWatch;
+  g.choiceWatch = (at, title) => {
+    if (title !== 'Look') return watch?.(at, title);
+    if (looks[at] === g.options.tiles) return false;
+    show(looks[at]);
+    return true;
+  };
+  try {
+    const i = await choose(g, 'Look', items, Math.max(0, looks.indexOf(CLASSIC_FIRST_LOOK)), 'over');
+    if (i >= 0) return looks[i];
+    show(began);
+    return null;
+  } finally {
+    g.choiceWatch = watch;
+  }
 }
