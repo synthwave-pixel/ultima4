@@ -1725,6 +1725,8 @@ export class Screen implements Platform {
     this.fb.chrome = this.look === 'standard' && this.inGame;
     // A machine's frame (skins.ts), while the game's own screen is up.
     this.fb.frameSkin = this.inGame ? frameFor(this.tiles, this.skin, this.look === 'standard') : null;
+    // Its lettering in its colours (Skin.text: Ultima IV's period looks), in the game and out of it.
+    this.fb.textInk = this.skin?.text ?? null;
     this.fb.softFlash = this.look === 'standard';
     this.fb.dirty = true;
   }

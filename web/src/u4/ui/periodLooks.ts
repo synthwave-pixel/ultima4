@@ -56,13 +56,31 @@ export interface PeriodLook {
   line: LineLook;
 }
 
-/** A skin of colours alone: no pictures (Ultima IV's dungeon is drawn in lines), `colours` its ink, frame and sign. */
-export function colourSkin(name: Tiles, colours: Pick<Skin, 'ink' | 'sign' | 'frame'>): Skin {
-  return { name, ...colours, piece: () => null };
+/**
+ * A skin of colours alone: no pictures (Ultima IV's dungeon is drawn in lines), `colours` its ink, frame and sign. Its
+ * lettering (Skin.text) is its ink - the machine's own colours, its white for white - with a greyed line's two greys
+ * (EGA 7 and 8) in `dim` where the ink would show them as white or not at all: the CGA's light grey is its white, the
+ * Apple has no grey, a monochrome monitor lights one tint.
+ */
+export function colourSkin(name: Tiles, colours: Pick<Skin, 'ink' | 'sign' | 'frame'>, dim?: number): Skin {
+  const text = colours.ink.slice();
+  if (dim !== undefined) text[7] = text[8] = rgba(dim);
+  return { name, ...colours, text, piece: () => null };
 }
 
 /** 0xRRGGBB as RGBA in memory order, opaque. */
-const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
+function rgba(c: number): number {
+  return (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
+}
+
+/**
+ * A machine's colours (Ultima V's, skins.ts SKIN_SPECS) as a colour skin, its greyed lines in its frame's dark line:
+ * the CGA's cyan, the Apple's blue, a monitor's half tint - each a colour the machine showed beside its white.
+ */
+function machineSkin(name: Tiles): Skin {
+  const colours = SKIN_SPECS[name]!.colours;
+  return colourSkin(name, colours, colours.frame.blue);
+}
 
 /**
  * The Upgrade's colours, from the player's U4VGA.PAL: its first sixteen the EGA's at the VGA's levels (the line view's
@@ -100,7 +118,7 @@ export const PERIOD_LOOKS: Partial<Record<Tiles, PeriodLook>> = {
     note: "PC CGA: the 1985 PC game's four-colour tiles.",
     make: cgaMade,
     // Ultima V's CGA colours (skins.ts): its ink the EGA's sixteen as the CGA's four, its frame cyan and light grey.
-    skin: () => colourSkin('pc-cga', SKIN_SPECS['pc-cga']!.colours),
+    skin: () => machineSkin('pc-cga'),
     line: PC_CGA,
   },
   'pc-vga': {
@@ -115,19 +133,19 @@ export const PERIOD_LOOKS: Partial<Record<Tiles, PeriodLook>> = {
   apple2: {
     note: "Apple Color: the 1985 Apple II game's own tiles, in colour.",
     make: appleMade(null),
-    skin: () => colourSkin('apple2', SKIN_SPECS.apple2!.colours),
+    skin: () => machineSkin('apple2'),
     line: APPLE_COLOUR,
   },
   apple2e: {
     note: "Apple //e: the Apple II's tiles on the //e's green monitor.",
     make: appleMade(APPLE_GREEN),
-    skin: () => colourSkin('apple2e', SKIN_SPECS.apple2e!.colours),
+    skin: () => machineSkin('apple2e'),
     line: APPLE_MONO,
   },
   apple2c: {
     note: "Apple //c: the Apple II's tiles on the //c's white monitor.",
     make: appleMade(APPLE_WHITE),
-    skin: () => colourSkin('apple2c', SKIN_SPECS.apple2c!.colours),
+    skin: () => machineSkin('apple2c'),
     line: APPLE_MONO,
   },
   // Plan 10c: the C64's tiles from the sheet shipped (c64Look.ts, tools/art/u4c64.ts), so every copy has it; its

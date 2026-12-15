@@ -295,6 +295,12 @@ export class Framebuffer {
    * corridor's edges, a field's crackle), while its view is drawn; null for the EGA's own.
    */
   lineInk: Uint32Array | null = null;
+  /**
+   * The sixteen EGA colours as a machine's skin letters them (skins.ts Skin.text): every glyph, letter set in a face and
+   * mark drawn through them, a colour of the port's own by its EGA stand-in; null for the EGA's (and the port's) own.
+   * The EGA pages keep the numbers, which the frame and the prompts are read from.
+   */
+  textInk: Uint32Array | null = null;
   private pulse: { saved: Uint32Array; shown: Uint32Array } | null = null;
   readonly hi = [new Uint32Array(HI_WIDTH * HI_HEIGHT), new Uint32Array(HI_WIDTH * HI_HEIGHT), new Uint32Array(HI_WIDTH * HI_HEIGHT)];
   /** Each page's story words, set over it by the screen (page 0's, as it shows it). */
@@ -542,6 +548,11 @@ export class Framebuffer {
    * A colour page's block for EGA pixel (x, y): its pixels written one by one - a fill() for each row of four costs
    * some tens of times as much, and a letter is 64 blocks (letterSpeed.test.ts).
    */
+  /** A lettering colour number as the colour pages show it: through the skin's lettering ink (textInk), if any. */
+  private textRGBA(c: number): number {
+    return this.textInk ? this.textInk[c & 15] : colourRGBA(c);
+  }
+
   private block(page: Uint32Array, x: number, y: number, rgba: number): void {
     const o = y * HI * HI_WIDTH + x * HI;
     for (let r = 0; r < HI; r++) {
@@ -1022,7 +1033,7 @@ export class Framebuffer {
           if (onWall && !set) continue;
           const col = set ? fg : bg;
           p[(y + r) * WIDTH + x + c] = col & 15;
-          this.block(this.hx, x + c, y + r, colourRGBA(col));
+          this.block(this.hx, x + c, y + r, this.textRGBA(col));
         }
       }
     }
@@ -1052,10 +1063,10 @@ export class Framebuffer {
     letters.delete(cellKey(x, y));
     if (set && !onWall) {
       const side = GLYPH_SIZE * HI;
-      const ground = colourRGBA(bg);
+      const ground = this.textRGBA(bg);
       for (let r = 0; r < side; r++) this.hx.fill(ground, (y * HI + r) * HI_WIDTH + x * HI, (y * HI + r) * HI_WIDTH + x * HI + side);
       const read = english ? RUNE_ENGLISH[c7 - 0x41] : undefined;
-      const own = rgbOf(colourRGBA(fg));
+      const own = rgbOf(this.textRGBA(fg));
       const readAlready = !!(english && again && read);
       const shown = readAlready && read ? { face: 'mono' as const, text: read } : set;
       letters.set(cellKey(x, y), {
@@ -1107,7 +1118,7 @@ export class Framebuffer {
   ): void {
     const size = Math.round(Math.sqrt(ink.length)); // the glyph's side: 32, a colour pixel to each
     const k = (GLYPH_SIZE * HI) / size; // colour pixels to one of the lettering's
-    const [on, off] = [colourRGBA(fg), colourRGBA(bg)];
+    const [on, off] = [this.textRGBA(fg), this.textRGBA(bg)];
     const [x, y] = [column * GLYPH_SIZE * HI, row * GLYPH_SIZE * HI];
     const side = GLYPH_SIZE * HI;
     if (wall && k === 1) {
@@ -2016,7 +2027,7 @@ export class Framebuffer {
     const out: { column: number; row: number; colour: number; face: Face; text: string }[] = [];
     for (const m of this.marks.values()) {
       const set = this.letterOf(0, m.code & 0x7f);
-      if (set && this.markShown(m)) out.push({ column: m.column, row: m.row, colour: rgbOf(colourRGBA(m.colour)), ...set });
+      if (set && this.markShown(m)) out.push({ column: m.column, row: m.row, colour: rgbOf(this.textRGBA(m.colour)), ...set });
     }
     return out;
   }
@@ -2045,7 +2056,7 @@ export class Framebuffer {
       this.dosLetters && c7 >= 0x20 && c7 <= 0x7a
         ? this.plain(0, c7)
         : (this.art.glyph?.(c7) ?? (this.art.fineSymbol?.(c7) ? this.smooth(0, c7) : null));
-    const v = colourRGBA(m.colour);
+    const v = this.textRGBA(m.colour);
     const [x0, y0] = [m.column * GLYPH_SIZE * HI, m.row * GLYPH_SIZE * HI];
     if (ink) {
       const size = Math.round(Math.sqrt(ink.length));

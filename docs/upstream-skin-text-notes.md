@@ -1,0 +1,45 @@
+# A skin's lettering colours — working notes
+
+2026-12-15. Ultima IV's retro looks lettered in their machines' colours (the retro looks' gaps report, §1.1, §1.2 and
+§4). A seam in the shared engine that Ultima IV's period looks set and Ultima V's skins do not; no behaviour change for
+Ultima V. No upstream PR made.
+
+## The problem
+
+A machine's skin coloured the tiles, the line dungeon and the frame, but never the lettering. Glyphs, letters set in a
+face, and marks were drawn in the EGA's colours (or the port's own) in every look. So the //e's green monitor showed
+white text, grey greyed lines and white moons, and the CGA showed pure white, which its palette 1 at low intensity
+cannot.
+
+## The design
+
+- `ui/skins.ts Skin.text?: Uint32Array`: the sixteen EGA colours as the machine letters them (RGBA in memory order).
+  None means the EGA's own. Ultima V's `SKIN_SPECS` and `loadSkin` set none.
+- `ui/framebuffer.ts`:
+  - `Framebuffer.textInk: Uint32Array | null`. While it is set, `glyph()` draws through it: a cell's ink and ground,
+    a letter set in a face (its `colour`), and the cell's ground under it.
+  - `ink()` (the lettering's finer glyphs), `drawMark` and `marksShown` draw through it too.
+  - A colour of the port's own (`colours.ts` past 15) goes by its EGA stand-in, the low four bits.
+  - The EGA pages keep the colour numbers, so the frame's shape (`chromeCells`, `flatFrame`) and the prompts' caps
+    read as before.
+- `ui/screen.ts theme()`: `fb.textInk = skin?.text ?? null`, in the game and at the title.
+
+## Ultima IV's side
+
+`u4/ui/periodLooks.ts colourSkin(name, colours, dim?)` sets `text` from the look's ink, with EGA 7 and 8 (a greyed
+line) in `dim`:
+
+| Look | Lettering | Greyed lines |
+|---|---|---|
+| PC CGA | the CGA's light grey | cyan |
+| Apple Color | the Apple's white | the Apple's blue |
+| Apple //e, //c | the monitor's tint | half the tint, the frame's dark line |
+| Upgrade VGA | its palette's first sixteen | its palette's first sixteen |
+| C64 (`c64Look.ts c64Skin`) | the nearest of the C64's sixteen, by EGA colour | the C64's light grey |
+
+PC EGA has no skin and keeps 1985's own.
+
+## For Ultima V
+
+Its machine skins could take the same field: the //e's and //c's monitors and the CGA show the same white. Nothing
+else is needed; `Skin.text` set in `SKIN_SPECS` is drawn.

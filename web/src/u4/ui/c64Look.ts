@@ -14,7 +14,7 @@
  */
 
 import type { TileEffects } from '../../ui/animate.ts';
-import { C64_PALETTE, SKIN_SPECS, type Skin } from '../../ui/skins.ts';
+import { C64_PALETTE, inkOf, SKIN_SPECS, type Skin } from '../../ui/skins.ts';
 import { CELL, SHEET_COLUMNS, StandardArt } from '../../ui/standardArt.ts';
 import { ONE_COLOUR, oneColour } from '../game/c64Lines.ts';
 import { indexedCell } from './pcLooks.ts';
@@ -161,9 +161,10 @@ export async function loadC64(src: LookSources): Promise<LookMade> {
 
 /**
  * The C64's colours alone: Ultima V's C64 frame (its blue, white) and sign; the line view's ink the C64's sixteen in
- * their own order, so the C64 line view's inks are the C64's colour numbers (c64Lines.ts).
+ * their own order, so the C64 line view's inks are the C64's colour numbers (c64Lines.ts); its lettering the EGA's
+ * sixteen as the nearest of the C64's (Skin.text: a greyed line its light grey, apart from its white).
  */
 export function c64Skin(): Skin {
   const { sign, frame } = SKIN_SPECS.c64!.colours;
-  return { name: 'c64', ink: Uint32Array.from(C64_PALETTE, rgba), sign, frame, piece: () => null };
+  return { name: 'c64', ink: Uint32Array.from(C64_PALETTE, rgba), text: inkOf(C64_PALETTE), sign, frame, piece: () => null };
 }

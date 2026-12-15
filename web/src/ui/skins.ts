@@ -150,6 +150,12 @@ export interface Skin {
   piece(file: PieceFile, i: number): SkinPiece | null;
   /** The sixteen EGA colours of the corridor's lines and plots (a field's crackle, a drip) as this machine shows them. */
   ink: Uint32Array;
+  /**
+   * The sixteen EGA colours as this machine letters them - the text, the moons, the menus and their bars (RGBA in
+   * memory order; a colour of the port's own by its EGA stand-in); none, the EGA's own. Ultima IV's period looks have
+   * it (u4/ui/periodLooks.ts); Ultima V's skins none.
+   */
+  text?: Uint32Array;
   /** Its Enhanced sign's colours, flat (signStyleFor). */
   sign: SignStyle;
   frame: FrameSkin;
