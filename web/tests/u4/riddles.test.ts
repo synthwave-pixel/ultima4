@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { K } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { unshownText, waitsForKey } from '../../src/game/speech.ts';
 import { heardBy, readTalk } from '../../src/u4/data/talk.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -72,6 +74,28 @@ describe('riddles guessed (topicRules.ts RIDDLES)', () => {
     expect(guesses[0]).toEqual(['Three', 'Four', 'Eight']);
     expect(flat(p.log)).toContain(flat(r.answer2));
     expect(g.words.wasHeard(2, heardBy(9), 'keyword2')).toBe(true);
+  });
+
+  it.each([
+    { who: 'Tymus', place: 2, record: 9, said: ['Job', 'Welcome', 'Yes', 'Four', 'Take leave'], title: 'How many?' },
+    { who: 'Nigel', place: 2, record: 15, said: ['Job', 'Spells', 'Yes', 'Recall', 'Take leave'], title: 'The spell' },
+  ])('$who, in the Dialog setting’s Play: what he asks shown while the guesses are up, his answer begun anew', async (c) => {
+    const { g, p, r } = meet(c.place, c.record);
+    g.options.dialog = 'play';
+    g.inPlay = true;
+    const unshownAtGuess: string[] = [];
+    steps(g, p, c.said);
+    const next = p.next!;
+    p.next = () => {
+      if (waitsForKey(g)) return K.Space; // a page read on
+      if (g.menuShown?.title === c.title) unshownAtGuess.push(unshownText(g));
+      return next();
+    };
+    await talkTo(g, 'E');
+    expect(unshownAtGuess.length).toBeGreaterThan(0);
+    // Nothing he has said left unshown under the guesses: what he asked read, and his answer begun anew after.
+    expect(unshownAtGuess.every((t) => t === '')).toBe(true);
+    expect(flat(p.log)).toContain(flat(r.answer2));
   });
 
   it('Tymus: No asks nothing', async () => {

@@ -50,8 +50,8 @@ describe('talk, by controller alone', () => {
     g.s.lastKarmaTalk = 0;
     const menus: string[][] = [];
     // Each line by its name, as the menus order them now (what is not asked first): Talk (east), Job, the word his
-    // job's answer teaches, No to his question, then away.
-    steps(g, p, [Pad.A, 'Talk (east)', 'Job', 'Nature', 'No', K.Escape]);
+    // job's answer teaches, his answer read (A: his question a page of its own), No to his question, then away.
+    steps(g, p, [Pad.A, 'Talk (east)', 'Job', 'Nature', Pad.A, 'No', K.Escape]);
     const next = p.next!;
     p.next = () => {
       menus.push([...(g.menuShown?.labels ?? [])]);

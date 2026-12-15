@@ -61,7 +61,8 @@ describe('a keyword as the TLK writes it', () => {
     const child = readTalk(data.files.get('BRITAIN.TLK'))[2]!;
     expect(child.keyword2).toBe('HO E');
     const { g, p } = beside(BRITAIN, 3, 'controller');
-    const seen = script(g, p, [Pad.A, 'Talk (east)', 'Job', 'Singing', 'Ho eyo', 'Yes', 'Take leave']);
+    // (A after the song's answer: its question a page of its own.)
+    const seen = script(g, p, [Pad.A, 'Talk (east)', 'Job', 'Singing', 'Ho eyo', Pad.A, 'Yes', 'Take leave']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(seen.some((m) => m.title === 'Your Interest' && m.labels.includes('Ho eyo'))).toBe(true);
     // Its answer, and its question after it (questionAfter keyword2).

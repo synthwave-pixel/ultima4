@@ -240,6 +240,9 @@ const askerOf = (g: U4Game, slot: number): string => `${g.s.location}.${g.monste
  * beggar's plea answered Yes kept for the alms that follow.
  */
 async function question(g: U4Game, r: TalkRecord, slot: number): Promise<boolean | null> {
+  // In the speech box, the topic's answer read first and the question a page of its own (the owner's, 2026-12-14):
+  // run on, it broke wherever the box filled, the question's last words alone on the next page.
+  if (speech.unshownWords(g)) await speech.pause(g);
   await says(g, r.question);
   const id = askerOf(g, slot);
   // Story asks before a boast or a lie would lose an Eighth (decision 5), the question asked again on No.
@@ -279,6 +282,9 @@ async function guess(g: U4Game, r: TalkRecord, slot: number, at: Riddle['at']): 
   if (!riddle || g.options.input !== 'controller') return null;
   if (riddle.at !== at && !(riddle.at === 'question' && at === 'yes')) return null;
   const names = riddle.options === 'reagents' ? g.data.exe.reagentNames : riddle.options;
+  // What they asked shown in the box over the guesses, as Yes and No's (yesNo): left unshown, it ran on into the
+  // answer, the riddler seeming to answer himself.
+  await speech.listen(g);
   const i = await choose(
     g,
     riddle.title,
