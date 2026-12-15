@@ -282,6 +282,24 @@ describe("Ultima IV's title box", () => {
     }
   });
 
+  it('in Enhanced, draws its light grey line the frame’s white too in a look with frame colours of its own (the owner’s, 2026-12-15)', async () => {
+    const whole = (drawn: Px[]): Px => drawn.filter((d) => d.height === 200).at(-1)!;
+    const own = whole((await atName('standard', 'pc-ega')).drawn);
+    for (const look of ['apple2e', 'apple2c', 'c64', 'pc-cga'] as const) {
+      const d = whole((await atName('standard', look)).drawn);
+      const differ: string[] = [];
+      for (let y = 0; y < 200; y++)
+        for (let x = 0; x < 320; x++) {
+          const [a, b] = [own.at(x, y), d.at(x, y)];
+          if (a !== b && !(y >= 96 && a === 7 && b === 15)) differ.push(`${x},${y}: ${a} -> ${b}`);
+        }
+      expect(differ.slice(0, 5), look).toEqual([]);
+      const line = [...Array(16).keys()].find((x) => own.at(x, 150) === 7)!;
+      expect(line, 'PC EGA: 1985’s grey line beside the border').toBeDefined();
+      expect(d.at(line, 150), `${look}: the line`).toBe(15);
+    }
+  });
+
   it('asks the name with the top border bare: no Options: nor its spinner', async () => {
     for (const tileSet of ['standard', 'original'] as const) {
       const { p } = await atName(tileSet);

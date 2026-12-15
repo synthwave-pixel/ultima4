@@ -99,6 +99,7 @@ export class U4Title {
    */
   private readonly flatTitle: Uint8Array;
   private readonly enhancedTitle: Uint8Array;
+  private readonly enhancedFlatTitle: Uint8Array;
   /** The title's art above the box, drawn over the title as a scene (sceneOver: Remastered tones it). */
   private readonly art: Uint8Array;
   private readonly daemon: Uint8Array;
@@ -131,6 +132,9 @@ export class U4Title {
     const box = whole.pixels.slice();
     for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === BORDER) box[i] = 1;
     this.enhancedTitle = pieces({ ...whole, pixels: box });
+    // Enhanced's in a look with frame colours of its own: its light grey line the frame's white too, as Retro's.
+    for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === 7) box[i] = 15;
+    this.enhancedFlatTitle = pieces({ ...whole, pixels: box });
     const flat = whole.pixels.slice();
     for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++)
       if (flat[i] === BORDER) flat[i] = 1;
@@ -151,11 +155,12 @@ export class U4Title {
 
   /**
    * The title's picture in the interface's way (Enhanced's box border bevelled, Retro's 1985's - in a look with frame
-   * colours of its own, in them).
+   * colours of its own, in them, its light grey line their white in either; the owner's, 2026-12-15).
    */
   private get title(): Uint8Array {
-    if (enhanced(this.g)) return this.enhancedTitle;
-    return recolouredIn(this.g.options.tiles, this.g.data.files) ? this.flatTitle : this.retroTitle;
+    const flat = recolouredIn(this.g.options.tiles, this.g.data.files);
+    if (enhanced(this.g)) return flat ? this.enhancedFlatTitle : this.enhancedTitle;
+    return flat ? this.flatTitle : this.retroTitle;
   }
 
   /**
