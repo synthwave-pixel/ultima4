@@ -19,6 +19,7 @@ import { figureArt } from '../../ui/figureArt.ts';
 import { COPIED_FIGURES, FIGURE_ARTS, FIGURE_CELLS_AT, figureCellOf, packed } from './figures.ts';
 import { NEW_TILES_FILE, SHOTS, SHOT_TILES, newTilesFrom, type NewTiles, type ShotArt } from './newArt.ts';
 import type { CorridorArt } from './corridorArt.ts';
+import { decodeSheet } from '../data/png.ts';
 
 /**
  * What deriving and drawing a mapped tile reads besides itself, by Ultima V's numbers: the grounds an original is
@@ -459,11 +460,34 @@ export function remasteredArt(
 export async function fetchSheet(file: string, exact = false): Promise<{ px: Uint8ClampedArray; width: number }> {
   const res = await fetch(`${import.meta.env.BASE_URL}graphics/${file}`);
   if (!res.ok) throw new Error(`${file}: ${res.status}`);
-  const bitmap = await createImageBitmap(await res.blob(), exact ? { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } : {});
+  const blob = await res.blob();
+  // Its colours as stored, from its own bytes (data/png.ts): no canvas, whose read back a browser guarding against
+  // fingerprinting (Brave's farbling) nudges - a dot in every hidden square on the //e (the owner's report, 2026-12-15).
+  if (exact)
+    try {
+      return await decodeSheet(new Uint8Array(await blob.arrayBuffer()));
+    } catch {
+      // A PNG it does not read (or no DecompressionStream): through a canvas, as before, its noise filtered.
+    }
+  const bitmap = await createImageBitmap(blob, exact ? { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } : {});
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(bitmap, 0, 0);
-  return { px: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data, width: bitmap.width };
+  const px = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  if (exact) sixBits(px);
+  return { px, width: bitmap.width };
+}
+
+/**
+ * The owner's filter for a canvas's farbling (2026-12-15): each colour to six bits and back, the noise in its low bits
+ * gone - black left black - at the cost of a colour that was not six bits to begin with moving a step.
+ */
+export function sixBits(px: Uint8ClampedArray): void {
+  for (let i = 0; i < px.length; i++) {
+    if ((i & 3) === 3) continue; // alpha as it is
+    const v = Math.round((px[i] * 63) / 255);
+    px[i] = (v << 2) | (v >> 4);
+  }
 }
 
 /** The new art's tiles (newArt.ts), fetched as the app runs; null where its sheet cannot be had (the stand-ins then). */
