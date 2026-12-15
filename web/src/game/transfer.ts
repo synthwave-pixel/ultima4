@@ -13,7 +13,7 @@ import { kept } from './keyStore.ts';
 import { charKey, chooseCharacter, MAX_CHARACTERS, newCharacter } from './characters.ts';
 import type { GameCore } from './gameCore.ts';
 import { choose, showText, wrap } from './menu.ts';
-import { loadOptions, normaliseOptions, saveOptions, type Options } from './settings.ts';
+import { gameSettingsOf, loadOptions, normaliseOptions, saveOptions, settingsSplit, type Options } from './settings.ts';
 import { characters, currentCharacter, deleteCharacter, localSave, roomForCharacter, type Character } from './storage.ts';
 import { saveCodec, type StoredSave } from './saveCodec.ts';
 
@@ -81,14 +81,15 @@ type Exported = StoredSave & { settings?: Partial<Options> };
  * none named: the newest that reads, where the last will not), each with their settings; null if there is none.
  */
 export function exportText(g: GameCore, id: string | null = null): string | null {
-  if (g.inPlay) return asciiJson({ ...saveCodec().serialize(g), settings: g.options });
+  // With settings split (useSettingsSplit), the game's own alone: the device's stay with the device.
+  if (g.inPlay) return asciiJson({ ...saveCodec().serialize(g), settings: gameSettingsOf(g.options) });
   const who = id ?? currentCharacter();
   const saved = who === null ? null : (characters().find((c) => c.id === who)?.data ?? null);
   if (!saved) return null;
   let settings: Partial<Options> | undefined;
   try {
     const raw = kept().getItem(charKey(who!, 'settings'));
-    if (raw) settings = JSON.parse(raw) as Partial<Options>;
+    if (raw) settings = gameSettingsOf(JSON.parse(raw) as Partial<Options>);
   } catch {
     /* without them */
   }
@@ -243,8 +244,11 @@ export async function importGame(g: GameCore): Promise<boolean> {
   const was = currentCharacter();
   const id = replacing && same ? same.id : newCharacter();
   chooseCharacter(id);
-  if (replacing && settings) saveOptions({ ...loadOptions(), ...settings });
-  else if (!replacing) saveOptions({ ...loadOptions(), ...g.options, ...settings });
+  // With settings split: the file's game settings alone (the device's stay as they are), and a character added starts
+  // from the game's defaults rather than a copy of whoever was in play.
+  const theirs = settings && gameSettingsOf(settings);
+  if (replacing && theirs) saveOptions({ ...loadOptions(), ...theirs });
+  else if (!replacing) saveOptions({ ...loadOptions(), ...(settingsSplit() ? {} : g.options), ...theirs });
   if (!localSave.put(JSON.stringify(save))) {
     if (!replacing) deleteCharacter(id);
     chooseCharacter(was);
