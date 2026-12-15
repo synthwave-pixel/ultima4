@@ -2259,10 +2259,17 @@ export class Framebuffer {
     const hole = this.chromeHole;
     const also = this.chromeAlso;
     const start = this.chromeTop;
+    // The colour page shows the EGA colour - or, where the frame's pieces are printed (its corners, a bar's end), the
+    // skin's lettering ink's for it (textInk): the Apple's for the EGA's dark blue is black, and the corners were lost.
+    const ink = this.textInk;
+    const egaAt = (x: number, y: number, e: number): boolean => {
+      const v = h[y * HI * HI_WIDTH + x * HI];
+      return v === EGA_RGBA[e] || (ink !== null && v === ink[e & 15]);
+    };
     const shown = (x: number, y: number): boolean => {
       if (capped[(y >> 3) * (WIDTH / 8) + (x >> 3)]) return true; // (black, as said)
       const e = p[y * WIDTH + x];
-      if (also.some((r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])) return h[y * HI * HI_WIDTH + x * HI] === EGA_RGBA[e];
+      if (also.some((r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])) return egaAt(x, y, e);
       if (y < this.chromeFrom) return false;
       if (hole && x >= hole[0] && x <= hole[2] && y >= hole[1] && y <= hole[3]) return false;
       if (this.chromeFrom === 0 && y >= VIEW_LEFT && y <= VIEW_RIGHT && x >= VIEW_LEFT && x <= VIEW_RIGHT) {
@@ -2273,7 +2280,7 @@ export class Framebuffer {
         // the frame cut again, as the party walked).
         if (!inBox) return false;
       }
-      return h[y * HI * HI_WIDTH + x * HI] === EGA_RGBA[e];
+      return egaAt(x, y, e);
     };
     for (let y = start; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++) if (p[y * WIDTH + x] === 1 && shown(x, y)) cls[y * WIDTH + x] = 1;
     // A pixel's black gap between the blue above and below it, or to either side, is the frame's: 1988 leaves one

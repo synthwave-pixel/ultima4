@@ -55,6 +55,14 @@ and the lines in the EGA's white, white tips on the //e's green (the owner's, 20
 - Ultima V's skins draw a flat frame through the same code, so their caps change the same way. The copper (no skin) is
   untouched.
 
+## The frame's printed pieces
+
+The frame's shape is read where the colour page shows the EGA page's colour (`chromeCells`). The pieces the frame
+prints as glyphs - the Enhanced frame's corners, the top bar's end - are lettering, so with `text` set they show the
+skin's ink for the frame's blue: the Apple's for the EGA's dark blue is black, and Modern in Apple Color lost its
+corners (the owner's, 2026-12-15). A pixel showing `textInk[e]` for EGA colour `e` is taken as the frame's too. No skin
+with `text` (all of Ultima V's), nothing changes.
+
 ## A fight's marks in the lettering's colours
 
 A fight's marks were the port's own colours whatever the skin: the turn's outline in its state's EGA colour, the
