@@ -22,13 +22,10 @@
  */
 
 import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
-import { appearanceMenu, audioMenu, choose, confirm, gameplayMenu, settingsMenu, showText, wrap, type Item } from '../../game/menu.ts';
+import { audioMenu, choose, confirm, optionsMenu, showText, wrap, type Item } from '../../game/menu.ts';
 import { saveCodec } from '../../game/saveCodec.ts';
-import { autosave, chooseSave, localSave, savedWhen, type Kept } from '../../game/storage.ts';
-import { TakenUp } from './death.ts';
-import { restoreU4, type U4SaveData } from './saves.ts';
-import { AUTO_COMBAT } from '../../game/settings.ts';
-import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, setAutoCombat } from './autocombat.ts';
+import { autosave, localSave } from '../../game/storage.ts';
+import { manageSavesLines, MID_COMMAND, systemLines, u4AppearanceLines, u4GameplayLines } from './settingsLists.ts';
 import type { U4Game } from './game.ts';
 import { inChamber } from './codex.ts';
 import { cheatsMenu } from './cheats.ts';
@@ -58,7 +55,6 @@ export interface PausedAt {
 }
 
 /** Ultima V's words for what cannot be had inside a command. */
-const MID_COMMAND = 'Not in the middle of a command: finish it, then pause.';
 
 /** Why Party order cannot be had here (Ultima V's reasons), or null where it can. */
 function noPartyOrder(g: U4Game, at: PausedAt): string | null {
@@ -109,15 +105,8 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
       const why = noSave(g, at);
       // A saving line greyed says why, the bar resting on it (Item.rest).
       const saving: Partial<Item> = why ? { enabled: false, rest: true, note: why } : {};
-      const auto = g.options.autoCombat;
       const lines: Line[] = [
         { label: 'Resume' },
-        {
-          // A press goes round Off, Allies and All (plan 4b's line, on the fight's A menu too); no turn.
-          label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`,
-          note: AUTO_COMBAT_NOTES[auto],
-          act: async () => setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(auto) + 1) % AUTO_COMBAT.length]),
-        },
         {
           // Party order (Ultima V's line), greyed where it cannot be had, saying why, the bar resting on it.
           label: 'Party order',
@@ -126,14 +115,28 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
         },
         // (The party's looks are not here: an armourer's Change looks and a companion's as they join - shops.ts, talk.ts;
         // the owner's, 2026-12-14.)
+        // The lists as the owner laid them out (settingsLists.ts, 2026-12-15).
         { label: 'Audio', note: 'The soundtrack, the sound effects, and how loud each is.', act: settings(() => audioMenu(g)) },
-        { label: 'Gameplay', note: 'How the game plays: interface, input, rules and more.', act: settings(() => gameplayMenu(g)) },
+        {
+          label: 'Gameplay',
+          note: 'How the game plays: rules, auto combat, quick fights, ranged, snap attacks.',
+          act: settings(() => optionsMenu(g, 'Gameplay', () => u4GameplayLines(g))),
+        },
         {
           label: 'Appearance',
-          note: 'How the game looks: the look, font, dialog, scanlines, smooth motion.',
-          act: settings(() => appearanceMenu(g)),
+          note: 'How the game looks: the interface, the look, font, dialog, scanlines.',
+          act: settings(() => optionsMenu(g, 'Appearance', () => u4AppearanceLines(g))),
         },
-        { label: 'Settings', act: settings(() => settingsMenu(g)) },
+        {
+          label: 'System',
+          note: 'This device: input, the keyboard, Max input, Auto Pause, the battery saver.',
+          act: settings(() => optionsMenu(g, 'System', () => systemLines(g))),
+        },
+        {
+          label: 'Manage Saves',
+          note: 'Load an earlier save; export or import a game.',
+          act: settings(() => optionsMenu(g, 'Manage Saves', () => manageSavesLines(g, at))),
+        },
         // Ultima IV's Cheats page (cheats.ts): Ultima V's two tiers - the players', and the development cheats in red.
         {
           label: 'Cheats',
@@ -151,29 +154,6 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
             say(g, 'Save game');
             autosave(g);
             return 'leave';
-          },
-        },
-        {
-          // The last save or one of those before it taken up again (storage.ts), as Ultima V's Pause menu and All is
-          // lost offer them (the owner's, 2026-12-13): asked first, all played since undone. Anywhere, a fight too, but
-          // not over a command's menu.
-          label: 'Load a save',
-          ...(at.overMenu ? { enabled: false, rest: true, note: MID_COMMAND } : {}),
-          act: async () => {
-            const kept = localSave.all<U4SaveData>();
-            if (kept.length === 0) {
-              await showText(g, 'Load a save', wrap('No game has been saved yet.'));
-              return;
-            }
-            const chosen = (await chooseSave(g, 'Load a save', kept)) as Kept<U4SaveData> | null;
-            if (!chosen) return;
-            if (
-              !(await confirm(g, `Back to the game saved ${savedWhen(chosen.data.written, Date.now(), true)}? All played since is undone.`))
-            )
-              return;
-            g.draw.chromeBox?.(null);
-            restoreU4(g, chosen.data);
-            throw new TakenUp(); // a fresh play screen from it (main.ts), as All is lost's
           },
         },
         {

@@ -45,13 +45,13 @@ const flat = (s: string): string => s.replace(/\s+/g, '');
 const picked = pickerKeys;
 
 describe('the Cheats page', () => {
-  it('is on the Pause menu after Settings, and adds the Word by pad: its three syllables heard', async () => {
+  it('is on the Pause menu after Manage Saves, and adds the Word by pad: its three syllables heard', async () => {
     const { g, p } = party(1);
     const seen = script(g, p, [Pad.Start, 'Cheats', 'Add word', ...picked('VERAMOCOR'), Pad.A, Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
     const paused = seen.find((m) => m.title === 'Paused')!;
-    expect(paused.labels.slice(paused.labels.indexOf('Settings'), paused.labels.indexOf('Settings') + 3)).toEqual([
-      'Settings',
+    expect(paused.labels.slice(paused.labels.indexOf('Manage Saves'), paused.labels.indexOf('Manage Saves') + 3)).toEqual([
+      'Manage Saves',
       'Cheats',
       'Save game',
     ]);

@@ -198,6 +198,8 @@ export async function manageSavesMenu(
           return 0;
         },
       },
+      // The game's own lines at the foot (GameHooks.manageSavesLines): Ultima IV's edition.
+      ...(g.hooks.manageSavesLines?.() ?? []),
     ];
     await box();
     // A line greyed since it was chosen (Delete Character, the last one gone): the bar from the top again (choose then

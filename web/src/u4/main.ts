@@ -38,7 +38,8 @@ import { Screen } from '../ui/screen.ts';
 import { useSceneTones } from '../ui/standardPictures.ts';
 import { PcSound } from '../ui/sound.ts';
 import { u4Effects, useU4Sound } from './audio/effects.ts';
-import { rangedLine } from './game/ranged.ts';
+import { titleSettingsMenu } from './game/settingsLists.ts';
+import { editionLines } from '../game/menu.ts';
 import { useU4SettingWords } from './game/settingWords.ts';
 import { loadU4Data } from './game/data.ts';
 import { U4Game } from './game/game.ts';
@@ -140,7 +141,10 @@ async function start(): Promise<void> {
   const version = await appVersion(capacitor);
   g.hooks.version = () => version;
   // Ranged (ranged.ts): Ultima IV's own Gameplay line, after Snap targets.
-  g.hooks.gameplayLines = () => [rangedLine(g)];
+  // Ultima IV's menus (settingsLists.ts, the owner's 2026-12-15): Ranged in its Gameplay; the title's Settings the
+  // machine's alone; the edition at the foot of the title's Manage Saves.
+  g.hooks.titleSettings = () => titleSettingsMenu(g);
+  g.hooks.manageSavesLines = () => editionLines(g);
   g.hooks.note = steamNote;
   g.hooks.quit = appQuit(location.protocol, () => window.close(), capacitor);
   // The development hook (the pilot's, web/tools/pilot/u4): the game, the screen, and the play screen once the title is

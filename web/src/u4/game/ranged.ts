@@ -27,7 +27,7 @@ const NOTES: Record<Ranged, string> = {
   u5: "Fights as Ultima V's: aim at any square in range, past nothing that blocks; a miss may land beside.",
 };
 
-/** The Gameplay line (GameHooks.gameplayLines): Ranged: Ultima IV or Ultima V, a press going round both. */
+/** The Gameplay line (settingsLists.ts u4GameplayLines): Ranged: Ultima IV or Ultima V, a press going round both. */
 export function rangedLine(g: GameCore): Setting {
   const o = g.options as RangedOptions;
   const now: Ranged = o.ranged === 'u5' ? 'u5' : 'u4';

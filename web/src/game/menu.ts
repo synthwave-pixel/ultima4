@@ -1063,7 +1063,7 @@ const INTERFACE_NOTES: Record<TileSet, string> = {
 const STATUS_LETTERS_NOTE = "P, S, D or C on the frame beside a member, as well as their name's colour.";
 
 /** The edition and the app's version as Settings' last lines, greyed: the version where the page has one. */
-function editionLines(g: GameCore): Setting[] {
+export function editionLines(g: GameCore): Setting[] {
   const version = g.hooks.version?.();
   return [{ label: 'Enhanced Edition', enabled: false }, ...(version ? [{ label: `Version ${version}`, enabled: false }] : [])];
 }
@@ -1114,7 +1114,7 @@ async function dialLevel(g: GameCore, title: string, start: number, set: (n: num
 }
 
 /** The music's level (Audio). */
-function musicLine(g: GameCore): Setting {
+export function musicLine(g: GameCore): Setting {
   const o = g.options;
   return {
     label: `Music level: ${percent(o.musicLevel)}`,
@@ -1140,7 +1140,7 @@ const SOUND_NOTES: Record<SoundChoice, string> = {
 };
 
 /** The Sound: the music and its effects together (Audio). */
-function soundLine(g: GameCore): Setting {
+export function soundLine(g: GameCore): Setting {
   const o = g.options;
   return {
     label: `Sound: ${SOUND_NAMES[o.soundChoice]}`,
@@ -1151,7 +1151,7 @@ function soundLine(g: GameCore): Setting {
 }
 
 /** The sound effects' level, a step's sound played at each step (Audio). */
-function effectsLevelLine(g: GameCore): Setting {
+export function effectsLevelLine(g: GameCore): Setting {
   const o = g.options;
   return {
     label: `Sound FX level: ${percent(o.effectsLevel)}`,
@@ -1176,15 +1176,9 @@ function effectsLevelLine(g: GameCore): Setting {
  * be added or moved without any numbering to keep in step.
  */
 export function settingLines(g: GameCore, title = false): Setting[] {
-  const o = g.options;
   return [
     { label: 'Back', note: '' },
-    {
-      // The map at rest after a quiet minute, till a press (screen.ts waitKey): for a phone left with the game open.
-      label: `Battery saver: ${onOff(o.batterySaver)}`,
-      note: 'The map stops moving after a minute with nothing pressed, until the next press.',
-      act: () => void (o.batterySaver = !o.batterySaver),
-    },
+    batterySaverLine(g),
     // At the title, with no Pause menu to hold them, Audio, Gameplay and Appearance too: the same lists as the Pause
     // menu's.
     ...(title ? [audioLine(g), gameplayLine(g), appearanceLine(g)] : []),
@@ -1195,6 +1189,16 @@ export function settingLines(g: GameCore, title = false): Setting[] {
     // as the whole name and version are wider than the menu.
     ...editionLines(g),
   ];
+}
+
+/** The map at rest after a quiet minute, till a press (screen.ts waitKey): for a phone left with the game open. */
+export function batterySaverLine(g: GameCore): Setting {
+  const o = g.options;
+  return {
+    label: `Battery saver: ${onOff(o.batterySaver)}`,
+    note: 'The map stops moving after a minute with nothing pressed, until the next press.',
+    act: () => void (o.batterySaver = !o.batterySaver),
+  };
 }
 
 /** What each look is, as Appearance's Look line says it (three rows at most): Ultima V's words, a game's own first (lookNote). */
@@ -1340,6 +1344,99 @@ export function transferLines(g: GameCore): Setting[] {
 }
 
 /**
+ * The interface (settings.ts tileSet, its values the looks' old names): the port's screen and conveniences, or 1988's.
+ * Remastered is Enhanced's alone: Retro asks first, then takes PC EGA, the set it is drawn from.
+ */
+export function interfaceLine(g: GameCore): Setting {
+  const o = g.options;
+  return {
+    label: `Interface: ${o.tileSet === 'standard' ? 'Enhanced' : 'Retro'}`,
+    note: settingWords().interface?.[o.tileSet] ?? INTERFACE_NOTES[o.tileSet],
+    act: async () => {
+      if (o.tileSet === 'original') {
+        o.tileSet = 'standard';
+        return;
+      }
+      if (o.tiles === 'modern-pc') {
+        if (!(await confirm(g, 'Retro has no Remastered look: it changes to PC EGA, the look it is drawn from.'))) return;
+        o.tiles = 'pc-ega';
+      }
+      o.tileSet = 'original';
+    },
+  };
+}
+
+/** Input and the Keyboard's names: letters want a keyboard, so the choice is a keyboard's to make (game.ts lastSource; the ultima3 port's). */
+export function inputLines(g: GameCore): Setting[] {
+  const o = g.options;
+  if (g.lastSource !== 'keyboard') return [];
+  return [
+    {
+      label: `Input: ${INPUT_NAMES[o.input]}`,
+      note: "Controller: keys act as a pad's buttons. Classic: a key for each command.",
+      act: () => void (o.input = o.input === 'controller' ? 'letters' : 'controller'),
+    },
+    {
+      // The names of the keys that stand for a pad's (keyPlaces.ts, issue #98): they are read by their place
+      // whatever this says, so it is Controller input's alone.
+      label: `Keyboard: ${KEYBOARD_NAMES[o.keyboard]}`,
+      note: 'How keys are named: as this keyboard prints them (Auto), QWERTY or AZERTY.',
+      enabled: o.input === 'controller',
+      act: () => void (o.keyboard = KEYBOARDS[(KEYBOARDS.indexOf(o.keyboard) + 1) % KEYBOARDS.length]),
+    },
+  ];
+}
+
+export function autoPauseLine(g: GameCore): Setting {
+  const o = g.options;
+  return {
+    label: `Auto Pause: ${onOff(o.autoPause)}`,
+    note: 'The Pause menu opens when the game loses focus, waiting for a command.',
+    act: () => void (o.autoPause = !o.autoPause),
+  };
+}
+
+export function rulesLine(g: GameCore): Setting {
+  const o = g.options;
+  return {
+    label: `Rules: ${RULES_NAMES[o.rules]}`,
+    note: settingWords().rules?.[o.rules] ?? RULES_NOTES[o.rules],
+    act: () => void (o.rules = RULES[(RULES.indexOf(o.rules) + 1) % RULES.length]),
+  };
+}
+
+/** Snap attacks (settings.ts autoAim, its name once Auto aim); `note`, a game's own words in place of Ultima V's. */
+export function snapAttacksLine(g: GameCore, note?: string): Setting {
+  const o = g.options;
+  return {
+    label: `Snap attacks: ${onOff(o.autoAim)}`,
+    note:
+      note ??
+      `X (keyboard ${keyLabel(o.keyboard, 'KeyQ')} or ${keyLabel(o.keyboard, 'KeyC')}), or walking into a foe, strikes it, no crosshair.`,
+    act: () => void (o.autoAim = !o.autoAim),
+  };
+}
+
+export function maxInputLine(g: GameCore): Setting {
+  const o = g.options;
+  return {
+    label: `Max input: ${INPUT_PACE_LABELS[o.maxInput]}`,
+    note: 'How fast a held key, button or direction repeats.',
+    act: () => void (o.maxInput = INPUT_PACE_NAMES[(INPUT_PACE_NAMES.indexOf(o.maxInput) + 1) % INPUT_PACE_NAMES.length]),
+  };
+}
+
+/** Quick fights (settings.ts quickFights, quickFights.ts). */
+export function quickFightsLine(g: GameCore): Setting {
+  const o = g.options;
+  return {
+    label: `Quick fights: ${onOff(o.quickFights)}`,
+    note: 'Weak wandering monsters fought for you at once.',
+    act: () => void (o.quickFights = !o.quickFights),
+  };
+}
+
+/**
  * Gameplay: how the game plays - the interface, its input, and the rules the port lets the player soften or keep as
  * 1988's.
  */
@@ -1347,57 +1444,11 @@ export function gameplayLines(g: GameCore): Setting[] {
   const o = g.options;
   return [
     { label: 'Back', note: '' },
-    {
-      // The interface (settings.ts tileSet, its values the looks' old names): the port's screen and conveniences, or
-      // 1988's. Remastered is Enhanced's alone: Retro asks first, then takes PC EGA, the set it is drawn from.
-      label: `Interface: ${o.tileSet === 'standard' ? 'Enhanced' : 'Retro'}`,
-      note: settingWords().interface?.[o.tileSet] ?? INTERFACE_NOTES[o.tileSet],
-      act: async () => {
-        if (o.tileSet === 'original') {
-          o.tileSet = 'standard';
-          return;
-        }
-        if (o.tiles === 'modern-pc') {
-          if (!(await confirm(g, 'Retro has no Remastered look: it changes to PC EGA, the look it is drawn from.'))) return;
-          o.tiles = 'pc-ega';
-        }
-        o.tileSet = 'original';
-      },
-    },
-    // Letters want a keyboard: the choice is a keyboard's to make (game.ts lastSource; the ultima3 port's).
-    ...(g.lastSource === 'keyboard'
-      ? [
-          {
-            label: `Input: ${INPUT_NAMES[o.input]}`,
-            note: "Controller: keys act as a pad's buttons. Classic: a key for each command.",
-            act: () => void (o.input = o.input === 'controller' ? 'letters' : 'controller'),
-          },
-          {
-            // The names of the keys that stand for a pad's (keyPlaces.ts, issue #98): they are read by their place
-            // whatever this says, so it is Controller input's alone.
-            label: `Keyboard: ${KEYBOARD_NAMES[o.keyboard]}`,
-            note: 'How keys are named: as this keyboard prints them (Auto), QWERTY or AZERTY.',
-            enabled: o.input === 'controller',
-            act: () => void (o.keyboard = KEYBOARDS[(KEYBOARDS.indexOf(o.keyboard) + 1) % KEYBOARDS.length]),
-          },
-        ]
-      : []),
-    {
-      label: `Auto Pause: ${onOff(o.autoPause)}`,
-      note: 'The Pause menu opens when the game loses focus, waiting for a command.',
-      act: () => void (o.autoPause = !o.autoPause),
-    },
-    {
-      label: `Rules: ${RULES_NAMES[o.rules]}`,
-      note: settingWords().rules?.[o.rules] ?? RULES_NOTES[o.rules],
-      act: () => void (o.rules = RULES[(RULES.indexOf(o.rules) + 1) % RULES.length]),
-    },
-    {
-      // Snap attacks (settings.ts autoAim, its name once Auto aim).
-      label: `Snap attacks: ${onOff(o.autoAim)}`,
-      note: `X (keyboard ${keyLabel(o.keyboard, 'KeyQ')} or ${keyLabel(o.keyboard, 'KeyC')}), or walking into a foe, strikes it, no crosshair.`,
-      act: () => void (o.autoAim = !o.autoAim),
-    },
+    interfaceLine(g),
+    ...inputLines(g),
+    autoPauseLine(g),
+    rulesLine(g),
+    snapAttacksLine(g),
     {
       // The foe a snap attack would strike, marked in a fight (combat.ts snapMark): Snap attacks' own.
       label: `Snap targets: ${onOff(o.snapTargets)}`,
@@ -1407,17 +1458,8 @@ export function gameplayLines(g: GameCore): Setting[] {
     },
     // The game's own lines (GameHooks.gameplayLines): none for Ultima V.
     ...(g.hooks.gameplayLines?.() ?? []),
-    {
-      label: `Max input: ${INPUT_PACE_LABELS[o.maxInput]}`,
-      note: 'How fast a held key, button or direction repeats.',
-      act: () => void (o.maxInput = INPUT_PACE_NAMES[(INPUT_PACE_NAMES.indexOf(o.maxInput) + 1) % INPUT_PACE_NAMES.length]),
-    },
-    {
-      // Quick fights (settings.ts quickFights, quickFights.ts).
-      label: `Quick fights: ${onOff(o.quickFights)}`,
-      note: 'Weak wandering monsters fought for you at once.',
-      act: () => void (o.quickFights = !o.quickFights),
-    },
+    maxInputLine(g),
+    quickFightsLine(g),
   ];
 }
 
@@ -1425,7 +1467,7 @@ export function gameplayLines(g: GameCore): Setting[] {
 let settingsDepth = 0;
 
 /** A menu of settings (`lines` as they now stand), each change kept and taken up as it is made. Returns a command key, or 0. */
-async function optionsMenu(g: GameCore, title: string, lines: () => Setting[]): Promise<number> {
+export async function optionsMenu(g: GameCore, title: string, lines: () => Setting[]): Promise<number> {
   let at = 0;
   const o = g.options;
   // The music paused while the settings are gone through (at the title too, where nothing else holds it), but on the

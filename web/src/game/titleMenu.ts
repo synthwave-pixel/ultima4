@@ -499,7 +499,7 @@ export class TitleMenu {
           // drawn again after.
           g.draw.pen = 0;
           g.draw.fill(0, 0, 319, 199);
-          await settingsMenu(g, true);
+          await (g.hooks.titleSettings ? g.hooks.titleSettings() : settingsMenu(g, true));
           t.select(0);
           g.printChar(0xff);
           await this.content.drawTitle();

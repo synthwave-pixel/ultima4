@@ -115,6 +115,26 @@ describe("Start in Britannia's command menu", () => {
     expect(seen.at(-1)).toBeNull();
   });
 
+  it('greys Load a save in Manage Saves over it (the owner’s, 2026-12-15: Load a save moved there)', async () => {
+    const { g, p } = party();
+    const run = await pageHarness(g);
+    let manage = -1;
+    let saves: Seen | null = null;
+    drive(g, p, run, (s, i) => {
+      if (i === 0) return PAD.A; // the prompt: A's menu
+      if (i === 1) return PAD.Start;
+      if (s?.title === 'Paused' && manage < 0) manage = s.labels.indexOf('Manage Saves');
+      if (s?.title === 'Paused' && s.at < manage) return PAD.Down;
+      if (s?.title === 'Paused' && s.at === manage && !saves) return PAD.A;
+      if (s?.title === 'Manage Saves' && !saves) saves = s;
+      if (s?.title === 'Manage Saves' || s?.title === 'Paused' || s?.title === 'Commands') return PAD.B;
+      return undefined;
+    });
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(saves).not.toBeNull();
+    expect(greyed(saves!, 'Load a save')).toBe(true);
+  });
+
   it('Select does the same, and a line chosen after does its command', async () => {
     const { g, p } = party();
     const run = await pageHarness(g);

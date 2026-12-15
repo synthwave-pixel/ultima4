@@ -30,15 +30,14 @@ afterEach(() => useStore());
 
 const LINES = [
   'Resume',
-  'Auto combat: Off',
   'Party order',
   'Audio',
   'Gameplay',
   'Appearance',
-  'Settings',
+  'System',
+  'Manage Saves',
   'Cheats',
   'Save game',
-  'Load a save',
   'Save and quit',
 ];
 
@@ -69,9 +68,9 @@ describe('the Pause menu at Britannia’s prompt', () => {
     }
   });
 
-  it('turns Auto combat round Off, Allies, All, kept', async () => {
+  it('turns Auto combat round Off, Allies, All in Gameplay, kept', async () => {
     const { g, p } = party(1);
-    script(g, p, [Pad.Start, 'Auto combat: Off', 'Auto combat: Allies', Pad.B]);
+    script(g, p, [Pad.Start, 'Gameplay', 'Auto combat: Off', 'Auto combat: Allies', Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(g.options.autoCombat).toBe('all');
   });
@@ -91,7 +90,7 @@ describe('the Pause menu at Britannia’s prompt', () => {
     expect(localSave.write(g)).toBe(true);
     [g.s.x, g.s.y, g.s.gold] = [60, 70, 5];
     // The play's own save at its start the last; the one before it chosen (each save two rows: when, then where), then Yes.
-    script(g, p, [Pad.Start, 'Load a save', K.Down, Pad.A, 'Yes']);
+    script(g, p, [Pad.Start, 'Manage Saves', 'Load a save', K.Down, Pad.A, 'Yes']);
     await expect(new U4Play(g).run()).rejects.toBeInstanceOf(TakenUp);
     expect([g.s.x, g.s.y, g.s.gold]).toEqual([40, 50, 777]);
     expect(g.paused).toBe(false);
@@ -100,7 +99,7 @@ describe('the Pause menu at Britannia’s prompt', () => {
   it('loads nothing where No is said', async () => {
     const { g, p } = party(1);
     g.s.gold = 5;
-    script(g, p, [Pad.Start, 'Load a save', Pad.A, 'No', Pad.B, Pad.B]);
+    script(g, p, [Pad.Start, 'Manage Saves', 'Load a save', Pad.A, 'No', Pad.B, Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(g.s.gold).toBe(5);
   });
@@ -112,8 +111,8 @@ describe('the Pause menu at Britannia’s prompt', () => {
     const seen = script(g, p, [Pad.Start, Pad.B]);
     await ranOut(new U4Play(g).run());
     const m = paused(seen)[0];
-    expect([m.enabled[8], m.enabled[10]]).toEqual([false, false]);
-    expect(m.enabled[9]).toBe(true); // a save may be loaded here, as Ultima V's (a fight going badly is when it is wanted)
+    expect([m.enabled[8], m.enabled[9]]).toEqual([false, false]);
+    expect(m.enabled[6]).toBe(true); // Manage Saves: a save may be loaded here, as Ultima V's (a fight going badly is when it is wanted)
   });
 
   it('says why in full: the note fits the four rows at the menu’s foot, nothing cut', async () => {
@@ -163,8 +162,8 @@ describe('the Pause menu below ground and in a fight', () => {
     };
     await expect(pauseMenu(g, { redraw: () => {}, relayout: async () => {} })).rejects.toThrow(/ran out of keys/);
     const m = paused(seen)[0];
-    expect([m.enabled[8], m.enabled[10]]).toEqual([false, false]);
-    expect(m.enabled[9]).toBe(true); // a save may be loaded here, as Ultima V's (a fight going badly is when it is wanted)
+    expect([m.enabled[8], m.enabled[9]]).toEqual([false, false]);
+    expect(m.enabled[6]).toBe(true); // Manage Saves: a save may be loaded here, as Ultima V's (a fight going badly is when it is wanted)
     expect(note).toBe('Save game'); // the bar rests on the grey line (its note says why)
   });
 
@@ -208,8 +207,8 @@ const logText = (p: FakePlatform): string =>
  * its line, a pass and a move in turn on theirs) - below ground the moves are turns.
  */
 const FILL = Array.from({ length: 13 }, () => [K.Space, K.Left, K.Right]).flat();
-/** Pause, Gameplay, Interface: to Retro (Remastered asks first: Yes), out of both. */
-const TO_RETRO = [...FILL, Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B];
+/** Pause, Appearance, Interface: to Retro (Remastered asks first: Yes), out of both. */
+const TO_RETRO = [...FILL, Pad.Start, 'Appearance', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B];
 
 /**
  * Laid out as 1985's: the game's screen up (the chrome on, as Ultima V's in either interface: Retro draws no copper, a
@@ -234,7 +233,7 @@ describe('an interface or look changed in play: the screen laid out again', () =
     expect(p.rows[0][11]).not.toBe(' ');
     expect(g.options.tiles).toBe('pc-ega');
     // And back: Enhanced's chrome, log and panel.
-    script(g, p, [Pad.Start, 'Gameplay', 'Interface: Retro', Pad.B, Pad.B]);
+    script(g, p, [Pad.Start, 'Appearance', 'Interface: Retro', Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(chromes.at(-1)).toBe(true);
     expect(g.text.windows[2].top).toBe(11);
@@ -376,26 +375,26 @@ describe('Party order on the Pause menu (Ultima V’s; 1985’s New Order)', () 
     ] as const) {
       const { g, p } = party(size);
       let note = '';
-      const seen = script(g, p, [Pad.Start, K.Down, K.Down]);
+      const seen = script(g, p, [Pad.Start, K.Down]);
       const next = p.next!;
       p.next = () => {
-        if (g.menuShown?.at === 2) note = screen(p);
+        if (g.menuShown?.at === 1) note = screen(p);
         return next();
       };
       await ranOut(new U4Play(g).run());
-      expect(paused(seen)[0].enabled[2], `party of ${size}`).toBe(open);
+      expect(paused(seen)[0].enabled[1], `party of ${size}`).toBe(open);
       if (!open) expect(note).toContain('Needs two companions to swap: the Avatar always leads.');
     }
     const fighting = field([[8, 8]], 3);
     let note = '';
-    const seen = script(fighting.g, fighting.p, [K.Down, K.Down]);
+    const seen = script(fighting.g, fighting.p, [K.Down]);
     const next = fighting.p.next!;
     fighting.p.next = () => {
-      if (fighting.g.menuShown?.at === 2) note = screen(fighting.p);
+      if (fighting.g.menuShown?.at === 1) note = screen(fighting.p);
       return next();
     };
     await expect(pauseMenu(fighting.g, { redraw: () => {}, relayout: async () => {} })).rejects.toThrow(/ran out of keys/);
-    expect(paused(seen)[0].enabled[2]).toBe(false);
+    expect(paused(seen)[0].enabled[1]).toBe(false);
     expect(note).toContain('Not in a fight.');
   });
 
@@ -481,7 +480,7 @@ describe('the Pause menu, held: nothing of the game moves, the prompt as it stoo
     for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
       const { g, p } = make();
       remasteredIn(g, p);
-      script(g, p, [Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B]);
+      script(g, p, [Pad.Start, 'Appearance', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B]);
       await ranOut(new U4Play(g).run());
       expect(g.options.tileSet).toBe('original');
       const rows = p.rows.map((r) => r.slice(24, 40).join('').trimEnd());
@@ -501,7 +500,7 @@ describe('the Pause menu, held: nothing of the game moves, the prompt as it stoo
     for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
       const { g, p } = make();
       Object.assign(g.options, { tileSet: 'original', tiles: 'pc-ega' });
-      script(g, p, [Pad.Start, 'Gameplay', 'Interface: Retro', Pad.B, Pad.B]);
+      script(g, p, [Pad.Start, 'Appearance', 'Interface: Retro', Pad.B, Pad.B]);
       await ranOut(new U4Play(g).run());
       expect(g.options.tileSet).toBe('standard');
       expect(prompts(p)).toEqual(['\x02']); // the cap alone, Retro's arrow gone
@@ -524,7 +523,7 @@ describe('the Pause menu, held: nothing of the game moves, the prompt as it stoo
     for (const make of [() => party(1), () => inDungeon(DECEIT, 1)]) {
       const { g, p } = make();
       remasteredIn(g, p);
-      const seen = script(g, p, [Pad.A, Pad.Start, 'Gameplay', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B, Pad.B]);
+      const seen = script(g, p, [Pad.A, Pad.Start, 'Appearance', 'Interface: Enhanced', 'Yes', Pad.B, Pad.B, Pad.B]);
       await ranOut(new U4Play(g).run());
       expect(paused(seen)).toHaveLength(2); // over the Commands menu, and back from Gameplay
       expect(seen.at(-1)?.title).toBe('Commands'); // the menu again after, then B out of it
