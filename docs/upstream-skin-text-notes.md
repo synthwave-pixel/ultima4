@@ -29,13 +29,13 @@ cannot.
 `u4/ui/periodLooks.ts colourSkin(name, colours, dim?)` sets `text` from the look's ink, with EGA 7 and 8 (a greyed
 line) in `dim`:
 
-| Look | Lettering | Greyed lines |
-|---|---|---|
-| PC CGA | the CGA's light grey | cyan |
-| Apple Color | the Apple's white | the Apple's blue |
-| Apple //e, //c | the monitor's tint | half the tint, the frame's dark line |
-| Upgrade VGA | its palette's first sixteen | its palette's first sixteen |
-| C64 (`c64Look.ts c64Skin`) | the nearest of the C64's sixteen, by EGA colour | the C64's light grey |
+| Look                       | Lettering                                       | Greyed lines                         |
+| -------------------------- | ----------------------------------------------- | ------------------------------------ |
+| PC CGA                     | the CGA's light grey                            | cyan                                 |
+| Apple Color                | the Apple's white                               | the Apple's blue                     |
+| Apple //e, //c             | the monitor's tint                              | half the tint, the frame's dark line |
+| Upgrade VGA                | its palette's first sixteen                     | its palette's first sixteen          |
+| C64 (`c64Look.ts c64Skin`) | the nearest of the C64's sixteen, by EGA colour | the C64's light grey                 |
 
 PC EGA has no skin and keeps 1985's own.
 
