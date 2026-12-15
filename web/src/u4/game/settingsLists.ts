@@ -16,6 +16,7 @@ import {
   appearanceLines,
   autoPauseLine,
   batterySaverLine,
+  choose,
   confirm,
   editionLines,
   effectsLevelLine,
@@ -25,6 +26,7 @@ import {
   musicLine,
   optionsMenu,
   quickFightsLine,
+  restoreView,
   rulesLine,
   showText,
   snapAttacksLine,
@@ -114,6 +116,24 @@ function loadSaveLine(g: U4Game, at: OpenedAt): Setting {
 /** Manage Saves in play: a save loaded, the game carried out or in, and which edition this is. */
 export function manageSavesLines(g: U4Game, at: OpenedAt): Setting[] {
   return [BACK, loadSaveLine(g, at), ...transferLines(g), ...editionLines(g)];
+}
+
+/**
+ * Manage Saves in play: a list of what can be done, not of settings - so, as the title's Manage Saves (characterMenu.ts),
+ * nothing is saved or applied as its lines are gone through, and the music is not held under it.
+ */
+export async function manageSavesMenu(g: U4Game, at: OpenedAt): Promise<number> {
+  let bar = 0;
+  for (;;) {
+    const now = manageSavesLines(g, at);
+    bar = await choose(g, 'Manage Saves', now, bar);
+    if (bar <= 0) {
+      await restoreView(g);
+      return 0;
+    }
+    const done = await now[bar].act?.();
+    if (typeof done === 'number') return done;
+  }
 }
 
 /** The title's Settings: the machine's alone - Audio's two levels, and System. */

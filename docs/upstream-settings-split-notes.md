@@ -16,7 +16,7 @@ Settings showed everything, and the Pause menu's lists were Ultima V's.
 - `game/settings.ts`:
   - `SettingsSplit { game, machine, defaults }`, `useSettingsSplit(split | null)`, `settingsSplit()`. With one set,
     `loadOptions` reads the machine's keys from `SETTINGS_KEY` and the game's from the chosen character's record, over
-    `defaults`; `saveOptions` writes each to its own (the machine's record marked `split: 1`). A key in neither list
+    `defaults`; `saveOptions` writes each to its own, each in its own try (the machine's record marked `split: 1`; the character's only where a game key now differs from what it reads as, so a machine-only change leaves that Steam record alone and a key it lacks to the save's copy). A key in neither list
     is always the default's. None set: as before, the whole of the settings in one record.
   - `holdGameSettings(on)`: the game's keys not written while on (a new character being made).
   - `gameSettingsOf(o)`, `storedGameKeys()`, `moveToSplit()` (once: the machine's keys taken from the character in
@@ -28,7 +28,8 @@ Settings showed everything, and the Pause menu's lists were Ultima V's.
   record. Under a split only, `currentCharacter` prefers `characters.ts lastPlayed()` (`LAST_PLAYED_KEY`, set by `markPlayed` where a
   game is taken up at the title or made) over the newest save's character; `keyStore.ts` leaves it local.
 - `game/transfer.ts`: under a split, Export carries the game's keys alone; an added import starts from the split's
-  defaults and the file's game keys (not the settings in play); a replace takes only the file's game keys.
+  defaults and the file's game keys (not the settings in play); a replace takes only the file's game keys. Either
+  marks the character imported as played (`markPlayed`), so the title opens in them after the reload.
 - `game/menu.ts`: the Gameplay and Settings lines as functions of their own (`interfaceLine`, `inputLines`,
   `autoPauseLine`, `rulesLine`, `snapAttacksLine(g, note?)`, `maxInputLine`, `quickFightsLine`, `batterySaverLine`,
   `soundLine`, `musicLine`, `effectsLevelLine`, `editionLines`, `tilesNote`) and `optionsMenu` exported;

@@ -104,6 +104,15 @@ describe('the Pause menu at Britannia’s prompt', () => {
     expect(g.s.gold).toBe(5);
   });
 
+  it('Manage Saves is no settings list: nothing saved or applied as its lines are gone through (the final review)', async () => {
+    const { g, p } = party(1);
+    const applied = vi.fn();
+    g.hooks.applyOptions = applied;
+    script(g, p, [Pad.Start, 'Manage Saves', 'Load a save', Pad.A, 'No', Pad.B, Pad.B, Pad.B]);
+    await ranOut(new U4Play(g).run());
+    expect(applied).not.toHaveBeenCalled();
+  });
+
   it('greys both saving lines in a town, saying why', async () => {
     const { g, p } = party(1);
     [g.s.x, g.s.y] = g.data.exe.places[5];

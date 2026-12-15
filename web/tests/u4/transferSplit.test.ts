@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { charKey, chooseCharacter, newCharacter } from '../../src/game/characters.ts';
+import { charKey, chooseCharacter, markPlayed, newCharacter } from '../../src/game/characters.ts';
 import { K } from '../../src/game/io.ts';
 import { kept, useStore } from '../../src/game/keyStore.ts';
 import { loadOptions, saveOptions, useSettingsSplit, type Options } from '../../src/game/settings.ts';
-import { characters } from '../../src/game/storage.ts';
+import { characters, currentCharacter } from '../../src/game/storage.ts';
 import { exportText, importGame, type Transfer } from '../../src/game/transfer.ts';
 import { serialize } from '../../src/game/ultima5Saves.ts';
 import { GAME_SETTINGS, MACHINE_SETTINGS, U4_DEFAULTS } from '../../src/u4/game/savedSettings.ts';
@@ -61,6 +61,16 @@ describe('import and export, the settings split (the owner’s, 2026-12-15)', ()
     expect(await imported(exported('Nell'), K.Up, K.Enter)).toBe(true);
     const nell = characters().find((c) => c.id !== a)!.id;
     expect(record(nell).tiles ?? U4_DEFAULTS.tiles).toBe(U4_DEFAULTS.tiles);
+  });
+
+  it('the character imported is the one the title opens in after the reload (the final review)', async () => {
+    const a = newCharacter();
+    chooseCharacter(a);
+    markPlayed(a);
+    expect(await imported(exported('Nell', { tiles: 'apple2' }), K.Up, K.Enter)).toBe(true);
+    const nell = characters().find((c) => c.id !== a)!.id;
+    chooseCharacter(null); // the reload
+    expect(currentCharacter()).toBe(nell);
   });
 
   it('export carries the game’s keys only', () => {

@@ -25,7 +25,7 @@ import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { audioMenu, choose, confirm, optionsMenu, showText, wrap, type Item } from '../../game/menu.ts';
 import { saveCodec } from '../../game/saveCodec.ts';
 import { autosave, localSave } from '../../game/storage.ts';
-import { manageSavesLines, MID_COMMAND, systemLines, u4AppearanceLines, u4GameplayLines } from './settingsLists.ts';
+import { manageSavesMenu, MID_COMMAND, systemLines, u4AppearanceLines, u4GameplayLines } from './settingsLists.ts';
 import type { U4Game } from './game.ts';
 import { inChamber } from './codex.ts';
 import { cheatsMenu } from './cheats.ts';
@@ -53,8 +53,6 @@ type Line = Item & { act?: () => Promise<'leave' | 'partyOrder' | void> };
 export interface PausedAt {
   overMenu?: boolean;
 }
-
-/** Ultima V's words for what cannot be had inside a command. */
 
 /** Why Party order cannot be had here (Ultima V's reasons), or null where it can. */
 function noPartyOrder(g: U4Game, at: PausedAt): string | null {
@@ -135,7 +133,7 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
         {
           label: 'Manage Saves',
           note: 'Load an earlier save; export or import a game.',
-          act: settings(() => optionsMenu(g, 'Manage Saves', () => manageSavesLines(g, at))),
+          act: settings(() => manageSavesMenu(g, at)),
         },
         // Ultima IV's Cheats page (cheats.ts): Ultima V's two tiers - the players', and the development cheats in red.
         {

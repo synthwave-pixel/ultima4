@@ -615,13 +615,31 @@ function lookOffered(o: Options): Options {
 }
 
 export function saveOptions(o: Options): void {
-  try {
-    if (split) {
-      kept()?.setItem(SETTINGS_KEY, JSON.stringify({ ...pick(o, split.machine), split: 1 }));
-      const id = chosenCharacter();
-      if (!held && id !== null) kept()?.setItem(charKey(id, 'settings'), JSON.stringify(pick(o, split.game)));
-      return;
+  if (split) {
+    const s = split;
+    // Each record on its own: one refused (the machine's, local, full), the other still kept.
+    try {
+      kept()?.setItem(SETTINGS_KEY, JSON.stringify({ ...pick(o, s.machine), split: 1 }));
+    } catch {
+      // Nowhere to keep them; they last the session.
     }
+    const id = chosenCharacter();
+    if (held || id === null) return;
+    try {
+      // Written only where a game key now differs from what the record reads as (a Steam key, so not rewritten for a
+      // machine-only change; and a key the record lacks left to the save's copy, savedSettings.ts takeSavedSettings).
+      const key = charKey(id, 'settings');
+      const game = pick(o, s.game);
+      const now: Record<string, unknown> = { ...pick(s.defaults, s.game), ...pick(normaliseOptions(readRecord(key) ?? {}), s.game) };
+      if (Object.keys(game).some((k) => JSON.stringify(game[k]) !== JSON.stringify(now[k]))) {
+        kept()?.setItem(key, JSON.stringify(game));
+      }
+    } catch {
+      // As above.
+    }
+    return;
+  }
+  try {
     kept()?.setItem(settingsKey(), JSON.stringify(o));
   } catch {
     // Nowhere to keep them; they last the session.

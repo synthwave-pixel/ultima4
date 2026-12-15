@@ -10,7 +10,7 @@
 
 import { GAME_ID } from '../brand.ts';
 import { kept } from './keyStore.ts';
-import { charKey, chooseCharacter, MAX_CHARACTERS, newCharacter } from './characters.ts';
+import { charKey, chooseCharacter, markPlayed, MAX_CHARACTERS, newCharacter } from './characters.ts';
 import type { GameCore } from './gameCore.ts';
 import { choose, showText, wrap } from './menu.ts';
 import { gameSettingsOf, loadOptions, normaliseOptions, saveOptions, settingsSplit, type Options } from './settings.ts';
@@ -255,5 +255,7 @@ export async function importGame(g: GameCore): Promise<boolean> {
     await say(g, 'Import', 'The game could not be stored here.');
     return false;
   }
+  // The title, after the reload, opens in the character imported (storage.ts currentCharacter), as for one taken up.
+  markPlayed(id);
   return true;
 }

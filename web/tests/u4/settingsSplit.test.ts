@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStore, kept } from '../../src/game/keyStore.ts';
 import { charKey, chooseCharacter, newCharacter } from '../../src/game/characters.ts';
 import { deleteCharacter } from '../../src/game/storage.ts';
@@ -101,6 +101,39 @@ describe('game settings with the character, machine settings with the machine (t
     const machine = kept().getItem(SETTINGS_KEY);
     deleteCharacter(a);
     expect(kept().getItem(SETTINGS_KEY)).toBe(machine);
+  });
+
+  it('a machine-only change leaves the character’s record unwritten, its missing keys still missing (the final review)', () => {
+    const a = newCharacter();
+    chooseCharacter(a);
+    kept().setItem(charKey(a, 'settings'), JSON.stringify({ tiles: 'c64' }));
+    const store = kept();
+    const writes = vi.spyOn(store, 'setItem');
+    saveOptions({ ...loadOptions(), input: 'letters' });
+    expect(writes.mock.calls.map(([key]) => key)).not.toContain(charKey(a, 'settings'));
+    expect(charRecord(a)).toEqual({ tiles: 'c64' });
+    expect(read(SETTINGS_KEY)).toMatchObject({ input: 'letters' });
+  });
+
+  it('a game change writes the character’s record', () => {
+    const a = newCharacter();
+    chooseCharacter(a);
+    kept().setItem(charKey(a, 'settings'), JSON.stringify({ tiles: 'c64' }));
+    saveOptions({ ...loadOptions(), rules: 'story' });
+    expect(charRecord(a)).toMatchObject({ tiles: 'c64', rules: 'story' });
+  });
+
+  it('a refused machine write still keeps the character’s game change (the final review)', () => {
+    const a = newCharacter();
+    chooseCharacter(a);
+    const store = kept();
+    const real = store.setItem.bind(store);
+    vi.spyOn(store, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === SETTINGS_KEY) throw new Error('quota');
+      real(key, value);
+    });
+    expect(() => saveOptions({ ...loadOptions(), tiles: 'apple2', input: 'letters' })).not.toThrow();
+    expect(charRecord(a)).toMatchObject({ tiles: 'apple2' });
   });
 
   it('no split: as before, the whole of the settings in the character’s record', () => {
