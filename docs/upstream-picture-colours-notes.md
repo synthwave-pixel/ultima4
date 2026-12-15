@@ -30,6 +30,10 @@ pages packed byte for byte where TITLE.EXE lays out the PC's (its tables are the
 spread over the PC's eight pixels at the finer grid. The box, its view and the menu are the game's, in the look's frame
 colours.
 
+The C64 look (`u4/ui/c64Title.ts`) the same way, from the C64's Program side (`mnu0`, `mnu1`, and `col0`, its
+screen's colours): the C64's pages laid out by TITLE.EXE's steps as they stand (320 pixels, eight to a byte, as the
+PC's), each lit pixel in the colour of the screen's cell it is drawn in.
+
 ## For Ultima V
 
 Its machine skins could draw the Apple's or the C64's own title and story pictures the same way, from sheets made from

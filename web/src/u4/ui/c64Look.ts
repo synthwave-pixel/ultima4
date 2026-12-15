@@ -23,6 +23,8 @@ import { fetchSheet } from './remastered.ts';
 
 /** The shipped sheet: 256 tiles of 16 x 16, sixteen a row, in the C64's colours. */
 export const C64_SHEET = 'c64-u4-tiles.png';
+/** The C64's title: its picture, its creatures' frames and its colours (tools/art/u4c64.ts c64TitleSheet). */
+export const C64_TITLE_FILE = 'c64-u4-title.png';
 /** The line view's one colour: light grey, the C64 remaster's full light ($F0 in its colour cells, dungeon.s light_color). */
 export const VIEW_COLOUR = 15;
 

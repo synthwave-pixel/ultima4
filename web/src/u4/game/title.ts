@@ -51,6 +51,7 @@ import {
   underColours,
   type ApplePages,
 } from '../ui/apple2Title.ts';
+import { c64Colours, C64_LAYOUT, c64Title, c64Under, loadC64Pages, type C64Pages } from '../ui/c64Title.ts';
 import { TICK_MS } from '../../game/effects.ts';
 import { TitleView, VIEW_COLUMNS, VIEW_ROWS } from './titleView.ts';
 import { enhanced, remastered } from './enhanced.ts';
@@ -101,6 +102,40 @@ export function forgetCharacter(g: U4Game): void {
   g.fog.clear();
 }
 
+/** How a look colours a piece of its own title: `bytes` by `rows` of `p` from byte `byte0`, row `y0`, shown at byte `at`, row `atY`. */
+type Paint = (p: Indexed, byte0: number, y0: number, bytes: number, rows: number, at: number, atY: number) => Uint32Array;
+
+/**
+ * A machine's own title laid out (apple2Title.ts, c64Title.ts): its art and tables for the opening's steps, the title
+ * whole, its creatures' frames, and the PC's pixels put under the colours drawn over each (`underOf` makes them).
+ */
+interface OwnTitle {
+  art: { title: Indexed; animate: Indexed; layout: TitleLayout };
+  tables: TitleTables;
+  whole: Indexed;
+  under: Uint8Array;
+  frames: { daemon: Indexed[]; dragon: Indexed[] };
+  under48: { daemon: Uint8Array; dragon: Uint8Array };
+  underOf: (p: Indexed, byte0: number, y0: number, bytes: number, rows: number) => Indexed;
+}
+
+/** A machine's title (`title`, its picture above the box) and creatures' page (`anim`) laid out by `tables`. */
+function layOwn(title: Indexed, anim: Indexed, tables: TitleTables, layout: TitleLayout, underOf: OwnTitle['underOf']): OwnTitle {
+  const whole = composeTitle(title, tables, layout);
+  const frames = (dragon: boolean): Indexed[] => Array.from({ length: 18 }, (_, f) => creatureFrame(anim, tables, dragon, f));
+  const [daemon, dragon] = [frames(false), frames(true)];
+  const under = (fs: Indexed[]): Uint8Array => asResource(fs.map((f) => underOf(f, 0, 0, 6, FRAME_H)));
+  return {
+    art: { title, animate: anim, layout },
+    tables,
+    whole,
+    under: asResource([underOf(whole, 0, 0, 40, BOX_Y)]),
+    frames: { daemon, dragon },
+    under48: { daemon: under(daemon), dragon: under(dragon) },
+    underOf,
+  };
+}
+
 export class U4Title {
   readonly tables: TitleTables;
   /** The title whole, then its box's bottom border and its top border on their own: 1985's (Retro), Enhanced's. */
@@ -127,23 +162,14 @@ export class U4Title {
   /** SHAPES.EGA's tiles, the view's in every look. */
   private readonly tiles: Indexed[];
   /**
-   * The Apple looks' title (apple2Title.ts): the Apple's own pages, packed, laid out by TITLE.EXE's steps - once its
-   * sheet has come (null till then, or where it cannot be had: the EGA's art then).
+   * The machines' own titles (apple2Title.ts, c64Title.ts): their pages laid out by TITLE.EXE's steps - once their
+   * sheets have come (none till then, or where one cannot be had: the EGA's art then).
    */
-  private apple: {
-    art: { title: Indexed; animate: Indexed; layout: TitleLayout };
-    tables: TitleTables;
-    /** The title whole, packed, and its pixels under the colours drawn over it (above the box). */
-    whole: Indexed;
-    under: Uint8Array;
-    /** Each creature's frames, packed, and the pixels under each. */
-    frames: { daemon: Indexed[]; dragon: Indexed[] };
-    under48: { daemon: Uint8Array; dragon: Uint8Array };
-    /** The colours drawn, made once each, by the look's ink. */
-    colours: Map<string, Uint32Array>;
-  } | null = null;
-  /** The Apple's pages asked for, the title's art laid out from them when they come. */
-  private readonly appleCame: Promise<void>;
+  private readonly owned: { apple?: OwnTitle; c64?: OwnTitle & { cells: Uint32Array } } = {};
+  /** The colours drawn of them, made once each, by machine, look and piece. */
+  private readonly ownColours = new Map<string, Uint32Array>();
+  /** Their sheets asked for, the titles laid out from them as they come. */
+  private readonly ownCame: Promise<void>;
 
   constructor(private readonly g: U4Game) {
     const files = g.data.files;
@@ -177,41 +203,37 @@ export class U4Title {
     this.dragon = asResource(frames(true));
     this.daemonLit = litOver(frames(false));
     this.dragonLit = litOver(frames(true));
-    this.appleCame = loadApplePages().then((pages) => {
-      if (pages) this.takeApple(pages, readPicture(files, 'TITLE', 'ega'));
-    });
+    const pc = (): Indexed => readPicture(files, 'TITLE', 'ega');
+    this.ownCame = Promise.all([
+      loadApplePages().then((pages: ApplePages | null) => {
+        if (pages) this.owned.apple = layOwn(appleTitle(pages, pc()), pages.anim, appleTables(this.tables), APPLE_LAYOUT, underColours);
+      }),
+      loadC64Pages().then((pages: C64Pages | null) => {
+        if (pages) this.owned.c64 = { ...layOwn(c64Title(pages, pc()), pages.anim, this.tables, C64_LAYOUT, c64Under), cells: pages.cells };
+      }),
+    ]).then(() => undefined);
   }
 
-  /** The Apple's pages laid out (apple2Title.ts): its art above the box, the box the PC's; its creatures' frames. */
-  private takeApple(pages: ApplePages, pc: Indexed): void {
-    const tables = appleTables(this.tables);
-    const art = { title: appleTitle(pages, pc), animate: pages.anim, layout: APPLE_LAYOUT };
-    const whole = composeTitle(art.title, tables, APPLE_LAYOUT);
-    const frames = (dragon: boolean): Indexed[] => Array.from({ length: 18 }, (_, f) => creatureFrame(pages.anim, tables, dragon, f));
-    const [daemon, dragon] = [frames(false), frames(true)];
-    const under = (fs: Indexed[]): Uint8Array => asResource(fs.map((f) => underColours(f, 0, 0, 6, FRAME_H)));
-    this.apple = {
-      art,
-      tables,
-      whole,
-      under: asResource([underColours(whole, 0, 0, 40, BOX_Y)]),
-      frames: { daemon, dragon },
-      under48: { daemon: under(daemon), dragon: under(dragon) },
-      colours: new Map(),
-    };
-  }
-
-  /** The Apple look's ink where the look is one and the Apple's pages have come (APPLE_TITLE_INK); else undefined. */
-  private get appleInk(): number | null | undefined {
+  /**
+   * The look's own title where it has one and its sheet has come - the Apple's (APPLE_TITLE_INK: in colour or a
+   * monitor's tint), the C64's (in its cells' colours) - with how its pieces are coloured; else undefined.
+   */
+  private get own(): { laid: OwnTitle; key: string; paint: Paint } | undefined {
     const tiles = this.g.options.tiles;
-    return this.apple && tiles in APPLE_TITLE_INK ? APPLE_TITLE_INK[tiles] : undefined;
+    const { apple, c64 } = this.owned;
+    if (apple && tiles in APPLE_TITLE_INK) {
+      const ink = APPLE_TITLE_INK[tiles] as number | null;
+      return { laid: apple, key: `apple:${ink}`, paint: (p, b, y, n, r, at) => titleColours(p, b, y, n, r, ink, at) };
+    }
+    if (c64 && tiles === 'c64')
+      return { laid: c64, key: 'c64', paint: (p, b, y, n, r, at, aty) => c64Colours(p, b, y, n, r, c64.cells, at, aty) };
+    return undefined;
   }
 
   /** The colours of `key`, made once by `make`. */
-  private appleColours(key: string, make: () => Uint32Array): Uint32Array {
-    const m = this.apple!.colours;
-    let c = m.get(key);
-    if (!c) m.set(key, (c = make()));
+  private ownColoured(key: string, make: () => Uint32Array): Uint32Array {
+    let c = this.ownColours.get(key);
+    if (!c) this.ownColours.set(key, (c = make()));
     return c;
   }
 
@@ -236,11 +258,11 @@ export class U4Title {
   private picture(): void {
     this.fx.image(this.title, 0, 0, 0);
     this.fx.image(this.art, 0, 0, 0, 0, 'scene');
-    // An Apple look's: the Apple's own art over it, in the look's colours (apple2Title.ts).
-    const ink = this.appleInk;
-    if (ink === undefined) return;
-    const a = this.apple!;
-    const colours = this.appleColours(`art:${ink}`, () => titleColours(a.whole, 0, 0, 40, BOX_Y, ink));
+    // A look's own title's: its art over it, in the look's colours (apple2Title.ts, c64Title.ts).
+    const own = this.own;
+    if (!own) return;
+    const a = own.laid;
+    const colours = this.ownColoured(`${own.key}:art`, () => own.paint(a.whole, 0, 0, 40, BOX_Y, 0, 0));
     this.fx.image(a.under, 0, 0, 0, 0, undefined, undefined, undefined, colours);
   }
 
@@ -262,17 +284,17 @@ export class U4Title {
   /** The daemon and the dragon in their present frames (t_callback). */
   private creatures(): void {
     const t = this.tables;
-    const ink = this.appleInk;
-    if (ink !== undefined) {
-      // An Apple look's: the Apple's own frames, in the look's colours (apple2Title.ts).
-      const a = this.apple!;
+    const own = this.own;
+    if (own) {
+      // A look's own title's: its own frames, in the look's colours (apple2Title.ts, c64Title.ts).
+      const a = own.laid;
       for (const [dragon, f, x] of [
         [false, t.daemonFrames[this.daemonAt], DAEMON_X],
         [true, t.dragonFrames[this.dragonAt], DRAGON_X],
       ] as const) {
         const frame = (dragon ? a.frames.dragon : a.frames.daemon)[f];
-        const colours = this.appleColours(`${dragon ? 'dragon' : 'daemon'}${f}:${ink}`, () =>
-          titleColours(frame, 0, 0, 6, FRAME_H, ink, x / 8),
+        const colours = this.ownColoured(`${own.key}:${dragon ? 'dragon' : 'daemon'}${f}`, () =>
+          own.paint(frame, 0, 0, 6, FRAME_H, x / 8, 0),
         );
         this.fx.image(dragon ? a.under48.dragon : a.under48.daemon, f, x, 0, 0, undefined, undefined, undefined, colours);
       }
@@ -305,23 +327,23 @@ export class U4Title {
     const files = g.data.files;
     playSetPiece(g, 'title'); // Towns from the start, the Apple II's (music.ts)
     g.draw.chrome?.(false);
-    // An Apple look's own art, its sheet given a moment to come (it is small, and cached once fetched).
-    if (g.options.tiles in APPLE_TITLE_INK) await Promise.race([this.appleCame, new Promise((r) => setTimeout(r, 2000))]);
-    const ink = this.appleInk;
-    const apple = ink === undefined ? null : this.apple!;
+    // A look's own title's art, its sheet given a moment to come (it is small, and cached once fetched).
+    const tiles = g.options.tiles;
+    if (tiles in APPLE_TITLE_INK || tiles === 'c64') await Promise.race([this.ownCame, new Promise((r) => setTimeout(r, 2000))]);
+    const own = this.own;
     const screen = blank(320, 200, EGA_PALETTE);
-    const art = apple
-      ? { ...apple.art, tiles: this.tiles }
+    const art = own
+      ? { ...own.laid.art, tiles: this.tiles }
       : { title: readPicture(files, 'TITLE', 'ega'), animate: readPicture(files, 'ANIMATE', 'ega'), tiles: this.tiles };
-    const steps = openingSteps(screen, art, apple?.tables ?? this.tables, this.view, this.rand);
-    // Each frame the screen as drawn, its art and the view in the box over it as a scene (toned in Remastered) - an
-    // Apple look's art in its colours over all (apple2Title.ts).
+    const steps = openingSteps(screen, art, own?.laid.tables ?? this.tables, this.view, this.rand);
+    // Each frame the screen as drawn, its art and the view in the box over it as a scene (toned in Remastered) - a
+    // look's own title's art in its colours over all (apple2Title.ts, c64Title.ts).
     const show = (): void => {
       this.fx.image(asResource([screen]), 0, 0, 0);
       this.fx.image(sceneOver(screen, true), 0, 0, 0, 0, 'scene');
-      if (ink === undefined) return;
-      const under = asResource([underColours(screen, 0, 0, 40, BOX_Y)]);
-      this.fx.image(under, 0, 0, 0, 0, undefined, undefined, undefined, titleColours(screen, 0, 0, 40, BOX_Y, ink));
+      if (!own) return;
+      const under = asResource([own.laid.underOf(screen, 0, 0, 40, BOX_Y)]);
+      this.fx.image(under, 0, 0, 0, 0, undefined, undefined, undefined, own.paint(screen, 0, 0, 40, BOX_Y, 0, 0));
     };
     let owed = 0;
     let cut = false;

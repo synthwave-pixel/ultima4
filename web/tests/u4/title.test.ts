@@ -15,8 +15,9 @@ import { parseU4, restoreU4, serializeU4, ultima4Saves } from '../../src/u4/game
 import { DEFAULT_APPEARANCE, TRADE_FIGURE } from '../../src/game/appearance.ts';
 import type { Tiles } from '../../src/game/settings.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
+import { C64_TITLE_FILE } from '../../src/u4/ui/c64Look.ts';
 import { APPLE2_TITLE_FILE, BLUE, GREEN, ORANGE, VIOLET, WHITE } from '../../src/u4/ui/apple2Map.ts';
-import { APPLE_GREEN, APPLE_WHITE } from '../../src/ui/skins.ts';
+import { APPLE_GREEN, APPLE_WHITE, C64_PALETTE } from '../../src/ui/skins.ts';
 import { picture } from '../../src/data/images.ts';
 import { MockRandom } from '../mockRandom.ts';
 import { FakePlatform } from '../helpers.ts';
@@ -495,14 +496,21 @@ describe("Ultima IV's view of Britannia at the title (C_05A4), by controller alo
 });
 
 describe("Ultima IV's title in the Apple looks (the owner's, 2026-12-15)", () => {
-  const sheet = new Uint8Array(readFileSync(new URL(`../../public/graphics/${APPLE2_TITLE_FILE}`, import.meta.url)));
+  const sheetOf = (file: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../public/graphics/${file}`, import.meta.url)));
+  const [sheet, c64Sheet] = [sheetOf(APPLE2_TITLE_FILE), sheetOf(C64_TITLE_FILE)];
+  /** The sheets served by name, as the game's files are. */
+  const serve = (): void =>
+    void vi.stubGlobal(
+      'fetch',
+      async (url: string) => new Response(new Blob([(String(url).includes(C64_TITLE_FILE) ? c64Sheet : sheet) as BlobPart])),
+    );
   afterEach(() => vi.unstubAllGlobals());
   /** 0xRRGGBB as RGBA in memory order, opaque. */
   const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
   type Drawn = { width: number; height: number; x: number; y: number; colours: Uint32Array | undefined };
   /** The title run to the name's question (B cuts the opening, A starts a new game), what it drew. */
   const run = async (tiles: Tiles, tileSet: 'standard' | 'original' = 'original'): Promise<Drawn[]> => {
-    vi.stubGlobal('fetch', async () => new Response(new Blob([sheet])));
+    serve();
     const { g, p } = make();
     g.options.tileSet = tileSet;
     g.options.tiles = tiles;
@@ -551,7 +559,7 @@ describe("Ultima IV's title in the Apple looks (the owner's, 2026-12-15)", () =>
   });
 
   it('plays the opening in the Apple’s art too, the box’s view the game’s', async () => {
-    vi.stubGlobal('fetch', async () => new Response(new Blob([sheet])));
+    serve();
     const { g, p } = make();
     g.options.tiles = 'apple2e';
     const drawn: Drawn[] = [];
@@ -569,5 +577,57 @@ describe("Ultima IV's title in the Apple looks (the owner's, 2026-12-15)", () =>
     expect(frames.length).toBeGreaterThan(30);
     const lit = frames.map((d) => d.colours!.filter((c) => c === rgba(APPLE_GREEN)).length);
     expect(lit[0]).toBeLessThan(lit[30]); // the signature written dot by dot
+  });
+});
+
+describe("Ultima IV's title in the C64 look (the owner's, 2026-12-15)", () => {
+  const sheetOf = (file: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../public/graphics/${file}`, import.meta.url)));
+  const [apple, c64] = [sheetOf(APPLE2_TITLE_FILE), sheetOf(C64_TITLE_FILE)];
+  afterEach(() => vi.unstubAllGlobals());
+  const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
+  const C64 = (k: number): number => rgba(C64_PALETTE[k]);
+  type Drawn = { width: number; height: number; x: number; y: number; colours: Uint32Array | undefined };
+  /** The title run to the name's question (B cuts the opening after `wait` polls, A starts a new game), what it drew. */
+  const run = async (tileSet: 'standard' | 'original', wait = 0): Promise<Drawn[]> => {
+    vi.stubGlobal(
+      'fetch',
+      async (url: string) => new Response(new Blob([(String(url).includes(C64_TITLE_FILE) ? c64 : apple) as BlobPart])),
+    );
+    const { g, p } = make();
+    g.options.tileSet = tileSet;
+    g.options.tiles = 'c64';
+    const drawn: Drawn[] = [];
+    p.fx.image = (res, i, x, y, _f, _s, _n, _t, colours) => {
+      const v = picture(res, i);
+      if (v && colours) drawn.push({ width: v.width, height: v.height, x, y, colours });
+    };
+    let polls = 0;
+    const keys = [Pad.B, Pad.A];
+    p.pollKey = () => (++polls > wait ? (keys.shift() ?? 0) : 0);
+    p.next = () => keys.shift();
+    await expect(new TitleMenu(g, new U4Title(g).content()).run()).rejects.toThrow(/ran out of keys/);
+    return drawn;
+  };
+
+  it('draws the C64’s own art above the box in its cells’ colours, and its creatures white, in either interface', async () => {
+    for (const tileSet of ['original', 'standard'] as const) {
+      const drawn = await run(tileSet);
+      const art = drawn.filter((d) => d.width === 320 && d.height === 96 && d.x === 0 && d.y === 0).at(-1);
+      const daemon = drawn.filter((d) => d.width === 48 && d.height === 32 && d.x === 0).at(-1);
+      const dragon = drawn.filter((d) => d.width === 48 && d.height === 32 && d.x === 272).at(-1);
+      expect([!!art, !!daemon, !!dragon], tileSet).toEqual([true, true, true]);
+      const seen = new Set(art!.colours);
+      // The signature and "and" white, "Origin" cyan, the logo's two reds, the Quest light green; nothing else but black.
+      for (const k of [1, 3, 2, 10, 13]) expect(seen.has(C64(k)), `${tileSet}: C64 colour ${k}`).toBe(true);
+      for (const c of seen) expect([0, 1, 2, 3, 10, 13].map(C64)).toContain(c);
+      for (const d of [daemon!, dragon!]) expect(new Set(d.colours)).toEqual(new Set([C64(0), C64(1)]));
+    }
+  });
+
+  it('plays the opening in the C64’s art, each piece coloured where it lands', async () => {
+    const frames = (await run('original', 60)).filter((d) => d.width === 320 && d.height === 96);
+    expect(frames.length).toBeGreaterThan(30);
+    const lit = frames.map((d) => d.colours!.filter((c) => c !== C64(0)).length);
+    expect(lit[0]).toBeLessThan(lit[30]);
   });
 });
