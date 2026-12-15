@@ -7,7 +7,8 @@
  * the chosen, black for the other (C_2B2A). No way back within the reading (1985's).
  *
  * Answered per look, as Ultima V's gypsy is (intro.ts dilemma, chooseBowl): in Retro (or wherever the look sets
- * nothing) the dilemma printed as 1985 printed it, A or B typed, a controller's A answering A and its B answering B;
+ * nothing) the dilemma printed as 1985 printed it, A or B typed, a controller's A answering A and its B answering B -
+ * or its d-pad lighting a card and A taking it, as Enhanced's (the owner's, 2026-12-15);
  * in Enhanced the question and its answers set anew in the band under the cards (fx.choice, Ultima IV's layout), the
  * d-pad lighting a card - its answer white, the card in colour and the other in greys (both in greys till one is lit,
  * as their answers are dim: the owner's, 2026-11-27, no fire on it, nearer 1985's) - and A taking it; A or B typed with letters input answer at once; B at a card nothing.
@@ -138,20 +139,29 @@ async function chooseCard(g: U4Game, s: StoryScreen, pic: Indexed, question: str
  * in either input (as Ultima V's yes-or-no keeps Y and N on a keyboard read as a pad); a controller's A and B, and a
  * keyboard's read as one in Controller input (keyboardPad.ts: Z or Enter A, X or Space B); Z and X with Classic input
  * as ever. The keys pressed before the page are let go, and one pressed as it appears (fresh): a Space held past the
- * cards is no answer, nor an A pressed on from the page before.
+ * cards is no answer, nor an A pressed on from the page before. And as Enhanced's (the owner's, 2026-12-15, for a
+ * controller): the d-pad (or the arrows) lights a card, the other in greys, the words kept; A (Z, Return) takes the
+ * one lit, B at it nothing - with none lit, A and B as 1985's.
  */
 async function typeAnswer(g: U4Game, s: StoryScreen, pic: Indexed, dilemma: string): Promise<number> {
   s.page(pic, dilemma);
   g.p.breakHolds?.();
   g.p.flushKeys();
   const shown = shownAt(g);
+  let lit = -1;
   for (;;) {
     const raw = await g.p.waitKey(() => {});
     if (!fresh(g, shown)) continue;
     if (upper(raw) === A || upper(raw) === B) return upper(raw) - A;
     const k = upper(padKey(g, raw));
-    if (k === Pad.A || k === 0x5a || (k === K.Enter && g.options.input === 'controller')) return 0;
-    if (k === Pad.B || k === 0x58) return 1;
+    const to = k === K.Left ? 0 : k === K.Right ? 1 : lit;
+    if (to !== lit) {
+      lit = to;
+      s.show(greyCard(pic, lit ? 0 : 1));
+      continue;
+    }
+    if (k === Pad.A || k === 0x5a || (k === K.Enter && (lit >= 0 || g.options.input === 'controller'))) return Math.max(lit, 0);
+    if (lit < 0 && (k === Pad.B || k === 0x58)) return 1;
   }
 }
 

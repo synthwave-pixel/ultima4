@@ -149,6 +149,38 @@ describe('the gypsy’s cards in Retro (C_2C12), by controller alone', () => {
     });
   });
 
+  it('lights a card with the d-pad, the other in greys, and A takes it; B at a lit card nothing (the owner’s, 2026-12-15)', async () => {
+    const s = consult([
+      ...[Pad.A, K.Right, Pad.A], // the right card lit, taken
+      ...[Pad.A, K.Right, K.Left, Pad.A], // lit again, the left taken
+      ...[Pad.A, K.Left, Pad.B, K.Right, Pad.A], // B at the lit left card nothing; the right taken
+      ...Array<number[]>(4).fill([Pad.A, Pad.B]).flat(), // none lit: B the right card, as 1985's
+    ]);
+    const { reading } = await s.run();
+    expect(reading.asked.map((q) => (q.won === q.a ? 'a' : 'b'))).toEqual(['b', 'a', 'b', 'b', 'b', 'b', 'b']);
+    // Card `side` of the first question in its own colours on `pic`, as its file has it.
+    const q = reading.asked[0];
+    const inColour = (pic: Indexed, side: 0 | 1): boolean => {
+      const v = side ? q.b : q.a;
+      const file = readPicture(files, t.cardFiles[v >> 1].replace('.EGA', ''), 'ega');
+      const [fx, [px, py, w, h]] = [v & 1 ? 216 : 8, CARD_RECTS[side]];
+      for (let y = py; y < py + h; y++)
+        for (let x = 0; x < w; x++) if (pic.pixels[y * 320 + px + x] !== file.pixels[y * 320 + fx + x]) return false;
+      return true;
+    };
+    // The question asked: both cards in colour; the right lit: the left in greys.
+    expect([inColour(s.pics[1]!, 0), inColour(s.pics[1]!, 1)]).toEqual([true, true]);
+    expect([inColour(s.pics[2]!, 0), inColour(s.pics[2]!, 1)]).toEqual([false, true]);
+    // The question's words kept under the cards as they are lit.
+    expect(s.rows[2]).toBe(s.rows[1]);
+  });
+
+  it('lights a card with the arrows in letters input too', async () => {
+    const s = consult([...[0x20, K.Right, K.Enter], ...Array<number[]>(6).fill([0x20, 0x61]).flat()], { input: 'letters' });
+    const { reading } = await s.run();
+    expect(reading.asked.map((q) => (q.won === q.a ? 'a' : 'b'))).toEqual(['b', 'a', 'a', 'a', 'a', 'a', 'a']);
+  });
+
   it('takes A and B typed', async () => {
     const answers = [0x42, 0x41, 0x62, 0x61, 0x42, 0x42, 0x41];
     const s = consult(
