@@ -245,7 +245,7 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   g.draw.pen = 0;
   g.draw.fill(0, 0, 319, 199);
   // The new game's pictures read once for its screens, the story's and the reading's.
-  const story = new StoryScreen(g, storyArt(g.data.files));
+  const story = new StoryScreen(g, storyArt(g.data.files, g.options.tiles));
   await tellStory(g, t, story);
   const { reading, pic } = await theReading(g, t, story);
   // The farewell over the table cleared, the virtue chosen alone in the abacus's place (the owner's, 2026-12-08).

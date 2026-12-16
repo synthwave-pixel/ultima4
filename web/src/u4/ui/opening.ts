@@ -109,7 +109,9 @@ export function* openingSteps(
   yield* step('and', 0);
   yield* step('wait', SECOND);
   for (let x = 86; x < 238; x++) {
-    dot(screen, x, 31, BAR);
+    // (The CGA's line is its picture's own, every other pixel lit: layout.barInPicture.)
+    if (layout.barInPicture) screen.pixels[31 * 320 + x] = title.pixels[31 * 320 + x];
+    else dot(screen, x, 31, BAR);
     yield* step('line', LINE_DOT);
   }
   // "Origin Systems Inc.": its first rows first, just above the line, rising.

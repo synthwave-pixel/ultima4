@@ -24,7 +24,7 @@
  */
 
 import { chooseTwoColumns, type Item } from '../../game/menu.ts';
-import { readPicture } from '../data/pictures.ts';
+import { readLookPicture, readPicture } from '../data/pictures.ts';
 import { promptKey } from './keyboardPad.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource } from '../ui/titlePicture.ts';
@@ -114,14 +114,16 @@ const inView = new WeakMap<U4Data, Map<string, Uint8Array>>();
 function viewPart(g: U4Game, name: string): Uint8Array {
   let byName = inView.get(g.data);
   if (!byName) inView.set(g.data, (byName = new Map<string, Uint8Array>()));
-  let out = byName.get(name);
+  // (The look's: the CGA's own in the CGA look, readLookPicture.)
+  const key = `${name}:${g.options.tiles}`;
+  let out = byName.get(key);
   if (!out) {
-    const p = readPicture(g.data.files, name, 'ega');
+    const p = readLookPicture(g.data.files, name, g.options.tiles);
     const [w, h] = [VIEW[2] - VIEW[0] + 1, VIEW[3] - VIEW[1] + 1];
     const part: Indexed = { width: w, height: h, pixels: new Uint8Array(w * h), palette: p.palette };
     for (let y = 0; y < h; y++)
       part.pixels.set(p.pixels.subarray((VIEW[1] + y) * p.width + VIEW[0], (VIEW[1] + y) * p.width + VIEW[0] + w), y * w);
-    byName.set(name, (out = asResource([part], [part.pixels.map((c) => (c ? 0 : 1))])));
+    byName.set(key, (out = asResource([part], [part.pixels.map((c) => (c ? 0 : 1))])));
   }
   return out;
 }

@@ -77,7 +77,7 @@ export class StoryScreen {
   /** `art`, the new game's pictures, read once for all its screens (the story, the cards, the abacus). */
   constructor(
     private readonly g: U4Game,
-    readonly art: StoryArt = storyArt(g.data.files),
+    readonly art: StoryArt = storyArt(g.data.files, g.options.tiles),
   ) {}
 
   /** The picture over the screen's top 152 rows, the band below left as it is: a scene (toned in Remastered). */

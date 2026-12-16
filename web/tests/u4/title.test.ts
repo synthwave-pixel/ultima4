@@ -229,6 +229,21 @@ describe("Ultima IV's title box", () => {
     return { g, p, drawn };
   };
 
+  it("is the CGA's own above its box in the CGA look (TITLE.PIC): its four colours, not the EGA's picture", async () => {
+    const whole = (drawn: Px[]): Px => drawn.filter((d) => d.height === 200).at(-1)!;
+    const cga = whole((await atName('original', 'pc-cga')).drawn);
+    const ega = whole((await atName('original', 'pc-ega')).drawn);
+    const seen = new Set<number>();
+    let differ = 0;
+    for (let y = 0; y < 96; y++)
+      for (let x = 0; x < 320; x++) {
+        seen.add(cga.at(x, y));
+        if (cga.at(x, y) !== ega.at(x, y)) differ++;
+      }
+    expect([...seen].sort((a, b) => a - b)).toEqual([0, 3, 5, 7]);
+    expect(differ).toBeGreaterThan(1000);
+  });
+
   it("gives 1985 as the copyright in every look (the owner's, 2026-12-15: the year Ultima IV first came out)", async () => {
     for (const tiles of ['modern-pc', 'apple2', 'c64', 'pc-cga'] as Tiles[]) {
       const { p } = await atName('original', tiles);
@@ -287,7 +302,7 @@ describe("Ultima IV's title box", () => {
       for (let y = 0; y < 200; y++)
         for (let x = 0; x < 320; x++) {
           const [a, b] = [own.at(x, y), d.at(x, y)];
-          if (a === b) continue;
+          if (a === b || (look === 'pc-cga' && y < 96)) continue; // (the CGA's own picture above its box)
           expect(y >= 96 && ((a === 9 && b === 1) || (a === 7 && b === 15)), `${look} ${x},${y}: ${a} -> ${b}`).toBe(true);
         }
     }
@@ -302,6 +317,7 @@ describe("Ultima IV's title box", () => {
       for (let y = 0; y < 200; y++)
         for (let x = 0; x < 320; x++) {
           const [a, b] = [own.at(x, y), d.at(x, y)];
+          if (look === 'pc-cga' && y < 96) continue; // (the CGA's own picture above its box)
           if (a !== b && !(y >= 96 && a === 7 && b === 15)) differ.push(`${x},${y}: ${a} -> ${b}`);
         }
       expect(differ.slice(0, 5), look).toEqual([]);

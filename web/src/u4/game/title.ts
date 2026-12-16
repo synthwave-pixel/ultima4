@@ -18,7 +18,7 @@ import { titleShown } from '../../game/menu.ts';
 import { holdGameSettings, loadOptions, saveOptions } from '../../game/settings.ts';
 import { localSave } from '../../game/storage.ts';
 import type { TitleContent } from '../../game/titleMenu.ts';
-import { readPicture } from '../data/pictures.ts';
+import { readCgaPicture, readPicture } from '../data/pictures.ts';
 import { readTitleExe, type TitleTables } from '../data/titleExe.ts';
 import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
@@ -36,6 +36,7 @@ import {
   sceneOver,
   VIEW_RECT,
   viewPicture,
+  PC_LAYOUT,
   type TitleLayout,
 } from '../ui/titlePicture.ts';
 import { EGA_PALETTE, readShapes, type Indexed } from '../data/shapes.ts';
@@ -137,24 +138,63 @@ function layOwn(title: Indexed, anim: Indexed, tables: TitleTables, layout: Titl
   };
 }
 
-export class U4Title {
-  readonly tables: TitleTables;
+/** The title's pieces from its picture: whole, its box's borders apart, in each interface's way; its art; its creatures. */
+interface TitleArt {
   /** The title whole, then its box's bottom border and its top border on their own: 1985's (Retro), Enhanced's. */
-  private readonly retroTitle: Uint8Array;
+  retroTitle: Uint8Array;
   /**
    * Retro's in a look with frame colours of its own (retroFrame.ts recolouredIn): the box's border in the EGA's blue
    * and its light grey white, as START is drawn there, for the screen's flat frame to show in the look's two.
    */
-  private readonly flatTitle: Uint8Array;
-  private readonly enhancedTitle: Uint8Array;
-  private readonly enhancedFlatTitle: Uint8Array;
+  flatTitle: Uint8Array;
+  enhancedTitle: Uint8Array;
+  enhancedFlatTitle: Uint8Array;
   /** The title's art above the box, drawn over the title as a scene (sceneOver: Remastered tones it). */
-  private readonly art: Uint8Array;
-  private readonly daemon: Uint8Array;
-  private readonly dragon: Uint8Array;
+  art: Uint8Array;
+  daemon: Uint8Array;
+  dragon: Uint8Array;
   /** The creatures' frames again, to be drawn over them as scenes (litOver). */
-  private readonly daemonLit: Uint8Array;
-  private readonly dragonLit: Uint8Array;
+  daemonLit: Uint8Array;
+  dragonLit: Uint8Array;
+}
+
+/** TitleArt from the title `whole` (composed: composeTitle) and the creatures' picture `animate`. */
+function titleArt(tables: TitleTables, whole: Indexed, animate: Indexed): TitleArt {
+  // The box's borders on their own too, to be put back after the menu's lines have cleared their rows.
+  const pieces = (p: Indexed): Uint8Array => {
+    const row = (r: number): Indexed => ({ ...p, height: 8, pixels: p.pixels.slice(r * 8 * 320, (r + 1) * 8 * 320) });
+    return asResource([p, row(BOTTOM_BORDER), row(TOP_BORDER)]);
+  };
+  // Enhanced's: the box's border in the frame's blue (index 1), which the copper bevels, as Ultima V's box is drawn;
+  // 1985's light blue (Retro's) is not the frame's, and stood flat beside the copper.
+  const box = whole.pixels.slice();
+  for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === BORDER) box[i] = 1;
+  const enhancedTitle = pieces({ ...whole, pixels: box });
+  // Enhanced's in a look with frame colours of its own: its light grey line the frame's white too, as Retro's.
+  for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === 7) box[i] = 15;
+  const enhancedFlatTitle = pieces({ ...whole, pixels: box });
+  const flat = whole.pixels.slice();
+  for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++)
+    if (flat[i] === BORDER) flat[i] = 1;
+    else if (flat[i] === 7) flat[i] = 15;
+  const frames = (dragon: boolean): Indexed[] => Array.from({ length: 18 }, (_, f) => creatureFrame(animate, tables, dragon, f));
+  return {
+    retroTitle: pieces(whole),
+    flatTitle: pieces({ ...whole, pixels: flat }),
+    enhancedTitle,
+    enhancedFlatTitle,
+    art: sceneOver(whole, false),
+    daemon: asResource(frames(false)),
+    dragon: asResource(frames(true)),
+    daemonLit: litOver(frames(false)),
+    dragonLit: litOver(frames(true)),
+  };
+}
+
+export class U4Title {
+  readonly tables: TitleTables;
+  /** The title's pieces, made from the EGA's pictures and (for the CGA look, where installed) the CGA's. */
+  private readonly arts = new Map<'ega' | 'cga', TitleArt>();
   private daemonAt = 0;
   private dragonAt = 0;
   private ticks = 0;
@@ -177,33 +217,10 @@ export class U4Title {
     this.tables = readTitleExe(files.get('TITLE.EXE'));
     this.view = new TitleView(this.tables);
     this.tiles = readShapes(files, 'ega');
-    const whole = composeTitle(readPicture(files, 'TITLE', 'ega'), this.tables);
-    // The box's borders on their own too, to be put back after the menu's lines have cleared their rows.
-    const pieces = (p: Indexed): Uint8Array => {
-      const row = (r: number): Indexed => ({ ...p, height: 8, pixels: p.pixels.slice(r * 8 * 320, (r + 1) * 8 * 320) });
-      return asResource([p, row(BOTTOM_BORDER), row(TOP_BORDER)]);
-    };
-    this.retroTitle = pieces(whole);
-    // Enhanced's: the box's border in the frame's blue (index 1), which the copper bevels, as Ultima V's box is drawn;
-    // 1985's light blue (Retro's) is not the frame's, and stood flat beside the copper.
-    const box = whole.pixels.slice();
-    for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === BORDER) box[i] = 1;
-    this.enhancedTitle = pieces({ ...whole, pixels: box });
-    // Enhanced's in a look with frame colours of its own: its light grey line the frame's white too, as Retro's.
-    for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++) if (box[i] === 7) box[i] = 15;
-    this.enhancedFlatTitle = pieces({ ...whole, pixels: box });
-    const flat = whole.pixels.slice();
-    for (let i = BOX_Y * 320; i < (BOTTOM_BORDER + 1) * 8 * 320; i++)
-      if (flat[i] === BORDER) flat[i] = 1;
-      else if (flat[i] === 7) flat[i] = 15;
-    this.flatTitle = pieces({ ...whole, pixels: flat });
-    this.art = sceneOver(whole, false);
-    const animate = readPicture(files, 'ANIMATE', 'ega');
-    const frames = (dragon: boolean): Indexed[] => Array.from({ length: 18 }, (_, f) => creatureFrame(animate, this.tables, dragon, f));
-    this.daemon = asResource(frames(false));
-    this.dragon = asResource(frames(true));
-    this.daemonLit = litOver(frames(false));
-    this.dragonLit = litOver(frames(true));
+    this.arts.set(
+      'ega',
+      titleArt(this.tables, composeTitle(readPicture(files, 'TITLE', 'ega'), this.tables), readPicture(files, 'ANIMATE', 'ega')),
+    );
     const pc = (): Indexed => readPicture(files, 'TITLE', 'ega');
     this.ownCame = Promise.all([
       loadApplePages().then((pages: ApplePages | null) => {
@@ -248,8 +265,37 @@ export class U4Title {
    */
   private get title(): Uint8Array {
     const flat = recolouredIn(this.g.options.tiles, this.g.data.files);
-    if (enhanced(this.g)) return flat ? this.enhancedFlatTitle : this.enhancedTitle;
-    return flat ? this.flatTitle : this.retroTitle;
+    const a = this.ta;
+    if (enhanced(this.g)) return flat ? a.enhancedFlatTitle : a.enhancedTitle;
+    return flat ? a.flatTitle : a.retroTitle;
+  }
+
+  /** The opening's pictures, as drawn (ta): the CGA's above the box in the CGA look, the box the EGA's; else the EGA's. */
+  private openingPictures(): { title: Indexed; animate: Indexed; layout?: TitleLayout } {
+    const files = this.g.data.files;
+    const title = readPicture(files, 'TITLE', 'ega');
+    if (this.ta === this.arts.get('ega')) return { title, animate: readPicture(files, 'ANIMATE', 'ega') };
+    title.pixels.set(readCgaPicture(files, 'TITLE').pixels.subarray(0, BOX_Y * 320));
+    return { title, animate: readCgaPicture(files, 'ANIMATE'), layout: { ...PC_LAYOUT, barInPicture: true } };
+  }
+
+  /**
+   * The title's pieces for the look: the CGA's own picture and creatures above the box in the CGA look (TITLE.PIC,
+   * ANIMATE.PIC; the owner's, 2026-12-15), the box itself the EGA's, which the frame is read from; else the EGA's.
+   */
+  private get ta(): TitleArt {
+    const files = this.g.data.files;
+    if (this.g.options.tiles !== 'pc-cga' || !files.has('TITLE.PIC') || !files.has('ANIMATE.PIC')) return this.arts.get('ega')!;
+    let a = this.arts.get('cga');
+    if (!a) {
+      const ega = composeTitle(readPicture(files, 'TITLE', 'ega'), this.tables);
+      const title = { ...ega, pixels: ega.pixels.slice() };
+      title.pixels.set(
+        composeTitle(readCgaPicture(files, 'TITLE'), this.tables, { ...PC_LAYOUT, barInPicture: true }).pixels.subarray(0, BOX_Y * 320),
+      );
+      this.arts.set('cga', (a = titleArt(this.tables, title, readCgaPicture(files, 'ANIMATE'))));
+    }
+    return a;
   }
 
   /**
@@ -258,7 +304,7 @@ export class U4Title {
    */
   private picture(): void {
     this.fx.image(this.title, 0, 0, 0);
-    this.fx.image(this.art, 0, 0, 0, 0, 'scene');
+    this.fx.image(this.ta.art, 0, 0, 0, 0, 'scene');
     // A look's own title's: its art over it, in the look's colours (apple2Title.ts, c64Title.ts).
     const own = this.own;
     if (!own) return;
@@ -301,11 +347,12 @@ export class U4Title {
       }
       return;
     }
-    this.fx.image(this.daemon, t.daemonFrames[this.daemonAt], DAEMON_X, 0);
-    this.fx.image(this.dragon, t.dragonFrames[this.dragonAt], DRAGON_X, 0);
+    const a = this.ta;
+    this.fx.image(a.daemon, t.daemonFrames[this.daemonAt], DAEMON_X, 0);
+    this.fx.image(a.dragon, t.dragonFrames[this.dragonAt], DRAGON_X, 0);
     // Again over themselves as scenes (toned in Remastered), their black the screen's.
-    this.fx.image(this.daemonLit, t.daemonFrames[this.daemonAt], DAEMON_X, 0, 0, 'scene');
-    this.fx.image(this.dragonLit, t.dragonFrames[this.dragonAt], DRAGON_X, 0, 0, 'scene');
+    this.fx.image(a.daemonLit, t.daemonFrames[this.daemonAt], DAEMON_X, 0, 0, 'scene');
+    this.fx.image(a.dragonLit, t.dragonFrames[this.dragonAt], DRAGON_X, 0, 0, 'scene');
   }
 
   /** The creatures' next frames, every few of the menu's ticks. */
@@ -325,7 +372,6 @@ export class U4Title {
    */
   private async playOpening(): Promise<boolean> {
     const g = this.g;
-    const files = g.data.files;
     playSetPiece(g, 'title'); // Towns from the start, the Apple II's (music.ts)
     g.draw.chrome?.(false);
     // A look's own title's art, its sheet given a moment to come (it is small, and cached once fetched).
@@ -333,9 +379,7 @@ export class U4Title {
     if (tiles in APPLE_TITLE_INK || tiles === 'c64') await Promise.race([this.ownCame, new Promise((r) => setTimeout(r, 2000))]);
     const own = this.own;
     const screen = blank(320, 200, EGA_PALETTE);
-    const art = own
-      ? { ...own.laid.art, tiles: this.tiles }
-      : { title: readPicture(files, 'TITLE', 'ega'), animate: readPicture(files, 'ANIMATE', 'ega'), tiles: this.tiles };
+    const art = own ? { ...own.laid.art, tiles: this.tiles } : { ...this.openingPictures(), tiles: this.tiles };
     const steps = openingSteps(screen, art, own?.laid.tables ?? this.tables, this.view, this.rand);
     // Each frame the screen as drawn, its art and the view in the box over it as a scene (toned in Remastered) - a
     // look's own title's art in its colours over all (apple2Title.ts, c64Title.ts).

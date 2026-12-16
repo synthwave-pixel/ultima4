@@ -68,6 +68,8 @@ export function dot(to: Indexed, x: number, y: number, c: number): void {
 export interface TitleLayout {
   origin: number;
   quest: number;
+  /** The line under Origin as the picture has it (the CGA's TITLE.PIC: its magenta, every other pixel), not drawn. */
+  barInPicture?: boolean;
 }
 export const PC_LAYOUT: TitleLayout = { origin: 21, quest: 33 };
 
@@ -80,7 +82,8 @@ export function composeTitle(title: Indexed, t: TitleTables, layout: TitleLayout
     dot(out, x + 1, y, SIGNATURE);
   }
   copy(out, title, 4, 4, 19, 17, 17, 19); // "and"
-  for (let x = 86; x < 238; x++) dot(out, x, 31, BAR); // the line
+  if (layout.barInPicture) out.pixels.set(title.pixels.subarray(31 * W + 86, 31 * W + 238), 31 * W + 86);
+  else for (let x = 86; x < 238; x++) dot(out, x, 31, BAR); // the line
   copy(out, title, layout.origin, 9, 9, 21, 21, 9); // "Origin Systems Inc."
   copy(out, title, 30, 45, 5, 34, 34, 5); // "Ultima IV"
   // "present", from the picture's top to between Origin and the logo. Its five rows reach down over the logo's top;

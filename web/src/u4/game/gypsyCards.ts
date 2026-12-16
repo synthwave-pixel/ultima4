@@ -93,7 +93,8 @@ async function chooseCard(g: U4Game, s: StoryScreen, pic: Indexed, question: str
   // 2026-11-27); no card lit for the player, which would lean the reading.
   const show = (q: string): void => void fx.choice?.(q, left, right, lit, U4_CHOICE);
   // The cards as the lit one leaves them: the other in greys - both, while none is lit.
-  const lay = (): void => s.show(lit < 0 ? greyCard(greyCard(pic, 0), 1) : greyCard(pic, lit ? 0 : 1));
+  const lay = (): void =>
+    s.show(lit < 0 ? greyCard(greyCard(pic, 0, g.options.tiles), 1, g.options.tiles) : greyCard(pic, lit ? 0 : 1, g.options.tiles));
   // The keys held or waiting from the pages before let go, and a press as the cards appear (fresh), as typeAnswer's.
   g.p.breakHolds?.();
   g.p.flushKeys();
@@ -157,7 +158,7 @@ async function typeAnswer(g: U4Game, s: StoryScreen, pic: Indexed, dilemma: stri
     const to = k === K.Left ? 0 : k === K.Right ? 1 : lit;
     if (to !== lit) {
       lit = to;
-      s.show(greyCard(pic, lit ? 0 : 1));
+      s.show(greyCard(pic, lit ? 0 : 1, g.options.tiles));
       continue;
     }
     if (k === Pad.A || k === 0x5a || (k === K.Enter && (lit >= 0 || g.options.input === 'controller'))) return Math.max(lit, 0);
@@ -182,7 +183,7 @@ export async function consultGypsy(g: U4Game, t: TitleTables, s: StoryScreen): P
     const told = s.page(pic, lead + str(t, UPON_THE_TABLE) + str(t, NAMES + a) + t.cardsAnd + str(t, NAMES + b) + t.sheSays);
     // Where the look sets the page (and so the cards' choice after it: chooseCard), the pair laid in greys already, as
     // the question will show them till one is lit (the exploratory pass, 2026-11-27: in colour, then grey).
-    if (told && split) s.show(greyCard(greyCard(pic, 0), 1));
+    if (told && split) s.show(greyCard(greyCard(pic, 0, g.options.tiles), 1, g.options.tiles));
     await s.read(false, false);
     let side: number;
     if (split) {

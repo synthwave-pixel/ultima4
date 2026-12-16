@@ -10,7 +10,8 @@
 
 import type { GameFiles } from '../../data/files.ts';
 import { EGA_PALETTE } from '../../data/ega.ts';
-import { readPicture } from '../data/pictures.ts';
+import type { Tiles } from '../../game/settings.ts';
+import { readLookPicture } from '../data/pictures.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { TONED } from '../../ui/originals.ts';
 import { copy } from './titlePicture.ts';
@@ -85,18 +86,18 @@ export function tabled(p: Indexed): Indexed {
   return { ...p, pixels: p.pixels.map((c) => (c === 2 ? 8 : c)) };
 }
 
-/** The table's light green (EGA 10), as the PC draws it. */
-const TABLE = 10;
+/** The table's colour in picture `p` (the EGA's light green, the CGA's cyan): its pixel inside the rim's corner. */
+const tableOf = (p: Indexed): number => p.pixels[TABLE_TOP[1] * p.width + TABLE_TOP[0]];
 
 /** An LZW picture by name (TREE ... SPIRHUM), whole (320 by 200). */
 export type StoryArt = (name: string) => Indexed;
 
-/** The player's pictures, each read once. */
-export function storyArt(files: GameFiles): StoryArt {
+/** The player's pictures as look `tiles` shows them (readLookPicture: the CGA's own in the CGA look), each read once. */
+export function storyArt(files: GameFiles, tiles: Tiles = 'pc-ega'): StoryArt {
   const read = new Map<string, Indexed>();
   return (name) => {
     let p = read.get(name);
-    if (!p) read.set(name, (p = readPicture(files, name, 'ega')));
+    if (!p) read.set(name, (p = readLookPicture(files, name, tiles)));
     return p;
   };
 }
@@ -178,6 +179,7 @@ export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string
   // its margin and its rounded corners (reached from the rect's edge through that green): the table's, dressed so.
   const [x, y, w, h] = CARD_RECTS[side];
   const table = new Uint8Array(w * h);
+  const TABLE = tableOf(on);
   const at = (cx: number, cy: number): number => on.pixels[(y + cy) * on.width + x + cx];
   const go: number[] = [];
   for (let cx = 0; cx < w; cx++) go.push(cx, (h - 1) * w + cx);
@@ -204,6 +206,7 @@ export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string
 export function chosenCard(pic: Indexed, art: StoryArt, cardFiles: readonly string[], v: number): Indexed {
   const out = asTable({ ...pic, pixels: pic.pixels.slice() });
   const [x1, y1, x2, y2] = TABLE_TOP;
+  const TABLE = tableOf(pic);
   for (let y = y1; y <= y2; y++) out.pixels.fill(TABLE, y * out.width + x1, y * out.width + x2 + 1);
   placeCard(out, art, cardFiles, v, 2);
   return out;
@@ -212,25 +215,32 @@ export function chosenCard(pic: Indexed, art: StoryArt, cardFiles: readonly stri
 /** The EGA's greys, darkest first: black, dark grey, light grey, white (0, 85, 170 and 255 a channel). */
 const GREYS = [0, 8, 7, 15];
 
-/** EGA colour `c` as the EGA's grey nearest its brightness (luma): black, dark grey, light grey or white. */
-export function greyOf(c: number): number {
+/** The CGA's greys (palette 1): black and light grey. */
+const CGA_GREYS = [0, 7];
+
+/**
+ * EGA colour `c` as the grey nearest its brightness (luma) of those look `tiles` has: the EGA's black, dark grey,
+ * light grey or white; the CGA's black or light grey.
+ */
+export function greyOf(c: number, tiles?: Tiles): number {
   const rgb = EGA_PALETTE[c];
   const luma = 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 0xff) + 0.114 * (rgb & 0xff);
-  return GREYS[Math.round(luma / 85)];
+  const greys = tiles === 'pc-cga' ? CGA_GREYS : GREYS;
+  return greys[Math.round((luma / 255) * (greys.length - 1))];
 }
 
 /**
  * `p` with the card on `side` in greys (greyOf): the card not lit while a card is (the owner's, 2026-11-27) - its own
  * pixels, the ones kept out of the toned pass, not the table's margin about it. A copy, dressed as `p` is.
  */
-export function greyCard(p: Indexed, side: 0 | 1): Indexed {
+export function greyCard(p: Indexed, side: 0 | 1, tiles?: Tiles): Indexed {
   const d = dressOf(p);
   const out: Indexed = { ...p, pixels: p.pixels.slice() };
   const [x, y, w, h] = CARD_RECTS[side];
   for (let r = y; r < y + h; r++)
     for (let c = x; c < x + w; c++) {
       const k = r * p.width + c;
-      if (!d.keep || d.keep[k]) out.pixels[k] = greyOf(out.pixels[k]);
+      if (!d.keep || d.keep[k]) out.pixels[k] = greyOf(out.pixels[k], tiles);
     }
   dresses.set(out, { ...d });
   return out;

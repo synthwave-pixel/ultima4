@@ -328,7 +328,7 @@ describe('the gypsy’s cards in Enhanced, by controller alone', () => {
   });
 
   it('greys a colour by its brightness: black, dark grey, light grey or white', () => {
-    expect([0, 1, 4, 2, 6, 9, 8, 7, 12, 10, 11, 14, 15].map(greyOf)).toEqual([0, 0, 8, 8, 8, 8, 8, 7, 7, 7, 7, 15, 15]);
+    expect([0, 1, 4, 2, 6, 9, 8, 7, 12, 10, 11, 14, 15].map((c) => greyOf(c))).toEqual([0, 0, 8, 8, 8, 8, 8, 7, 7, 7, 7, 15, 15]);
   });
 
   it('lights no card first (no answer chosen for the player), the answers as they are lit or not; A with none lit a hint', async () => {
