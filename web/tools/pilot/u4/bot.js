@@ -354,9 +354,20 @@
     if (resume && B.menu()?.title === 'Paused') await B.pick('Resume');
     return ok;
   };
-  /** Auto combat set to `mode` ('off', 'allies', 'all') by its Pause line, pressed till it says so. */
+  /**
+   * Auto combat set to `mode` ('off', 'allies', 'all') as a player sets it: Pause, Gameplay, its line pressed till it
+   * says so (settingsLists.ts, since 2026-12-15 under Gameplay - the Pause menu's own line, gone, left every dungeon of
+   * grid runs 1 and 4 stood still: Start and Resume over and over).
+   */
   B.autoCombat = async (mode = 'all') => {
-    for (let i = 0; i < 3 && g.options.autoCombat !== mode; i++) await B.pause(/^Auto combat/);
+    if (g.options.autoCombat === mode) return true;
+    await B.closeMenus();
+    await B.ready();
+    B.key('Start');
+    await sleep(80);
+    await B.ready();
+    if (await B.pick(/^Gameplay$/)) for (let i = 0; i < 4 && g.options.autoCombat !== mode; i++) await B.pick(/^Auto combat/);
+    await B.closeMenus();
     return g.options.autoCombat === mode;
   };
   /** The rules set to `rules` ('story', 'modern', 'classic') as a player sets them: Pause, Gameplay, the Rules line pressed till it says so. */
