@@ -16,6 +16,8 @@ reference/
 # Tools' working folders
 .superpowers/
 .playwright-mcp/
+# The pilot's grid runs' story moments, saves to record again at a player's pace (web/tools/pilot/u4/serve.mjs)
+showcase4/full/
 
 # Art review sheets (npm run tiles)
 web/art/standard/contact-*.png

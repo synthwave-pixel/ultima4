@@ -221,10 +221,28 @@
   B.ready = async (ms = 8000) => {
     const t0 = performance.now();
     while (performance.now() - t0 < ms) {
-      if (B.waiting()) return true;
+      if (B.waiting()) {
+        if (B.pace === 'human') await humanBeat();
+        return true;
+      }
       await sleep(15);
     }
     return false;
+  };
+  /**
+   * The bot's pace (the owner's, 2026-12-16): 'fast', every key as soon as the game waits for it (the runs); 'human', a
+   * player's - a beat before each key, longer on a menu, and time to read what the screen has newly put up (the
+   * recordings of the story's moments). `window.botPace` before the bot is evaluated, or `bot.pace = 'human'` after.
+   */
+  B.pace = window.botPace ?? 'fast';
+  /** The pause of the human pace: its milliseconds, by what the screen shows newly since the last key. */
+  const HUMAN = { beat: 280, menu: 450, perChar: 45, most: 7000 };
+  let humanSeen = [];
+  const humanBeat = async () => {
+    const rows = B.screenText();
+    const fresh = rows.reduce((n, r, i) => (r === humanSeen[i] ? n : n + r.replace(/\s/g, '').length), 0);
+    humanSeen = rows;
+    await sleep(HUMAN.beat + (g.menuShown ? HUMAN.menu : 0) + Math.min(HUMAN.most, fresh * HUMAN.perChar));
   };
   /** Keys pressed in turn, each when the game waits for it. */
   B.press = async (...names) => {
@@ -388,6 +406,30 @@
     return text;
   };
   /**
+   * The run whose story moments are kept (the owner's, 2026-12-16), or null: each kept by bot.moment as the game's own
+   * export (Manage Saves, Import, From a file), to showcase4/full/<run>/<name>.json by serve.mjs - a save just before a
+   * shrine's meditation, a quest's find, an audience, an altar of the Abyss, the Codex, for recording it again at the
+   * human pace (bot.pace). `window.botMoments` before the bot is evaluated, or set by bot.gridRun.
+   */
+  B.momentRun = window.botMoments ?? null;
+  /** The game as it stands kept as story moment `name` of bot.momentRun's run (nothing without one). Whether kept. */
+  B.moment = async (name) => {
+    if (!B.momentRun || !g.inPlay) return false;
+    const text = (await import('/src/game/transfer.ts')).exportText(g);
+    if (!text) return false;
+    try {
+      const run = encodeURIComponent(B.momentRun);
+      await fetch(`${SERVER}/moment?run=${run}&name=${encodeURIComponent(name)}`, { method: 'POST', body: text });
+    } catch {
+      return false;
+    }
+    (B.log.moments ??= []).push([g.s.moves, name]);
+    B.note('moment', { name });
+    return true;
+  };
+  /** The partial Avatarhoods had (a virtue at 0, elevated): Lord British's audiences told apart by them. */
+  const elevated = () => g.s.karma.filter((k) => k === 0).length;
+  /**
    * A cheat from the Cheats page, as a player reaches it: Pause, Cheats, its line, then each further menu's line
    * (`then`: Go to's place, Raise a virtue's virtue). The answer's box read off the screen and closed; Cheats and the
    * Pause menu left. The answer's rows.
@@ -511,7 +553,7 @@
    * there plays the virtue it wants), the farewell, Journey Onward. In Retro the gypsy's dilemma is printed and A
    * answers it: the left card.
    */
-  B.newGame = async ({ lady = false, rules = /^Modern/, reading = 'cards', cards = 'left' } = {}) => {
+  B.newGame = async ({ lady = false, rules = /^Modern/, reading = 'cards', cards = 'left', look = null } = {}) => {
     await mods;
     const before = g.s;
     // A virtue's card wanted: the table's two cards read from the page that names them (the look's prose, else the
@@ -520,24 +562,32 @@
     const fx = g.p.fx;
     const prose = fx.prose;
     let table = null;
+    // The pages put up (fx.prose sees every one, in either interface), and the one that named the table's two cards.
+    let pages = 0;
+    let tableAt = -1;
     const readTable = (text) => {
       const low = text.toLowerCase();
       const at = virtueNames()
         .map((v) => [v.toLowerCase(), low.indexOf(v.toLowerCase())])
         .filter(([, i]) => i >= 0)
         .sort((a, b) => a[1] - b[1]);
-      if (at.length === 2) table = [at[0][0], at[1][0]];
+      if (at.length !== 2) return;
+      table = [at[0][0], at[1][0]];
+      tableAt = pages;
     };
     if (target && prose)
-      fx.prose = function (pages, ...rest) {
-        readTable((pages ?? []).join(' '));
-        return prose.call(this, pages, ...rest);
+      fx.prose = function (texts, ...rest) {
+        pages++;
+        // The table read from the page that lays the cards, not the dilemma after it (some name both virtues too).
+        if (!table) readTable((texts ?? []).join(' '));
+        return prose.call(this, texts, ...rest);
       };
     const cardSide = () => {
       if (!target) return cards === 'right' ? 'right' : 'left';
       if (!prose) readTable(B.screenText().join(' '));
       const side = table && table[1] === target ? 'right' : 'left';
       B.note('card', { table, side });
+      table = null;
       return side;
     };
     for (let tries = 0; tries < 3 && !B.waiting(); tries++) {
@@ -572,11 +622,26 @@
         else if (m.title === 'Thine Adventure') await B.pick(rules);
         else if (m.title === 'The Reading') await B.pick(reading === 'cards' ? /^Consult/ : /^Choose/);
         else if (m.title === 'Thy Virtue') await B.pick(reading);
+        // Classic's look: `look`'s line (a label or a regular expression), else the one the bar starts on, as a player's A.
+        else if (m.title === 'Look') await B.pick(look ?? m.at);
         else await B.pick(0);
         continue;
       }
       if (B.waiting()) {
         idle = 0;
+        // Retro's dilemma (gypsyCards.ts typeAnswer), the page after the one naming the cards: the wanted card lit by
+        // the d-pad and taken with A (a d-pad press on a page of the story only goes on a step).
+        if (target && table && pages > tableAt && g.s === before) {
+          const side = table[1] === target ? 'right' : 'left';
+          B.note('card', { table, side, retro: true });
+          table = null;
+          // Keys in the page's first moments are let go (gypsyCards.ts CARD_SETTLE_MS, 400): pressed after them.
+          await sleep(500);
+          if (side === 'right') {
+            B.key('right');
+            await sleep(80);
+          }
+        }
         B.key('A');
         await sleep(120);
         continue;
@@ -2218,6 +2283,8 @@
     await B.toPrompt();
     if (g.s.location !== 1) {
       if (!(await B.travel(...B.square(1)))) return 'not reached';
+      // Outside his castle (Hawkwind's readings are inside it too), by the Avatarhoods had.
+      await B.moment(`lord-british-${elevated()}`);
       await B.cmd(/^Enter$/);
       await B.toPrompt();
     }
@@ -2668,7 +2735,10 @@
     if (g.town) await B.leave();
     if (!(g.s.runes & (1 << v))) return 'no rune';
     await B.mend();
+    // The shrine's story moment (bot.moment): its virtue and the cycles meditated, or its elevation.
+    const moment = () => B.moment(`shrine-${virtueNames()[v].toLowerCase()}-${g.s.karma[v] === 99 && cycles === 3 ? 'elevation' : cycles}`);
     if (v === 6) {
+      await moment();
       if (!(await B.fullMoons())) return 'no full moons';
       const what = await B.meditate(v, cycles);
       // Off the gate's square, that it does not carry the party when it opens again.
@@ -2688,6 +2758,7 @@
     await B.toPrompt();
     // The shrine's hundred moves spent already (another shrine this hundred): the next one waited for.
     if (g.s.lastMeditation === hundredNow()) await B.toNextHundred();
+    await moment();
     if (!(await B.cmd(/^Enter$/))) return 'no shrine';
     return B.meditate(v, cycles);
   };
@@ -4002,6 +4073,7 @@
       // A step aside while waiting (a fight's field) put right.
       if (g.s.x !== x || g.s.y !== y) await B.walk(x, y, { budget: 100 });
     }
+    await B.moment(`find-${what}`);
     const before = JSON.stringify([g.s.items, g.s.stones, g.s.reagents, g.s.weapons[15], g.s.armours[7]]);
     if (what === 'telescope') {
       await B.toPrompt();
@@ -4046,6 +4118,7 @@
     if (!(await B.travel(...MOUTH))) return false;
     await B.toPrompt();
     if (g.s.location !== 0 || g.s.x !== MOUTH[0] || g.s.y !== MOUTH[1]) return false;
+    await B.moment('quest-skull-cast');
     // At the mouth the line is the skull's word alone (held aloft elsewhere it is marked "!": use.ts held).
     await B.use(/^Skull$/i);
     B.note(holds(ITEMS.castSkull) ? 'skull cast' : 'skull not cast');
@@ -4184,6 +4257,7 @@
   };
   /** The white stone: the balloon flown over its square amid the mountains (Search's table), Search aloft. */
   B.whiteStone = async () => {
+    await B.moment('quest-white-stone');
     if (g.s.stones & 0x40) return true;
     const row = B.thingRows().find((r) => r.what === 'whiteStone');
     if (!(await B.balloon())) return false;
@@ -4212,6 +4286,7 @@
    * searched for, back aboard, and flown to grass of the land of Lord British's castle, landed and left. Whether held.
    */
   B.cove = async () => {
+    await B.moment('quest-cove-candle');
     if (holds(ITEMS.candle)) return true;
     if (!(await B.toBalloon()) && !(await B.balloon())) return false;
     const [cx, cy] = B.square(16);
@@ -4233,6 +4308,7 @@
   };
   /** The black stone: gate 0's square (Search's table) at the new moons, where the gate stands open onto itself. */
   B.blackStone = async () => {
+    await B.moment('quest-black-stone');
     if (g.s.stones & 0x80) return true;
     return B.searchAt('blackStone');
   };
@@ -5523,6 +5599,7 @@
    * (its stones Used on the middle), and out by Hythloth's mouth. What came of it.
    */
   B.keyParts = async () => {
+    await B.moment('quest-key-parts');
     await dReady;
     const missing = [0, 1, 2].filter((p) => !holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][p]));
     if (!missing.length) return 'held';
@@ -5582,6 +5659,7 @@
     if (B.onHorse()) await B.cmd(/^Dismount$/);
     await B.toPrompt();
     if (!A.atMouth(g)) return false;
+    await B.moment('abyss-mouth');
     // The skull cast in while the party stands here (every virtue up 10, gone for good).
     if (holds(ITEMS.skull)) {
       await B.use(/^Skull$/i);
@@ -5756,6 +5834,7 @@
     const virtue = virtueNames()[z];
     const colour = g.data.exe.items.stoneColours[z];
     await B.shot(`e-altar-${z + 1}`);
+    await B.moment(`abyss-altar-${z + 1}`);
     if (!(await dCmd(/^Use stones$/))) return 'no effect';
     const st = {};
     for (let k = 0; k < 12 && alive(); k++) {
@@ -5794,6 +5873,7 @@
   const endingPages = () => g.data.exe.end.ending.length;
   B.codex = async () => {
     await endReady;
+    await B.moment('codex');
     codexBegun = true;
     const exe = g.data.exe;
     const parts = endMods.codexText.syllables(exe.codex.passage);
@@ -6007,6 +6087,153 @@
     return out;
   };
 
+  /** Whether every setting of `set` is the game's now. */
+  const settingsHeld = (set) => Object.entries(set).every(([k, v]) => g.options[k] === v);
+  /**
+   * Settings `set` put over the game's, as the Pause menu's lines put them (menu.ts optionsMenu): kept, applied, the view
+   * drawn again in them. 'set', or 'not all held' (a look this install has not: Upgrade VGA without the Upgrade).
+   */
+  B.useSettings = async (set) => {
+    const { saveOptions } = await import('/src/game/settings.ts');
+    Object.assign(g.options, set);
+    saveOptions(g.options);
+    g.hooks.applyOptions?.(g.options);
+    g.play?.settingChanged?.();
+    U.play?.refresh?.();
+    const held = settingsHeld(set);
+    B.note('settings', { held, tiles: g.options.tiles, tileSet: g.options.tileSet, rules: g.options.rules });
+    return held ? 'set' : 'not all held';
+  };
+  /** The machine's settings in every grid run: the effects heard and no music, nothing paused or slowed. */
+  const GRID_MACHINE = { musicLevel: 0, effectsLevel: 8, autoPause: false, batterySaver: false, input: 'controller', maxInput: 'medium' };
+  /**
+   * The test grid (the owner's, 2026-12-16): eight full runs, one for each of Ultima IV's looks, from the updated game
+   * whole (1) to the most retro (8, Apple //e's green under Retro and Classic), every value of every setting played in
+   * one of them, Quick fights on in all; each run's gypsy reading a virtue of its own, all eight openings among them.
+   * `virtue` is its index (virtue.ts: Honesty 0 ... Humility 7).
+   */
+  const ENHANCED = { tileSet: 'standard', pcScanlines: true, dungeonMap: 'small' };
+  const RETRO = { tileSet: 'original', scanlines: false, smoothMotion: false, statusLetters: false, dungeonView: 'mini' };
+  const GRID_RUN = (rules, virtue, look) => ({ rules, virtue, settings: { ...look, rules, quickFights: true, ...GRID_MACHINE } });
+  B.GRID = {
+    1: GRID_RUN('modern', 5, {
+      ...ENHANCED,
+      tiles: 'modern-pc',
+      ranged: 'u5',
+      autoAim: true,
+      dialog: 'play',
+      font: 'sixtyfour',
+      soundChoice: 'classical',
+      scanlines: false,
+      smoothMotion: true,
+      statusLetters: false,
+      dungeonView: 'mini',
+    }),
+    2: GRID_RUN('story', 1, {
+      ...ENHANCED,
+      tiles: 'pc-ega',
+      ranged: 'u5',
+      autoAim: true,
+      dialog: 'play',
+      font: 'legible',
+      soundChoice: 'electronic',
+      scanlines: true,
+      smoothMotion: true,
+      statusLetters: true,
+      dungeonView: 'full',
+    }),
+    3: GRID_RUN('modern', 0, {
+      ...ENHANCED,
+      tiles: 'pc-vga',
+      ranged: 'u4',
+      autoAim: false,
+      dialog: 'log',
+      font: 'dyslexic',
+      soundChoice: 'ambient',
+      scanlines: false,
+      smoothMotion: false,
+      statusLetters: false,
+      dungeonView: 'mini',
+    }),
+    4: GRID_RUN('classic', 2, {
+      ...ENHANCED,
+      tiles: 'c64',
+      ranged: 'u5',
+      autoAim: true,
+      dialog: 'log',
+      font: 'dos',
+      soundChoice: 'upgrade',
+      scanlines: true,
+      smoothMotion: true,
+      statusLetters: true,
+      dungeonView: 'full',
+    }),
+    5: GRID_RUN('story', 6, {
+      ...RETRO,
+      tiles: 'pc-cga',
+      ranged: 'u5',
+      autoAim: true,
+      dialog: 'play',
+      font: 'sixtyfour',
+      soundChoice: 'ambient',
+      pcScanlines: false,
+      dungeonMap: 'small',
+    }),
+    6: GRID_RUN('modern', 3, {
+      ...RETRO,
+      tiles: 'apple2',
+      ranged: 'u4',
+      autoAim: false,
+      dialog: 'log',
+      font: 'legible',
+      soundChoice: 'electronic',
+      pcScanlines: true,
+      dungeonMap: 'full',
+    }),
+    7: GRID_RUN('classic', 4, {
+      ...RETRO,
+      tiles: 'apple2c',
+      ranged: 'u4',
+      autoAim: true,
+      dialog: 'play',
+      font: 'dyslexic',
+      soundChoice: 'classical',
+      pcScanlines: true,
+      dungeonMap: 'small',
+    }),
+    8: GRID_RUN('classic', 7, {
+      ...RETRO,
+      tiles: 'apple2e',
+      ranged: 'u4',
+      autoAim: false,
+      dialog: 'log',
+      font: 'dos',
+      soundChoice: 'upgrade',
+      pcScanlines: true,
+      dungeonMap: 'off',
+    }),
+  };
+  /** Grid run `n`'s name: its number and look ('8-apple2e'), its saves' prefix and its moments' folder. */
+  B.gridName = (n) => `${n}-${B.GRID[n].settings.tiles}`;
+  /**
+   * Grid run `n` (B.GRID) from the title, or on from where it stands after a reload: its rules, its virtue's reading, its
+   * settings, its saves kept as `g<n>-...`, its status as `status-g<n>`, its story moments in showcase4/full/<n>-<look>/.
+   * `only`: the full run's steps to play (bot.fullRun).
+   */
+  B.gridRun = async (n, { only = null } = {}) => {
+    const run = B.GRID[n];
+    if (!run) throw new Error(`No grid run ${n}`);
+    B.momentRun = B.gridName(n);
+    B.statusName = `status-g${n}`;
+    await B.useSettings(GRID_MACHINE);
+    const rules = { modern: /^Modern/, story: /^Story/, classic: /^Classic/ }[run.rules];
+    const { TILES_NAMES } = await import('/src/game/settings.ts');
+    const lookName = TILES_NAMES[run.settings.tiles];
+    // Classic's Look line by its name (bot.pick tests a label with `test`).
+    const look = { test: (label) => label.startsWith(lookName) };
+    return B.fullRun({ keep: `g${n}`, rules, virtue: virtueNames()[run.virtue], settings: run.settings, look, only });
+  };
+
   /**
    * The run whole from the title (plan 12e, Task 3): 12a-12e's legs as their plans played them, step by step - each
    * skipped once its end is had, so a reload or a stop resumes at the first not done (evaluate the bot, journey onward,
@@ -6015,7 +6242,7 @@
    * kept after each step (`keep` its prefix), its seconds, moves, keys, fights and deaths in `bot.log.run`. `only`: the
    * steps to play (their names). What came of each.
    */
-  B.fullRun = async ({ keep = 'f', only = null, rules = /^Modern/, reading = null } = {}) => {
+  B.fullRun = async ({ keep = 'f', only = null, rules = /^Modern/, reading = null, virtue = null, settings = null, look = null } = {}) => {
     await mods;
     const s = () => g.s;
     const toured = () => (B.log.toured ??= []);
@@ -6037,8 +6264,13 @@
         async () =>
           // Honor's by default (12b's paladin): the virtue's name from the files (D_1E98[151 + 5]).
           // Classic has no Choose: the same virtue's card taken wherever the gypsy lays it.
+          // `virtue` (a grid run's): the gypsy consulted, that virtue's card taken at every table.
           (
-            await B.newGame({ rules, reading: reading ?? virtueNames()[5], cards: reading ?? virtueNames()[5] }),
+            await B.newGame(
+              virtue
+                ? { rules, reading: 'cards', cards: virtue, look }
+                : { rules, reading: reading ?? virtueNames()[5], cards: reading ?? virtueNames()[5] },
+            ),
             {
               name: s().members[0].name,
               rules: g.options.rules,
@@ -6046,6 +6278,8 @@
             }
           ),
       ],
+      // A grid run's settings (bot.gridRun) over the preset's, put back after a reload as well.
+      ['settings', () => !settings || settingsHeld(settings), () => B.useSettings(settings)],
       [
         'places',
         () => placesLeft().length === 0,

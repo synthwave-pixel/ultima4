@@ -3,6 +3,8 @@
 // run's keeping: `bot.keep(name)` and `bot.keepLog()` post the saved game and the run's log here, to
 // screenshots/u4-pilot/<name>.json at the repository's root (ignored by git), and `bot.fetchKept(name)` reads one back.
 // `node web/tools/pilot/u4/serve.mjs` from anywhere (`PORT=5293 node ...` for another port beside a run on 5199).
+// A grid run's story moments (`bot.moment(name)`, the owner's, 2026-12-16) go to showcase4/full/<run>/<name>.json at the
+// repository's root (ignored by git; MOMENTS_DIR for another folder): each the game's export, imported as a showcase is.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +13,9 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(here, '../../../../screenshots/u4-pilot');
 fs.mkdirSync(out, { recursive: true });
+const moments = process.env.MOMENTS_DIR || path.resolve(here, '../../../../showcase4/full');
+/** A run's or a moment's name as a folder's or a file's: letters, digits, _ and - alone. */
+const plain = (s, or) => (s || '').replace(/[^\w-]/g, '') || or;
 const PORT = Number(process.env.PORT) || 5199;
 
 http
@@ -30,6 +35,18 @@ http
       res.setHeader('Content-Type', 'text/javascript');
       res.setHeader('Cache-Control', 'no-store');
       res.end(fs.readFileSync(path.join(here, 'bot.js')));
+      return;
+    }
+    if (url.pathname === '/moment' && req.method === 'POST') {
+      const dir = path.join(moments, plain(url.searchParams.get('run'), 'run'));
+      const file = path.join(dir, `${plain(url.searchParams.get('name'), 'moment')}.json`);
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(file, Buffer.concat(chunks));
+        res.end('kept');
+      });
       return;
     }
     if (url.pathname === '/keep' && req.method === 'POST') {

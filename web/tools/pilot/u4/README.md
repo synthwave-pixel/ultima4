@@ -88,6 +88,40 @@ their plans (`docs/superpowers/plans/2026-11-20-u4-pilot-*.md`,
 `docs/fixing-1985.md`, the design questions the owner's
 (`docs/u4-walkthrough-audit.md`, sections 12 on).
 
+## The test grid, its story moments and the human pace
+
+The owner's (2026-12-16): eight full runs, one for each of Ultima IV's looks,
+from the updated game whole (run 1: Enhanced, Remastered, Modern) to the most
+retro (run 8: Retro, Apple //e's green, Classic). Every value of every
+setting is played in one of them, with Quick fights on in all, the effects
+heard and no music. Each run's gypsy reading aims at a virtue of its own, so
+all eight openings, classes and starting towns are among them. The grid is
+`bot.GRID`; a run is one call, from the title or on after a reload:
+
+    await bot.gridRun(8)
+
+Its saves are kept as `g<n>-...`, its status as `status-g<n>`. Its story
+moments go to `showcase4/full/<n>-<look>/<name>.json` at the repository's
+root (ignored by git). Each is the game's own export, imported as a showcase
+save is (Manage Saves, Import saved game, From a file), with the run's
+settings. `bot.moment(name)` keeps one: a save just before each of these.
+
+- A shrine's meditation: `shrine-<virtue>-<cycles>`, or `-elevation`.
+- An audience with Lord British, outside his castle: `lord-british-<n>`,
+  `n` the partial Avatarhoods had. Hawkwind is inside the castle too.
+- A quest's find, at its square: `find-<what>`. The white stone, Cove's
+  candle, the black stone, the key's parts, the skull cast: `quest-...`.
+- The Abyss's mouth, each of its altars (`abyss-altar-<n>`), the Codex.
+
+The stones come by cheat in a run with the grind cheats, so the dungeons'
+altars are not among its moments.
+
+`bot.pace` is `'fast'` (every key as soon as the game waits for it) or
+`'human'`: a beat before each key, longer on a menu, and time to read what
+the screen has newly put up. Set `window.botPace = 'human'` before the bot is
+evaluated, to record a moment again at a player's pace. A grid run's opening,
+at the human pace, is about four minutes from the title to Britannia.
+
 ## The keys
 
 The bot needs Controller input (Settings, Gameplay; the default): there a
