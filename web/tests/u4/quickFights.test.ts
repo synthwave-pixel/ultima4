@@ -215,6 +215,33 @@ describe('quick fights in play', () => {
     expect(p.log).not.toContain('Quick fight');
   });
 
+  it('flash on the view as the turn left it: the party’s step drawn, the creature on its square (the owner’s, 2026-12-16)', async () => {
+    const { g } = strong();
+    const n = g.monsters;
+    const [x, y] = [g.s.x + 2, g.s.y];
+    [n.baseTile[5], n.tile[5], n.x[5], n.y[5], n.prevX[5], n.prevY[5]] = [ORC, ORC, x, y, x, y];
+    g.world[y * 256 + x - 1] = GRASS;
+    g.world[y * 256 + x] = GRASS;
+    const play = new U4Play(g);
+    // What the view stood as when each of the flash's frames was laid over it: its corner, and the flashed square.
+    type Scene = { origin: { x: number; y: number } | null; shown: Uint8Array };
+    const shows = play as unknown as { fightShow: { tile: (x: number, y: number, tile: number) => void }; scene: Scene };
+    const laid: { origin: { x: number; y: number } | null; under: number; tile: number }[] = [];
+    const tile = shows.fightShow.tile;
+    shows.fightShow.tile = (sx, sy, t) => {
+      laid.push({ origin: shows.scene.origin, under: shows.scene.shown[sy * 11 + sx], tile: t });
+      tile(sx, sy, t);
+    };
+    (g.p as unknown as { keys: number[] }).keys.push(K.Right);
+    await expect(play.run()).rejects.toThrow(/ran out of keys/);
+    expect((g.p as unknown as { log: string }).log).toContain('Quick fight');
+    expect(laid).toHaveLength(QUICK_FLASH.length);
+    for (const frame of laid) {
+      expect(frame.origin).toEqual({ x: (g.s.x - 5) & 0xff, y: (g.s.y - 5) & 0xff });
+      expect(frame.under & ~3).toBe(ORC); // the orc, in whichever of its frames it stands
+    }
+  });
+
   it('never take one with the setting off', async () => {
     const { g } = strong();
     g.options.quickFights = false;

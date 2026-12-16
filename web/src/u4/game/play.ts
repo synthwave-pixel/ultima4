@@ -60,8 +60,9 @@ import { logMark, tintSince } from './karma/tint.ts';
 import { fightMarks, type FightShow } from './fightShow.ts';
 import { missileOver } from './shots.ts';
 import { autoShown } from './autocombat.ts';
-import { quickFight, type QuickView } from './quickFights.ts';
+import { mayFightQuickly, quickFight, type QuickView } from './quickFights.ts';
 import { Ctl } from '../../ui/text.ts';
+import { GLIDE_MS } from '../../ui/glide.ts';
 import { foesTurn } from './foes.ts';
 import { chestRisk, chestUnder, deftest, openChest, townChestBeside, type Square } from './chest.ts';
 import {
@@ -1776,12 +1777,28 @@ export class U4Play implements MoveWorld {
    * where it may be (quickFights.ts), else on the field as ever.
    */
   private async fightWith(slot: number, provoked = false, wandering = false): Promise<Ending> {
+    const mayBeQuick = wandering && !this.g.town;
+    if (mayBeQuick && mayFightQuickly(this.g)) await this.viewAsItStands();
     const { tile, from } = takeFromMap(this.g, slot);
-    const quick = wandering && !this.g.town ? await quickFight(this.g, tile, from, this.quickView, provoked) : null;
+    const quick = mayBeQuick ? await quickFight(this.g, tile, from, this.quickView, provoked) : null;
     const how = quick ?? (await startFight(this.g, this.combatView, tile, from, foesTurn, undefined, provoked));
     this.refresh();
     this.panel();
     return how;
+  }
+
+  /**
+   * Before a quick fight's flash (the owner's, 2026-12-16): the view drawn as the turn left it where the party stepped
+   * since it was last drawn - a creature that came at the party as it stepped is flashed where it now stands, not over
+   * the view of before the step, where it stood a square off and was shown twice. In Smooth motion the step's glide is
+   * let run first. Where the party has not stepped (a walk into a creature), the view is as it stands already.
+   */
+  private async viewAsItStands(): Promise<void> {
+    const g = this.g;
+    const at = this.scene.origin;
+    if (at && at.x === ((g.s.x - 5) & 0xff) && at.y === ((g.s.y - 5) & 0xff)) return;
+    this.refresh();
+    if (enhanced(g) && g.options.smoothMotion) await g.p.sleep(GLIDE_MS);
   }
 
   /**
