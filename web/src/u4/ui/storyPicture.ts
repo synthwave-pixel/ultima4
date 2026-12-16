@@ -15,6 +15,7 @@ import { readLookPicture } from '../data/pictures.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { TONED } from '../../ui/originals.ts';
 import { copy } from './titlePicture.ts';
+import { asLook, BEADS_Y, GATE_FRAMES_Y, lookOf, lookPictures } from './lookPictures.ts';
 
 /** The pictures' rows shown (Gra_3(40, 152, ...)): the text's band below. */
 export const PICTURE_H = 152;
@@ -92,26 +93,33 @@ const tableOf = (p: Indexed): number => p.pixels[TABLE_TOP[1] * p.width + TABLE_
 /** An LZW picture by name (TREE ... SPIRHUM), whole (320 by 200). */
 export type StoryArt = (name: string) => Indexed;
 
-/** The player's pictures as look `tiles` shows them (readLookPicture: the CGA's own in the CGA look), each read once. */
+/**
+ * The player's pictures as look `tiles` shows them, each read once: the C64's and the Apple's own where loaded
+ * (lookPictures.ts), the CGA's own in the CGA look (readLookPicture), else the EGA's.
+ */
 export function storyArt(files: GameFiles, tiles: Tiles = 'pc-ega'): StoryArt {
   const read = new Map<string, Indexed>();
+  const own = lookPictures(tiles);
   return (name) => {
     let p = read.get(name);
-    if (!p) read.set(name, (p = readLookPicture(files, name, tiles)));
+    if (!p) read.set(name, (p = own?.get(name) ?? readLookPicture(files, name, tiles)));
     return p;
   };
 }
 
 /** A picture's top 152 rows. */
 function top(p: Indexed): Indexed {
-  return { width: 320, height: PICTURE_H, pixels: p.pixels.slice(0, 320 * PICTURE_H), palette: p.palette };
+  return asLook({ width: 320, height: PICTURE_H, pixels: p.pixels.slice(0, 320 * PICTURE_H), palette: p.palette }, lookOf(p));
 }
 
 /** The gate's place before the willow (byte 9, row 68) and its frames' in TREE.EGA (row 152: bytes 0-2 the gate, 3-5 what is left). */
-const GATE_X = 9;
-const GATE_Y = 68;
-const FRAMES_Y = 152;
-const GATE_ROWS = 24;
+const PC_GATE_X = 9;
+const PC_GATE_Y = 68;
+const FRAMES_Y = GATE_FRAMES_Y;
+const PC_GATE_ROWS = 24;
+
+/** The moongate's steps in picture `tree`: its rows (24 the PC's; a machine's own, rising a row a step). */
+export const gateRows = (tree: Indexed): number => lookOf(tree)?.gate.rows ?? PC_GATE_ROWS;
 
 /**
  * TREE with the moongate at step `k` (1-24; 24 its last) of rising (C_273E: its top rows coming up out of the ground at
@@ -119,6 +127,9 @@ const GATE_ROWS = 24;
  */
 export function gateStep(tree: Indexed, k: number, rising: boolean): Indexed {
   const out = top(tree);
+  // A machine's own gate, where it stood (lookPictures.ts GateLook; its frames kept as the PC's are, at FRAMES_Y).
+  const own = lookOf(tree)?.gate;
+  const [GATE_X, GATE_Y, GATE_ROWS] = own ? [own.x, own.y, own.rows] : [PC_GATE_X, PC_GATE_Y, PC_GATE_ROWS];
   // Where the gate stands, and the ground under it (the willow's, rising; what it leaves, sinking): in Remastered the
   // in-game moongate's tile is drawn there instead, on the ground toned (storyScreen.ts show; the owner's, 2026-11-27).
   const gate = (at: number, ground: Indexed): void => void (dressed(out).gate = { top: at, ground });
@@ -143,12 +154,17 @@ export function gateStep(tree: Indexed, k: number, rising: boolean): Indexed {
 }
 
 /** The gate's place (EGA pixels, inclusive): its tile is cut at its foot, the ground's row. */
-export const GATE_BOX: readonly [number, number, number, number] = [GATE_X * 8, GATE_Y, GATE_X * 8 + 23, GATE_Y + GATE_ROWS - 1];
+export const GATE_BOX: readonly [number, number, number, number] = [
+  PC_GATE_X * 8,
+  PC_GATE_Y,
+  PC_GATE_X * 8 + 23,
+  PC_GATE_Y + PC_GATE_ROWS - 1,
+];
 
 /** The picture page `i` (0-23) shows once its words are printed (C_2883's switch), the gate as it then stands. */
 export function pagePicture(art: StoryArt, i: number): Indexed {
-  if (i === 3 || i === 4) return gateStep(art('TREE'), GATE_ROWS, true);
-  if (i === 5) return gateStep(art('TREE'), GATE_ROWS, false);
+  if (i === 3 || i === 4) return gateStep(art('TREE'), gateRows(art('TREE')), true);
+  if (i === 5) return gateStep(art('TREE'), gateRows(art('TREE')), false);
   const name =
     i < 6
       ? 'TREE'
@@ -174,10 +190,15 @@ export function pagePicture(art: StoryArt, i: number): Indexed {
  */
 export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string[], v: number, side: 0 | 1 | 2): void {
   const file = art(cardFiles[v >> 1].replace(/\.EGA$/i, ''));
-  copy(on, file, 12, 124, v & 1 ? 27 : 1, 12, 12, CARD_RECTS[side][0] >> 3);
-  // The card kept out of the toned pass, in the PC's colours (the owner's) - but not the table's light green about it,
-  // its margin and its rounded corners (reached from the rect's edge through that green): the table's, dressed so.
-  const [x, y, w, h] = CARD_RECTS[side];
+  const look = lookOf(on);
+  const [x, y, w, h] = cardRect(on, side);
+  // A machine's card: itself alone (PictureLook.card), kept, the table about it left the table's.
+  if (look) {
+    const [cx, cy, cw, ch] = look.card;
+    copy(on, file, cw >> 3, ch, (v & 1 ? 27 : 1) + (cx >> 3), 12 + cy, y + cy, (x + cx) >> 3);
+    return keepOut(on, x + cx, y + cy, cw, ch);
+  }
+  copy(on, file, 12, 124, v & 1 ? 27 : 1, 12, 12, x >> 3);
   const table = new Uint8Array(w * h);
   const TABLE = tableOf(on);
   const at = (cx: number, cy: number): number => on.pixels[(y + cy) * on.width + x + cx];
@@ -204,12 +225,25 @@ export function placeCard(on: Indexed, art: StoryArt, cardFiles: readonly string
  * the last two cards gone, all the table's light green - and virtue `v`'s card alone in the abacus's place. A copy.
  */
 export function chosenCard(pic: Indexed, art: StoryArt, cardFiles: readonly string[], v: number): Indexed {
-  const out = asTable({ ...pic, pixels: pic.pixels.slice() });
+  const look = lookOf(pic);
+  // A machine's table bare as its sheet has it (lookPictures.ts TABLE): its own fill (the Apple's a pattern of bits).
+  const out = asTable(asLook({ ...pic, pixels: look ? top(art('TABLE')).pixels : pic.pixels.slice() }, look));
+  if (look) {
+    placeCard(out, art, cardFiles, v, 2);
+    return out;
+  }
   const [x1, y1, x2, y2] = TABLE_TOP;
   const TABLE = tableOf(pic);
   for (let y = y1; y <= y2; y++) out.pixels.fill(TABLE, y * out.width + x1, y * out.width + x2 + 1);
   placeCard(out, art, cardFiles, v, 2);
   return out;
+}
+
+/** Card place `side` (CARD_RECTS) in picture `p`: the middle a machine's own (PictureLook.middle). */
+function cardRect(p: Indexed, side: 0 | 1 | 2): readonly [number, number, number, number] {
+  const look = lookOf(p);
+  const r = CARD_RECTS[side];
+  return side === 2 && look ? [look.middle, r[1], r[2], r[3]] : r;
 }
 
 /** The EGA's greys, darkest first: black, dark grey, light grey, white (0, 85, 170 and 255 a channel). */
@@ -235,12 +269,13 @@ export function greyOf(c: number, tiles?: Tiles): number {
  */
 export function greyCard(p: Indexed, side: 0 | 1, tiles?: Tiles): Indexed {
   const d = dressOf(p);
-  const out: Indexed = { ...p, pixels: p.pixels.slice() };
-  const [x, y, w, h] = CARD_RECTS[side];
+  const look = lookOf(p);
+  const out: Indexed = asLook({ ...p, pixels: p.pixels.slice() }, look);
+  const [x, y, w, h] = cardRect(p, side);
   for (let r = y; r < y + h; r++)
     for (let c = x; c < x + w; c++) {
       const k = r * p.width + c;
-      if (!d.keep || d.keep[k]) out.pixels[k] = greyOf(out.pixels[k], tiles);
+      if (!d.keep || d.keep[k]) out.pixels[k] = look ? look.grey(out.pixels[k]) : greyOf(out.pixels[k], tiles);
     }
   dresses.set(out, { ...d });
   return out;
@@ -248,5 +283,8 @@ export function greyCard(p: Indexed, side: 0 | 1, tiles?: Tiles): Indexed {
 
 /** A bead on the abacus for virtue `v` at question `q` (C_2B2A): white where chosen, black where not (ABACUS's row 187). */
 export function placeBead(on: Indexed, abacus: Indexed, rows: readonly number[], v: number, q: number, chosen: boolean): void {
+  // A machine's own: its rows, its beads' height, and (the Apple's) the bead for its column's colours.
+  const b = lookOf(abacus)?.beads;
+  if (b) return copy(on, abacus, 1, b.h, b.from(chosen, v + 16), BEADS_Y, b.y0 + q * b.step, v + 16);
   copy(on, abacus, 1, 12, chosen ? 1 : 3, 187, rows[q], v + 16);
 }

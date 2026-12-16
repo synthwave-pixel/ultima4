@@ -16,6 +16,7 @@ import { blinker, waitMark } from '../../game/waitMark.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource, litOver } from '../ui/titlePicture.ts';
 import { dressOf, GATE_BOX, PICTURE_H, storyArt, tabled, type StoryArt } from '../ui/storyPicture.ts';
+import { lookOf, pictureColours, pictureUnder } from '../ui/lookPictures.ts';
 import { artTile } from './viewArt.ts';
 import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
@@ -89,6 +90,12 @@ export class StoryScreen {
     // title's is, so a page's dark last row meets the words' band with no seam (the owner's, 2026-11-26). Dressed
     // (storyPicture.ts SceneDress, the owner's, 2026-11-27): what it keeps - the moongate, the cards - left out of the
     // scene, in the PC's colours; the gypsy's table, where Remastered tones it, in the dark green, its shadow grey.
+    // A machine's own picture (the C64's, the Apple's: lookPictures.ts), in its colours over the PC's nearest.
+    if (lookOf(pic)) {
+      fx.image(asResource([pictureUnder(pic)]), 0, 0, 0, 0, undefined, undefined, undefined, pictureColours(pic, g.options.tiles));
+      this.pic = pic;
+      return;
+    }
     const dress = dressOf(pic);
     const toned = enhanced(g) && g.options.tiles === 'modern-pc';
     // The moongate as the game's own tile (Ultima V's, glowing), standing on the ground toned where the gate stood.

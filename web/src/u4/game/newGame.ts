@@ -25,6 +25,7 @@ import { farewell, tellStory } from './storyPages.ts';
 import { consultGypsy, threadBeads } from './gypsyCards.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { chosenCard, storyArt } from '../ui/storyPicture.ts';
+import { loadLookPictures } from '../ui/lookPictures.ts';
 import { StoryScreen } from './storyScreen.ts';
 import { syncKarma } from './karma/engine.ts';
 import { COPPER, inTone } from './tone.ts';
@@ -245,6 +246,8 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   g.draw.pen = 0;
   g.draw.fill(0, 0, 319, 199);
   // The new game's pictures read once for its screens, the story's and the reading's.
+  // A look's own pictures (the C64's, the Apple's: lookPictures.ts) given a moment to come; else the PC's.
+  await Promise.race([loadLookPictures(g.options.tiles), new Promise((r) => setTimeout(r, 2000))]);
   const story = new StoryScreen(g, storyArt(g.data.files, g.options.tiles));
   await tellStory(g, t, story);
   const { reading, pic } = await theReading(g, t, story);

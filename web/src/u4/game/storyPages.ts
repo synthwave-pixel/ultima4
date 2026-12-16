@@ -14,7 +14,7 @@
 import { TICK_MS } from '../../game/effects.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { str, type TitleTables } from '../data/titleExe.ts';
-import { gateStep, pagePicture, STORY_PAGES } from '../ui/storyPicture.ts';
+import { gateRows, gateStep, pagePicture, STORY_PAGES } from '../ui/storyPicture.ts';
 import type { U4Game } from './game.ts';
 import { musicForStoryPage } from './music.ts';
 import type { StoryScreen } from './storyScreen.ts';
@@ -25,12 +25,11 @@ const FAREWELL = [0x42, 0x43];
 /** The pages the moongate rises on and sinks on, once their words are printed (C_273E, C_27E0). */
 const GATE_RISES = 3;
 const GATE_SINKS = 5;
-/** The gate's steps (24, the last its whole), each half a tick. */
-const GATE_STEPS = 24;
 
 /** The gate moved, step by step, on the screen; the keys pressed meanwhile let go (C_2883's u_kbflush). */
 async function moveGate(g: U4Game, s: StoryScreen, tree: Indexed, rising: boolean): Promise<void> {
-  for (let k = 1; k <= GATE_STEPS; k++) {
+  // Its steps (the PC's 24, a machine's own rows: gateRows), the last its whole, each half a tick.
+  for (let k = 1; k <= gateRows(tree); k++) {
     s.show(gateStep(tree, k, rising));
     await g.p.sleep(TICK_MS / 2);
   }

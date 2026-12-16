@@ -11,7 +11,15 @@ import { decodePng } from '../../tools/png.ts';
  */
 const GRAPHICS = new URL('../../public/graphics/', import.meta.url);
 const bytes = (file: string): Uint8Array => new Uint8Array(readFileSync(new URL(file, GRAPHICS)));
-const SHEETS = ['apple2-u4-mono.png', 'apple2-u4-tiles.png', 'c64-u4-tiles.png', 'u4-u5-tiles.png', 'u4-new-tiles.png'];
+const SHEETS = [
+  'apple2-u4-mono.png',
+  'apple2-u4-tiles.png',
+  'c64-u4-tiles.png',
+  'u4-u5-tiles.png',
+  'u4-new-tiles.png',
+  'c64-u4-pictures.png',
+  'apple2-u4-pictures.png',
+];
 
 afterEach(() => vi.unstubAllGlobals());
 
