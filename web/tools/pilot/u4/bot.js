@@ -713,7 +713,7 @@
    * the square before it is a step (opened first), north or south a wall; a locked one only with a key; the moongate's
    * square a wall but as the goal. A list of d-pad names, or null.
    */
-  B.path = (tx, ty, { near = false, avoid = null, fields = false, ghosts = false } = {}) => {
+  B.path = (tx, ty, { near = false, avoid = null, fields = false, ghosts = false, brave = false } = {}) => {
     const s = g.s;
     if (g.inDungeon || !B.walkable) return null;
     const town = g.town;
@@ -743,7 +743,7 @@
     // aboard, a sea creature's square and the squares beside it too (sailed round, not into a fight off the rail).
     if (!town)
       for (let i = 0; i < 8; i++) {
-        if (ship && n.baseTile[i] >= 0x80 && n.baseTile[i] < 0x8c)
+        if (ship && !brave && n.baseTile[i] >= 0x80 && n.baseTile[i] < 0x8c)
           for (const [, dx, dy] of [['', 0, 0], ...DIRS]) bodies.add(((n.y[i] + dy) & 0xff) * 256 + ((n.x[i] + dx) & 0xff));
         if (n.baseTile[i] === 0x8c || n.baseTile[i] === 0x8e)
           for (let dy = -2; dy <= 2; dy++)
@@ -868,6 +868,35 @@
     B.observe();
   };
   /**
+   * Aboard and boxed in (grid run 8, 2026-12-16: a ship in an inlet whose two ways out were parked ships, a pirate
+   * stuck beside them, and the walk passed its turns for nothing): a parked ship or a sea creature beside the party
+   * fired on, the ship turned across it first - wanderers.ts fire: broadsides only, and Story and Modern never shoot a
+   * parked ship away (Classic alone tried on one). Whether anything beside was fired on.
+   */
+  B.clearBerth = async () => {
+    const n = g.monsters;
+    for (const [d, dx, dy] of DIRS) {
+      const [x, y] = [(g.s.x + dx) & 0xff, (g.s.y + dy) & 0xff];
+      let t = -1;
+      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) t = n.baseTile[i];
+      const craft = t >= 0x10 && t <= 0x13 && g.options.rules === 'classic';
+      if (!craft && !(t >= 0x80 && t < 0x8c)) continue;
+      // Broadsides east and west want her facing north or south (transport's low bit set), and the other way about:
+      // a key for a way she does not face turns her where she lies.
+      const ew = dx !== 0;
+      if (((g.s.transport & 1) === 1) !== ew) {
+        const turn = DIRS.find(([, ex]) => (ex === 0) === ew);
+        await B.step(turn[0]);
+        await B.toPrompt();
+      }
+      if (await B.cmd(new RegExp(`^Fire \\(${DIR_WORD[d]}\\)$`))) {
+        await B.toPrompt();
+        return true;
+      }
+    }
+    return false;
+  };
+  /**
    * Walk (or sail) to (x, y), a step at a time, the way planned again each step; a fight met is fought (bot.fight), a
    * chest it leaves taken (bot.loot). In a place, (x, y) is its own square, or - outside its 0-31 - Britannia's, the
    * place left on the way. `near`: beside it is enough. Whether it got there within `budget` presses.
@@ -876,6 +905,8 @@
     await mods;
     await B.autoCombat('all');
     let stuck = 0;
+    // Aboard with no way out but past a sea creature's ring: sailed by it for a while (bot.path's brave).
+    let braveTill = -1;
     let still = 0;
     let held = 0;
     const walls = new Set();
@@ -911,11 +942,19 @@
       // The way planned again where the party is not where it was to be, every tenth step, or where it is used up.
       const here = `${g.s.location}.${g.town?.floor}.${g.s.x}.${g.s.y}`;
       if (!way.length || here !== at || k % 10 === 0)
-        way = B.path(x, y, { near, avoid: [...walls].map((w) => w.split(',').map(Number)) }) ?? [];
+        way = B.path(x, y, { near, avoid: [...walls].map((w) => w.split(',').map(Number)), brave: k < braveTill }) ?? [];
       if (!way.length) {
         // Someone in the way, or nothing to be done: a turn passed for the townsfolk to move.
         // Longer in Britannia: a creature in a pass a square wide (a dungeon's mouth in the hills) comes on in its time.
         if (++stuck > (g.town ? 12 : 30)) return false;
+        // Boxed in at sea (bot.clearBerth): what lies beside fired on, then a way past a sea creature's ring tried.
+        if (B.ship() && !g.town && stuck % 4 === 0) {
+          if (await B.clearBerth()) B.note('berth cleared', { at: [g.s.x, g.s.y] });
+          braveTill = k + 12;
+          at = null;
+          way = [];
+          continue;
+        }
         // Pinned by a townsman beside the party: a step aside lets them by.
         if (g.town && stuck % 3 === 0 && (await B.stepAside())) {
           at = null;
