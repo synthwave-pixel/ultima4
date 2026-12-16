@@ -2818,9 +2818,23 @@
    * nothing to test): under `low` (hundredths), Food +100 from the Cheats page (bot.grindCheats); with the cheats off,
    * the grocer's where the purse pays (bot.provision: `buy`). Never in a fight. The food after.
    */
+  let funding = false;
   B.fed = async ({ low = 5000, buy = true } = {}) => {
     const s = g.s;
     if (s.food >= low || g.battle || !alive()) return s.food;
+    // No cheats (Modern) and a purse that cannot pay the grocer: out of any dungeon and the purse earned first (grid run
+    // 1, 2026-12-16: starving on Wrong's seventh level with 19 gold, every step after given up).
+    if (!B.playerCheats() && buy && s.gold <= 60 && !funding) {
+      funding = true;
+      try {
+        // X-it where it is mixed (grid run 1's party could not find Wrong's way up), else the way up walked.
+        if (g.inDungeon && g.s.mixtures[B.spellIndex('X-it')] > 0) await B.cast('X-it');
+        if (g.inDungeon) await B.dungeon([{ out: true }]);
+        await B.funds({ low: 61, want: 400, keep: 'food-funds' });
+      } finally {
+        funding = false;
+      }
+    }
     if (!B.playerCheats() && buy && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
     for (let i = 0; i < 4 && s.food < low && B.playerCheats() && !g.battle; i++) await B.cheat(/^Food \+100$/);
     if (s.food < low) B.note('hungry', { food: Math.floor(s.food / 100), gold: s.gold });
@@ -6249,7 +6263,9 @@
    * steps to play (their names). What came of each.
    */
   B.fullRun = async ({ keep = 'f', only = null, rules = /^Modern/, reading = null, virtue = null, settings = null, look = null } = {}) => {
-    await mods;
+    // Every module the steps' checks read loaded first: a run resumed just after the bot is evaluated again in play
+    // (grid run 1, 2026-12-16) read the talk's before it was there.
+    await Promise.all([mods, talkReady, wordsReady, shopsReady, kReady, endReady]);
     const s = () => g.s;
     const toured = () => (B.log.toured ??= []);
     /** The places 12b plays: every one but Cove (Lock Lake's: 12d's) - Buccaneer's Den and Serpent's Hold by ship. */
