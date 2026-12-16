@@ -14,11 +14,13 @@ const PORT = 5398;
 const url = `http://127.0.0.1:${PORT}`;
 let server: ChildProcess;
 let dir: string;
+let keepDir: string;
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'u4-moments-'));
+  keepDir = mkdtempSync(join(tmpdir(), 'u4-kept-'));
   server = spawn(process.execPath, [new URL('../../tools/pilot/u4/serve.mjs', import.meta.url).pathname], {
-    env: { ...process.env, PORT: String(PORT), MOMENTS_DIR: dir },
+    env: { ...process.env, PORT: String(PORT), MOMENTS_DIR: dir, KEEP_DIR: keepDir },
     stdio: 'ignore',
   });
   for (let n = 0; n < 50; n++) {
@@ -35,6 +37,7 @@ beforeAll(async () => {
 afterAll(() => {
   server?.kill();
   rmSync(dir, { recursive: true, force: true });
+  rmSync(keepDir, { recursive: true, force: true });
 });
 
 describe("the pilot's story moments", () => {
@@ -49,5 +52,11 @@ describe("the pilot's story moments", () => {
     await fetch(`${url}/moment?run=../../x&name=../y`, { method: 'POST', body: '{}' });
     expect(existsSync(join(dir, 'x', 'y.json'))).toBe(true);
     expect(existsSync(join(dir, '..', 'x'))).toBe(false);
+  });
+
+  it("keeps a run's saves and log in KEEP_DIR where it is set (a run served from another checkout)", async () => {
+    await fetch(`${url}/keep?name=save-g8-tour`, { method: 'POST', body: '{"a":1}' });
+    expect(readFileSync(join(keepDir, 'save-g8-tour.json'), 'utf8')).toBe('{"a":1}');
+    expect(await (await fetch(`${url}/keep?name=save-g8-tour`)).text()).toBe('{"a":1}');
   });
 });

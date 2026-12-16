@@ -11,7 +11,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = path.resolve(here, '../../../../screenshots/u4-pilot');
+// KEEP_DIR (and MOMENTS_DIR) for a run served from another checkout, its keeping in the main one's folders.
+const out = process.env.KEEP_DIR || path.resolve(here, '../../../../screenshots/u4-pilot');
 fs.mkdirSync(out, { recursive: true });
 const moments = process.env.MOMENTS_DIR || path.resolve(here, '../../../../showcase4/full');
 /** A run's or a moment's name as a folder's or a file's: letters, digits, _ and - alone. */
