@@ -472,3 +472,22 @@ hit points and statuses, the foe). The newest 500 events are kept. `bot.report()
 
 Evaluating `bot.js` again stops any loop of the copy before it (each copy
 has its generation, `bot.gen`).
+
+## Later: a fight log for play balance
+
+Not built yet (the owner's, 2026-12-16: noted for a later run). A setting
+that writes one line per fight to `g<n>-fights` beside the run's log: where
+(Britannia, the sea, a dungeon's corridor or room, its depth), the rules,
+the foes (each kind, how many), quick or on the combat screen (and where
+quick was turned down, why: quickFights.ts lastQuickWhy), each member's
+level and hit points before and after, the damage taken and the fallen,
+the end (won, fled, handed back), the rounds, the experience and gold had,
+and the seconds. A report after: wins, damage by foe and party level,
+deaths per hundred fights, the foes that most often keep a fight off the
+quick path.
+
+Read its numbers as a plain player's: the bot fights by auto combat on All
+(weapons only, no spells, no tactics), and most grid runs take the player
+cheats between fights (Full restore, Gold, Food), which hide the wear of
+one fight on the next. Modern's runs (1, 3 and 6) take none: those are the
+ones to judge the difficulty by.
