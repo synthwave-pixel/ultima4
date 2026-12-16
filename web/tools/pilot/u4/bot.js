@@ -2861,11 +2861,11 @@
     // The poisoned cured by Cure where it is mixed, before a healer's gold.
     if (B.cureAll && s.members.slice(0, s.size).some((m) => m.status === 'P')) await B.cureAll();
     const mem = () => s.members.slice(0, s.size);
-    // Story's dead raised by a healer with the Gold cheat's purse where it is short (Story charges no cheat; Modern's
-    // purse comes of its fights, bot.karmaQuest's; Classic's path as it was).
+    // The dead raised by a healer, the purse filled first where it is short, in every mode (grid run 4, 2026-12-16:
+    // Classic's dead companion taken to Serpent's Hold's healer with 91 gold every step, 14,000 moves of it): the Gold
+    // cheat where the rules allow it (bot.playerCheats), else the grind's fights (bot.funds).
     const dead = mem().filter((m) => m.status === 'D').length;
-    if (dead && g.options.rules === 'story' && B.playerCheats() && s.gold < 300 * dead)
-      await B.funds({ low: 300 * dead, want: 300 * dead + 100, keep: 'mend-funds' });
+    if (dead && s.gold < 300 * dead && !funding) await B.funds({ low: 300 * dead, want: 300 * dead + 100, keep: 'mend-funds' });
     const needs = () => mem().some((m) => m.status === 'D' || m.status === 'P');
     const low = () => mem().some((m) => m.status !== 'D' && m.hp < m.maxHp * below);
     if (!needs() && !low()) return 'well';
