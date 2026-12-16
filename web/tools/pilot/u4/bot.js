@@ -5431,6 +5431,7 @@
     let lastZ = levels && g.inDungeon ? -1 : null;
     /** The move a heal was last tried on (once a move: the caster's magic comes back a point a move). */
     let healTried = -1;
+    let healStocked = null;
     let raisedAt = -1;
     let restoredAt = -1;
     /** The move the heal to 0.85 before a room was last tried on (its own: the 0.7 heal's marks every move). */
@@ -5542,6 +5543,16 @@
         (await restoreDead())
       )
         continue;
+      // Heal's mixtures topped up in the Abyss where they run low (grid run 4, 2026-12-16: 99 spent by the fifth level,
+      // the party walked on at a tenth of its hit points into a room that slew it): by the cheat where the run takes
+      // them, else from the reagents carried (bot.readySpell), once a level.
+      if (goal.abyss !== undefined && healStocked !== s.z && s.mixtures[B.spellIndex('Heal')] < 15) {
+        healStocked = s.z;
+        // (No shop below: without the cheats, only what the reagents carried make.)
+        const sp = B.spellIndex('Heal');
+        const can = Math.min(99 - s.mixtures[sp], ...recipeOf(sp).map((r) => s.reagents[r]));
+        if (B.grindCheats ? await B.readySpell('Heal', 99) : can > 0 && (await B.mix('Heal', can))) continue;
+      }
       if (goal.abyss !== undefined && healTried !== s.moves && (healTried = s.moves) && (await B.healAll(0.7))) continue;
       // The poisoned cured where Cure is mixed (poison takes a point a move and nothing mends while it lasts).
       if (goal.abyss !== undefined && curedAt !== s.moves && (curedAt = s.moves) && (await B.cureAll())) continue;
