@@ -26,7 +26,7 @@
 import type { Item } from '../../game/menu.ts';
 import { chooseInPlay } from './playList.ts';
 import { readShrineMap } from '../data/combatMaps.ts';
-import { lookOf, lookPart, lookPicture } from '../ui/lookPictures.ts';
+import { lookOf, lookPart, lookPicture, upgradeRune } from '../ui/lookPictures.ts';
 import type { U4Game } from './game.ts';
 import { playSetPiece } from './music.ts';
 import { boxed, log, matches, paragraph, readWord, tell } from './talk.ts';
@@ -213,7 +213,9 @@ async function mantraAsked(g: U4Game, prompt: string, want: number): Promise<num
 
 /** C_E6DF: the vision of virtue `v`'s rune - its picture (D_8362's RUNE_n) in the view, cleared first (Gra_10). */
 export function drawRune(g: U4Game, v: number): void {
-  const picture = lookPicture(g.data.files, g.data.exe.shrine.runes[v], g.options.tiles);
+  // (The Upgrade's own scene in the VGA look, as its AVATAR.EXE names it: upgradeRune.)
+  const name = upgradeRune(g.data.files, g.options.tiles, v) ?? g.data.exe.shrine.runes[v];
+  const picture = lookPicture(g.data.files, name, g.options.tiles);
   const d = g.draw;
   d.pen = 0;
   d.fill(8, 8, 0xb7, 0xb7);

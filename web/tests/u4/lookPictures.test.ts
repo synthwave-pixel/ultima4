@@ -16,6 +16,7 @@ import {
   LOOK_PICTURE_NAMES,
   lookPart,
   lookPicture,
+  upgradeRune,
   SHEET_NAMES,
   lookOf,
   PICTURE_LOOKS,
@@ -35,7 +36,9 @@ import {
   placeCard,
   storyArt,
 } from '../../src/u4/ui/storyPicture.ts';
-import { u4Files } from './helpers.ts';
+import { u4Files, upgradeFiles } from './helpers.ts';
+import { GameFiles } from '../../src/data/files.ts';
+import { asResource } from '../../src/u4/ui/titlePicture.ts';
 import { drawRune } from '../../src/u4/game/shrine.ts';
 import { party } from './magicHelpers.ts';
 import { readPicture } from '../../src/u4/data/pictures.ts';
@@ -262,5 +265,54 @@ describe("the machines' own story pictures", () => {
     expect(res).toBeInstanceOf(Uint8Array);
     const black = (x: number, y: number): boolean => colours[((y - 8) * HI + 1) * 176 * HI + (x - 8) * HI + 1] === 0xff000000;
     expect([black(16, 20), black(40, 40)]).toEqual([false, true]);
+  });
+
+  it("names the Upgrade's pictures as its AVATAR.EXE does (avpatch.exe): each shrine's own scene, the infinity rune_0", () => {
+    const up = new GameFiles([u4Files(), upgradeFiles()].flatMap((f) => f.names().map((n) => [n, f.get(n)] as [string, Uint8Array])));
+    // 1985's names: Honesty RUNE_1, Compassion RUNE_2, Valor RUNE_0 ... (the runes' letters, shared); the Upgrade's 1-8.
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((v) => upgradeRune(up, 'pc-vga', v))).toEqual([
+      'RUNE_1',
+      'RUNE_2',
+      'RUNE_3',
+      'RUNE_4',
+      'RUNE_5',
+      'RUNE_6',
+      'RUNE_7',
+      'RUNE_8',
+    ]);
+    expect(upgradeRune(up, 'pc-vga', 'symbol')).toBe('RUNE_0');
+    expect(lookOf(lookPicture(up, 'RUNE_8', 'pc-vga'))?.machine).toBe('vga');
+    // Other looks, or no Upgrade: the game's own names.
+    expect(upgradeRune(up, 'pc-ega', 2)).toBeNull();
+    expect(upgradeRune(u4Files(), 'pc-vga', 2)).toBeNull();
+  });
+
+  it("draws the Upgrade's 256-colour visions, Codex and ending in the VGA look, its story the EGA's as the Upgrade left it", () => {
+    const up = new GameFiles([u4Files(), upgradeFiles()].flatMap((f) => f.names().map((n) => [n, f.get(n)] as [string, Uint8Array])));
+    const rune = lookPicture(up, 'rune_1', 'pc-vga');
+    const vga = readPicture(up, 'RUNE_1', 'vga');
+    expect(lookOf(rune)?.machine).toBe('vga');
+    expect(rune.pixels).toEqual(vga.pixels);
+    const i = vga.pixels.findIndex((c) => c !== 0);
+    const [x, y] = [i % 320, Math.floor(i / 320)];
+    const rgba = (c: number): number => (0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)) >>> 0;
+    expect(pictureColours(rune, 'pc-vga', y + 1)[(y * HI + 1) * 320 * HI + x * HI + 1]).toBe(rgba(vga.palette[vga.pixels[i]]));
+    for (const name of ['HONESTY', 'KEY7', 'STONCRCL', 'RUNE_5'])
+      expect(lookOf(lookPicture(up, name, 'pc-vga'))?.machine, name).toBe('vga');
+    // The Codex's each the strokes so far: the Upgrade's each after Honesty is its change from the one before (XORed
+    // over it), the picture whole again each time (its 64 colours), drawn whole (no see-through).
+    const raw = (n: string): Uint8Array => readPicture(up, n, 'vga').pixels;
+    const truth = lookPicture(up, 'TRUTH', 'pc-vga');
+    const upTo = ['HONESTY', 'COMPASSN', 'VALOR', 'JUSTICE', 'SACRIFIC', 'HONOR', 'SPIRIT', 'HUMILITY', 'TRUTH'];
+    expect(truth.pixels).toEqual(upTo.map(raw).reduce((a, b) => a.map((v, k) => v ^ b[k])));
+    expect(new Set(truth.pixels).size).toBeLessThanOrEqual(64);
+    expect(lookPicture(up, 'HONESTY', 'pc-vga').pixels).toEqual(raw('HONESTY'));
+    const whole = asResource([{ width: 176, height: 176, pixels: new Uint8Array(176 * 176), palette: [] }]);
+    expect(lookPart(truth, 'pc-vga', [8, 8, 183, 183]).res.length).toBe(whole.length);
+    // The story's, TITLE.EXE's, the Upgrade left the EGA's; other looks the EGA's.
+    expect(lookOf(lookPicture(up, 'TREE', 'pc-vga'))).toBeUndefined();
+    // Without the Upgrade's files (Steam's copy): the EGA's.
+    expect(lookOf(lookPicture(u4Files(), 'RUNE_1', 'pc-vga'))).toBeUndefined();
+    expect(lookOf(lookPicture(up, 'RUNE_1', 'pc-ega'))).toBeUndefined();
   });
 });

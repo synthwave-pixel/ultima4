@@ -25,7 +25,7 @@
 
 import { chooseTwoColumns, type Item } from '../../game/menu.ts';
 import { readLookPicture, readPicture } from '../data/pictures.ts';
-import { lookOf, lookPart, lookPicture } from '../ui/lookPictures.ts';
+import { lookOf, lookPart, lookPicture, upgradeRune } from '../ui/lookPictures.ts';
 import { promptKey } from './keyboardPad.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource } from '../ui/titlePicture.ts';
@@ -573,7 +573,8 @@ async function ending(g: U4Game, view: UseView): Promise<void> {
   const end = g.data.exe.end;
   const symbol = (): void => {
     clearView(g);
-    show(g, end.symbol);
+    // (The Upgrade's own, rune_0, in the VGA look: upgradeRune.)
+    show(g, upgradeRune(g.data.files, g.options.tiles, 'symbol') ?? end.symbol);
     const outline = viewMask(readPicture(g.data.files, end.symbol, 'ega'));
     // The log's words hidden under it where the voice speaks in its box (the owner's, 2026-12-13); kept where they are its.
     tell(g, { kind: 'infinity', outline, interior: interiorOf(outline, STARS_VIEW.w, STARS_VIEW.h), quietLog: speech.speechOn(g) });

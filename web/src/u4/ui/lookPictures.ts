@@ -22,7 +22,7 @@ import { APPLE_TITLE_INK } from './apple2Title.ts';
 import { hiresColours, TITLE_HIGH } from './apple2Map.ts';
 import { fetchSheet } from './remastered.ts';
 import type { GameFiles } from '../../data/files.ts';
-import { readLookPicture } from '../data/pictures.ts';
+import { LZW_PICTURES, readLookPicture, readPicture } from '../data/pictures.ts';
 import { asResource } from './titlePicture.ts';
 
 /** The machines with pictures of their own, and the looks that are each's. */
@@ -106,7 +106,8 @@ export interface BeadLook {
 
 /** How a machine lays its story's pieces out, where the PC's own places do not hold. */
 export interface PictureLook {
-  machine: PictureMachine;
+  /** Its machine; 'vga' the Upgrade's 256-colour pictures (the view's alone: VGA_LOOK). */
+  machine: PictureMachine | 'vga';
   gate: GateLook;
   beads: BeadLook;
   /** The card within its place (96 by 124, CARD_RECTS): x, y, width, height. */
@@ -158,6 +159,16 @@ export const PICTURE_LOOKS: Readonly<Record<PictureMachine, PictureLook>> = {
 /** Each look picture's look, kept beside it. */
 const looks = new WeakMap<Indexed, PictureLook>();
 
+/**
+ * The Upgrade's 256-colour pictures, the VGA look's (its visions, Codex and ending: UPGRADE/<NAME>.EGA, a byte a
+ * pixel). Only the view's: the story's are TITLE.EXE's, which the Upgrade left as they were, so its pieces' places
+ * (the C64's here) never come to be used.
+ */
+export const VGA_LOOK: PictureLook = { ...PICTURE_LOOKS.c64, machine: 'vga' };
+
+/** Picture `p`'s colours by its numbers: the C64's always for the C64's, else its own (the Upgrade's). */
+const colourOf = (p: Indexed): readonly number[] => (lookOf(p)?.machine === 'c64' ? C64_PALETTE : p.palette);
+
 /** Picture `p`'s machine's look: none for the PC's. */
 export const lookOf = (p: Indexed): PictureLook | undefined => looks.get(p);
 
@@ -204,7 +215,7 @@ export function pictureColours(p: Indexed, tiles: Tiles, rows = p.height): Uint3
   const line = new Uint32Array(w);
   if (look?.machine !== 'apple') {
     for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < 320; x++) line.fill(rgba(C64_PALETTE[p.pixels[y * p.width + x]] ?? 0), x * HI, (x + 1) * HI);
+      for (let x = 0; x < 320; x++) line.fill(rgba(colourOf(p)[p.pixels[y * p.width + x]] ?? 0), x * HI, (x + 1) * HI);
       for (let k = 0; k < HI; k++) out.set(line, (y * HI + k) * w);
     }
     return out;
@@ -247,7 +258,7 @@ export function pictureUnder(p: Indexed): Indexed {
     });
     return best;
   };
-  const egaOf = C64_PALETTE.map(near);
+  const egaOf = colourOf(p).map(near);
   // The Apple's: each of the PC's pixels the Apple's it shows (its byte's seven over the PC's eight), lit or not.
   const appleAt = (i: number): number => {
     const x = i % p.width;
@@ -313,6 +324,7 @@ export function lookPicture(files: GameFiles, name: string, tiles: Tiles): Index
   // (Its name as the PC's files have it, whatever case the game's tables give it in: rune_1, RUNE_1.)
   const own = lookPictures(tiles)?.get(name.toUpperCase());
   if (own) return own;
+  if (tiles === 'pc-vga') return vgaPicture(files, name);
   if (tiles !== 'c64' || !lookPictures(tiles)) return readLookPicture(files, name, tiles);
   let byName = inC64.get(files);
   if (!byName) inC64.set(files, (byName = new Map<string, Indexed>()));
@@ -326,6 +338,43 @@ export function lookPicture(files: GameFiles, name: string, tiles: Tiles): Index
   }
   return p;
 }
+
+/** The Upgrade's picture `name` where it has one (none of TITLE.EXE's), else the EGA's; read once each. */
+const inVga = new WeakMap<GameFiles, Map<string, Indexed>>();
+function vgaPicture(files: GameFiles, name: string): Indexed {
+  const upper = name.toUpperCase();
+  if (LZW_PICTURES.includes(upper) || !files.has(`UPGRADE/${upper}.EGA`) || !files.has('UPGRADE/U4VGA.PAL'))
+    return readPicture(files, name, 'ega');
+  let byName = inVga.get(files);
+  if (!byName) inVga.set(files, (byName = new Map<string, Indexed>()));
+  let p = byName.get(upper);
+  if (!p) {
+    // The Codex's: the Upgrade's each after Honesty its change from the one before, XORed over it - the strokes so far
+    // whole each time (its own of them read each).
+    const upTo = CODEX_STROKES.indexOf(upper);
+    const pic = readPicture(files, name, 'vga');
+    for (let k = 0; k < upTo; k++) {
+      const before = readPicture(files, CODEX_STROKES[k], 'vga').pixels;
+      pic.pixels = pic.pixels.map((v, i) => v ^ before[i]);
+    }
+    byName.set(upper, (p = asLook(pic, VGA_LOOK)));
+  }
+  return p;
+}
+
+/**
+ * The Upgrade's name for shrine `v`'s vision or the ending's infinity ('symbol') in the VGA look, where its files are
+ * had; else null (the game's own names). Its avpatch.exe renames them in AVATAR.EXE (seven bytes: the infinity's
+ * rune_5 to rune_0 at 0xFB85, the shrines' from Valor on to rune_3 ... rune_8 at 0x17564-0x17587): a scene of each
+ * shrine's own, where 1985's shared their runes' letters.
+ */
+export function upgradeRune(files: GameFiles, tiles: Tiles, v: number | 'symbol'): string | null {
+  const name = v === 'symbol' ? 'RUNE_0' : `RUNE_${v + 1}`;
+  return tiles === 'pc-vga' && files.has(`UPGRADE/${name}.EGA`) && files.has('UPGRADE/U4VGA.PAL') ? name : null;
+}
+
+/** The Codex's pictures in the order they are drawn (the questions', end.pictures 0-10). */
+const CODEX_STROKES: readonly string[] = CODEX_NAMES.slice(1, 12);
 
 /**
  * Look picture `p`'s part (x1, y1)-(x2, y2) (inclusive) as a picture resource (Effects.image's) - its black
@@ -353,5 +402,7 @@ export function lookPart(
     return colours[(y * HI + (HI >> 1)) * w * HI + x * HI + (HI >> 1)] === BLACK;
   };
   for (let i = 0; i < w * h; i++) if (!dark(i) && part.pixels[i] === 0) part.pixels[i] = 15;
+  // The Upgrade's drawn whole, each a scene of its own (the Codex's its strokes so far): none of it see-through.
+  if (lookOf(p)?.machine === 'vga') return { res: asResource([part]), colours };
   return { res: asResource([part], [part.pixels.map((_, i) => (dark(i) ? 1 : 0))]), colours };
 }
