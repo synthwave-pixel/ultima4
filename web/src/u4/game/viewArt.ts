@@ -24,6 +24,7 @@ import { shipField } from './battle.ts';
 import { ON_FOOT } from './move.ts';
 import { UNSEEN } from './view.ts';
 import { isHearth, isPost, isWindow } from './look.ts';
+import { lavaRamp } from '../ui/lavaWhirl.ts';
 
 /** The view's side in squares. */
 const SIDE = 11;
@@ -400,7 +401,7 @@ export function drawSquares(g: U4Game, v: ViewScene, marks?: () => void): void {
         const tile = r ? r.tileOf[whirl] : whirl;
         const ground = r ? r.tileOf[LAVA] : undefined;
         const place = squares?.place(x, y);
-        if (d.lavaWhirl) d.lavaWhirl(tile, x, y, ground, place);
+        if (d.lavaWhirl) d.lavaWhirl(tile, x, y, ground, place, r ? undefined : lavaRamp(g.options.tiles));
         else d.tile(tile, x, y, ground, place);
       } else if (squares) squares.draw(x, y, figure);
       // (A member in a state's tint, as Ultima V's line is drawn in every look: world.ts drawView.)

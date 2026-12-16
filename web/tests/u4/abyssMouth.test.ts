@@ -9,6 +9,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { drawSquares, type ViewScene } from '../../src/u4/game/viewArt.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
+import { lavaRamp } from '../../src/u4/ui/lavaWhirl.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party, SP } from './magicHelpers.ts';
 import { script } from './menuScript.ts';
@@ -120,6 +121,14 @@ describe('the mouth shown by Dispel', () => {
     it.g.options.tileSet = 'original';
     drawSquares(it.g, scene());
     expect(whirls).toHaveLength(2);
+    // A period look's lava in its machine's few colours (lavaWhirl.ts lavaRamp); Remastered's its smooth ramp.
+    const ramps: (readonly number[] | undefined)[] = [];
+    it.p.draw.lavaWhirl = (_tile, _x, _y, _ground, _place, ramp) => void ramps.push(ramp);
+    it.g.options.tileSet = 'standard';
+    drawSquares(it.g, scene());
+    it.g.options.tiles = 'apple2e';
+    drawSquares(it.g, scene());
+    expect(ramps).toEqual([undefined, lavaRamp('apple2e')]);
   });
 });
 

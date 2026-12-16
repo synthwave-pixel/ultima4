@@ -55,6 +55,14 @@ and the lines in the EGA's white, white tips on the //e's green (the owner's, 20
 - Ultima V's skins draw a flat frame through the same code, so their caps change the same way. The copper (no skin) is
   untouched.
 
+## The Abyss's open mouth in a period look's colours
+
+`Draw.lavaWhirl` (`game/io.ts`, Ultima IV's only) takes an optional `ramp`: a period look's lava colours, dark to
+bright. The screen (`ui/screen.ts`) then turns the whirlpool's pixels into those few colours with a black heart
+(`u4/ui/lavaWhirl.ts rampPixel`) instead of the smooth 24-bit ramp, which no period machine could show (the owner's,
+2026-12-15). Ultima IV passes it from the look (`lavaRamp`); Remastered and Upgrade VGA pass none and keep the smooth
+ramp. Ultima V never draws the mouth.
+
 ## The frame's printed pieces
 
 The frame's shape is read where the colour page shows the EGA page's colour (`chromeCells`). The pieces the frame
