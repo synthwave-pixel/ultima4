@@ -1803,6 +1803,11 @@
         continue;
       }
       if (await B.eighthAsked()) continue;
+      // The party fallen mid-talk (a poison's last point): All is lost answered B never does - Lord British's aid.
+      if (m.title === 'All is lost') {
+        await B.closeMenus();
+        return 'fallen';
+      }
       const want = policy(m, st);
       if (want && typeof want === 'object' && 'dial' in want) await B.dial(want.dial);
       else if (want === null || want === undefined || !(await B.pick(want))) {
@@ -4825,6 +4830,7 @@
       const m = B.menu();
       if (!m) return;
       if (await B.eighthAsked()) continue;
+      if (m.title === 'All is lost') return B.closeMenus();
       const want = policy(m, st);
       if (want === null || want === undefined || !(await B.pick(want))) {
         B.key('B');
