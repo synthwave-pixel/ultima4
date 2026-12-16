@@ -18,14 +18,14 @@ story pages, Britannia, a castle's square, Ztats, the Pause and Cheats menus, an
 
 ## In short
 
-| Look           | How close | What is left                                                                                   |
-| -------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| PC EGA         | Faithful  | Nothing beyond the port's own UI.                                                              |
-| Upgrade VGA    | Close     | The Upgrade's own 256-colour pictures (START, the visions, the Codex, the ending) aren't used. |
-| PC CGA         | Faithful  | Nothing beyond the port's own UI: every picture is the player's own `.PIC`.                    |
-| C64            | Close     | Its title, story and cards are its own; its visions, Codex and ending are still the EGA's.     |
-| Apple Color    | Close     | As C64.                                                                                        |
-| Apple //e, //c | Close     | As C64: the visions, Codex and ending are in full colour on a one-colour monitor.              |
+| Look           | How close | What is left                                                                          |
+| -------------- | --------- | ------------------------------------------------------------------------------------- |
+| PC EGA         | Faithful  | Nothing beyond the port's own UI.                                                     |
+| Upgrade VGA    | Faithful  | Nothing beyond the port's own UI and its frame (§3).                                  |
+| PC CGA         | Faithful  | Nothing beyond the port's own UI: every picture is the player's own `.PIC`.           |
+| C64            | Faithful  | Its Codex and ending are the EGA's in its colours: we don't have its Underworld side. |
+| Apple Color    | Faithful  | Nothing beyond the port's own UI.                                                     |
+| Apple //e, //c | Faithful  | As Apple Color, in the monitor's tint.                                                |
 
 ## 1. Closed since the first report
 
@@ -50,7 +50,7 @@ story pages, Britannia, a castle's square, Ztats, the Pause and Cheats menus, an
 
 - **The copyright line** reads "Copyright 1985 Lord British" in every look.
 
-## 2. Pictures [being sorted out]
+## 2. Pictures [sorted out]
 
 Done (2026-12-15):
 
@@ -62,15 +62,21 @@ Done (2026-12-15):
   machine raised it, among the stones, and the cards and beads sit where each machine put them. The Apple's colours
   follow its own colour rule, or the //e's or //c's monitor tint. A greyed card uses the C64's greys, or white on
   black on the Apple.
+- **Apple visions, Codex and ending:** all the Apple's own. The runes come from its Britannia side, and the infinity,
+  the Codex's strokes, the key and the stone circle from its Underworld side. They are in its colours, or in its
+  monitor's tint on the //e and //c.
+- **C64 visions:** the runes are its own, from its Britannia side, white on black as it drew them. Its Codex and
+  ending are on its Underworld side, which we don't have, so they are the EGA pictures in the C64's nearest colours.
+- **Upgrade VGA visions, Codex and ending:** the Upgrade's own 256-colour pictures:
+  - Each shrine shows its own scene. The Upgrade's patch renames the pictures in AVATAR.EXE, and the port follows
+    its names.
+  - The ending's infinity is the Upgrade's scene.
+  - The Codex builds up stroke by stroke as the Upgrade drew it. It stores each picture as a change from the one
+    before.
+  - The key and the stone circle are the Upgrade's.
+  - The title, story and cards were EGA under the Upgrade too, so those already match it.
 
-Still open:
-
-- **C64 and Apple:** the shrine visions, the Codex and the ending are still the EGA's. The Apple's are on its disks
-  (the runes on the Britannia side, the Codex and ending on the Underworld side). The C64's runes are on its
-  Britannia side. Its Codex and ending are on its Underworld side, which we don't have, so they need the EGA picture
-  in the C64's colours.
-- **Upgrade VGA:** the Upgrade's 256-colour AVATAR.EXE pictures for START, the visions, the Codex and the ending. The
-  title, story and cards were EGA under the Upgrade too, so those already match it.
+Left as it is: the VGA's own shaded START frame (screen furniture, §3).
 
 ## 3. Accepted as they are
 
