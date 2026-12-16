@@ -229,6 +229,13 @@ describe("Ultima IV's title box", () => {
     return { g, p, drawn };
   };
 
+  it("gives 1985 as the copyright in every look (the owner's, 2026-12-15: the year Ultima IV first came out)", async () => {
+    for (const tiles of ['modern-pc', 'apple2', 'c64', 'pc-cga'] as Tiles[]) {
+      const { p } = await atName('original', tiles);
+      expect(p.rows[23].join(''), tiles).toContain('Copyright 1985 Lord British');
+    }
+  });
+
   it('keeps a dialog a row clear of its top border, which is pixel row 96', () => {
     const { g } = make();
     const content = new U4Title(g).content();

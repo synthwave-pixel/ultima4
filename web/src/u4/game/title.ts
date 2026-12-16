@@ -68,7 +68,8 @@ const BORDER = 9;
 const TAGLINE = 'In another world, in a time to come.';
 /** The title's own line (C_0B45's R, D_0130). */
 const RETURN = 'Return to the view';
-const COPYRIGHT = 'Copyright 1987 Lord British';
+/** The box's bottom border: 1985's year in every look, the year Ultima IV first came out (the owner's, 2026-12-15). */
+const COPYRIGHT = 'Copyright 1985 Lord British';
 /** The menu's prompt in the box's top border, and the cursor after it (Ultima V's "Select:"). */
 const PROMPT = 'Options: ';
 /** The creatures go on to their next frames every this many of the menu's ticks. */
