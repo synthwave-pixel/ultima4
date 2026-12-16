@@ -18,9 +18,12 @@ import type { Tiles } from '../../game/settings.ts';
 import { EGA_PALETTE } from '../../data/ega.ts';
 import { HI } from '../../ui/framebuffer.ts';
 import { C64_PALETTE } from '../../ui/skins.ts';
-import { APPLE_TITLE_INK, PAD } from './apple2Title.ts';
+import { APPLE_TITLE_INK } from './apple2Title.ts';
 import { hiresColours, TITLE_HIGH } from './apple2Map.ts';
 import { fetchSheet } from './remastered.ts';
+import type { GameFiles } from '../../data/files.ts';
+import { readLookPicture } from '../data/pictures.ts';
+import { asResource } from './titlePicture.ts';
 
 /** The machines with pictures of their own, and the looks that are each's. */
 export type PictureMachine = 'c64' | 'apple';
@@ -50,6 +53,35 @@ export const LOOK_PICTURE_NAMES = [
   'SACHONOR',
   'SPIRHUM',
 ] as const;
+
+/** The view's pictures (its place 8-183 each way, as the PC's): the runes the shrines show, as the PC names them. */
+export const RUNE_NAMES = ['RUNE_0', 'RUNE_1', 'RUNE_2', 'RUNE_3', 'RUNE_4'] as const;
+/** The rest of the view's, the Apple's own (its Underworld side's): the infinity, the Codex's, the key, the stones. */
+export const CODEX_NAMES = [
+  'RUNE_5',
+  'HONESTY',
+  'COMPASSN',
+  'VALOR',
+  'JUSTICE',
+  'SACRIFIC',
+  'HONOR',
+  'SPIRIT',
+  'HUMILITY',
+  'TRUTH',
+  'LOVE',
+  'COURAGE',
+  'STONCRCL',
+  'KEY7',
+] as const;
+
+/**
+ * Each machine's sheet's pictures, top to bottom: the story's, then the view's it has - the C64's runes (its Codex and
+ * ending are on its Underworld side, which we have not: the EGA's then, in its colours), the Apple's all.
+ */
+export const SHEET_NAMES: Readonly<Record<PictureMachine, readonly string[]>> = {
+  c64: [...LOOK_PICTURE_NAMES, ...RUNE_NAMES],
+  apple: [...LOOK_PICTURE_NAMES, ...RUNE_NAMES, ...CODEX_NAMES],
+};
 
 /** Where the moongate's frames are kept in TREE (as the PC's): its row 152, bytes 0-2 the gate, 3-5 the ground under it. */
 export const GATE_FRAMES_Y = 152;
@@ -140,7 +172,7 @@ export function sheetPictures(px: Uint8ClampedArray, width: number, machine: Pic
   const look = PICTURE_LOOKS[machine];
   const index = new Map<number, number>(C64_PALETTE.map((c, i) => [c, i]));
   const out = new Map<string, Indexed>();
-  LOOK_PICTURE_NAMES.forEach((name, n) => {
+  SHEET_NAMES[machine].forEach((name, n) => {
     const pic: Indexed = { width: 320, height: 200, pixels: new Uint8Array(320 * 200), palette: machine === 'c64' ? C64_PALETTE : [] };
     for (let i = 0; i < 320 * 200; i++) {
       const k = ((n * 200 + Math.floor(i / 320)) * width + (i % 320)) * 4;
@@ -216,9 +248,13 @@ export function pictureUnder(p: Indexed): Indexed {
     return best;
   };
   const egaOf = C64_PALETTE.map(near);
-  const pixels = p.pixels.map((v, i) =>
-    look?.machine === 'apple' ? ((v === 1 || v === 2 || v === APPLE_GREY) && i % 8 !== PAD ? 15 : 0) : egaOf[v],
-  );
+  // The Apple's: each of the PC's pixels the Apple's it shows (its byte's seven over the PC's eight), lit or not.
+  const appleAt = (i: number): number => {
+    const x = i % p.width;
+    return i - x + (x >> 3) * 8 + Math.floor(((x & 7) * 7) / 8);
+  };
+  const lit = (v: number): boolean => v === 1 || v === 2 || v === APPLE_GREY;
+  const pixels = p.pixels.map((v, i) => (look?.machine === 'apple' ? (lit(p.pixels[appleAt(i)]) ? 15 : 0) : egaOf[v]));
   return { width: p.width, height: p.height, pixels, palette: EGA_PALETTE };
 }
 
@@ -252,4 +288,70 @@ export const lookPictures = (tiles: Tiles): Map<string, Indexed> | null => {
 export function setLookPictures(m: PictureMachine, pics: Map<string, Indexed> | null): void {
   loaded.set(m, pics);
   asked.set(m, Promise.resolve(pics));
+}
+
+/** The C64's colour nearest each of the EGA's (by its red, green and blue). */
+const C64_OF_EGA = EGA_PALETTE.map((e) => {
+  let best = 0;
+  let d = Infinity;
+  C64_PALETTE.forEach((c, i) => {
+    const dd = ((e >> 16) - (c >> 16)) ** 2 + (((e >> 8) & 0xff) - ((c >> 8) & 0xff)) ** 2 + ((e & 0xff) - (c & 0xff)) ** 2;
+    if (dd < d) [best, d] = [i, dd];
+  });
+  return best;
+});
+
+/** The C64's pictures it has none of, the EGA's made once each (by the player's files). */
+const inC64 = new WeakMap<GameFiles, Map<string, Indexed>>();
+
+/**
+ * Picture `name` as look `tiles` shows it: the machine's own where its sheet has it (lookPictures); in the C64 look, one
+ * it has none of the EGA's in the C64's nearest colours (the retro looks' report §2: its Codex and ending are on its
+ * Underworld side, which we have not); else as readLookPicture has it (the CGA's own in the CGA look, the EGA's).
+ */
+export function lookPicture(files: GameFiles, name: string, tiles: Tiles): Indexed {
+  // (Its name as the PC's files have it, whatever case the game's tables give it in: rune_1, RUNE_1.)
+  const own = lookPictures(tiles)?.get(name.toUpperCase());
+  if (own) return own;
+  if (tiles !== 'c64' || !lookPictures(tiles)) return readLookPicture(files, name, tiles);
+  let byName = inC64.get(files);
+  if (!byName) inC64.set(files, (byName = new Map<string, Indexed>()));
+  let p = byName.get(name.toUpperCase());
+  if (!p) {
+    const ega = readLookPicture(files, name, tiles);
+    byName.set(
+      name.toUpperCase(),
+      (p = asLook({ ...ega, pixels: ega.pixels.map((c) => C64_OF_EGA[c]), palette: C64_PALETTE }, PICTURE_LOOKS.c64)),
+    );
+  }
+  return p;
+}
+
+/**
+ * Look picture `p`'s part (x1, y1)-(x2, y2) (inclusive) as a picture resource (Effects.image's) - its black
+ * see-through, so a picture is plotted over what is there (Gra_16), its strokes adding up - and its colours there
+ * (Effects.image's `colours`).
+ */
+export function lookPart(
+  p: Indexed,
+  tiles: Tiles,
+  [x1, y1, x2, y2]: readonly [number, number, number, number],
+): { res: Uint8Array; colours: Uint32Array } {
+  const under = pictureUnder(p);
+  const [w, h] = [x2 - x1 + 1, y2 - y1 + 1];
+  const part: Indexed = { width: w, height: h, pixels: new Uint8Array(w * h), palette: EGA_PALETTE };
+  for (let y = 0; y < h; y++) part.pixels.set(under.pixels.subarray((y1 + y) * p.width + x1, (y1 + y) * p.width + x1 + w), y * w);
+  const all = pictureColours(p, tiles, y2 + 1);
+  const colours = new Uint32Array(w * HI * h * HI);
+  for (let y = 0; y < h * HI; y++)
+    colours.set(all.subarray(((y1 * HI + y) * 320 + x1) * HI, ((y1 * HI + y) * 320 + x1 + w) * HI), y * w * HI);
+  // See-through where it is drawn black (its colour at the middle of each pixel; the Apple's colour is of its bits and
+  // their neighbours', a dark bit between lit ones coloured too), its pixel under lit else.
+  const BLACK = 0xff000000;
+  const dark = (i: number): boolean => {
+    const [x, y] = [i % w, Math.floor(i / w)];
+    return colours[(y * HI + (HI >> 1)) * w * HI + x * HI + (HI >> 1)] === BLACK;
+  };
+  for (let i = 0; i < w * h; i++) if (!dark(i) && part.pixels[i] === 0) part.pixels[i] = 15;
+  return { res: asResource([part], [part.pixels.map((_, i) => (dark(i) ? 1 : 0))]), colours };
 }

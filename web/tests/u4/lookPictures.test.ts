@@ -14,6 +14,9 @@ import {
   GATE_FRAMES_Y,
   LOOK_PICTURE_FILES,
   LOOK_PICTURE_NAMES,
+  lookPart,
+  lookPicture,
+  SHEET_NAMES,
   lookOf,
   PICTURE_LOOKS,
   pictureColours,
@@ -33,6 +36,9 @@ import {
   storyArt,
 } from '../../src/u4/ui/storyPicture.ts';
 import { u4Files } from './helpers.ts';
+import { drawRune } from '../../src/u4/game/shrine.ts';
+import { party } from './magicHelpers.ts';
+import { readPicture } from '../../src/u4/data/pictures.ts';
 
 /**
  * The C64 and Apple looks' own story pictures (the owner's, 2026-12-15: "we should sort out the pictures other than
@@ -46,7 +52,7 @@ const CARDS = ['HONCOM.EGA', 'VALJUS.EGA', 'SACHONOR.EGA', 'SPIRHUM.EGA'];
 /** A machine's pictures, each 320 by 200 filled with `fill(name, i)`. */
 function pictures(m: PictureMachine, fill: (name: string, i: number) => number): Map<string, Indexed> {
   const out = new Map<string, Indexed>();
-  for (const name of LOOK_PICTURE_NAMES) {
+  for (const name of SHEET_NAMES[m]) {
     const p: Indexed = { width: 320, height: 200, pixels: new Uint8Array(64000), palette: [] };
     for (let i = 0; i < 64000; i++) p.pixels[i] = fill(name, i);
     out.set(name, asLook(p, PICTURE_LOOKS[m]));
@@ -63,14 +69,15 @@ afterEach(() => {
 describe("the machines' own story pictures", () => {
   it("reads a sheet: the C64's colours as its numbers, the Apple's bits (dark, lit, lit in a high byte)", () => {
     const w = 320;
-    const px = new Uint8ClampedArray(w * 200 * LOOK_PICTURE_NAMES.length * 4).fill(255);
+    const px = new Uint8ClampedArray(w * 200 * SHEET_NAMES.apple.length * 4).fill(255);
     const put = (n: number, x: number, y: number, c: number): void =>
       px.set([c >> 16, (c >> 8) & 255, c & 255, 255], ((n * 200 + y) * w + x) * 4);
     for (let i = 0; i < px.length; i += 4) px.set([0, 0, 0, 255], i);
     put(0, 5, 7, C64_PALETTE[13]);
     put(LOOK_PICTURE_NAMES.indexOf('ABACUS'), 319, 199, C64_PALETTE[1]);
     const c64 = sheetPictures(px, w, 'c64');
-    expect([...c64.keys()]).toEqual([...LOOK_PICTURE_NAMES]);
+    expect([...c64.keys()]).toEqual([...SHEET_NAMES.c64]);
+    expect(SHEET_NAMES.c64.slice(0, LOOK_PICTURE_NAMES.length)).toEqual([...LOOK_PICTURE_NAMES]);
     expect(at(c64.get('TREE')!, 5, 7)).toBe(13);
     expect(at(c64.get('ABACUS')!, 319, 199)).toBe(1);
     expect(lookOf(c64.get('GYPSY')!)?.machine).toBe('c64');
@@ -93,8 +100,8 @@ describe("the machines' own story pictures", () => {
     expect(at(storyArt(files, 'c64')('GYPSY'), 100, 100)).toBe(5);
     for (const tiles of ['apple2', 'apple2e', 'apple2c'] as const) expect(lookOf(storyArt(files, tiles)('TREE'))?.machine).toBe('apple');
     expect(lookOf(storyArt(files, 'pc-ega')('TREE'))).toBeUndefined();
-    // A picture the sheet has none of: the PC's.
-    expect(lookOf(storyArt(files, 'c64')('RUNE_0'))).toBeUndefined();
+    // A picture the sheet has none of: the PC's (the Apple's has all; the C64's own are its, the rest the EGA's in its colours).
+    expect(lookOf(storyArt(files, 'pc-cga')('RUNE_0'))).toBeUndefined();
     expect(lookOf(pagePicture(storyArt(files, 'c64'), 0))?.machine).toBe('c64');
   });
 
@@ -191,9 +198,9 @@ describe("the machines' own story pictures", () => {
 
   it.each(['c64', 'apple'] as const)("ships the %s's sheet: every picture its machine's own, the story's pieces where they go", (m) => {
     const img = decodePng(new Uint8Array(readFileSync(new URL(`../../public/graphics/${LOOK_PICTURE_FILES[m]}`, import.meta.url))));
-    expect([img.width, img.height]).toEqual([320, 200 * LOOK_PICTURE_NAMES.length]);
+    expect([img.width, img.height]).toEqual([320, 200 * SHEET_NAMES[m].length]);
     const pics = sheetPictures(new Uint8ClampedArray(img.data), img.width, m);
-    for (const name of LOOK_PICTURE_NAMES) {
+    for (const name of SHEET_NAMES[m]) {
       const p = pics.get(name)!;
       expect(new Set(p.pixels).size, name).toBeGreaterThan(1);
       // The Apple's packed: each byte's eighth pixel dark.
@@ -208,5 +215,52 @@ describe("the machines' own story pictures", () => {
     let litInCard = 0;
     for (let y = 16; y < 128; y++) for (let x = 16; x < 96; x++) if (lit(card, x, y)) litInCard++;
     expect(litInCard).toBeGreaterThan(1000);
+  });
+
+  it("shows a shrine's rune as the machine drew it, in its colours (the C64's and the Apple's own)", () => {
+    // RUNE_1: lit (white on the C64) at (80, 90) alone.
+    setLookPictures(
+      'c64',
+      pictures('c64', (name, i) => (name === 'RUNE_1' && i === 90 * 320 + 80 ? 1 : 0)),
+    );
+    const { g } = party();
+    g.options.tiles = 'c64';
+    const drawn: (Uint32Array | undefined)[] = [];
+    g.p.fx.image = (...a: unknown[]) => void drawn.push(a[8] as Uint32Array | undefined);
+    drawRune(g, 0); // Honesty's rune: RUNE_1 (exe.shrine.runes)
+    expect(g.data.exe.shrine.runes[0].toUpperCase()).toBe('RUNE_1');
+    expect(drawn.length).toBe(1);
+    const c = drawn[0]!;
+    const w = 176 * HI;
+    expect(c[(82 * HI + 1) * w + 72 * HI + 1]).toBe(0xffffffff); // (80, 90) in the view's part from (8, 8)
+    expect(c[(82 * HI + 1) * w + 73 * HI + 1]).toBe(0xff000000);
+  });
+
+  it("draws the C64's Codex and ending, which it has none of, from the EGA's in its nearest colours", () => {
+    setLookPictures(
+      'c64',
+      pictures('c64', () => 0),
+    );
+    const ega = readPicture(files, 'HONESTY', 'ega');
+    const c64 = lookPicture(files, 'HONESTY', 'c64');
+    expect(lookOf(c64)?.machine).toBe('c64');
+    const lit = ega.pixels.findIndex((c) => c !== 0);
+    expect(C64_PALETTE[c64.pixels[lit]]).not.toBe(0);
+    expect(c64.pixels.every((c, i) => (c === 0) === (ega.pixels[i] === 0))).toBe(true);
+    // Its runes its own; elsewhere (no sheet, or not the C64) the PC's.
+    expect(lookPicture(files, 'RUNE_1', 'c64')).toBe(lookPicture(files, 'RUNE_1', 'c64'));
+    expect(lookOf(lookPicture(files, 'HONESTY', 'pc-ega'))).toBeUndefined();
+    setLookPictures('c64', null);
+    expect(lookOf(lookPicture(files, 'HONESTY', 'c64'))).toBeUndefined();
+  });
+
+  it("plots a view's picture see-through where it is drawn black, so the Codex's strokes add up", () => {
+    // The Apple's: a lone lit bit (coloured), and a run of lit-dark-lit (its dark bit coloured too, as the Apple's rule).
+    const p = pictures('apple', (_, i) => (i === 20 * 320 + 16 || i === 30 * 320 + 16 || i === 30 * 320 + 18 ? 1 : 0)).get('HONESTY')!;
+    const { res, colours } = lookPart(p, 'apple2', [8, 8, 183, 183]);
+    expect(colours.length).toBe(176 * HI * 176 * HI);
+    expect(res).toBeInstanceOf(Uint8Array);
+    const black = (x: number, y: number): boolean => colours[((y - 8) * HI + 1) * 176 * HI + (x - 8) * HI + 1] === 0xff000000;
+    expect([black(16, 20), black(40, 40)]).toEqual([false, true]);
   });
 });

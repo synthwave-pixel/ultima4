@@ -11,11 +11,10 @@
 import type { GameFiles } from '../../data/files.ts';
 import { EGA_PALETTE } from '../../data/ega.ts';
 import type { Tiles } from '../../game/settings.ts';
-import { readLookPicture } from '../data/pictures.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { TONED } from '../../ui/originals.ts';
 import { copy } from './titlePicture.ts';
-import { asLook, BEADS_Y, GATE_FRAMES_Y, lookOf, lookPictures } from './lookPictures.ts';
+import { asLook, BEADS_Y, GATE_FRAMES_Y, lookOf, lookPicture } from './lookPictures.ts';
 
 /** The pictures' rows shown (Gra_3(40, 152, ...)): the text's band below. */
 export const PICTURE_H = 152;
@@ -99,10 +98,9 @@ export type StoryArt = (name: string) => Indexed;
  */
 export function storyArt(files: GameFiles, tiles: Tiles = 'pc-ega'): StoryArt {
   const read = new Map<string, Indexed>();
-  const own = lookPictures(tiles);
   return (name) => {
     let p = read.get(name);
-    if (!p) read.set(name, (p = own?.get(name) ?? readLookPicture(files, name, tiles)));
+    if (!p) read.set(name, (p = lookPicture(files, name, tiles)));
     return p;
   };
 }

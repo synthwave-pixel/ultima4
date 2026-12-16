@@ -5,7 +5,7 @@
  * owner's, 2026-12-15: "we should sort out the pictures other than the title"): `npm run u4pictures [-- <C64 Program
  * side .d64> <the Apple's 4am crack folder>]`, by default gamedata/other's, as u4c64.ts and u4apple2.ts read them.
  *
- * Each sheet is the pictures LOOK_PICTURE_NAMES names, 320 by 200 each, top to bottom, laid out as the PC's are (the
+ * Each sheet is the pictures SHEET_NAMES.c64 names, 320 by 200 each, top to bottom, laid out as the PC's are (the
  * picture's top rows; TREE's moongate frames at its row 152, ABACUS's beads at its row 186; the cards' files the table
  * with two cards on it, at the machine's own places) - lookPictures.ts reads them, and its PictureLook says where the
  * machine put each piece.
@@ -32,7 +32,7 @@ import { encodePng, newImage, type Image } from '../png.ts';
 import { C64 } from './c64.ts';
 import { DEFAULT_DISKS, diskSides, dos33Binary, hiresAt } from './u4apple2.ts';
 import { TITLE_HIGH } from '../../src/u4/ui/apple2Map.ts';
-import { BEADS_Y, GATE_FRAMES_Y, LOOK_PICTURE_FILES, LOOK_PICTURE_NAMES, PICTURE_LOOKS } from '../../src/u4/ui/lookPictures.ts';
+import { BEADS_Y, GATE_FRAMES_Y, LOOK_PICTURE_FILES, PICTURE_LOOKS, SHEET_NAMES } from '../../src/u4/ui/lookPictures.ts';
 
 /** The inputs' places on the disks. */
 export const CONFIG = {
@@ -61,7 +61,34 @@ export const CONFIG = {
   ],
   /** fill_green's bytes: an even byte's, an odd's. */
   appleGreen: [0x2a, 0x55],
+  c64Britannia: 'Ultima IV - Quest of the Avatar - Disk 2.d64',
+  /** The Britannia side's shrine overlay (filemap.txt `shri`, loaded at $8800): its runes' glyphs at $9510, 0x60 each. */
+  c64Runes: 0x11a00 + 0x9510 - 0x8800,
+  /** The Apple's SHRN (its Britannia side, run at $8800): its five runes' Super Packer streams. */
+  appleRunes: [0x95db, 0x95f8, 0x9633, 0x9671, 0x969e],
+  /** CSTRING (its Underworld side): the infinity raw first, then its Super Packer pictures, as the PC names them. */
+  appleCodex: [
+    ['HONESTY', 0xf36],
+    ['COMPASSN', 0xffb],
+    ['VALOR', 0x10ab],
+    ['JUSTICE', 0x10c8],
+    ['SACRIFIC', 0x10e5],
+    ['HONOR', 0x11b0],
+    ['SPIRIT', 0x126d],
+    ['HUMILITY', 0x12ac],
+    ['TRUTH', 0x146e],
+    ['LOVE', 0x14eb],
+    ['COURAGE', 0x156e],
+    ['STONCRCL', 0x15ec],
+    ['KEY7', 0x181b],
+  ],
 } as const;
+
+/**
+ * The runes in both machines' order (I, N, F, T, Y) as the PC's RUNE_0 ... RUNE_4 (F, I, N, T, Y): each PC name's
+ * place in the machines' order.
+ */
+const RUNE_ORDER = [2, 0, 1, 3, 4];
 
 /** The table cleared bare (TABLE): rows 8-135, bytes 1-38, inside its rim. */
 const BARE = { y1: 8, y2: 135, b1: 1, b2: 38 };
@@ -149,6 +176,23 @@ export function c64Pictures(d1: Uint8Array): Map<string, Uint8Array> {
     });
     out.set(['HONCOM', 'VALJUS', 'SACHONOR', 'SPIRHUM'][pair], c64Render(s));
   }
+  return out;
+}
+
+/** The C64's runes (its Britannia side's shrine overlay): each glyph white on black, 24 by 32 at (72, 80) of the view. */
+export function c64Runes(d2: Uint8Array): Map<string, Uint8Array> {
+  const out = new Map<string, Uint8Array>();
+  RUNE_ORDER.forEach((k, n) => {
+    const p = new Uint8Array(64000);
+    const src = CONFIG.c64Runes + k * 0x60;
+    for (let r = 0; r < 4; r++)
+      for (let i = 0; i < 24; i++) {
+        const b = d2[src + r * 24 + i];
+        const [x, y] = [72 + (i >> 3) * 8, 80 + r * 8 + (i & 7)];
+        for (let bit = 0; bit < 8; bit++) if ((b >> (7 - bit)) & 1) p[y * 320 + x + bit] = 1;
+      }
+    out.set(`RUNE_${n}`, p);
+  });
   return out;
 }
 
@@ -243,6 +287,33 @@ export function applePictures(a: Uint8Array): Map<string, Bytes> {
   return out;
 }
 
+/** A view's picture (the END and SHRN overlays' way): a stream's bytes ORed into columns 22 to 1, rows 183 up to 8. */
+function appleView(next: () => number): Bytes {
+  const p = new Uint8Array(40 * 200);
+  for (let c = 22; c >= 1; c--) for (let r = 183; r >= 8; r--) p[r * 40 + c] |= next();
+  return p;
+}
+
+/** The Apple's view pictures: its runes (side C's SHRN), the infinity and the Codex's (side D's CSTRING). */
+export function appleViews(c: Uint8Array, d: Uint8Array): Map<string, Bytes> {
+  const out = new Map<string, Bytes>();
+  const shrn = dos33Binary(c, 'SHRN');
+  const cstring = dos33Binary(d, 'CSTRING');
+  if (!shrn || !cstring) throw new Error('no SHRN on side C, or no CSTRING on side D');
+  RUNE_ORDER.forEach((k, n) => out.set(`RUNE_${n}`, appleView(spk(shrn, CONFIG.appleRunes[k] - 0x8800))));
+  // The infinity: raw, column pairs (11, 12), (10, 13) ... (1, 22), each rows 183 up to 8, the left byte then the right.
+  const axiom = new Uint8Array(40 * 200);
+  let k = 0;
+  for (let [l, r] = [11, 12]; l >= 1; l--, r++)
+    for (let row = 183; row >= 8; row--) {
+      axiom[row * 40 + l] = cstring[k++];
+      axiom[row * 40 + r] = cstring[k++];
+    }
+  out.set('RUNE_5', axiom);
+  for (const [name, at] of CONFIG.appleCodex) out.set(name, appleView(spk(cstring, at)));
+  return out;
+}
+
 // The sheets.
 
 const put = (img: Image, x: number, y: number, c: number): void =>
@@ -250,15 +321,15 @@ const put = (img: Image, x: number, y: number, c: number): void =>
 
 /** The C64's sheet: its pictures in its colours. */
 export function c64Sheet(pics: Map<string, Uint8Array>): Image {
-  const img = newImage(320, 200 * LOOK_PICTURE_NAMES.length);
-  LOOK_PICTURE_NAMES.forEach((name, n) => pics.get(name)!.forEach((c, i) => put(img, i % 320, n * 200 + Math.floor(i / 320), C64[c])));
+  const img = newImage(320, 200 * SHEET_NAMES.c64.length);
+  SHEET_NAMES.c64.forEach((name, n) => pics.get(name)!.forEach((c, i) => put(img, i % 320, n * 200 + Math.floor(i / 320), C64[c])));
   return img;
 }
 
 /** The Apple's sheet: its pictures' bits, packed (each byte eight pixels, the last dark). */
 export function appleSheet(pics: Map<string, Bytes>): Image {
-  const img = newImage(320, 200 * LOOK_PICTURE_NAMES.length);
-  LOOK_PICTURE_NAMES.forEach((name, n) => {
+  const img = newImage(320, 200 * SHEET_NAMES.apple.length);
+  SHEET_NAMES.apple.forEach((name, n) => {
     const p = pics.get(name)!;
     for (let y = 0; y < 200; y++)
       for (let b = 0; b < 40; b++)
@@ -280,14 +351,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   const d1 = new Uint8Array(readFileSync(c64Path));
   if (d1[0] !== 1) throw new Error(`${c64Path}: not the Program side (its first byte ${d1[0]}, not 1)`);
-  const program = diskSides(applePath).get('A');
-  if (!program) throw new Error(`${applePath}: no side A (Program) in it`);
+  const d2Path = c64Path.replace(/Disk 1\.d64$/, 'Disk 2.d64');
+  const d2 = new Uint8Array(readFileSync(d2Path));
+  if (d2[0] !== 2) throw new Error(`${d2Path}: not the Britannia side (its first byte ${d2[0]}, not 2)`);
+  const sides = diskSides(applePath);
+  const [program, britannia, underworld] = [sides.get('A'), sides.get('C'), sides.get('D')];
+  if (!program || !britannia || !underworld) throw new Error(`${applePath}: no sides A, C and D in it`);
   for (const [file, img] of [
-    [LOOK_PICTURE_FILES.c64, c64Sheet(c64Pictures(d1))],
-    [LOOK_PICTURE_FILES.apple, appleSheet(applePictures(program))],
+    [LOOK_PICTURE_FILES.c64, c64Sheet(new Map([...c64Pictures(d1), ...c64Runes(d2)]))],
+    [LOOK_PICTURE_FILES.apple, appleSheet(new Map([...applePictures(program), ...appleViews(britannia, underworld)]))],
   ] as const) {
     const out = new URL(`../../public/graphics/${file}`, import.meta.url);
     writeFileSync(out, encodePng(img));
-    console.log(`${fileURLToPath(out)}: ${LOOK_PICTURE_NAMES.length} pictures, ${img.width} by ${img.height}`);
+    console.log(`${fileURLToPath(out)}: ${img.height / 200} pictures, ${img.width} by ${img.height}`);
   }
 }

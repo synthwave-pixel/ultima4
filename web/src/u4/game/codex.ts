@@ -25,6 +25,7 @@
 
 import { chooseTwoColumns, type Item } from '../../game/menu.ts';
 import { readLookPicture, readPicture } from '../data/pictures.ts';
+import { lookOf, lookPart, lookPicture } from '../ui/lookPictures.ts';
 import { promptKey } from './keyboardPad.ts';
 import type { Indexed } from '../data/shapes.ts';
 import { asResource } from '../ui/titlePicture.ts';
@@ -111,12 +112,20 @@ const MOMENT_MS = 1500;
  * lit pixels): read once a picture.
  */
 const inView = new WeakMap<U4Data, Map<string, Uint8Array>>();
-function viewPart(g: U4Game, name: string): Uint8Array {
+const ownParts = new WeakMap<Indexed, { res: Uint8Array; colours: Uint32Array }>();
+function viewPart(g: U4Game, name: string): Uint8Array | { res: Uint8Array; colours: Uint32Array } {
   let byName = inView.get(g.data);
   if (!byName) inView.set(g.data, (byName = new Map<string, Uint8Array>()));
   // (The look's: the CGA's own in the CGA look, readLookPicture.)
   const key = `${name}:${g.options.tiles}`;
   let out = byName.get(key);
+  // A machine's own (the C64's, the Apple's: lookPictures.ts), in its colours.
+  const own = lookPicture(g.data.files, name, g.options.tiles);
+  if (lookOf(own)) {
+    let part = ownParts.get(own);
+    if (!part) ownParts.set(own, (part = lookPart(own, g.options.tiles, VIEW)));
+    return part;
+  }
   if (!out) {
     const p = readLookPicture(g.data.files, name, g.options.tiles);
     const [w, h] = [VIEW[2] - VIEW[0] + 1, VIEW[3] - VIEW[1] + 1];
@@ -133,7 +142,9 @@ function viewPart(g: U4Game, name: string): Uint8Array {
  * Remastered as the story's pictures are (the owner's, 2026-11-26), the EGA's own in every other look.
  */
 function plot(g: U4Game, name: string): void {
-  g.p.fx.image(viewPart(g, name), 0, VIEW[0], VIEW[1], 0, 'scene');
+  const part = viewPart(g, name);
+  if (part instanceof Uint8Array) g.p.fx.image(part, 0, VIEW[0], VIEW[1], 0, 'scene');
+  else g.p.fx.image(part.res, 0, VIEW[0], VIEW[1], 0, undefined, undefined, undefined, part.colours);
 }
 
 /** The view as the chamber has it: cleared, and every picture since then plotted again in order. */
