@@ -4490,6 +4490,8 @@
    * `loc,z,x,y,side`: no way in the walk's plans after.
    */
   const roomBarred = new Set();
+  /** Times the bars were lifted on a level (`loc,z`), the planner finding no way with them. */
+  const barsLifted = {};
   /** Whether Dispel can be cast now: a mixture held and a member awake with its magic. */
   const canDispel = () => {
     const sp = B.spellIndex('Dispel');
@@ -5634,6 +5636,16 @@
         // No way while no caster has the magic for Dispel (a field the only way on): turns passed for it to come back
         // (Classic's lower levels have little magic), a while longer before giving up.
         const waitMagic = g.s.mixtures[B.spellIndex('Dispel')] > 0 && !canDispel();
+        // A room's sides barred when it was left by another (bot.roomFight) the only way on: lifted and tried again, a
+        // few times a level (grid run 1, 2026-12-16: the Abyss's first level, its chain of rooms, barred after a weak
+        // walk out of the first, and the run given up at its mouth).
+        const liftKey = `${s.location},${s.z}`;
+        if (roomBarred.size && (barsLifted[liftKey] ?? 0) < 3) {
+          barsLifted[liftKey] = (barsLifted[liftKey] ?? 0) + 1;
+          B.note('below: bars lifted', { n: roomBarred.size, at: liftKey });
+          roomBarred.clear();
+          continue;
+        }
         if (++stuck > (waitMagic ? 80 : 3)) {
           B.note('below: no way', { at: [s.location, s.z, s.x, s.y], goal: JSON.stringify(goal) });
           return 'stuck';
