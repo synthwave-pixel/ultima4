@@ -470,13 +470,30 @@
    * (applyCheat), and an Eighth with it: never taken in Modern (noted), the play's way instead (bot.playerCheats).
    */
   const PLAYER_CHEATS = /^\^?(Full restore|Return to castle|Summon a ship|Gold|Food|Gems|Reagents|Add word)/;
+  /** Whether the development cheats are on: Modern then charges no cheat (cheats.ts applyCheat, the owner's, 2026-12-17). */
+  let devOn = () => false;
+  void import('/src/devMode.ts').then((m) => (devOn = m.devMode));
   const cheatBarred = (label) => {
-    if (g.options.rules !== 'modern' || !PLAYER_CHEATS.test(String(label).replace(/^\//, ''))) return false;
+    if (g.options.rules !== 'modern' || devOn() || !PLAYER_CHEATS.test(String(label).replace(/^\//, ''))) return false;
     B.note('cheat barred', { label: String(label) });
     return true;
   };
-  /** Whether the grind cheats of the players' tier (food, gold, Full restore) are taken: never in Modern. */
-  B.playerCheats = () => B.grindCheats && g.options.rules !== 'modern';
+  /**
+   * Whether the grind cheats of the players' tier (food, gold, Full restore) are taken: in Modern only while the
+   * development cheats are on, which charge it nothing (the owner's, 2026-12-17), each counted (bot.log.cheats).
+   */
+  B.playerCheats = () => B.grindCheats && (g.options.rules !== 'modern' || devOn());
+  /**
+   * Cheat `label` counted in bot.log.cheats by its line (the owner's, 2026-12-17: the grind the cheats stand for is
+   * estimated from how much each gave): times taken, and the gold and food (rations) they brought.
+   */
+  const tally = (label, before) => {
+    const name = String(label).replace(/^\/\^?|\$?\/[a-z]*$/g, '');
+    const row = ((B.log.cheats ??= {})[name] ??= { n: 0, gold: 0, food: 0 });
+    row.n++;
+    row.gold += Math.max(0, g.s.gold - before.gold);
+    row.food += Math.max(0, Math.floor((g.s.food - before.food) / 100));
+  };
   /**
    * The party patched up between fights by the Full restore cheat, where a living member is poisoned or under a quarter
    * of their most (`under` 4; the owner's, 2026-12-07: the bot may heal and cure by cheat; how often is the run's
@@ -505,9 +522,11 @@
     await sleep(120);
     await B.ready();
     if (!(await B.pick(/^Cheats$/))) return B.closeMenus();
+    const before = { gold: g.s.gold, food: g.s.food };
     const ok = await B.pick(label);
     await sleep(120);
     await B.ready();
+    if (ok) tally(label, before);
     if (!B.menu()) B.key('A');
     await sleep(80);
     await B.closeMenus();
@@ -523,12 +542,14 @@
     B.key('Start');
     await sleep(80);
     if (!(await B.pick(/^Cheats$/))) return null;
+    const before = { gold: g.s.gold, food: g.s.food };
     if (!(await B.pick(label))) {
       await B.closeMenus();
       return null;
     }
     for (const t of then) await B.pick(t);
     await B.ready();
+    tally(label, before);
     const said = B.screenText().filter((r) => r.trim());
     B.note('cheat', { label: String(label) });
     // The answer's box (no menu of its own) closed with A, then Cheats and the Pause menu with B.
@@ -5213,6 +5234,60 @@
    * member's magic allow; else the first Attack the menu offers (a foe in reach, never the innocent's "Attack!"); else a
    * step toward the nearest foe not innocent; else Pass.
    */
+  /**
+   * The maxxed robot (the owner's, 2026-12-17: End game taken at the Abyss's mouth, bot.abyssRun's 'maxxed'), or the
+   * grind robot's play (false): the magic spent freely and the party kept whole by Full restore.
+   */
+  B.maxxed = false;
+  /** Full restores taken in the room in play (its square): a few a room at most. */
+  let maxRestores = { at: '', n: 0 };
+  /**
+   * A maxxed member's turn, its Commands menu up (abyssTurn): Full restore where two are down, or one down or badly
+   * hurt with no magic left among the living to Heal (Resurrect fails in a fight: magic.ts), three times a room at
+   * most; else Heal on the most hurt under three quarters, Tremor where two foes or more stand, Sleep where three or more
+   * are awake. Aimed spells (Missile, Fireball, Iceball, Kill) are left: the bot has no aim. Whether the turn was taken.
+   */
+  const maxxedTurn = async (me) => {
+    const b = g.battle;
+    const s = liveS;
+    const mem = s.members.slice(0, s.size);
+    const cost = (name) => g.data.exe.spellMp[B.spellIndex(name)];
+    const can = (name) => s.mixtures[B.spellIndex(name)] > 0 && me.mp >= cost(name);
+    const here = `${s.location},${s.z},${s.x},${s.y}`;
+    if (maxRestores.at !== here) maxRestores = { at: here, n: 0 };
+    const dead = mem.filter((m) => m.status === 'D').length;
+    const low = mem.some((m) => m.status !== 'D' && m.hp < m.maxHp * 0.3);
+    const drained = !mem.some((m) => m.status !== 'D' && m.mp >= cost('Heal'));
+    if ((dead >= 2 || ((dead || low) && drained)) && maxRestores.n < 3) {
+      maxRestores.n++;
+      await B.closeMenus();
+      await B.cheatHere(/^Full restore$/);
+      return true;
+    }
+    const cast = async (name, who = null) => {
+      if (!(B.menu() && (await B.pick(/^Cast$/)))) return false;
+      const sp = B.spellIndex(name);
+      await fightMenus(
+        (m, st) => {
+          if (m.title === 'Spells' && !st.sp) return ((st.sp = 1), m.labels[sp]);
+          if (who !== null && (m.title === 'Who' || (m.labels.length === s.size && m.labels[who] === s.members[who].name))) return who;
+          return null;
+        },
+        { max: 8 },
+      );
+      (B.log.maxCasts ??= {})[name] = (B.log.maxCasts[name] ?? 0) + 1;
+      return true;
+    };
+    const hurt = mem
+      .map((m, i) => [i, m])
+      .filter(([i, m]) => b.party[i] && m.status !== 'D' && m.hp < m.maxHp * 0.75)
+      .sort((a, c) => a[1].hp / a[1].maxHp - c[1].hp / c[1].maxHp);
+    if (hurt.length && can('Heal')) return cast('Heal', hurt[0][0]);
+    const foes = b.foes.filter(Boolean);
+    if (foes.length >= 2 && can('Tremor')) return cast('Tremor');
+    if (foes.filter((f) => !f.asleep).length >= 3 && can('Sleep')) return cast('Sleep');
+    return false;
+  };
   const abyssTurn = async (at) => {
     const b = g.battle;
     const s = liveS;
@@ -5226,6 +5301,7 @@
     B.key('A');
     await sleep(80);
     await B.ready(2000);
+    if (B.maxxed && (await maxxedTurn(me))) return;
     if (hurt.length && s.mixtures[sp] > 0 && me.mp >= g.data.exe.spellMp[sp] && (await B.pick(/^Cast$/))) {
       const who = hurt[0][0];
       await fightMenus(
@@ -6441,6 +6517,72 @@
     // Classic's Look line by its name (bot.pick tests a label with `test`).
     const look = { test: (label) => label.startsWith(lookName) };
     return B.fullRun({ keep: `g${n}`, rules, virtue: virtueNames()[run.virtue], settings: run.settings, look, only });
+  };
+
+  /**
+   * The Abyss compared (the owner's, 2026-12-17): grid run `n`'s story moment at the Abyss's mouth taken up from the
+   * title - its save put back as Manage Saves' Import keeps one, its game's settings with it, the grid's machine
+   * settings - then the end played (bot.end), in `scenario` 'grind' (the run's own gear, the players' cheats for gold,
+   * food and Full restore as ever) or 'maxxed' (End game taken first, the magic spent freely: bot.maxxed). Its moments
+   * are not kept again. What came of it, posted as `a<n>-<scenario>-result` too: finished or not, the deepest level of
+   * the Abyss, the seconds, moves, fights and deaths, Slay every foe's rooms, the cheats taken, the spells the maxxed
+   * cast, and the virtues the save held.
+   */
+  B.abyssRun = async (n, scenario = 'grind', { moment = 'abyss-mouth' } = {}) => {
+    if (!B.GRID[n]) throw new Error(`No grid run ${n}`);
+    if (!['grind', 'maxxed'].includes(scenario)) throw new Error(`No scenario ${scenario}`);
+    if (g.inPlay) throw new Error('From the title (a page loaded afresh).');
+    B.newLog();
+    B.log.abyssRun = { n, scenario, moment };
+    B.momentRun = null;
+    B.statusName = `status-a${n}-${scenario}`;
+    B.maxxed = false;
+    const res = await fetch(`${SERVER}/moment?run=${encodeURIComponent(B.gridName(n))}&name=${moment}`);
+    if (!res.ok) throw new Error(`No moment ${moment} for run ${n}`);
+    const { readImport } = await import('/src/game/transfer.ts');
+    const { settings, ...save } = readImport(await res.text());
+    const storage = await import('/src/game/storage.ts');
+    if (!storage.localSave.put(JSON.stringify(save))) throw new Error('The save would not be put back');
+    await B.useSettings({ ...(settings ?? {}), ...GRID_MACHINE });
+    await B.journeyOnward();
+    if (!g.inPlay) throw new Error('Not taken up');
+    const t0 = performance.now();
+    const at0 = { moves: g.s.moves, karma: [...g.s.karma], rules: g.options.rules, gold: g.s.gold, food: Math.floor(g.s.food / 100) };
+    let deepest = 0;
+    const deep = setInterval(() => {
+      if (g.inDungeon && g.s.location === ABYSS_LOC) deepest = Math.max(deepest, g.s.z + 1);
+    }, 500);
+    let r;
+    try {
+      if (scenario === 'maxxed') {
+        await B.cheat(/^End game$/);
+        B.maxxed = true;
+      }
+      r = await B.end({ keep: `a${n}-${scenario}` });
+    } catch (e) {
+      r = `error: ${e.message}`;
+    } finally {
+      clearInterval(deep);
+    }
+    const out = {
+      n,
+      scenario,
+      finished: Array.isArray(r) && r.some((x) => x.r === '"the end"'),
+      deepest,
+      seconds: Math.round((performance.now() - t0) / 1000),
+      moves: g.s.moves - at0.moves,
+      fights: B.log.fights ?? 0,
+      deaths: B.log.deaths ?? 0,
+      slain: B.log.slain?.length ?? 0,
+      cheats: B.log.cheats ?? {},
+      casts: B.log.maxCasts ?? {},
+      altars: B.log.altars ?? [],
+      start: at0,
+      r,
+    };
+    await B.post(`a${n}-${scenario}-result`, JSON.stringify(out));
+    await B.keepLog(`a${n}-${scenario}-log`);
+    return out;
   };
 
   /**
