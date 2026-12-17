@@ -4607,6 +4607,9 @@
     /** The Abyss's turns with nothing on the field changed (a stalled room), and the field as last seen. */
     let stall = 0;
     let stallSig = '';
+    /** The Abyss's member turns since a foe last lost hit points or fell, and the foes' least total yet (foes x 1000 + hit points). */
+    let noBlow = 0;
+    let foesLeast = Infinity;
     let leaving = false;
     /** Slay every foe used in this fight already (once a fight: a room that stalls again is walked out of). */
     let slain = false;
@@ -4634,6 +4637,7 @@
         if (roomAt !== null) roomVisits[here] = (roomVisits[here] ?? 0) + 1;
         roomAt = here;
         [stall, stallSig, leaving, slain, planSide] = [0, '', false, false, null];
+        [noBlow, foesLeast] = [0, Infinity];
       }
       const foes = b.foes.some(Boolean);
       // A room come back to again and again with its foes standing (walked out of each time, weak or handed back): with
@@ -4752,7 +4756,14 @@
         const sig = JSON.stringify([b.party, b.foes.map((f) => f && [f.x, f.y, f.hp])]);
         stall = sig === stallSig ? stall + 1 : 0;
         stallSig = sig;
-        if (stall > 6 * s.size && !leaving) {
+        // Foes moving about while no blow lands is a stall too (grid run 6, 2026-12-17: Modern's party, no gold for
+        // magic weapons, every member's blow short of the magic axe passed - abyssTurn - on level 4 among Gremlins and
+        // Daemons that shuffled about the room, twenty minutes): twelve rounds with no foe hurt, out as from a stall.
+        const foesNow = b.foes.reduce((t, f) => (f ? t + 1000 + f.hp : t), 0);
+        noBlow = foesNow < foesLeast ? 0 : noBlow + 1;
+        foesLeast = Math.min(foesLeast, foesNow);
+        if (noBlow > 12 * s.size && !leaving && stall <= 6 * s.size) B.note('room: no blow lands', { turns: noBlow });
+        if ((stall > 6 * s.size || noBlow > 12 * s.size) && !leaving) {
           // With the grind cheats, Slay every foe and on (the owner's, 2026-11-28), each time recorded for the tests to
           // come (bot.slainReport): the pilot's Abyss rooms are not yet played through, the game's play as 1985's.
           if (B.grindCheats && !slain) {
@@ -4769,7 +4780,8 @@
           // A foe in reach struck before any step out: in a crowded room the way out is mostly the party's own or a foe
           // off to the side, and a step there is "Blocked!" while the foes strike on (12e's wipe on the Abyss's fifth
           // level: a hundred and seventy seconds of bumps, one blow struck, no foe hurt).
-          if (await strikeInReach()) continue;
+          // (A member whose blows cannot land here, abyssTurn's magic-axe rule, strikes nothing: it steps.)
+          if (s.members[b.turn]?.weapon >= 11 && (await strikeInReach())) continue;
           await fieldTake(fieldSide(at));
           continue;
         }
