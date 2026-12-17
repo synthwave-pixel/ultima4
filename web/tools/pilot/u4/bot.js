@@ -4787,7 +4787,18 @@
       // A room whose plan's side no member can come to (level 6's room 40: void between its halves) left by another: that
       // side barred at this square, or the plan sends the party back in by the side it came, and out, for ever.
       const out = b.room.exitX || b.room.exitY;
-      if (!foes && !out && planSide === null) planSide = planFirst() ?? -1;
+      if (!foes && !out && planSide === null) {
+        planSide = planFirst() ?? -1;
+        // Two empty rooms whose plans each send the party into the other (grid run 5, 2026-12-16: Hythloth's lowest
+        // level, rooms 12 and 13, forty minutes between them): the side taken from here barred after six visits, the
+        // plan made again without it (no way then ends the walk: bot.dungeon's bars, lifted a few times a level).
+        if (planSide >= 0 && (roomVisits[here] ?? 0) >= 6) {
+          roomBarred.add(`${here},${planSide}`);
+          B.note('room: back and forth, side barred', { at: here, barred: planSide, visits: roomVisits[here] });
+          roomVisits[here] = 0;
+          planSide = planFirst() ?? -1;
+        }
+      }
       if (out && planSide !== null && planSide >= 0) {
         const side = roomSidesNow()[0];
         if (side !== planSide) {
