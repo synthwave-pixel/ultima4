@@ -50,6 +50,18 @@ http
       });
       return;
     }
+    // A moment read back (the Abyss compared, 2026-12-17: a run taken up from its mouth's save, bot.abyssRun).
+    if (url.pathname === '/moment') {
+      const file = path.join(moments, plain(url.searchParams.get('run'), 'run'), `${plain(url.searchParams.get('name'), 'moment')}.json`);
+      if (!fs.existsSync(file)) {
+        res.writeHead(404);
+        res.end('');
+        return;
+      }
+      res.setHeader('Content-Type', 'application/json');
+      res.end(fs.readFileSync(file));
+      return;
+    }
     if (url.pathname === '/keep' && req.method === 'POST') {
       const chunks = [];
       req.on('data', (c) => chunks.push(c));

@@ -48,6 +48,14 @@ describe("the pilot's story moments", () => {
     expect(readFileSync(join(dir, '8-apple2e', 'shrine-honesty-2.json'), 'utf8')).toBe(body);
   });
 
+  it('reads a moment back for a run taken up from it (the Abyss compared, 2026-12-17); none is a 404', async () => {
+    const body = '{"game":"ultima4","save":"BBBB"}';
+    await fetch(`${url}/moment?run=6-apple2&name=abyss-mouth`, { method: 'POST', body });
+    const res = await fetch(`${url}/moment?run=6-apple2&name=abyss-mouth`);
+    expect([res.status, await res.text()]).toEqual([200, body]);
+    expect((await fetch(`${url}/moment?run=6-apple2&name=none`)).status).toBe(404);
+  });
+
   it('keeps a run or name to plain characters, nothing written outside the folder', async () => {
     await fetch(`${url}/moment?run=../../x&name=../y`, { method: 'POST', body: '{}' });
     expect(existsSync(join(dir, 'x', 'y.json'))).toBe(true);
