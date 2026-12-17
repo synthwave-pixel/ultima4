@@ -4840,6 +4840,16 @@
       const out = b.room.exitX || b.room.exitY;
       if (!foes && !out && planSide === null) {
         planSide = planFirst() ?? -1;
+        // No way from here with sides barred (bot.dungeon lifts its bars only between fights, and rooms walked straight
+        // into one another are one fight: the Abyss compared, 2026-12-17 - run 3's maxxed, level 6's rooms 42 and 43 for
+        // over an hour, 43's north barred, the only way on): the bars lifted here too, as often a level.
+        const liftKey = `${s.location},${s.z}`;
+        if (planSide < 0 && roomBarred.size && (barsLifted[liftKey] ?? 0) < 3) {
+          barsLifted[liftKey] = (barsLifted[liftKey] ?? 0) + 1;
+          B.note('room: no way, bars lifted', { n: roomBarred.size, at: liftKey });
+          roomBarred.clear();
+          planSide = planFirst() ?? -1;
+        }
         // Two empty rooms whose plans each send the party into the other (grid run 5, 2026-12-16: Hythloth's lowest
         // level, rooms 12 and 13, forty minutes between them): the side taken from here barred after six visits, the
         // plan made again without it (no way then ends the walk: bot.dungeon's bars, lifted a few times a level).
