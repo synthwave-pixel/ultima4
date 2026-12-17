@@ -7,6 +7,26 @@
   const U = window.u4;
   if (!U) throw new Error('No window.u4: open the game (index.html) on the dev server first.');
   const g = U.g;
+  // The game's state and creatures read live: a quick fight puts them in new objects (quickFights.ts), so one held
+  // across a fight went stale (grid run 3, 2026-12-16: the balloon's flight read itself landed while aloft, and asked
+  // to climb for ever).
+  const live = (get) =>
+    new Proxy(
+      {},
+      {
+        get: (_, k) => get()[k],
+        set: (_, k, v) => ((get()[k] = v), true),
+        has: (_, k) => k in get(),
+        ownKeys: () => Reflect.ownKeys(get()),
+        getOwnPropertyDescriptor: (_, k) => {
+          const d = Reflect.getOwnPropertyDescriptor(get(), k);
+          if (d) d.configurable = true;
+          return d;
+        },
+      },
+    );
+  const liveS = live(() => g.s);
+  const liveMonsters = live(() => g.monsters);
   if (g.options.input !== 'controller')
     throw new Error('The bot needs Controller input (Settings, Gameplay): Classic reads Z and X as 1985.');
   const SC = U.screen;
@@ -125,7 +145,7 @@
   };
   const watcher = setInterval(() => (alive() ? watchFights() : clearInterval(watcher)), 25);
   B.observe = () => {
-    const s = g.s;
+    const s = liveS;
     B.log.moves = s.moves;
     virtueNames().forEach((v, i) => (B.log.karma[v] = s.karma[i]));
     // Every change of a virtue (plan 12c): [moves, virtue, from, to], for the moves each took to 99.
@@ -181,7 +201,7 @@
   let spin = { keys: 0, states: new Set(), pressed: new Set() };
   B.spinning = null;
   const stateOf = () => {
-    const s = g.s;
+    const s = liveS;
     const b = g.battle;
     const m = g.menuShown;
     return JSON.stringify([
@@ -464,7 +484,7 @@
    */
   B.patched = async ({ under = 4 } = {}) => {
     if (!B.playerCheats() || g.battle || g.inDungeon) return false;
-    const s = g.s;
+    const s = liveS;
     const hurt = s.members.slice(0, s.size).filter((m) => m.status !== 'D' && (m.status === 'P' || m.hp * under < m.maxHp));
     if (!hurt.length) return false;
     const before = s.members.slice(0, s.size).map((m) => `${m.hp}${m.status}`);
@@ -714,14 +734,14 @@
    * square a wall but as the goal. A list of d-pad names, or null.
    */
   B.path = (tx, ty, { near = false, avoid = null, fields = false, ghosts = false, brave = false } = {}) => {
-    const s = g.s;
+    const s = liveS;
     if (g.inDungeon || !B.walkable) return null;
     const town = g.town;
     const leaving = !!town && beyond(tx, ty);
     const size = town ? 32 : 256;
     const ship = B.ship();
     const tile = (x, y) => (town ? town.map[y * 32 + x] : B.worldTile(g.world, x, y));
-    const n = g.monsters;
+    const n = liveMonsters;
     const bodies = new Set();
     /** A ship's square, which a party on foot steps onto to board. */
     const standOn = new Set();
@@ -874,7 +894,7 @@
    * parked ship away (Classic alone tried on one). Whether anything beside was fired on.
    */
   B.clearBerth = async () => {
-    const n = g.monsters;
+    const n = liveMonsters;
     for (const [d, dx, dy] of DIRS) {
       const [x, y] = [(g.s.x + dx) & 0xff, (g.s.y + dy) & 0xff];
       let t = -1;
@@ -933,7 +953,7 @@
     let at = null;
     /** Someone standing on square (x, y) of a place (a thing the party may stand on is no one). */
     const someoneAt = (x, y) => {
-      const n = g.monsters;
+      const n = liveMonsters;
       for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y && !B.walkable(n.tile[i])) return true;
       return false;
     };
@@ -1046,7 +1066,7 @@
    */
   B.stepAside = async () => {
     if (!g.town || g.battle) return false;
-    const n = g.monsters;
+    const n = liveMonsters;
     const at = (x, y) => {
       for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return true;
       return false;
@@ -1216,7 +1236,7 @@
       B.observe();
     }
     B.observe();
-    const s = g.s;
+    const s = liveS;
     B.note('fought', { foe: B.creatureName?.(foe) ?? foe, hp: s.members.slice(0, s.size).map((m) => m.hp), xp: s.members[0].xp });
     // The mystic swords back in hand after a fight that took up the stock's ranged weapons.
     if (swapped && !g.battle && s.weapons[MYSTIC_SWORD] > 0 && B.readyAll) await B.readyAll('weapon', MYSTIC_SWORD);
@@ -1235,7 +1255,7 @@
   B.loot = async (far = 6) => {
     for (let tries = 0; tries < 4 && alive(); tries++) {
       if (g.s.location !== 0 || B.ship() || g.s.transport === 0x18) return;
-      const n = g.monsters;
+      const n = liveMonsters;
       let best = null;
       for (let i = 0; i < 32; i++) {
         if (n.baseTile[i] !== 0x3c) continue;
@@ -1282,7 +1302,7 @@
   };
   /** Hole up (on foot in Britannia) when the party is hurt and has not rested this hundred moves: healed. */
   B.rest = async (below = 0.5) => {
-    const s = g.s;
+    const s = liveS;
     const hurt = s.members.slice(0, s.size).some((m) => m.status !== 'D' && m.hp < m.maxHp * below);
     if (!hurt || s.location !== 0 || Math.floor(s.moves / 100) === s.lastCamp) return false;
     if (s.transport !== 0x1f && !B.onHorse()) return false;
@@ -1802,7 +1822,7 @@
       await B.loot(4);
       // A pirate's ship beside: attacked (pirates are no innocents: a plain Attack). Only a pirate: a fight the party
       // begins with Nixies brings Seahorses (their partners), whose deaths cost compassion in Modern (plan 12c's find).
-      const n = g.monsters;
+      const n = liveMonsters;
       const beside = DIRS.find(([, dx, dy]) => {
         for (let i = 0; i < 32; i++)
           if (n.baseTile[i] === 0x80 && n.x[i] === ((g.s.x + dx) & 0xff) && n.y[i] === ((g.s.y + dy) & 0xff)) return true;
@@ -1935,7 +1955,7 @@
   void import('/src/u4/game/talk.ts').then((m) => (talkGame = m));
   /** Everyone here with a conversation: [slot, x, y, record] - not a stand-in (talk.ts standIn), who has none of their own. */
   B.people = () => {
-    const n = g.monsters;
+    const n = liveMonsters;
     const out = [];
     if (!g.town) return out;
     for (let i = 0; i < 32; i++)
@@ -2025,7 +2045,7 @@
    * (the walker's own, talkPolicy, by default). What came of it.
    */
   B.talkTo = async (slot, { policy: makePolicy = talkPolicy } = {}) => {
-    const n = g.monsters;
+    const n = liveMonsters;
     const record = n.talk[slot];
     for (let k = 0; k < 120 && alive(); k++) {
       await B.toPrompt();
@@ -2267,7 +2287,7 @@
     if (kind === 'healer') {
       // care.ts healer: the need asked (Yes where one is poisoned, hurt or dead and the purse can pay), the service and
       // who, the price paid, no more; then the blood asked of an Avatar of 400 or more: given (sacrifice).
-      const s = g.s;
+      const s = liveS;
       const need = () => {
         for (let i = 0; i < s.size; i++) {
           const m = s.members[i];
@@ -2307,7 +2327,7 @@
     const spots = B.counters(kind);
     if (!spots.length) return 'no such shop here';
     const gold = g.s.gold;
-    const n = g.monsters;
+    const n = liveMonsters;
     // Across the counter from the merchant (0x52) - waited for a while at each square before it.
     for (const [px, py, d, cx, cy] of spots) {
       if (!(await B.walk(px, py, { budget: 300 }))) continue;
@@ -2375,7 +2395,7 @@
       await B.toPrompt();
     }
     if (!(await B.toFloor(2))) return 'no second floor';
-    const n = g.monsters;
+    const n = liveMonsters;
     const lb = [...Array(32).keys()].find((i) => n.baseTile[i] === 0x5e);
     if (lb === undefined) return 'not here';
     const what = await B.talkTo(lb);
@@ -2384,7 +2404,7 @@
   };
   /** Healed where the party is hurt: by the place's healer if it has one and the purse can pay, else by Lord British. */
   B.healUp = async () => {
-    const s = g.s;
+    const s = liveS;
     const hurt = s.members.slice(0, s.size).some((m) => m.status !== 'G' || m.hp < m.maxHp * 0.7);
     if (!hurt) return 'well';
     // The healer for the poisoned or dead, or where the purse is full; a hurt left to a rest outside or Lord British.
@@ -2549,7 +2569,7 @@
   };
   /** Who casts `sp`: the member awake with the most magic who has its cost, or -1. */
   const casterFor = (sp) => {
-    const s = g.s;
+    const s = liveS;
     let best = -1;
     for (let i = 0; i < s.size; i++) {
       const m = s.members[i];
@@ -2721,7 +2741,7 @@
       }
       return null;
     });
-    const s = g.s;
+    const s = liveS;
     const what =
       before.k !== 0 && s.karma[v] === 0
         ? 'elevated'
@@ -2903,7 +2923,7 @@
   let feeding = false;
   let deadMendAt = -Infinity;
   B.fed = async ({ low = 5000, buy = true } = {}) => {
-    const s = g.s;
+    const s = liveS;
     if (s.food >= low || g.battle || !alive()) return s.food;
     // No cheats (Modern) and a purse that cannot pay the grocer: out of any dungeon and the purse earned first (grid run
     // 1, 2026-12-16: starving on Wrong's seventh level with 19 gold, every step after given up).
@@ -2945,7 +2965,7 @@
   };
   const mendNow = async ({ below = 0.5 } = {}) => {
     await mods;
-    const s = g.s;
+    const s = liveS;
     // Short of food (Modern's hunger takes half the hit points): the grocer's first (plan 12d).
     await B.fed();
     // The poisoned cured by Cure where it is mixed, before a healer's gold.
@@ -2993,7 +3013,7 @@
    * 100, 200, 400 ... a level each doubling) is enough.
    */
   B.roomForOne = () => {
-    const s = g.s;
+    const s = liveS;
     const need = 100 * s.size + 100;
     if (need <= s.members[0].maxHp) return true;
     if (g.options.rules !== 'modern') return false;
@@ -3004,7 +3024,7 @@
   };
   /** The companions not yet in the party, with whether each may join now: [{ loc, virtue, karma, now }]. */
   B.companions = () => {
-    const s = g.s;
+    const s = liveS;
     const own = s.members[0].cls;
     const inParty = new Set(s.members.slice(0, s.size).map((m) => m.cls));
     const out = [];
@@ -3031,7 +3051,7 @@
     await wordsReady;
     const size = g.s.size;
     if (!(await B.into(loc))) return false;
-    const n = g.monsters;
+    const n = liveMonsters;
     if (!n.baseTile[COMPANION_SLOT] || n.talk[COMPANION_SLOT] !== 1) return false;
     const what = await B.talkTo(COMPANION_SLOT, { policy: () => joinPolicy() });
     const joined = g.s.size > size;
@@ -3825,7 +3845,7 @@
     const home = B.region(spot[0], spot[1]);
     /** The nearest evil land creature in Britannia's slots on the castle's land, within 16 squares: [x, y] or null. */
     const prey = () => {
-      const n = g.monsters;
+      const n = liveMonsters;
       let best = null;
       for (let i = 0; i < 8; i++) {
         const t = n.baseTile[i];
@@ -3985,7 +4005,7 @@
    */
   B.provision = async ({ food = 600, torches = 12, keys = 8, reserve = 150, cures = 0, ranged = 0 } = {}) => {
     const out = {};
-    const s = g.s;
+    const s = liveS;
     // Cure mixed ahead (`cures` of them): Modern's poison stops at one hit point, but nothing mends while it lasts.
     if (cures && s.mixtures[B.spellIndex('Cure')] < cures / 2 && s.gold > reserve + 100) out.cure = await B.readySpell('Cure', cures);
     // With the grind cheats, food by the cheat alone (the owner's: the grocer is a sink of gold, nothing to test).
@@ -4104,7 +4124,7 @@
   /** Aboard with the hull under 30 and no creature within eight: turns passed till it mends to 45 (C_1C53: one in four). */
   B.heaveTo = async () => {
     const near = () => {
-      const n = g.monsters;
+      const n = liveMonsters;
       for (let i = 0; i < 8; i++) if (n.baseTile[i] && wrapFar(n.x[i], n.y[i], g.s.x, g.s.y) <= 8) return true;
       return false;
     };
@@ -4124,7 +4144,7 @@
   // Search's things (Ruling 6, 7).
   /** Search's table (D_2920) with what each needs and whether it is had: [{ what, place, x, y, moons, avatar, held }]. */
   B.thingRows = () => {
-    const s = g.s;
+    const s = liveS;
     const avatar = s.karma.every((k) => k === 0);
     const bit = { bell: 4, book: 3, candle: 2, horn: 8, wheel: 9, skull: 0 };
     return g.data.exe.items.search.finds
@@ -4241,7 +4261,7 @@
   const GRASS = 0x04;
   /** Whether a chest lies within `far` squares of the party in Britannia. */
   const chestsNear = (far) => {
-    const n = g.monsters;
+    const n = liveMonsters;
     for (let i = 8; i < 32; i++) if (n.baseTile[i] === 0x3c && wrapFar(n.x[i], n.y[i], g.s.x, g.s.y) <= far) return true;
     return false;
   };
@@ -4299,7 +4319,7 @@
    */
   B.fly = async (tx, ty, { arrive = (x, y) => x === tx && y === ty, land = false, max = 12000 } = {}) => {
     if (!(await B.toBalloon())) return false;
-    const s = g.s;
+    const s = liveS;
     const t0 = s.moves;
     B.note('fly', { from: [s.x, s.y], to: [tx, ty] });
     for (let k = 0; k < max && alive(); k++) {
@@ -4498,7 +4518,7 @@
   };
   /** Whether a goal is met: a stone held, a key's part held, the party out, a cell stood on. */
   const goalMet = (goal) => {
-    const s = g.s;
+    const s = liveS;
     if (goal.out) {
       const at = (l) => s.x === B.square(l)[0] && s.y === B.square(l)[1];
       return !g.inDungeon && s.location === 0 && (goal.locs ? goal.locs.some(at) : goal.loc === undefined || at(goal.loc));
@@ -4586,7 +4606,7 @@
     const roomVisits = roomBacks;
     for (let n = 0; n < 6000 && g.battle && alive(); n++) {
       const b = g.battle;
-      const s = g.s;
+      const s = liveS;
       const here = `${s.location},${s.z},${s.x},${s.y}`;
       if (b.room && roomAt === null) roomVisits[here] = (roomVisits[here] ?? 0) + 1;
       if (b.room && here !== roomAt) {
@@ -4838,7 +4858,7 @@
   B.roomDebug = () => ({ barred: [...roomBarred], sides: g.battle?.room ? roomSidesNow() : null, facing: g.s.facing });
   /** In a room: the plan's side out (W N E S), or null where the plan has no way. */
   const planFirst = () => {
-    const s = g.s;
+    const s = liveS;
     const goal = curGoal();
     const way = goal && dPlan([s.location, s.z, s.x, s.y, s.facing], reachedOf(goal));
     return way && typeof way.first === 'number' ? way.first : null;
@@ -4848,7 +4868,7 @@
     const b = g.battle;
     const room = b.room;
     if (room.exitX || room.exitY) return [room.exitX < 0 ? 0 : room.exitX > 0 ? 2 : room.exitY < 0 ? 1 : 3];
-    const s = g.s;
+    const s = liveS;
     const sides = [0, 1, 2, 3];
     const goal = curGoal();
     if (goal) {
@@ -4951,7 +4971,7 @@
    * the field as it stood - for tests of those rooms later.
    */
   const recordStall = (turns) => {
-    const s = g.s;
+    const s = liveS;
     const b = g.battle;
     const hex = (n) => n.toString(16).padStart(2, '0');
     const rec = {
@@ -4980,7 +5000,7 @@
    * magic can come to its cost (move.ts manaCap: the magic comes back a point a move, so a drained caster waits).
    */
   const raiseable = () => {
-    const s = g.s;
+    const s = liveS;
     const sp = B.spellIndex('Resurrect');
     const dead = s.members.slice(0, s.size).some((m) => m.status === 'D');
     if (!dead) return true;
@@ -4994,7 +5014,7 @@
    * (the last 'fight' note's foe and move). Whether it raised any.
    */
   const restoreDead = async () => {
-    const s = g.s;
+    const s = liveS;
     const sp = B.spellIndex('Resurrect');
     const lastFight = [...(B.log.events ?? [])].reverse().find((e) => e.what === 'fight');
     const rec = {
@@ -5154,7 +5174,7 @@
    */
   const abyssTurn = async (at) => {
     const b = g.battle;
-    const s = g.s;
+    const s = liveS;
     const me = s.members[b.turn];
     const sp = B.spellIndex('Heal');
     const hurt = s.members
@@ -5250,7 +5270,7 @@
    */
   const abyssWalkOut = async (at) => {
     const b = g.battle;
-    const s = g.s;
+    const s = liveS;
     const taken = new Set();
     b.party.forEach((p) => p && taken.add(p.y * 11 + p.x));
     b.foes.forEach((f) => f && taken.add(f.y * 11 + f.x));
@@ -5541,7 +5561,7 @@
         await sleep(60);
         continue;
       }
-      const s = g.s;
+      const s = liveS;
       if (lastZ !== null && s.z > lastZ) {
         lastZ = s.z;
         B.note('level', { z: s.z + 1, hp: s.members.slice(0, s.size).map((m) => `${m.hp}${m.status}`) });
@@ -5837,7 +5857,7 @@
     // Each press planned afresh over the lagoon's water round whatever stands on it (a pirate, or a ship a beaten one
     // left - the run's fourth sinking was a ship pressed east against one for twenty turns under the fleet's fire); a
     // pirate in the way and beside, attacked (boarded).
-    const n = g.monsters;
+    const n = liveMonsters;
     const craftAt = (x, y) =>
       [...Array(32).keys()].some((i) => n.baseTile[i] >= 0x10 && n.baseTile[i] <= 0x13 && n.x[i] === x && n.y[i] === y);
     const takenAt = (x, y) => [...Array(32).keys()].some((i) => n.baseTile[i] && n.x[i] === x && n.y[i] === y);
@@ -6681,7 +6701,7 @@
   };
   /** Where the run stands, for a look from the console: the place, the fight, hit points, stones, things, the last events. */
   B.status = () => {
-    const s = g.s;
+    const s = liveS;
     const b = g.battle;
     return {
       at: [s.location, s.z, s.x, s.y],
