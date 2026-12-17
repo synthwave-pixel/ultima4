@@ -5933,6 +5933,15 @@
     const A = endMods.abyss;
     await B.toPrompt();
     if (A.abyssOpen(g) && A.atMouth(g)) return true;
+    // The Abyss compared's runs start at the mouth (bot.abyssRun): there by Go to... where the party stands elsewhere
+    // (grid run 1's late save, 2026-12-17: the isle's inlet crowded with the pirates' parked ships, the fleet's run
+    // swapping from ship to ship and never ashore).
+    if (B.mouthByCheat && !g.inDungeon && !A.atMouth(g)) {
+      if (g.town) await B.leave();
+      await B.cheat(/^Go to\.\.\.$/, new RegExp(`^${g.data.exe.placeNames[ABYSS_LOC - 1]}$`));
+      await B.toPrompt();
+      B.note('to the mouth by cheat', { at: A.atMouth(g) });
+    }
     // By sea (the isle's inlet is the only way, and its fleet waits there: bot.runFleet), then on to the mouth.
     if (g.town) await B.leave();
     // The fleet's run failed (the ship sunk, or none to sail): no voyage into the inlet by other means.
@@ -6537,6 +6546,7 @@
     B.newLog();
     B.log.abyssRun = { n, scenario, moment };
     B.momentRun = null;
+    B.mouthByCheat = true;
     B.statusName = `status-a${n}-${scenario}`;
     B.maxxed = false;
     const res = await fetch(`${SERVER}/moment?run=${encodeURIComponent(B.gridName(n))}&name=${moment}`);
