@@ -4572,7 +4572,9 @@
   };
   /** The goals below now (bot.dungeon's), and the first of them not met. */
   let dList = [];
-  const curGoal = () => dList.find((x) => !goalMet(x)) ?? null;
+  // Below with no goal (a step other than bot.dungeon's met a room: the bot evaluated again mid-dungeon - grid run 5,
+  // 2026-12-16, forty minutes between two empty rooms of Hythloth with no plan to leave either by): out.
+  const curGoal = () => dList.find((x) => !goalMet(x)) ?? (g.inDungeon ? { out: true } : null);
   /** Rooms come into below, by square ("loc,z,x,y"), for roomFight's back and forth: kept across its fights. */
   const roomBacks = {};
   /**
