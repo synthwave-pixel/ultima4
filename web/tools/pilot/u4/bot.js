@@ -6339,6 +6339,9 @@
   B.gridRun = async (n, { only = null } = {}) => {
     const run = B.GRID[n];
     if (!run) throw new Error(`No grid run ${n}`);
+    // A fresh log for another run's page, or after a run's end (run 5 began on run 2's log, its steps skipped).
+    if ((B.log.grid != null && B.log.grid !== n) || B.log.run?.some((r) => r.step === 'end' && r.done)) B.newLog();
+    B.log.grid = n;
     B.momentRun = B.gridName(n);
     B.statusName = `status-g${n}`;
     await B.useSettings(GRID_MACHINE);
