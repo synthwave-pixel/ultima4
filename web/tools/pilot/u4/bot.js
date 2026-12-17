@@ -6519,6 +6519,13 @@
       if (g.inPlay && !ended) {
         await B.toPrompt();
         if (g.town) await B.leave();
+        // Left below by a step (grid run 2, 2026-12-16: the key's walk out ended on Wrong's sixth level, and the end's
+        // every try failed there at once): X-it where mixed, else the way up walked - never out of the Abyss.
+        if (g.inDungeon && g.s.location !== 0x18) {
+          if (g.s.mixtures[B.spellIndex('X-it')] > 0) await B.cast('X-it');
+          if (g.inDungeon) await B.dungeon([{ out: true }]);
+          B.note('out of below', { out: !g.inDungeon });
+        }
       }
       const row = {
         step: name,
