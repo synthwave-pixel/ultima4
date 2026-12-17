@@ -14,6 +14,8 @@ import { ITEM } from '../../src/u4/game/search.ts';
 import { setDevMode } from '../../src/devMode.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { manaCap } from '../../src/u4/game/move.ts';
+import { classMay } from '../../src/u4/game/arms.ts';
+import { stockCap } from '../../src/u4/game/stock.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { field } from './fightHelpers.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
@@ -331,6 +333,7 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     "The quest's items",
     'The stones',
     'Mystic arms',
+    'End game',
     'The companions',
     'Raise a virtue...',
     'Karma...',
@@ -364,7 +367,7 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     };
     await ranOut(new U4Play(g).run());
     expect(seen.find((m) => m.title === 'Cheats')!.labels).toEqual([...CHEATS.map((c) => c.label), ...BRITANNIA]);
-    expect(inks.get('Go to...')).toBe(Colour.brightRed);
+    expect(inks.get('Raise every level')).toBe(Colour.brightRed);
     expect(inks.get('Gold +500')).not.toBe(Colour.brightRed);
   });
 
@@ -463,6 +466,35 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     expect(g.s.members.slice(1).map((m) => m.name)).toEqual(fresh.members.slice(1).map((m) => m.name));
     expect(g.s.members[0].name).toBe('M0');
     expect(cheatsFor(g, true).map((c) => c.label)).not.toContain('The companions');
+  });
+
+  it('End game: every mixture and reagent full, mystic arms and magic axes, each member in the best their class may ready, all whole (the owner’s, 2026-12-17)', async () => {
+    const { g } = party(3);
+    const s = g.s;
+    g.options.rules = 'modern';
+    [s.gold, s.food, s.gems, s.keys, s.torches] = [10, 0, 0, 0, 0];
+    s.members[1].status = 'D';
+    s.members[2].weapon = 2;
+    expect(await dev('End game').apply(g)).toMatch(/./);
+    const most = stockCap('modern', 'consumable');
+    expect(s.mixtures.slice(0, 26).every((n) => n === most)).toBe(true);
+    expect(s.reagents.every((n) => n === most)).toBe(true);
+    expect([s.gold, s.food, s.gems, s.keys, s.torches]).toEqual([9999, 999900, most, most, most]);
+    const best = (kind: 'weapon' | 'armour', m: number, top: number) => {
+      for (let w = top; w > 0; w--) if (classMay(g, kind, m, w)) return w;
+      return 0;
+    };
+    for (let m = 0; m < 3; m++) {
+      const p = s.members[m];
+      expect([p.weapon, p.armour], `member ${m}`).toEqual([best('weapon', m, 15), best('armour', m, 7)]);
+      expect([p.status, p.hp, p.mp]).toEqual(['G', p.maxHp, manaCap(p.cls, p.int)]);
+    }
+    // Eight each to hand beside what was readied; the dagger put away back in the pack.
+    const readied = (w: number) => s.members.slice(0, 3).filter((p) => p.weapon === w).length;
+    expect(s.weapons[15] + readied(15)).toBeGreaterThanOrEqual(8);
+    expect(s.weapons[11] + readied(11)).toBeGreaterThanOrEqual(8);
+    expect(s.armours[7] + s.members.slice(0, 3).filter((p) => p.armour === 7).length).toBeGreaterThanOrEqual(8);
+    expect(s.weapons[2]).toBeGreaterThanOrEqual(1);
   });
 
   it('Raise a virtue... by pad: to 99, then elevated; All eight a step each', async () => {

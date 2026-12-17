@@ -40,6 +40,7 @@ import { ITEM } from './search.ts';
 import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
 import { addStock, stockCap } from './stock.ts';
+import { classMay, readyArm } from './arms.ts';
 import { atoneAll, classicKarma, elevate, wrong } from './karma/engine.ts';
 import { virtueWorking } from './karma/report.ts';
 import { buildSources } from './karma/sources.ts';
@@ -96,6 +97,8 @@ const notInFight = (g: U4Game): boolean => !g.battle && !inChamber(g);
 /** Food is kept in hundredths of a ration, 9999 rations at most (provisions.ts). */
 const RATION = 100;
 const MOST_FOOD = 999900;
+/** The mystic weapon, the magic axe and the mystic armour (AVATAR.EXE's lists' places). */
+const [MYSTIC_WEAPON, MAGIC_AXE, MYSTIC_ARMOUR] = [15, 11, 7];
 /** The reagents a shop sells (the first six); nightshade and mandrake, found by the new moons, are the last two. */
 const BOUGHT_REAGENTS = 6;
 
@@ -451,6 +454,45 @@ export const DEV_CHEATS: Cheat[] = [
       // Eight of each, as Search gives them (search.ts MYSTIC).
       g.s.weapons[15] = g.s.armours[7] = 8;
       return `${g.data.exe.weaponNames[15]}, ${g.data.exe.armourNames[7]}: eight of each.`;
+    },
+  },
+  {
+    // Late-game gear at one stroke (the owner's, 2026-12-17: the pilot's "maxxed" Abyss, set beside its grind's): every
+    // mixture and reagent, the purse, food, gems, keys and torches to their caps; eight mystic weapons and armour and
+    // eight magic axes in the pack, and each member readied with the best weapon and armour their class may ready (the
+    // highest of the list it allows, given where it is not held: a mage's wand); everyone whole, their magic full. This
+    // Ultima IV has no ammunition or potions to fill.
+    label: 'End game',
+    available: notInFight,
+    apply(g) {
+      const s = g.s;
+      const most = stockCap(g.options.rules, 'consumable');
+      for (let i = 0; i < g.data.exe.spellNames.length; i++) s.mixtures[i] = Math.max(s.mixtures[i], most);
+      for (let i = 0; i < s.reagents.length; i++) s.reagents[i] = Math.max(s.reagents[i], most);
+      [s.gems, s.keys, s.torches] = [s.gems, s.keys, s.torches].map((n) => Math.max(n, most));
+      s.gold = Math.max(s.gold, 9999);
+      s.food = Math.max(s.food, MOST_FOOD);
+      for (const w of [MYSTIC_WEAPON, MAGIC_AXE]) s.weapons[w] = Math.max(s.weapons[w], 8);
+      s.armours[MYSTIC_ARMOUR] = Math.max(s.armours[MYSTIC_ARMOUR], 8);
+      for (const m of members(g)) {
+        for (const [kind, top] of [
+          ['weapon', MYSTIC_WEAPON],
+          ['armour', MYSTIC_ARMOUR],
+        ] as const) {
+          let w = top;
+          while (w > 0 && !classMay(g, kind, m, w)) w--;
+          const held = kind === 'weapon' ? s.weapons : s.armours;
+          const now = kind === 'weapon' ? s.members[m].weapon : s.members[m].armour;
+          if (w === 0 || now === w) continue;
+          held[w] = Math.max(held[w], 1);
+          readyArm(g, kind, m, w);
+        }
+        const p = s.members[m];
+        p.status = 'G';
+        p.hp = p.maxHp;
+        p.mp = manaCap(p.cls, p.int);
+      }
+      return 'Every spell mixed, every reagent, the mystic arms readied: the end game.';
     },
   },
   {
