@@ -5692,7 +5692,13 @@
     // Down from where the party stands where its land has a dungeon's way in (an isle's: Shame's), else Hythloth from
     // the castle; out by a way up on the castle's land.
     const here = B.region(...(g.town ? B.square(g.s.location) : [g.s.x, g.s.y]));
-    const local = [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].find((l) => B.region(...B.square(l)) === here);
+    // Only a dungeon whose eighth level holds every part's altar room wanted (grid run 2, 2026-12-16: down Despise, whose
+    // eighth level has Love's alone, the walk to Truth's in Hythloth went nowhere): else Hythloth from the castle.
+    const altarsIn = (l) => {
+      const lv = dungeonFiles().get(l)?.levels[7];
+      return parts.every((p) => lv?.some((t, i) => t === 0xdf && ((i & 7) === 3 ? 1 : (i & 7) < 3 ? 0 : 2) === p));
+    };
+    const local = [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].find((l) => B.region(...B.square(l)) === here && altarsIn(l));
     // Below already (taken up there): on from where the party stands.
     // Tried again where a fight on the way or the horse turned the party from the door (Story's and Modern's runs gave
     // up here twice, a step from Despise's).
