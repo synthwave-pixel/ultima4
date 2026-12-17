@@ -19,7 +19,7 @@
  *
  * Modern charges the players' tier (the karma spec's "Modes"): each cheat applied is a wrong, Honesty 1 into its debt,
  * atoned at its shrine - quietly, no line said and nothing tinted. Story charges nothing, nor does the development
- * tier in any mode. Its Karma... shows the working of Story's and Modern's karma (karma/model.ts) beside Classic's.
+ * tier in any mode, nor Modern while the development cheats are on. Its Karma... shows the working of Story's and Modern's karma (karma/model.ts) beside Classic's.
  */
 
 import { devMode, enableDevMode } from '../../devMode.ts';
@@ -520,12 +520,13 @@ export const DEV_CHEATS: Cheat[] = [
 /**
  * Cheat `c` applied: what it said. In Modern a cheat of the players' tier that took effect is charged Honesty 1 (the
  * wrong `cheat`), quietly - nothing tinted, no line of its own; an Eighth it loses is always said, after the cheat's
- * own words.
+ * own words. Not while the development cheats are on (the owner's, 2026-12-17: the pilot's and the developers' Modern
+ * games take them freely, the pilot counting what it took).
  */
 export async function applyCheat(g: U4Game, c: Cheat): Promise<string> {
   const out = await c.apply(g);
   const { said, done } = typeof out === 'string' ? { said: out, done: true } : out;
-  if (!done || g.options.rules !== 'modern' || !CHEATS.includes(c)) return said;
+  if (!done || g.options.rules !== 'modern' || !CHEATS.includes(c) || devMode()) return said;
   const lost: string[] = [];
   wrong(g, 'cheat', 'cheat', (t) => void lost.push(t));
   return [said, ...lost].join(' ');

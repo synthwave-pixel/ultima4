@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
+import { setDevMode } from '../../src/devMode.ts';
 import type { Rules } from '../../src/game/settings.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { K } from '../../src/game/io.ts';
@@ -217,6 +218,17 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
 
 describe('the cheats’ karma (cheats.ts)', () => {
   const gold = CHEATS.find((c) => c.label === 'Gold +500')!;
+  // A player's game: the development cheats off (the tests' own default is on, as the dev server's).
+  beforeEach(() => setDevMode(false));
+  afterEach(() => setDevMode(true));
+
+  it('charges nothing while the development cheats are on: the pilot’s and the developers’ Modern (the owner’s, 2026-12-17)', async () => {
+    setDevMode(true);
+    const { g } = withLog(HONOR, 'modern');
+    await applyCheat(g, gold);
+    await applyCheat(g, CHEATS.find((c) => c.label === 'Full restore')!);
+    expect(debtOf(g.karma, HONESTY)).toBe(0);
+  });
 
   it('charges a Modern cheat Honesty 1, quietly: the cheat’s own words, nothing more', async () => {
     const { g, p } = withLog(HONOR, 'modern');
