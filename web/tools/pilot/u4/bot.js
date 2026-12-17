@@ -6302,6 +6302,12 @@
       }
     }
     await B.mend({ below: 0.8 });
+    // With the players' cheats, the purse and the torches by them first (the Abyss compared, 2026-12-17: run 3's grind
+    // came to the mouth with no gold, bought no torch, and was stuck in the dark of the first level).
+    if (B.playerCheats()) {
+      await B.funds({ low: 1000, want: 1500, keep: 'end-funds' });
+      for (let i = 0; i < 3 && g.s.torches < 20; i++) await B.cheat(/^Gems, keys, torches$/);
+    }
     await B.provision({ food: 600, torches: 20, keys: 0, cures: 20 });
     // The Abyss's rooms want many (the 12e run's descents used 12 Dispels and 55 Heals by its fifth level).
     await B.readySpell('Dispel', 30);
