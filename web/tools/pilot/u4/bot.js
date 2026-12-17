@@ -1671,6 +1671,20 @@
         if (!(await B.gate(hops[0]))) return false;
         continue;
       }
+      // No gate and no ship from here, and the balloon on this land (Hythloth's mouth, the valley the mountains close -
+      // grid run 5, 2026-12-16: every leg after the key failed there at once): flown off it to the castle's land.
+      const bal = B.balloonAt();
+      if (
+        legs < 3 &&
+        bal &&
+        B.region(bal[0], bal[1]) === here &&
+        !B.shipsFor(x, y).some(([sx, sy]) => walkableTo(sx, sy)) &&
+        (await B.toBalloon())
+      ) {
+        B.note('off by balloon', { from: [g.s.x, g.s.y] });
+        if (!(await B.alight())) return false;
+        continue;
+      }
       // A ship the party can walk to; else one lying by a land the gates reach, ridden to first (plan 12d: the ship
       // kept, not hunted again); else one taken from the pirates (bot.huntShip), and sailed.
       const reach = B.shipsFor(x, y).some(([sx, sy]) => walkableTo(sx, sy));
