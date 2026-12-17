@@ -928,13 +928,25 @@
       await B.toPrompt();
       if (g.inDungeon) return false;
       if (there()) return true;
-      // Food on the way (a voyage, a long walk): no grocer from here, the cheat alone (bot.fed).
-      if (k % 25 === 0 && g.s.food < 2000) await B.fed({ low: 2000, buy: false });
+      // Food on the way (a voyage, a long walk): the cheat where the run takes it; else, out in Britannia with the purse
+      // for it, the grocer (grid run 1, 2026-12-16: starving for 130,000 moves with 306 gold, never sent to buy).
+      if (k % 25 === 0 && g.s.food < 2000)
+        await B.fed({ low: 2000, buy: !B.playerCheats() && !feeding && !g.town && !g.inDungeon && !B.ship() });
       // Poisoned or low between fights: patched up by the cheat where the run takes them (bot.patched).
       await B.patched();
       // A member fallen: to a healer before another step (the full run of 2026-12-12 walked on with six of eight dead).
-      if (!mending && !g.town && !g.battle && B.mend && g.s.members.slice(0, g.s.size).some((m) => m.status === 'D')) {
+      // Not again for a while where the last could not raise them (grid run 1: a purse too thin for the healer, and each
+      // step's mend a grind for gold of its own - 137,000 moves of it).
+      if (
+        !mending &&
+        !g.town &&
+        !g.battle &&
+        B.mend &&
+        g.s.moves - deadMendAt > 3000 &&
+        g.s.members.slice(0, g.s.size).some((m) => m.status === 'D')
+      ) {
         await B.mend();
+        if (g.s.members.slice(0, g.s.size).some((m) => m.status === 'D')) deadMendAt = g.s.moves;
         way = [];
         at = null;
         if (there()) return true;
@@ -2869,6 +2881,8 @@
    * the grocer's where the purse pays (bot.provision: `buy`). Never in a fight. The food after.
    */
   let funding = false;
+  let feeding = false;
+  let deadMendAt = -Infinity;
   B.fed = async ({ low = 5000, buy = true } = {}) => {
     const s = g.s;
     if (s.food >= low || g.battle || !alive()) return s.food;
@@ -2885,7 +2899,14 @@
         funding = false;
       }
     }
-    if (!B.playerCheats() && buy && s.gold > 60 && B.provision) await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
+    if (!B.playerCheats() && buy && s.gold > 60 && B.provision && !feeding) {
+      feeding = true;
+      try {
+        await B.provision({ food: 400, torches: 0, keys: 0, reserve: 30 });
+      } finally {
+        feeding = false;
+      }
+    }
     for (let i = 0; i < 4 && s.food < low && B.playerCheats() && !g.battle; i++) await B.cheat(/^Food \+100$/);
     if (s.food < low) B.note('hungry', { food: Math.floor(s.food / 100), gold: s.gold });
     return s.food;
@@ -2911,11 +2932,13 @@
     // The poisoned cured by Cure where it is mixed, before a healer's gold.
     if (B.cureAll && s.members.slice(0, s.size).some((m) => m.status === 'P')) await B.cureAll();
     const mem = () => s.members.slice(0, s.size);
-    // The dead raised by a healer, the purse filled first where it is short, in every mode (grid run 4, 2026-12-16:
-    // Classic's dead companion taken to Serpent's Hold's healer with 91 gold every step, 14,000 moves of it): the Gold
-    // cheat where the rules allow it (bot.playerCheats), else the grind's fights (bot.funds).
+    // The dead raised by a healer, the purse filled first by the Gold cheat where it is short, where the rules take the
+    // cheats (grid run 4, 2026-12-16: Classic's dead companion taken to Serpent's Hold's healer with 91 gold every step,
+    // 14,000 moves of it). Modern's purse comes of its fights (bot.karmaQuest's): a grind for it here took every walk
+    // (grid run 1: the grocer never reached, the party starving with 306 gold for 160,000 moves).
     const dead = mem().filter((m) => m.status === 'D').length;
-    if (dead && s.gold < 300 * dead && !funding) await B.funds({ low: 300 * dead, want: 300 * dead + 100, keep: 'mend-funds' });
+    if (dead && B.playerCheats() && s.gold < 300 * dead && !funding)
+      await B.funds({ low: 300 * dead, want: 300 * dead + 100, keep: 'mend-funds' });
     const needs = () => mem().some((m) => m.status === 'D' || m.status === 'P');
     const low = () => mem().some((m) => m.status !== 'D' && m.hp < m.maxHp * below);
     if (!needs() && !low()) return 'well';
@@ -5699,6 +5722,12 @@
       return parts.every((p) => lv?.some((t, i) => t === 0xdf && ((i & 7) === 3 ? 1 : (i & 7) < 3 ? 0 : 2) === p));
     };
     const local = [0x11, 0x12, 0x13, 0x14, 0x15, 0x16].find((l) => B.region(...B.square(l)) === here && altarsIn(l));
+    // Below in a dungeon without the altars wanted (a run resumed in Despise): up and out first, X-it where mixed.
+    if (g.inDungeon && g.s.location !== 0x17 && !altarsIn(g.s.location)) {
+      if (g.s.mixtures[B.spellIndex('X-it')] > 0) await B.cast('X-it');
+      if (g.inDungeon) await B.dungeon([{ out: true }]);
+      if (g.inDungeon) return 'stuck below';
+    }
     // Below already (taken up there): on from where the party stands.
     // Tried again where a fight on the way or the horse turned the party from the door (Story's and Modern's runs gave
     // up here twice, a step from Despise's).
