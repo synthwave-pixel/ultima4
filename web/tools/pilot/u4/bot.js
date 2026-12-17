@@ -894,6 +894,25 @@
         return true;
       }
     }
+    // A parked ship the cannons may not sink (Modern, Story) in the way: off this one and aboard that one (grid run
+    // 1, 2026-12-16: walled in an inlet by the Abyss's isle, a voyage failed over and over while the party starved).
+    if (g.options.rules !== 'classic')
+      for (const [d, dx, dy] of DIRS) {
+        const [x, y] = [(g.s.x + dx) & 0xff, (g.s.y + dy) & 0xff];
+        let t = -1;
+        for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) t = n.baseTile[i];
+        if (t < 0x10 || t > 0x13) continue;
+        if (!(await B.cmd(/^(X-it|Disembark)$/))) return false;
+        await B.toPrompt();
+        await B.step(d);
+        await B.toPrompt();
+        if (g.s.x === x && g.s.y === y) {
+          await B.cmd(/^Board$/);
+          await B.toPrompt();
+        }
+        B.note('ship swapped', { at: [g.s.x, g.s.y], aboard: B.ship() });
+        return B.ship();
+      }
     return false;
   };
   /**
