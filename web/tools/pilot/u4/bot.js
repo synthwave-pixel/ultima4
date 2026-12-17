@@ -488,7 +488,9 @@
    * estimated from how much each gave): times taken, and the gold and food (rations) they brought.
    */
   const tally = (label, before) => {
-    const name = String(label).replace(/^\/\^?|\$?\/[a-z]*$/g, '');
+    const name = String(label)
+      .replace(/^\/\^?|\$?\/[a-z]*$/g, '')
+      .replace(/\\/g, '');
     const row = ((B.log.cheats ??= {})[name] ??= { n: 0, gold: 0, food: 0 });
     row.n++;
     row.gold += Math.max(0, g.s.gold - before.gold);
