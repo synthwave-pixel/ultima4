@@ -154,7 +154,7 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   const karma = g.options.rules !== 'classic';
   const stats = karma ? statLines(g, v) : [];
   if (karma) {
-    const bands = poolBands(readVirtue(g.karma, buildSources(g.data), v, s.members[0].cls), g.karma.starts[v]);
+    const bands = poolBands(readVirtue(g.karma, buildSources(g.data), v, s.members[0].cls));
     read.push(
       { text: '', dim: false },
       { text: `In word: ${bands.word}`, dim: false },

@@ -38,8 +38,13 @@ export interface Source {
   weight?: number;
   /** Paid only after the virtue's elevation (the Abyss): it pays, but is in no offer. */
   late?: boolean;
-  /** Paid, but in no offer (Honor's finds, Valor's depths, the skull cast). */
+  /** Paid, but in no offer (the skull cast): held as a once-only source's, uncapped. */
   bonus?: boolean;
+  /**
+   * Had along the way, in no offer (Honesty's trades, Honor's finds, Valor's depths): it fills at most half a part,
+   * and never past full (karma/model.ts).
+   */
+  incidental?: boolean;
   /**
    * What it pays besides, as a bonus to virtues outside its offer (paid, in no offer): Humility's share of the bell, book
    * and candle, the virtue of no principle (the owner's, 2026-11-30).
@@ -98,44 +103,44 @@ export type Wrong =
  * answered truly, the vendor repaid), or atoned at the virtue's shrine.
  */
 export const WRONGS: Record<Wrong, { pays: readonly Pay[]; mend: 'putRight' | 'atoned' }> = {
-  boast: { pays: [[HUMILITY, -4]], mend: 'putRight' },
-  lie: { pays: [[HONESTY, -3]], mend: 'putRight' },
+  boast: { pays: [[HUMILITY, -8]], mend: 'putRight' },
+  lie: { pays: [[HONESTY, -6]], mend: 'putRight' },
   vendor: {
     pays: [
-      [HONESTY, -4],
-      [JUSTICE, -2],
-      [HONOR, -2],
+      [HONESTY, -8],
+      [JUSTICE, -4],
+      [HONOR, -4],
     ],
     mend: 'putRight',
   },
   townChest: {
     pays: [
-      [HONESTY, -3],
-      [JUSTICE, -3],
-      [HONOR, -3],
+      [HONESTY, -6],
+      [JUSTICE, -6],
+      [HONOR, -6],
     ],
     mend: 'atoned',
   },
   attackInnocent: {
     pays: [
-      [COMPASSION, -8],
-      [JUSTICE, -5],
-      [HONOR, -5],
+      [COMPASSION, -16],
+      [JUSTICE, -10],
+      [HONOR, -10],
     ],
     mend: 'atoned',
   },
-  judeBroken: { pays: [[HONOR, -10]], mend: 'atoned' },
-  killCreature: { pays: [[COMPASSION, -2]], mend: 'atoned' },
+  judeBroken: { pays: [[HONOR, -20]], mend: 'atoned' },
+  killCreature: { pays: [[COMPASSION, -4]], mend: 'atoned' },
   killTownsman: {
     pays: [
-      [COMPASSION, -5],
-      [JUSTICE, -5],
+      [COMPASSION, -10],
+      [JUSTICE, -10],
     ],
     mend: 'atoned',
   },
-  cheat: { pays: [[HONESTY, -1]], mend: 'atoned' },
-  fleeUnhurt: { pays: [[VALOR, -2]], mend: 'atoned' },
-  battleLost: { pays: [[VALOR, -2]], mend: 'atoned' },
+  cheat: { pays: [[HONESTY, -2]], mend: 'atoned' },
+  fleeUnhurt: { pays: [[VALOR, -4]], mend: 'atoned' },
+  battleLost: { pays: [[VALOR, -4]], mend: 'atoned' },
 };
 
 /** The pledges ("dost thou seek / strive for ..."), by virtue, as "<place>.<record>": Yes pays the virtue 4. */
@@ -480,7 +485,7 @@ export function buildSources(data: U4Data): Sources {
   const shops = data.exe.shops;
   for (let where = 1; where <= PLACES; where++)
     if (SHOP_KINDS.some((k) => shops[k].byPlace[where - 1] > 0))
-      act(`trade:${where}`, [[HONESTY, 1]], `An honest trade: ${placeName(where)}`, { where, bonus: true });
+      act(`trade:${where}`, [[HONESTY, 1]], `An honest trade: ${placeName(where)}`, { where, incidental: true });
   for (let v = 0; v < 8; v++) {
     act(`shrine:${v}`, [[SPIRITUALITY, 1]], `A cycle at the Shrine of ${virtueName(v)}`);
     act(`hawkwind:${v}`, [[SPIRITUALITY, 1]], `Hawkwind asked of ${virtueName(v)}`);
@@ -567,9 +572,9 @@ export function buildSources(data: U4Data): Sources {
     if (f.startsWith('stone')) return `the ${data.exe.items.stoneColours[n].toLowerCase()} stone`;
     return f;
   };
-  for (const f of FINDS) deed(`find:${f}`, [[HONOR, 1]], `Found: ${found(f)}`, { bonus: true });
+  for (const f of FINDS) deed(`find:${f}`, [[HONOR, 1]], `Found: ${found(f)}`, { incidental: true });
   for (let d = 0; d < DUNGEONS; d++)
-    for (const z of DEPTHS) deed(`depth:${d}:${z}`, [[VALOR, 1]], `${placeName(17 + d)}, level ${z} first reached`, { bonus: true });
+    for (const z of DEPTHS) deed(`depth:${d}:${z}`, [[VALOR, 1]], `${placeName(17 + d)}, level ${z} first reached`, { incidental: true });
 
   const sources: Sources = { all, byId: new Map(all.map((s) => [s.id, s])) };
   built.set(data, sources);

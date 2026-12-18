@@ -26,9 +26,6 @@ import { readVirtue, type VirtueReading } from './model.ts';
 import { ASKERS, buildSources, QUEST_VIRTUES, WRONGS, type Source, type Wrong } from './sources.ts';
 import { owedTo } from './vendors.ts';
 
-const ACTION_FULL = 37;
-/** Under it, actions read Fallen. */
-const FALLEN = 0;
 const FULL_METER = 99;
 
 /** A word or deed pool's fill in words: none, some, a third, two thirds, full. */
@@ -39,24 +36,9 @@ function fillWord(fill: number): string {
   return fill > 0 ? 'Begun' : 'Untried';
 }
 
-/**
- * A virtue's three pools in words: words and deeds by fill (Untried, Begun, Growing, Strong, Full); actions by A against
- * the virtue's start (Fallen under 0, Faltering under the start, Steady, Upright three quarters of the way from the
- * start to 37, Exemplary at 37 - checked first).
- */
-export function poolBands(r: VirtueReading, start: number): { word: string; action: string; deed: string } {
-  const A = r.action.A;
-  const action =
-    A >= ACTION_FULL
-      ? 'Exemplary'
-      : A < FALLEN
-        ? 'Fallen'
-        : A < start
-          ? 'Faltering'
-          : A >= start + (3 / 4) * (ACTION_FULL - start)
-            ? 'Upright'
-            : 'Steady';
-  return { word: fillWord(r.word.fill), action, deed: fillWord(r.deed.fill) };
+/** A virtue's three parts in words, each by its fill: Untried, Begun, Growing, Strong, Full. */
+export function poolBands(r: VirtueReading): { word: string; action: string; deed: string } {
+  return { word: fillWord(r.word.fill), action: fillWord(r.action.fill), deed: fillWord(r.deed.fill) };
 }
 
 const virtueName = (g: U4Game, v: number): string => g.data.exe.names[151 + v];
@@ -218,10 +200,10 @@ function deedHint(g: U4Game, s: Source): Hint {
   }
 }
 
-/** Whether source `s` pays virtue v, and is in its pool's offer (neither late nor bonus) and neither done nor forfeit. */
+/** Whether source `s` pays virtue v, and is in its pool's offer (neither late, bonus nor incidental) and neither done nor forfeit. */
 function open(g: U4Game, s: Source, v: number): boolean {
   const rec = g.karma;
-  if (s.late || s.bonus || !s.pays.some(([pv]) => pv === v)) return false;
+  if (s.late || s.bonus || s.incidental || !s.pays.some(([pv]) => pv === v)) return false;
   if (s.id === `d:companion:${g.s.members[0].cls}`) return false; // the Avatar's own calling's never joins
   if (MISFORTUNES.has(s.id)) return false; // bad luck that pays comes of play, never sought
   return !rec.done.includes(s.id) && !rec.forfeit.includes(s.id);
@@ -267,8 +249,8 @@ function hints(g: U4Game, v: number): Hint[] {
     }
   if (!QUEST_VIRTUES.has(v)) {
     const repeat = REPEAT_HINT[v];
-    if (r.action.A < ACTION_FULL && repeat) out.push(whole('elsewhere', repeat));
-  } else if ((r.action.fill ?? 1) < 1) {
+    if (r.action.fill < 1 && repeat) out.push(whole('elsewhere', repeat));
+  } else if (r.action.fill < 1) {
     const acts = pool('action');
     const grouped = new Set<Source>();
     for (const f of IN_PLACE)

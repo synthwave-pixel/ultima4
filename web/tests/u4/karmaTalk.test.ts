@@ -19,6 +19,7 @@ import { FakePlatform, keys } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 import { meterOf } from '../../src/u4/game/karma/engine.ts';
+import { actionPoints } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 const src = buildSources(data);
@@ -117,7 +118,7 @@ const written = (text: string, after: string, word: string): number => {
 /** A text's first word, as it is written (the 1985 breaks spaces). */
 const firstWord = (t: string): string => t.trim().split(/\s+/)[0];
 
-const raw = (g: U4Game, v: number): number => readVirtue(g.karma, src, v, g.s.members[0].cls).word.raw;
+const raw = (g: U4Game, v: number): number => readVirtue(g.karma, src, v, g.s.members[0].cls).word.once;
 
 describe('the verdicts (karma/answers.ts verdict)', () => {
   it('judges each kind of asker as the spec rules', () => {
@@ -186,11 +187,11 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     const a = at(12, 1);
     const ask = topic(a, 1);
     await talk(a, ask, 'y');
-    expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBe(4);
+    expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBe(8);
     expect(a.g.karma.forfeit).toContain('w:12.1');
     expect(a.runs()).toEqual([Colour.virtueDown]);
     await talk(a, ask, 'y'); // lying on: nothing more
-    expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBe(4);
+    expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBe(8);
     await talk(a, ask, 'n');
     expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBeUndefined();
     expect(a.g.karma.open).not.toContain('boast:12.1');
@@ -239,7 +240,7 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     const a = at(8, 3);
     await talk(a, topic(a, 3), 'y');
     expect(a.g.karma.forfeit).toContain('w:8.3');
-    expect(a.g.karma.debt[HONESTY]['lie:8.3']).toBe(3);
+    expect(a.g.karma.debt[HONESTY]['lie:8.3']).toBe(6);
     a.g.karma.counts.townChests = 1;
     await talk(a, topic(a, 3), 'y'); // now true: put right, no word
     expect(a.g.karma.debt[HONESTY]['lie:8.3']).toBeUndefined();
@@ -254,7 +255,7 @@ describe('a question answered: truth, or a lie and then the truth', () => {
   it('puts 2.7’s lying Yes right once the Yes has become true (the first Eighth)', () => {
     const { g } = at(2, 7);
     answered(g, '2.7', true, () => {});
-    expect(g.karma.debt[HONESTY]['lie:2.7']).toBe(3);
+    expect(g.karma.debt[HONESTY]['lie:2.7']).toBe(6);
     g.karma.elevated[HONOR] = true;
     answered(g, '2.7', true, () => {});
     expect(g.karma.debt[HONESTY]).toEqual({});
@@ -385,7 +386,7 @@ describe('the beggars', () => {
     await talkTo(a.g, 'E');
     expect(a.g.karma.done).toContain('a:alms:6.16');
     expect(a.g.karma.done).not.toContain('a:almsPromised:6.16');
-    expect(a.g.karma.earned[COMPASSION]).toBe(3);
+    expect(actionPoints(a.g, COMPASSION)).toBe(3);
     expect(src.byId.get('a:alms:6.16')!.pays).toEqual([
       [COMPASSION, 3],
       [SACRIFICE, 1],
@@ -396,11 +397,11 @@ describe('the beggars', () => {
     b.p.keys.push(...keys(`${topic(b, SPRITE)}\r`, 'y\r', 'give\r'), K.Up, Pad.A, K.Enter);
     await talkTo(b.g, 'E');
     expect(b.g.karma.done).toEqual(expect.arrayContaining(['a:alms:6.16', 'a:almsPromised:6.16']));
-    expect(b.g.karma.earned[COMPASSION]).toBe(4);
+    expect(actionPoints(b.g, COMPASSION)).toBe(4);
     // Given again, nothing more.
     b.p.keys.push(...keys('give\r'), K.Up, Pad.A, K.Enter);
     await talkTo(b.g, 'E');
-    expect(b.g.karma.earned[COMPASSION]).toBe(4);
+    expect(actionPoints(b.g, COMPASSION)).toBe(4);
   });
 
   it('pays as promised only where the plea’s Yes came before the first gift', async () => {
@@ -446,7 +447,7 @@ describe('the beggars', () => {
     a.p.keys.push(...keys('give\r'), K.Up, Pad.A, K.Enter);
     await talkTo(a.g, 'E');
     expect(a.g.karma.done).toContain('a:almsAll');
-    expect(a.g.karma.earned[JUSTICE]).toBe(3);
+    expect(actionPoints(a.g, JUSTICE)).toBe(3);
   });
 
   it('pays a prisoner heard', async () => {

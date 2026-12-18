@@ -8,8 +8,8 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { pay, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { meters } from '../../src/u4/game/karma/model.ts';
 import { upgradeKarma } from '../../src/u4/game/karma/migrate.ts';
-import { buildSources, QUEST_VIRTUES } from '../../src/u4/game/karma/sources.ts';
-import type { KarmaRecord } from '../../src/u4/game/karma/record.ts';
+import { buildSources } from '../../src/u4/game/karma/sources.ts';
+import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { ITEM } from '../../src/u4/game/search.ts';
 import { PLACE_FILES } from '../../src/u4/game/town.ts';
@@ -93,7 +93,6 @@ describe('a save from before the record (saves.ts restoreU4, karma/migrate.ts)',
       const open = [...never].filter((id) => src.byId.has(id) && !g.karma.done.includes(id) && !g.karma.forfeit.includes(id));
       expect(open, `class ${cls}`).toEqual([]);
       for (const x of src.all) if (!x.late && !never.has(x.id)) pay(g, x.id, say);
-      for (const v of VIRTUES) if (!QUEST_VIRTUES.has(v)) g.karma.earned[v] = 37 - g.karma.starts[v];
       expect(meters(g.karma, src, cls), `class ${cls}`).toEqual(Array<number>(8).fill(99));
     }
   });
@@ -234,5 +233,22 @@ describe('a record from before the two tracks (karma/migrate.ts upgradeKarma)', 
     expect(up.version).toBe(2);
     const v2 = { ...up };
     expect(upgradeKarma(v2, g.s)).toEqual(up);
+  });
+  it('brings a version-1 record to the new scale: starts halved from 20, debts doubled, the mark one use, no earned', () => {
+    const g = new U4Game(data, new FakePlatform());
+    const raw = {
+      ...oldRecord(),
+      starts: [35, 20, 25, 20, 20, 20, 20, 20],
+      debt: [{ 'lie:13.12': 3 }, {}, {}, {}, {}, {}, {}, {}],
+      mark: 1,
+      earned: [0, 0, 12, 0, 0, 0, 0, 0],
+    };
+    const up = upgradeKarma(raw, g.s) as Record<string, unknown>;
+    const rec = validKarmaRecord(up, () => newKarmaRecord(startsForClass(0)));
+    expect(rec.starts).toEqual([7.5, 0, 2.5, 0, 0, 0, 0, 0]);
+    expect(rec.debt[0]['lie:13.12']).toBe(6);
+    expect(rec.mark).toBe(5);
+    expect('earned' in up).toBe(false);
+    expect('earned' in rec).toBe(false);
   });
 });

@@ -121,7 +121,9 @@ export function dropRetired(rec: KarmaRecord, src: Sources): void {
  * version-2 record) passed on as it is. Version 1 kept both tracks in one place: where the new model was live, PARTY.SAV's
  * eight bytes held its meters and the record held Classic's numbers. Parted (the owner's, 2026-12-18), the bytes are
  * Classic's alone: Classic's numbers go back into `s.karma` (an Eighth the record held as 0), and `live` and `classic`
- * go.
+ * go. The scale changed with it (karma/model.ts): a start of 20 + 5 a pick becomes 2.5 a pick, each wrong's entry is
+ * doubled as the wrongs were, the skull's once-only mark of 1 becomes one use's 5, and the action virtues' earned value
+ * goes (their repeatables' counts are kept, and read now).
  */
 export function upgradeKarma(raw: unknown, s: Party): unknown {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
@@ -138,5 +140,15 @@ export function upgradeKarma(raw: unknown, s: Party): unknown {
     }
   delete out.live;
   delete out.classic;
+  const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+  if (Array.isArray(o.starts)) out.starts = o.starts.map((x: unknown) => (num(x) ? Math.max(0, (x - 20) / 2) : x));
+  if (Array.isArray(o.debt))
+    out.debt = o.debt.map((d: unknown) =>
+      d && typeof d === 'object' && !Array.isArray(d)
+        ? Object.fromEntries(Object.entries(d as Record<string, unknown>).map(([k, n]) => [k, num(n) ? n * 2 : n]))
+        : d,
+    );
+  if (o.mark === 1) out.mark = 5;
+  delete out.earned;
   return out;
 }

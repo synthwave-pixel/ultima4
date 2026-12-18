@@ -1,46 +1,58 @@
 /**
  * karma/model.ts
  *
- * Story's and Modern's karma, the record read as eight meters (the spec's "The model"): each virtue's word, action and
- * deed pools filled by share with the guard, its debt, forgiveness, the skull's mark, and the meter. Pure: the record
- * and the source table in, numbers out; the engine (engine.ts) keeps the record.
+ * Story's and Modern's karma, the record read as eight meters (docs/superpowers/specs/2026-12-18-u4-karma-rework-design.md,
+ * "The scale"). Each virtue starts at its gypsy bump (0 to 7.5) and fills three parts - talk 20, actions 40, deeds 40 -
+ * each by its share of what the game offers it, two thirds of an offer counting as full and a part overflowing to twice
+ * full; what is had incidentally (trades, finds, depths, the action virtues' repeatables) fills at most half a part and
+ * never past full. The good is capped at 99; then the wrongs' debt and the skull's mark come off, the meter -99 to 99.
+ * Pure: the record and the source table in, numbers out; the engine (engine.ts) keeps the record.
  */
 
 import type { KarmaRecord } from './record.ts';
-import { QUEST_VIRTUES, type Pool, type Sources } from './sources.ts';
+import { REPEATS, type Pool, type Repeatable, type Sources } from './sources.ts';
 
-/** A pool's reading: weighted points held, offered and still open; the bar (the guard); fill; its share and surplus. */
+/**
+ * A part's reading: weighted points of once-only sources done (`once`) and of incidental ones (`incidental`), what the
+ * game offers and what is still open, the bar (two thirds of the offer, or less where little is left), the fill and the
+ * share of the part's full marks.
+ */
 export interface PoolReading {
-  raw: number;
+  once: number;
+  incidental: number;
   offered: number;
   open: number;
   bar: number;
   fill: number;
   share: number;
-  surplus: number;
 }
 
 export interface VirtueReading {
   v: number;
   word: PoolReading;
+  action: PoolReading;
   deed: PoolReading;
-  /** A = s + E - X; `debt` is X (capped so A is never under -33); `fill` a quest virtue's only. */
-  action: { A: number; share: number; debt: number; fill?: number; surplus: number };
-  /** The surplus left after forgiveness (what covers the mark). */
-  surplus: number;
-  /** The mark left uncovered (what comes off the meter). */
+  /** The start and the three shares, capped at 99. */
+  good: number;
+  /** The wrongs' debt still owed (karma/engine.ts never lets it take the meter under -99). */
+  debt: number;
+  /** The skull's mark (0-99), off every virtue. */
   mark: number;
-  /** 1-99, or 0 for an Eighth. */
+  /** -99 to 99: good less debt and mark. An Eighth reads its number (karma/eighths.ts says it is one). */
   meter: number;
 }
 
-const FULL_WORD = 25;
-const DEED_START = 25;
-const DEED_SPAN = 12;
-const ACTION_FULL = 37;
-const ACTION_FLOOR = -33;
-/** The share of an offer that fills a pool. */
+/** A part's full marks. */
+export const FULL: Readonly<Record<Pool, number>> = { word: 20, action: 40, deed: 40 };
+/** A part's fill at most: twice full. */
+const OVERFLOW = 2;
+/** What incidental points fill at most: half a part. */
+const INCIDENTAL = 0.5;
+/** The share of an offer that fills a part. */
 const BAR = 2 / 3;
+/** The meter's ends. */
+export const TOP = 99;
+export const FLOOR = -99;
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 
@@ -52,37 +64,47 @@ export function debtOf(rec: KarmaRecord, v: number): number {
 }
 
 /**
- * Pool `pool` of virtue v: raw (every source done, bonus and late ones too, and bonus pays), offered (neither bonus nor late), open
- * (offered, neither done nor forfeit), each weighted, and the bar `min(2/3 x offered, raw + open)`. The Avatar's own
- * class companion never joins, so it is in no offer. A bar of 0 (nothing held and nothing left) is full by the guard.
+ * Part `pool` of virtue v. `once`: the weighted points of every done source not incidental (late, bonus and bonus pays
+ * too); `incidental`: the done incidental sources' and, for actions, the repeatables counted. `offered` leaves out late,
+ * bonus and incidental sources and the Avatar's own class companion (who never joins); `open` is the offered still
+ * neither done nor forfeit. A bar of 0 (nothing offered, or nothing held and nothing left) reads full.
  */
 function fillOf(
+  rec: KarmaRecord,
   src: Sources,
   done: ReadonlySet<string>,
   forfeit: ReadonlySet<string>,
   pool: Pool,
   v: number,
   avatarClass: number,
-): Omit<PoolReading, 'share' | 'surplus'> {
+): Omit<PoolReading, 'share'> {
   const own = `d:companion:${avatarClass}`;
-  let raw = 0;
+  let once = 0;
+  let incidental = 0;
   let offered = 0;
   let open = 0;
   for (const s of src.all) {
     if (s.pool !== pool) continue;
-    // A bonus pay (Humility's of the bell, book and candle): raw alone, as a bonus source's.
+    // A bonus pay (Humility's of the bell, book and candle): held, in no offer.
     const extra = s.bonusPays?.find(([pv]) => pv === v);
-    if (extra && done.has(s.id)) raw += extra[1] * (s.weight ?? 1);
+    if (extra && done.has(s.id)) once += extra[1] * (s.weight ?? 1);
     const pay = s.pays.find(([pv]) => pv === v);
     if (!pay) continue;
     const pts = pay[1] * (s.weight ?? 1);
-    if (done.has(s.id)) raw += pts;
-    if (s.late || s.bonus || s.id === own) continue;
+    if (done.has(s.id)) {
+      if (s.incidental) incidental += pts;
+      else once += pts;
+    }
+    if (s.late || s.bonus || s.incidental || s.id === own) continue;
     offered += pts;
     if (!done.has(s.id) && !forfeit.has(s.id)) open += pts;
   }
-  const bar = Math.min(BAR * offered, raw + open);
-  return { raw, offered, open, bar, fill: bar > 0 ? raw / bar : 1 };
+  if (pool === 'action')
+    for (const [kind, pays] of Object.entries(REPEATS) as [Repeatable, (typeof REPEATS)[Repeatable]][])
+      for (const [pv, pts] of pays) if (pv === v) incidental += (rec.counts[kind] ?? 0) * pts;
+  const bar = Math.min(BAR * offered, once + open);
+  const fill = bar > 0 ? Math.min(OVERFLOW, once / bar + Math.min(INCIDENTAL, incidental / bar, Math.max(0, 1 - once / bar))) : 1;
+  return { once, incidental, offered, open, bar, fill };
 }
 
 function read(
@@ -93,34 +115,18 @@ function read(
   v: number,
   avatarClass: number,
 ): VirtueReading {
-  const w = fillOf(src, done, forfeit, 'word', v, avatarClass);
-  const word: PoolReading = { ...w, share: FULL_WORD * Math.min(1, w.fill), surplus: FULL_WORD * Math.max(0, w.fill - 1) };
-  const d = fillOf(src, done, forfeit, 'deed', v, avatarClass);
-  const deed: PoolReading = { ...d, share: DEED_START + DEED_SPAN * Math.min(1, d.fill), surplus: DEED_SPAN * Math.max(0, d.fill - 1) };
-
-  // Actions: A = s + E - X, X never taking A under -33.
-  const s = rec.starts[v];
-  const room = ACTION_FULL - s;
-  let E: number;
-  let fill: number | undefined;
-  let actionSurplus = 0;
-  if (QUEST_VIRTUES.has(v)) {
-    fill = fillOf(src, done, forfeit, 'action', v, avatarClass).fill;
-    E = room * Math.min(1, fill);
-    actionSurplus = room * Math.max(0, fill - 1);
-  } else E = clamp(rec.earned[v], 0, Math.max(0, room));
-  const X = Math.min(debtOf(rec, v), s + E - ACTION_FLOOR);
-  const A = s + E - X;
-
-  // Forgiveness: while A is under 0 the surplus brings it toward 0, never above; what is left covers the mark.
-  const surplus = word.surplus + deed.surplus + actionSurplus;
-  const share = A >= 0 ? Math.min(ACTION_FULL, A) : Math.min(0, A + surplus);
-  const left = A >= 0 ? surplus : Math.max(0, surplus + A);
-  const mark = Math.max(0, rec.mark - left);
-  const meter = rec.elevated[v] ? 0 : clamp(Math.round(word.share + share + deed.share - mark), 1, 99);
-
-  const action = { A, share, debt: X, ...(fill === undefined ? {} : { fill }), surplus: actionSurplus };
-  return { v, word, deed, action, surplus: left, mark, meter };
+  const part = (pool: Pool): PoolReading => {
+    const p = fillOf(rec, src, done, forfeit, pool, v, avatarClass);
+    return { ...p, share: FULL[pool] * p.fill };
+  };
+  const word = part('word');
+  const action = part('action');
+  const deed = part('deed');
+  const good = Math.min(TOP, rec.starts[v] + word.share + action.share + deed.share);
+  const debt = debtOf(rec, v);
+  const mark = rec.mark;
+  const meter = clamp(Math.round(good - debt - mark), FLOOR, TOP);
+  return { v, word, action, deed, good, debt, mark, meter };
 }
 
 /** Virtue v's reading; `avatarClass` (g.s.members[0].cls) is the virtue whose companion never joins. */
@@ -128,7 +134,7 @@ export function readVirtue(rec: KarmaRecord, src: Sources, v: number, avatarClas
   return read(rec, src, new Set(rec.done), new Set(rec.forfeit), v, avatarClass);
 }
 
-/** The eight meters: 1-99 each, 0 where the virtue is an Eighth. */
+/** The eight meters, -99 to 99 each. */
 export function meters(rec: KarmaRecord, src: Sources, avatarClass: number): number[] {
   const done = new Set(rec.done);
   const forfeit = new Set(rec.forfeit);

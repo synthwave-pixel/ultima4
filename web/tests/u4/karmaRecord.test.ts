@@ -20,7 +20,7 @@ beforeAll(() => {
 });
 afterAll(() => useStore());
 
-const STARTS = [20, 25, 30, 35, 20, 20, 25, 20];
+const STARTS = [0, 2.5, 5, 7.5, 0, 0, 2.5, 0];
 
 describe('the karma record (karma/record.ts)', () => {
   it('starts empty: no ids, counters at 0, four vendors owed nothing, no mark, version 2 (no Classic numbers kept)', () => {
@@ -28,7 +28,6 @@ describe('the karma record (karma/record.ts)', () => {
     expect(r.starts).toEqual(STARTS);
     expect(r.starts).not.toBe(STARTS); // copied
     expect([r.done, r.forfeit, r.open]).toEqual([[], [], []]);
-    expect(r.earned).toEqual(Array(8).fill(0));
     expect(r.debt).toEqual(Array.from({ length: 8 }, () => ({})));
     expect(Object.keys(r.counts).length).toBeGreaterThan(0);
     expect(Object.values(r.counts).every((n) => n === 0)).toBe(true);
@@ -44,16 +43,15 @@ describe('the karma record (karma/record.ts)', () => {
     const fallback = (): KarmaRecord => newKarmaRecord(STARTS);
     expect(validKarmaRecord(undefined, fallback)).toEqual(fallback());
     expect(validKarmaRecord('junk', fallback)).toEqual(fallback());
-    const sound = newKarmaRecord([35, 20, 20, 20, 20, 20, 20, 20]);
+    const sound = newKarmaRecord([7.5, 0, 0, 0, 0, 0, 0, 0]);
     sound.done.push('w:10.1', 'd:rune:5');
     sound.forfeit.push('w:12.1');
     sound.open.push('12.1');
-    sound.earned[2] = 4;
     sound.debt[7] = { 'boast:12.1': 4 };
     sound.counts.victory = 12;
     sound.vendors[1] = { owed: 10, honest: true };
     sound.elevated[5] = true;
-    sound.mark = 1;
+    sound.mark = 15;
     const back = validKarmaRecord(JSON.parse(JSON.stringify(sound)), fallback);
     expect(back).toEqual(sound);
     // Junk: unknown fields gone; a field of the wrong shape the fallback's; sound entries kept beside junk ones.
@@ -66,7 +64,7 @@ describe('the karma record (karma/record.ts)', () => {
       counts: { victory: 3, nope: 'x', negative: -2, half: 1.5 },
       vendors: [{ owed: -1, honest: true }, 'x', { owed: 4, honest: 'yes' }, { owed: 6, honest: false }],
       elevated: [true, 'x', false, false, false, false, false, false],
-      mark: 7,
+      mark: 100,
     };
     const kept = validKarmaRecord(junk, fallback);
     expect('extra' in kept).toBe(false);
@@ -100,7 +98,7 @@ describe('the karma record (karma/record.ts)', () => {
     expect(back.karma).toEqual(g.karma);
   });
 
-  it("starts a save from before the record anew: 35 for the Avatar's class's virtue, 20 the rest, PARTY.SAV's karma left Classic's", () => {
+  it("starts a save from before the record anew: 7.5 for the Avatar's class's virtue, 0 the rest, PARTY.SAV's karma left Classic's", () => {
     const g = new U4Game(data, new FakePlatform());
     g.s.members[0].cls = 5; // a paladin
     g.s.karma = [60, 55, 50, 50, 50, 0, 70, 45];
@@ -108,7 +106,7 @@ describe('the karma record (karma/record.ts)', () => {
     delete old.karma;
     const back = new U4Game(data, new FakePlatform());
     restoreU4(back, parseU4(JSON.stringify(old)));
-    expect(back.karma.starts).toEqual([20, 20, 20, 20, 20, 35, 20, 20]);
+    expect(back.karma.starts).toEqual([0, 0, 0, 0, 0, 7.5, 0, 0]);
     expect(back.s.karma.slice(0, 8)).toEqual([60, 55, 50, 50, 50, 0, 70, 45]);
     // Begun empty, then filled in from what the save proves (karma/migrate.ts): Honor's Eighth its rune, shrine, cycle and
     // mantra; nothing else.
@@ -123,7 +121,7 @@ describe('the karma record (karma/record.ts)', () => {
     const picks = reading.karma.map((k) => (k - 50) / 5);
     expect(picks.reduce((a, b) => a + b, 0)).toBe(7);
     expect(picks[5]).toBe(3);
-    expect(startsOf(reading)).toEqual(picks.map((p) => 20 + 5 * p));
+    expect(startsOf(reading)).toEqual(picks.map((p) => 2.5 * p));
   });
 
   it("is a new character's own: forgetting the last character leaves the new one's record", () => {

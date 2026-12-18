@@ -13,17 +13,17 @@
 import type { U4Game } from '../game.ts';
 import { sayInTint, tintSince } from './tint.ts';
 import { paidXp } from '../questXp.ts';
-import { debtOf, readVirtue } from './model.ts';
+import { debtOf, FLOOR, readVirtue, TOP } from './model.ts';
 import { addOnce, type KarmaRecord } from './record.ts';
-import { buildSources, QUEST_VIRTUES, REPEATS, WRONGS, type Repeatable, type Sources, type Wrong } from './sources.ts';
+import { buildSources, WRONGS, type Repeatable, type Sources, type Wrong } from './sources.ts';
 
 export type Say = (text: string) => void;
 
 const VIRTUES = 8;
-const ACTION_FULL = 37;
-const ACTION_FLOOR = -33;
 /** What a cycle meditated at the virtue's own shrine pays of its debt. */
-const ATONE_A_CYCLE = 3;
+export const ATONE_A_CYCLE = 6;
+/** What each use of the skull adds to its mark, up to 99 (the owner's, 2026-12-18: the skull's evil adds up). */
+export const SKULL_MARK = 5;
 /** The wrongs that land once ever per key (Jude's promise broken), marked in `done`. */
 const ONCE: ReadonlySet<Wrong> = new Set(['judeBroken']);
 const EPSILON = 1e-9;
@@ -33,12 +33,12 @@ const avatarClass = (g: U4Game): number => g.s.members[0].cls;
 const newLive = (g: U4Game): boolean => g.options.rules !== 'classic';
 
 /**
- * Virtue v's meter as the model computes it, unrounded, an Eighth or not (its pools' shares less the mark uncovered:
- * an Eighth makes only the meter read 0): what an act lowering an elevated virtue is measured by.
+ * Virtue v's meter as the model computes it, unrounded and unclamped (its good less its debt and the mark): what an act
+ * lowering an elevated virtue is measured by.
  */
 function computed(rec: KarmaRecord, src: Sources, v: number, cls: number): number {
   const r = readVirtue(rec, src, v, cls);
-  return r.word.share + r.action.share + r.deed.share - r.mark;
+  return r.good - r.debt - r.mark;
 }
 
 /** The elevated virtues' computed meters now, by virtue (the others left out). */
@@ -57,7 +57,7 @@ function lostBy(rec: KarmaRecord, src: Sources, cls: number, before: ReadonlyMap
   const lost: number[] = [];
   for (const [v, was] of before) {
     const now = computed(rec, src, v, cls);
-    if (now < was - EPSILON && Math.round(now) < 99) lost.push(v);
+    if (now < was - EPSILON && Math.round(now) < TOP) lost.push(v);
   }
   return lost;
 }
@@ -88,10 +88,10 @@ function change<T>(g: U4Game, say: Say, act: () => T): T {
   return out;
 }
 
-/** What a new entry may add to virtue v's debt before its actions (A = s + E - X) reach -33. */
+/** What a new entry may add to virtue v's debt before its meter (good less debt and mark) reaches -99. */
 function debtRoom(rec: KarmaRecord, src: Sources, v: number, cls: number): number {
-  const { A, debt } = readVirtue(rec, src, v, cls).action; // debt: X, capped; A + X = s + E
-  return Math.max(0, A + debt - debtOf(rec, v) - ACTION_FLOOR);
+  const { good, mark } = readVirtue(rec, src, v, cls);
+  return Math.max(0, good - mark - FLOOR - debtOf(rec, v));
 }
 
 /** `n` paid off virtue v's debt, its oldest entries first (an entry paid off gone); what was left of `n`. */
@@ -107,16 +107,9 @@ function payDebt(rec: KarmaRecord, v: number, n: number): number {
   return n;
 }
 
-/** An action virtue's gain: its debt first, then its earned value, never past full (37 - s). */
-function gain(rec: KarmaRecord, v: number, n: number): void {
-  const left = payDebt(rec, v, n);
-  rec.earned[v] = Math.min(Math.max(0, ACTION_FULL - rec.starts[v]), rec.earned[v] + left);
-}
-
 /**
- * A once-only source paid (its id from sources.ts): false if it is unknown, done already, or forfeit. A word or deed
- * fills its pool by share; an action pays an action virtue's debt first, then its earned value, and fills a quest
- * virtue's action pool by share.
+ * A once-only source paid (its id from sources.ts): false if it is unknown, done already, or forfeit. It fills its part
+ * by share (model.ts); a good deed never pays a debt - only putting a wrong right or atoning does.
  */
 export function pay(g: U4Game, id: string, say: Say): boolean {
   const s = sourcesOf(g).byId.get(id);
@@ -124,7 +117,6 @@ export function pay(g: U4Game, id: string, say: Say): boolean {
   if (!s || rec.done.includes(id) || rec.forfeit.includes(id)) return false;
   const done = change(g, say, () => {
     rec.done.push(id);
-    if (s.pool === 'action') for (const [v, points] of s.pays) if (!QUEST_VIRTUES.has(v)) gain(rec, v, points * (s.weight ?? 1));
     return true;
   });
   // A milestone of the quest among them: its experience (questXp.ts, Story and Modern).
@@ -132,12 +124,11 @@ export function pay(g: U4Game, id: string, say: Say): boolean {
   return done;
 }
 
-/** A repeatable done (an action virtue's, the spec's table): counted, and each of its virtues' gains (debt first). */
+/** A repeatable done (an action virtue's, sources.ts REPEATS): counted - its actions' incidental points (model.ts). */
 export function repeat(g: U4Game, kind: Repeatable, say: Say): void {
   const rec = g.karma;
   change(g, say, () => {
     rec.counts[kind] = (rec.counts[kind] ?? 0) + 1;
-    for (const [v, points] of REPEATS[kind]) gain(rec, v, points);
   });
 }
 
@@ -149,8 +140,7 @@ export function count(g: U4Game, stat: string, n = 1): void {
 /**
  * A wrong (sources.ts WRONGS) into the debt under `key`: "lie:13.12", "vendor:2", "townChest". One to put right
  * lands once while its key is open (record.open), whatever is paid of it meanwhile; an atoned one adds to its entry
- * each time, but Jude's promise broken lands once ever. No
- * entry takes the actions under -33. True if it landed.
+ * each time, but Jude's promise broken lands once ever. No entry takes the meter under -99. True if it landed.
  */
 export function wrong(g: U4Game, kind: Wrong, key: string, say: Say): boolean {
   const rec = g.karma;
@@ -165,7 +155,7 @@ export function wrong(g: U4Game, kind: Wrong, key: string, say: Say): boolean {
 const lands = (rec: KarmaRecord, kind: Wrong, key: string): boolean =>
   !(WRONGS[kind].mend === 'putRight' && rec.open.includes(key)) && !(ONCE.has(kind) && rec.done.includes(`x:${key}`));
 
-/** Wrong `kind` landed under `key` (lands): its key open or marked once, its entries added, none past -33. */
+/** Wrong `kind` landed under `key` (lands): its key open or marked once, its entries added, none past -99. */
 function land(rec: KarmaRecord, src: Sources, cls: number, kind: Wrong, key: string): void {
   const w = WRONGS[kind];
   if (w.mend === 'putRight') rec.open.push(key);
@@ -191,7 +181,7 @@ export function putRight(g: U4Game, key: string, say: Say): boolean {
 }
 
 /**
- * `cycles` meditated at virtue v's own shrine: 3 a cycle off its debt, oldest entries first; never an earning, and so
+ * `cycles` meditated at virtue v's own shrine: 6 a cycle off its debt, oldest entries first; never an earning, and so
  * never an Eighth lost. What it paid.
  */
 export function atone(g: U4Game, v: number, cycles: number, say: Say = () => {}): number {
@@ -226,12 +216,16 @@ export function forfeitWord(g: U4Game, id: string): void {
   );
 }
 
-/** The skull held aloft: every virtue's mark of 1, once ever (none once it has been cast). */
+/** The skull's mark after one use more: 5 more, up to 99 - none once it has been cast. */
+const marked = (rec: KarmaRecord): number => (rec.done.includes('d:skull') ? rec.mark : Math.min(TOP, rec.mark + SKULL_MARK));
+
+/** The skull held aloft: 5 more on its mark, off every virtue, up to 99 (none once it has been cast). */
 export function skullAloft(g: U4Game, say: Say): void {
   const rec = g.karma;
-  if (rec.mark === 1 || rec.done.includes('d:skull')) return;
+  const mark = marked(rec);
+  if (mark === rec.mark) return;
   change(g, say, () => {
-    rec.mark = 1;
+    rec.mark = mark;
   });
 }
 
@@ -255,11 +249,10 @@ export function elevate(g: U4Game, v: number): void {
 
 /**
  * Virtue v's number on the track the rules pick: Classic's byte (1-99, 0 an Eighth) under Classic, else the new model's
- * meter (model.ts) - an Eighth read from isEighth, never from the number.
+ * meter (model.ts, -99 to 99) - an Eighth there read from isEighth, never from the number.
  */
 export function meterOf(g: U4Game, v: number): number {
   if (!newLive(g)) return g.s.karma[v];
-  if (isEighth(g, v)) return 0; // an Eighth reads 0 on both tracks
   return readVirtue(g.karma, sourcesOf(g), v, avatarClass(g)).meter;
 }
 
@@ -295,7 +288,7 @@ export function atRiskAll(g: U4Game, acts: readonly Risked[]): number[] {
   const before = elevatedMeters(rec, src, cls);
   for (const [kind, key = `?${kind}`] of acts) {
     if (kind === 'mark') {
-      if (rec.mark !== 1 && !rec.done.includes('d:skull')) rec.mark = 1;
+      rec.mark = marked(rec);
     } else if (lands(rec, kind, key)) land(rec, src, cls, kind, key);
   }
   return lostBy(rec, src, cls, before);

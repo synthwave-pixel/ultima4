@@ -53,30 +53,24 @@ const reads = (g: U4Game, v: number): string[] => card(g, v).read!.map((r) => r.
 describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
   it('reads a new Story paladin’s Honor in its three pools: no words or deeds yet, actions at their start', () => {
     const g = newCharacter(HONOR);
-    expect(reads(g, HONOR)).toEqual(expect.arrayContaining(['In word: Untried', 'In action: Steady', 'In deed: Untried']));
-    // Every virtue's actions read Steady at their start, whatever its picks.
+    expect(reads(g, HONOR)).toEqual(expect.arrayContaining(['In word: Untried', 'In action: Untried', 'In deed: Untried']));
+    // Every virtue's actions read by their fill as its words and deeds do, whatever its picks.
     const other = newCharacter(VALOR);
-    expect(reads(other, HONOR)).toContain('In action: Steady');
+    expect(reads(other, HONOR)).toContain('In action: Untried');
   });
 
-  it('cuts the bands where the spec does', () => {
-    const r = readVirtue(newKarmaRecord(Array<number>(8).fill(25)), buildSources(data), HONOR, 0);
-    const at = (word: number, A: number, deed = 0) =>
-      poolBands({ ...r, word: { ...r.word, fill: word }, deed: { ...r.deed, fill: deed }, action: { ...r.action, A } }, 25);
-    expect([0, 0.01, 1 / 3, 2 / 3, 1, 1.2].map((f) => at(f, 25).word)).toEqual(['Untried', 'Begun', 'Growing', 'Strong', 'Full', 'Full']);
-    expect(at(0, 25, 0.5).deed).toBe('Growing');
-    // Upright from 25 + 3/4 x 12 = 34; Exemplary at 37, checked first; Fallen under 0, Faltering under the start.
-    expect([-1, 0, 24, 25, 33, 34, 36.9, 37].map((A) => at(0, A).action)).toEqual([
-      'Fallen',
-      'Faltering',
-      'Faltering',
-      'Steady',
-      'Steady',
-      'Upright',
-      'Upright',
-      'Exemplary',
-    ]);
-    expect(poolBands({ ...r, action: { ...r.action, A: 37 } }, 37).action).toBe('Exemplary');
+  it('cuts the bands where the spec does: every part by its fill', () => {
+    const r = readVirtue(newKarmaRecord(Array<number>(8).fill(0)), buildSources(data), HONOR, 0);
+    const at = (word: number, action: number, deed = 0) =>
+      poolBands({
+        ...r,
+        word: { ...r.word, fill: word },
+        action: { ...r.action, fill: action },
+        deed: { ...r.deed, fill: deed },
+      });
+    expect([0, 0.01, 1 / 3, 2 / 3, 1, 1.2].map((f) => at(f, 0).word)).toEqual(['Untried', 'Begun', 'Growing', 'Strong', 'Full', 'Full']);
+    expect([0, 0.01, 1 / 3, 2 / 3, 1, 2].map((f) => at(0, f).action)).toEqual(['Untried', 'Begun', 'Growing', 'Strong', 'Full', 'Full']);
+    expect(at(0, 0, 0.5).deed).toBe('Growing');
   });
 
   it('reads words Growing after the four Trinsic pledges', () => {
@@ -230,14 +224,14 @@ describe('the cheats’ karma (cheats.ts)', () => {
     expect(debtOf(g.karma, HONESTY)).toBe(0);
   });
 
-  it('charges a Modern cheat Honesty 1, quietly: the cheat’s own words, nothing more', async () => {
+  it('charges a Modern cheat Honesty 2, quietly: the cheat’s own words, nothing more', async () => {
     const { g, p } = withLog(HONOR, 'modern');
     const log = p.log;
     expect(await applyCheat(g, gold)).toBe(`Gold: ${g.s.gold}.`);
-    expect(debtOf(g.karma, HONESTY)).toBe(1);
+    expect(debtOf(g.karma, HONESTY)).toBe(2);
     expect(p.log).toBe(log);
     await applyCheat(g, gold);
-    expect(debtOf(g.karma, HONESTY)).toBe(2);
+    expect(debtOf(g.karma, HONESTY)).toBe(4);
   });
 
   it('charges nothing for a Modern cheat that did nothing: Add word with no word', async () => {
@@ -277,11 +271,12 @@ describe('the cheats’ karma (cheats.ts)', () => {
     repeat(g, 'victory', nothing);
     const text = karmaWorking(g, HONOR);
     expect(text).toMatch(/Classic \d+, meter \d+/);
-    expect(text).toMatch(/Word: raw 0, offered \d+/);
-    // The vendor owed: Honor 2 into its debt, A two under its start.
-    expect(text).toMatch(/Action: A 33 \(start 35\), share \d+, debt 2/);
-    expect(text).toMatch(/Deed: raw /);
-    expect(text).toContain('Debt: vendor:2 2.');
+    expect(text).toMatch(/Word: once 0, incidental 0, offered \d+/);
+    // The vendor owed: Honor 4 into its debt, after the cap - the good its start alone.
+    expect(text).toMatch(/Action: once 0, incidental 0, offered \d+/);
+    expect(text).toMatch(/Deed: once 0, incidental 0, offered \d+/);
+    expect(text).toMatch(/Good 7\.50? \(start 7\.5\), debt 4, mark 0\./);
+    expect(text).toContain('Debt: vendor:2 4.');
     expect(text).toContain('victory 1');
   });
 });

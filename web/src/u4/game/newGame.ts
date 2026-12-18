@@ -127,10 +127,10 @@ export function readingFor(t: TitleTables, virtue: number, rand: (n: number) => 
 }
 
 /**
- * Story's and Modern's action starts from a reading (the spec's "Pools, starts and the meter"): 20 and 5 a pick, the
- * picks each virtue's gypsy's fives ((karma - 50) / 5).
+ * Story's and Modern's starts from a reading (the spec's "The scale"): 0 and 2.5 a pick, the picks each virtue's
+ * gypsy's fives ((karma - 50) / 5) - three picks, the class's virtue, 7.5.
  */
-export const startsOf = (r: Reading): number[] => r.karma.map((k) => 20 + 5 * ((k - 50) / 5));
+export const startsOf = (r: Reading): number[] => r.karma.map((k) => 2.5 * ((k - 50) / 5));
 
 /** The new party (C_2E04): PARTY.NEW's, made the Avatar's as the reading and the answers say. */
 export function newParty(partyNew: Uint8Array, t: TitleTables, name: string, address: number, r: Reading): Party {

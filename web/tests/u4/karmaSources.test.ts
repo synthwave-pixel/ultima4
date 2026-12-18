@@ -16,11 +16,11 @@ const talks = PLACE_FILES.map((f) => readTalk(data.files.get(`${f}.TLK`)));
 const record = (where: number, who: number): TalkRecord | null => talks[where - 1][who - 1];
 const ids = (prefix: string): string[] => src.all.filter((s) => s.id.startsWith(prefix)).map((s) => s.id);
 
-/** What a pool offers virtue v: the weighted points of its sources, bonus and late ones left out. */
+/** What a pool offers virtue v: the weighted points of its sources, bonus, incidental and late ones left out. */
 function offered(pool: Pool, v: number): number {
   let n = 0;
   for (const s of src.all)
-    if (s.pool === pool && !s.bonus && !s.late) for (const [pv, pts] of s.pays) if (pv === v) n += pts * (s.weight ?? 1);
+    if (s.pool === pool && !s.bonus && !s.incidental && !s.late) for (const [pv, pts] of s.pays) if (pv === v) n += pts * (s.weight ?? 1);
   return n;
 }
 
@@ -133,14 +133,15 @@ describe('the karma source table (karma/sources.ts)', () => {
     expect(ALL.filter((v) => offered('word', v) === tabled[v] - 2)).toEqual(leadless);
   });
 
-  it("offers each virtue's deeds before elevation, bonus and late sources aside, as the spec has them", () => {
+  it("offers each virtue's deeds before elevation, bonus, incidental and late sources aside, as the spec has them", () => {
     expect(ALL.map((v) => offered('deed', v))).toEqual([19, 19, 19, 21, 21, 21, 21, 17]);
-    // The bonus: Honor's 26 finds, Valor's 56 depths, the skull cast; late: the Abyss's altars and its entry.
+    // Incidental: Honor's 26 finds, Valor's 56 depths; the bonus: the skull cast; late: the Abyss's altars and its entry.
     expect(ids('d:find:')).toHaveLength(26);
     expect(ids('d:depth:')).toHaveLength(56);
-    expect(
-      src.all.filter((s) => s.id.startsWith('d:find:') || s.id.startsWith('d:depth:') || s.id === 'd:skull').every((s) => s.bonus),
-    ).toBe(true);
+    expect(src.all.filter((s) => s.id.startsWith('d:find:') || s.id.startsWith('d:depth:')).every((s) => s.incidental && !s.bonus)).toBe(
+      true,
+    );
+    expect(src.byId.get('d:skull')!.bonus).toBe(true);
     expect(src.byId.get('d:skull')!.pays.map(([v]) => v)).toEqual(ALL);
     expect(ids('d:altar:').every((id) => src.byId.get(id)!.late)).toBe(true);
     expect(src.byId.get(`d:dungeon:${SPIRITUALITY}`)!.late).toBe(true);
@@ -150,9 +151,9 @@ describe('the karma source table (karma/sources.ts)', () => {
 
   it("offers the quest virtues' acts as the spec has them", () => {
     expect([...QUEST_VIRTUES].sort()).toEqual([HONESTY, SACRIFICE, SPIRITUALITY, HUMILITY]);
-    // Honesty's offer is the four reagent vendors (the owner's, 2026-11-30: an honest trade a place is a bonus).
+    // Honesty's offer is the four reagent vendors (an honest trade a place is incidental).
     expect(offered('action', HONESTY)).toBe(8);
-    expect(ids('a:trade:').every((id) => src.byId.get(id)!.bonus)).toBe(true);
+    expect(ids('a:trade:').every((id) => src.byId.get(id)!.incidental)).toBe(true);
     expect(offered('action', SACRIFICE)).toBe(27);
     expect(offered('action', SPIRITUALITY)).toBeCloseTo(48.67, 2);
     expect(offered('action', HUMILITY)).toBe(22);
@@ -167,35 +168,35 @@ describe('the karma source table (karma/sources.ts)', () => {
     expect(ids('a:undead:')).toHaveLength(5);
   });
 
-  it('charges each wrong as the penalty table has it', () => {
+  it('charges each wrong as the penalty table has it (doubled with the new scale)', () => {
     const pays = Object.fromEntries(Object.entries(WRONGS).map(([k, w]) => [k, [...w.pays].map((p) => [...p])]));
     expect(pays).toEqual({
-      boast: [[HUMILITY, -4]],
-      lie: [[HONESTY, -3]],
+      boast: [[HUMILITY, -8]],
+      lie: [[HONESTY, -6]],
       vendor: [
-        [HONESTY, -4],
-        [JUSTICE, -2],
-        [HONOR, -2],
+        [HONESTY, -8],
+        [JUSTICE, -4],
+        [HONOR, -4],
       ],
       townChest: [
-        [HONESTY, -3],
-        [JUSTICE, -3],
-        [HONOR, -3],
+        [HONESTY, -6],
+        [JUSTICE, -6],
+        [HONOR, -6],
       ],
       attackInnocent: [
-        [COMPASSION, -8],
-        [JUSTICE, -5],
-        [HONOR, -5],
+        [COMPASSION, -16],
+        [JUSTICE, -10],
+        [HONOR, -10],
       ],
-      judeBroken: [[HONOR, -10]],
-      killCreature: [[COMPASSION, -2]],
+      judeBroken: [[HONOR, -20]],
+      killCreature: [[COMPASSION, -4]],
       killTownsman: [
-        [COMPASSION, -5],
-        [JUSTICE, -5],
+        [COMPASSION, -10],
+        [JUSTICE, -10],
       ],
-      cheat: [[HONESTY, -1]],
-      fleeUnhurt: [[VALOR, -2]],
-      battleLost: [[VALOR, -2]],
+      cheat: [[HONESTY, -2]],
+      fleeUnhurt: [[VALOR, -4]],
+      battleLost: [[VALOR, -4]],
     });
     const putRight = Object.entries(WRONGS)
       .filter(([, w]) => w.mend === 'putRight')

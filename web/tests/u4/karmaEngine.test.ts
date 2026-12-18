@@ -19,6 +19,8 @@ import {
   repeat,
   skullAloft,
   isEighth,
+  ATONE_A_CYCLE,
+  SKULL_MARK,
   meterOf,
   skullCast,
   syncEighths,
@@ -33,6 +35,7 @@ import { COMPASSION, deed, HONESTY, HONOR, JUSTICE, SACRIFICE, VALOR } from '../
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
+import { fillVirtue } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 const src = buildSources(data);
@@ -130,7 +133,7 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect(meterOf(g, VALOR)).toBe(metersOf(g)[VALOR]);
   });
 
-  it('moves both systems: a victory in Story pays Classic its coin and the live Valor 1', () => {
+  it('moves both systems: a victory in Story pays Classic its coin and raises the live Valor', () => {
     const { g, say } = game('story');
     const valor = g.s.karma[VALOR];
     g.random = () => 1; // the coin's 1
@@ -138,13 +141,15 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     deed(g, 'victory', say);
     repeat(g, 'victory', say);
     expect(g.s.karma[VALOR]).toBe(valor + 1);
-    expect(meterOf(g, VALOR)).toBe(live + 1);
+    const once = meterOf(g, VALOR);
+    expect(once).toBeGreaterThan(live);
     expect(g.karma.counts.victory).toBe(1);
-    // The coin's 0: Classic unmoved, the live Valor 1 more.
+    // The coin's 0: Classic unmoved, the live Valor up again.
     g.random = () => 0;
     deed(g, 'victory', say);
     repeat(g, 'victory', say);
-    expect([g.s.karma[VALOR], meterOf(g, VALOR)]).toEqual([valor + 1, live + 2]);
+    expect(g.s.karma[VALOR]).toBe(valor + 1);
+    expect(meterOf(g, VALOR)).toBeGreaterThan(once);
   });
 
   it('applies Classic’s column alone to g.s.karma while Classic is live, the record’s numbers untouched', () => {
@@ -156,10 +161,10 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect(g.s.karma[VALOR]).toBe(51);
     // The record still counts it (both systems run); the game reads Classic's.
     expect(g.karma.counts.victory).toBe(1);
-    expect(metersOf(g)[VALOR]).toBe(before[VALOR] + 1);
+    expect(metersOf(g)[VALOR]).toBeGreaterThan(before[VALOR]);
     wrong(g, 'townChest', 'townChest', say);
     expect(g.s.karma[HONESTY]).toBe(50);
-    expect(debtOf(g.karma, HONESTY)).toBe(3);
+    expect(debtOf(g.karma, HONESTY)).toBe(6);
   });
 
   it('shares the Eighths: one held under Story reads 0 under Classic, and a Classic penalty while Story is live leaves it', () => {
@@ -212,15 +217,15 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect(said).toEqual([]);
   });
 
-  it('takes an Eighth by the skull’s mark uncovered, and leaves one the surplus covers', () => {
+  it('takes an Eighth by the skull’s mark, 5 more each use', () => {
     const { g, said, say } = game('story');
     elevate(g, VALOR);
     skullAloft(g, say);
-    expect(g.karma.mark).toBe(1);
+    expect(g.karma.mark).toBe(5);
     expect(g.karma.elevated[VALOR]).toBe(false);
     expect(said).toEqual([LOST]);
-    skullAloft(g, say); // once ever
-    expect(g.karma.mark).toBe(1);
+    skullAloft(g, say);
+    expect(g.karma.mark).toBe(10);
     skullCast(g, say);
     expect(g.karma.mark).toBe(0);
     expect(g.karma.done).toContain('d:skull');
@@ -257,21 +262,18 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect(g.karma.forfeit).toEqual(['w:10.3']);
   });
 
-  it('pays an action virtue’s debt first, then its earned value', () => {
+  it('pays no debt by a good deed or a repeatable: only putting right and atoning do', () => {
     const { g, say } = game('story');
-    wrong(g, 'attackInnocent', 'attackInnocent', say); // Compassion 8, Justice 5, Honor 5
-    expect(debtOf(g.karma, JUSTICE)).toBe(5);
-    repeat(g, 'thiefCaught', say); // Justice 2
-    expect([debtOf(g.karma, JUSTICE), g.karma.earned[JUSTICE]]).toEqual([3, 0]);
-    repeat(g, 'outlawBeaten', say); // Justice 1
+    wrong(g, 'attackInnocent', 'attackInnocent', say); // Compassion 16, Justice 10, Honor 10
+    expect(debtOf(g.karma, JUSTICE)).toBe(10);
+    const justice = meterOf(g, JUSTICE);
     repeat(g, 'thiefCaught', say);
-    expect([debtOf(g.karma, JUSTICE), g.karma.earned[JUSTICE]]).toEqual([0, 0]);
-    repeat(g, 'thiefCaught', say);
-    expect(g.karma.earned[JUSTICE]).toBe(2);
-    // A quest virtue's debt is paid only by atonement: a new source of its own leaves it.
+    repeat(g, 'outlawBeaten', say);
+    expect([debtOf(g.karma, JUSTICE), g.karma.counts.thiefCaught]).toEqual([10, 1]);
+    expect(meterOf(g, JUSTICE)).toBeGreaterThan(justice);
     wrong(g, 'lie', 'lie:13.12', say);
     pay(g, 'a:vendor:0', say);
-    expect(debtOf(g.karma, HONESTY)).toBe(3);
+    expect(debtOf(g.karma, HONESTY)).toBe(6);
   });
 
   it('counts a stat without moving karma', () => {
@@ -289,7 +291,7 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     const honesty = meterOf(g, HONESTY);
     wrong(g, 'lie', 'lie:13.12', say);
     wrong(g, 'lie', 'lie:13.12', say);
-    expect(debtOf(g.karma, HONESTY)).toBe(3);
+    expect(debtOf(g.karma, HONESTY)).toBe(6);
     expect(g.karma.open).toEqual(['lie:13.12']);
     expect(meterOf(g, HONESTY)).toBeLessThan(honesty);
     putRight(g, 'lie:13.12', say);
@@ -298,7 +300,7 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     expect(meterOf(g, HONESTY)).toBe(honesty);
     // A vendor owed: three virtues, one key.
     wrong(g, 'vendor', 'vendor:2', say);
-    expect([HONESTY, JUSTICE, HONOR].map((v) => debtOf(g.karma, v))).toEqual([4, 2, 2]);
+    expect([HONESTY, JUSTICE, HONOR].map((v) => debtOf(g.karma, v))).toEqual([8, 4, 4]);
     putRight(g, 'vendor:2', say);
     expect([HONESTY, JUSTICE, HONOR].map((v) => debtOf(g.karma, v))).toEqual([0, 0, 0]);
   });
@@ -307,31 +309,32 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     const { g, say } = game('story');
     wrong(g, 'townChest', 'townChest', say);
     wrong(g, 'townChest', 'townChest', say);
-    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 6 });
+    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 12 });
     wrong(g, 'judeBroken', 'judeBroken', say);
     atone(g, HONOR, 10);
     wrong(g, 'judeBroken', 'judeBroken', say);
     expect(debtOf(g.karma, HONOR)).toBe(0);
   });
 
-  it('never lets the debt take actions under -33', () => {
+  it('never lets the debt take the meter under -99; atoning pays it from there', () => {
     const { g, say } = game('story');
     for (let i = 0; i < 100; i++) wrong(g, 'townChest', 'townChest', say);
-    const s = g.karma.starts[HONESTY];
-    expect(debtOf(g.karma, HONESTY)).toBe(s + 33);
+    expect(meterOf(g, HONESTY)).toBe(-99);
+    const owed = debtOf(g.karma, HONESTY);
     atone(g, HONESTY, 1);
-    expect(debtOf(g.karma, HONESTY)).toBe(s + 30);
+    expect(debtOf(g.karma, HONESTY)).toBe(owed - 6);
+    expect(meterOf(g, HONESTY)).toBe(-93);
   });
 
-  it('atones 3 a cycle off the debt, oldest entry first; with no debt nothing changes', () => {
+  it('atones 6 a cycle off the debt, oldest entry first; with no debt nothing changes', () => {
     const { g, say } = game('story');
-    wrong(g, 'lie', 'lie:13.12', say); // 3
-    wrong(g, 'vendor', 'vendor:0', say); // Honesty 4
-    wrong(g, 'lie', 'lie:13.13', say); // 3
-    expect(debtOf(g.karma, HONESTY)).toBe(10);
+    wrong(g, 'lie', 'lie:13.12', say); // 6
+    wrong(g, 'vendor', 'vendor:0', say); // Honesty 8
+    wrong(g, 'lie', 'lie:13.13', say); // 6
+    expect(debtOf(g.karma, HONESTY)).toBe(20);
     atone(g, HONESTY, 3);
-    expect(g.karma.debt[HONESTY]).toEqual({ 'lie:13.13': 1 });
-    expect(g.karma.debt[JUSTICE]).toEqual({ 'vendor:0': 2 }); // another virtue's part of the entry stands
+    expect(g.karma.debt[HONESTY]).toEqual({ 'lie:13.13': 2 });
+    expect(g.karma.debt[JUSTICE]).toEqual({ 'vendor:0': 4 }); // another virtue's part of the entry stands
     const fresh = game('story').g;
     const before = JSON.stringify(fresh.karma);
     const meters = fresh.s.karma.slice();
@@ -421,8 +424,7 @@ describe('the karma’s moves (engine.ts movesMark, movedSince): which way an ac
     repeat(g, 'victory', say);
     expect(movedSince(g, m)).toBe(1);
     // Valor full, no debt: a victory counts, but no meter moves.
-    g.karma.earned[VALOR] = 37 - g.karma.starts[VALOR];
-    repeat(g, 'thiefCaught', say); // (Justice: the meters written again)
+    fillVirtue(g, VALOR);
     m = movesMark(g);
     repeat(g, 'victory', say);
     expect(movedSince(g, m)).toBe(0);
@@ -430,7 +432,7 @@ describe('the karma’s moves (engine.ts movesMark, movedSince): which way an ac
     m = movesMark(g);
     wrong(g, 'fleeUnhurt', 'fleeUnhurt', say);
     expect(movedSince(g, m)).toBe(-1);
-    // A wrong at the -33 floor lands no debt: nothing moves.
+    // A wrong at the -99 floor lands no debt: nothing moves.
     for (let i = 0; i < 100; i++) wrong(g, 'townChest', 'townChest', say);
     m = movesMark(g);
     wrong(g, 'townChest', 'townChest', say);
@@ -478,5 +480,53 @@ describe('the karma tint (karma/tint.ts)', () => {
   it('leaves them in Classic, and for no move', () => {
     expect(written('classic', 1)).toEqual(new Set([Colour.brightWhite]));
     expect(written('story', 0)).toEqual(new Set([Colour.brightWhite]));
+  });
+});
+
+describe('the new scale (Task 2)', () => {
+  it('lands a wrong only down to -99, and a good deed never pays the debt (Review focus 3)', () => {
+    const { g } = game('modern');
+    for (let i = 0; i < 20; i++) wrong(g, 'attackInnocent', 'attackInnocent', () => {});
+    expect(meterOf(g, COMPASSION)).toBe(-99);
+    const owed = debtOf(g.karma, COMPASSION);
+    pay(g, 'a:curedOther', () => {}); // good up
+    expect(debtOf(g.karma, COMPASSION)).toBe(owed);
+    expect(meterOf(g, COMPASSION)).toBeGreaterThan(-99);
+    // Down at -99 again, no more lands.
+    wrong(g, 'attackInnocent', 'attackInnocent', () => {});
+    expect(meterOf(g, COMPASSION)).toBe(-99);
+  });
+
+  it('atones 6 a cycle, oldest first', () => {
+    expect(ATONE_A_CYCLE).toBe(6);
+    const { g, say } = game('story');
+    wrong(g, 'lie', 'lie:13.12', say); // 6
+    wrong(g, 'vendor', 'vendor:0', say); // Honesty 8
+    expect(atone(g, HONESTY, 1)).toBe(6);
+    expect(g.karma.debt[HONESTY]).toEqual({ 'vendor:0': 8 });
+    expect(atone(g, HONESTY, 1)).toBe(6);
+    expect(g.karma.debt[HONESTY]).toEqual({ 'vendor:0': 2 });
+  });
+
+  it('adds 5 to the mark per skull use, to 99; the cast clears it', () => {
+    expect(SKULL_MARK).toBe(5);
+    const { g } = game('modern');
+    const before = meterOf(g, HONOR);
+    skullAloft(g, () => {});
+    expect([g.karma.mark, meterOf(g, HONOR)]).toEqual([5, before - 5]);
+    for (let i = 0; i < 25; i++) skullAloft(g, () => {});
+    expect(g.karma.mark).toBe(99);
+    skullCast(g, () => {});
+    expect(g.karma.mark).toBe(0);
+    skullAloft(g, () => {}); // cast: no mark again
+    expect(g.karma.mark).toBe(0);
+  });
+
+  it('doubles the wrongs: a lie costs Honesty 6', () => {
+    const { g, say } = game('modern');
+    const before = meterOf(g, HONESTY);
+    wrong(g, 'lie', 'lie:13.12', say);
+    expect(debtOf(g.karma, HONESTY)).toBe(6);
+    expect(meterOf(g, HONESTY)).toBe(before - 6);
   });
 });

@@ -8,8 +8,6 @@ import { openChest } from '../../src/u4/game/chest.ts';
 import { descend, ignite, intoHythloth, setCell } from '../../src/u4/game/dungeon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { atRisk, atRiskAll, elevate, pay, syncEighths } from '../../src/u4/game/karma/engine.ts';
-import { readVirtue } from '../../src/u4/game/karma/model.ts';
-import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { beginRoom } from '../../src/u4/game/battle.ts';
 import { endFight, stepMember, type CombatView } from '../../src/u4/game/combat.ts';
 import { levelUp } from '../../src/u4/game/lordBritish.ts';
@@ -29,7 +27,7 @@ import { hundred } from '../../src/u4/game/virtue.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party, SP } from './magicHelpers.ts';
-import { liveMeters } from './karmaHelpers.ts';
+import { fillVirtue, liveMeters } from './karmaHelpers.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
@@ -159,9 +157,9 @@ describe('karma in the world (Story and Modern)', () => {
     expect(inkOf(g, 'East')).toEqual([Colour.brightWhite, Colour.virtueUp, Colour.brightWhite]);
   });
 
-  it('pays a shrine’s entry, its first cycle and visions, and atones 3 a cycle of the virtue’s own debt', async () => {
+  it('pays a shrine’s entry, its first cycle and visions, and atones 6 a cycle of the virtue’s own debt', async () => {
     const { g, p, view } = live(atShrine());
-    g.karma.debt[HONOR] = { townChest: 10 };
+    g.karma.debt[HONOR] = { townChest: 19 };
     steps(g, p, ['Honor', '3', ...Array<string>(3).fill(mantra(HONOR)), Pad.A, Pad.A]);
     await shrine(g, view, SHRINE_OF_HONOR);
     expect(g.karma.done).toEqual(expect.arrayContaining([`d:shrine:${HONOR}`, `a:shrine:${HONOR}`, `d:vision1:${HONOR}`]));
@@ -182,7 +180,7 @@ describe('karma in the world (Story and Modern)', () => {
     elevate(g, HONOR);
     steps(g, p, ['Honor', '1', mantra(HONOR), Pad.A, Pad.A]);
     await shrine(g, view, SHRINE_OF_HONOR);
-    expect(owed(g, HONOR)).toBeCloseTo(7);
+    expect(owed(g, HONOR)).toBeCloseTo(4);
     expect(g.karma.elevated[HONOR]).toBe(true);
     expect(g.s.karma[HONOR]).toBe(0);
     expect(log).not.toContain(t.lines.lostEighth);
@@ -191,7 +189,7 @@ describe('karma in the world (Story and Modern)', () => {
     expect(g.s.lastMeditation).toBe(hundred(g.s));
     steps(g, p, ['Honor', '3']);
     await shrine(g, view, SHRINE_OF_HONOR);
-    expect(owed(g, HONOR)).toBeCloseTo(7);
+    expect(owed(g, HONOR)).toBeCloseTo(4);
     expect(g.karma.done.length).toBe(done);
   });
 
@@ -239,14 +237,14 @@ describe('karma in the world (Story and Modern)', () => {
     expect(times(g, 'a:torch')).toBe(1);
   });
 
-  it('sets the skull’s mark once held aloft; cast into the Abyss, the mark lifted and the deed paid', async () => {
+  it('adds 5 to the skull’s mark each time it is held aloft; cast into the Abyss, the mark lifted and the deed paid', async () => {
     const { g, said } = live(party());
     g.s.items = SKULL;
     const view: UseView = { say: (s) => void said.push(s), panel: () => {}, draw: () => {} };
     await useItem(g, view, 'skull');
-    expect(g.karma.mark).toBe(1);
+    expect(g.karma.mark).toBe(5);
     await useItem(g, view, 'skull');
-    expect(g.karma.mark).toBe(1);
+    expect(g.karma.mark).toBe(10);
     [g.s.x, g.s.y] = ABYSS_MOUTH;
     await useItem(g, view, 'skull');
     expect(g.karma.mark).toBe(0);
@@ -261,7 +259,7 @@ describe('karma in the world (Story and Modern)', () => {
     const view: UseView = { say: () => {}, panel: () => {}, draw: () => {} };
     await useItem(broken.g, view, 'skull');
     await useItem(broken.g, view, 'skull');
-    expect(broken.g.karma.debt[HONOR]).toEqual({ judeBroken: 10 });
+    expect(broken.g.karma.debt[HONOR]).toEqual({ judeBroken: 20 });
     [broken.g.s.x, broken.g.s.y] = ABYSS_MOUTH;
     await useItem(broken.g, view, 'skull');
     expect(broken.g.karma.done).not.toContain('a:judeKept');
@@ -349,12 +347,12 @@ describe('karma in the world (Story and Modern)', () => {
     const say = (s: string): void => void said.push(s);
     g.town!.map[10 * 32 + 10] = CHEST;
     openChest(g, 0, say);
-    expect([owed(g, HONESTY), owed(g, JUSTICE), owed(g, HONOR)]).toEqual([3, 3, 3]);
-    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 3 });
+    expect([owed(g, HONESTY), owed(g, JUSTICE), owed(g, HONOR)]).toEqual([6, 6, 6]);
+    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 6 });
     expect(g.karma.counts.townChests).toBe(1);
     g.town!.map[10 * 32 + 10] = CHEST;
     openChest(g, 0, say);
-    expect([owed(g, HONESTY), owed(g, JUSTICE), owed(g, HONOR)]).toEqual([6, 6, 6]);
+    expect([owed(g, HONESTY), owed(g, JUSTICE), owed(g, HONOR)]).toEqual([12, 12, 12]);
     expect(g.karma.counts.townChests).toBe(2);
   });
 
@@ -382,7 +380,7 @@ describe('karma in the world (Story and Modern)', () => {
     [g.s.x, g.s.y] = [10, 10];
     g.town!.map[10 * 32 + 10] = CHEST;
     openChest(g, 0, () => {});
-    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 3 });
+    expect(g.karma.debt[HONESTY]).toEqual({ townChest: 6 });
   });
 
   it('pays Humility’s mantra, heard only turned about (Magincia’s ghost)', () => {
@@ -440,27 +438,20 @@ describe('karma in the world (Story and Modern)', () => {
     expect(g.karma.done).toEqual(expect.arrayContaining([`d:dungeon:${HONOR}`, 'd:depth:5:8']));
   });
 
-  /**
-   * Honor elevated, its actions under 0 and its surplus covering them with 10.5 to spare: the skull's mark alone is
-   * covered, Jude's promise broken alone (10) leaves the actions forgiven - but both leave half the mark uncovered.
-   */
+  /** Honor elevated at 99, its good at the cap: any wrong or mark comes off it and takes the Eighth (the new scale). */
   function onTheEdge(): ReturnType<typeof party> {
     const it = live(party());
     const { g } = it;
-    for (const src of buildSources(data).all)
-      if (src.pool !== 'action' && !src.bonus && !src.late && src.pays.some(([v]) => v === HONOR)) g.karma.done.push(src.id);
-    g.karma.earned[HONOR] = 0;
-    const surplus = readVirtue(g.karma, buildSources(data), HONOR, g.s.members[0].cls).surplus;
-    g.karma.debt[HONOR] = { old: g.karma.starts[HONOR] - (10.5 - surplus) };
+    fillVirtue(g, HONOR);
     elevate(g, HONOR);
     return it;
   }
 
-  it('warns of two wrongs together that lose an Eighth neither loses alone (atRiskAll)', async () => {
+  it('warns at the skull of the Eighth its mark and Jude’s promise broken would take, alone or together (atRiskAll)', async () => {
     const { g, p, said } = onTheEdge();
     expect(g.karma.done).toContain('w:9.6'); // Jude's promise made
-    expect(atRisk(g, 'mark')).toEqual([]);
-    expect(atRisk(g, 'judeBroken', 'judeBroken')).toEqual([]);
+    expect(atRisk(g, 'mark')).toEqual([HONOR]);
+    expect(atRisk(g, 'judeBroken', 'judeBroken')).toEqual([HONOR]);
     expect(atRiskAll(g, [['mark'], ['judeBroken', 'judeBroken']])).toEqual([HONOR]);
     // At the skull's line, Story asks; No holds it, nothing done.
     g.s.items = SKULL;

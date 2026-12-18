@@ -63,11 +63,11 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     b.g.s.gold = 100;
     await buy(b, 1); // short by 5
     expect(moonglow(b.g)).toEqual({ owed: 10, honest: false });
-    expect(debts(b.g)).toEqual([[4], [2], [2]]);
+    expect(debts(b.g)).toEqual([[8], [4], [4]]);
     expect(b.g.karma.done).not.toContain('a:vendor:0');
     await buy(b, 1);
     expect(moonglow(b.g).owed).toBe(20);
-    expect(debts(b.g)).toEqual([[4], [2], [2]]);
+    expect(debts(b.g)).toEqual([[8], [4], [4]]);
   });
 
   it('is repaid by an overpayment: at 0 the entries are gone and the vendor honest again', async () => {
@@ -78,7 +78,7 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     expect(moonglow(b.g).owed).toBe(20);
     await buy(b, 6 + 5); // 5 over: 15 owed still
     expect(moonglow(b.g)).toEqual({ owed: 15, honest: false });
-    expect(debts(b.g)).toEqual([[4], [2], [2]]);
+    expect(debts(b.g)).toEqual([[8], [4], [4]]);
     await buy(b, 6 + 15);
     expect(moonglow(b.g)).toEqual({ owed: 0, honest: true });
     expect(debts(b.g)).toEqual([[], [], []]);
@@ -109,7 +109,7 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     await buy(b, 5);
     await buy(b, 5);
     expect(moonglow(b.g).owed).toBe(4);
-    expect(debts(b.g)).toEqual([[4], [2], [2]]);
+    expect(debts(b.g)).toEqual([[8], [4], [4]]);
   });
 
   it('asks in Story before a short payment would lose an Eighth, by the new model', async () => {
