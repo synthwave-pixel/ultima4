@@ -15,7 +15,7 @@
  */
 
 import { keeperAnswered } from './keptDoors.ts';
-import { choose, amount, restoreView, type Item } from '../../game/menu.ts';
+import { choose, chooseAcross, amount, restoreView, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import { K, Pad } from '../../game/io.ts';
 import type { Rules } from '../../game/settings.ts';
@@ -30,7 +30,7 @@ import { deed, keepsEighth } from './virtue.ts';
 import { answered, answerRisk, isPlea, leadOf, pleaMark } from './karma/answers.ts';
 import { isEighth, meterOf, misfortune, movedSince, movesMark, paid, pay } from './karma/engine.ts';
 import { addOnce } from './karma/record.ts';
-import { buildSources } from './karma/sources.ts';
+import { buildSources, isKarmaAsker } from './karma/sources.ts';
 import { inTint, logMark } from './karma/tint.ts';
 import { heard, journalNotice, mantrasHeard, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
@@ -248,7 +248,8 @@ async function question(g: U4Game, r: TalkRecord, slot: number): Promise<boolean
   // Story asks before a boast or a lie would lose an Eighth (decision 5), the question asked again on No.
   let yes: boolean | null;
   for (;;) {
-    yes = await yesNo(g);
+    // A karma question side by side, neither answer chosen (Story and Modern, the owner's, 2026-12-18).
+    yes = g.options.rules !== 'classic' && isKarmaAsker(id) ? await karmaYesNo(g) : await yesNo(g);
     if (yes === null) return null;
     if (await keepsEighth(g, answerRisk(g, id, yes))) break;
   }
@@ -332,6 +333,17 @@ export async function yesNo(g: U4Game): Promise<boolean | null> {
   const i = await choose(g, 'You say', [{ label: 'Yes' }, { label: 'No' }], 0, false, speech.talkMenu(g));
   await restoreView(g); // the view put back under it (play.ts restore)
   return i < 0 ? null : i === 0;
+}
+
+/**
+ * A karma question's answer (talk.ts question): Yes and No side by side in the talk's menu under the Avatar, neither
+ * chosen (menu.ts chooseAcross), in both inputs - Y and N typed choose too. True for Yes, null for B.
+ */
+export async function karmaYesNo(g: U4Game): Promise<boolean | null> {
+  await speech.listen(g);
+  const i = await chooseAcross(g, 'You say', 'Yes', 'No', { left: [0x59], right: [0x4e] }, speech.talkMenu(g));
+  await restoreView(g); // the view put back under it (play.ts restore)
+  return i === null ? null : i === 0;
 }
 
 /** A line typed, up to `max` letters (u4_gets): Enter ends it; Backspace rubs out; B or Escape is nothing. */

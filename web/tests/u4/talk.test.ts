@@ -121,6 +121,7 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
 
   it('asks the question after its topic, and Yes or No answers it; humility down 5 for a boast', async () => {
     const { g, p } = beside(14);
+    g.options.rules = 'classic'; // 1985's humility, on its byte (the ordinary Yes and No)
     g.words.learn(g, 'nature');
     g.s.karma[7] = 50;
     // Nature (the question's topic), then Yes.
@@ -132,6 +133,7 @@ describe('talk (CMD_Talk, C_A4B4)', () => {
 
   it('raises humility by 10 for modesty, once in 16 moves', async () => {
     const { g, p } = beside(14);
+    g.options.rules = 'classic'; // 1985's humility, on its byte (the ordinary Yes and No)
     g.words.learn(g, 'nature');
     g.s.karma[7] = 50;
     g.s.moves = 32;

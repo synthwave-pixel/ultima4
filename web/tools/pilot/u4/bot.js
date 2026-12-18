@@ -290,8 +290,10 @@
         B.observe();
         return true;
       }
+      // Two answers side by side, neither lit at first (menu.ts chooseAcross): left or right to it.
+      if (m.across) B.key(i === 0 ? 'left' : 'right');
       // Across first where it is in the other column of a two-column list; else up or down.
-      B.key(m.columns === 2 && (m.at ^ i) & 1 ? (m.at < i ? 'right' : 'left') : m.at < i ? 'down' : 'up');
+      else B.key(m.columns === 2 && (m.at ^ i) & 1 ? (m.at < i ? 'right' : 'left') : m.at < i ? 'down' : 'up');
       await sleep(20);
     }
     return false;

@@ -59,6 +59,11 @@ export function steps(g: GameCore, p: FakePlatform, script: (string | number)[])
     const at = labels.findIndex((l) => l === s || l.replace(/ {2,}/g, ' ') === s);
     if (at < 0) throw new Error(`no line ${s} in ${JSON.stringify(g.menuShown?.labels)}`);
     i++;
+    // Two answers side by side (menu.ts chooseAcross): Left or Right to it, then A.
+    if (g.menuShown?.across) {
+      script.splice(i, 0, Pad.A);
+      return at === 0 ? K.Left : K.Right;
+    }
     // Down from where the bar stands (a menu may open on its last choice: the talk menus), round past the last line.
     const by = (at - (g.menuShown?.at ?? 0) + labels.length) % labels.length;
     if (by === 0) return Pad.A;

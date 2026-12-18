@@ -12,6 +12,7 @@ import { GAME_NAME } from '../brand.ts';
 import type { GameCore } from './gameCore.ts';
 import { INPUT_PACE_LABELS, INPUT_PACE_NAMES } from '../ui/holds.ts';
 import { cue } from './cues.ts';
+import { TICK_MS } from './effects.ts';
 import { drawVitals, Win } from './frame.ts';
 import { Game } from './game.ts';
 import { menuKey, PAUSED } from './input.ts';
@@ -647,6 +648,81 @@ export async function choose(
         result = i;
         break;
       }
+    }
+  }
+  g.menuShown = null;
+  t.select(was);
+  return result;
+}
+
+/**
+ * Two answers side by side in a talk's menu (the karma questions', the owner's, 2026-12-18): one row in the talk's
+ * box low in the view, where a talk's Yes and No stand (talkBox, under the Avatar), the font's arrows at its ends.
+ * Neither answer is lit until Left or Right - or a key of `keys`' (Y, N) - chooses one: the manner of character
+ * creation's Lady or Sir (characterQuestions.ts askAddress), never its centred box. A or Enter takes the one lit; with
+ * none, it is refused (the menus' back note, the arrows lit a moment). B or Escape is null. `title` is the menu's,
+ * for whoever reads which it is (choiceWatch, menuShown); not drawn.
+ */
+export async function chooseAcross(
+  g: GameCore,
+  title: string,
+  left: string,
+  right: string,
+  keys: { left: readonly number[]; right: readonly number[] },
+  talkRows: TalkRows,
+): Promise<0 | 1 | null> {
+  if (g.beforeRead) await g.beforeRead();
+  const t = g.text;
+  const was = t.current;
+  const animate = g.inPlay ? g.play.animating?.() : undefined;
+  const frame = (): void => talkBox(g, 2 + left.length + 2 + right.length + 2, 1, talkRows);
+  let at: 0 | 1 | -1 = -1;
+  const lit = (x: number, text: string, on: boolean): void => {
+    t.inverse = on;
+    put(g, x, 0, text);
+    t.inverse = false;
+  };
+  const draw = (arrows = false): void => {
+    put(g, 0, 0, ' '.repeat(cols));
+    lit(0, '\x1b', arrows);
+    lit(2, left, at === 0);
+    lit(cols - 2 - right.length, right, at === 1);
+    lit(cols - 1, '\x1a', arrows);
+  };
+  frame();
+  let result: 0 | 1 | null = null;
+  for (;;) {
+    draw();
+    if (g.choiceWatch) {
+      const here = t.current;
+      const drawn = g.choiceWatch(at, title);
+      t.select(here);
+      if (drawn === true) {
+        frame();
+        draw();
+      }
+    }
+    g.menuShown = { title, labels: [left, right], enabled: [true, true], dim: [false, false], at, across: true };
+    const k = await menuKey(g, [...keys.left, ...keys.right], animate);
+    if (k === PAUSED) {
+      frame(); // the Pause menu was over it
+      continue;
+    }
+    if (k === K.Left || keys.left.includes(k) || k === K.Right || keys.right.includes(k)) {
+      at = k === K.Left || keys.left.includes(k) ? 0 : 1;
+      menuSound(g, 'move');
+    } else if (k === K.Enter || k === Pad.A) {
+      if (at >= 0) {
+        result = at as 0 | 1;
+        break;
+      }
+      // Nothing chosen to take: the menus' no, and the arrows lit a moment - the way to choose (askAddress's).
+      menuSound(g, 'back');
+      draw(true);
+      await g.p.sleep(TICK_MS * 3);
+    } else if (k === K.Escape || k === Pad.B || k === K.Space) {
+      menuSound(g, 'back');
+      break;
     }
   }
   g.menuShown = null;
