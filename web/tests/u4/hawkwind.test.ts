@@ -120,7 +120,10 @@ describe('the bands on the new scale (virtue.ts bandOf)', () => {
     g.options.rules = 'modern';
     steps(g, p, ['Valor', 'Take leave']);
     await talkTo(g, dir, fakeView());
-    expect(said(p)).toMatch(/Thou dost not display a great deal of Valor\./);
+    // Band 1's counsel for Valor, read from the game's own files (VALOR 2), and never band 0's.
+    const line = (band: number): string => data.exe.shops.hawkwind.counsel[band][2].replace(/\s+/g, ' ').trim();
+    expect(said(p)).toContain(line(1));
+    expect(said(p)).not.toContain(line(0));
   });
 });
 

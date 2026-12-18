@@ -54,8 +54,9 @@ const listed = (names: string[]): string => (names.length < 2 ? names.join('') :
 
 /**
  * How the wrong under `key` is cleared, in the port's words: a lie told truly or a boast answered humbly, a seller
- * repaid (her gold owed besides) - each or atoned - and any other atoned at virtue `v`'s shrine (each of its virtues'
- * where none is given).
+ * repaid - each or atoned - and any other atoned; atoned at virtue `v`'s shrine (each entry is cleared at its own
+ * virtue's: the final review's, 2026-12-18), each of its virtues' where none is given. A seller atoned is still owed
+ * her gold.
  */
 export function remedyOf(g: U4Game, key: string, v?: number): string {
   const kind = kindOf(key);
@@ -63,11 +64,12 @@ export function remedyOf(g: U4Game, key: string, v?: number): string {
   const shrines = (vs: readonly number[]): string =>
     vs.length === 1 ? shrine(vs[0]) : `the shrines of ${listed(vs.map((x) => virtueName(g, x)))}`;
   const of = WRONGS[kind]?.pays.map(([x]) => x) ?? [];
-  if (kind === 'lie') return `Tell ${who(g, whereOf(key))} the truth, or atone at ${shrine(v ?? of[0])}`;
-  if (kind === 'boast') return `Answer ${who(g, whereOf(key))} humbly, or atone at ${shrine(v ?? of[0])}`;
+  const atone = v === undefined ? shrines(of) : shrine(v);
+  if (kind === 'lie') return `Tell the truth to ${who(g, whereOf(key))}, or atone at ${shrine(v ?? of[0])}`;
+  if (kind === 'boast') return `Reply humbly to ${who(g, whereOf(key))}, or atone at ${shrine(v ?? of[0])}`;
   if (kind === 'vendor')
-    return `Repay the reagent seller in ${sellerIn(g, Number(whereOf(key)))}, or atone at ${shrines(of)} (the gold still owed)`;
-  return `Atone at ${v === undefined ? shrines(of) : shrine(v)}`;
+    return `Repay the reagent seller in ${sellerIn(g, Number(whereOf(key)))}, or atone at ${atone} (her gold stays owed)`;
+  return `Atone at ${atone}`;
 }
 
 /** What the wrong under `key` was, for the journal's list. */
@@ -111,14 +113,19 @@ export function wrongLine(g: U4Game, kind: Wrong, key: string): string {
     .join('\n');
 }
 
+/** The skull's mark as it lands (engine.ts skullAloft), off every virtue till the skull is cast. */
+export const markSaid = (mark: number): string => `The skull's mark -${mark} on every virtue: cast the skull into the Abyss`;
+
 /**
- * Virtue v's wrongs still open (the journal's Wrongs): each entry of its debt, "<what> (-<left>). <remedy>", and each
- * reagent seller still owed gold whose entry here is gone (atoned), with the gold.
+ * Virtue v's wrongs still open (the journal's Wrongs): the skull's mark first while it stands (it keeps every virtue
+ * from 99: the final review's, 2026-12-18), each entry of its debt, "<what> (-<left>). <remedy>", and each reagent
+ * seller still owed gold whose entry here is gone (atoned), with the gold.
  */
 export function wrongLines(g: U4Game, v: number): string[] {
   const rec = g.karma;
   const debt = rec.debt[v] ?? {};
   const out = Object.entries(debt).map(([key, left]) => `${whatOf(g, key)} (-${Math.round(left)}). ${remedyOf(g, key, v)}`);
+  if (rec.mark > 0) out.unshift(`The skull's mark (-${rec.mark}). Cast the skull into the Abyss`);
   if (WRONGS.vendor.pays.some(([x]) => x === v))
     rec.vendors.forEach((s, shop) => {
       if (s.owed > 0 && !(`vendor:${shop}` in debt))

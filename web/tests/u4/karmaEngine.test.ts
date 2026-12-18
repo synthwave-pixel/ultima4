@@ -225,12 +225,20 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     skullAloft(g, say);
     expect(g.karma.mark).toBe(5);
     expect(g.karma.elevated[VALOR]).toBe(false);
-    expect(said).toEqual([LOST]);
+    // The Eighth lost, then the mark and how it is lifted (the final review's: the mark said, never silent).
+    expect(said).toEqual([LOST, "The skull's mark -5 on every virtue: cast the skull into the Abyss"]);
     skullAloft(g, say);
     expect(g.karma.mark).toBe(10);
+    expect(said.at(-1)).toBe("The skull's mark -10 on every virtue: cast the skull into the Abyss");
     skullCast(g, say);
     expect(g.karma.mark).toBe(0);
     expect(g.karma.done).toContain('d:skull');
+  });
+
+  it('says nothing of the skull’s mark in Classic, as 1985 said nothing', () => {
+    const { g, said, say } = game('classic');
+    skullAloft(g, say);
+    expect(said.filter((l) => /skull/i.test(l))).toEqual([]);
   });
 
   it('names the elevated virtues an act would lose (atRisk), none under Classic', () => {

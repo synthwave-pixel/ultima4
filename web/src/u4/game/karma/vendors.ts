@@ -22,8 +22,11 @@ export const shortOf = (g: U4Game, shop: number): number => owedTo(g, shop) / 2;
 /** Whether vendor `shop` refuses to sell till paid: shorted VENDOR_LIMIT or more, in Story and Modern (Classic never). */
 export const refuses = (g: U4Game, shop: number): boolean => g.options.rules !== 'classic' && shortOf(g, shop) >= VENDOR_LIMIT;
 
-/** How much more vendor `shop` may be shorted before she refuses: the room one short payment has. */
-export const shortRoom = (g: U4Game, shop: number): number => Math.max(0, VENDOR_LIMIT - shortOf(g, shop));
+/**
+ * How much more vendor `shop` may be shorted before she refuses: the room one short payment has, in whole gold (an odd
+ * owed leaves half a piece of room, and no coin is half a piece: the final review's, 2026-12-18).
+ */
+export const shortRoom = (g: U4Game, shop: number): number => Math.max(0, Math.floor(VENDOR_LIMIT - shortOf(g, shop)));
 
 /**
  * `paid` gold given vendor `shop` against what she is owed, nothing bought (her refusal's): the owed less it; at 0 she

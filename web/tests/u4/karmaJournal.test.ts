@@ -8,7 +8,18 @@ import { K } from '../../src/game/io.ts';
 import { applyCheat, CHEATS, cheatsMenu, DEV_CHEATS, karmaWorking } from '../../src/u4/game/cheats.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { journalTop, type JournalLine } from '../../src/u4/game/journalPages.ts';
-import { atoneAll, elevate, MISFORTUNES, pay, putRight, repeat, syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
+import {
+  atoneAll,
+  elevate,
+  MISFORTUNES,
+  pay,
+  putRight,
+  repeat,
+  skullAloft,
+  skullCast,
+  syncEighths,
+  wrong,
+} from '../../src/u4/game/karma/engine.ts';
 import { placeCalled, teller } from '../../src/u4/game/journalHints.ts';
 import { hintGroups, openHints, poolBands, statLines } from '../../src/u4/game/karma/hints.ts';
 import { debtOf, readVirtue } from '../../src/u4/game/karma/model.ts';
@@ -152,13 +163,26 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(humble.some((h) => h.startsWith(`The dungeon ${placeCalled(g, 23)}, `) && h.endsWith(`below ${placeCalled(g, 1)}`))).toBe(true);
   });
 
+  it('lists the skull’s mark on every virtue’s Wrongs while it stands, gone once the skull is cast (the final review’s)', () => {
+    const g = newCharacter(HONOR);
+    skullAloft(g, nothing);
+    skullAloft(g, nothing);
+    for (const v of [HONESTY, COMPASSION, HONOR]) expect(openHints(g, v)[0]).toBe("The skull's mark (-10). Cast the skull into the Abyss");
+    skullCast(g, nothing);
+    expect(openHints(g, HONOR).some((l) => /skull/i.test(l))).toBe(false);
+  });
+
   it('names a seller paid short with what it cost and how it is cleared, and the shrine to atone at', () => {
     const g = newCharacter(HONOR);
     const shop = data.exe.shops.reagents.byPlace[PAWS - 1] - 1;
     ledger(g, shop, 0, 5, nothing);
     const [h, j, o] = [HONESTY, 3, HONOR].map((v) => data.exe.names[151 + v]);
-    const line = `A reagent seller in Paws paid short (-8). Repay the reagent seller in Paws, or atone at the shrines of ${h}, ${j} and ${o} (the gold still owed)`;
+    // Each virtue's line names its own shrine - atoning there clears that line alone (the final review's).
+    const line = `A reagent seller in Paws paid short (-8). Repay the reagent seller in Paws, or atone at the Shrine of ${h} (her gold stays owed)`;
     expect(openHints(g, HONESTY)).toContain(line);
+    expect(openHints(g, 3)).toContain(
+      `A reagent seller in Paws paid short (-4). Repay the reagent seller in Paws, or atone at the Shrine of ${j} (her gold stays owed)`,
+    );
     expect(card(g, HONOR).hint).toContain('A reagent seller in Paws paid short (-4)');
     wrong(g, 'townChest', 'townChest', nothing);
     expect(openHints(g, HONOR)).toContain(`A town's chest taken (-6). Atone at the Shrine of ${o}`);
@@ -194,9 +218,11 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     wrong(g, 'boast', 'boast:12.6', nothing);
     wrong(g, 'lie', 'lie:13.12', nothing);
     const [honesty, humility] = [HONESTY, HUMILITY].map((v) => data.exe.names[151 + v]);
-    expect(openHints(g, HUMILITY)).toContain(`A boast to ${boaster} (-8). Answer ${boaster} humbly, or atone at the Shrine of ${humility}`);
+    expect(openHints(g, HUMILITY)).toContain(
+      `A boast to ${boaster} (-8). Reply humbly to ${boaster}, or atone at the Shrine of ${humility}`,
+    );
     expect(openHints(g, HUMILITY)).not.toContain(boaster);
-    expect(openHints(g, HONESTY)).toContain(`A lie to ${liar} (-6). Tell ${liar} the truth, or atone at the Shrine of ${honesty}`);
+    expect(openHints(g, HONESTY)).toContain(`A lie to ${liar} (-6). Tell the truth to ${liar}, or atone at the Shrine of ${honesty}`);
     expect(openHints(g, HONESTY)).not.toContain(liar);
   });
 
@@ -240,9 +266,9 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     const honesty = data.exe.names[151 + HONESTY];
     expect(hintGroups(g, HONESTY)[0]).toEqual({
       title: 'Wrongs',
-      lines: [`A lie to ${who} (-6). Tell ${who} the truth, or atone at the Shrine of ${honesty}`],
+      lines: [`A lie to ${who} (-6). Tell the truth to ${who}, or atone at the Shrine of ${honesty}`],
     });
-    expect(openHints(g, HONESTY)[0]).toBe(`A lie to ${who} (-6). Tell ${who} the truth, or atone at the Shrine of ${honesty}`);
+    expect(openHints(g, HONESTY)[0]).toBe(`A lie to ${who} (-6). Tell the truth to ${who}, or atone at the Shrine of ${honesty}`);
   });
 
   it('drops the entry once atoned or put right; a vendor still owed keeps a gold line', () => {

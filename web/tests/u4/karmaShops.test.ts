@@ -231,6 +231,16 @@ describe('a reagent seller shorted 100 (karma/vendors.ts refuses, Story and Mode
     expect(moonglow(b.g).owed).toBe(200);
   });
 
+  it('keeps the pay dial in whole gold when what she is owed is odd (the final review, 2026-12-18)', async () => {
+    const b = shorted(199, 100); // 99.5 short: half a gold piece of room, none of it a coin
+    // Ten Sulfur Ash (20gp), the dial taken down as far as it goes: never below 20, never a half piece.
+    const { dials } = await visit(b, [...KEY('YA10'), K.Enter, K.Down, K.Down, K.Down, K.Enter, ...KEY('N')]);
+    expect(dials).toEqual(['How many? 0', 'You pay 20']);
+    expect(Number.isInteger(b.g.s.gold)).toBe(true);
+    expect(b.g.s.gold).toBe(80);
+    expect(moonglow(b.g).owed).toBe(199);
+  });
+
   it('refuses a sale the party cannot pay down to the floor, as it would for no gold', async () => {
     const b = shorted(180, 5);
     const { dials } = await visit(b, [...KEY('YA10'), K.Enter, ...KEY('N')]);

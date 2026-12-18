@@ -15,7 +15,7 @@ import { sayInTint, tintSince } from './tint.ts';
 import { paidXp } from '../questXp.ts';
 import { debtOf, FLOOR, readVirtue, TOP } from './model.ts';
 import { addOnce, type KarmaRecord } from './record.ts';
-import { wrongLine } from './remedy.ts';
+import { markSaid, wrongLine } from './remedy.ts';
 import { buildSources, WRONGS, type Repeatable, type Sources, type Wrong } from './sources.ts';
 
 export type Say = (text: string) => void;
@@ -225,7 +225,10 @@ export function forfeitWord(g: U4Game, id: string): void {
 /** The skull's mark after one use more: 5 more, up to 99 - none once it has been cast. */
 const marked = (rec: KarmaRecord): number => (rec.done.includes('d:skull') ? rec.mark : Math.min(TOP, rec.mark + SKULL_MARK));
 
-/** The skull held aloft: 5 more on its mark, off every virtue, up to 99 (none once it has been cast). */
+/**
+ * The skull held aloft: 5 more on its mark, off every virtue, up to 99 (none once it has been cast). Said as it lands
+ * in Story and Modern, with how it is lifted (remedy.ts markSaid); Classic as 1985, silent.
+ */
 export function skullAloft(g: U4Game, say: Say): void {
   const rec = g.karma;
   const mark = marked(rec);
@@ -233,6 +236,7 @@ export function skullAloft(g: U4Game, say: Say): void {
   change(g, say, () => {
     rec.mark = mark;
   });
+  if (newLive(g)) sayInTint(g, -1, () => say(markSaid(mark)));
 }
 
 /** The skull cast into the Abyss: the mark lifted, and the deed of it paid (`d:skull`). */

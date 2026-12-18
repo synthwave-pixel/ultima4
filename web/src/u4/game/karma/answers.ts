@@ -35,7 +35,7 @@ export function verdict(g: U4Game, id: string, yes: boolean): Verdict {
   const [turnIn, felon, kills] = ASKERS.record;
   const anyHeld = rec.elevated.some((e) => e);
   const allHeld = rec.elevated.every((e) => e);
-  // Gweno's "dost thou give": her Yes true once alms are given, before that neither, the question left open.
+  // Gweno's question of giving: her Yes true once alms are given, before that neither, the question left open.
   if (id === GWENO) return yes && rec.done.some((d) => d.startsWith('a:alms:')) ? 'true' : 'neither';
   if (is('pledge', id) || is('promise', id)) return yes ? 'true' : 'neither';
   if (is('humble', id) || is('unflagged', id)) return yes ? 'false' : 'true';
