@@ -33,7 +33,7 @@ import {
 import { asked } from './merchantSpeech.ts';
 import { heardOf } from './topicRules.ts';
 import { atRisk } from './karma/engine.ts';
-import { ledger, owedTo } from './karma/vendors.ts';
+import { ledger, owedTo, refuses, repay, shortRoom } from './karma/vendors.ts';
 import { log, readLine } from './talk.ts';
 import { deed, keepsEighth, lowers } from './virtue.ts';
 import { addStock, room, stockCap } from './stock.ts';
@@ -246,6 +246,21 @@ export const reagents: Shop = async (g, view) => {
   if ((await yesNo(g)) === true) {
     await say(g, l.veryWell);
     for (;;) {
+      // Shorted 100 or more (Story and Modern): she sells nothing till paid, and takes what is owed - or what the party
+      // has of it - instead; still owed 100 after, the shop is done.
+      if (refuses(g, shop)) {
+        const owed = owedTo(g, shop);
+        await say(g, `I'll sell thee nothing more till the ${owed} gold owed me is paid.`);
+        const most = Math.min(s.gold, owed);
+        const paid = most > 0 ? await dial(g, 1, most, most, 'You pay') : null;
+        if (paid) {
+          pay(g, view, paid);
+          const before = mark(g);
+          repay(g, shop, paid, (text) => log(g, text));
+          await tinted(g, before, () => say(g, l.veryGood));
+        }
+        if (refuses(g, shop)) break;
+      }
       const labels = priced(
         g,
         prices.map((price, i) => [names[i], price]),
@@ -286,16 +301,18 @@ export const reagents: Shop = async (g, view) => {
       if (n) {
         const total = n * price;
         await say(g, `${l.thatWillBe}${total}${l.youPay}`);
-        if (s.gold < 1) await say(g, l.notGold);
+        // No short payment takes her past 100 shorted (Story and Modern): the dial's floor, and the gold it needs.
+        const floor = g.options.rules === 'classic' ? 0 : Math.max(0, total - shortRoom(g, shop));
+        if (s.gold < 1 || s.gold < floor) await say(g, l.notGold);
         else {
           // The price offered first; nothing paid is asked again (the Apple II's: the PC took nothing for nothing).
-          const start = g.options.input === 'letters' ? 0 : Math.min(total, s.gold);
+          const start = Math.max(floor, g.options.input === 'letters' ? 0 : Math.min(total, s.gold));
           // Story asks before a short payment would lose an Eighth (decision 5), the price dialled again on No.
           let paid: number | null;
           for (;;) {
             // What is owed is the new model's ledger: Classic has none, so its dial says Short! alone.
             const owed = g.options.rules === 'classic' ? 0 : owedTo(g, shop);
-            do paid = await dial(g, 0, s.gold, start, 'You pay', (k) => payCaption(k, total, owed));
+            do paid = await dial(g, floor, s.gold, start, 'You pay', (k) => payCaption(k, total, owed));
             while (paid === 0);
             // Classic's numbers lose the Eighth (virtue.ts lowers); Story and Modern's, the new model's (karma/engine.ts).
             const risk = g.options.rules === 'classic' ? lowers(g, 'reagentsShort') : atRisk(g, 'vendor', `vendor:${shop}`);
