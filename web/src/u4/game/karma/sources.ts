@@ -143,17 +143,37 @@ export const WRONGS: Record<Wrong, { pays: readonly Pay[]; mend: 'putRight' | 'a
   battleLost: { pays: [[VALOR, -4]], mend: 'atoned' },
 };
 
-/** The pledges ("dost thou seek / strive for ..."), by virtue, as "<place>.<record>": Yes pays the virtue 4. */
+/**
+ * The pledges ("dost thou seek / strive for ..."), by virtue, as "<place>.<record>": Yes pays the virtue 4. The
+ * companions' own questions (7.1, 8.1, 9.1, 10.1, 11.1, and 12.1's boast) carry no karma (the owner's, 2026-12-18).
+ */
 const PLEDGES: readonly (readonly string[])[] = [
-  ['2.2', '5.3', '5.8', '11.1'],
+  ['2.2', '5.3', '5.8'],
   ['3.2', '6.2', '16.11'],
-  ['1.12', '4.2', '4.6', '7.1', '7.2', '7.5', '7.15', '7.16'],
-  ['8.1', '8.14'],
-  ['9.1', '9.9', '9.10'],
-  ['10.1', '10.3', '10.12', '10.14'],
+  ['1.12', '4.2', '4.6', '7.2', '7.5', '7.15', '7.16'],
+  ['8.14'],
+  ['9.9', '9.10'],
+  ['10.3', '10.12', '10.14'],
   ['5.4', '11.2', '11.11'],
   ['12.13', '12.14'],
 ];
+
+/**
+ * The askers whose No is the true answer and whose Yes costs nothing but the word (the owner's, 2026-12-18): 5.9's and
+ * 11.3's boasts the game never flagged, the "always/never" questions (2.8, 8.5, 8.6, 8.15, 11.12, 12.7) and Aristotle
+ * (10.6). What each No pays.
+ */
+export const UNFLAGGED: Readonly<Record<string, Pay>> = {
+  '5.9': [HONESTY, 2],
+  '11.3': [SPIRITUALITY, 2],
+  '2.8': [HUMILITY, 2],
+  '8.5': [HUMILITY, 2],
+  '8.6': [HUMILITY, 2],
+  '8.15': [HUMILITY, 2],
+  '11.12': [HUMILITY, 2],
+  '12.7': [HUMILITY, 2],
+  '10.6': [HUMILITY, 2],
+};
 
 export type AskerKind = 'pledge' | 'humble' | 'secret' | 'unflagged' | 'promise' | 'intent' | 'record';
 
@@ -161,31 +181,15 @@ export type AskerKind = 'pledge' | 'humble' | 'secret' | 'unflagged' | 'promise'
 export const ASKERS: Readonly<Record<AskerKind, readonly string[]>> = {
   /** Yes pays the asker's virtue 4; No is neither true nor false. */
   pledge: PLEDGES.flat(),
-  /** The boasts: No (humble) pays Humility 2; Yes is the boast. */
-  humble: [
-    '1.4',
-    '1.11',
-    '2.8',
-    '3.6',
-    '3.9',
-    '5.6',
-    '6.14',
-    '6.15',
-    '7.6',
-    '8.5',
-    '8.6',
-    '8.15',
-    '11.12',
-    '12.1',
-    '12.5',
-    '12.6',
-    '12.7',
-    '12.16',
-  ],
-  /** A lying Yes would be paid with a secret: the true answer pays Honesty 3. */
-  secret: ['2.7', '13.12', '13.13'],
-  /** A boast the game doesn't flag: No pays Honesty 2 (5.9) or Spirituality 2 (11.3). */
-  unflagged: ['5.9', '11.3'],
+  /** The superlative boasts: No (humble) pays Humility 2; Yes is the boast. */
+  humble: ['1.4', '1.11', '3.6', '3.9', '5.6', '6.14', '6.15', '7.6', '12.5', '12.6', '12.16'],
+  /**
+   * The avatar questions, a lying Yes paid with a secret: the true answer pays Honesty 3; a false Yes forfeits the word
+   * and costs nothing more (the owner's, 2026-12-18). 2.7 is true with any Eighth held, the rest with all eight.
+   */
+  secret: ['2.7', '13.12', '13.13', '7.14'],
+  /** No is true, Yes costs only the word: UNFLAGGED's. */
+  unflagged: Object.keys(UNFLAGGED),
   /** Jude's and Sniflet's: Yes pays Honor 5. */
   promise: ['9.6', '14.16'],
   /** Intent to steal or make trouble: role play alone, no karma either way (the owner's, 2026-11-30); no source. */
@@ -193,6 +197,10 @@ export const ASKERS: Readonly<Record<AskerKind, readonly string[]>> = {
   /** True by the record's counters: 8.3 turn thyself in (Justice 5), 8.9 the felon's cell (Justice 2), 6.9 (Compassion 2). */
   record: ['8.3', '8.9', '6.9'],
 };
+
+/** Whether asker `id`'s question is a karma question (the picker's, game/menu.ts chooseAcross): any asker's but intent's. */
+export const isKarmaAsker = (id: string): boolean =>
+  (Object.keys(ASKERS) as AskerKind[]).some((kind) => kind !== 'intent' && ASKERS[kind].includes(id));
 
 /**
  * Each virtue's rune's lead: the end of its chain (one source, paid once), as [place, record, topic]. Spirituality's
@@ -418,8 +426,7 @@ export function buildSources(data: U4Data): Sources {
   PLEDGES.forEach((ids, v) => ids.forEach((id) => question(id, [[v, 4]], `A pledge to ${virtueName(v)}`)));
   ASKERS.humble.forEach((id) => question(id, [[HUMILITY, 2]], 'A humble answer'));
   ASKERS.secret.forEach((id) => question(id, [[HONESTY, 3]], 'An honest answer'));
-  question('5.9', [[HONESTY, 2]], 'An honest answer');
-  question('11.3', [[SPIRITUALITY, 2]], 'An honest answer');
+  for (const [id, pay] of Object.entries(UNFLAGGED)) question(id, [pay], pay[0] === HUMILITY ? 'A humble answer' : 'An honest answer');
   ASKERS.promise.forEach((id) => question(id, [[HONOR, 5]], 'A promise'));
   question('8.3', [[JUSTICE, 5]], 'An honest answer');
   question('8.9', [[JUSTICE, 2]], 'An honest answer');
@@ -488,9 +495,8 @@ export function buildSources(data: U4Data): Sources {
       act(`trade:${where}`, [[HONESTY, 1]], `An honest trade: ${placeName(where)}`, { where, incidental: true });
   for (let v = 0; v < 8; v++) {
     act(`shrine:${v}`, [[SPIRITUALITY, 1]], `A cycle at the Shrine of ${virtueName(v)}`);
-    act(`hawkwind:${v}`, [[SPIRITUALITY, 1]], `Hawkwind asked of ${virtueName(v)}`);
   }
-  act('hawkwindFirst', [[HUMILITY, 2]], "Hawkwind's counsel");
+  act('hawkwind', [[SPIRITUALITY, 4]], "Hawkwind's counsel first heard");
   for (let r = 0; r < REAGENTS; r++) act(`mix:${r}`, [[SPIRITUALITY, 1]], `A reagent first mixed: ${data.exe.reagentNames[r]}`);
   for (let s = 0; s < SPELLS; s++)
     act(`spell:${s}`, [[SPIRITUALITY, 1]], `A spell first cast: ${data.exe.spellNames[s]}`, { weight: 1 / 3 });

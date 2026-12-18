@@ -61,9 +61,7 @@ export const hawkwind: Shop = async (g) => {
       await sayAs(g, l.notSubject);
       continue;
     }
-    // The virtue asked pays Spirituality's once-only act (a partial Avatar's too: it is the asking).
     const before = mark(g);
-    earn(g, `a:hawkwind:${v}`, (t) => log(g, t));
     if (isEighth(g, v)) {
       await tinted(g, before, () => sayAs(g, l.partial));
       continue;
@@ -71,7 +69,8 @@ export const hawkwind: Shop = async (g) => {
     const band = bandOf(g, v)!; // (an Eighth answered above)
     // Taken down whole (the journal's, the audit's section 6), his name his own words' (D_3D29's "I am Hawkwind").
     noteSaid(g, /I am (\w+)/.exec(l.intro)?.[1] ?? '', t.counsel[band][v]);
-    earn(g, 'a:hawkwindFirst', (t) => log(g, t));
+    // The first counsel heard pays Spirituality's one Hawkwind source (the owner's, 2026-12-18).
+    earn(g, 'a:hawkwind', (t) => log(g, t));
     await tinted(g, before, () => say(g, t.counsel[band][v]));
     if (band === 4) {
       await say(g, l.shrine);

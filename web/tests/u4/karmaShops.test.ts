@@ -230,14 +230,13 @@ describe('trades, healers and Hawkwind', () => {
     expect(refuse.g.karma.counts.bloodGiven).toBe(0);
   });
 
-  it('pays Hawkwind’s virtue asked, and his first counsel', async () => {
+  it('pays Hawkwind’s one source on his first counsel (2026-12-18)', async () => {
     const b = shop(CASTLE, 'hawkwind');
     b.g.options.input = 'controller';
     b.g.s.members[0].status = 'G';
     steps(b.g, b.p, ['Honor', 'Take leave']);
     await talkTo(b.g, b.dir, fakeView());
-    expect(b.g.karma.done).toEqual(expect.arrayContaining(['a:hawkwind:5', 'a:hawkwindFirst']));
-    expect(b.g.karma.done).not.toContain('a:hawkwind:0');
+    expect(b.g.karma.done.filter((id) => id.startsWith('a:hawkwind'))).toEqual(['a:hawkwind']);
   });
 
   it('pays the inn’s honest trade too', async () => {

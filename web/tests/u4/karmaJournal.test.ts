@@ -24,7 +24,7 @@ beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
 afterEach(() => useStore());
 
-const [HONESTY, , VALOR, , SACRIFICE, HONOR, , HUMILITY] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [HONESTY, , VALOR, , SACRIFICE, HONOR, SPIRITUALITY, HUMILITY] = [0, 1, 2, 3, 4, 5, 6, 7];
 const PAWS = 13;
 const nothing = (): void => {};
 
@@ -73,17 +73,21 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(at(0, 0, 0.5).deed).toBe('Growing');
   });
 
-  it('reads words Growing after the four Trinsic pledges', () => {
+  it('reads words Growing after the three Trinsic pledges', () => {
     const g = newCharacter(HONOR);
-    for (const id of ['w:10.1', 'w:10.3', 'w:10.12', 'w:10.14']) pay(g, id, nothing);
+    for (const id of ['w:10.3', 'w:10.12', 'w:10.14']) pay(g, id, nothing);
     expect(reads(g, HONOR)).toContain('In word: Growing');
   });
 
-  it('names who is still to ask on the hint button: "Dupre, in Trinsic" while his pledge is open', () => {
+  it('names who is still to ask on the hint button: 10.3, "<name>, in Trinsic", while his pledge is open', () => {
     const g = newCharacter(HONOR);
-    expect(openHints(g, HONOR)).toContain('Dupre, in Trinsic');
-    expect(card(g, HONOR).hint).toMatch(/\n\nTrinsic:\n(.+\. )?Dupre[.]/);
-    pay(g, 'w:10.1', nothing);
+    const n = teller(g, [10, 3]).name;
+    const who = `${n.charAt(0).toUpperCase()}${n.slice(1)}`;
+    expect(openHints(g, HONOR)).toContain(`${who}, in Trinsic`);
+    expect(card(g, HONOR).hint).toMatch(new RegExp(`\\n\\nTrinsic:\\n(.+\\. )?${who}[.]`));
+    pay(g, 'w:10.3', nothing);
+    expect(openHints(g, HONOR)).not.toContain(`${who}, in Trinsic`);
+    // A companion's own question carries no karma (2026-12-18): Dupre is asked of nothing.
     expect(openHints(g, HONOR)).not.toContain('Dupre, in Trinsic');
     // Never a source after the virtue's elevation (the Abyss's altars), and never a karma number.
     expect(openHints(g, HONOR).join(' ')).not.toMatch(/altar|\d/i);
@@ -114,12 +118,14 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(new Set(places).size).toBe(places.length);
     // Under its place, a townsman by name alone; his companion to join; the place's own deeds.
     const trinsic = groups.find((x) => x.title === 'Trinsic')!.lines;
-    expect(trinsic).toContain('Dupre');
+    const n = teller(g, [10, 3]).name;
+    expect(trinsic).toContain(`${n.charAt(0).toUpperCase()}${n.slice(1)}`);
     expect(trinsic).toContain('Not yet entered');
     expect(trinsic.some((l) => l.endsWith(', to join the party'))).toBe(true);
     // Hawkwind's counsel and Lord British's help: under his castle.
     const castle = groups.find((x) => x.title.endsWith("'s castle"));
-    expect(hintGroups(g, HUMILITY)[0].lines).toEqual(expect.arrayContaining(["Hawkwind's counsel", 'Lord British first asked for help']));
+    expect(hintGroups(g, HUMILITY)[0].lines).toEqual(expect.arrayContaining(['Lord British first asked for help']));
+    expect(hintGroups(g, SPIRITUALITY).some((x) => x.lines.includes("Hawkwind's counsel first heard"))).toBe(true);
     expect(castle === undefined || castle === groups[1]).toBe(true);
     // The card's hint: a group a paragraph, its heading on a line of its own, a blank line between.
     expect(card(g, HONOR).hint).toMatch(/^Still open:\n\nTo put right:\nAtone at the Shrine of [A-Za-z]+\.\n\n/);
@@ -175,11 +181,11 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
       const n = teller(g, [where, who]).name;
       return `${n.charAt(0).toUpperCase()}${n.slice(1)}, in ${teller(g, [where, who]).place}`;
     };
-    const boaster = name(12, 1);
+    const boaster = name(12, 6);
     const liar = name(13, 12);
     expect(openHints(g, HUMILITY)).toContain(boaster);
     expect(openHints(g, HONESTY)).toContain(liar);
-    wrong(g, 'boast', 'boast:12.1', nothing);
+    wrong(g, 'boast', 'boast:12.6', nothing);
     wrong(g, 'lie', 'lie:13.12', nothing);
     expect(openHints(g, HUMILITY)).toContain(`Answer ${boaster}, humbly`);
     expect(openHints(g, HUMILITY)).not.toContain(boaster);

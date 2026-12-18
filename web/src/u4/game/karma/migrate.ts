@@ -4,8 +4,8 @@
  * A save from before the record (the spec's "Two systems": its record begun empty) has its record filled in from what
  * its own state proves was done: a source the party can never do again (a rune found, a companion joined) left open
  * would hold its pool's bar up for good, so a mid-game save could never reach 99. Each source the save proves is
- * marked done (paid, as the engine pays it, nothing said); each question that can never
- * be asked again, its asker joined, is forfeit (the guard lowers the bar by it). What the save cannot prove stays open.
+ * marked done (paid, as the engine pays it, nothing said). What the save cannot prove stays open. (A companion's own
+ * question, once forfeit as they joined, carries no karma now: the owner's, 2026-12-18.)
  */
 
 import { readTown } from '../../data/maps.ts';
@@ -16,14 +16,12 @@ import type { U4Game } from '../game.ts';
 import { mantraHeard } from '../journal.ts';
 import { holdsMystic, ITEM } from '../search.ts';
 import { PLACE_FILES } from '../town.ts';
-import { forfeitWord, pay } from './engine.ts';
+import { pay } from './engine.ts';
 import type { KarmaRecord } from './record.ts';
-import { buildSources, type Lead, type Sources } from './sources.ts';
+import { ASKERS, buildSources, type Lead, type Sources } from './sources.ts';
 
 const VIRTUES = 8;
 const FIRST_TOWN = 5;
-/** The companion's slot in a town's map (talk.ts join: the town's companion leaves it empty once joined). */
-const COMPANION_SLOT = 31;
 /** The things found by their item bits (search.ts ITEM), and the principles' things among them. */
 const FOUND = ['skull', 'candle', 'book', 'bell', 'horn', 'wheel'] as const;
 const THINGS: ReadonlySet<string> = new Set(['book', 'candle', 'bell']);
@@ -83,37 +81,29 @@ export function provenDone(g: U4Game): string[] {
   return out;
 }
 
-/** The question ids that can never be asked again: a companion's own, once they have joined (their slot left empty). */
-export function provenForfeit(g: U4Game): string[] {
-  const src = buildSources(g.data);
-  const out: string[] = [];
-  for (const m of g.s.members.slice(1, g.s.size)) {
-    const where = m.cls + FIRST_TOWN;
-    const who = talkOf(g, where)[0][COMPANION_SLOT];
-    if (src.byId.has(`w:${where}.${who}`)) out.push(`w:${where}.${who}`);
-  }
-  return out;
-}
-
-/**
- * The record of a save from before it (just begun: restoreU4) filled in from the save: the sources its
- * state proves done paid, the questions that can never be asked forfeit.
- */
+/** The record of a save from before it (just begun: restoreU4) filled in from the save: the sources its state proves done paid. */
 export function migrateKarma(g: U4Game): void {
   for (const id of provenDone(g)) pay(g, id, () => {});
-  for (const id of provenForfeit(g)) forfeitWord(g, id);
 }
 
 /**
- * What a save holds of what no longer pays (the owner's, 2026-11-30: the askers of intent role play alone) dropped: an id
- * no source table holds, done or forfeit, and a confession belied - its `x:` mark and its debt. Kept, a belied debt
- * would be one the player could not see the cause of; the ids, read by nothing, would be flagged by the report.
+ * A loaded record's retired ids dropped (saves.ts restoreU4): done and forfeit ids no source has now, the old
+ * belied-confession marks and their debts, and the wrongs no asker charges now (the owner's, 2026-12-18): a boast
+ * kept open for an asker no longer a boast (the always/never askers', a companion's) and a lie for an avatar question.
+ * Hawkwind's old sources (one a virtue asked, and his first counsel) become his one source, done if any was.
  */
 export function dropRetired(rec: KarmaRecord, src: Sources): void {
+  if (rec.done.some((id) => id.startsWith('a:hawkwind:') || id === 'a:hawkwindFirst') && !rec.done.includes('a:hawkwind'))
+    rec.done.push('a:hawkwind');
   const kept = (id: string): boolean => (id.startsWith('x:') ? !id.startsWith('x:belied:') : src.byId.has(id));
   rec.done = rec.done.filter(kept);
   rec.forfeit = rec.forfeit.filter(kept);
-  for (const d of rec.debt) for (const key of Object.keys(d)) if (key.startsWith('belied:')) delete d[key];
+  const retired = (key: string): boolean =>
+    key.startsWith('belied:') ||
+    (key.startsWith('boast:') && !ASKERS.humble.includes(key.slice(6))) ||
+    (key.startsWith('lie:') && ASKERS.secret.includes(key.slice(4)));
+  rec.open = rec.open.filter((key) => !retired(key));
+  for (const d of rec.debt) for (const key of Object.keys(d)) if (retired(key)) delete d[key];
 }
 
 /**

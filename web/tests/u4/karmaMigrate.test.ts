@@ -7,7 +7,7 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { pay, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { meters } from '../../src/u4/game/karma/model.ts';
-import { upgradeKarma } from '../../src/u4/game/karma/migrate.ts';
+import { dropRetired, upgradeKarma } from '../../src/u4/game/karma/migrate.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
@@ -124,15 +124,10 @@ describe('a save from before the record (saves.ts restoreU4, karma/migrate.ts)',
     expect(new Set(g.karma.done).size).toBe(g.karma.done.length);
   });
 
-  it('forfeits a joined companion’s own question, never to be asked again, unless it was answered', () => {
+  it('forfeits nothing for a joined companion: their own question carries no karma (2026-12-18)', () => {
     const g = oldSave(0);
-    const asked = VIRTUES.filter((c) => c !== 0 && src.byId.has(`w:${c + 5}.1`)).map((c) => `w:${c + 5}.1`);
-    expect(asked.length).toBeGreaterThan(0);
-    for (const id of asked) expect([g.karma.forfeit.includes(id), g.karma.done.includes(id)], id).toEqual([true, false]);
-    // A companion not joined (the party alone): their question stays open.
-    const alone = oldSave(0, 'story', (x) => (x.s.size = 1));
-    for (const id of asked) expect(alone.karma.forfeit.includes(id), id).toBe(false);
-    expect(alone.karma.done.filter((id) => id.startsWith('d:companion:'))).toEqual([]);
+    expect(g.karma.done.filter((id) => id.startsWith('d:companion:')).length).toBeGreaterThan(0);
+    expect(g.karma.forfeit).toEqual([]);
   });
 
   it('marks the skull cast, an elevated virtue’s shrine, mantra and rune, and nothing for a save with none of it', () => {
@@ -162,13 +157,13 @@ describe('a save from before the record (saves.ts restoreU4, karma/migrate.ts)',
     g.options.rules = 'story';
     syncEighths(g);
     const saved = JSON.parse(JSON.stringify(serializeU4(g))) as { karma: KarmaRecord };
-    saved.karma.done.push('w:1.14', 'w:13.1', 'x:belied:13', 'w:10.1');
+    saved.karma.done.push('w:1.14', 'w:13.1', 'x:belied:13', 'w:10.3');
     saved.karma.forfeit.push('w:2.14');
     saved.karma.debt[0] = { townChest: 3, 'belied:13': 5 };
     const back = new U4Game(data, new FakePlatform());
     back.options.rules = 'story';
     restoreU4(back, parseU4(JSON.stringify(saved)));
-    expect(back.karma.done).toEqual(['w:10.1']);
+    expect(back.karma.done).toEqual(['w:10.3']);
     expect(back.karma.forfeit).toEqual([]);
     expect(back.karma.debt[0]).toEqual({ townChest: 3 });
   });
@@ -250,5 +245,33 @@ describe('a record from before the two tracks (karma/migrate.ts upgradeKarma)', 
     expect(rec.mark).toBe(5);
     expect('earned' in up).toBe(false);
     expect('earned' in rec).toBe(false);
+  });
+});
+
+describe('retired sources and wrongs dropped on load (karma/migrate.ts dropRetired)', () => {
+  it("drops an old save's open boast:8.15 and lie:13.12 and maps a:hawkwind:3 to a:hawkwind (dropRetired)", () => {
+    const rec = newKarmaRecord(startsForClass(0));
+    const [HONESTY, HUMILITY] = [0, 7];
+    rec.done.push('a:hawkwind:3', 'a:hawkwindFirst', 'w:7.1', 'w:10.3');
+    rec.forfeit.push('w:8.15', 'w:13.12', 'w:12.1', 'w:12.5');
+    rec.open.push('boast:8.15', 'lie:13.12', 'boast:12.1', 'boast:12.5', 'lie:8.3');
+    rec.debt[HUMILITY] = { 'boast:8.15': 8, 'boast:12.1': 8, 'boast:12.5': 8 };
+    rec.debt[HONESTY] = { 'lie:13.12': 6, 'lie:8.3': 6 };
+    dropRetired(rec, src);
+    expect(rec.done).toEqual(['w:10.3', 'a:hawkwind']);
+    expect(rec.open).toEqual(['boast:12.5', 'lie:8.3']);
+    expect(rec.debt[HUMILITY]).toEqual({ 'boast:12.5': 8 });
+    expect(rec.debt[HONESTY]).toEqual({ 'lie:8.3': 6 });
+    // The forfeit always/never and avatar words stay forfeit: their sources stand; a companion's goes.
+    expect(rec.forfeit).toEqual(['w:8.15', 'w:13.12', 'w:12.5']);
+  });
+
+  it('adds a:hawkwind once, and only where an old Hawkwind source was done', () => {
+    const rec = newKarmaRecord(startsForClass(0));
+    dropRetired(rec, src);
+    expect(rec.done).toEqual([]);
+    rec.done.push('a:hawkwind', 'a:hawkwind:1');
+    dropRetired(rec, src);
+    expect(rec.done).toEqual(['a:hawkwind']);
   });
 });

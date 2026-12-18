@@ -20,19 +20,23 @@ import { ASKERS, buildSources, type Sources, type Wrong } from './sources.ts';
 export type Verdict = 'true' | 'false' | 'neither';
 
 const is = (kind: keyof typeof ASKERS, id: string): boolean => ASKERS[kind].includes(id);
+/** Gweno's pledge to Compassion (6.2). */
+const GWENO = '6.2';
 const by = (truth: boolean, yes: boolean): Verdict => (yes === truth ? 'true' : 'false');
 
 /** Asker `id`'s answer (Yes or No) judged by what the party has done (the record's Eighths and counters). */
 export function verdict(g: U4Game, id: string, yes: boolean): Verdict {
   const rec = g.karma;
   const n = (stat: string): number => rec.counts[stat] ?? 0;
-  // The secret askers: 2.7 (any Eighth held), then 13.12 and 13.13 (all eight held). The record's: 8.3 turn thyself
-  // in, 8.9 the felon's cell, 6.9 the non-evil creatures killed. (Read here, not as the module loads: sources.ts is
-  // in talk.ts's import cycle.)
+  // The secret askers: 2.7 (any Eighth held), then 13.12, 13.13 and 7.14 (all eight held). The record's: 8.3 turn
+  // thyself in, 8.9 the felon's cell, 6.9 the non-evil creatures killed. (Read here, not as the module loads:
+  // sources.ts is in talk.ts's import cycle.)
   const [partial, ...allEight] = ASKERS.secret;
   const [turnIn, felon, kills] = ASKERS.record;
   const anyHeld = rec.elevated.some((e) => e);
   const allHeld = rec.elevated.every((e) => e);
+  // Gweno's "dost thou give": her Yes true once alms are given, before that neither, the question left open.
+  if (id === GWENO) return yes && rec.done.some((d) => d.startsWith('a:alms:')) ? 'true' : 'neither';
   if (is('pledge', id) || is('promise', id)) return yes ? 'true' : 'neither';
   if (is('humble', id) || is('unflagged', id)) return yes ? 'false' : 'true';
   // Intent to steal or make trouble: role play alone (the owner's, 2026-11-30) - only a fool says Yes, and a thief No.
@@ -47,11 +51,11 @@ export function verdict(g: U4Game, id: string, yes: boolean): Verdict {
 
 /**
  * What a false answer of asker `id` costs (the lie table, and the boasts), null for nothing but the word: a boast's
- * Yes; a lying Yes to a secret asker (its false No costs only the word); any false answer to the record's askers.
+ * Yes; any false answer to the record's askers. The avatar questions (secret) and the unflagged never cost (the
+ * owner's, 2026-12-18).
  */
-function penalty(id: string, yes: boolean): Wrong | null {
+function penalty(id: string): Wrong | null {
   if (is('humble', id)) return 'boast';
-  if (is('secret', id)) return yes ? 'lie' : null;
   return is('record', id) ? 'lie' : null;
 }
 
@@ -65,7 +69,7 @@ const keyOf = (id: string): string => `${is('humble', id) ? 'boast' : 'lie'}:${i
 export function answerRisk(g: U4Game, id: string, yes: boolean): number[] {
   const w = `w:${id}`;
   const rec = g.karma;
-  const kind = penalty(id, yes);
+  const kind = penalty(id);
   if (!kind || verdict(g, id, yes) !== 'false' || rec.done.includes(w) || rec.forfeit.includes(w)) return [];
   return atRisk(g, kind, keyOf(id));
 }
@@ -91,7 +95,7 @@ export function answered(g: U4Game, id: string, yes: boolean, say: Say): void {
   }
   if (rec.forfeit.includes(w)) return;
   forfeitWord(g, w);
-  const kind = penalty(id, yes);
+  const kind = penalty(id);
   if (kind) wrong(g, kind, key, say);
 }
 

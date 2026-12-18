@@ -23,7 +23,7 @@ import {
 import { COMPASSION, HONESTY, HONOR, HUMILITY, JUSTICE, SACRIFICE, SPIRITUALITY, VALOR } from '../virtue.ts';
 import { MISFORTUNES } from './engine.ts';
 import { readVirtue, type VirtueReading } from './model.ts';
-import { ASKERS, buildSources, QUEST_VIRTUES, WRONGS, type Source, type Wrong } from './sources.ts';
+import { ASKERS, buildSources, QUEST_VIRTUES, UNFLAGGED, WRONGS, type Source, type Wrong } from './sources.ts';
 import { owedTo } from './vendors.ts';
 
 const FULL_METER = 99;
@@ -113,7 +113,6 @@ const FAMILIES: readonly { prefix: string; at: At; each: (g: U4Game, s: Source) 
     each: (g, s) => virtueName(g, last(s.id)),
     line: (vs) => `A cycle of meditation at the Shrine of ${vs.join(', ')}`,
   },
-  { prefix: 'a:hawkwind:', at: 1, each: (g, s) => virtueName(g, last(s.id)), line: (vs) => `Hawkwind asked of ${vs.join(', ')}` },
   {
     prefix: 'a:mix:',
     at: 'elsewhere',
@@ -136,7 +135,7 @@ const FAMILIES: readonly { prefix: string; at: At; each: (g: U4Game, s: Source) 
 ];
 
 /** The first acts had in a place no source names: Hawkwind's counsel and Lord British's help, in his castle. */
-const HAD_AT: Readonly<Record<string, number>> = { 'a:hawkwindFirst': 1, 'a:lbHelp': 1 };
+const HAD_AT: Readonly<Record<string, number>> = { 'a:hawkwind': 1, 'a:lbHelp': 1 };
 
 /** Spirituality's shrine stands on no square (journalHints.ts virtueHint): said so, never how it is reached. */
 const shrineWhere = (g: U4Game, v: number): string => {
@@ -305,6 +304,9 @@ function ofAll(g: U4Game, prefix: string): string {
 const done = (g: U4Game, prefix: string): number => g.karma.done.filter((id) => id.startsWith(prefix)).length;
 const counted = (g: U4Game, name: string): number => g.karma.counts[name] ?? 0;
 
+/** The askers whose No pays Humility: the boasts and the always/never askers (UNFLAGGED's Humility). Read when asked. */
+const humbleAskers = (): string[] => [...ASKERS.humble, ...Object.keys(UNFLAGGED).filter((id) => UNFLAGGED[id][0] === HUMILITY)];
+
 /** Each virtue's stats (the spec's "Stats" table): counts of acts, "n of N" where the acts are so many. */
 const STATS: Readonly<Record<number, (g: U4Game) => string[]>> = {
   [HONESTY]: (g) => [
@@ -343,14 +345,14 @@ const STATS: Readonly<Record<number, (g: U4Game) => string[]>> = {
   ],
   [SPIRITUALITY]: (g) => [
     `Shrines meditated at: ${ofAll(g, 'a:shrine:')}`,
-    `Virtues asked of Hawkwind: ${ofAll(g, 'a:hawkwind:')}`,
+    `Hawkwind's counsel heard: ${g.karma.done.includes('a:hawkwind') ? 'yes' : 'no'}`,
     `Moongates travelled: ${ofAll(g, 'a:gate:')}`,
     `Spells cast: ${ofAll(g, 'a:spell:')}`,
     `Reagents mixed: ${ofAll(g, 'a:mix:')}`,
     `Undead kinds laid to rest: ${ofAll(g, 'a:undead:')}`,
   ],
   [HUMILITY]: (g) => [
-    `Humble answers: ${ASKERS.humble.filter((id) => g.karma.done.includes(`w:${id}`)).length} of ${ASKERS.humble.length}`,
+    `Humble answers: ${humbleAskers().filter((id) => g.karma.done.includes(`w:${id}`)).length} of ${humbleAskers().length}`,
     `Beggars heard: ${ofAll(g, 'a:beggarHeard:')}`,
   ],
 };

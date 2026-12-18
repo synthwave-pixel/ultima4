@@ -49,9 +49,9 @@ describe('the karma report (tools/u4/karma-report.ts)', () => {
   it('lists every source of a virtue, done and open, with its amount', () => {
     const g = fresh();
     repeat(g, 'victory', nothing);
-    pay(g, 'w:10.1', nothing);
+    pay(g, 'w:10.3', nothing);
     const text = karmaReport(save(g), data);
-    expect(text).toMatch(/\[done\] w:10\.1 .*\d/);
+    expect(text).toMatch(/\[done\] w:10\.3 .*\d/);
     expect(text).toMatch(/\[open\] \S+ .*\d/);
     expect(text).toContain('victory 1');
   });

@@ -5,6 +5,7 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { bandWord } from '../../src/u4/game/virtue.ts';
 import { bandOf, classicBand } from '../../src/u4/game/karma/bands.ts';
+import { statLines } from '../../src/u4/game/karma/hints.ts';
 import { meterOf } from '../../src/u4/game/karma/engine.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { steps, u4Files } from './helpers.ts';
@@ -120,5 +121,20 @@ describe('the bands on the new scale (virtue.ts bandOf)', () => {
     steps(g, p, ['Valor', 'Take leave']);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/Thou dost not display a great deal of Valor\./);
+  });
+});
+
+describe("Hawkwind's one source (Story and Modern)", () => {
+  it('pays Hawkwind once: Spirituality 4 on the first counsel; a:hawkwind:N and a:hawkwindFirst are no sources', async () => {
+    const { g, p, dir } = seer();
+    g.options.rules = 'modern';
+    expect(statLines(g, SPIRITUALITY)).toContain("Hawkwind's counsel heard: no");
+    steps(g, p, ['Valor', 'Honesty', 'Take leave']);
+    await talkTo(g, dir, fakeView());
+    expect(g.karma.done.filter((id) => id.startsWith('a:hawkwind'))).toEqual(['a:hawkwind']);
+    expect(statLines(g, SPIRITUALITY)).toContain("Hawkwind's counsel heard: yes");
+    steps(g, p, ['Justice', 'Take leave']);
+    await talkTo(g, dir, fakeView());
+    expect(g.karma.done.filter((id) => id.startsWith('a:hawkwind'))).toEqual(['a:hawkwind']);
   });
 });

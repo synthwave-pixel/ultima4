@@ -250,15 +250,15 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
   it('pays a once-only source once; an unknown or forfeit one not at all', () => {
     const { g, say } = game('story');
     const before = meterOf(g, HONOR);
-    expect(pay(g, 'w:10.1', say)).toBe(true);
-    expect(pay(g, 'w:10.1', say)).toBe(false);
+    expect(pay(g, 'w:10.12', say)).toBe(true);
+    expect(pay(g, 'w:10.12', say)).toBe(false);
     expect(meterOf(g, HONOR)).toBeGreaterThan(before);
     expect(pay(g, 'w:no.such', say)).toBe(false);
     forfeitWord(g, 'w:10.3');
     expect(pay(g, 'w:10.3', say)).toBe(false);
     expect(g.karma.forfeit).toEqual(['w:10.3']);
     // A word already paid is not forfeit after.
-    forfeitWord(g, 'w:10.1');
+    forfeitWord(g, 'w:10.12');
     expect(g.karma.forfeit).toEqual(['w:10.3']);
   });
 

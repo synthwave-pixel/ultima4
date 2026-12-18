@@ -44,10 +44,10 @@ describe('the karma record (karma/record.ts)', () => {
     expect(validKarmaRecord(undefined, fallback)).toEqual(fallback());
     expect(validKarmaRecord('junk', fallback)).toEqual(fallback());
     const sound = newKarmaRecord([7.5, 0, 0, 0, 0, 0, 0, 0]);
-    sound.done.push('w:10.1', 'd:rune:5');
-    sound.forfeit.push('w:12.1');
-    sound.open.push('12.1');
-    sound.debt[7] = { 'boast:12.1': 4 };
+    sound.done.push('w:10.3', 'd:rune:5');
+    sound.forfeit.push('w:12.5');
+    sound.open.push('12.5');
+    sound.debt[7] = { 'boast:12.5': 4 };
     sound.counts.victory = 12;
     sound.vendors[1] = { owed: 10, honest: true };
     sound.elevated[5] = true;
@@ -59,7 +59,7 @@ describe('the karma record (karma/record.ts)', () => {
       ...(JSON.parse(JSON.stringify(sound)) as KarmaRecord),
       extra: 'gone',
       starts: [1, 2, 3],
-      done: ['w:10.1', 7, null, 'w:10.1'],
+      done: ['w:10.3', 7, null, 'w:10.3'],
       debt: [{ 'lie:13.12': 3, bad: 'x', neg: -1 }, 5, {}, {}, {}, {}, {}, {}],
       counts: { victory: 3, nope: 'x', negative: -2, half: 1.5 },
       vendors: [{ owed: -1, honest: true }, 'x', { owed: 4, honest: 'yes' }, { owed: 6, honest: false }],
@@ -69,7 +69,7 @@ describe('the karma record (karma/record.ts)', () => {
     const kept = validKarmaRecord(junk, fallback);
     expect('extra' in kept).toBe(false);
     expect(kept.starts).toEqual(STARTS);
-    expect(kept.done).toEqual(['w:10.1']);
+    expect(kept.done).toEqual(['w:10.3']);
     expect(kept.debt[0]).toEqual({ 'lie:13.12': 3 });
     expect(kept.debt[1]).toEqual({});
     expect(kept.counts.victory).toBe(3);
@@ -89,7 +89,7 @@ describe('the karma record (karma/record.ts)', () => {
     const g = new U4Game(data, new FakePlatform());
     g.options.rules = 'classic'; // saved under the rules its live system is
     g.karma = newKarmaRecord(STARTS);
-    g.karma.done.push('w:10.1');
+    g.karma.done.push('w:10.3');
     g.karma.debt[0] = { 'vendor:2': 4 };
     g.karma.vendors[2].owed = 10;
     g.karma.counts.victory = 3;
@@ -133,18 +133,18 @@ describe('the karma record (karma/record.ts)', () => {
 
   it('stays the same size however long the play: values change, never the length', () => {
     const r = newKarmaRecord(STARTS);
-    const once = ['w:10.1', 'a:alms:6.16', 'd:town:5', 'a:spell:3'];
+    const once = ['w:10.3', 'a:alms:6.16', 'd:town:5', 'a:spell:3'];
     for (const id of once) addOnce(r.done, id);
-    addOnce(r.forfeit, 'w:12.1');
-    addOnce(r.open, '12.1');
+    addOnce(r.forfeit, 'w:12.5');
+    addOnce(r.open, '12.5');
     const before = JSON.stringify(r).length;
     const five = COUNTERS.slice(0, 5);
     expect(five).toHaveLength(5);
     for (let i = 0; i < 10000; i++) {
       for (const k of five) r.counts[k]++;
       for (const id of once) expect(addOnce(r.done, id)).toBe(false);
-      addOnce(r.forfeit, 'w:12.1');
-      addOnce(r.open, '12.1');
+      addOnce(r.forfeit, 'w:12.5');
+      addOnce(r.open, '12.5');
     }
     expect(r.done).toHaveLength(once.length);
     const after = JSON.stringify(r).length;
