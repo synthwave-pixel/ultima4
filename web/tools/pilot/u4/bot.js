@@ -1163,11 +1163,43 @@
       B.observe();
     }
   };
-  /** Turns passed till `pred()` (fights fought on the way), `max` at most: whether it came. */
+  /**
+   * In Britannia off a ship, a step out of a pirate ship's broadside: one within three squares on the party's row or
+   * column fires every turn it lies so (wanderers.ts, C_568F - across its bows, either way taken here), and a party
+   * passing turns there is shot to pieces (run 1 of the karma rework, 2026-12-18: a shrine's next hundred waited out on
+   * its shore, Iolo at 16). A free square beside, out of every pirate's line, the farthest from them. Whether it stepped.
+   */
+  B.outOfFire = async () => {
+    if (g.s.location !== 0 || g.battle || B.ship() || g.s.transport === 0x18) return false;
+    const n = liveMonsters;
+    const pirates = [];
+    for (let i = 0; i < 32; i++) if (n.baseTile[i] === 0x80) pirates.push([n.x[i], n.y[i]]);
+    const shot = (x, y) => pirates.some(([px, py]) => wrapFar(px, py, x, y) < 4 && (px === x || py === y));
+    const [x0, y0] = [g.s.x, g.s.y];
+    if (!shot(x0, y0)) return false;
+    // A chest a fight left is walked onto (B.loot's); anything else in the way is not.
+    const taken = (x, y) => {
+      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.baseTile[i] !== 0x3c && n.x[i] === x && n.y[i] === y) return true;
+      return false;
+    };
+    const near = (x, y) => Math.min(...pirates.map(([px, py]) => wrapFar(px, py, x, y)));
+    const wet = ([, x, y]) => (B.worldTile(g.world, x, y) === 3 ? 1 : 0);
+    const free = DIRS.map(([d, dx, dy]) => [d, (x0 + dx) & 0xff, (y0 + dy) & 0xff])
+      .filter(([, x, y]) => !shot(x, y) && !taken(x, y) && B.walkable(B.worldTile(g.world, x, y)))
+      // Dry ground before swamp (tile 3, its poison a few points a turn - still far less than a broadside), then the
+      // farthest from the pirates.
+      .sort((a, b) => wet(a) - wet(b) || near(b[1], b[2]) - near(a[1], a[2]));
+    if (!free.length) return false;
+    await B.step(free[0][0]);
+    B.note('out of fire', { from: [x0, y0], to: [g.s.x, g.s.y] });
+    return g.s.x !== x0 || g.s.y !== y0;
+  };
+  /** Turns passed till `pred()` (fights fought, a pirate's fire stepped out of), `max` at most: whether it came. */
   B.waitUntil = async (pred, max = 1000) => {
     for (let i = 0; i < max && alive(); i++) {
       await B.toPrompt();
       if (pred()) return true;
+      if (await B.outOfFire()) continue;
       if (await B.rest()) continue;
       await B.pass(1);
     }
@@ -2926,8 +2958,11 @@
     if (B.ship()) await B.cmd(/^(X-it|Disembark)$/);
     if (B.onHorse()) await B.cmd(/^Dismount$/);
     await B.toPrompt();
-    // The shrine's hundred moves spent already (another shrine this hundred): the next one waited for.
+    // The shrine's hundred moves spent already (another shrine this hundred): the next one waited for - out of a pirate's
+    // fire if need be (B.outOfFire), back on the shrine's square after.
     if (g.s.lastMeditation === hundredNow()) await B.toNextHundred();
+    if ((g.s.x !== x || g.s.y !== y) && !(v === 7 ? await B.humility() : await B.travel(x, y))) return 'not reached';
+    await B.toPrompt();
     await moment();
     if (!(await B.cmd(/^Enter$/))) return 'no shrine';
     return B.meditate(v, cycles);
