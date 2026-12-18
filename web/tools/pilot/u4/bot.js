@@ -157,10 +157,95 @@
       };
   };
   const watcher = setInterval(() => (alive() ? watchFights() : clearInterval(watcher)), 25);
+  // --- The karma change log (the owner's, 2026-12-18): every change to the karma record, by its cause - a source had
+  // (its label), a repeatable counted, a wrong landed, grown, eased or cleared, a forfeit, the skull's mark, an Eighth had
+  // or lost, Classic's bytes moved, the rules switched - with the move, the place and all eight meters after. Its own
+  // list, uncapped (the events keep the newest 500); a restore or a new game starts it again from a baseline, never
+  // logging the load as changes. B.karmaReport reads it back.
+  let sourceLabel = (id) => id;
+  import('/src/u4/game/karma/sources.ts').then((m) => {
+    const src = m.buildSources(g.data);
+    sourceLabel = (id) => src.byId.get(id)?.label ?? id;
+  });
+  const karmaSnap = () => ({
+    done: new Set(g.karma.done),
+    forfeit: new Set(g.karma.forfeit),
+    counts: { ...g.karma.counts },
+    debt: g.karma.debt.map((d) => ({ ...d })),
+    mark: g.karma.mark,
+    elevated: [...g.karma.elevated],
+    bytes: [...g.s.karma],
+    rules: g.options.rules,
+  });
+  let karmaSeen = karmaSnap();
+  // Held while a save is put back or a new game made (B.restore, B.newGame): the record replaced is no change. Not by
+  // the record's identity - a quick fight plays on a copy and puts it back (quickFights.ts), and its changes count.
+  let karmaHeld = false;
+  const karmaRow = (what) => ({ moves: g.s.moves, place: g.placeName?.() ?? '', rules: g.options.rules, ...what, meters: meters() });
+  /** The log begun again from what the record holds now (a restore, a new game): nothing in it logged as a change. */
+  B.karmaBaseline = (why) => {
+    karmaHeld = false;
+    karmaSeen = karmaSnap();
+    (B.log.karmaChanges ??= []).push(karmaRow({ baseline: why }));
+  };
+  const watchKarma = () => {
+    if (karmaHeld) return;
+    const now = karmaSnap();
+    const was = karmaSeen;
+    const causes = [];
+    for (const id of now.done)
+      if (!was.done.has(id)) causes.push(id.startsWith('x:') ? ['wrong once', id] : ['source', id, sourceLabel(id)]);
+    for (const id of was.done) if (!now.done.has(id)) causes.push(['source undone', id]);
+    for (const id of now.forfeit) if (!was.forfeit.has(id)) causes.push(['forfeit', id, sourceLabel(id)]);
+    for (const k of new Set([...Object.keys(now.counts), ...Object.keys(was.counts)])) {
+      const d = (now.counts[k] ?? 0) - (was.counts[k] ?? 0);
+      if (d) causes.push(['count', k, d]);
+    }
+    now.debt.forEach((debt, v) => {
+      const old = was.debt[v] ?? {};
+      for (const k of new Set([...Object.keys(debt), ...Object.keys(old)])) {
+        const [a, b] = [old[k] ?? 0, debt[k] ?? 0];
+        if (Math.abs(a - b) < 1e-6) continue;
+        const kind = !a ? 'wrong' : !b ? 'cleared' : b > a ? 'wrong grown' : 'eased';
+        causes.push([kind, virtueNames()[v], k, Math.round((b - a) * 100) / 100]);
+      }
+    });
+    if (now.mark !== was.mark) causes.push(['mark', now.mark - was.mark, now.mark]);
+    now.elevated.forEach((e, v) => e !== was.elevated[v] && causes.push([e ? 'eighth' : 'eighth lost', virtueNames()[v]]));
+    if (now.bytes.some((b, v) => b !== was.bytes[v])) causes.push(['bytes', now.bytes.map((b, v) => b - was.bytes[v])]);
+    if (now.rules !== was.rules) causes.push(['rules', was.rules, now.rules]);
+    karmaSeen = now;
+    if (causes.length) (B.log.karmaChanges ??= []).push(karmaRow({ causes }));
+  };
+  /**
+   * The change log read back: each change with what it moved in each virtue (the meters against the row before), and
+   * each virtue's gains and losses summed by the kind of cause - words, actions, deeds (by the source's id), repeatables,
+   * wrongs and their mending, the mark, Classic's bytes. `v` keeps the rows that moved that virtue.
+   */
+  B.karmaReport = (v = null) => {
+    const rows = B.log.karmaChanges ?? [];
+    const KIND = { w: 'words', a: 'actions', d: 'deeds' };
+    const kindOf = (c) => (c[0] === 'source' ? (KIND[c[1][0]] ?? 'source') : c[0] === 'count' ? 'repeats' : c[0]);
+    const by = virtueNames().map(() => ({}));
+    const moved = [];
+    rows.forEach((r, i) => {
+      const prev = rows[i - 1];
+      if (!r.causes || !prev) return;
+      const delta = r.meters.map((m, x) => m - prev.meters[x]);
+      // Classic's bytes move under Story and Modern too (a meditation's), but name a cause only where they are the meter.
+      const named = r.causes.filter((c) => c[0] !== 'bytes' || r.rules === 'classic');
+      const kinds = [...new Set(named.map(kindOf))].sort().join('+') || 'none';
+      delta.forEach((d, x) => d && (by[x][kinds] = (by[x][kinds] ?? 0) + d));
+      if (v === null ? delta.some((d) => d) : delta[v])
+        moved.push({ moves: r.moves, place: r.place, causes: r.causes, delta: v === null ? delta : delta[v] });
+    });
+    return { moved, byCause: Object.fromEntries(virtueNames().map((n, x) => [n, by[x]])) };
+  };
   B.observe = () => {
     const s = liveS;
     B.log.moves = s.moves;
     virtueNames().forEach((v, i) => (B.log.karma[v] = meter(i)));
+    watchKarma();
     // Every change of a virtue (plan 12c): [moves, virtue, from, to], for the moves each took to 99.
     meters().forEach((k, v) => {
       if (k !== seen.karma[v]) (B.log.karmaLog ??= []).push([s.moves, v, seen.karma[v], k]);
@@ -615,7 +700,12 @@
     const storage = await import('/src/game/storage.ts');
     if (!storage.localSave.put(text)) throw new Error(`The save ${name} would not be put back`);
     B.note('restored', { name });
-    return B.journeyOnward();
+    karmaHeld = true;
+    try {
+      return await B.journeyOnward();
+    } finally {
+      B.karmaBaseline(`restored ${name}`); // the hold lifted however it ended
+    }
   };
   /**
    * A new game from the title to the first prompt in Britannia, by pad: the name suggested, Lady or Sir, the mirror's
@@ -626,6 +716,7 @@
    * answers it: the left card.
    */
   B.newGame = async ({ lady = false, rules = /^Modern/, reading = 'cards', cards = 'left', look = null } = {}) => {
+    karmaHeld = true;
     await mods;
     const before = g.s;
     // A virtue's card wanted: the table's two cards read from the page that names them (the look's prose, else the
@@ -671,7 +762,10 @@
       B.key('A');
       await B.ready(5000);
     }
-    if (!B.waiting()) throw new Error('The title never asked the name.');
+    if (!B.waiting()) {
+      karmaHeld = false;
+      throw new Error('The title never asked the name.');
+    }
     // The name: a suggested one, the bar from "Suggest a name" to "Continue" (Enter: its letters type here).
     B.key('down');
     await sleep(100);
@@ -745,6 +839,7 @@
       virtue: virtueNames()[meters().indexOf(Math.max(...meters()))],
       square: [g.s.x, g.s.y],
     });
+    B.karmaBaseline('new game');
     B.observe();
     return g.inPlay;
   };
