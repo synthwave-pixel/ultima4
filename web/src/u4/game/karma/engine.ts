@@ -15,6 +15,7 @@ import { sayInTint, tintSince } from './tint.ts';
 import { paidXp } from '../questXp.ts';
 import { debtOf, FLOOR, readVirtue, TOP } from './model.ts';
 import { addOnce, type KarmaRecord } from './record.ts';
+import { wrongLine } from './remedy.ts';
 import { buildSources, WRONGS, type Repeatable, type Sources, type Wrong } from './sources.ts';
 
 export type Say = (text: string) => void;
@@ -140,15 +141,20 @@ export function count(g: U4Game, stat: string, n = 1): void {
 /**
  * A wrong (sources.ts WRONGS) into the debt under `key`: "lie:13.12", "vendor:2", "townChest". One to put right
  * lands once while its key is open (record.open), whatever is paid of it meanwhile; an atoned one adds to its entry
- * each time, but Jude's promise broken lands once ever. No entry takes the meter under -99. True if it landed.
+ * each time, but Jude's promise broken lands once ever. No entry takes the meter under -99. Said as it lands in Story
+ * and Modern (remedy.ts wrongLine) - but `told` false (a cheat's, charged quietly). True if it landed.
  */
-export function wrong(g: U4Game, kind: Wrong, key: string, say: Say): boolean {
+export function wrong(g: U4Game, kind: Wrong, key: string, say: Say, { told = true }: { told?: boolean } = {}): boolean {
   const rec = g.karma;
   if (!lands(rec, kind, key)) return false;
-  return change(g, say, () => {
+  const landed = change(g, say, () => {
     land(rec, sourcesOf(g), avatarClass(g), kind, key);
     return true;
   });
+  // Said as it lands, in the fall's tint (Story and Modern): each virtue it cost, by how much, and how it is cleared.
+  const lines = told && newLive(g) ? wrongLine(g, kind, key) : '';
+  if (lines) sayInTint(g, -1, () => lines.split('\n').forEach((l) => say(l)));
+  return landed;
 }
 
 /** Whether wrong `kind` lands under `key`: not one to put right whose key is open still, nor a once-only one landed. */

@@ -199,7 +199,8 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     const { g, said, say } = game('story');
     elevate(g, VALOR);
     wrong(g, 'fleeUnhurt', 'fleeUnhurt', say);
-    expect(said).toEqual([LOST]);
+    // The Eighth lost, then the wrong's cost and remedy (remedy.ts wrongLine).
+    expect(said).toEqual([LOST, `${data.exe.names[151 + VALOR]} -4: Atone at the Shrine of ${data.exe.names[151 + VALOR]}`]);
     expect(g.karma.elevated[VALOR]).toBe(false);
     expect(g.s.karma[VALOR]).toBe(99);
   });
@@ -214,7 +215,8 @@ describe('the karma engine (karma/engine.ts): both systems side by side', () => 
     pay(g, 'd:town:2', say);
     expect(g.karma.elevated[VALOR]).toBe(true);
     expect(g.s.karma[VALOR]).toBe(0);
-    expect(said).toEqual([]);
+    // No Eighth lost: the chest's costs alone are said.
+    expect(said.filter((l) => !/ -6: /.test(l))).toEqual([]);
   });
 
   it('takes an Eighth by the skull’s mark, 5 more each use', () => {

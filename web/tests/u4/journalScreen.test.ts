@@ -45,12 +45,17 @@ describe("the journal's screen (journalScreen.ts)", () => {
       return next();
     };
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-    // The page as A opens it (read at the Y): its pools, "Y: Hint", no counts; after Y, the counts.
+    // The page as A opens it (read at the Y): its pools, no counts; after Y, the counts. ("Y: Hint" stands at the page's
+    // foot, below the first screen now its quests are listed: journalPages.ts virtueLine.)
     const opened = pages.findIndex((t) => pack(t).includes(pack('In word:')));
     const before = pages[opened];
     const after = pages[opened + 1];
     expect(pack(before)).toContain(pack('In word:'));
-    expect(pack(before)).toContain(pack('Y: Hint'));
+    expect(
+      journalTop(g)
+        .find((l) => l.label.startsWith('Virtues'))!
+        .open!.lines[0].read!.at(-1)!.text,
+    ).toBe('Y: Hint');
     expect(pack(before)).not.toContain(pack('Vendors dealt'));
     expect(pack(after)).toContain(pack('Vendors dealt'));
     expect(g.s.moves).toBe(300);

@@ -860,12 +860,19 @@ export async function showPages(g: GameCore, pages: Page[]): Promise<void> {
  * closes it and is returned. A line may have a colour of its own (`colours`, by line). Text longer than the panel
  * says at its foot how to move through it.
  */
-export async function showText(g: GameCore, title: string, lines: string[], colours: (number | undefined)[] = []): Promise<number> {
+export async function showText(
+  g: GameCore,
+  title: string,
+  lines: string[],
+  colours: (number | undefined)[] = [],
+  start = 0,
+): Promise<number> {
   const t = g.text;
   const was = t.current;
   const long = lines.length > HEIGHT - 3;
   const rows = HEIGHT - 3 - (long ? 2 : 0);
-  let top = 0;
+  // Opened at line `start` where asked (a page's counts, shown at its foot: journalScreen.ts), as far as the page goes.
+  let top = Math.max(0, Math.min(start, lines.length - rows));
   panel(g, title);
   for (;;) {
     const fg = t.win.fg;

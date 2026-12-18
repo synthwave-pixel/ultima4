@@ -570,7 +570,7 @@ export async function applyCheat(g: U4Game, c: Cheat): Promise<string> {
   const { said, done } = typeof out === 'string' ? { said: out, done: true } : out;
   if (!done || g.options.rules !== 'modern' || !CHEATS.includes(c) || devMode()) return said;
   const lost: string[] = [];
-  wrong(g, 'cheat', 'cheat', (t) => void lost.push(t));
+  wrong(g, 'cheat', 'cheat', (t) => void lost.push(t), { told: false }); // quietly: an Eighth lost alone is said
   return [said, ...lost].join(' ');
 }
 

@@ -370,8 +370,13 @@ describe('the tint in the speech window (Dialog: Play, the default)', () => {
     const w = playing(a);
     const r = a.g.town!.talk[4]!;
     await talk(a, topic(a, 5), 'y');
-    const i = written(w.text(), 'You say: Yes', firstWord(r.yes));
+    // The reply in the speech window (the boast's cost and remedy said in the log first, in the same red).
+    const text = w.text();
+    let i = written(text, 'You say: Yes', firstWord(r.yes));
+    while (i >= 0 && w.windowAt(i) !== SPEECH) i = text.indexOf(firstWord(r.yes), i + 1);
     expect([w.windowAt(i), w.inkAt(i)]).toEqual([SPEECH, Colour.virtueDown]);
+    const cost = text.indexOf(`${data.exe.names[151 + HUMILITY]} -8:`);
+    expect(w.inkAt(cost)).toBe(Colour.virtueDown);
   });
 
   it('tints a lead’s answer, never the port’s “Journal updated”', async () => {

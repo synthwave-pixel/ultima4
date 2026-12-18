@@ -8,7 +8,7 @@ import { K } from '../../src/game/io.ts';
 import { applyCheat, CHEATS, cheatsMenu, DEV_CHEATS, karmaWorking } from '../../src/u4/game/cheats.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { journalTop, type JournalLine } from '../../src/u4/game/journalPages.ts';
-import { elevate, MISFORTUNES, pay, repeat, syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
+import { atoneAll, elevate, MISFORTUNES, pay, putRight, repeat, syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
 import { placeCalled, teller } from '../../src/u4/game/journalHints.ts';
 import { hintGroups, openHints, poolBands, statLines } from '../../src/u4/game/karma/hints.ts';
 import { debtOf, readVirtue } from '../../src/u4/game/karma/model.ts';
@@ -24,7 +24,7 @@ beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
 afterEach(() => useStore());
 
-const [HONESTY, , VALOR, , SACRIFICE, HONOR, SPIRITUALITY, HUMILITY] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [HONESTY, COMPASSION, VALOR, , SACRIFICE, HONOR, SPIRITUALITY, HUMILITY] = [0, 1, 2, 3, 4, 5, 6, 7];
 const PAWS = 13;
 const nothing = (): void => {};
 
@@ -53,7 +53,8 @@ const reads = (g: U4Game, v: number): string[] => card(g, v).read!.map((r) => r.
 describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
   it('reads a new Story paladin’s Honor in its three pools: no words or deeds yet, actions at their start', () => {
     const g = newCharacter(HONOR);
-    expect(reads(g, HONOR)).toEqual(expect.arrayContaining(['In word: Untried', 'In action: Untried', 'In deed: Untried']));
+    expect(reads(g, HONOR)).toEqual(expect.arrayContaining(['In word: Untried', 'In action: Untried', 'Quests:']));
+    expect(reads(g, HONOR)).not.toContain('In deed: Untried');
     // Every virtue's actions read by their fill as its words and deeds do, whatever its picks.
     const other = newCharacter(VALOR);
     expect(reads(other, HONOR)).toContain('In action: Untried');
@@ -101,11 +102,14 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     }
   });
 
-  it('groups the hint by place: what to put right first, then each place in turn, then the rest', () => {
+  it('groups the hint by place: the wrongs first, then each place in turn, then the rest', () => {
     const g = newCharacter(VALOR); // (a paladin's own companion, Honor's, never joins)
     wrong(g, 'townChest', 'townChest', nothing);
     const groups = hintGroups(g, HONOR);
-    expect(groups[0]).toEqual({ title: 'To put right', lines: [`Atone at the Shrine of ${data.exe.names[151 + HONOR]}`] });
+    expect(groups[0]).toEqual({
+      title: 'Wrongs',
+      lines: [`A town's chest taken (-6). Atone at the Shrine of ${data.exe.names[151 + HONOR]}`],
+    });
     expect(groups.at(-1)!.title).toBe('Elsewhere');
     // The places between, each once, in the places' order, each named as a sentence begins.
     const titles = Array.from({ length: 16 }, (_, i) => {
@@ -128,7 +132,7 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(hintGroups(g, SPIRITUALITY).some((x) => x.lines.includes("Hawkwind's counsel first heard"))).toBe(true);
     expect(castle === undefined || castle === groups[1]).toBe(true);
     // The card's hint: a group a paragraph, its heading on a line of its own, a blank line between.
-    expect(card(g, HONOR).hint).toMatch(/^Still open:\n\nTo put right:\nAtone at the Shrine of [A-Za-z]+\.\n\n/);
+    expect(card(g, HONOR).hint).toMatch(/^Still open:\n\nWrongs:\nA town's chest taken \(-6\)\. Atone at the Shrine of [A-Za-z]+\.\n\n/);
   });
 
   it('says where each deed still open lies: the shrine, the dungeon, its stone, the things and who tells of them', () => {
@@ -148,14 +152,16 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(humble.some((h) => h.startsWith(`The dungeon ${placeCalled(g, 23)}, `) && h.endsWith(`below ${placeCalled(g, 1)}`))).toBe(true);
   });
 
-  it('names the gold owed to a vendor, the one number a hint gives, and the shrine to atone at', () => {
+  it('names a seller paid short with what it cost and how it is cleared, and the shrine to atone at', () => {
     const g = newCharacter(HONOR);
     const shop = data.exe.shops.reagents.byPlace[PAWS - 1] - 1;
     ledger(g, shop, 0, 5, nothing);
-    expect(openHints(g, HONESTY)).toContain('The reagent shop in Paws: 10gp');
-    expect(card(g, HONOR).hint).toContain('The reagent shop in Paws: 10gp');
+    const [h, j, o] = [HONESTY, 3, HONOR].map((v) => data.exe.names[151 + v]);
+    const line = `A reagent seller in Paws paid short (-8). Repay the reagent seller in Paws, or atone at the shrines of ${h}, ${j} and ${o} (the gold still owed)`;
+    expect(openHints(g, HONESTY)).toContain(line);
+    expect(card(g, HONOR).hint).toContain('A reagent seller in Paws paid short (-4)');
     wrong(g, 'townChest', 'townChest', nothing);
-    expect(openHints(g, HONOR)).toContain(`Atone at the Shrine of ${data.exe.names[151 + HONOR]}`);
+    expect(openHints(g, HONOR)).toContain(`A town's chest taken (-6). Atone at the Shrine of ${o}`);
   });
 
   it('names an open repeatable for an action virtue under full, and a quest virtue’s open firsts', () => {
@@ -187,9 +193,10 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(openHints(g, HONESTY)).toContain(liar);
     wrong(g, 'boast', 'boast:12.6', nothing);
     wrong(g, 'lie', 'lie:13.12', nothing);
-    expect(openHints(g, HUMILITY)).toContain(`Answer ${boaster}, humbly`);
+    const [honesty, humility] = [HONESTY, HUMILITY].map((v) => data.exe.names[151 + v]);
+    expect(openHints(g, HUMILITY)).toContain(`A boast to ${boaster} (-8). Answer ${boaster} humbly, or atone at the Shrine of ${humility}`);
     expect(openHints(g, HUMILITY)).not.toContain(boaster);
-    expect(openHints(g, HONESTY)).toContain(`Answer ${liar}, truly`);
+    expect(openHints(g, HONESTY)).toContain(`A lie to ${liar} (-6). Tell ${liar} the truth, or atone at the Shrine of ${honesty}`);
     expect(openHints(g, HONESTY)).not.toContain(liar);
   });
 
@@ -204,15 +211,104 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
     expect(statLines(g, VALOR)).toContain(`Dungeon levels reached: 0 of 56`);
   });
 
-  it('shows Classic’s card as it was: no pools, stats or open hints', () => {
+  it('shows Classic only "visit Hawkwind" on the virtue page: no band, no pools, no karma hints', () => {
     const g = newCharacter(HONOR, 'classic');
     for (let i = 0; i < 3; i++) repeat(g, 'victory', nothing);
     const all = [...reads(g, HONOR), ...reads(g, VALOR)].join(' | ');
-    expect(all).not.toMatch(/In word|In action|In deed|Victories/);
+    expect(all).not.toMatch(/In word|In action|In deed|Quests|Victories/);
     expect(all).not.toContain('Y: Hint');
+    expect(reads(g, HONOR).filter((l) => /Hawkwind/.test(l))).toHaveLength(1);
     expect(card(g, HONOR).more).toBeUndefined();
+    const bands = /Astray|Wavering|Seeking|Steadfast|Ready/;
+    for (const v of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      expect(card(g, v).label).not.toMatch(bands);
+      expect(card(g, v).note ?? '').not.toMatch(bands);
+    }
+    // The hint: where its shrine, mantra and rune are, never how its karma rises.
     expect(card(g, HONOR).hint).not.toContain('Dupre, in Trinsic');
-    expect(card(g, HONOR).hint).toMatch(/^It rises/);
+    expect(card(g, HONOR).hint).not.toMatch(/rises|falls/);
+    expect(card(g, HONOR).hint).toMatch(/^Its shrine/);
+    // An Eighth says so still.
+    elevate(g, HONOR);
+    expect(card(g, HONOR).label).toMatch(/Elevated$/);
+  });
+
+  it("lists Honesty's open lie with its cost and both remedies under Wrongs, first", () => {
+    const g = newCharacter(HONESTY);
+    wrong(g, 'lie', 'lie:13.12', nothing);
+    const who = `${teller(g, [13, 12]).name.charAt(0).toUpperCase()}${teller(g, [13, 12]).name.slice(1).replace(/\.+$/, '')}, in ${placeCalled(g, 13)}`;
+    const honesty = data.exe.names[151 + HONESTY];
+    expect(hintGroups(g, HONESTY)[0]).toEqual({
+      title: 'Wrongs',
+      lines: [`A lie to ${who} (-6). Tell ${who} the truth, or atone at the Shrine of ${honesty}`],
+    });
+    expect(openHints(g, HONESTY)[0]).toBe(`A lie to ${who} (-6). Tell ${who} the truth, or atone at the Shrine of ${honesty}`);
+  });
+
+  it('drops the entry once atoned or put right; a vendor still owed keeps a gold line', () => {
+    const g = newCharacter(HONESTY);
+    wrong(g, 'cheat', 'cheat', nothing);
+    wrong(g, 'lie', 'lie:13.12', nothing);
+    expect(hintGroups(g, HONESTY)[0].lines).toHaveLength(2);
+    putRight(g, 'lie:13.12', nothing);
+    expect(hintGroups(g, HONESTY)[0].lines).toEqual([`A cheat (-2). Atone at the Shrine of ${data.exe.names[151]}`]);
+    atoneAll(g, HONESTY);
+    expect(hintGroups(g, HONESTY)[0].title).not.toBe('Wrongs');
+    // Moonglow's seller shorted 5: owed 10; her entry atoned away, the gold still owed.
+    ledger(g, 0, 1, 6, nothing);
+    const moonglow = placeCalled(g, 5);
+    expect(hintGroups(g, HONESTY)[0].lines[0]).toMatch(
+      new RegExp(`^A reagent seller in ${moonglow} paid short \\(-8\\)\\. Repay the reagent seller in ${moonglow}, or atone`),
+    );
+    atoneAll(g, HONESTY);
+    expect(hintGroups(g, HONESTY)[0]).toEqual({
+      title: 'Wrongs',
+      lines: [`The reagent seller in ${moonglow} is still owed 10gp. Repay her`],
+    });
+  });
+
+  it("names the deed part's quests on the virtue page (town, mantra, rune, shrine, visions, dungeon, stone, companion, bell/book/candle), done or not", () => {
+    const g = newCharacter(VALOR); // a fighter: Compassion's companion, the bard, is one to join
+    const src = buildSources(data);
+    const quests = src.all.filter(
+      (s) =>
+        s.pool === 'deed' &&
+        s.pays.some(([v]) => v === COMPASSION) &&
+        !s.late &&
+        !s.bonus &&
+        !s.incidental &&
+        s.id !== `d:companion:${VALOR}`,
+    );
+    const kinds = new Set(quests.map((s) => s.id.split(':')[1]));
+    expect([...kinds].sort()).toEqual(['companion', 'dungeon', 'mantra', 'rune', 'shrine', 'stone', 'thing', 'town', 'vision1', 'vision2']);
+    pay(g, `d:town:${COMPASSION}`, nothing);
+    const read = card(g, COMPASSION).read!;
+    const at = read.findIndex((r) => r.text === 'Quests:');
+    expect(at).toBeGreaterThan(0);
+    const rows = read.slice(at + 1, at + 1 + quests.length);
+    // Each short, the virtue the page's: one row each.
+    expect(rows.map((r) => r.text)).toEqual([
+      `${placeCalled(g, 6).charAt(0).toUpperCase()}${placeCalled(g, 6).slice(1)} entered`,
+      'Its mantra heard',
+      'Its rune found',
+      'Its shrine entered',
+      'Its first vision',
+      'Its second vision',
+      'Its companion joined',
+      'Its dungeon entered',
+      'Its stone found',
+      'A relic found', // the candle, unnamed till heard of
+    ]);
+    expect(rows.every((r) => r.text.length <= 20)).toBe(true);
+    g.journal.named.push('candle');
+    expect(card(g, COMPASSION).read!.at(at + quests.length)!.text).toBe('The candle found');
+    expect(rows.map((r) => r.dim)).toEqual(quests.map((s) => s.id !== `d:town:${COMPASSION}`));
+  });
+
+  it('has no Compassion repeatable hint', () => {
+    const g = newCharacter(HONOR);
+    expect(openHints(g, COMPASSION)).not.toContain('Alms to the beggars of Britannia');
+    expect(openHints(g, VALOR)).toContain('A victory over evil foes');
   });
 });
 

@@ -32,6 +32,8 @@ import { FakePlatform } from '../helpers.ts';
 import { enter, PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
+import { fillVirtue } from './karmaHelpers.ts';
+import { syncEighths } from '../../src/u4/game/karma/engine.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
@@ -457,7 +459,8 @@ describe("the journal's pages (journalPages.ts)", () => {
     g.options.rules = 'classic'; // 1985's numbers
     g.s.karma.fill(50);
     const honesty = (): JournalLine => page(g, 'Virtues')[0];
-    expect(honesty().label).toBe(`${exe.names[151]}${'Seeking'.padStart(21 - exe.names[151].length)}`);
+    // Classic's row: the name alone, Hawkwind telling how it fares (the owner's, 2026-12-18).
+    expect(honesty().label.trimEnd()).toBe(exe.names[151]);
     expect(honesty().note).toBe('Nothing yet known of its shrine.');
     const ahm = exe.shrine.mantras[0];
     expect(everything(g)).not.toMatch(whole(ahm));
@@ -669,12 +672,18 @@ describe("the journal's pages (journalPages.ts)", () => {
 
   it('fits every name whole on its line, the state in its note where both will not fit', () => {
     const { g } = party(1);
-    g.options.rules = 'classic'; // 1985's numbers
-    g.s.karma.fill(70); // Steadfast: "Spirituality" and it are one letter too many
+    g.options.rules = 'story';
+    syncEighths(g);
+    fillVirtue(g, 6);
+    g.karma.debt[6].x = 29; // a meter of 70, Steadfast: "Spirituality" and it are one letter too many
     const spirituality = page(g, 'Virtues')[6];
     expect(spirituality.name).toBe(exe.names[157]);
     expect(spirituality.label.trimEnd()).toBe(exe.names[157]);
     expect(spirituality.note?.startsWith('Steadfast.')).toBe(true);
+    // Classic's row says no band at all (Hawkwind tells it): nothing in its note either; an Eighth says so.
+    g.options.rules = 'classic';
+    g.s.karma.fill(70);
+    expect(page(g, 'Virtues')[6].note ?? '').not.toMatch(/Steadfast/);
     g.s.karma[6] = 0;
     expect(page(g, 'Virtues')[6].label).toBe(`${exe.names[157]} Elevated`);
     expect(page(g, 'Virtues')[6].name).toBe(exe.names[157]);

@@ -47,6 +47,8 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
    */
   const readPage = async (name: string, read: NonNullable<JournalLine['read']>, more?: JournalLine['more']): Promise<void> => {
     let page = read;
+    // The counts in sight once Y shows them: the page opened at the row they begin (a long page's foot, under its quests).
+    let start = 0;
     for (;;) {
       const lines: string[] = [];
       const colours: (number | undefined)[] = [];
@@ -55,9 +57,10 @@ export async function journalScreen(g: U4Game, view: JournalView): Promise<void>
           lines.push(w);
           colours.push(l.dim ? Colour.darkGray : undefined);
         }
-      const k = await showText(g, name, lines, colours);
+      const k = await showText(g, name, lines, colours, start);
       if (!more || page !== read || (k !== Pad.Y && k !== 0x59 && k !== 0x79)) return;
       page = [...read.slice(0, -2), ...more];
+      start = read.slice(0, -2).reduce((n, l) => n + (l.text ? wrap(l.text).length : 1), 0);
     }
   };
   /** A hint too long for the log, asked for in a list (Y): shown once the list has been left for it. */
