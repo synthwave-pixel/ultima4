@@ -55,6 +55,7 @@ import { U4_LOOKS, u4LookNotes, u4LooksOffered } from './ui/periodLooks.ts';
 import { U4_SCENE_TONES } from './ui/storyPicture.ts';
 import { u4Tiles } from './ui/tiles.ts';
 import { showU4Map, worldMapKey } from './ui/worldMap.ts';
+import { isEighth, meterOf } from './game/karma/engine.ts';
 
 installCrashHandler();
 watchForUpdates();
@@ -150,7 +151,10 @@ async function start(): Promise<void> {
   // The development hook (the pilot's, web/tools/pilot/u4): the game, the screen, and the play screen once the title is
   // left - where the moons' gate and the wind are kept - to be read, never written.
   let play: U4Play | null = null;
-  (window as unknown as { u4: unknown }).u4 = { g, screen, get play() { return play; } }; // prettier-ignore
+  // Its karma as the rules read it (karma/engine.ts): Classic's bytes under Classic, the record's meters under Story and
+  // Modern - g.s.karma is Classic's alone in every mode.
+  const karma = { meter: (v: number): number => meterOf(g, v), eighth: (v: number): boolean => isEighth(g, v) };
+  (window as unknown as { u4: unknown }).u4 = { g, screen, karma, get play() { return play; } }; // prettier-ignore
   canvas.focus();
   await new TitleMenu(g, new U4Title(g).content()).run();
   // A save taken up after a death (death.ts allIsLost) begins the play screen afresh from it.

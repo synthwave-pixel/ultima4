@@ -162,6 +162,7 @@ const LONGER: Visit[] = [
     setup: (g) => {
       g.s.members[0].name = 'Shamus';
       g.s.members[0].status = 'G';
+      g.options.rules = 'classic'; // 1985's numbers
       [g.s.karma[0], g.s.karma[2]] = [30, 0]; // counsel for one, a partial Avatar's answer for the other
     },
   },

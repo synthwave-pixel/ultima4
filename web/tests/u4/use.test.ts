@@ -172,6 +172,7 @@ describe('Use (CMD_Use)', () => {
     const n = g.monsters;
     for (const i of [0, 3, 7, 8, 20]) [n.tile[i], n.baseTile[i], n.x[i], n.y[i]] = [0xa0, 0xa0, 80, 100];
     n.baseTile[20] = n.tile[20] = 0x10; // a ship, a thing (8-31): kept
+    g.options.rules = 'classic'; // 1985's numbers
     g.s.karma[2] = 0; // an Eighth (Valor's) lost
     // Its line says so: it costs karma (Ultima V's port), "Skull!" away from the Abyss.
     let label = '';

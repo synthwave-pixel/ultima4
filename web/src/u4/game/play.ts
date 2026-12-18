@@ -84,7 +84,7 @@ import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { townsfolkFigures } from './townLooks.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
 import { easedKarma, keepsEighth } from './virtue.ts';
-import { movedSince, movesMark, pay, syncKarma } from './karma/engine.ts';
+import { movedSince, movesMark, pay, syncEighths } from './karma/engine.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { auraIs, auraSign, auraTurn } from './aura.ts';
@@ -1905,7 +1905,7 @@ export class U4Play implements MoveWorld {
       await allIsLost(g, { say: (t) => this.say(t), redraw: () => (this.refresh(), this.panel()) });
       // The karma the game reads kept to the rules (karma/engine.ts): swapped where they were changed (the Pause menu's
       // Gameplay); nothing otherwise.
-      syncKarma(g);
+      syncEighths(g);
       // Below ground (DNG_main, dungeonPlay.ts) till out - saved on the dungeon's square, as from a place - or raised.
       if (g.inDungeon) {
         // A prompt standing goes below with the party, and comes back up with it (a cheat's Go to, Exit dungeon), so

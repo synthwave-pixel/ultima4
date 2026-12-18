@@ -5,7 +5,7 @@ import type { Rules } from '../../src/game/settings.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { MISFORTUNES, misfortune, movedSince, movesMark, paid, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { MISFORTUNES, misfortune, movedSince, movesMark, paid, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { logMark } from '../../src/u4/game/karma/tint.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -25,7 +25,7 @@ type Cells = { ch: string; fg: number; font: number }[][];
 function game(rules: Rules): { g: U4Game; say: (t: string) => void } {
   const g = new U4Game(data, new FakePlatform());
   g.options.rules = rules;
-  syncKarma(g);
+  syncEighths(g);
   g.text.select(2);
   return { g, say: (t) => g.print(`${t}\n`) };
 }

@@ -5,12 +5,13 @@ import { Colour } from '../../src/ui/colours.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
-import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { steps, u4Files } from './helpers.ts';
 import { atShop, fakeView } from './shopHelpers.ts';
 import type { ShopKind } from '../../src/u4/data/shopText.ts';
+import { liveMeters } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
@@ -27,7 +28,7 @@ function shop(loc: number, kind: ShopKind): ReturnType<typeof atShop> {
   b.g.options.rules = 'story';
   b.g.options.input = 'letters';
   b.g.s.size = 1;
-  syncKarma(b.g);
+  syncEighths(b.g);
   return b;
 }
 
@@ -115,8 +116,8 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     const b = shop(MOONGLOW, 'reagents');
     b.g.s.gold = 100;
     b.g.karma.elevated[HONESTY] = true;
-    b.g.karma.classic[HONESTY] = 0;
-    syncKarma(b.g);
+    b.g.s.karma[HONESTY] = 0;
+    syncEighths(b.g);
     b.g.s.karma[HONESTY] = 0;
     const seen: string[] = [];
     const typed = [...KEY('YA3'), K.Enter, ...KEY('1'), K.Enter, ...KEY('6'), K.Enter, ...KEY('N')];
@@ -150,7 +151,7 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
   it('captions Classic’s dial Short! alone: no Amends or Square, Classic having no ledger', async () => {
     const b = shop(MOONGLOW, 'reagents');
     b.g.options.rules = 'classic';
-    syncKarma(b.g);
+    syncEighths(b.g);
     b.g.s.gold = 100;
     await buy(b, 1); // the record's ledger owed 10, kept in every mode
     expect(moonglow(b.g).owed).toBe(10);
@@ -220,10 +221,10 @@ describe('trades, healers and Hawkwind', () => {
     const refuse = shop(BRITAIN, 'healer');
     refuse.g.options.input = 'controller';
     Object.assign(refuse.g.s.members[0], { hp: 400, maxHp: 400, status: 'G' });
-    const before = [...refuse.g.s.karma];
+    const before = liveMeters(refuse.g);
     steps(refuse.g, refuse.p, ['No', 'No']);
     await talkTo(refuse.g, refuse.dir, fakeView());
-    expect(refuse.g.s.karma).toEqual(before);
+    expect(liveMeters(refuse.g)).toEqual(before);
     expect(refuse.g.karma.debt[SACRIFICE]).toEqual({});
     expect(refuse.g.karma.done).not.toContain('a:bloodFirst');
     expect(refuse.g.karma.counts.bloodGiven).toBe(0);

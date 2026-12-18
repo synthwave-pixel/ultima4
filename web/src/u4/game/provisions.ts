@@ -298,7 +298,7 @@ export const reagents: Shop = async (g, view) => {
             do paid = await dial(g, 0, s.gold, start, 'You pay', (k) => payCaption(k, total, owed));
             while (paid === 0);
             // Classic's numbers lose the Eighth (virtue.ts lowers); Story and Modern's, the new model's (karma/engine.ts).
-            const risk = g.karma.live === 'classic' ? lowers(g, 'reagentsShort') : atRisk(g, 'vendor', `vendor:${shop}`);
+            const risk = g.options.rules === 'classic' ? lowers(g, 'reagentsShort') : atRisk(g, 'vendor', `vendor:${shop}`);
             if (paid === null || paid >= total || (await keepsEighth(g, risk))) break;
           }
           if (paid !== null) {

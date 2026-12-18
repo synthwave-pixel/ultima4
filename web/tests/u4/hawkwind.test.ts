@@ -39,6 +39,7 @@ describe('Hawkwind the Seer (SHP_hawkwind)', () => {
   it('counsels each virtue by its band: a partial Avatar at 0, the Shrine at 99', async () => {
     expect([19, 20, 39, 40, 59, 60, 98, 99].map(counselBand)).toEqual([0, 1, 1, 2, 2, 3, 3, 4]);
     const { g, p, dir } = seer();
+    g.options.rules = 'classic'; // 1985's bands, on Classic's numbers
     g.s.karma.splice(0, 3, 10, 0, 99);
     steps(g, p, ['Honesty', 'Compassion', 'Valor', 'Take leave']);
     await talkTo(g, dir, fakeView());

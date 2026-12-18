@@ -4,13 +4,13 @@
  * A save from before the record (the spec's "Two systems": its record begun empty) has its record filled in from what
  * its own state proves was done: a source the party can never do again (a rune found, a companion joined) left open
  * would hold its pool's bar up for good, so a mid-game save could never reach 99. Each source the save proves is
- * marked done (paid, as the engine pays it, while Classic is live and nothing is said); each question that can never
+ * marked done (paid, as the engine pays it, nothing said); each question that can never
  * be asked again, its asker joined, is forfeit (the guard lowers the bar by it). What the save cannot prove stays open.
  */
 
 import { readTown } from '../../data/maps.ts';
 import { heardBy } from '../../data/talk.ts';
-import { readParty } from '../../state/party.ts';
+import { readParty, type Party } from '../../state/party.ts';
 import { DUNGEON_VIRTUE, FIRST_DUNGEON } from '../dungeon.ts';
 import type { U4Game } from '../game.ts';
 import { mantraHeard } from '../journal.ts';
@@ -96,7 +96,7 @@ export function provenForfeit(g: U4Game): string[] {
 }
 
 /**
- * The record of a save from before it (just begun, Classic live: restoreU4) filled in from the save: the sources its
+ * The record of a save from before it (just begun: restoreU4) filled in from the save: the sources its
  * state proves done paid, the questions that can never be asked forfeit.
  */
 export function migrateKarma(g: U4Game): void {
@@ -114,4 +114,29 @@ export function dropRetired(rec: KarmaRecord, src: Sources): void {
   rec.done = rec.done.filter(kept);
   rec.forfeit = rec.forfeit.filter(kept);
   for (const d of rec.debt) for (const key of Object.keys(d)) if (key.startsWith('belied:')) delete d[key];
+}
+
+/**
+ * A saved record brought up to version 2, before it is validated (saves.ts restoreU4); anything else (none, junk, a
+ * version-2 record) passed on as it is. Version 1 kept both tracks in one place: where the new model was live, PARTY.SAV's
+ * eight bytes held its meters and the record held Classic's numbers. Parted (the owner's, 2026-12-18), the bytes are
+ * Classic's alone: Classic's numbers go back into `s.karma` (an Eighth the record held as 0), and `live` and `classic`
+ * go.
+ */
+export function upgradeKarma(raw: unknown, s: Party): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const o = raw as Record<string, unknown>;
+  if (o.version === 2) return raw;
+  const out: Record<string, unknown> = { ...o, version: 2 };
+  const classic = o.classic;
+  const elevated: unknown[] = Array.isArray(o.elevated) ? o.elevated : [];
+  if (o.live === 'new' && Array.isArray(classic) && classic.length === VIRTUES)
+    for (let v = 0; v < VIRTUES; v++) {
+      const k: unknown = classic[v];
+      if (elevated[v] === true) s.karma[v] = 0;
+      else if (typeof k === 'number' && Number.isInteger(k) && k >= 0 && k <= 99) s.karma[v] = k || 99;
+    }
+  delete out.live;
+  delete out.classic;
+  return out;
 }

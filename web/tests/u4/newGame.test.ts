@@ -16,7 +16,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { u4Files } from './helpers.ts';
-import { classicKarma } from '../../src/u4/game/karma/engine.ts';
+import { meterOf } from '../../src/u4/game/karma/engine.ts';
 
 /** The story left for the gypsy's table: B, and Yes at "Skip the story?" (the owner's ruling, 2026-11-22). */
 const SKIP_STORY = [Pad.B, K.Up, Pad.A];
@@ -240,7 +240,7 @@ describe('a new game’s reading, by controller alone', () => {
     const reading = s.menus.find((m) => m.title === 'The Reading');
     expect(reading?.labels).toEqual(['Consult the gypsy', 'Choose thy virtue']);
     // Valor, won three times: Classic's 65 (the record's), the new model's 60 (35 + 25) live in Modern.
-    expect([classicKarma(s.g)[2], s.g.s.karma[2]]).toEqual([65, 60]);
+    expect([s.g.s.karma[2], meterOf(s.g, 2)]).toEqual([65, 60]);
     expect([s.g.s.x, s.g.s.y]).toEqual([t.startX[2], t.startY[2]]); // beside Jhelom
     // The farewell over the table cleared, Valor's card alone in the abacus's place (the owner's, 2026-12-08).
     const shown = picture(s.lastPicture()!, 0)!;
@@ -258,8 +258,8 @@ describe('a new game’s reading, by controller alone', () => {
     expect((s.g.options as unknown as { ranged: string }).ranged).toBe('u5');
     expect(s.menus.map((m) => m.title)).toContain('The Reading');
     expect(s.menus.map((m) => m.title)).not.toContain('Thy Virtue');
-    expect(Math.max(...classicKarma(s.g))).toBe(65);
-    expect(Math.max(...s.g.s.karma)).toBe(60); // the new model's, live in Story
+    expect(Math.max(...s.g.s.karma)).toBe(65);
+    expect(Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((v) => meterOf(s.g, v)))).toBe(60); // the new model's, live in Story
   });
 
   it('lets the title’s creatures go once the story begins: none drawn over its pictures, or the reading’s menus', async () => {
@@ -295,7 +295,7 @@ describe('a new game’s reading, by controller alone', () => {
     const s = play([...NAME, Pad.A, ...SKIP_STORY, Pad.B, K.Down, Pad.A, Pad.B, K.Down, Pad.A, Pad.A, ...FAREWELL]);
     expect(await s.made()).toBe(true);
     expect(s.menus.map((m) => m.title).filter((x) => x === 'The Reading')).toHaveLength(2);
-    expect([classicKarma(s.g)[0], s.g.s.karma[0]]).toEqual([65, 60]); // Honesty, chosen the second time
+    expect([s.g.s.karma[0], meterOf(s.g, 0)]).toEqual([65, 60]); // Honesty, chosen the second time
   });
 });
 

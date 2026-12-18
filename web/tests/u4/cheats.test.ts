@@ -21,13 +21,14 @@ import { field } from './fightHelpers.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
-import { syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { meterOf, syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
 import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
 import { keys, type FakePlatform } from '../helpers.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { pickerKeys, script } from './menuScript.ts';
+import { fillVirtue } from './karmaHelpers.ts';
 
 /** Ultima IV's Cheats page (plan 9d): Add word alone, Ultima V's line and words. */
 
@@ -526,22 +527,22 @@ describe('the development cheats (Ultima V’s tier, Ultima IV’s own)', () => 
     const virtues = g.data.exe.names.slice(151, 159);
     const reading = readingFor(readTitleExe(data.files.get('TITLE.EXE')), 5, () => 0);
     g.s.karma = reading.karma.slice();
-    g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+    g.karma = newKarmaRecord(startsOf(reading));
     g.options.rules = 'modern';
-    syncKarma(g);
-    const was = g.s.karma[0];
+    syncEighths(g);
+    const was = meterOf(g, 0);
     wrong(g, 'lie', 'lie:13.12', () => {}); // Honesty 3
     wrong(g, 'townChest', 'townChest', () => {}); // Honesty, Justice, Honor 3 each
-    expect(g.s.karma[0]).toBeLessThan(was);
+    expect(meterOf(g, 0)).toBeLessThan(was);
     script(g, p, [Pad.Start, 'Cheats', 'Raise a virtue...', ...lineOf([...virtues, 'All eight'], 'Honesty'), Pad.A, Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(g.karma.debt[0]).toEqual({});
     expect(g.karma.open).not.toContain('lie:13.12');
-    expect(g.s.karma[0]).toBe(was);
+    expect(meterOf(g, 0)).toBe(was);
     // Justice's share of the chest is its own: atoned only when Justice is raised.
     expect(Object.keys(g.karma.debt[3])).toEqual(['townChest']);
     // A virtue at 99 is elevated, as in Classic.
-    g.s.karma[1] = 99;
+    fillVirtue(g, 1);
     script(g, p, [Pad.Start, 'Cheats', 'Raise a virtue...', ...lineOf([...virtues, 'All eight'], 'Compassion'), Pad.A, Pad.B, Pad.B]);
     await ranOut(new U4Play(g).run());
     expect(g.s.karma[1]).toBe(0);

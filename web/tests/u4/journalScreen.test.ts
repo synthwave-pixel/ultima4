@@ -10,7 +10,7 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { said } from './shopHelpers.ts';
-import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { syncEighths } from '../../src/u4/game/karma/engine.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
@@ -34,7 +34,7 @@ const top = (g: ReturnType<typeof party>['g'], name: string): string => journalT
 describe("the journal's screen (journalScreen.ts)", () => {
   it('keeps a virtue’s counts behind Y on its page, as the list keeps its hints (the owner’s, 2026-12-02)', async () => {
     const { g, p } = inBritannia();
-    syncKarma(g);
+    syncEighths(g);
     const virtues = top(g, 'Virtues');
     const honesty = journalTop(g).find((l) => l.label.startsWith('Virtues'))!.open!.lines[0].label;
     const pages: string[] = [];
@@ -103,7 +103,7 @@ describe("the journal's screen (journalScreen.ts)", () => {
   it('reads a page: a virtue’s visions', async () => {
     const { g, p } = inBritannia();
     g.options.rules = 'classic'; // (Story's and Modern's page reads the karma's pools first: karmaJournal.test.ts)
-    syncKarma(g); // the virtues' lines read the live numbers, as the play loop's first turn leaves them
+    syncEighths(g); // the virtues' lines read the live numbers, as the play loop's first turn leaves them
     visionSeen(g, 0, 1);
     const virtues = top(g, 'Virtues');
     const honesty = journalTop(g)[0].open!.lines[0].label;

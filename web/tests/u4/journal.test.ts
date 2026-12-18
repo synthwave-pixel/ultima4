@@ -176,6 +176,7 @@ describe("the journal's state (journal.ts)", () => {
     expect(g.journal.entered).toEqual([BRITAIN]);
     // Britain's companion (record 1, the bard's class) refused: the Avatar's bard virtue too low.
     g.talkingTo = -1;
+    g.options.rules = 'classic'; // Classic's numbers set
     g.s.members[0].cls = 0;
     g.s.karma[1] = 30;
     g.s.members[0].maxHp = 800;
@@ -207,6 +208,7 @@ describe("the journal's state (journal.ts)", () => {
   it('notes Hawkwind’s counsel', async () => {
     const { g, p, dir } = atShop(data, 1, 'hawkwind');
     g.s.members[0].status = 'G';
+    g.options.rules = 'classic'; // Classic's numbers set
     g.s.karma[0] = 10;
     steps(g, p, ['Honesty', 'Take leave']);
     await talkTo(g, dir, fakeView());
@@ -304,6 +306,7 @@ describe("the journal's state (journal.ts)", () => {
   it('keeps only the latest reason a companion would not join', async () => {
     const { g, p, slot } = talkingTo(BRITAIN, 1);
     g.talkingTo = -1;
+    g.options.rules = 'classic'; // Classic's numbers set
     g.s.members[0].cls = 0;
     g.s.karma[1] = 30;
     g.s.members[0].maxHp = 800;

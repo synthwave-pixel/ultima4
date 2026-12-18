@@ -7,7 +7,7 @@ import type { U4Game } from '../../src/u4/game/game.ts';
 import { SHIP_W } from '../../src/u4/game/move.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { memoryStore, party } from './magicHelpers.ts';
-import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { syncEighths } from '../../src/u4/game/karma/engine.ts';
 
 /**
  * Walking into an evil creature in Britannia attacks it (Ultima V's outdoors.ts; the owner's, 2026-11-27, evil only):
@@ -30,7 +30,7 @@ async function intoCreature(tile: number, setUp: (g: U4Game) => void = () => {})
   const n = g.monsters;
   for (let i = 0; i < 8; i++) n.baseTile[i] = n.tile[i] = 0;
   [n.baseTile[0], n.tile[0], n.x[0], n.y[0], n.movement[0]] = [tile, tile, s.x + 1, s.y, 0];
-  syncKarma(g); // the live numbers the rules' (the play loop's first turn would swap them)
+  syncEighths(g); // the live numbers the rules' (the play loop's first turn would swap them)
   const karma = [...s.karma];
   let i = 0;
   p.next = () => {

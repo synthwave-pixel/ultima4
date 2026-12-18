@@ -197,7 +197,7 @@ const BROKEN = 'judeBroken';
  * promise made, Jude's promise broken, landing together (karma/engine.ts atRiskAll).
  */
 function aloftRisk(g: U4Game): number[] {
-  if (g.karma.live === 'classic') return lowers(g, 'skullAloft');
+  if (g.options.rules === 'classic') return lowers(g, 'skullAloft');
   return atRiskAll(g, promised(g) ? [['mark'], ['judeBroken', BROKEN]] : [['mark']]);
 }
 

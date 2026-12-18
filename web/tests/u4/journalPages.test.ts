@@ -454,6 +454,7 @@ describe("the journal's pages (journalPages.ts)", () => {
 
   it('keeps a virtue’s shrine, rune, mantra, visions and rune letter till they are earned', () => {
     const { g } = party(1);
+    g.options.rules = 'classic'; // 1985's numbers
     g.s.karma.fill(50);
     const honesty = (): JournalLine => page(g, 'Virtues')[0];
     expect(honesty().label).toBe(`${exe.names[151]}${'Seeking'.padStart(21 - exe.names[151].length)}`);
@@ -668,6 +669,7 @@ describe("the journal's pages (journalPages.ts)", () => {
 
   it('fits every name whole on its line, the state in its note where both will not fit', () => {
     const { g } = party(1);
+    g.options.rules = 'classic'; // 1985's numbers
     g.s.karma.fill(70); // Steadfast: "Spirituality" and it are one letter too many
     const spirituality = page(g, 'Virtues')[6];
     expect(spirituality.name).toBe(exe.names[157]);

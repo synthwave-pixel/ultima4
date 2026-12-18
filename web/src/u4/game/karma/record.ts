@@ -4,8 +4,8 @@
  * The record Story's and Modern's karma is computed from (the spec's "The record: values, not a log"), saved beside
  * PARTY.SAV as the port's other records are (saves.ts, an optional field with a validator): the once-only sources
  * done and the words forfeit, the askers left open, the debt's entries, a counter per repeatable and stat, the vendors'
- * ledgers, each virtue's start, earned value and shared Eighth, the skull's mark, and Classic's own eight numbers,
- * always kept. Its size is fixed by the source table: playing longer changes its values, never its length.
+ * ledgers, each virtue's start, earned value and shared Eighth, and the skull's mark. Classic's numbers are not here:
+ * they are PARTY.SAV's own (g.s.karma), a separate track (the owner's, 2026-12-18). Its size is fixed by the source table: playing longer changes its values, never its length.
  */
 
 import type { Repeatable } from './sources.ts';
@@ -42,17 +42,8 @@ export interface KarmaRecord {
   elevated: boolean[];
   /** The skull's mark: 0, or 1 once ever held aloft (0 again once cast). */
   mark: number;
-  /**
-   * 8: Classic's numbers (1-99, 0 an Eighth) while the new model is live; while Classic is, g.s.karma holds them and
-   * these are the copy taken at the last swap (engine.ts syncKarma), stale till the next.
-   */
-  classic: number[];
-  /**
-   * Which system g.s.karma holds now: 'classic' (Classic's numbers) or 'new' (the model's meters). The rules pick
-   * which it should be - Classic's for Classic, the new model's for Story and Modern - and engine.ts syncKarma swaps
-   * them to match (at a new game's end, at a restore, at each turn of play).
-   */
-  live: 'classic' | 'new';
+  /** The record's shape: 2 since the two tracks were parted (karma/migrate.ts upgradeKarma brings an older one up). */
+  version: 2;
 }
 
 const REPEATABLES: readonly Repeatable[] = ['victory', 'roomCleared', 'thiefCaught', 'outlawBeaten', 'noneFled'];
@@ -75,12 +66,8 @@ export const COUNTERS: readonly string[] = [
 const VIRTUES = 8;
 const VENDORS = 4;
 
-/**
- * A record begun: `starts` the action starts, `classic` Classic's numbers - which g.s.karma holds as it is begun (the
- * gypsy's reading, PARTY.NEW, a save from before the record), so it begins with Classic live; the first syncKarma
- * swaps in the new model's meters where the rules are Story's or Modern's.
- */
-export function newKarmaRecord(starts: readonly number[], classic: readonly number[]): KarmaRecord {
+/** A record begun: `starts` the action starts. */
+export function newKarmaRecord(starts: readonly number[]): KarmaRecord {
   return {
     starts: starts.slice(0, VIRTUES),
     done: [],
@@ -92,8 +79,7 @@ export function newKarmaRecord(starts: readonly number[], classic: readonly numb
     vendors: Array.from({ length: VENDORS }, () => ({ owed: 0, honest: false })),
     elevated: Array<boolean>(VIRTUES).fill(false),
     mark: 0,
-    classic: classic.slice(0, VIRTUES),
-    live: 'classic',
+    version: 2,
   };
 }
 
@@ -151,7 +137,6 @@ export function validKarmaRecord(d: unknown, fallback: () => KarmaRecord, faults
     if (o[name] !== undefined) faults.push(`${name} ${shown(o[name])} not kept`);
   };
   const isStart = (x: unknown): x is number => isCount(x) && x <= 37;
-  const isKarma = (x: unknown): x is number => isCount(x) && x <= 99;
   const isLeft = (x: unknown): x is number => isNum(x) && x >= 0;
   const isEarned = (x: unknown): x is number => isNum(x) && x >= 0;
   const kept = <T>(name: keyof KarmaRecord, x: T | null, or: T): T => (x === null ? (whole(name), or) : x);
@@ -191,9 +176,6 @@ export function validKarmaRecord(d: unknown, fallback: () => KarmaRecord, faults
   );
   if (o.mark === 0 || o.mark === 1) r.mark = o.mark;
   else whole('mark');
-  r.classic = kept('classic', eight(o.classic, isKarma), r.classic);
-  if (o.live === 'classic' || o.live === 'new') r.live = o.live;
-  else whole('live');
   return r;
 }
 

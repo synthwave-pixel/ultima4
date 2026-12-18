@@ -28,7 +28,7 @@ import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, keepsEighth } from './virtue.ts';
 import { answered, answerRisk, isPlea, leadOf, pleaMark } from './karma/answers.ts';
-import { forfeitWord, misfortune, movedSince, movesMark, paid, pay } from './karma/engine.ts';
+import { forfeitWord, isEighth, meterOf, misfortune, movedSince, movesMark, paid, pay } from './karma/engine.ts';
 import { addOnce } from './karma/record.ts';
 import { buildSources } from './karma/sources.ts';
 import { inTint, logMark } from './karma/tint.ts';
@@ -544,7 +544,7 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
     return false;
   }
   const say = (t: string): void => log(g, t);
-  if (s.karma[cls] < 40 && s.karma[cls] !== 0) {
+  if (meterOf(g, cls) < 40 && !isEighth(g, cls)) {
     await says(g, `Thou art not ${VIRTUES[cls]} enough for me to join thee.`);
     refused(g, cls);
     misfortune(g, 'a:refused', say);

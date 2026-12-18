@@ -39,6 +39,7 @@ function beside(n: number, setUp: (g: U4Game) => void = () => {}): { g: U4Game; 
   g.options.input = 'controller';
   g.s.size = 1;
   g.s.members[0].maxHp = 400;
+  g.options.rules = 'classic'; // 1985's numbers
   g.s.karma[1] = 50;
   setUp(g);
   [g.s.x, g.s.y] = data.exe.places[5];

@@ -381,7 +381,7 @@ export function fleeCosts(g: U4Game, i: number): boolean {
 export function fleeRisk(g: U4Game, i: number): number[] {
   const b = g.battle!;
   // The live system's: Classic's column, or the new model's wrong as it would land (karma/engine.ts atRisk).
-  const risk = (kind: 'fleeUnhurt' | 'battleLost'): number[] => (g.karma.live === 'classic' ? lowers(g, kind) : atRisk(g, kind, kind));
+  const risk = (kind: 'fleeUnhurt' | 'battleLost'): number[] => (g.options.rules === 'classic' ? lowers(g, kind) : atRisk(g, kind, kind));
   const out = fleeCosts(g, i) ? risk('fleeUnhurt') : [];
   const last = b.party.every((p, j) => j === i || p === null);
   if (last && !b.room && !notEvil(b.foe) && !beyondReach(g)) out.push(...risk('battleLost'));

@@ -9,7 +9,7 @@ const real = buildSources(loadU4Data(u4Files()));
 const [HONESTY, VALOR, HONOR, HUMILITY] = [0, 2, 5, 7];
 const PALADIN = 5;
 
-const record = (starts: readonly number[] = Array<number>(8).fill(20)): KarmaRecord => newKarmaRecord(starts, Array<number>(8).fill(50));
+const record = (starts: readonly number[] = Array<number>(8).fill(20)): KarmaRecord => newKarmaRecord(starts);
 
 /**
  * A table with known offers: for every virtue, three word, three deed and three action sources of a point each, its

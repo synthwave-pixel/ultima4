@@ -5,8 +5,9 @@ import type { Rules } from '../../src/game/settings.ts';
 import { readTown } from '../../src/u4/data/maps.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { pay, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { pay, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { meters } from '../../src/u4/game/karma/model.ts';
+import { upgradeKarma } from '../../src/u4/game/karma/migrate.ts';
 import { buildSources, QUEST_VIRTUES } from '../../src/u4/game/karma/sources.ts';
 import type { KarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
@@ -160,7 +161,7 @@ describe('a save from before the record (saves.ts restoreU4, karma/migrate.ts)',
   it('drops what a save holds of the intent askers and a confession belied, now role play alone (2026-11-30)', () => {
     const g = new U4Game(data, new FakePlatform());
     g.options.rules = 'story';
-    syncKarma(g);
+    syncEighths(g);
     const saved = JSON.parse(JSON.stringify(serializeU4(g))) as { karma: KarmaRecord };
     saved.karma.done.push('w:1.14', 'w:13.1', 'x:belied:13', 'w:10.1');
     saved.karma.forfeit.push('w:2.14');
@@ -176,7 +177,7 @@ describe('a save from before the record (saves.ts restoreU4, karma/migrate.ts)',
   it('leaves a save with a record as it was saved: nothing marked from its state', () => {
     const g = new U4Game(data, new FakePlatform());
     g.options.rules = 'story';
-    syncKarma(g);
+    syncEighths(g);
     g.s.runes = 0xff;
     g.journal.entered = [...TOWNS];
     const back = new U4Game(data, new FakePlatform());
@@ -187,8 +188,51 @@ describe('a save from before the record (saves.ts restoreU4, karma/migrate.ts)',
 
   it('marks the same under Classic: the record kept in every mode', () => {
     const g = oldSave(0, 'classic');
-    expect(g.karma.live).toBe('classic');
     expect(g.karma.done).toContain('d:rune:0');
     expect(g.s.karma).toEqual(Array<number>(8).fill(99));
+  });
+});
+
+describe('a record from before the two tracks (karma/migrate.ts upgradeKarma)', () => {
+  /** A version-1 record as the old engine saved it. */
+  const oldRecord = (): Record<string, unknown> => ({
+    starts: [35, 20, 20, 20, 20, 20, 20, 20],
+    done: [],
+    forfeit: [],
+    open: [],
+    earned: [0, 0, 0, 0, 0, 0, 0, 0],
+    debt: [{}, {}, {}, {}, {}, {}, {}, {}],
+    counts: {},
+    vendors: [0, 1, 2, 3].map(() => ({ owed: 0, honest: false })),
+    elevated: [false, false, false, false, false, false, false, false],
+    mark: 0,
+    classic: [50, 50, 50, 50, 50, 50, 50, 50],
+    live: 'classic',
+  });
+
+  it("puts Classic's numbers back into PARTY.SAV from a record that held the new model live", () => {
+    const g = new U4Game(data, new FakePlatform());
+    g.s.karma.splice(0, 8, 70, 61, 55, 99, 0, 50, 50, 50); // the old meters, an Eighth as 0
+    const raw = {
+      ...oldRecord(),
+      live: 'new',
+      classic: [40, 30, 20, 99, 77, 50, 50, 50],
+      elevated: [false, false, false, false, true, false, false, false],
+    };
+    const up = upgradeKarma(raw, g.s) as Record<string, unknown>;
+    expect([...g.s.karma]).toEqual([40, 30, 20, 99, 0, 50, 50, 50]);
+    expect(up.version).toBe(2);
+    expect('live' in up).toBe(false);
+    expect('classic' in up).toBe(false);
+  });
+
+  it('leaves PARTY.SAV alone for a record that held Classic live, and a version-2 record untouched', () => {
+    const g = new U4Game(data, new FakePlatform());
+    g.s.karma.splice(0, 8, 40, 30, 20, 99, 0, 50, 50, 50);
+    const up = upgradeKarma(oldRecord(), g.s) as Record<string, unknown>;
+    expect([...g.s.karma]).toEqual([40, 30, 20, 99, 0, 50, 50, 50]);
+    expect(up.version).toBe(2);
+    const v2 = { ...up };
+    expect(upgradeKarma(v2, g.s)).toEqual(up);
   });
 });

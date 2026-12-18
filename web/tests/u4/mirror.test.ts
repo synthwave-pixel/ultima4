@@ -16,7 +16,7 @@ import type { Place } from '../../src/game/io.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { MIRROR_RECT, u4Mirror, VIEW_SQUARE } from '../../src/u4/game/mirror.ts';
 import { artTile } from '../../src/u4/game/viewArt.ts';
-import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { waitsForKey } from '../../src/game/speech.ts';
 import { keys } from '../helpers.ts';
@@ -370,7 +370,7 @@ describe('the looks screen as a companion joins', () => {
     g.random = () => 0xfe;
     Object.assign(g.s.members[0], { cls: 7, hp: 800, maxHp: 800 });
     g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
-    syncKarma(g);
+    syncEighths(g);
     const titles: string[] = [];
     const script = [...keys('join\r'), K.Enter];
     s.p.next = () => {

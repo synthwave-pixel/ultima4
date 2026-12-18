@@ -8,7 +8,7 @@ import { Colour } from '../../src/ui/colours.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { answered, answerRisk, verdict } from '../../src/u4/game/karma/answers.ts';
-import { syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
 import { readVirtue } from '../../src/u4/game/karma/model.ts';
 import { openHints } from '../../src/u4/game/karma/hints.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
@@ -18,6 +18,7 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform, keys } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
+import { meterOf } from '../../src/u4/game/karma/engine.ts';
 
 const data = loadU4Data(u4Files());
 const src = buildSources(data);
@@ -61,7 +62,7 @@ function at(where: number, who: number, rules: Rules = 'story'): At {
   if (slot < 0) throw new Error(`no ${where}.${who} on this floor`);
   [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
   g.random = () => 0xfe;
-  syncKarma(g);
+  syncEighths(g);
   const tints: number[] = [];
   const recolour = g.text.recolourSince.bind(g.text);
   g.text.recolourSince = (id, since, from, to) => {
@@ -207,9 +208,9 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     const a = at(12, 1);
     a.g.s.moves = 32;
     a.g.s.lastKarmaTalk = 0;
-    const classic = a.g.karma.classic[HUMILITY];
+    const classic = a.g.s.karma[HUMILITY];
     await talk(a, topic(a, 1), 'y');
-    expect(a.g.karma.classic[HUMILITY]).toBe(classic - 5);
+    expect(a.g.s.karma[HUMILITY]).toBe(classic - 5);
   });
 
   it('alternating Yes and No to 13.12 ten times before all eight pays nothing, puts right once, forfeits once', async () => {
@@ -462,14 +463,14 @@ describe('the companions', () => {
     a.g.s.members[0].cls = HUMILITY;
     a.g.s.members[0].maxHp = 800;
     a.g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
-    syncKarma(a.g);
+    syncEighths(a.g);
     return a;
   }
 
   it('takes a refusal for want of virtue as a misfortune that pays: the humbled line', async () => {
     const a = britain();
     wrong(a.g, 'attackInnocent', 'attackInnocent', () => {});
-    expect(a.g.s.karma[COMPASSION]).toBeLessThan(40);
+    expect(meterOf(a.g, COMPASSION)).toBeLessThan(40);
     await talk(a, 'join');
     expect(a.p.log).toMatch(/not\s+compassionate\s+enough/);
     expect(a.p.log).toMatch(/You feel\.\.\. humbled\./);
@@ -490,7 +491,7 @@ describe('the companions', () => {
     a.g.s.members[0].cls = HUMILITY;
     a.g.s.members[0].maxHp = 800;
     a.g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
-    syncKarma(a.g);
+    syncEighths(a.g);
     return a;
   }
   const VALOR = 2;

@@ -3,7 +3,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
-import { pay, repeat, syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { pay, repeat, syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
 import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
 import { serializeU4 } from '../../src/u4/game/saves.ts';
@@ -26,9 +26,9 @@ function fresh(v = HONOR): U4Game {
   const reading = readingFor(readTitleExe(data.files.get('TITLE.EXE')), v, () => 0);
   g.s.members[0].cls = v;
   g.s.karma = reading.karma.slice();
-  g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+  g.karma = newKarmaRecord(startsOf(reading));
   g.options.rules = 'story';
-  syncKarma(g);
+  syncEighths(g);
   return g;
 }
 

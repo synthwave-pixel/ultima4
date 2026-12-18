@@ -7,7 +7,7 @@ import type { Rules } from '../../src/game/settings.ts';
 import { openChest } from '../../src/u4/game/chest.ts';
 import { descend, ignite, intoHythloth, setCell } from '../../src/u4/game/dungeon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
-import { atRisk, atRiskAll, elevate, pay, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { atRisk, atRiskAll, elevate, pay, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { readVirtue } from '../../src/u4/game/karma/model.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { beginRoom } from '../../src/u4/game/battle.ts';
@@ -29,6 +29,7 @@ import { hundred } from '../../src/u4/game/virtue.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party, SP } from './magicHelpers.ts';
+import { liveMeters } from './karmaHelpers.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
@@ -45,7 +46,7 @@ const t = data.exe.shrine;
 /** `g` under `rules`, its new model live (synced). */
 function live<T extends { g: U4Game }>(it: T, rules: Rules = 'story'): T {
   it.g.options.rules = rules;
-  syncKarma(it.g);
+  syncEighths(it.g);
   return it;
 }
 
@@ -196,13 +197,14 @@ describe('karma in the world (Story and Modern)', () => {
 
   it('costs nothing of Story’s meters for a wrong mantra (Classic’s deed stays)', async () => {
     const { g, p, view } = live(atShrine());
-    const meters = [...g.s.karma];
-    const classic = g.karma.classic[SPIRITUALITY];
+    const meters = liveMeters(g);
+    const classic = g.s.karma[SPIRITUALITY];
     steps(g, p, ['Honor', '1', mantra(HONESTY)]);
     await shrine(g, view, SHRINE_OF_HONOR);
-    expect(g.s.karma.slice(0, 8)).toEqual(meters.slice(0, 8).map((m, v) => (v === HONOR ? g.s.karma[HONOR] : m)));
-    expect(g.s.karma[SPIRITUALITY]).toBe(meters[SPIRITUALITY]);
-    expect(g.karma.classic[SPIRITUALITY]).toBe(classic - 3);
+    const after = liveMeters(g);
+    expect(after).toEqual(meters.map((m, v) => (v === HONOR ? after[HONOR] : m)));
+    expect(after[SPIRITUALITY]).toBe(meters[SPIRITUALITY]);
+    expect(g.s.karma[SPIRITUALITY]).toBe(classic - 3);
   });
 
   it('pays the rune of Honor found: its deed and the find', async () => {

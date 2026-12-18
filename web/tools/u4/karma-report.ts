@@ -22,6 +22,7 @@ import { fromBase64 } from '../../src/game/saveCodec.ts';
 import { loadU4Data, type U4Data } from '../../src/u4/game/data.ts';
 import { karmaFlags, virtueWorking } from '../../src/u4/game/karma/report.ts';
 import { newKarmaRecord, startsForClass, validKarmaRecord } from '../../src/u4/game/karma/record.ts';
+import { upgradeKarma } from '../../src/u4/game/karma/migrate.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { parseU4 } from '../../src/u4/game/saves.ts';
 import { readParty } from '../../src/u4/state/party.ts';
@@ -34,12 +35,11 @@ export function karmaCheck(saveJson: string, data: U4Data): { text: string; flag
   // As restoreU4 reads it: the saved record as far as it is sound, a save from before it an empty one.
   // What the save holds that restoring it would drop (a negative earned, a debt entry under 0), flagged as saved.
   const faults: string[] = [];
-  const rec = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(cls), s.karma), faults);
+  const rec = validKarmaRecord(upgradeKarma(d.karma, s), () => newKarmaRecord(startsForClass(cls)), faults);
   const src = buildSources(data);
   const names = data.exe.names.slice(151, 159);
-  const classic = rec.live === 'classic' ? s.karma : rec.classic;
-  const out = [`Karma record: ${rec.live === 'classic' ? "Classic's numbers live" : "the model's meters live"}, Avatar ${names[cls]}.`, ''];
-  for (let v = 0; v < 8; v++) out.push(...virtueWorking(rec, src, v, cls, names[v], classic[v], true), '');
+  const out = [`Karma record: Story's and Modern's track, Classic's numbers PARTY.SAV's, Avatar ${names[cls]}.`, ''];
+  for (let v = 0; v < 8; v++) out.push(...virtueWorking(rec, src, v, cls, names[v], s.karma[v], true), '');
   const flags = [...faults.map((f) => `saved record: ${f}`), ...karmaFlags(rec, src, cls, names)];
   out.push(flags.length ? `Flags:\n${flags.map((f) => `  ${f}`).join('\n')}` : 'Flags: none.');
   return { text: out.join('\n'), flags };

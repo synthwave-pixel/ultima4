@@ -27,7 +27,7 @@ import type { Indexed } from '../data/shapes.ts';
 import { chosenCard, storyArt } from '../ui/storyPicture.ts';
 import { loadLookPictures } from '../ui/lookPictures.ts';
 import { StoryScreen } from './storyScreen.ts';
-import { syncKarma } from './karma/engine.ts';
+import { syncEighths } from './karma/engine.ts';
 import { COPPER, inTone } from './tone.ts';
 import { newKarmaRecord } from './karma/record.ts';
 
@@ -255,12 +255,12 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   await farewell(t, story, chosenCard(pic, story.art, t.cardFiles, reading.virtue));
   g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address!, reading);
   // Both karmas from the reading: Classic's hers, as PARTY.SAV has it; Story's and Modern's record started by her picks.
-  g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+  g.karma = newKarmaRecord(startsOf(reading));
   g.monsters = readNpcs(new Uint8Array(256));
   g.outMonsters = readNpcs(new Uint8Array(256));
   [g.shipX, g.shipY] = [0, 0]; // no ship left yet (U4Game.shipX)
   g.words.clear(); // a new Avatar knows what every one does (u4Lexicon.ts's starting words)
-  syncKarma(g); // the live numbers the rules': Story and Modern read the new model's meters from the start
+  syncEighths(g); // the Eighths kept shared (none yet)
   return true;
 }
 

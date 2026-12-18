@@ -32,7 +32,7 @@ import { CHEATS, DEV_CHEATS, addWord } from '../../src/u4/game/cheats.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { ABYSS, canRetreat, cell, enterDungeon, light, NORTH, EAST, SOUTH, WEST } from '../../src/u4/game/dungeon.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { atoneAll, elevate, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { atoneAll, elevate, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { levelFor, raiseTo, TOP_LEVEL } from '../../src/u4/game/lordBritish.ts';
 import { BALLOON, manaCap, SHIP_W } from '../../src/u4/game/move.ts';
@@ -97,11 +97,11 @@ function begin(virtue: number): U4Game {
   g.random = (lo, hi) => lo + rand(hi - lo + 1);
   const reading = readingFor(title, virtue, rand);
   g.s = newParty(data.files.get('PARTY.NEW'), title, 'Avatar', 'M'.charCodeAt(0), reading);
-  g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+  g.karma = newKarmaRecord(startsOf(reading));
   g.monsters = readNpcs(new Uint8Array(256));
   g.outMonsters = readNpcs(new Uint8Array(256));
   g.words.clear();
-  syncKarma(g);
+  syncEighths(g);
   g.inPlay = true;
   return g;
 }

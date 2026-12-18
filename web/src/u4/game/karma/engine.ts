@@ -3,10 +3,11 @@
  *
  * The calls the game makes of Story's and Modern's karma (the spec's "The model" and "Two systems, side by side"): a
  * source paid, a repeatable done, a wrong, a wrong put right, atonement, the skull, an elevation - each kept in the
- * record (record.ts) in every mode, as both systems run in every mode. Where the new model is live (record.live, which
- * syncKarma keeps to the rules: Story and Modern), each change is read again (model.ts) into g.s.karma, PARTY.SAV's
- * eight in 1985's meaning (1-99, 0 an Eighth), and an act that brings an elevated virtue's meter down under 99 loses
- * its Eighth, as 1985's karma_dec did. Classic's numbers move by virtue.ts deed() alone.
+ * record (record.ts) in every mode, as both systems run in every mode. The two are separate tracks (the owner's,
+ * 2026-12-18): the record is Story's and Modern's alone, read by model.ts, and g.s.karma - PARTY.SAV's eight in 1985's
+ * meaning (1-99, 0 an Eighth) - is Classic's alone, moved by virtue.ts deed() in every mode. Where Story or Modern is
+ * played, an act that brings an elevated virtue's meter down under 99 loses its Eighth, as 1985's karma_dec did. What
+ * reads karma asks meterOf and isEighth, which answer for the track the rules pick.
  */
 
 import type { U4Game } from '../game.ts';
@@ -29,7 +30,7 @@ const EPSILON = 1e-9;
 
 const sourcesOf = (g: U4Game): Sources => buildSources(g.data);
 const avatarClass = (g: U4Game): number => g.s.members[0].cls;
-const newLive = (g: U4Game): boolean => g.karma.live === 'new';
+const newLive = (g: U4Game): boolean => g.options.rules !== 'classic';
 
 /**
  * Virtue v's meter as the model computes it, unrounded, an Eighth or not (its pools' shares less the mark uncovered:
@@ -61,22 +62,15 @@ function lostBy(rec: KarmaRecord, src: Sources, cls: number, before: ReadonlyMap
   return lost;
 }
 
-/** The meters written to g.s.karma (an Eighth 0), where the new model is live. */
-function writeMeters(g: U4Game): void {
-  const rec = g.karma;
-  const src = sourcesOf(g);
-  const cls = avatarClass(g);
-  for (let v = 0; v < VIRTUES; v++) g.s.karma[v] = readVirtue(rec, src, v, cls).meter;
-}
-
 /**
  * A change to the record, then - where the new model is live - its consequence: the karma's moves counted (a rise of
  * any virtue's meter up, a fall down: g.karmaMoves, for the tint), each elevated virtue it brought down under 99 loses
- * its Eighth (the line said; Classic's 0 there made 99, as karma_dec makes it), and the meters written. Classic live,
- * the record alone changes, and nothing is counted.
+ * its Eighth (the line said; Classic's 0 there made 99, as karma_dec makes it). Under Classic the record alone changes,
+ * and nothing is counted.
  */
 function change<T>(g: U4Game, say: Say, act: () => T): T {
   if (!newLive(g)) return act();
+  syncEighths(g); // the record's Eighths as PARTY.SAV's 0s say (karma/eighths.ts)
   const src = sourcesOf(g);
   const cls = avatarClass(g);
   const before = elevatedMeters(g.karma, src, cls);
@@ -89,9 +83,8 @@ function change<T>(g: U4Game, say: Say, act: () => T): T {
   for (const v of lostBy(rec, src, cls, before)) {
     say(g.data.exe.shrine.lines.lostEighth);
     rec.elevated[v] = false;
-    if (rec.classic[v] === 0) rec.classic[v] = 99;
+    if (g.s.karma[v] === 0) g.s.karma[v] = 99;
   }
-  writeMeters(g);
   return out;
 }
 
@@ -252,14 +245,27 @@ export function skullCast(g: U4Game, say: Say): void {
 }
 
 /**
- * Virtue v elevated (the shrine's three cycles at 99): an Eighth shared by both systems - the record notes it, and
- * Classic's number and g.s.karma read 0, whichever is live.
+ * Virtue v elevated (the shrine's three cycles at 99): an Eighth shared by both tracks - the record notes it, and
+ * Classic's byte reads 0.
  */
 export function elevate(g: U4Game, v: number): void {
   g.karma.elevated[v] = true;
-  g.karma.classic[v] = 0;
   g.s.karma[v] = 0;
 }
+
+/**
+ * Virtue v's number on the track the rules pick: Classic's byte (1-99, 0 an Eighth) under Classic, else the new model's
+ * meter (model.ts) - an Eighth read from isEighth, never from the number.
+ */
+export function meterOf(g: U4Game, v: number): number {
+  if (!newLive(g)) return g.s.karma[v];
+  if (isEighth(g, v)) return 0; // an Eighth reads 0 on both tracks
+  return readVirtue(g.karma, sourcesOf(g), v, avatarClass(g)).meter;
+}
+
+import { isEighth, syncEighths } from './eighths.ts';
+
+export { isEighth, syncEighths };
 
 /** An act atRiskAll weighs: a wrong under its key (none: as a new entry), or the skull's mark. */
 export type Risked = readonly [kind: Wrong | 'mark', key?: string];
@@ -280,6 +286,7 @@ export function atRisk(g: U4Game, kind: Wrong | 'mark', key = `?${kind}`): numbe
  */
 export function atRiskAll(g: U4Game, acts: readonly Risked[]): number[] {
   if (!newLive(g)) return [];
+  syncEighths(g);
   const real = g.karma;
   if (!real.elevated.some((e) => e)) return [];
   const rec = structuredClone(real);
@@ -304,39 +311,6 @@ export const movesMark = (g: U4Game): { up: number; down: number } => ({ ...g.ka
 export function movedSince(g: U4Game, before: { up: number; down: number }): -1 | 0 | 1 {
   const m = g.karmaMoves;
   return m.down > before.down ? -1 : m.up > before.up ? 1 : 0;
-}
-
-/** Classic's eight numbers now: g.s.karma while Classic is live, else the record's. */
-export const classicKarma = (g: U4Game): readonly number[] => (g.karma.live === 'classic' ? g.s.karma : g.karma.classic);
-
-/**
- * The live system kept to the rules (Classic's numbers for Classic, the new model's meters for Story and Modern): at a
- * new game's end, at a restore, at each turn. Where it matches, nothing - but, Classic live, an Eighth is what its
- * numbers say (a 0 is one: a save from before the record, a cheat). Where it does not, the numbers swap: g.s.karma
- * becomes the other system's, the record keeps Classic's; nothing is reconciled, and no Eighth is lost or gained.
- */
-export function syncKarma(g: U4Game): void {
-  const rec = g.karma;
-  const k = g.s.karma;
-  if (rec.live === 'classic') for (let v = 0; v < VIRTUES; v++) rec.elevated[v] = k[v] === 0;
-  const want = g.options.rules === 'classic' ? 'classic' : 'new';
-  if (rec.live === want) return;
-  if (want === 'new') {
-    rec.classic = k.slice(0, VIRTUES);
-    rec.live = 'new';
-    writeMeters(g);
-  } else {
-    for (let v = 0; v < VIRTUES; v++) k[v] = rec.elevated[v] ? 0 : rec.classic[v] || 99;
-    rec.live = 'classic';
-  }
-}
-
-/**
- * The meters read again into g.s.karma where the new model is live (syncKarma leaves them be where it already was): at
- * a restore, so a save's numbers from before a re-tuning of the model read as the model now has them.
- */
-export function rereadMeters(g: U4Game): void {
-  if (newLive(g)) writeMeters(g);
 }
 
 const HUMBLED = 'You feel... humbled.';

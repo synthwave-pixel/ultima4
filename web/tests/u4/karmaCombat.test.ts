@@ -12,7 +12,7 @@ import { raised } from '../../src/u4/game/death.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { elevate, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { elevate, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { COMPASSION, HONOR, JUSTICE, SACRIFICE, VALOR } from '../../src/u4/game/virtue.ts';
 import { fire } from '../../src/u4/game/wanderers.ts';
@@ -21,6 +21,7 @@ import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 import { field, SWORD, type Fight } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
+import { meterOf } from '../../src/u4/game/karma/engine.ts';
 
 const data = loadU4Data(u4Files());
 // A store and the saves' codec: play (U4Play) saves as it goes.
@@ -71,7 +72,7 @@ function fightIn(rules: Rules, foes: [number, number][], tile = ORC): Fight {
   f.b.foe = tile;
   f.g.s.transport = ON_FOOT;
   [f.g.s.location, f.g.s.x, f.g.s.y] = [0, ...LONELY];
-  syncKarma(f.g);
+  syncEighths(f.g);
   return f;
 }
 
@@ -143,7 +144,7 @@ describe('karma in combat: victories', () => {
   it('pays a room cleared Valor +1 in Story (not only Modern), and the undead kinds it held', () => {
     const it = inDungeon(DECEIT);
     it.g.options.rules = 'story';
-    syncKarma(it.g);
+    syncEighths(it.g);
     [it.g.s.z, it.g.s.x, it.g.s.y, it.g.s.facing] = [1, 0, 1, 0]; // room 1: wisps
     const said: string[] = [];
     const view: CombatView = { draw: () => {}, say: (t) => void said.push(t), idle: () => {}, panel: () => {} };
@@ -156,7 +157,7 @@ describe('karma in combat: victories', () => {
   it('pays no Valor for a room whose foes were not all evil: a room of evil foes only', () => {
     const it = inDungeon(DECEIT);
     it.g.options.rules = 'story';
-    syncKarma(it.g);
+    syncEighths(it.g);
     [it.g.s.z, it.g.s.x, it.g.s.y, it.g.s.facing] = [1, 0, 1, 0]; // room 1: wisps
     const view: CombatView = { draw: () => {}, say: () => {}, idle: () => {}, panel: () => {} };
     const b = beginRoom(it.g, () => {});
@@ -179,7 +180,7 @@ describe('karma in combat: the victories’ firsts', () => {
     f.g.s.transport = ON_FOOT;
     const [bx, by] = data.exe.places[5]; // Britain
     [f.g.s.location, f.g.s.x, f.g.s.y] = [0, bx + 3, by - 2];
-    syncKarma(f.g);
+    syncEighths(f.g);
     f.b.foes.fill(null);
     endFight(f.g, f.view, 'won');
     expect(f.g.karma.done).toEqual(expect.arrayContaining(['a:outnumbered', 'a:patrol:6', 'a:wonWithDead']));
@@ -196,7 +197,7 @@ describe('karma in combat: the victories’ firsts', () => {
     f.g.s.transport = SHIP_N;
     [f.g.s.location, f.g.s.x, f.g.s.y] = [0, ...LONELY];
     f.b.from = { slot: 0, x: LONELY[0] + 1, y: LONELY[1], ground: 0 };
-    syncKarma(f.g);
+    syncEighths(f.g);
     f.b.foes.fill(null);
     endFight(f.g, f.view, 'won');
     expect(f.g.karma.done).toEqual(expect.arrayContaining([`a:outlaw:${PIRATE}`, 'a:seaWin']));
@@ -219,11 +220,11 @@ describe('karma in combat: flight', () => {
   it('charges a member fleeing orcs unhurt Valor 2 (no Sacrifice), and pays a:fled with the humbled line', async () => {
     const f = fightIn('story', [[8, 5]]);
     f.b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
-    const sacrifice = f.g.s.karma[SACRIFICE];
+    const sacrifice = meterOf(f.g, SACRIFICE);
     f.p.keys.push(K.Left);
     expect(await fight(f.g, f.view)).toBe('fled');
     expect(debt(f.g, VALOR)).toEqual([2]);
-    expect([debt(f.g, SACRIFICE), f.g.s.karma[SACRIFICE]]).toEqual([[], sacrifice]);
+    expect([debt(f.g, SACRIFICE), meterOf(f.g, SACRIFICE)]).toEqual([[], sacrifice]);
     expect(f.g.karma.done).toContain('a:fled');
     expect(f.said).toContain(HUMBLED);
   });
@@ -367,7 +368,7 @@ describe('karma in combat: harm to the innocent', () => {
     for (let i = 0; i < 32; i++) n.movement[i] = 0;
     const slot = n.talk.findIndex((t, i) => t > 0 && n.baseTile[i] < 0x80);
     [g.s.x, g.s.y] = [n.x[slot] - 1, n.y[slot]];
-    syncKarma(g);
+    syncEighths(g);
     return g;
   }
 
@@ -422,7 +423,7 @@ describe('karma in combat: harm to the innocent', () => {
       g.s.karma.fill(50);
       const n = g.monsters;
       [n.baseTile[0], n.tile[0], n.x[0], n.y[0]] = [SEAHORSE, SEAHORSE, g.s.x + 2, g.s.y];
-      syncKarma(g);
+      syncEighths(g);
       g.random = () => 0; // the creature struck down
       fire(g, 'E', () => {});
       expect(n.baseTile[0]).toBe(0);
@@ -443,7 +444,7 @@ describe('karma in combat: harm to the innocent', () => {
     [g.s.location, g.s.x, g.s.y, g.s.transport, g.s.moves] = [0, ...SEA, SHIP_N, 100];
     const n = g.monsters;
     [n.baseTile[0], n.tile[0], n.x[0], n.y[0], n.movement[0]] = [SEAHORSE, SEAHORSE, g.s.x + 2, g.s.y, 0];
-    syncKarma(g);
+    syncEighths(g);
     elevate(g, COMPASSION);
     g.random = () => 0;
     steps(g, p, [Pad.A, 'Fire (east)', 'No']);

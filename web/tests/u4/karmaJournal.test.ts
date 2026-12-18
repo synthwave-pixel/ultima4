@@ -8,7 +8,7 @@ import { K } from '../../src/game/io.ts';
 import { applyCheat, CHEATS, cheatsMenu, DEV_CHEATS, karmaWorking } from '../../src/u4/game/cheats.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { journalTop, type JournalLine } from '../../src/u4/game/journalPages.ts';
-import { elevate, MISFORTUNES, pay, repeat, syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { elevate, MISFORTUNES, pay, repeat, syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
 import { placeCalled, teller } from '../../src/u4/game/journalHints.ts';
 import { hintGroups, openHints, poolBands, statLines } from '../../src/u4/game/karma/hints.ts';
 import { debtOf, readVirtue } from '../../src/u4/game/karma/model.ts';
@@ -39,9 +39,9 @@ function withLog(virtue: number, rules: Rules = 'story'): { g: U4Game; p: Return
   const reading = readingFor(readTitleExe(data.files.get('TITLE.EXE')), virtue, () => 0);
   g.s.members[0].cls = virtue;
   g.s.karma = reading.karma.slice();
-  g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+  g.karma = newKarmaRecord(startsOf(reading));
   g.options.rules = rules;
-  syncKarma(g);
+  syncEighths(g);
   return { g, p };
 }
 
@@ -60,7 +60,7 @@ describe('the journal’s karma (karma/hints.ts, journalPages.ts)', () => {
   });
 
   it('cuts the bands where the spec does', () => {
-    const r = readVirtue(newKarmaRecord(Array<number>(8).fill(25), Array<number>(8).fill(50)), buildSources(data), HONOR, 0);
+    const r = readVirtue(newKarmaRecord(Array<number>(8).fill(25)), buildSources(data), HONOR, 0);
     const at = (word: number, A: number, deed = 0) =>
       poolBands({ ...r, word: { ...r.word, fill: word }, deed: { ...r.deed, fill: deed }, action: { ...r.action, A } }, 25);
     expect([0, 0.01, 1 / 3, 2 / 3, 1, 1.2].map((f) => at(f, 25).word)).toEqual(['Untried', 'Begun', 'Growing', 'Strong', 'Full', 'Full']);
@@ -253,7 +253,7 @@ describe('the cheats’ karma (cheats.ts)', () => {
     const g = newCharacter(HONOR, 'modern');
     const src = buildSources(data);
     for (const s of src.all) if (!s.late && !s.bonus && s.pays.some(([v]) => v === HONESTY)) g.karma.done.push(s.id);
-    syncKarma(g);
+    syncEighths(g);
     expect(readVirtue(g.karma, src, HONESTY, HONOR).meter).toBe(99);
     elevate(g, HONESTY);
     const said = await applyCheat(g, gold);

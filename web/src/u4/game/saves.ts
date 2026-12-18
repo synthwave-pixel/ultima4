@@ -24,8 +24,8 @@ import { readDungeonState, writeDungeonState } from '../state/objects.ts';
 import { ABYSS, FIRST_DUNGEON, loadDungeon } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
-import { rereadMeters, syncKarma } from './karma/engine.ts';
-import { dropRetired, migrateKarma } from './karma/migrate.ts';
+import { syncEighths } from './karma/engine.ts';
+import { dropRetired, migrateKarma, upgradeKarma } from './karma/migrate.ts';
 import { buildSources } from './karma/sources.ts';
 import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } from './karma/record.ts';
 import { validJournalState, type JournalState } from './journal.ts';
@@ -156,17 +156,18 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   g.questXp = new Set(Array.isArray(d.quests) ? d.quests.filter((q): q is string => typeof q === 'string') : []);
   setMouth(g, d.mouth === true);
   // A save from before the record (the spec's "Two systems"): begun empty, the Avatar's class's virtue starting at 35,
-  // the rest at 20, and Classic's numbers PARTY.SAV's; then filled in from what the save's state proves was done (the
-  // runes and stones found, the companions joined, the journal's places and visions: karma/migrate.ts), which no play
-  // can do again. The journal and the words read first.
+  // the rest at 20, its Eighths PARTY.SAV's 0s; then filled in from what the save's state proves was done (the runes and
+  // stones found, the companions joined, the journal's places and visions: karma/migrate.ts), which no play can do
+  // again. The journal and the words read first. A record from before the two tracks were parted is brought up first
+  // (karma/migrate.ts upgradeKarma), Classic's numbers put back into PARTY.SAV's bytes where it kept them.
   const before = !d.karma || typeof d.karma !== 'object' || Array.isArray(d.karma);
-  g.karma = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(g.s.members[0].cls), g.s.karma));
-  if (before) migrateKarma(g);
-  else dropRetired(g.karma, buildSources(g.data));
-  // The live numbers kept to the rules: a save made under other rules (or before the record) swaps them here; the new
-  // model's meters, live already, read again (a save from before a re-tuning).
-  syncKarma(g);
-  rereadMeters(g);
+  g.karma = validKarmaRecord(upgradeKarma(d.karma, g.s), () => newKarmaRecord(startsForClass(g.s.members[0].cls)));
+  if (before) {
+    g.karma.elevated = g.s.karma.slice(0, 8).map((k) => k === 0);
+    migrateKarma(g);
+  } else dropRetired(g.karma, buildSources(g.data));
+  // The Eighths kept shared: under Classic, what its bytes say.
+  syncEighths(g);
   // The maps as Ultima V's restore keeps them (ultima5Saves.ts): the save's added to what is known, never put in its
   // place - going back to a save does not unlearn the towns and levels walked since. A character taken up from the
   // title (`fresh`) begins anew first.

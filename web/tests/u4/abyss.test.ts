@@ -3,7 +3,7 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { ABYSS, EAST, leaveDungeon } from '../../src/u4/game/dungeon.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
-import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { ABYSS_MOUTH, useItem, type UseView } from '../../src/u4/game/use.ts';
@@ -322,7 +322,7 @@ describe('the altars (C_0311 at 0x18)', () => {
   it('tints an altar’s change blue where its deed moves the virtue (Story and Modern)', async () => {
     const { g, p, use, said } = onAltar(0);
     g.options.rules = 'story';
-    syncKarma(g);
+    syncEighths(g);
     g.text.select(2);
     use.say = (t) => {
       said.push(t);

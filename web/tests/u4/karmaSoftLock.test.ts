@@ -17,7 +17,7 @@ import {
   repeat,
   skullAloft,
   skullCast,
-  syncKarma,
+  syncEighths,
   wrong,
 } from '../../src/u4/game/karma/engine.ts';
 import { debtOf, meters, readVirtue } from '../../src/u4/game/karma/model.ts';
@@ -28,6 +28,7 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
+import { liveMeters } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 const src = buildSources(data);
@@ -44,10 +45,9 @@ const say = (): void => {};
 function game(cls = 0): U4Game {
   const g = new U4Game(data, new FakePlatform());
   g.s.karma.fill(50);
-  g.karma.classic.fill(50);
   g.s.members[0].cls = cls;
   g.options.rules = 'story';
-  syncKarma(g);
+  syncEighths(g);
   return g;
 }
 
@@ -83,7 +83,7 @@ describe("karma's soft-lock rules", () => {
         atRisk(g, 'mark');
         atRiskAll(g, [['mark'], ['townChest', 'x']]);
         forfeitWord(g, 'w:1.1');
-        syncKarma(g);
+        syncEighths(g);
       }
     });
     skullCast(g, say);
@@ -115,7 +115,7 @@ describe("karma's soft-lock rules", () => {
   it('3. every virtue: the sources before elevation reach its word and deed bars, and a quest virtue its action bar', () => {
     for (let cls = 0; cls < 8; cls++) {
       for (const v of VIRTUES) {
-        const rec = newKarmaRecord(Array<number>(8).fill(20), Array<number>(8).fill(50));
+        const rec = newKarmaRecord(Array<number>(8).fill(20));
         rec.done = offeredTo(v, 'word', cls).map((s) => s.id);
         const r = readVirtue(rec, src, v, cls);
         expect(r.word.fill, `word ${v}/${cls}`).toBeGreaterThanOrEqual(1);
@@ -218,8 +218,7 @@ describe("karma's soft-lock rules", () => {
       for (const v of VIRTUES) if (!QUEST_VIRTUES.has(v)) g.karma.earned[v] = 37 - g.karma.starts[v];
       const rec: KarmaRecord = g.karma;
       expect(meters(rec, src, cls), `class ${cls}`).toEqual(Array<number>(8).fill(99));
-      repeat(g, 'victory', say); // writes the meters
-      expect(g.s.karma, `class ${cls}`).toEqual(Array<number>(8).fill(99));
+      expect(liveMeters(g), `class ${cls}`).toEqual(Array<number>(8).fill(99));
     }
   });
 });

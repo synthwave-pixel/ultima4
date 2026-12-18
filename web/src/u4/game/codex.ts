@@ -56,6 +56,7 @@ import {
   type CodexStarsEvent,
 } from './codexStars.ts';
 import { corridorOf, drawStoneWall } from './corridorView.ts';
+import { isEighth } from './karma/engine.ts';
 
 /** The chamber's own: the party's size put aside (D_8CCA), the pictures in the view since it was last cleared. */
 interface Chamber {
@@ -496,7 +497,7 @@ async function infinityAnswered(g: U4Game, view: UseView): Promise<string> {
   if (g.options.input !== 'controller') return typed(g);
   if (g.options.rules !== 'classic') return infinityChosen(g, view);
   const codex = g.data.exe.codex;
-  const letters = [...new Set(EIGHT.filter((v) => g.s.karma[v] === 0).map((v) => runeLetter(codex, v)))];
+  const letters = [...new Set(EIGHT.filter((v) => isEighth(g, v)).map((v) => runeLetter(codex, v)))];
   const menu = (picked: string): Picks => {
     // Known whole now (Cheats' Add word, from the Pause menu over this list): offered first.
     const whole = g.words.forStub(codex.infinity, true);
@@ -721,7 +722,7 @@ export async function codexChamber(g: U4Game, use: UseView): Promise<void> {
       else await wait(g, 8);
       return await notGranted();
     }
-    if (s.karma.some((k) => k !== 0)) {
+    if (EIGHT.some((v) => !isEighth(g, v))) {
       say(c.notReady);
       return await notGranted();
     }

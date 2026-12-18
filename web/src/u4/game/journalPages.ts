@@ -48,6 +48,7 @@ import { buildSources } from './karma/sources.ts';
 import { ITEM } from './search.ts';
 import { bandWord } from './virtue.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
+import { isEighth, meterOf } from './karma/engine.ts';
 
 /** A line of the journal: what it says, its state (the note under the list), its hint, and what A opens or reads. */
 export interface JournalLine {
@@ -114,7 +115,7 @@ const useName = (g: U4Game, what: string): string => cap(g.data.exe.items.use.wo
 function virtueLine(g: U4Game, v: number): JournalLine {
   const j = g.journal;
   const s = g.s;
-  const elevated = s.karma[v] === 0;
+  const elevated = isEighth(g, v);
   const found = j.shrines.includes(v);
   const told = found ? null : shrineHeard(g, v);
   const rune = (s.runes & (1 << v)) !== 0;
@@ -165,7 +166,7 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   if (elevated) read.push({ text: '', dim: false }, { text: `Elevated. Its rune: ${runeLetter(g.data.exe.codex, v)}.`, dim: false });
   const more = stats.length ? [{ text: '', dim: false }, ...stats.map((text) => ({ text, dim: false }))] : undefined;
   if (more) read.push({ text: '', dim: false }, { text: 'Y: Hint', dim: true });
-  const band = elevated ? 'Elevated' : (bandWord(s.karma[v]) ?? '');
+  const band = elevated ? 'Elevated' : (bandWord(meterOf(g, v)) ?? '');
   const line = row(virtueName(g, v), band);
   // (Too long beside its name - Spirituality, Steadfast - the band leads the note.)
   if (!line.label.endsWith(band)) state.unshift(`${band}.`);
@@ -458,7 +459,7 @@ function clueDone(g: U4Game, n: JournalNote): boolean {
   if (named('wheel')) targets.push(has(g, ITEM.wheel));
   if (named('skull')) targets.push(has(g, ITEM.skull) || has(g, ITEM.castSkull));
   g.data.exe.shrine.mantras.forEach((m, v) => {
-    if (named(m)) targets.push(s.karma[v] === 0);
+    if (named(m)) targets.push(isEighth(g, v));
   });
   // A dungeon named, done with once entered (the owner's, 2026-12-10) - not the Abyss, the quest's end, which its things'
   // notes ("the candle of love to enter the abyss") name: theirs are done with once the things are held, as before.
@@ -538,7 +539,7 @@ export function journalTop(g: U4Game): JournalLine[] {
   const word = known.word ? 'Word of Passage' : UNHEARD.word.name;
   return [
     {
-      ...row('Virtues', `${EIGHT.filter((v) => s.karma[v] === 0).length}/8`),
+      ...row('Virtues', `${EIGHT.filter((v) => isEighth(g, v)).length}/8`),
       note: 'The eight, each by how far the Avatar has come in it.',
       hint: h.virtues,
       open: page(

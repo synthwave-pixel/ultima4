@@ -482,7 +482,7 @@ const ATTACK = 'attackInnocent';
  */
 export function fireRisk(g: U4Game, d: Dir): number[] {
   const s = g.s;
-  if (g.karma.live === 'classic' || !isShip(s.transport)) return [];
+  if (g.options.rules === 'classic' || !isShip(s.transport)) return [];
   const hit = across(s.transport, d) ? inLineOfFire(g, d) : -1;
   return hit >= 0 && innocent(g.monsters.baseTile[hit]) ? atRisk(g, 'attackInnocent', ATTACK) : [];
 }
