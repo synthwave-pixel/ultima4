@@ -67,6 +67,7 @@ import { foesTurn } from './foes.ts';
 import { chestRisk, chestUnder, deftest, openChest, townChestBeside, type Square } from './chest.ts';
 import {
   afterStep,
+  cannonCosts,
   creaturesTurn,
   fire,
   fireRisk,
@@ -83,7 +84,7 @@ import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { townsfolkFigures } from './townLooks.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
-import { easedKarma, keepsEighth } from './virtue.ts';
+import { easedKarma, keepsEighth, marksCost } from './virtue.ts';
 import { movedSince, movesMark, pay, syncEighths } from './karma/engine.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
@@ -1173,7 +1174,12 @@ export class U4Play implements MoveWorld {
     // The cannon aboard ship: broadsides only, across the way she faces (CMD_Fire).
     if (onShip)
       for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
-        out.push({ label: `Fire (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, run: () => this.fire(d) });
+        out.push({
+          // What costs karma says so (Ultima V's port): Fire! where the broadside would hit a creature not evil.
+          label: `Fire${marksCost(this.g) && cannonCosts(this.g, d) ? '!' : ''} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`,
+          act: () => {},
+          run: () => this.fire(d),
+        });
     // Whoever stands beside the party, to fight (CMD_Attack): offered last, by the way to them.
     if (!s.flying)
       for (const d of ['N', 'E', 'S', 'W'] as const)

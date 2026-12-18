@@ -72,6 +72,8 @@ export interface Battle {
   room: RoomState | null;
   /** Won by a development cheat (Slay every foe, Auto kill: cheats.ts): its victory pays no valor. */
   cheated?: boolean;
+  /** Ended by the skull held aloft (use.ts): its foes gone, no win of the party's - the new model pays nothing for it. */
+  skulled?: boolean;
   /** The field's file (C_7C65's or C_7D50's pick); none for a dungeon's room. A ship's (SHIP_FIELDS) is drawn as one. */
   fieldName?: string;
   /** The foes and the members on the field as it began (muster): a win against more foes than members (a:outnumbered). */

@@ -487,12 +487,29 @@ export function fireRisk(g: U4Game, d: Dir): number[] {
   return hit >= 0 && innocent(g.monsters.baseTile[hit]) ? atRisk(g, 'attackInnocent', ATTACK) : [];
 }
 
-/** A creature not evil shot away (fire): counted as attacked and killed, and the attack on the innocent. */
+/**
+ * Whether a Fire `d` costs karma, for its line's "!" (play.ts): aboard ship, across the way she faces, the first thing
+ * in the line of fire a creature not evil - never Lord British, nor a craft (which Story and Modern never shoot away).
+ */
+export function cannonCosts(g: U4Game, d: Dir): boolean {
+  const s = g.s;
+  if (!isShip(s.transport) || !across(s.transport, d)) return false;
+  const hit = inLineOfFire(g, d);
+  if (hit < 0) return false;
+  const tile = g.monsters.baseTile[hit];
+  return tile !== LORD_BRITISH && !isCraft(tile) && innocent(tile);
+}
+
+/**
+ * A creature not evil shot away (fire): counted as attacked and killed, and the attack on the innocent - and in Modern
+ * the creature killed too, as a fight's (combat.ts innocentKilled).
+ */
 function innocentShot(g: U4Game, say: (text: string) => void, since: number): void {
   count(g, 'innocentAttacks');
   count(g, 'innocentKills');
   const before = movesMark(g);
   wrong(g, 'attackInnocent', ATTACK, say);
+  if (g.options.rules === 'modern') wrong(g, 'killCreature', 'killCreature', say);
   tintSince(g, since, movedSince(g, before));
 }
 

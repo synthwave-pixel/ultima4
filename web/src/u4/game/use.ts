@@ -227,7 +227,10 @@ async function skull(g: U4Game, view: UseView): Promise<void> {
   await spoken(g, view, l.skullAloft);
   skullShakes(g);
   const b = g.battle;
-  if (b) b.foes.forEach((f, i) => void (f && f.base !== LORD_BRITISH && (b.foes[i] = null)));
+  if (b) {
+    b.foes.forEach((f, i) => void (f && f.base !== LORD_BRITISH && (b.foes[i] = null)));
+    b.skulled = true; // a fight the skull ended: no victory of the new model's (combat.ts endFight, roomLeft)
+  }
   const n = g.monsters;
   // Below ground every slot is a creature's, and each one's mark in its cell goes with it (B4: 1985 left the marks,
   // the creatures standing where they were and fought when met).

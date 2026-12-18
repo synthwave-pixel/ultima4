@@ -16,6 +16,8 @@ import { elevate, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { COMPASSION, HONOR, JUSTICE, SACRIFICE, VALOR } from '../../src/u4/game/virtue.ts';
 import { fire } from '../../src/u4/game/wanderers.ts';
+import { useItem, type UseView } from '../../src/u4/game/use.ts';
+import { ITEM } from '../../src/u4/game/search.ts';
 import { FakePlatform } from '../helpers.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
@@ -448,14 +450,98 @@ describe('karma in combat: harm to the innocent', () => {
     syncEighths(g);
     elevate(g, COMPASSION);
     g.random = () => 0;
-    steps(g, p, [Pad.A, 'Fire (east)', 'No']);
+    steps(g, p, [Pad.A, 'Fire! (east)', 'No']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.log).not.toMatch(/Fire Cannon!/);
     expect([n.baseTile[0], g.s.moves, g.karma.elevated[COMPASSION]]).toEqual([SEAHORSE, 100, true]);
-    steps(g, p, [Pad.A, 'Fire (east)', 'Yes, lose it']);
+    steps(g, p, [Pad.A, 'Fire! (east)', 'Yes, lose it']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.log).toMatch(/Fire Cannon!/);
     // Shot (the turn after may fill its slot again): the attack charged, the Eighth lost.
     expect([debt(g, COMPASSION), g.karma.elevated[COMPASSION]]).toEqual([[16], false]);
+  });
+});
+
+describe('the skull ending a fight, and the cannon (2026-12-18)', () => {
+  /** The skull held aloft, as Use takes it, mid-fight: every foe gone. */
+  async function skullAloft(g: U4Game): Promise<void> {
+    g.s.items |= 1 << ITEM.skull;
+    const view: UseView = { say: () => {}, panel: () => {}, draw: () => {} };
+    await useItem(g, view, 'skull');
+  }
+
+  it('pays no new-model victory, room cleared or kinds beaten for a fight the skull ended', async () => {
+    const f = fightIn('story', [[3, 5]]);
+    await skullAloft(f.g);
+    expect(f.b.foes.every((x) => x === null)).toBe(true);
+    endFight(f.g, f.view, 'won');
+    expect(actionPoints(f.g, VALOR)).toBe(0);
+    expect(f.g.karma.counts.victory ?? 0).toBe(0);
+    const it = inDungeon(DECEIT);
+    it.g.options.rules = 'story';
+    syncEighths(it.g);
+    [it.g.s.z, it.g.s.x, it.g.s.y, it.g.s.facing] = [1, 0, 1, 0]; // room 1: wisps
+    const view: CombatView = { draw: () => {}, say: () => {}, idle: () => {}, panel: () => {} };
+    beginRoom(it.g, () => {});
+    await skullAloft(it.g);
+    endFight(it.g, view, 'won');
+    expect(it.g.karma.counts.roomCleared ?? 0).toBe(0);
+    expect(it.g.karma.done).not.toContain(`a:undead:${tileNamed('Wisp')}`);
+    expect(actionPoints(it.g, VALOR)).toBe(0);
+  });
+
+  it("still pays Classic's victory deed for it (1985's)", async () => {
+    const f = fightIn('classic', [[3, 5]]);
+    f.g.s.karma.fill(50);
+    await skullAloft(f.g);
+    const before = f.g.s.karma[VALOR];
+    f.g.random = () => 0xff; // Classic's coin for Valor at a victory, heads
+    endFight(f.g, f.view, 'won');
+    expect(f.g.s.karma[VALOR]).toBe(before + 1);
+  });
+
+  /** A ship at sea, a seahorse two squares east; the command menu's lines as A opens it. */
+  async function fireLabels(rules: Rules, tile = SEAHORSE): Promise<string[]> {
+    const p = new FakePlatform();
+    const g = new U4Game(data, p);
+    g.options.input = 'controller';
+    g.options.rules = rules;
+    g.s.size = 1;
+    Object.assign(g.s.members[0], { status: 'G', hp: 100, maxHp: 100 });
+    [g.s.location, g.s.x, g.s.y, g.s.transport] = [0, ...SEA, SHIP_N];
+    const n = g.monsters;
+    [n.baseTile[0], n.tile[0], n.x[0], n.y[0], n.movement[0]] = [tile, tile, g.s.x + 2, g.s.y, 0];
+    syncEighths(g);
+    let labels: string[] = [];
+    const keys = [Pad.A];
+    p.next = () => {
+      if (g.menuShown && !labels.length) labels = g.menuShown.labels;
+      return keys.shift();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    return labels.filter((l) => l.startsWith('Fire'));
+  }
+
+  it('labels Fire with "!" when a broadside would hit a creature not evil (Modern and Story)', async () => {
+    expect(await fireLabels('modern')).toEqual(['Fire (west)', 'Fire! (east)']);
+    expect(await fireLabels('story')).toEqual(['Fire (west)', 'Fire! (east)']);
+    expect(await fireLabels('classic')).toEqual(['Fire (west)', 'Fire (east)']);
+    expect(await fireLabels('modern', ORC)).toEqual(['Fire (west)', 'Fire (east)']); // an evil creature: no mark
+  });
+
+  it('charges killCreature too for a harmless creature shot away in Modern, not in Story', () => {
+    for (const rules of ['modern', 'story'] as const) {
+      const g = new U4Game(data, new FakePlatform());
+      g.options.rules = rules;
+      g.s.size = 1;
+      [g.s.location, g.s.x, g.s.y, g.s.transport] = [0, ...SEA, SHIP_N];
+      const n = g.monsters;
+      [n.baseTile[0], n.tile[0], n.x[0], n.y[0]] = [SEAHORSE, SEAHORSE, g.s.x + 2, g.s.y];
+      syncEighths(g);
+      g.random = () => 0; // the creature struck down
+      fire(g, 'E', () => {});
+      expect(n.baseTile[0]).toBe(0);
+      expect([rules, debt(g, COMPASSION).sort((a, b) => a - b)]).toEqual([rules, rules === 'modern' ? [4, 16] : [16]]);
+    }
   });
 });

@@ -1284,8 +1284,9 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   }
   say('Victory!');
   if (!notEvil(b.foe) && !b.cheated) {
-    deed(g, 'victory', say);
-    victory(g, b, say);
+    deed(g, 'victory', say); // Classic's, 1985's: the skull's fight too
+    // The new model's: none for a fight the skull ended (2026-12-18).
+    if (!b.skulled) victory(g, b, say);
   }
   tintSince(g, since, movedSince(g, before));
   leftBehind(g, b);
@@ -1303,8 +1304,8 @@ export function roomLeft(g: U4Game, b: Battle, say: Say = () => {}): void {
   if (g.options.rules === 'classic') return;
   g.dungeon!.cleared.add(r.number);
   // The new model's (Story and Modern, once a trip as the room stays cleared): Valor for a room of evil foes cleared,
-  // none fled (decision 6), and the kinds beaten in it - none for a room a cheat won.
-  if (b.cheated) return;
+  // none fled (decision 6), and the kinds beaten in it - none for a room a cheat won or the skull emptied.
+  if (b.cheated || b.skulled) return;
   if (!r.fled && r.began.every((t) => !notEvil(t))) repeat(g, 'roomCleared', say);
   kindsBeaten(g, b.kinds, say);
 }
