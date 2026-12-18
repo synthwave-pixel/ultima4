@@ -425,6 +425,21 @@ describe('karma in the world (Story and Modern)', () => {
     }
   });
 
+  it("pays a dungeon's deepest level first reached as a Valor action, once (the owner's, 2026-12-18)", () => {
+    const { g, said } = live(inDungeon(DECEIT));
+    const say = (s: string): void => void said.push(s);
+    for (let k = 0; k < 2; k++) {
+      g.s.z = 6;
+      setCell(g, 6, g.s.x, g.s.y, 0x20);
+      expect(descend(g, say)).toBe(true);
+    }
+    expect(g.s.z).toBe(7); // level 8
+    expect(times(g, 'd:depth:0:8')).toBe(1);
+    expect(times(g, 'a:deepest:0')).toBe(1);
+    // Level 7 is no deepest.
+    expect(g.karma.done).not.toContain('a:deepest:1');
+  });
+
   it('pays the dungeon an altar room leads into, and its level reached', () => {
     const { g, said } = live(inDungeon(DECEIT));
     [g.s.z, g.s.x, g.s.y, g.s.facing] = [7, 1, 1, 2]; // Deceit's level 8, room 15: the Altar Room of Truth
@@ -435,7 +450,7 @@ describe('karma in the world (Story and Modern)', () => {
     stepMember(g, view, 0, 'E');
     endFight(g, view, 'fled');
     expect(g.s.location).toBe(0x16); // Shame: Honor's
-    expect(g.karma.done).toEqual(expect.arrayContaining([`d:dungeon:${HONOR}`, 'd:depth:5:8']));
+    expect(g.karma.done).toEqual(expect.arrayContaining([`d:dungeon:${HONOR}`, 'd:depth:5:8', 'a:deepest:5']));
   });
 
   /** Honor elevated at 99, its good at the cap: any wrong or mark comes off it and takes the Eighth (the new scale). */

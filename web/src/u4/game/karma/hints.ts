@@ -312,6 +312,7 @@ const STATS: Readonly<Record<number, (g: U4Game) => string[]>> = {
     `Rooms cleared: ${counted(g, 'roomCleared')}`,
     `The strongest kinds beaten: ${ofAll(g, 'a:strong:')}`,
     `Dungeon levels reached: ${ofAll(g, 'd:depth:')}`,
+    `Dungeons taken to their deepest: ${ofAll(g, 'a:deepest:')}`,
   ],
   [JUSTICE]: (g) => [
     `Outlaw kinds beaten: ${ofAll(g, 'a:outlaw:')}`,

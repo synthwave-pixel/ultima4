@@ -91,10 +91,17 @@ export function migrateKarma(g: U4Game): void {
  * belied-confession marks and their debts, and the wrongs no asker charges now (the owner's, 2026-12-18): a boast
  * kept open for an asker no longer a boast (the always/never askers', a companion's) and a lie for an avatar question.
  * Hawkwind's old sources (one a virtue asked, and his first counsel) become his one source, done if any was.
+ * A dungeon reached to level 8 has its deepest act (a:deepest:<d>) besides.
  */
 export function dropRetired(rec: KarmaRecord, src: Sources): void {
   if (rec.done.some((id) => id.startsWith('a:hawkwind:') || id === 'a:hawkwindFirst') && !rec.done.includes('a:hawkwind'))
     rec.done.push('a:hawkwind');
+  // A dungeon taken to level 8 before its deepest became an act of its own (2026-12-18): the act had (none for the
+  // Abyss's - no such source, so dropped below as any retired id is).
+  for (const id of [...rec.done]) {
+    const m = /^d:depth:(\d):8$/.exec(id);
+    if (m && !rec.done.includes(`a:deepest:${m[1]}`)) rec.done.push(`a:deepest:${m[1]}`);
+  }
   const kept = (id: string): boolean => (id.startsWith('x:') ? !id.startsWith('x:belied:') : src.byId.has(id));
   rec.done = rec.done.filter(kept);
   rec.forfeit = rec.forfeit.filter(kept);

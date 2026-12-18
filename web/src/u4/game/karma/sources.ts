@@ -504,6 +504,9 @@ export function buildSources(data: U4Data): Sources {
   const names = data.exe.monsterNames;
   for (const c of UNDEAD) act(`undead:${tileOf(names, c)}`, [[SPIRITUALITY, 1]], `The undead first beaten: ${c}`);
   for (const c of STRONGEST) act(`strong:${tileOf(names, c)}`, [[VALOR, 1]], `The strongest first beaten: ${c}`);
+  // Each dungeon taken to its deepest level, level 8 (the owner's, 2026-12-18): Valor's own act for the push to the
+  // bottom, beside the levels' incidental deeds - the Abyss's end is its altars and the Codex, never this.
+  for (let d = 0; d < DUNGEONS - 1; d++) act(`deepest:${d}`, [[VALOR, 1]], `${placeName(17 + d)}: its deepest level first reached`);
   for (const c of OUTLAWS) act(`outlaw:${tileOf(names, c)}`, [[JUSTICE, 1]], `An outlaw first beaten: ${c}`);
   for (let where = 1; where <= PLACES; where++)
     act(`patrol:${where}`, [[HONOR, 1]], `An evil foe beaten near ${placeName(where)}`, { where });

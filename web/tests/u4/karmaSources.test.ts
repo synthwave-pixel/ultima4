@@ -210,6 +210,17 @@ describe('the karma source table (karma/sources.ts)', () => {
     for (const t of ['bell', 'book', 'candle']) expect(src.byId.get(`d:thing:${t}`)!.bonusPays).toEqual([[HUMILITY, 2]]);
   });
 
+  it("offers each dungeon's deepest level first reached as one Valor action, the Abyss's none (the owner's, 2026-12-18)", () => {
+    const deepest = ids('a:deepest:');
+    expect(deepest).toEqual(['a:deepest:0', 'a:deepest:1', 'a:deepest:2', 'a:deepest:3', 'a:deepest:4', 'a:deepest:5', 'a:deepest:6']);
+    for (const id of deepest) {
+      const s = src.byId.get(id)!;
+      expect([s.pool, s.pays, !!s.incidental, !!s.late, !!s.bonus]).toEqual(['action', [[VALOR, 1]], false, false, false]);
+    }
+    // Valor's actions: the five firsts, the nine strongest kinds and the seven depths' ends.
+    expect(offered('action', VALOR)).toBe(21);
+  });
+
   it("offers the quest virtues' acts as the spec has them", () => {
     expect([...QUEST_VIRTUES].sort()).toEqual([HONESTY, SACRIFICE, SPIRITUALITY, HUMILITY]);
     // Honesty's offer is the four reagent vendors (an honest trade a place is incidental).

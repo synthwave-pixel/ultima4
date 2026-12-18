@@ -249,6 +249,13 @@ describe('a record from before the two tracks (karma/migrate.ts upgradeKarma)', 
 });
 
 describe('retired sources and wrongs dropped on load (karma/migrate.ts dropRetired)', () => {
+  it("pays a save's dungeons already taken to level 8 their deepest action, never the Abyss's (2026-12-18)", () => {
+    const rec = newKarmaRecord(startsForClass(0));
+    rec.done.push('d:depth:2:8', 'd:depth:4:7', 'd:depth:7:8', 'a:deepest:5', 'd:depth:5:8');
+    dropRetired(rec, src);
+    expect(rec.done.filter((id) => id.startsWith('a:deepest:')).sort()).toEqual(['a:deepest:2', 'a:deepest:5']);
+  });
+
   it("drops an old save's open boast:8.15 and lie:13.12 and maps a:hawkwind:3 to a:hawkwind (dropRetired)", () => {
     const rec = newKarmaRecord(startsForClass(0));
     const [HONESTY, HUMILITY] = [0, 7];
