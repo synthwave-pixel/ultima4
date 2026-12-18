@@ -482,7 +482,7 @@ it("keeps the ordinary Yes/No for a plain question and for intent askers (1.14),
 - [ ] **Step 4: Run the tests to make sure they pass.** Same command, plus `tests/u4/talkQuestionPage.test.ts tests/u4/talk.test.ts`. Expected: PASS.
 
 - [ ] **Step 4b: Guard the Lady/Sir picker.**
-  - Run: `git diff --stat main -- web/src/game/characterQuestions.ts` and `npx vitest run --mode u4 tests/u4/address.test.ts`
+  - Run: `git diff --stat main -- web/src/game/characterQuestions.ts` and `npx vitest run tests/address.test.ts`
   - Expected: no diff, and the test passes. Character creation's picker keeps its own centred box; nothing in this task shares or moves it.
 
 - [ ] **Step 5: Look at it live.**
