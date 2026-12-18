@@ -618,19 +618,8 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
 });
 
 describe('the virtues shown (decision 4)', () => {
-  it('names each virtue’s band as Hawkwind reads it: four words and Ready at 99, the ankh for an Eighth', () => {
-    expect([0, 1, 19, 20, 39, 40, 59, 60, 98, 99].map(bandWord)).toEqual([
-      null,
-      'Astray',
-      'Astray',
-      'Wavering',
-      'Wavering',
-      'Seeking',
-      'Seeking',
-      'Steadfast',
-      'Steadfast',
-      'Ready',
-    ]);
+  it('names each band as Hawkwind reads it: four words and Ready (karma/bands.ts gives the band, null for an Eighth)', () => {
+    expect([0, 1, 2, 3, 4].map(bandWord)).toEqual(['Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready']);
   });
 
   it('has no line of its own on A’s menu: the journal’s Virtues page shows the eight (the owner’s, 2026-12-01)', async () => {

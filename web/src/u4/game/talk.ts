@@ -544,7 +544,9 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
     return false;
   }
   const say = (t: string): void => log(g, t);
-  if (meterOf(g, cls) < 40 && !isEighth(g, cls)) {
+  // Classic's 40 on PARTY.SAV's byte (an Eighth's 0 aside); Story's and Modern's 0 on their own meter.
+  const unworthy = g.options.rules === 'classic' ? g.s.karma[cls] < 40 && !isEighth(g, cls) : meterOf(g, cls) < 0;
+  if (unworthy) {
     await says(g, `Thou art not ${VIRTUES[cls]} enough for me to join thee.`);
     refused(g, cls);
     misfortune(g, 'a:refused', say);

@@ -19,6 +19,9 @@ import { FakePlatform, keys } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 import { meterOf } from '../../src/u4/game/karma/engine.ts';
+import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
+import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
+import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { actionPoints } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -463,7 +466,7 @@ describe('the companions', () => {
     const a = at(6, 1);
     a.g.s.members[0].cls = HUMILITY;
     a.g.s.members[0].maxHp = 800;
-    a.g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
+    a.g.karma.starts = [0, 0, 0, 0, 0, 0, 0, 7.5];
     syncEighths(a.g);
     return a;
   }
@@ -471,16 +474,54 @@ describe('the companions', () => {
   it('takes a refusal for want of virtue as a misfortune that pays: the humbled line', async () => {
     const a = britain();
     wrong(a.g, 'attackInnocent', 'attackInnocent', () => {});
-    expect(meterOf(a.g, COMPASSION)).toBeLessThan(40);
+    expect(meterOf(a.g, COMPASSION)).toBeLessThan(0);
     await talk(a, 'join');
     expect(a.p.log).toMatch(/not\s+compassionate\s+enough/);
     expect(a.p.log).toMatch(/You feel\.\.\. humbled\./);
     expect(a.g.karma.done).toContain('a:refused');
   });
 
+  it('a companion joins at 0 and refuses at -1 (Modern), and refuses at 39 in Classic', async () => {
+    // Britain entered pays Compassion a deed: a debt of what it reads brings the meter to 0, one more to -1.
+    const zero = britain();
+    zero.g.options.rules = 'modern';
+    zero.g.karma.debt[COMPASSION] = { lie: meterOf(zero.g, COMPASSION) };
+    expect(meterOf(zero.g, COMPASSION)).toBe(0);
+    await talk(zero, 'join');
+    expect(zero.p.log).toMatch(/honored to join/);
+    const under = britain();
+    under.g.options.rules = 'modern';
+    under.g.karma.debt[COMPASSION] = { lie: meterOf(under.g, COMPASSION) + 1 };
+    expect(meterOf(under.g, COMPASSION)).toBe(-1);
+    await talk(under, 'join');
+    expect(under.p.log).toMatch(/not\s+compassionate\s+enough/);
+    const classic = britain();
+    classic.g.options.rules = 'classic';
+    classic.g.s.karma[COMPASSION] = 39;
+    await talk(classic, 'join');
+    expect(classic.p.log).toMatch(/not\s+compassionate\s+enough/);
+    const again = britain();
+    again.g.options.rules = 'classic';
+    again.g.s.karma[COMPASSION] = 40;
+    await talk(again, 'join');
+    expect(again.p.log).toMatch(/honored to join/);
+  });
+
+  it('a default Modern character recruits every companion (meters >= 0 from the start)', () => {
+    const tables = readTitleExe(data.files.get('TITLE.EXE'));
+    for (let cls = 0; cls < 8; cls++)
+      for (const pick of [0, 1]) {
+        const { g } = at(6, 1, 'modern');
+        g.s.members[0].cls = cls;
+        g.karma = newKarmaRecord(startsOf(readingFor(tables, cls, () => pick)));
+        syncEighths(g);
+        for (let v = 0; v < 8; v++) expect(meterOf(g, v), `class ${cls} virtue ${v}`).toBeGreaterThanOrEqual(0);
+      }
+  });
+
   it('pays the companion’s deed when he joins', async () => {
     const a = britain();
-    expect(a.g.s.karma[COMPASSION]).toBeGreaterThanOrEqual(40);
+    expect(meterOf(a.g, COMPASSION)).toBeGreaterThanOrEqual(0);
     await talk(a, 'join');
     expect(a.p.log).toMatch(/honored to join/);
     expect(a.g.karma.done).toContain(`d:companion:${COMPASSION}`);
@@ -491,7 +532,7 @@ describe('the companions', () => {
     const a = at(7, 1);
     a.g.s.members[0].cls = HUMILITY;
     a.g.s.members[0].maxHp = 800;
-    a.g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
+    a.g.karma.starts = [0, 0, 0, 0, 0, 0, 0, 7.5];
     syncEighths(a.g);
     return a;
   }

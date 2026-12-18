@@ -48,7 +48,8 @@ import { buildSources } from './karma/sources.ts';
 import { ITEM } from './search.ts';
 import { bandWord } from './virtue.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
-import { isEighth, meterOf } from './karma/engine.ts';
+import { bandOf } from './karma/bands.ts';
+import { isEighth } from './karma/engine.ts';
 
 /** A line of the journal: what it says, its state (the note under the list), its hint, and what A opens or reads. */
 export interface JournalLine {
@@ -166,7 +167,7 @@ function virtueLine(g: U4Game, v: number): JournalLine {
   if (elevated) read.push({ text: '', dim: false }, { text: `Elevated. Its rune: ${runeLetter(g.data.exe.codex, v)}.`, dim: false });
   const more = stats.length ? [{ text: '', dim: false }, ...stats.map((text) => ({ text, dim: false }))] : undefined;
   if (more) read.push({ text: '', dim: false }, { text: 'Y: Hint', dim: true });
-  const band = elevated ? 'Elevated' : (bandWord(meterOf(g, v)) ?? '');
+  const band = elevated ? 'Elevated' : bandWord(bandOf(g, v) ?? 0);
   const line = row(virtueName(g, v), band);
   // (Too long beside its name - Spirituality, Steadfast - the band leads the note.)
   if (!line.label.endsWith(band)) state.unshift(`${band}.`);

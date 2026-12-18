@@ -205,11 +205,7 @@ export function validVirtueState(d: unknown): VirtueState {
 }
 
 /**
- * A virtue's band, as Hawkwind's counsel reads it (SHP_hawkwind: under 20, 40, 60, 99, and 99), in a word of the
- * port's (decision 4: Ready at 99, the shrine's three cycles' mark); null for an Eighth (the ankh). No number: 1985
- * never showed one (its debug readout aside), and the port shows them only to the dev cheats.
+ * A band's word (decision 4: Ready at 99, the shrine's three cycles' mark), the band karma/bands.ts's bandOf gives. No
+ * number: 1985 never showed one (its debug readout aside), and the port shows them only to the dev cheats.
  */
-export function bandWord(karma: number): string | null {
-  if (karma === 0) return null;
-  return ['Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready'][karma < 20 ? 0 : karma < 40 ? 1 : karma < 60 ? 2 : karma < 99 ? 3 : 4];
-}
+export const bandWord = (band: number): string => ['Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready'][band];
