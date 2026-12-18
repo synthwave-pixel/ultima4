@@ -444,23 +444,29 @@ it("drops an old save's open boast:8.15 and lie:13.12 and maps a:hawkwind:3 to a
 **Files:**
 
 - Modify:
-  - `web/src/game/characterQuestions.ts`: factor `askAddress`'s box into a two-way picker.
+  - `web/src/game/menu.ts`: a one-row, side-by-side talk menu beside `choose`.
   - `web/src/u4/game/talk.ts` (`question()`)
 - Test:
   - `web/tests/u4/karmaUx.test.ts`
-  - `web/tests/u4/address.test.ts` (askAddress unchanged)
+
+**Where it draws:** in the play area, where every talk reply is drawn today. That's the talk menu's rows under the Avatar, from `speech.talkMenu(g)` (`talkMenuRows`: below the party's square, or below the townsman when they stand to the south), framed by `talkBox` as `choose`'s talking path frames it. The townsman's words stay in the speech box above. It doesn't use `askAddress`'s centred box (`characterQuestions.ts`), which is the title screen's. Only its manner is borrowed: no default, the arrows choose, and A with nothing chosen is refused.
 
 **Interfaces:**
 
 - Consumes: `isKarmaAsker(id)` from Task 4.
 - Produces:
-  - `pickTwo(g: GameCore, title: readonly [string, string], left: string, right: string, keys: { left: readonly number[]; right: readonly number[] }, start?: 0 | 1): Promise<0 | 1 | null>`. It's `askAddress`'s box generalized: no default unless `start`, the arrows choose, and A with nothing chosen is refused with the menus' back sound. `askAddress` calls it with keys L/F and S/M.
-  - `karmaYesNo(g: U4Game): Promise<boolean | null>` in talk.ts. It calls `speech.listen`, then `pickTwo` with the port's own title (e.g. "Thine answer?"), Yes on the left, No on the right, and keys Y and N, then `restoreView`. It's used in both input modes.
+  - `chooseAcross(g: GameCore, title: string, left: string, right: string, keys: { left: readonly number[]; right: readonly number[] }, talkRows: TalkRows): Promise<0 | 1 | null>` in game/menu.ts.
+    - It draws one row in `talkBox(g, width, 1, talkRows)`: the font's left arrow (0x1b), `left`, then `right`, then the right arrow (0x1a).
+    - Neither answer is lit until Left or Right is pressed. A with nothing chosen is refused with the menus' back sound and the arrows lit a moment, as `askAddress` does. B or Escape returns null.
+    - `title` is kept for whoever reads which menu it is (`g.choiceWatch`), like `choose`'s talk menus; it isn't drawn.
+    - It goes through `g.beforeRead` and the view's animation as `choose`'s talking path does.
+  - `karmaYesNo(g: U4Game): Promise<boolean | null>` in talk.ts. It calls `speech.listen`, then `chooseAcross(g, 'You say', 'Yes', 'No', { left: [Y], right: [N] }, speech.talkMenu(g))`, then `restoreView`, the same steps as `yesNo`'s controller path. It's used in both input modes.
 
 - [ ] **Step 1: Write the failing tests** (Review focus 5).
 
 ```ts
 it("asks a karma question (8.15) with the side-by-side picker in Modern, nothing chosen", async () => {});
+it("draws the picker in the play area's talk rows under the Avatar (speech.talkMenu), not a centred box", async () => {});
 it("refuses A with nothing chosen, then takes Right+A as No", async () => {});
 it("takes Y and N typed in keyboard input", async () => {});
 it("returns null on B: the question left unanswered", async () => {});
@@ -468,7 +474,7 @@ it("keeps the ordinary Yes/No for a plain question and for intent askers (1.14),
 ```
 
 - [ ] **Step 2: Run them to make sure they fail.**
-  - Run: `npx vitest run --mode u4 tests/u4/karmaUx.test.ts tests/u4/address.test.ts`
+  - Run: `npx vitest run --mode u4 tests/u4/karmaUx.test.ts`
   - Expected: FAIL, only on the new tests.
 
 - [ ] **Step 3: Implement.** In `question()`, `yes = g.options.rules !== 'classic' && isKarmaAsker(id) ? await karmaYesNo(g) : await yesNo(g)`.
@@ -478,7 +484,7 @@ it("keeps the ordinary Yes/No for a plain question and for intent askers (1.14),
 - [ ] **Step 5: Look at it live.**
   - Use the preview on a port of its own (never 5290, 5291 or 5296), with game audio muted.
   - Ask one pledge in each look; screenshot into `.playwright-mcp/aud-picker-*.png`, view them, then delete them.
-  - Expected: two answers side by side, neither lit until an arrow is pressed.
+  - Expected: two answers side by side on one row of the talk menu under the Avatar, where the ordinary Yes/No stands, the townsman's words above; neither lit until an arrow is pressed. Also check a townsman standing to the party's south: the row sits below them.
 
 - [ ] **Step 6: Check and commit.** Commit with the message: "Talk: the karma questions asked side by side, neither answer chosen (Story and Modern)".
 
