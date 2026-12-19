@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { devU4Data } from './tools/dev/u4data.ts';
 import { withoutUltima5Music } from './tools/dev/u4build.ts';
+import { landingManifest, pagesLanding } from './tools/dev/landing.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runtimeCaching } from './tools/serviceWorker.ts';
@@ -138,6 +139,8 @@ export default defineConfig(({ mode }) => ({
   // VITE_BASE lets a deployment under a sub-path (GitHub Pages) prefix asset URLs.
   base: process.env.VITE_BASE ?? '/',
   plugins: [
+    // The GitHub Pages build's landing page (VITE_LANDING=1 only; tools/dev/landing.ts).
+    pagesLanding(),
     devGameData(),
     devU4Data(),
     // Ultima V's music (public/music) left out of Ultima IV's build (tools/dev/u4build.ts).
@@ -154,6 +157,7 @@ export default defineConfig(({ mode }) => ({
         name: 'Ultima IV',
         short_name: 'Ultima IV',
         description: 'Ultima IV: Quest of the Avatar, on a new engine, with your own copy of the game',
+        ...landingManifest(),
         display: 'standalone',
         orientation: 'landscape',
         background_color: '#000000',
