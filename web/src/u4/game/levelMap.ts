@@ -4,9 +4,10 @@
  * The dungeon map below (the port's, decision 7 of `docs/u4-dungeon-audit.md`: Ultima V's map, game/dungeonMap.ts, in
  * every mode): what the party has seen of each level of each dungeon, kept per dungeon and level beside the save (as
  * the journal is, never inside PARTY.SAV) - a cell SEEN once the view has shown it (dungeonView.ts), and FOUND once a
- * trap in it has sprung (C_9209) or a secret door in it has been walked into, or Peer or View has shown it (C_C23B's
- * flood marks both). The map shows a trap or a secret door only once FOUND; till then a trap is the passage it lies in,
- * a secret door the wall it looks.
+ * trap in it has sprung (C_9209) or a secret door in it has been walked into. Peer and View (C_C23B's flood) leave the
+ * map only its rock in Story and Modern since 547a6492, and nothing in Classic, so they find neither (playtest F27).
+ * The map shows a trap or a secret door only once FOUND; till then a trap is the passage it lies in, a secret door the
+ * wall it looks.
  */
 
 import { artTile, fighterFigure } from './viewArt.ts';
