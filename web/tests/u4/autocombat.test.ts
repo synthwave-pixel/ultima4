@@ -12,6 +12,7 @@ import type { U4Game } from '../../src/u4/game/game.ts';
 import { inDungeon } from './dungeonHelpers.ts';
 import { field as fieldOf, ORC, SWORD } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
+import { script } from './menuScript.ts';
 import { FLEEING } from '../../src/u4/game/blows.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 
@@ -449,8 +450,9 @@ describe('auto combat', () => {
   it('sets Auto combat from the Commands menu by pad alone, no turn spent', async () => {
     const { g, p, view, said } = field([[8, 8]]);
     expect(g.options.autoCombat).toBe('off');
-    // A opens Commands; down to Auto combat (Ready, Auto combat ...), A: Off -> Allies; again: All - then it plays.
-    p.keys.push(Pad.A, K.Down, Pad.A, Pad.A, K.Down, Pad.A);
+    // A opens Commands; down to Auto combat (below Cast, Use, Ready and the greyed Attack), A: Off -> Allies; again:
+    // All - then it plays.
+    script(g, p, [Pad.A, 'Auto combat: Off', Pad.A, 'Auto: Allies']); // (Allies' line fitted to the box)
     expect(await fight(g, view, fleeOff)).toBe('won');
     expect(g.options.autoCombat).toBe('all');
     expect(said.filter((t) => / with /.test(t)).length).toBeGreaterThan(1);

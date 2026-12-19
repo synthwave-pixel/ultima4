@@ -337,7 +337,10 @@
    */
   B.pickAttack = async () => {
     if (await B.pick(/^Attack \(/)) return true;
-    if (!(await B.pick(/^Attack$/))) return false;
+    // With no foe in reach the menu keeps a greyed Attack (combat.ts offers): never taken.
+    const m = B.menu();
+    const at = m ? m.labels.findIndex((l, j) => l === 'Attack' && m.enabled?.[j] !== false) : -1;
+    if (at < 0 || !(await B.pick(at))) return false;
     await sleep(60);
     B.key('A');
     await sleep(60);
@@ -1181,7 +1184,7 @@
         if (
           m &&
           !tried.has(g.battle.turn) &&
-          !m.labels.some((l) => /^Attack( \(|$)/.test(l)) &&
+          !m.labels.some((l, j) => /^Attack( \(|$)/.test(l) && m.enabled?.[j] !== false) &&
           ranged >= 0 &&
           (await B.pick(/^Ready weapon$/))
         ) {

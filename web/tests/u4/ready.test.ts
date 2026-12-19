@@ -75,11 +75,13 @@ describe('Ready and Wear out of a fight, by pad', () => {
     const seen = script(g, p, [Pad.A, 'Ready weapon']);
     await ranOut(new U4Play(g).run());
     const what = seen.find((m) => m.title === 'Ready weapon');
-    expect(what?.labels).toEqual([g.data.exe.weaponNames[0], `${g.data.exe.weaponNames[SWORD]} (2)`]);
-    expect(what?.enabled).toEqual([true, false]);
+    const names = g.data.exe.weaponNames;
+    // (The staff the mage holds listed too, the bar on it.)
+    expect(what?.labels).toEqual([names[0], `${names[STAFF]} (in hand)`, `${names[SWORD]} (2)`]);
+    expect(what?.enabled).toEqual([true, true, false]);
     expect(seen.map((m) => m.title)).not.toContain('Who');
     const lines = wareLines(g, 'weapon', 0);
-    expect(lines[1]).toMatchObject({ rest: true, note: `A ${g.data.exe.classNames[0]} may NOT use a ${g.data.exe.weaponNames[SWORD]}` });
+    expect(lines[2]).toMatchObject({ rest: true, note: `A ${g.data.exe.classNames[0]} may NOT use a ${g.data.exe.weaponNames[SWORD]}` });
   });
 
   it('wears leather from the stock', async () => {
@@ -103,6 +105,38 @@ describe('Ready and Wear out of a fight, by pad', () => {
       await ranOut(new U4Play(g).run());
       expect([g.s.moves, g.s.members[1].weapon]).toEqual([moves, weapon]);
     }
+  });
+
+  it('opens the list on what the member holds, listed even with none in the pack; taking it again spends no turn', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const { g, p } = party(2);
+      g.options.rules = rules;
+      g.s.members[1].weapon = STAFF;
+      g.s.weapons.fill(0);
+      g.s.weapons[SWORD] = 1;
+      const moves = g.s.moves;
+      const seen = script(g, p, [Pad.A, 'Ready weapon', 'M1', Pad.A]);
+      await ranOut(new U4Play(g).run());
+      const list = seen.find((m) => m.title === 'Ready weapon')!;
+      const names = g.data.exe.weaponNames;
+      expect(list.labels).toEqual([names[0], `${names[STAFF]} (in hand)`, `${names[SWORD]} (1)`]);
+      expect(list.at).toBe(1);
+      expect([g.s.members[1].weapon, g.s.weapons[STAFF], g.s.weapons[SWORD], g.s.moves]).toEqual([STAFF, 0, 1, moves]);
+    }
+  });
+
+  it('opens Wear armour on the armour worn, and wearing it again spends no turn', async () => {
+    const { g, p } = party(2);
+    g.s.members[1].armour = LEATHER;
+    g.s.armours.fill(0);
+    const moves = g.s.moves;
+    const seen = script(g, p, [Pad.A, 'Wear armour', 'M1', Pad.A]);
+    await ranOut(new U4Play(g).run());
+    const list = seen.find((m) => m.title === 'Wear armour')!;
+    const names = g.data.exe.armourNames;
+    expect(list.labels).toEqual([names[0], `${names[LEATHER]} (worn)`]);
+    expect(list.at).toBe(1);
+    expect([g.s.members[1].armour, g.s.armours[LEATHER], g.s.moves]).toEqual([LEATHER, 0, moves]);
   });
 
   it('readies below ground too', async () => {

@@ -6,7 +6,8 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { markSnap, snapTarget } from '../../src/u4/game/snap.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { field } from './fightHelpers.ts';
-import { steps, u4Files } from './helpers.ts';
+import { u4Files } from './helpers.ts';
+import { script } from './menuScript.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
@@ -60,7 +61,7 @@ describe('Solo', () => {
     const { g, p, view, said } = field([[8, 8]], 2);
     const [one, two] = [g.s.members[0].name, g.s.members[1].name];
     let rounds = 0;
-    steps(g, p, [Pad.A, 'Solo', K.Up, K.Up, K.Up]);
+    script(g, p, [Pad.A, 'Solo', K.Up, K.Up, K.Up]);
     const theirs = async (): Promise<void> => {
       if (++rounds === 2) hurtMember(g, 1, 5);
     };
@@ -76,7 +77,7 @@ describe('the fight menu’s words', () => {
   it('offers Cancel solo, in sentence case as every line, to the one alone', async () => {
     const { g, p, view } = field([[8, 8]], 2);
     let labels: string[] = [];
-    steps(g, p, [Pad.A, 'Solo', Pad.A]);
+    script(g, p, [Pad.A, 'Solo', Pad.A]);
     const next = p.next!.bind(p);
     p.next = () => {
       if (g.menuShown?.labels.includes('Solo') === false) labels = [...g.menuShown.labels];

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Pad } from '../../src/game/io.ts';
+import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { fight } from '../../src/u4/game/combat.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
@@ -152,13 +152,14 @@ describe('a command from a Commands menu named once its first question is answer
       }
     // Answered: named first, then whose, then what.
     const { g, p } = party(2);
-    script(g, p, [Pad.A, 'Ready weapon', 'M1', g.data.exe.weaponNames[0]]);
+    // (The list opens on what M1 holds: up to Hands.)
+    script(g, p, [Pad.A, 'Ready weapon', 'M1', K.Up, Pad.A]);
     await ranOut(new U4Play(g).run());
     const at = p.log.indexOf(t.readyWeapon.trim());
     expect(at).toBeGreaterThanOrEqual(0);
     expect(p.log.indexOf(`${t.forWho} M1`)).toBeGreaterThan(at);
     const one = party(1);
-    script(one.g, one.p, [Pad.A, 'Ready weapon', one.g.data.exe.weaponNames[0]]);
+    script(one.g, one.p, [Pad.A, 'Ready weapon', K.Up, Pad.A]);
     await ranOut(new U4Play(one.g).run());
     expect(one.p.log).toContain(t.readyWeapon.trim());
     expect(one.p.log.indexOf(`${t.forWho} M0`)).toBeGreaterThan(one.p.log.indexOf(t.readyWeapon.trim()));

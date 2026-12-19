@@ -10,7 +10,7 @@
  * member's class may not ready greyed, the bar resting on it, 1985's refusal (C_75DC: "A Mage may NOT use a Sword") its
  * note. New Order asks the two to exchange, the Avatar never among them (D_21F4: "<name>, You must lead!"). Both 1985
  * versions spent the turn on each, done or not; here a command done spends it, and B at any of its menus none (the
- * port's menus' rule, as Ztats' member menu).
+ * port's menus' rule, as Ztats' member menu), nor what is held readied again (the owner's, 2026-12-18).
  */
 
 import type { Item } from '../../game/menu.ts';
@@ -31,7 +31,31 @@ export interface ArmsView {
 
 const stock = (g: U4Game, kind: ArmKind): number[] => (kind === 'weapon' ? g.s.weapons : g.s.armours);
 const names = (g: U4Game, kind: ArmKind): string[] => (kind === 'weapon' ? g.data.exe.weaponNames : g.data.exe.armourNames);
-const readied = (g: U4Game, kind: ArmKind, m: number): number => (kind === 'weapon' ? g.s.members[m].weapon : g.s.members[m].armour);
+/** The ware of `kind` member `m` holds now (Hands or Skin 0). */
+export const readied = (g: U4Game, kind: ArmKind, m: number): number => (kind === 'weapon' ? g.s.members[m].weapon : g.s.members[m].armour);
+
+/** Where the ware a member holds is, named on its line where the pack has none of it: in hand, or worn. */
+const HELD_WORD: Record<ArmKind, string> = { weapon: 'in hand', armour: 'worn' };
+
+/**
+ * Ware `w`'s line in member `m`'s list of `kind`, or null where it is none: Hands (or Skin), each ware the pack holds
+ * with its count, and the one `m` holds with none of it in the pack named as held (discussion #28, the owner's
+ * 2026-12-18: the list opens on it, and taking it again spends no turn).
+ */
+export function wareLabel(g: U4Game, kind: ArmKind, m: number, w: number): string | null {
+  const named = names(g, kind);
+  const held = stock(g, kind)[w];
+  if (w === 0) return named[0];
+  if (held > 0) return `${named[w]} (${held})`;
+  return w === readied(g, kind, m) ? `${named[w]} (${HELD_WORD[kind]})` : null;
+}
+
+/** The line of `lines` the bar opens on: the ware member `m` holds, else the first. */
+export const heldAt = (g: U4Game, kind: ArmKind, m: number, lines: readonly { w: number }[]): number =>
+  Math.max(
+    0,
+    lines.findIndex((l) => l.w === readied(g, kind, m)),
+  );
 
 /** D_2334: whether member `m`'s class may ready ware `w` of `kind` (bit 0x80 >> class; Hands and Skin anyone's). */
 export function classMay(g: U4Game, kind: ArmKind, m: number, w: number): boolean {
@@ -62,8 +86,9 @@ export function wareLines(g: U4Game, kind: ArmKind, m: number): (Item & { w: num
   const named = names(g, kind);
   const out: (Item & { w: number })[] = [];
   for (let w = 0; w < held.length; w++) {
-    if (w !== 0 && held[w] === 0) continue;
-    const line: Item & { w: number } = { label: w === 0 ? named[0] : `${named[w]} (${held[w]})`, key: 0x41 + w, w };
+    const label = wareLabel(g, kind, m, w);
+    if (label === null) continue;
+    const line: Item & { w: number } = { label, key: 0x41 + w, w };
     if (!classMay(g, kind, m, w)) {
       const a = kind === 'weapon' ? 'a ' : '';
       Object.assign(line, {
@@ -94,7 +119,8 @@ async function forWho(g: U4Game, view: ArmsView, start = 0, named = (): void => 
 }
 
 /**
- * CMD_Ready (C_7631) or CMD_Wear (C_7732) out of a fight: who, then what; true once readied, 'held' backed out of - or,
+ * CMD_Ready (C_7631) or CMD_Wear (C_7732) out of a fight: who, then what; true once readied, 'held' backed out of or
+ * what the member holds taken again - or,
  * asked from a Commands menu (`fromMenu`), BACK: B one level back (playList.ts), from the wares to the member, from the
  * member to that menu, the command named only once its first question is answered.
  */
@@ -131,7 +157,7 @@ export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fro
     );
     let at: number;
     try {
-      at = await chooseInPlay(g, title, lines, 0);
+      at = await chooseInPlay(g, title, lines, heldAt(g, kind, m, lines));
     } finally {
       unwatch();
     }
@@ -142,6 +168,11 @@ export async function readyCommand(g: U4Game, view: ArmsView, kind: ArmKind, fro
     }
     if (late) await forWho(g, view, 0, name); // (a party of one: no question, the lines said)
     const w = lines[at].w;
+    // What the member holds taken again: said, and no turn spent, in every rule set (the owner's, 2026-12-18).
+    if (w === readied(g, kind, m)) {
+      view.say(names(g, kind)[w]);
+      return 'held';
+    }
     readyArm(g, kind, m, w);
     view.panel();
     view.say(names(g, kind)[w]);

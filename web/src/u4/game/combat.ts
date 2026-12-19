@@ -37,7 +37,7 @@ import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PA
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { opensPause } from './pause.ts';
 import { boxTitle, clearBoxTitle, enhanced, logCursor } from './enhanced.ts';
-import { classMay, readyArm } from './arms.ts';
+import { classMay, heldAt, readyArm, wareLabel } from './arms.ts';
 import { auraIs } from './aura.ts';
 import { castInFight, dispelInFightLine, dispelLine, watchMana } from './magic.ts';
 import { held, useCommand, type UseView } from './use.ts';
@@ -534,10 +534,12 @@ async function ready(g: U4Game, view: CombatView, i: number, fromMenu = false): 
   const t = g.data.exe;
   const lines: (Item & { w: number })[] = [];
   for (let w = 0; w < 16; w++) {
-    if (w !== 0 && s.weapons[w] === 0) continue;
+    // Hands, the pack's weapons and the one in hand (arms.ts wareLabel).
+    const label = wareLabel(g, 'weapon', i, w);
+    if (label === null) continue;
     const allowed = classMay(g, 'weapon', i, w);
     // (A ware the class may not ready greyed, the bar resting on it, its card saying why: wareCard.ts.)
-    lines.push({ label: w === 0 ? t.weaponNames[0] : `${t.weaponNames[w]} (${s.weapons[w]})`, enabled: allowed, rest: true, w });
+    lines.push({ label, enabled: allowed, rest: true, w });
   }
   // The bar's weapon a card on the panel, weighed against the one in hand (wareCard.ts).
   const unwatch = watchWares(
@@ -550,12 +552,18 @@ async function ready(g: U4Game, view: CombatView, i: number, fromMenu = false): 
   );
   let at: number;
   try {
-    at = await chooseInPlay(g, 'Ready weapon', lines, 0);
+    // The bar on the weapon in hand (discussion #28): A, A, A from the Commands menu readies what is held, not Hands.
+    at = await chooseInPlay(g, 'Ready weapon', lines, heldAt(g, 'weapon', i, lines));
   } finally {
     unwatch();
   }
   if (at < 0) return fromMenu ? BACK : false;
   const w = lines[at].w;
+  // The weapon in hand taken again: said, the turn kept, in every rule set (the owner's, 2026-12-18).
+  if (w === s.members[i].weapon) {
+    view.say(t.weaponNames[w]);
+    return false;
+  }
   readyArm(g, 'weapon', i, w); // the one put away back in the pack (to its cap, stock.ts), as out of a fight
   view.say(t.weaponNames[w]);
   return true;
@@ -571,8 +579,10 @@ async function askDir(key: () => Promise<number>): Promise<Dir | null> {
 }
 
 /**
- * A's menu in a fight: an attack each way a foe is in reach, Ready, Solo (Ultima V's, by controller, for a party of
- * more than one), Cast (magic.ts), Use (use.ts, where anything is held), Get chest (on one), Ztats (ztats.ts), Pass.
+ * A's menu in a fight: an attack each way a foe is in reach, Cast (magic.ts), Use (use.ts, where anything is held),
+ * Ready, Auto combat, Solo (Ultima V's, by controller, for a party of more than one), Get chest (on one), Ztats
+ * (ztats.ts). Ready below Cast and Use, and with no foe in reach a greyed Attack above Auto combat (discussion #28, the
+ * owner's 2026-12-18): A, A, A with nothing to strike never readies Hands nor turns auto combat on.
  */
 function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   const out: (Item & { act: string; d?: Dir })[] = [];
@@ -599,13 +609,7 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   // Story and Modern: a flee that costs karma, marked (decision 5) - offered where the member stands at the edge.
   if (marksCost(g) && fleeCosts(g, i))
     for (const d of DIRS) if (offField(b, i, d)) out.push({ label: `Flee! (${NAMES[d].toLowerCase()})`, act: 'flee', d });
-  out.push({ label: 'Ready weapon', act: 'ready' });
-  // Auto combat (Ultima V's Pause line, on Ultima IV's Pause menu too: plan 4b): a press goes round Off, Allies, All.
-  const auto = g.options.autoCombat;
-  out.push({ label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`, act: 'auto', note: AUTO_COMBAT_NOTES[auto] });
-  const solo = b.solo;
-  if (solo === i) out.push({ label: 'Cancel solo', act: 'solo' });
-  else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
+  const strikes = out.some((l) => l.act === 'aim' || l.act === 'attack');
   // A field beside the member (magic.ts dispelLine; the owner's, 2026-12-14): Cast (Dispel) first, or grey just above Cast.
   const dl = dispelLine(g, i);
   if (dl) {
@@ -615,6 +619,15 @@ function offers(g: U4Game, i: number): (Item & { act: string; d?: Dir })[] {
   }
   out.push({ label: 'Cast', act: 'cast' });
   out.push({ label: 'Use', act: 'use', enabled: held(g).length > 0 });
+  out.push({ label: 'Ready weapon', act: 'ready' });
+  // No foe in reach: Attack greyed, the bar resting on it and A there nothing, its note why.
+  if (!strikes) out.push({ label: 'Attack', act: 'none', enabled: false, note: 'No foe in reach.' });
+  // Auto combat (Ultima V's Pause line, on Ultima IV's Pause menu too: plan 4b): a press goes round Off, Allies, All.
+  const auto = g.options.autoCombat;
+  out.push({ label: `Auto combat: ${AUTO_COMBAT_NAMES[auto]}`, act: 'auto', note: AUTO_COMBAT_NOTES[auto] });
+  const solo = b.solo;
+  if (solo === i) out.push({ label: 'Cancel solo', act: 'solo' });
+  else if (g.options.input === 'controller' && g.s.size > 1) out.push({ label: 'Solo', act: 'solo' });
   if (!chest) out.push({ label: 'Get chest', act: 'chest', enabled: false });
   out.push({ label: plainName(g, 'Ztats'), act: 'ztats' });
   // No Pass: B passes the member's turn (the owner's, 2026-12-01).
@@ -819,7 +832,9 @@ async function commandLine(
     g.text.moving = true; // a step, as the d-pad's
     view.say(NAMES[line.d!]);
     return stepAsked(g, view, i, line.d!, since);
-  } else if (line.act === 'ready') return ready(g, view, i, true);
+  } else if (line.act === 'none')
+    return BACK; // (a greyed line is never chosen: its menu again, were it)
+  else if (line.act === 'ready') return ready(g, view, i, true);
   else if (line.act === 'chest') {
     // B at the arrows: Commands again, the turn kept.
     if (!(await getChest(g, view, i, key))) return BACK;

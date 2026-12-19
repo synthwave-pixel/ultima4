@@ -17,6 +17,7 @@ import { U4_OWN } from '../../src/u4/ui/fonts.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
+import { script } from './menuScript.ts';
 
 /**
  * Ultima IV's Ztats (plan 8b): 1985's pages in Retro (ztatsRetro.ts), Ultima V's Enhanced layout with Ultima IV's
@@ -416,26 +417,9 @@ describe("Ultima V's Enhanced layout, Ultima IV's content (ztatsEnhanced.ts)", (
   });
 });
 
-/**
- * Each step a menu line chosen by its label, the bar moved down to it as the menu moves it - over the lines it steps
- * past, greyed ones not counted (helpers.ts steps counts them) - or a key as it is.
- */
-function steps(g: U4Game, p: FakePlatform, script: (string | number)[]): void {
-  const queue: number[] = [];
-  let i = 0;
-  p.next = () => {
-    if (queue.length) return queue.shift();
-    const s = script[i];
-    if (s === undefined) return undefined;
-    i++;
-    if (typeof s === 'number') return s;
-    const shown = g.menuShown;
-    const at = (shown?.labels ?? []).indexOf(s);
-    if (!shown || at < 0) throw new Error(`no line ${s} in ${JSON.stringify(shown?.labels)}`);
-    const downs = shown.enabled.slice(1, at + 1).filter(Boolean).length;
-    queue.push(...Array<number>(downs).fill(K.Down), Pad.A);
-    return queue.shift();
-  };
+/** Each step a menu line chosen by its label, the bar walked down to it as the menu moves it (menuScript.ts), or a key as it is. */
+function steps(g: U4Game, p: FakePlatform, keys: (string | number)[]): void {
+  script(g, p, keys);
 }
 
 /** The party box's title as row 0 shows it (columns 24-38), its caps left out. */
@@ -748,11 +732,12 @@ describe('XP on the Ztats line, in a fight and below', () => {
     p.next = () => {
       if (queue.length) return queue.shift();
       const shown = g.menuShown;
+      // Down a line at a time till the bar stands on Stats (a greyed line it rests on too).
       if (stage === 0 && shown?.title === 'Commands') {
-        const at = shown.labels.indexOf('Stats');
-        queue.push(...Array<number>(shown.enabled.slice(1, at + 1).filter(Boolean).length).fill(K.Down));
-        stage = 1;
-        return queue.shift() ?? ((stage = 2), seen.push(titleOf(p)), Pad.B);
+        if (shown.at !== shown.labels.indexOf('Stats')) return K.Down;
+        stage = 2;
+        seen.push(titleOf(p));
+        return Pad.B;
       }
       if (stage === 1) {
         seen.push(titleOf(p));

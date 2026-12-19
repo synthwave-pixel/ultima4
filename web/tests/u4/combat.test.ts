@@ -6,6 +6,7 @@ import { loadU4Data } from '../../src/u4/game/data.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { field, ORC } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
+import { script } from './menuScript.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
@@ -82,7 +83,7 @@ describe('a member’s turn (COM_main, C_61D1, C_7AE3)', () => {
     const { g, p, view } = field([[8, 5]]);
     g.s.weapons[BOW] = 2;
     g.s.weapons[SWORD] = 0;
-    steps(g, p, [Pad.A, 'Ready weapon', `${data.exe.weaponNames[BOW]} (2)`]);
+    script(g, p, [Pad.A, 'Ready weapon', `${data.exe.weaponNames[BOW]} (2)`]);
     await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
     expect(g.s.members[0].weapon).toBe(BOW);
     expect([g.s.weapons[BOW], g.s.weapons[SWORD]]).toEqual([1, 1]);
@@ -96,11 +97,68 @@ describe('a member’s turn (COM_main, C_61D1, C_7AE3)', () => {
       if (at >= 0) enabled = mage.g.menuShown!.enabled?.[at];
       return undefined;
     };
-    steps(mage.g, mage.p, [Pad.A, 'Ready weapon']);
+    script(mage.g, mage.p, [Pad.A, 'Ready weapon']);
     const step = mage.p.next!;
     mage.p.next = () => next() ?? step();
     await expect(fight(mage.g, mage.view)).rejects.toThrow(/ran out of keys/);
     expect(enabled).toBe(false);
+  });
+
+  it('leads with Cast where no foe is in reach, Ready below Use, a greyed Attack above Auto combat (discussion #28)', async () => {
+    for (const ranged of ['u4', 'u5'] as const) {
+      const { g, p, view } = field([[8, 5]]);
+      (g.options as { ranged?: string }).ranged = ranged;
+      const seen = script(g, p, [Pad.A]);
+      await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+      const menu = seen.find((m) => m.title === 'Commands')!;
+      expect(menu.labels.slice(0, 5)).toEqual(['Cast', 'Use', 'Ready weapon', 'Attack', 'Auto combat: Off']);
+      expect(menu.enabled[3]).toBe(false);
+      expect(menu.at).toBe(0);
+    }
+  });
+
+  it('keeps the Attack lines first where a foe is in reach, then Cast, Use and Ready, and no greyed Attack', async () => {
+    const { g, p, view } = field([[3, 5]]);
+    (g.options as { ranged?: string }).ranged = 'u4';
+    const seen = script(g, p, [Pad.A]);
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    const menu = seen.find((m) => m.title === 'Commands')!;
+    expect(menu.labels.slice(0, 5)).toEqual(['Attack (east)', 'Cast', 'Use', 'Ready weapon', 'Auto combat: Off']);
+    expect(menu.labels.filter((l) => l === 'Attack')).toEqual([]);
+  });
+
+  it('opens Ready’s list on the weapon in hand, listed even with none of it in the pack', async () => {
+    const { g, p, view } = field([[8, 5]]);
+    g.s.weapons.fill(0);
+    g.s.weapons[BOW] = 2;
+    const seen = script(g, p, [Pad.A, 'Ready weapon']);
+    await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+    const list = seen.find((m) => m.title === 'Ready weapon')!;
+    const names = data.exe.weaponNames;
+    expect(list.labels).toEqual([names[0], `${names[SWORD]} (in hand)`, `${names[BOW]} (2)`]);
+    expect(list.at).toBe(1);
+  });
+
+  it('spends no turn readying the weapon already in hand, under every rule set; another one spends it', async () => {
+    for (const rules of ['classic', 'story', 'modern'] as const) {
+      const run = async (keys: (string | number)[]): Promise<{ turn: number; weapon: number; stock: number[] }> => {
+        const { g, p, view } = field([[8, 5]], 2);
+        g.options.rules = rules;
+        g.s.weapons.fill(0);
+        g.s.weapons[BOW] = 1;
+        script(g, p, keys);
+        let turn = -1;
+        const next = p.next!;
+        p.next = () => ((turn = g.battle!.turn), next());
+        await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+        return { turn, weapon: g.s.members[0].weapon, stock: [...g.s.weapons] };
+      };
+      const same = await run([Pad.A, 'Ready weapon', Pad.A]);
+      expect(same).toMatchObject({ turn: 0, weapon: SWORD });
+      expect([same.stock[SWORD], same.stock[BOW]]).toEqual([0, 1]);
+      const other = await run([Pad.A, 'Ready weapon', `${data.exe.weaponNames[BOW]} (1)`]);
+      expect(other).toMatchObject({ turn: 1, weapon: BOW });
+    }
   });
 
   it('says Not Here! for the commands a fight has not', async () => {

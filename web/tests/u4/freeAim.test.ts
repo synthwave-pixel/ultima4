@@ -62,7 +62,9 @@ describe('Ranged: Ultima V, the party’s reach', () => {
     steps(f.g, f.p, [Pad.A, 'Attack', Pad.A]);
     const next = f.p.next!;
     f.p.next = () => {
-      if (f.g.menuShown?.title === 'Commands') menus.push([...f.g.menuShown.labels]);
+      // (The lines offered: with no foe in reach, Attack stands greyed.)
+      const m = f.g.menuShown;
+      if (m?.title === 'Commands') menus.push(m.labels.filter((_, j) => m.enabled[j] !== false));
       return next();
     };
     expect(await fight(f.g, f.view)).toBe('won');
@@ -124,7 +126,9 @@ describe('Ranged: Ultima V, what the crosshair may strike (the final review’s)
     steps(f.g, f.p, [Pad.A, 'Attack!', K.Up, Pad.B]);
     const next = f.p.next!;
     f.p.next = () => {
-      if (f.g.menuShown?.title === 'Commands') menus.push([...f.g.menuShown.labels]);
+      // (The lines offered: with no foe in reach, Attack stands greyed.)
+      const m = f.g.menuShown;
+      if (m?.title === 'Commands') menus.push(m.labels.filter((_, j) => m.enabled[j] !== false));
       titled.push(f.p.rows.flatMap((r, k) => (r.join('').includes('Attack!') ? [k] : [])));
       return next();
     };
@@ -287,7 +291,9 @@ describe('Ranged: Ultima V, the small things (the owner’s, 2026-12-02)', () =>
     const menus: string[][] = [];
     let n = 0;
     f.p.next = () => {
-      if (f.g.menuShown?.title === 'Commands') menus.push([...f.g.menuShown.labels]);
+      // (The lines offered: with no foe in reach, Attack stands greyed.)
+      const m = f.g.menuShown;
+      if (m?.title === 'Commands') menus.push(m.labels.filter((_, j) => m.enabled[j] !== false));
       const k = [Pad.A, Pad.B, K.Space, Pad.A][n++];
       // After the first member passes: Ranged: Ultima IV, the Gameplay line's other way.
       if (n === 4) (f.g.options as unknown as { ranged: string }).ranged = 'u4';
