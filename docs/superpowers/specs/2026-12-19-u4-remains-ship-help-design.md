@@ -7,10 +7,9 @@ Owner's decisions, 2026-12-19 (playtest F12, issue #20; F36, discussion #29).
 - **Remains.** Five dungeon rooms hold 1985's sleeper tile (0x38) on their
   floor: Covetous room 0 (4), Deceit room 12 (2), Destard room 9 (3),
   Hythloth room 5 (3), Shame room 1 (1). Ultima IV has no remains tile; 1985
-  reused the bed. It blocks the party and the creatures, which nobody wants,
-  and Remastered draws it as Ultima V's corpse (a red splatter). None of the 13
-  blocks a way through a room: making them walkable only adds 13 squares of
-  floor.
+  reused its figure lying sprawled (the sleeper), and it blocks. Remastered drew
+  it as Ultima V's corpse (a red splatter), which looked like floor - what the
+  playtester walked into. None of the 13 blocks a way through a room.
 - **Ships.** After losing a ship, finding a pirate to take one from is slow:
   1985 spawns a sea creature 1 time in 8 when a spawn lands on water, a pirate
   a quarter of those. Ultima III's port already helps ("ship help",
@@ -42,8 +41,8 @@ Ported from Ultima III's `pirates.ts`; no setting of its own - on with the
 Story and Modern rules, off with Classic (1985's spawning untouched).
 
 - **Due** when: the party is in Britannia (location 0), on foot or horseback
-  or balloon-less on land, beside water a ship sails (a neighbouring square of
-  tile 0x00-0x01); no ship (a monster slot's tile 0x10-0x13) and no pirate
+  or balloon-less on land, beside water a ship sails (a square west, north, east or
+  south of tile 0x00-0x01); no ship (a monster slot's tile 0x10-0x13) and no pirate
   within `PIRATE_REACH` = 16 squares; `PIRATE_WAIT` = 150 turns passed since
   the last pirate sent; and the Avatar at level 3 or more (hit points 300+:
   the beginner gate).
@@ -61,13 +60,13 @@ Story and Modern rules, off with Classic (1985's spawning untouched).
 
 ## How it is checked
 
-- Unit tests: a room's 0x38 stepped on by a member and a walking foe; a shot
-  passing over it; a town bed and the inn bed still blocking; Classic the same
-  as Story; `dungeonReach` counting it.
-- The art test (`sleeperArt.test.ts`) draws the room sleeper as 0xCF;
-  `remastered.test.ts` / `u4bake.test.ts` pass after the re-bake.
+- The art test (`sleeperArt.test.ts`): the room sleeper drawn as the `remains`
+  cell, the body asleep's shape with none of its colours left;
+  `remastered.test.ts` (0x11F no longer shipped) and `u4bake.test.ts` pass
+  after the re-bake. Blocking is 1985's, unchanged.
 - Ship help: sent on the coast with no ship near; none with a ship or pirate
   near, inland, aboard ship, under level 3, within the wait, or under Classic;
   the farthest creature replaced when the four slots are full; the pirate out
-  of view and inside the window.
+  of view and inside the window, joined to the party's side by water four ways
+  (a pirate sails no other); water met at a corner alone no coast.
 - Full suites, lint, format.

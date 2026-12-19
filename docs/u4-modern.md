@@ -46,7 +46,7 @@ way, as in 1985: the quest is in what the people of Britannia tell you.
   sea, and Lord British keeps your arms when he raises you.
 - **Ship help**: a party on the coast with no ship near is sent a pirate to
   take one from, once the Avatar is past the second level, then none for a
-  while (150 turns). In 1985 a pirate was a rare wandering creature, and a
+  while (150 turns in Britannia). In 1985 a pirate was a rare wandering creature, and a
   party that lost its ship could wait a long time for one; Ultima III's port
   does the same.
 

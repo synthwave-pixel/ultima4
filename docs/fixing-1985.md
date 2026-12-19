@@ -25,7 +25,7 @@ tied to turns). Each holds a test in `web/tests/u4/` (world, moongates, wanderer
   look (`docs/u4-walkthrough-audit.md`, After 12d).
 - **Ship help (the owner's, 2026-12-19: Story and Modern).** Ultima III's port's: a party on the coast (on foot or
   horseback beside sailing water) with no ship and no pirate within 16 squares, its Avatar past the second level, is
-  sent a pirate on the sea 7 to 12 moves of water off, out of the view and inside the window; then none for 150 turns
+  sent a pirate on the sea 7 to 12 moves of water off, out of the view and inside the window; then none for 150 turns in Britannia
   (shipHelp.ts, called before C_5851's roll). With the four wanderers' slots taken it replaces the creature farthest
   off. Classic spawns as 1985. Playtest F36.
 

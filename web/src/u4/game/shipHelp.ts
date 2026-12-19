@@ -34,15 +34,15 @@ const PIRATE = 0x80;
 const ON_FOOT = 0x1f;
 const HORSE_W = 0x14;
 const HORSE_E = 0x15;
+/**
+ * A pirate's ways: west, north, east, south. It sails no other (wanderers.ts sailToward) and fights only beside the party,
+ * so the coast is water beside the party by these, and the water a pirate is sent over is joined by them.
+ */
 const STEPS: [number, number][] = [
-  [-1, -1],
-  [0, -1],
-  [1, -1],
   [-1, 0],
+  [0, -1],
   [1, 0],
-  [-1, 1],
   [0, 1],
-  [1, 1],
 ];
 
 const byte = (n: number): number => n & 0xff;
@@ -57,7 +57,7 @@ function apart(ax: number, ay: number, bx: number, by: number): number {
 /** Water a ship sails: deep or medium (C_5851's < 2). */
 const sailable = (g: U4Game, x: number, y: number): boolean => worldTile(g.world, byte(x), byte(y)) < 0x02;
 
-/** A party in Britannia, on foot or horseback (not aboard, not aloft), on land beside water a ship sails. */
+/** A party in Britannia, on foot or horseback (not aboard, not aloft), on land beside water a ship sails (not at a corner). */
 export function onCoast(g: U4Game): boolean {
   const s = g.s;
   if (g.town || s.location !== 0) return false;

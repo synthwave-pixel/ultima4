@@ -83,6 +83,59 @@ describe('ship help', () => {
     }
   });
 
+  // A pirate sails only west, north, east or south (wanderers.ts sailToward), and fights only beside the party: water
+  // met at a corner alone is no coast, and the pirate is put where water joins the party's side by those four ways.
+  it('sends it only where it can sail to the party: four ways, no corner of water', () => {
+    const FOUR = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ];
+    // A grass square whose only water touches it at a corner.
+    let corner: [number, number] | null = null;
+    for (let y = 40; y < 216 && !corner; y++)
+      for (let x = 40; x < 216 && !corner; x++) {
+        if (worldTile(data.world, x, y) !== 0x04 || FOUR.some(([dx, dy]) => water(x + dx, y + dy))) continue;
+        if (
+          [
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+          ].some(([dx, dy]) => water(x + dx, y + dy))
+        )
+          corner = [x, y];
+      }
+    expect(corner).not.toBeNull();
+    const cornered = game(corner!);
+    expect(onCoast(cornered)).toBe(false);
+    help(cornered);
+    expect(pirates(cornered)).toEqual([]);
+    // From the coast: the pirate's square joined by water, four ways, to a square beside the party.
+    for (let n = 0; n < 20; n++) {
+      const g = game();
+      g.random = (lo: number, hi: number) => lo + ((n * 7919) % (hi - lo + 1));
+      help(g);
+      const [i] = pirates(g);
+      const start = [g.monsters.x[i], g.monsters.y[i]];
+      const seen = new Set([start.join()]);
+      const queue = [start];
+      let joined = false;
+      while (queue.length && !joined) {
+        const [x, y] = queue.shift()!;
+        if (FOUR.some(([dx, dy]) => x + dx === g.s.x && y + dy === g.s.y)) joined = true;
+        for (const [dx, dy] of FOUR) {
+          const k = [x + dx, y + dy];
+          if (!water(k[0], k[1]) || seen.has(k.join()) || Math.abs(k[0] - g.s.x) > 16 || Math.abs(k[1] - g.s.y) > 16) continue;
+          seen.add(k.join());
+          queue.push(k);
+        }
+      }
+      expect(joined, `try ${n}`).toBe(true);
+    }
+  });
+
   it('then sends none for a while', () => {
     const g = game();
     help(g);
