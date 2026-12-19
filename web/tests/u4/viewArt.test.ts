@@ -318,6 +318,22 @@ describe('a fight below ground in Remastered (plan 8e)', () => {
     expect((await lit(0))[0] ?? 0).toBe(0); // above ground
     expect((await lit(0x16, false))[0] ?? 0).toBe(0); // PC EGA
   });
+
+  it('draws a room’s secret door in the walls’ light, not white among them (playtest F26)', async () => {
+    const f = field([[5, 2]], 1);
+    const s = seen(true);
+    s.g.s = f.g.s;
+    s.g.s.location = 0x11; // Deceit
+    s.g.s.z = 0;
+    loadDungeon(s.g);
+    s.g.battle = f.b;
+    f.b.field.fill(0x16);
+    f.b.field[0] = 0x7f;
+    f.b.field[1] = 0x49; // the secret door
+    await drawOnce(s);
+    expect(s.at(1, 0).tint).toBe(s.at(0, 0).tint);
+    expect(s.at(1, 0).tint).toBe(DUNGEON_TINTS[1]);
+  });
 });
 
 describe('the ground under a thing', () => {

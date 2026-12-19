@@ -76,6 +76,8 @@ const MOUNTAINS = 0x08;
 const GRASS = 0x04;
 /** The brick wall of a dungeon's rooms and corridor fields (DNG0-6.CON, the rooms' maps). */
 const WALL = 0x7f;
+/** A room's secret door (TIL_49): drawn as a wall, the map leaving a gap. */
+const SECRET_DOOR = 0x49;
 /** The pillar (0x30): the posts in Lord British's moat drawn as it. */
 const PILLAR = 0x30;
 const BRICK = 0x3e;
@@ -335,8 +337,9 @@ class Squares {
       const floor = U4_GROUNDS.has(base) ? undefined : this.art(this.near(base, x, y));
       d.tile(this.art(shown), x, y, this.art(base), place, 0, floor);
     } else {
-      // A wall below ground (a room's, a corridor fight's) in the dungeon's light.
-      const tint = shown === WALL ? this.light : 0;
+      // A wall below ground (a room's, a corridor fight's) in the dungeon's light - a room's secret door too, a wall to
+      // the eye, never white among the violet (playtest F26).
+      const tint = shown === WALL || shown === SECRET_DOOR ? this.light : 0;
       // What 1985 builds of a borrowed tile in a town, drawn as that thing (the owner's, 2026-12-08): a castle's window
       // (its table, look.ts isWindow) as Ultima V's window, the posts in Lord British's moat (isPost) as the pillar, his
       // hearth (a campfire, isHearth) as Ultima V's fireplace. Not below ground: a room's campfire at its rock's foot,
