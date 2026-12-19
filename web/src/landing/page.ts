@@ -69,6 +69,20 @@ const WHATS_NEW: [string, string][] = [
   ['Saves that travel', 'Move a game between your computer, your phone and your Steam Deck.'],
 ];
 
+const GITHUB = `https://github.com/${REPO}`;
+const DOC = (file: string): string => `${GITHUB}/blob/main/${file}`;
+
+/** Find out more: the repository's pages a player would want, the issues, and the maker's channel. */
+const MORE: [string, string, string][] = [
+  ['Report an issue', `${GITHUB}/issues`, "Found a bug, or something that doesn't feel right? Let us know on GitHub."],
+  ['More information', DOC('README.md'), 'How to install and play, the settings, and the credits.'],
+  ["Everything that's new", DOC('docs/u4-features.md'), 'Every change the new engine makes, in full.'],
+  ['Modern and Story', DOC('docs/u4-modern.md'), 'What the easier rules change, and why.'],
+  ['Classic', DOC('docs/u4-classic.md'), 'The game as it played in 1985.'],
+  ['History & Retrospective', 'https://youtu.be/hkfBiIyJd7E', 'How Ultima IV reimagined the RPG. A video retrospective by Majuular.'],
+  ['ChangeNode on YouTube', 'https://www.youtube.com/@ChangeNode', 'Video essays on software and game development.'],
+];
+
 /** The game's own fonts (public/fonts), under the site's base. */
 function loadFonts(base: string): void {
   for (const [family, file] of [
@@ -139,11 +153,13 @@ export function showLanding(
     <h2>The classic, rebuilt to play today</h2>
     <p>Britannia is just as you remember it, and so is the quest to become the Avatar. What's new is how it plays. You choose what to do from a menu instead of memorising commands. A journal keeps track of what people tell you. You can play with a keyboard, a gamepad or a touch screen. It all runs on your own copy of the game.</p>
     <h2>What's new</h2>
-    <div class="whatsnew">${WHATS_NEW.map(([t, d]) => `<div><b>${t.toUpperCase()}</b><p>${d}</p></div>`).join('')}</div>
+    <div class="cards">${WHATS_NEW.map(([t, d]) => `<div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
     <h2>Eight looks, one game</h2>
     <div class="looks">${LOOKS.map(([src, name]) => `<figure><img src="${src}" loading="lazy" alt="Lord British's castle in the ${name} look">${name}</figure>`).join('')}</div>
     <h2>Below Britannia</h2>
     <img class="plate" src="${fight}" loading="lazy" alt="A fight in a dungeon room, among skeletons and ghosts">
+    <h2>Find out more</h2>
+    <div class="cards more-links">${MORE.map(([t, href, d]) => `<div><h3><a href="${esc(href)}">${esc(t)}</a></h3><p>${d}</p></div>`).join('')}</div>
   </main>
   <div class="rail">
     <aside class="side">
@@ -161,7 +177,7 @@ export function showLanding(
       <a href="https://synthwave-pixel.github.io/ultima5/">Ultima V: Warriors of Destiny <span aria-hidden="true">›</span></a>
     </div>
   </div>
-  <footer>${version ? `v${esc(version)} · ` : ''}<a href="https://github.com/${REPO}">Source and documentation</a> · Ultima is a trademark of Electronic Arts. This is an independent project and isn't affiliated with or endorsed by Electronic Arts or Origin Systems.</footer>
-</div>`;
+</div>
+<footer>${version ? `v${esc(version)} · ` : ''}<a href="https://github.com/${REPO}">Source and documentation</a> · Ultima is a trademark of Electronic Arts. This is an independent project and isn't affiliated with or endorsed by Electronic Arts or Origin Systems.</footer>`;
   document.body.prepend(page);
 }

@@ -107,7 +107,6 @@ body.landing {
 }
 .landing-page .note,
 .landing-page .list,
-.landing-page .whatsnew p,
 .landing-page footer {
   font-family: 'U4 Atkinson', ui-monospace, monospace;
 }
@@ -181,25 +180,35 @@ body.landing {
   padding: 5px 0;
   font-size: 18px;
 }
-.landing-page .whatsnew {
+.landing-page .cards {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 18px 28px;
   margin-top: 12px;
 }
-.landing-page .whatsnew b {
-  color: var(--accent);
-  font-weight: normal;
-  font-family: 'U4 Pixel', monospace;
-  font-size: 12px;
-  letter-spacing: 0.5px;
-  display: block;
+/* What's new and Find out more: the page's serif throughout, a gold title over the story's own text, a rule above each. */
+.landing-page .cards > div {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
 }
-.landing-page .whatsnew p {
+.landing-page .cards h3 {
+  margin: 0;
+  font-weight: normal;
+  font-size: 22px;
+  line-height: 1.3;
+  color: var(--gold);
+}
+.landing-page .cards h3 a {
+  text-decoration: none;
+}
+.landing-page .cards h3 a:hover,
+.landing-page .cards h3 a:focus-visible {
+  text-decoration: underline;
+}
+.landing-page .cards p {
   margin: 4px 0 0;
-  color: var(--sub);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 17px;
+  line-height: 1.55;
 }
 .landing-page .looks {
   display: grid;
@@ -221,8 +230,10 @@ body.landing {
   margin-bottom: 4px;
   border-radius: 2px;
 }
+/* After the columns, not in them: the sticky panel stops where the columns end and never runs over it. */
 .landing-page footer {
-  grid-column: 1 / -1;
+  max-width: 1064px;
+  margin: 0 auto 40px;
   border-top: 1px solid var(--line);
   padding-top: 14px;
   color: var(--sub);
@@ -240,11 +251,14 @@ body.landing {
     margin-top: -10px;
     padding: 0 16px 30px;
   }
+  .landing-page footer {
+    margin: 0 16px 30px;
+  }
   .landing-page .rail {
     position: static;
     order: -1;
   }
-  .landing-page .whatsnew {
+  .landing-page .cards {
     grid-template-columns: 1fr;
   }
   .landing-page .looks {
