@@ -83,18 +83,18 @@ describes how the Enhanced interface and the Remastered look are drawn.
 
 ## Looks and sound
 
-- **Two interfaces**, chosen in Gameplay (Interface). *Enhanced* (the
+- **Two interfaces**, chosen in Gameplay (Interface). _Enhanced_ (the
   default) is the port's own screen, at the ultima3 port's scale, with its
   conveniences: smooth motion, the combat aids, the full-screen dungeon
-  and its map, carved signs, the compact panel. *Retro* is the 1988 PC
+  and its map, carved signs, the compact panel. _Retro_ is the 1988 PC
   release's screen and its square-by-square play. Settings from before
   carry over: the old Modern look is Enhanced, PC (1988) is Retro.
 - **One Sound**, chosen in Audio: the music and its effects together.
-  *Classical* (the default), *Electronic* and *Ambient* are each a
+  _Classical_ (the default), _Electronic_ and _Ambient_ are each a
   soundtrack (below) and a suite of effects in its sound: an effect with
   a note in it is written once and played by each soundtrack's own
   instruments, so a fight won is the orchestra's in Classical and the
-  synths' in Electronic. *Upgrade (2001)* is the Upgrade's MIDI with the
+  synths' in Electronic. _Upgrade (2001)_ is the Upgrade's MIDI with the
   PC speaker as the DOS game drove it - what the Upgrade's players heard.
   - The suites were tuned by ear to be easy to hear for hours: nothing
     shrill (the harpsichord, the lute and the shrine chants play their
@@ -105,9 +105,9 @@ describes how the Enhanced interface and the Remastered look are drawn.
     music is lowered under the long ones.
   - The magic is sound design rather than music, the same in all three:
     neither good nor ill, as a spell may heal or harm. A spell is air
-    rushing up into a *sub bloom*, a deep swell of pressure; from the
-    third circle a *chamber* rings in it, the resonances of a stone hall,
-    stronger each circle; from the sixth, *whispers*, breath through a
+    rushing up into a _sub bloom_, a deep swell of pressure; from the
+    third circle a _chamber_ rings in it, the resonances of a stone hall,
+    stronger each circle; from the sixth, _whispers_, breath through a
     voice's vowels; and the eighth is all of it at once. The failed
     spell, magic undone, a summoning, the Sceptre, an artifact, the
     moongate, the healer's light and sleep are made of the same.
@@ -137,7 +137,7 @@ describes how the Enhanced interface and the Remastered look are drawn.
   as the ultima3 port has its sets. A look is a machine's Ultima V as it
   was played: its tiles, its dungeon's first-person pictures and its
   screen's frame together.
-  - *Remastered* (the default; Enhanced only): the 1988 game's own land,
+  - _Remastered_ (the default; Enhanced only): the 1988 game's own land,
     figures and furniture, taken from the player's own tiles as the game
     runs, lifted off their ground, toned to the Standard palette, and
     redrawn where the original was a blob (rubble, bones, a ship's rail),
@@ -148,16 +148,16 @@ describes how the Enhanced interface and the Remastered look are drawn.
     are the Enhanced screen's own. Its dungeon is the PC's own pictures in
     the corridor's colours (below), and its frame the copper one, toned by
     where the party is.
-  - *PC EGA*: the 1988 PC game exactly, from the player's own files: its
+  - _PC EGA_: the 1988 PC game exactly, from the player's own files: its
     tiles, each whole on black as the EGA drew them, with the party out in
     the world as 1988's single icon; its dungeon; its blue frame.
-  - *PC CGA*: the 1988 PC game for a CGA card, in the CGA's cyan, magenta
+  - _PC CGA_: the 1988 PC game for a CGA card, in the CGA's cyan, magenta
     and white on black: the EGA's drawings recoloured by hand, tile by tile
     and picture by picture. The tiles come from the game's `TILES.4`
     (`npm run cga`), the dungeon from its `DNG1-3.4`, `ITEMS.4` and
     `MON0-7.4` (`npm run cga-dungeon`), every piece its own; both are
     shipped with the page, so no copy needs those files.
-  - *Apple Color*: Ultima V's own Apple II tiles, all 512 of them, in the
+  - _Apple Color_: Ultima V's own Apple II tiles, all 512 of them, in the
     Apple II's six colours, each tile whole on black as the Apple drew
     it. The game was drawn for the Apple II first and its PC tiles after;
     the tiles come off the Apple version's Program disk (`npm run apple2`),
@@ -167,11 +167,11 @@ describes how the Enhanced interface and the Remastered look are drawn.
     have no pictures of the dungeon's wandering creatures: those, its two
     narrow doorways and one small thing are the PC's, recoloured in the
     Apple's colours.
-  - *Apple //e* and *Apple //c*: the same on a monochrome monitor, each
+  - _Apple //e_ and _Apple //c_: the same on a monochrome monitor, each
     lit dot sharp and alone, green (the //e's) or white (the //c's).
-  - *Sharp Shukumei* and *Sharp Senshi*: the Japanese Sharp X68000
-    release's tiles (1990), named for the halves of its title, *Ultima V:
-    Shukumei no Senshi* ("Warriors of Destiny") - Shukumei in gentler
+  - _Sharp Shukumei_ and _Sharp Senshi_: the Japanese Sharp X68000
+    release's tiles (1990), named for the halves of its title, _Ultima V:
+    Shukumei no Senshi_ ("Warriors of Destiny") - Shukumei in gentler
     colours, Senshi in the X68000's own eight, as its disks have them. At
     twice the PC's detail, its people and creatures standing on the land
     as the X68000 drew them (`npm run x68k`, from the Ultima Codex's
@@ -180,7 +180,7 @@ describes how the Enhanced interface and the Remastered look are drawn.
     twice the PC's size (`npm run x68k-dungeon`, from its first disk). It
     has no pictures of two narrow doorways: those are the PC's, recoloured
     in its colours.
-  - *C64*: the Commodore 64 version's tiles, in its colours, each whole on
+  - _C64_: the Commodore 64 version's tiles, in its colours, each whole on
     black (`npm run c64`, from its first disk), and its dungeon's walls
     and things, light blue lines on black, at its own size
     (`npm run c64-dungeon`, from its second). Its wandering creatures are
@@ -188,7 +188,7 @@ describes how the Enhanced interface and the Remastered look are drawn.
     are the PC's, recoloured.
 
   Every set is the PC's 512 tiles in the PC's order; the tiles page's
-  *Every set, side by side* shows each tile in all eight, and the dungeon
+  _Every set, side by side_ shows each tile in all eight, and the dungeon
   page each set's corridor. The water flows, the flames flicker and (in
   the Apple and PC CGA sets) the flags flap as the PC's do. Every look but
   Remastered has its machine's own flat frame, in either interface;
@@ -197,6 +197,7 @@ describes how the Enhanced interface and the Remastered look are drawn.
   PC EGA, the look it is drawn from. Settings from before carry over: a
   player on the PC (1988) look keeps the tiles they had, and the old
   Outlines setting is gone, Remastered's figures always outlined.
+
 - **Effects don't stop the game.** An effect plays and the game goes on,
   as the ultima3 port's do. The DOS game stood still as long as its
   speaker sounded (a first-circle spell held the view flashed for nearly
@@ -270,16 +271,16 @@ describes how the Enhanced interface and the Remastered look are drawn.
   two stories have their own; Britannia's change at dusk and dawn, by
   night darker; Blackthorn's castle is ominous. The two tunes heard once
   - the reunion and the proclamation - rest five seconds before they
-  come round, and Joyous Reunion is rewritten from
-  Lord British's own theme (the Upgrade's echoed the Wedding March). All
-  are rendered to files before the game is built (`npm run music`:
-  tools/music/), each a loop without a seam, set at one loudness, in
-  48 kbps Opus; a tune is fetched the first time it plays and kept, and a
-  change of tune crossfades. Where a file cannot be had, another of the
-  tune's plays, then the Ambient's, then the Upgrade's. A tune not
-  yet heard online is silent offline on the web (the apps carry them
-  all); one rendered again is a new file, so a player never keeps the
-  old.
+    come round, and Joyous Reunion is rewritten from
+    Lord British's own theme (the Upgrade's echoed the Wedding March). All
+    are rendered to files before the game is built (`npm run music`:
+    tools/music/), each a loop without a seam, set at one loudness, in
+    48 kbps Opus; a tune is fetched the first time it plays and kept, and a
+    change of tune crossfades. Where a file cannot be had, another of the
+    tune's plays, then the Ambient's, then the Upgrade's. A tune not
+    yet heard online is silent offline on the web (the apps carry them
+    all); one rendered again is a new file, so a player never keeps the
+    old.
 
 ## Character creation
 
@@ -357,26 +358,26 @@ describes how the Enhanced interface and the Remastered look are drawn.
 
 - **Input**: Controller, how the game starts, reads the keyboard as a pad
   - W A S D or the arrows walk; Enter or Z is A; Space, Escape, X or B is
-  B; Q, / or C is X; E, the full stop, V or Y is Y - and everything is
-  reached through the menus, which take the same keys. Those keys are
-  read by their place on the keyboard, not what it prints on them, so
-  every layout has the same cluster under the left hand: on a French
-  AZERTY keyboard Z Q S D walk and W is A (issue #98), and switching
-  layouts mid-game changes nothing. The **Keyboard** setting (Gameplay,
-  beside Input: Auto, QWERTY or AZERTY) names them as the keyboard prints
-  them - in Help's keyboard page and the settings' notes - Auto asking the
-  browser where it can say (Chrome, Edge, the desktop app; again whenever
-  the window comes back) and using the US names where it cannot (Firefox,
-  Safari, phones). Classic makes every command a letter again, as in
-  1988, read as the keys print them. Words and names are typed as letters
-  either way, and Y and N answer a yes-or-no question either way,
-  whatever the layout.
-  With no letters shown, the commands 1988 spelt for theirs read plainly:
-  Climb (Klimb), Stats (Ztats), Pick lock (Jimmy), and Dismount, or
-  Disembark from a ship (X-it); Classic keeps 1988's names. The lines that
-  spend torches, gems and keys say how many the party has - Ignite torch
-  (x3), View a gem (x5), Pick lock (x8) - in either; with none the line is
-  greyed and says no count.
+    B; Q, / or C is X; E, the full stop, V or Y is Y - and everything is
+    reached through the menus, which take the same keys. Those keys are
+    read by their place on the keyboard, not what it prints on them, so
+    every layout has the same cluster under the left hand: on a French
+    AZERTY keyboard Z Q S D walk and W is A (issue #98), and switching
+    layouts mid-game changes nothing. The **Keyboard** setting (Gameplay,
+    beside Input: Auto, QWERTY or AZERTY) names them as the keyboard prints
+    them - in Help's keyboard page and the settings' notes - Auto asking the
+    browser where it can say (Chrome, Edge, the desktop app; again whenever
+    the window comes back) and using the US names where it cannot (Firefox,
+    Safari, phones). Classic makes every command a letter again, as in
+    1988, read as the keys print them. Words and names are typed as letters
+    either way, and Y and N answer a yes-or-no question either way,
+    whatever the layout.
+    With no letters shown, the commands 1988 spelt for theirs read plainly:
+    Climb (Klimb), Stats (Ztats), Pick lock (Jimmy), and Dismount, or
+    Disembark from a ship (X-it); Classic keeps 1988's names. The lines that
+    spend torches, gems and keys say how many the party has - Ignite torch
+    (x3), View a gem (x5), Pick lock (x8) - in either; with none the line is
+    greyed and says no count.
 
   ![The keyboard as a controller](controls.svg)
 
@@ -573,7 +574,9 @@ describes how the Enhanced interface and the Remastered look are drawn.
   anyone in the fight, member or foe - a blow that hurts, sleep, poison or
   a charm, the party's own spells as much as a foe's ("Solo off: Iolo is
   hit!", "...is asleep!") - so a foe behind a secret door or a ghost come
-  back does not catch the party standing idle. Any change to Auto combat
+  back does not catch the party standing idle. The ground's harm never
+  ends it: a fire field or lava, a poison field or swamp, poison at a
+  turn's end, a trap or a fall. Any change to Auto combat
   ends it too, and so does the fight's end. Once no foe stands, the solo
   member walking off the field - or up or down a room's ladder - takes
   the whole party with them by the same way, asleep or not, in a dungeon
@@ -892,35 +895,35 @@ set Input to Classic and type it.
   [Fixing the 1988 game](fixing-1988.md) tells. Modern eases it, and
   Story more. In full:
 
-| | Story | Modern | Classic (1988, the Apple II) |
-|---|---|---|---|
-| **Poison** | Stops at 1 hit point | Stops at 1 hit point | Can kill |
-| **Hunger** | Never hurts, nothing said; the food is eaten all the same | Stops at half the party's hit points | Can kill |
-| **A kill's experience** | All of it to each of the living | Half of it, rounded up, to each of the living | All the striker's |
-| **The last dagger, spear or throwing axe** | Kept back | Kept back | May be thrown away |
-| **Arrows and quarrels carried** | 999, a purchase adding 99 | 999, a purchase adding 99 | 99, a purchase filling the quiver; more brought from the other rules kept, not added to, until shot down to 99 |
-| **A bow or crossbow with no arrows or quarrels** | Readied all the same, and kept in hand | Readied all the same, and kept in hand | Cannot be readied; the last shot puts it away |
-| **Added to armour before a blow's roll** | +10 while the party has food, +3 with none | +3 | +0, armour alone |
-| **A gargoyle's, daemon's or dragon's blow** | Half its attack to all of it | Half its attack to all of it | 1 to its attack |
-| **Any other creature's blow** | 1 to its attack | 1 to its attack | 1 to its attack |
-| **A sleeper hit, and standing** | An even chance to wake | An even chance to wake | Sleeps on |
-| **A sleeper, each turn** | Wakes 1 in 10 | Wakes 1 in 10 | Members 1 in 16, creatures 1 in 17 |
-| **The charmed or possessed** | May throw it off each turn, on the roll that resisted it | May throw it off each turn | Held the fight through |
-| **A daemon that possessed one of the party** | Cast out beside them when it ends: one gated in during the fight with 1 hit point, a blow from gone; one the fight began with weakened as with the Modern rules | Cast out beside them, weakened by how far the member's roll to throw it off came under its mark (2.5% of its hit points a point - the cleverer the member, the harder), or by a fifth when the possession ended otherwise | Gone with the possession |
-| **A pass-out** (nobody unpossessed left standing, a Shadowlord slain or fled) | Frees the first possessed member | Frees the first | Frees every one |
-| **A summoner gates in a daemon** | 1 turn in 8 | 1 turn in 8 | 1 turn in 32 |
-| **Copies and summons a fight allows** (both sides together) | 6 | 12 | No bound |
-| **Times a creature the fight began with may divide** (a copy one fewer) | 2 | 3 | No bound |
-| **A graze divides a gargoyle or slime** | No | No | Yes |
-| **The mimic's armour** | 3 | 3 | 8 |
-| **A wounded corpser fleeing** | Gets away under the ground at once, unless the party rings it round with no way to the field's edge; ringed, it stays and fights | As Story | Digs only through grass, and buried at the last of it, out of reach, mends till it fights again |
-| **A chest, or loot lying, in a fight** | Walked over, as a body is - by either side; walked into to be opened or taken once no foe stands | Walked over, as Story | In the way, until it is dealt with |
-| **Auto combat and one of the party charmed against it** | Lets them be | Lets them be | Strikes them |
-| **Fear and An Corp Xen on the party's own creatures** (summoned, or charmed to its side) | Passed over | Passed over | Put to flight with the foes, as in 1988 |
-| **Sleepers when an ambushed camp's fight is left** | Wake | Wake | Sleep on (out in Britannia, till a towne, a spell or the next camp) |
-| **The old man at an outdoor camp that rested** | Whenever a level is due; else 1 in 4, not within two weeks of his last | As Story | 1 in 4, every camp |
-| **In Lor, or a Light scroll, with a longer light burning** | The longer kept | The longer kept | Cut down to its own (In Lor's 100 minutes, the scroll's 240), as in 1988 |
-| **A potion** | What its colour says | What its colour says | 1 in 16 the sleep potion, whatever its colour, and 1 in 16 any of the eight, as in 1988 - said in the log ("The potion was not what it seemed!") |
+|                                                                                          | Story                                                                                                                                                           | Modern                                                                                                                                                                                                                    | Classic (1988, the Apple II)                                                                                                                     |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Poison**                                                                               | Stops at 1 hit point                                                                                                                                            | Stops at 1 hit point                                                                                                                                                                                                      | Can kill                                                                                                                                         |
+| **Hunger**                                                                               | Never hurts, nothing said; the food is eaten all the same                                                                                                       | Stops at half the party's hit points                                                                                                                                                                                      | Can kill                                                                                                                                         |
+| **A kill's experience**                                                                  | All of it to each of the living                                                                                                                                 | Half of it, rounded up, to each of the living                                                                                                                                                                             | All the striker's                                                                                                                                |
+| **The last dagger, spear or throwing axe**                                               | Kept back                                                                                                                                                       | Kept back                                                                                                                                                                                                                 | May be thrown away                                                                                                                               |
+| **Arrows and quarrels carried**                                                          | 999, a purchase adding 99                                                                                                                                       | 999, a purchase adding 99                                                                                                                                                                                                 | 99, a purchase filling the quiver; more brought from the other rules kept, not added to, until shot down to 99                                   |
+| **A bow or crossbow with no arrows or quarrels**                                         | Readied all the same, and kept in hand                                                                                                                          | Readied all the same, and kept in hand                                                                                                                                                                                    | Cannot be readied; the last shot puts it away                                                                                                    |
+| **Added to armour before a blow's roll**                                                 | +10 while the party has food, +3 with none                                                                                                                      | +3                                                                                                                                                                                                                        | +0, armour alone                                                                                                                                 |
+| **A gargoyle's, daemon's or dragon's blow**                                              | Half its attack to all of it                                                                                                                                    | Half its attack to all of it                                                                                                                                                                                              | 1 to its attack                                                                                                                                  |
+| **Any other creature's blow**                                                            | 1 to its attack                                                                                                                                                 | 1 to its attack                                                                                                                                                                                                           | 1 to its attack                                                                                                                                  |
+| **A sleeper hit, and standing**                                                          | An even chance to wake                                                                                                                                          | An even chance to wake                                                                                                                                                                                                    | Sleeps on                                                                                                                                        |
+| **A sleeper, each turn**                                                                 | Wakes 1 in 10                                                                                                                                                   | Wakes 1 in 10                                                                                                                                                                                                             | Members 1 in 16, creatures 1 in 17                                                                                                               |
+| **The charmed or possessed**                                                             | May throw it off each turn, on the roll that resisted it                                                                                                        | May throw it off each turn                                                                                                                                                                                                | Held the fight through                                                                                                                           |
+| **A daemon that possessed one of the party**                                             | Cast out beside them when it ends: one gated in during the fight with 1 hit point, a blow from gone; one the fight began with weakened as with the Modern rules | Cast out beside them, weakened by how far the member's roll to throw it off came under its mark (2.5% of its hit points a point - the cleverer the member, the harder), or by a fifth when the possession ended otherwise | Gone with the possession                                                                                                                         |
+| **A pass-out** (nobody unpossessed left standing, a Shadowlord slain or fled)            | Frees the first possessed member                                                                                                                                | Frees the first                                                                                                                                                                                                           | Frees every one                                                                                                                                  |
+| **A summoner gates in a daemon**                                                         | 1 turn in 8                                                                                                                                                     | 1 turn in 8                                                                                                                                                                                                               | 1 turn in 32                                                                                                                                     |
+| **Copies and summons a fight allows** (both sides together)                              | 6                                                                                                                                                               | 12                                                                                                                                                                                                                        | No bound                                                                                                                                         |
+| **Times a creature the fight began with may divide** (a copy one fewer)                  | 2                                                                                                                                                               | 3                                                                                                                                                                                                                         | No bound                                                                                                                                         |
+| **A graze divides a gargoyle or slime**                                                  | No                                                                                                                                                              | No                                                                                                                                                                                                                        | Yes                                                                                                                                              |
+| **The mimic's armour**                                                                   | 3                                                                                                                                                               | 3                                                                                                                                                                                                                         | 8                                                                                                                                                |
+| **A wounded corpser fleeing**                                                            | Gets away under the ground at once, unless the party rings it round with no way to the field's edge; ringed, it stays and fights                                | As Story                                                                                                                                                                                                                  | Digs only through grass, and buried at the last of it, out of reach, mends till it fights again                                                  |
+| **A chest, or loot lying, in a fight**                                                   | Walked over, as a body is - by either side; walked into to be opened or taken once no foe stands                                                                | Walked over, as Story                                                                                                                                                                                                     | In the way, until it is dealt with                                                                                                               |
+| **Auto combat and one of the party charmed against it**                                  | Lets them be                                                                                                                                                    | Lets them be                                                                                                                                                                                                              | Strikes them                                                                                                                                     |
+| **Fear and An Corp Xen on the party's own creatures** (summoned, or charmed to its side) | Passed over                                                                                                                                                     | Passed over                                                                                                                                                                                                               | Put to flight with the foes, as in 1988                                                                                                          |
+| **Sleepers when an ambushed camp's fight is left**                                       | Wake                                                                                                                                                            | Wake                                                                                                                                                                                                                      | Sleep on (out in Britannia, till a towne, a spell or the next camp)                                                                              |
+| **The old man at an outdoor camp that rested**                                           | Whenever a level is due; else 1 in 4, not within two weeks of his last                                                                                          | As Story                                                                                                                                                                                                                  | 1 in 4, every camp                                                                                                                               |
+| **In Lor, or a Light scroll, with a longer light burning**                               | The longer kept                                                                                                                                                 | The longer kept                                                                                                                                                                                                           | Cut down to its own (In Lor's 100 minutes, the scroll's 240), as in 1988                                                                         |
+| **A potion**                                                                             | What its colour says                                                                                                                                            | What its colour says                                                                                                                                                                                                      | 1 in 16 the sleep potion, whatever its colour, and 1 in 16 any of the eight, as in 1988 - said in the log ("The potion was not what it seemed!") |
 
 The same under all three: armour worn counts (the DOS game's armour did
 nothing); a creature's blow is rolled, never its whole attack every time;
@@ -1037,9 +1040,9 @@ other hurt in the game kills as it always did.
   along a clear line, a foe with a friend beside it passed over as for a
   shot. Aimed by hand, its crosshair goes as far as that reach and no further.
 - **Auto combat** (Pause menu): Off, Allies or All, a press turning it on
-  through them. *All* plays the party, and the creatures summoned or
+  through them. _All_ plays the party, and the creatures summoned or
   charmed to its side, until it is turned off (below) or hands the fight
-  back. *Allies* plays all of them
+  back. _Allies_ plays all of them
   but the Avatar, whom the player plays: keys are the player's then, and
   one pressed in an ally's turn is let go; once the field is won the allies pass, and the Avatar leaves it
   (Leave combat, Loot and Leave, a room's exit) - or, with the Avatar
@@ -1226,6 +1229,7 @@ other hurt in the game kills as it always did.
   its virtue's quest complete, its dungeon unsealed, its Shadowlord slain,
   its shard or regalia held - is greyed and put after the rest, and
   counted apart ("Mantras 1/3": one still to act on, of three).
+
 - **The map**: the map the party set out with - Britannia's coasts drawn in
   ink on paper from the player's own BRIT.DAT, the places the mapmaker knew
   marked in brown (as the cloth map in the box: its towns, castles, keeps,
@@ -1448,8 +1452,8 @@ sharing it, or one player's games side by side - each with their own
 saves (eight made by hand and four autosaves) and all their own settings,
 gameplay, look, sound and input alike. Create New Character adds one,
 with a copy of the settings in use, and replaces nobody. With one
-character Journey Onward goes straight in; with more it asks *Whose
-journey?*, the newest last save first, each by name and level, where
+character Journey Onward goes straight in; with more it asks _Whose
+journey?_, the newest last save first, each by name and level, where
 they are and when they last saved, and its last line, Delete a
 character..., lets one go with all their saves once asked twice; Delete
 Character, a line of the title's own whenever a character is kept, does
@@ -1521,7 +1525,7 @@ inspector turned off): an altered copy refuses to start.
 
 Export and Import (Manage Saves on the title menu, Settings in play) work all on the screen, so a controller can
 do them, a character at a time: the game in play, or at the title the
-one chosen (*Export whose game?*, where there are more), goes with its
+one chosen (_Export whose game?_, where there are more), goes with its
 settings to the clipboard or to a file (`ultima5-Name-YYYYMMDD-HHMM.json`),
 and comes back from either, checked - a file that is not an Ultima V
 save says why - as a new character once Add is chosen; where one of the

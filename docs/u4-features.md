@@ -301,7 +301,11 @@ The music and the effects each have their own level.
   dungeon room, an ambush in the night, nor the trolls' toll. With it off,
   Lord British's raising the Avatar a level tips it.
 - **Party order** (Pause menu), and **Solo** on a fight's menu: one member
-  acts while the others pass.
+  acts while the others pass. A blow on anyone ends Solo; lava and fire
+  underfoot do not.
+- **Cannon fire you can see.** The ship's broadsides, the pirates' and a
+  sea creature's fire fly square by square across the map, as 1985 drew
+  them, and the hit flashes on what they strike.
 - **A fight you can see.** 1985's hit tiles along every shot, blow and spell,
   and the hurt member's row flashed, in every look; Retro's panel shows whose
   turn it is. Enhanced marks the member whose turn it is on the field, bursts

@@ -963,9 +963,12 @@ export function struck(g: U4Game): void {
   if (g.battle) g.battle.solo = null;
 }
 
-/** C_09D9's mark and hitChara: member `i` takes `n`, dead at 0 short (their place on the field gone). */
-export function hurtMember(g: U4Game, i: number, n: number): boolean {
-  struck(g);
+/**
+ * C_09D9's mark and hitChara: member `i` takes `n`, dead at 0 short (their place on the field gone). A blow ends Solo
+ * (struck); the ground's harm - lava, fire - never (`ground`: playtest F14, the owner's, 2026-12-18).
+ */
+export function hurtMember(g: U4Game, i: number, n: number, ground = false): boolean {
+  if (!ground) struck(g);
   const m = g.s.members[i];
   if (m.hp >= n) {
     m.hp -= n;
@@ -1023,6 +1026,7 @@ async function afterTurn(g: U4Game, view: CombatView, i: number): Promise<boolea
         g,
         i,
         burn(() => g.random(0, 255)),
+        true,
       )
     ) {
       view.say(`${m.name} is Killed!`);

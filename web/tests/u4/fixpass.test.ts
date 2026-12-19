@@ -74,6 +74,18 @@ describe('the final review’s fixes', () => {
     expect(said.filter((t) => t.startsWith(`${g.s.members[1].name} with`)).length).toBe(1);
   });
 
+  it('keeps Solo through the ground’s harm: lava and fire burn the one alone, Solo stays (playtest F14; the owner’s, 2026-12-18)', async () => {
+    for (const ground of [0x4c, 0x46]) {
+      const { g, p, b, view } = field([[8, 9]], 2);
+      b.solo = 0;
+      b.field[5 * 11 + 2] = ground; // under member 0
+      p.keys.push(K.Space); // the one alone passes, on the burning ground
+      await expect(fight(g, view)).rejects.toThrow(/ran out of keys/);
+      expect(g.s.members[0].hp).toBeLessThan(100);
+      expect([ground, b.solo]).toEqual([ground, 0]);
+    }
+  });
+
   it('leaves the raised party afoot in the castle when the whirlpool sinks its ship', () => {
     const g = afloat(5);
     g.options.rules = 'classic'; // Story and Modern never sink her in a whirlpool
