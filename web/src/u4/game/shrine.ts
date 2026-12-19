@@ -33,7 +33,7 @@ import { boxed, log, matches, paragraph, readWord, tell } from './talk.ts';
 import * as speech from '../../game/speech.ts';
 import { deed, easedKarma, hundred, SPIRITUALITY } from './virtue.ts';
 import { atone, elevate, isEighth, meterOf, movedSince, movesMark, pay, type Say } from './karma/engine.ts';
-import { QUEST_XP, questXp } from './questXp.ts';
+import { QUEST_WEIGHT, questXp } from './questXp.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { cameTo, visionSeen } from './journal.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
@@ -314,7 +314,7 @@ async function meditate(g: U4Game, view: ShrineView, v: number, arrive: () => Pr
     });
     meditated(g, v, cycles, false, say);
     elevate(g, v); // an Eighth both systems share (karma/engine.ts)
-    questXp(g, `elevation:${v}`, QUEST_XP.elevation, say); // experience for the quest (Story and Modern)
+    questXp(g, `elevation:${v}`, QUEST_WEIGHT.elevation, say); // experience for the quest (Story and Modern)
     view.panel();
     await aKey(g, () => view.idle?.());
     await tell(g, l.vision);

@@ -35,6 +35,7 @@ import { logFit } from './logFit.ts';
 import { paid } from './karma/engine.ts';
 import { logMark } from './karma/tint.ts';
 import { isEighth } from './karma/engine.ts';
+import { addXp } from './experience.ts';
 
 /** What Search needs of the play screen: the log, the party panel, the view (and Peer's, for the telescope). */
 export interface SearchView extends VisionView {
@@ -63,7 +64,6 @@ export function holdsMystic(g: U4Game, kind: 'armour' | 'weapon'): boolean {
 }
 const MANDRAKE = 7;
 const NIGHTSHADE = 6;
-const MOST_XP = 9999;
 
 const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
 /** Both moons new (phase 0). */
@@ -94,10 +94,9 @@ export function reagentGround(g: U4Game): number | null {
   return row?.what === 'mandrake' ? MANDRAKE : row?.what === 'nightshade' ? NIGHTSHADE : null;
 }
 
-/** XP_inc(0, n): the Avatar's experience, 9999 at most. */
+/** XP_inc(0, n): the Avatar's experience, to the cap (experience.ts: 6400, the owner's; 1985's 9999). */
 function experience(g: U4Game, n: number): void {
-  const m = g.s.members[0];
-  m.xp = Math.min(MOST_XP, m.xp + n);
+  addXp(g.s.members[0], n);
 }
 
 /**

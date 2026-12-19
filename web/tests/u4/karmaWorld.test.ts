@@ -215,7 +215,7 @@ describe('karma in the world (Story and Modern)', () => {
     const view: SearchView = { say: (s) => void said.push(s), panel: () => {}, draw: () => {} };
     await search(g, view);
     expect(said.at(-2)).toContain(data.exe.names[151 + HONOR]);
-    expect(said.at(-1)).toBe('+10 XP'); // experience for the quest (questXp.ts)
+    expect(said.at(-1)).toBe('+2 XP'); // experience for the quest (questXp.ts)
     expect(g.karma.done).toEqual(expect.arrayContaining([`d:rune:${HONOR}`, `d:find:rune${HONOR}`]));
   });
 

@@ -24,15 +24,23 @@ about a point each.
 
 Modern and Story pay experience for the quest's milestones - a place's
 clues all heard, a dungeon's deepest level, a virtue elevated, a part of
-the key, the Word of Passage and more - to every member, once each
-([the table](u4-features.md#experience-for-the-quest)); share a kill
-rounded up, so every member gains by it; and bring a companion who joins
-late up to the Avatar's level less two. In a balanced game about half the
-party's experience comes from the quest and half from fighting, and the
-party reaches the Abyss ready for it without going looking for fights to
-level. Fighting is still a full road to the levels: a party that would
-rather fight than talk levels just as well. It cannot finish the game that
-way, as in 1985: the quest is in what the people of Britannia tell you.
+the key, the Word of Passage and more - to every member, once each. Each
+milestone is worth a part of a level, measured from the level the member
+has earned ([the table](u4-features.md#experience-for-the-quest)): the
+whole quest comes to about three levels for every member, whether it is
+done early or late, and the later deeds count for more. A place's clues
+pay a member at the third level 6; a virtue elevated at the sixth pays 192.
+The log says the party's average of what was added.
+
+Both share a kill among the living, rounded up, so every member gains by
+it, and both bring a companion who joins late up to the Avatar's level less
+two. A companion will join once the Avatar's hit points or the whole
+party's experience are enough. Experience stops at 6,400, the eighth level,
+in every mode; in Modern and Story a member there leaves their share of a
+kill to the others. Fighting is still a full road to the levels: a party
+that would rather fight than talk levels just as well. It cannot finish the
+game that way, as in 1985: the quest is in what the people of Britannia
+tell you.
 
 ## Less of the chore in each fight
 

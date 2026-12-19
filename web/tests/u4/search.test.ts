@@ -45,6 +45,22 @@ function on(what: string): { g: ReturnType<typeof party>['g']; p: ReturnType<typ
 }
 
 describe('Search (CMD_Search)', () => {
+  // The cap (the owner's, 2026-12-19): 1985's finds stop at 6400 in every rule set; an old save's more is kept.
+  it('stops a find’s experience at 6400, and keeps an old save’s more, in every rule set', async () => {
+    for (const rules of ['classic', 'modern'] as const)
+      for (const [from, to] of [
+        [6200, 6400],
+        [9999, 9999],
+      ]) {
+        const { g, view } = on('bell');
+        g.options.rules = rules;
+        g.s.members[0].xp = from;
+        expect(await search(g, view)).toBe(true);
+        expect(g.s.items & BELL).toBe(BELL);
+        expect([rules, g.s.members[0].xp]).toEqual([rules, to]);
+      }
+  });
+
   it('finds nothing where nothing is', async () => {
     const { g, said, view } = on('bell');
     g.s.x++;
@@ -171,9 +187,9 @@ describe('Search (CMD_Search)', () => {
     p.next = () => Pad.A; // Enhanced's rune shown in the view, till a key
     expect(g.s.location).toBe(5);
     await search(g, view);
-    expect(said).toEqual(['Search...', 'You find...', 'The rune of Honesty!', '+10 XP']);
-    // 1985's 100 to the Avatar, and the quest's 10 to each living member (questXp.ts, Modern).
-    expect([g.s.runes, g.s.members[0].xp, g.s.karma[HONOR]]).toEqual([0x01, 210, 55]);
+    expect(said).toEqual(['Search...', 'You find...', 'The rune of Honesty!', '+2 XP']);
+    // The quest's 0.02 of a level to each living member first (2 at the second: questXp.ts, Modern), then 1985's 100 to the Avatar.
+    expect([g.s.runes, g.s.members[0].xp, g.s.karma[HONOR]]).toEqual([0x01, 202, 55]);
     await search(g, view);
     expect(said.at(-1)).toBe('Nothing Here!');
     // Paws' rune is Humility's (D_2904's last), its bit the eighth.
@@ -184,7 +200,7 @@ describe('Search (CMD_Search)', () => {
     enter(paws.g, () => {});
     [paws.g.s.x, paws.g.s.y] = [0x1d, 0x1d];
     await search(paws.g, paws.view);
-    expect(paws.said.slice(-2)).toEqual(['The rune of Humility!', '+10 XP']); // and the quest's experience (questXp.ts)
+    expect(paws.said.slice(-2)).toEqual(['The rune of Humility!', '+2 XP']); // and the quest's experience (questXp.ts)
     expect(paws.g.s.runes).toBe(0x80);
     for (const [what, bit, line] of [
       ['book', BOOK, 'The Book of Truth!'],

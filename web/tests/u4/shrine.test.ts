@@ -211,8 +211,10 @@ describe('the shrines (C_E72C)', () => {
     const xp = g.s.members.slice(0, 2).map((m) => m.xp);
     await shrine(g, view, HONESTY);
     expect(log()).toContain(`${as(t.lines.partial)} Honesty`);
-    // Experience for the quest (questXp.ts, Modern): 100 to each living member for a virtue elevated.
-    expect(g.s.members.slice(0, 2).map((m) => m.xp)).toEqual(xp.map((x) => x + 100));
+    // Experience for the quest (questXp.ts, Modern): 0.12 of a level to each living member for a virtue elevated - 12
+    // at 125 (the second level, 100 to the third), 24 at 240 (the third, 200 to the fourth).
+    expect(xp).toEqual([125, 240]);
+    expect(g.s.members.slice(0, 2).map((m) => m.xp)).toEqual([137, 264]);
     expect(log()).toContain(as(t.lines.vision));
     expect(log()).not.toContain(as(t.lines.pure));
     expect(g.s.karma[0]).toBe(0);

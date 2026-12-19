@@ -67,7 +67,10 @@ experience while readied, and many more ([Fixing 1985](fixing-1985.md)).
   over the Apple II's.
 - **Experience.** Both versions give a kill's worth to the one who struck
   it; Classic keeps that. (Modern and Story share it, and pay the quest's
-  milestones too: [Modern and Story](u4-modern.md).)
+  milestones too: [Modern and Story](u4-modern.md).) Experience stops at
+  6,400, where the eighth and last level is earned, rather than 1985's
+  9,999, which only suggested that grinding past it was worth something
+  (2026-12-19). A save's member already past 6,400 keeps their number.
 
 ## What every mode shares
 

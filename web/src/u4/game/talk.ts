@@ -23,7 +23,7 @@ import { key } from '../../game/words.ts';
 import { heardBy, type TalkRecord, type Topic } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import { levelFor, lordBritish, raiseTo } from './lordBritish.ts';
-import { placeXp, QUEST_XP, questRules, questXp, xpForLevel } from './questXp.ts';
+import { placeXp, QUEST_WEIGHT, questRules, questXp, xpForLevel } from './questXp.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, keepsEighth } from './virtue.ts';
@@ -489,8 +489,9 @@ async function interest(g: U4Game, r: TalkRecord, slot: number, bar: { said: Sai
 }
 
 /**
- * Modern's join gate (the owner's): the level the party's experience in all would give the Avatar, as if every fight's
- * had gone to them as in 1985 - Modern shares it, so each companion would otherwise slow the next one's joining.
+ * Story's and Modern's join gate (the owner's; Story's since 2026-12-19): the level the party's experience in all would
+ * give the Avatar, as if every fight's had gone to them as in 1985 - both share it, so each companion would otherwise
+ * slow the next one's joining.
  */
 const partyLevel = (s: U4Game['s']): number => levelFor(s.members.slice(0, s.size).reduce((n, m) => n + m.xp, 0));
 
@@ -537,7 +538,7 @@ const BEGGAR = 0x58;
 
 /**
  * TLK_join: the town's companion (their record the place's first) into the party, if the Avatar is fit for them: the
- * Avatar's hit points (1985's, Story's and Classic's), or in Modern the party's experience too (partyLevel).
+ * Avatar's hit points (1985's and Classic's), or in Story and Modern the party's experience too (partyLevel).
  */
 async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   const s = g.s;
@@ -566,7 +567,7 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   }
   // (Not refused for the virtue now, whatever the journal kept of before.)
   refusedNoMore(g, cls);
-  if (100 * s.size + 100 > s.members[0].maxHp && !(g.options.rules === 'modern' && 100 * partyLevel(s) >= 100 * s.size + 100)) {
+  if (100 * s.size + 100 > s.members[0].maxHp && !(g.options.rules !== 'classic' && 100 * partyLevel(s) >= 100 * s.size + 100)) {
     await says(g, 'Thou art not experienced enough for me to join thee.');
     return false;
   }
@@ -589,7 +590,7 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
       raiseTo(m, floor, () => g.random(0, 255));
     }
   }
-  if (s.size === 8) questXp(g, 'companions', QUEST_XP.companions, say);
+  if (s.size === 8) questXp(g, 'companions', QUEST_WEIGHT.companions, say);
   placeXp(g, s.location, say);
   return true;
 }

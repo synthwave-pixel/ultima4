@@ -19,7 +19,7 @@ import { syllables } from '../data/codexText.ts';
 import { readTalk, type TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import { pay } from './karma/engine.ts';
-import { placeXp, QUEST_XP, questXp } from './questXp.ts';
+import { placeXp, QUEST_WEIGHT, questXp } from './questXp.ts';
 import { log } from './talk.ts';
 import { PLACE_FILES } from './town.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
@@ -453,7 +453,7 @@ function hearsOf(g: U4Game, said: string): void {
     if (re.test(said)) add(j.syllables, i);
   });
   // The Word whole: experience for the quest (questXp.ts, Story and Modern).
-  if (new Set(j.syllables).size >= 3) questXp(g, 'word', QUEST_XP.word, (t) => log(g, t));
+  if (new Set(j.syllables).size >= 3) questXp(g, 'word', QUEST_WEIGHT.word, (t) => log(g, t));
   const s = g.s;
   for (const m of s.members) if (m.name && m.cls !== s.members[0].cls && whole(m.name).test(said)) add(j.named, `companion:${m.cls}`);
 }
