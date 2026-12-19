@@ -45,6 +45,22 @@ function on(what: string): { g: ReturnType<typeof party>['g']; p: ReturnType<typ
 }
 
 describe('Search (CMD_Search)', () => {
+  // The cap (the owner's, 2026-12-19): 1985's finds stop at 6400 in every rule set; an old save's more is kept.
+  it('stops a find’s experience at 6400, and keeps an old save’s more, in every rule set', async () => {
+    for (const rules of ['classic', 'modern'] as const)
+      for (const [from, to] of [
+        [6200, 6400],
+        [9999, 9999],
+      ]) {
+        const { g, view } = on('bell');
+        g.options.rules = rules;
+        g.s.members[0].xp = from;
+        expect(await search(g, view)).toBe(true);
+        expect(g.s.items & BELL).toBe(BELL);
+        expect([rules, g.s.members[0].xp]).toEqual([rules, to]);
+      }
+  });
+
   it('finds nothing where nothing is', async () => {
     const { g, said, view } = on('bell');
     g.s.x++;

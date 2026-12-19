@@ -21,6 +21,10 @@ import { playEffect } from '../audio/effects.ts';
 import { warble } from './sounding.ts';
 import { heardOf } from './topicRules.ts';
 import { movedSince, movesMark, pay } from './karma/engine.ts';
+import { levelFor, TOP_LEVEL } from './experience.ts';
+
+// The levels' arithmetic lives in experience.ts; its old home still answers for it.
+export { levelFor, TOP_LEVEL };
 
 /** mItems' bits (U4.H): the bell, book and candle; the key's three parts. */
 const BELL = 4;
@@ -29,8 +33,6 @@ const CANDLE = 2;
 const KEY_C = 5;
 const KEY_L = 6;
 const KEY_T = 7;
-/** The highest level (C_E4C3 reaches it at 6400 experience; a save's 16 bits would carry it past). */
-export const TOP_LEVEL = 8;
 /** His list's first three: bye, help, health (C_E59B's 0, 1, 2); from 3 on, D_7028 answers. */
 const BYE = 0;
 const HELP = 1;
@@ -39,13 +41,6 @@ const ANSWERED = 3;
 
 /** What he prints, the PC's control bytes (\x12, \b: the cursor's dance round a Y/N) left out. */
 const plain = (text: string): string => [...text].filter((c) => c === '\n' || c >= ' ').join('');
-
-/** C_E4C3: the level `xp` earns - 1, and 1 more for each doubling of 100 it holds (100, 200, 400 ...), 8 at most. */
-export function levelFor(xp: number): number {
-  let level = 1;
-  for (let at = 100; at <= xp && level < TOP_LEVEL; at <<= 1) level++;
-  return level;
-}
 
 /** A member raised: what is said of them, and the levels they were raised through (the last theirs now). */
 export interface Raised {
