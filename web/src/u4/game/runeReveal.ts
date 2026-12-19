@@ -13,6 +13,7 @@ import { Win } from '../../game/frame.ts';
 import { Colour } from '../../ui/colours.ts';
 import { runeLetter } from '../data/codexText.ts';
 import { KEY_FLASH_MS } from './codexStars.ts';
+import { enhanced } from './enhanced.ts';
 import type { U4Game } from './game.ts';
 
 /** The word's row, and its first letter's column (15 cells - eight letters, seven spaces - in the view's 22). */
@@ -46,25 +47,73 @@ export function glowCells(slots: readonly Slot[]): [number, number, number, numb
   return slots.filter((s) => s.state === 'new' || s.state === 'whole').map((s) => [s.column * 8, WORD_ROW * 8, 8, 8]);
 }
 
+/** The Remastered look's fades (ms): the rune in from black, held alone, then the letters in (the owner's, 2026-12-18). */
+export const REVEAL_FADES = { runeMs: 1000, holdMs: 3000, lettersMs: 1000 } as const;
+/** The view's fade to black, and back to the shrine (ms). */
+export const VEIL_MS = 1000;
+
 /** What the screen is told (fx.runeGlow): whether the rune itself glows, and the letters' cells that glow and strobe. */
 export interface RuneGlowEvent {
   /** False over the VGA look's Upgrade scene - a whole picture, not a rune on black: the letters glow alone. */
   rune: boolean;
   letters: [number, number, number, number][];
+  /** The Remastered look's: the view comes up from black, the rune first and the letters after, then the strobe. */
+  reveal?: typeof REVEAL_FADES;
+}
+
+/** The shrine's part in the reveal: the rune drawn, the key read, the shrine drawn again; and whether the view is a scene. */
+export interface RevealSteps {
+  draw(): void;
+  key(): Promise<void>;
+  redraw(): void;
+  /** The VGA look's Upgrade scene in the view, not a rune on black. */
+  scene: boolean;
 }
 
 /**
- * Enhanced's reveal of virtue `v`'s rune, its picture drawn: the word printed under it (the text layer's, in the Font
- * setting), the glow told the screen, and the strobe played through before the key is read (the owner's: the
- * animation plays, then any key). `scene`, the VGA look's Upgrade scene in the view. What it returns puts the word's
- * cells back and the glow away, once the key is had.
+ * Virtue `v`'s rune shown at its elevation, till the key. Retro: 1985's picture alone. Enhanced: the word under it (the
+ * text layer's, in the Font setting), the glow told the screen, and the strobe played through before the key is read
+ * (the owner's: the animation plays, then any key); the word's cells put back after. The Remastered look's fades
+ * besides: the shrine to black, the rune and then the letters up from it, and after the key to black and the shrine
+ * (drawn again under it) back.
  */
-export async function revealWord(g: U4Game, v: number, scene: boolean): Promise<() => void> {
-  const t = g.text;
+export async function revealRune(g: U4Game, v: number, steps: RevealSteps): Promise<void> {
+  if (!enhanced(g)) {
+    steps.draw();
+    return steps.key();
+  }
+  const fades = g.options.tiles === 'modern-pc';
+  const fx = g.p.fx;
+  if (fades) {
+    fx.viewVeil?.(1, VEIL_MS);
+    await g.p.sleep(VEIL_MS);
+  }
+  steps.draw();
   const slots = wordSlots(
     EIGHT.map((i) => g.s.karma[i] === 0),
     v,
   );
+  const putBack = printWord(g, slots);
+  fx.runeGlow?.({ rune: !steps.scene, letters: glowCells(slots), ...(fades ? { reveal: REVEAL_FADES } : {}) });
+  const { runeMs, holdMs, lettersMs } = REVEAL_FADES;
+  await g.p.sleep((fades ? runeMs + holdMs + lettersMs : 0) + KEY_FLASH_MS);
+  await steps.key();
+  if (fades) {
+    fx.viewVeil?.(1, VEIL_MS);
+    await g.p.sleep(VEIL_MS);
+  }
+  fx.runeGlow?.(null);
+  putBack();
+  if (fades) {
+    steps.redraw();
+    fx.viewVeil?.(0, VEIL_MS);
+    await g.p.sleep(VEIL_MS);
+  }
+}
+
+/** The word printed on its row, each letter in its colour; what is returned puts the cells back as they were. */
+function printWord(g: U4Game, slots: readonly Slot[]): () => void {
+  const t = g.text;
   const last = WORD_COLUMN + 14;
   const putBack = t.keep(WORD_COLUMN, WORD_ROW, last, WORD_ROW);
   const was = t.current;
@@ -78,12 +127,7 @@ export async function revealWord(g: U4Game, v: number, scene: boolean): Promise<
   }
   t.win.fg = fg;
   t.select(was);
-  g.p.fx.runeGlow?.({ rune: !scene, letters: glowCells(slots) });
-  await g.p.sleep(KEY_FLASH_MS);
-  return () => {
-    g.p.fx.runeGlow?.(null);
-    putBack();
-  };
+  return putBack;
 }
 
 const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];

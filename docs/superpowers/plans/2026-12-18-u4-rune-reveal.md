@@ -30,3 +30,15 @@ letters, a white core on the rune, and re-lays the letters' halo with `keyFlashA
    restores the row after; Retro sends nothing and prints nothing; existing shrine tests stay green.
 3. `ui/runeGlow.ts` overlay and its wiring in `ui/screen.ts` (QUIET_EFFECTS). Verified live: Remastered, EGA and VGA
    looks in Enhanced, a font change, and Retro unchanged; screenshots.
+
+## Addendum: the Remastered look's fades (2026-12-18)
+
+The owner's timeline (spec, "The Remastered look's fades"), built the same day:
+- `runeReveal.ts` `revealRune(g, v, steps)` replaces `revealWord`: Retro draws the rune and reads the key; Enhanced adds
+  the word and the glow; Remastered (`tiles === 'modern-pc'`) adds `fx.viewVeil(1, VEIL_MS)` before the rune, the
+  event's `reveal: REVEAL_FADES` (rune 1 s, hold 3 s, letters 1 s), and after the key the veil to black, the glow put
+  away, the shrine drawn again (`steps.redraw`) and `fx.viewVeil(0, VEIL_MS)`.
+- `io.ts` Effects `viewVeil?(to, ms)`; `ui/runeGlow.ts` draws the veil over the view above the glow, lifts it as the rune
+  comes, and holds the word's row dark until its letters fade in, the strobe starting after.
+- Test: `shrine.test.ts` "fades the view in Remastered" pins the order of veils, sleeps (1000, 6000, 1000, 1000), the key
+  and the redraw; the instant reveal's test checks no veil outside Remastered.

@@ -7,7 +7,7 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { helpFor } from '../../src/u4/game/lordBritish.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
-import { revealWord, type RuneGlowEvent } from '../../src/u4/game/runeReveal.ts';
+import { revealRune, type RuneGlowEvent } from '../../src/u4/game/runeReveal.ts';
 import { KEY_FLASH_MS } from '../../src/u4/game/codexStars.ts';
 import { syncKarma } from '../../src/u4/game/karma/engine.ts';
 import { says, talkTo } from '../../src/u4/game/talk.ts';
@@ -284,9 +284,9 @@ describe('the shrines (C_E72C)', () => {
   });
 
   /** Honesty elevated, with Valor before it; what the reveal did, in order, and the word's row as the glow was told. */
-  async function revealed(tileSet: 'standard' | 'original') {
+  async function revealed(tileSet: 'standard' | 'original', tiles: 'pc-ega' | 'modern-pc' = 'pc-ega') {
     const { g, p, view } = atShrine();
-    g.options.tileSet = tileSet;
+    Object.assign(g.options, { tileSet, tiles });
     g.s.karma[0] = 99;
     g.s.karma[2] = 0; // Valor's Eighth, earned before
     const order: string[] = [];
@@ -297,6 +297,8 @@ describe('the shrines (C_E72C)', () => {
       order.push(e ? 'glow' : 'unglow');
       if (e) word = p.rows[21].slice(4, 19).join('');
     };
+    p.fx.viewVeil = (to, ms) => void order.push(`veil ${to} ${ms}`);
+    view.draw = () => void order.push('draw');
     p.sleep = async (...ms: number[]) => void order.push(`sleep ${ms[0]}`);
     const waitKey = p.waitKey.bind(p);
     p.waitKey = async () => {
@@ -309,7 +311,7 @@ describe('the shrines (C_E72C)', () => {
     return { order, glows, word, after: p.rows[21].slice(4, 19).join('') };
   }
 
-  it('reveals the rune’s letter in Enhanced: the word under it, the glow told, played through before the key', async () => {
+  it('reveals the rune’s letter in Enhanced: the word under it, the glow told, played through before the key (no fades outside Remastered)', async () => {
     const { order, glows, word, after } = await revealed('standard');
     // Honesty's letter new and Valor's earned, each in its virtue's place, a space between; the rest blank.
     const letter = (v: number): string => data.exe.codex.infinity.charAt(v).toUpperCase();
@@ -320,6 +322,31 @@ describe('the shrines (C_E72C)', () => {
     const at = order.indexOf('glow');
     expect(order.slice(at, at + 3)).toEqual(['glow', `sleep ${KEY_FLASH_MS}`, 'key']);
     expect(order.indexOf('unglow')).toBeGreaterThan(order.indexOf('key', at));
+    expect(order.some((o) => o.startsWith('veil'))).toBe(false);
+    expect(after).toBe(' '.repeat(15));
+  });
+
+  it('fades the view in Remastered: to black, the rune in, held, the letters in, the key, to black, the shrine back', async () => {
+    const { order, glows, word, after } = await revealed('standard', 'modern-pc');
+    const letter = (v: number): string => data.exe.codex.infinity.charAt(v).toUpperCase();
+    expect(word).toBe(`${letter(0)}   ${letter(2)}          `);
+    expect(glows[0]).toEqual({ rune: true, letters: [[32, 168, 8, 8]], reveal: { runeMs: 1000, holdMs: 3000, lettersMs: 1000 } });
+    const at = order.indexOf('veil 1 1000');
+    expect(order.slice(at)).toEqual([
+      'veil 1 1000', // the shrine to black
+      'sleep 1000',
+      'glow', // the rune in (1 s), held (3 s), the letters in (1 s), the strobe (1 s)
+      `sleep ${1000 + 3000 + 1000 + KEY_FLASH_MS}`,
+      'key',
+      'veil 1 1000', // to black again
+      'sleep 1000',
+      'unglow',
+      'draw', // the shrine drawn again under the black, the Avatar seated
+      'veil 0 1000', // and faded back in
+      'sleep 1000',
+      ...order.slice(at + 11), // the walk out
+    ]);
+    expect(order.slice(at + 11)).not.toContain('veil 1 1000');
     expect(after).toBe(' '.repeat(15));
   });
 
@@ -345,8 +372,9 @@ describe('the shrines (C_E72C)', () => {
     g.options.tileSet = 'standard';
     const glows: (RuneGlowEvent | null)[] = [];
     p.fx.runeGlow = (e) => void glows.push(e);
-    const putBack = await revealWord(g, 0, true); // the Upgrade's scene in the view
-    putBack();
+    g.options.tiles = 'pc-vga';
+    const steps = { draw: () => {}, key: async () => {}, redraw: () => {}, scene: true }; // the Upgrade's scene in the view
+    await revealRune(g, 0, steps);
     expect(glows).toEqual([{ rune: false, letters: [[32, 168, 8, 8]] }, null]);
   });
 

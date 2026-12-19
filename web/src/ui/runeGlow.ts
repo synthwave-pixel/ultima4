@@ -6,7 +6,9 @@
  * letters of the word under it that are lit - the new one, or the whole word at the eighth - glowing round the text
  * layer's own letters and strobing as the Codex's lit key does (keyFlashAt). A canvas of its own over the game's, as
  * tintFlash.ts is, shown while the reveal lasts. What glows is read off the game's canvas - the rune at the view's
- * own pixels, the letters at the screen's - so it is whatever the look and the Font setting drew.
+ * own pixels, the letters at the screen's - so it is whatever the look and the Font setting drew. In the Remastered
+ * look the view is veiled besides (viewVeil): faded to black and back, the rune up from black first and its letters
+ * after (the event's reveal).
  */
 
 import { glowFor, KEY_FLASH_MS, STARS_VIEW } from '../u4/game/codexStars.ts';
@@ -21,16 +23,28 @@ const SETTLE_MS = 300;
 const LIT = 48;
 
 interface Layers {
-  /** The halo round the rune and every lit letter; the rune's white core; the lit letters' halo alone, to strobe. */
-  halo: HTMLCanvasElement;
+  /** The halo round the rune; the rune's white core; the lit letters' halo. */
+  rune: HTMLCanvasElement | null;
   core: HTMLCanvasElement | null;
-  strobe: HTMLCanvasElement;
+  letters: HTMLCanvasElement;
   pad: number;
 }
+
+/** Black over the view, going from `from` to `to` (0-1) over `ms` from `at`. */
+interface Veil {
+  from: number;
+  to: number;
+  at: number;
+  ms: number;
+}
+
+const clamp = (k: number): number => Math.max(0, Math.min(1, k));
+const veilAt = (v: Veil | null, now: number): number => (v ? v.from + (v.to - v.from) * clamp(v.ms > 0 ? (now - v.at) / v.ms : 1) : 0);
 
 export class RuneGlow {
   private readonly overlay = document.createElement('canvas');
   private shown: { e: RuneGlowEvent; at: number } | null = null;
+  private veiled: Veil | null = null;
   private layers: Layers | null = null;
   private frame = 0;
 
@@ -41,16 +55,24 @@ export class RuneGlow {
     target.after(this.overlay);
   }
 
-  /** The reveal's glow (the rune, the letters' cells in EGA pixels), or null to put it away. */
+  /** The reveal's glow (the rune, the letters' cells in EGA pixels), or null to put it away (the veil kept). */
   show(e: RuneGlowEvent | null): void {
-    this.shown = e ? { e, at: performance.now() } : null;
+    const now = performance.now();
+    this.shown = e ? { e, at: now } : null;
     this.layers = null;
-    if (!e) {
-      if (this.frame) cancelAnimationFrame(this.frame);
-      this.frame = 0;
-      this.overlay.style.display = 'none';
-      return;
-    }
+    // Remastered's: the view up from black as the rune comes.
+    if (e?.reveal) this.veiled = { from: 1, to: 0, at: now, ms: e.reveal.runeMs };
+    this.run();
+  }
+
+  /** The view to black (1) or back from it (0) over `ms`, from wherever it stands. */
+  veil(to: 0 | 1, ms: number): void {
+    const now = performance.now();
+    this.veiled = { from: veilAt(this.veiled, now), to, at: now, ms };
+    this.run();
+  }
+
+  private run(): void {
     this.layout();
     this.overlay.style.display = 'block';
     if (!this.frame) this.frame = requestAnimationFrame((t) => this.draw(t));
@@ -75,35 +97,63 @@ export class RuneGlow {
 
   private draw(now: number): void {
     this.frame = 0;
-    const s = this.shown;
     const o = this.overlay;
     const ctx = o.getContext('2d');
-    if (!s || !ctx) return;
+    const veil = veilAt(this.veiled, now);
+    const s = this.shown;
+    if (!ctx || (!s && veil <= 0)) {
+      this.veiled = null;
+      o.style.display = 'none';
+      ctx?.clearRect(0, 0, o.width, o.height);
+      return;
+    }
     this.layout();
-    const since = now - s.at;
-    if (!this.layers || since < SETTLE_MS) this.layers = this.build(s.e);
-    const { halo, core, strobe, pad } = this.layers;
     const k = o.width / 320;
-    const [x, y] = [STARS_VIEW.x * k - pad, STARS_VIEW.y * k - pad];
+    const view: [number, number, number, number] = [STARS_VIEW.x * k, STARS_VIEW.y * k, STARS_VIEW.w * k, STARS_VIEW.h * k];
     ctx.clearRect(0, 0, o.width, o.height);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(STARS_VIEW.x * k, STARS_VIEW.y * k, STARS_VIEW.w * k, STARS_VIEW.h * k);
+    ctx.rect(...view);
     ctx.clip();
-    ctx.drawImage(halo, x, y);
-    // The letters' halo laid twice: the font's strokes, finer than the rune's, give a halo less to spread from.
-    ctx.drawImage(strobe, x, y);
-    if (core) ctx.drawImage(core, x, y);
-    // The lit letters' halo laid again, strobing, as passage granted lights the Codex's key.
-    const beat = since < KEY_FLASH_MS ? keyFlashAt(since) : null;
-    if (beat) {
-      ctx.globalAlpha = beat;
-      ctx.drawImage(strobe, x, y);
-      ctx.drawImage(strobe, x, y);
-      ctx.globalAlpha = 1;
+    if (s) this.drawGlow(ctx, s, now, k);
+    // The veil over all of it: the view to black, or up from it.
+    if (veil > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${veil})`;
+      ctx.fillRect(...view);
     }
     ctx.restore();
     this.frame = requestAnimationFrame((t) => this.draw(t));
+  }
+
+  /** The rune's glow, and the letters' - up from black after the rune's hold where the reveal fades, then strobing. */
+  private drawGlow(ctx: CanvasRenderingContext2D, s: { e: RuneGlowEvent; at: number }, now: number, k: number): void {
+    const since = now - s.at;
+    if (!this.layers || since < SETTLE_MS) this.layers = this.build(s.e);
+    const { rune, core, letters, pad } = this.layers;
+    const [x, y] = [STARS_VIEW.x * k - pad, STARS_VIEW.y * k - pad];
+    const r = s.e.reveal;
+    const lettersAt = r ? r.runeMs + r.holdMs : 0;
+    const shown = r ? clamp((since - lettersAt) / r.lettersMs) : 1;
+    const strobeAt = r ? lettersAt + r.lettersMs : 0;
+    if (rune) ctx.drawImage(rune, x, y);
+    if (core) ctx.drawImage(core, x, y);
+    // The letters' halo laid twice (the font's strokes, finer than the rune's, give a halo less to spread from), and
+    // again strobing, as passage granted lights the Codex's key.
+    const beat = since >= strobeAt && since - strobeAt < KEY_FLASH_MS ? keyFlashAt(since - strobeAt) : null;
+    ctx.globalAlpha = shown;
+    ctx.drawImage(letters, x, y);
+    ctx.drawImage(letters, x, y);
+    if (beat) {
+      ctx.globalAlpha = beat * shown;
+      ctx.drawImage(letters, x, y);
+      ctx.drawImage(letters, x, y);
+    }
+    ctx.globalAlpha = 1;
+    // The word's row still dark till its letters fade in.
+    if (shown < 1) {
+      ctx.fillStyle = `rgba(0,0,0,${1 - shown})`;
+      ctx.fillRect(STARS_VIEW.x * k, WORD_ROW * 8 * k, STARS_VIEW.w * k, 8 * k);
+    }
   }
 
   /** The glow's layers at the overlay's size, from what the game's canvas shows now. */
@@ -114,11 +164,10 @@ export class RuneGlow {
     const pad = Math.ceil(reach * 3 * k);
     const [w, h] = [Math.round(STARS_VIEW.w * k), Math.round(STARS_VIEW.h * k)];
     const rune = e.rune ? this.runeShape(w, h) : null;
-    const letters = this.letterShape(e.letters, w, h);
-    const glowOf = (shapes: (HTMLCanvasElement | null)[]): HTMLCanvasElement => {
+    const glowOf = (shape: HTMLCanvasElement): HTMLCanvasElement => {
       const c = canvas(w + pad * 2, h + pad * 2);
       const g = c.getContext('2d')!;
-      // The shadow alone (the shapes drawn off the canvas, their shadow on it): the halo round what the game drew.
+      // The shadow alone (the shape drawn off the canvas, its shadow on it): the halo round what the game drew.
       g.shadowOffsetX = c.width;
       for (const [blur, alpha] of [
         [reach * 2.2, 0.55 * strength],
@@ -126,7 +175,7 @@ export class RuneGlow {
       ]) {
         g.shadowColor = `rgba(${HALO.join(',')},${alpha})`;
         g.shadowBlur = blur * k;
-        for (const shape of shapes) if (shape) g.drawImage(shape, pad - c.width, pad);
+        g.drawImage(shape, pad - c.width, pad);
       }
       return c;
     };
@@ -135,7 +184,7 @@ export class RuneGlow {
       core = canvas(w + pad * 2, h + pad * 2);
       core.getContext('2d')!.drawImage(rune, pad, pad);
     }
-    return { halo: glowOf([rune, letters]), core, strobe: glowOf([letters]), pad };
+    return { rune: rune && glowOf(rune), core, letters: glowOf(this.letterShape(e.letters, w, h)), pad };
   }
 
   /** The rune's lit pixels, white, at the view's own pixels (176 square) grown to `w` x `h`: the word's row left out. */

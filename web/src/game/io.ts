@@ -368,6 +368,8 @@ export interface Effects {
   codexStars?(e: CodexStarsEvent): void;
   /** Ultima IV's rune revealed at an elevation, in Enhanced (runeReveal.ts): the glow over the view, or null for none. */
   runeGlow?(e: RuneGlowEvent | null): void;
+  /** The view faded to black (1) or back from it (0) over `ms`, from wherever it stands (runeReveal.ts, Remastered). */
+  viewVeil?(to: 0 | 1, ms: number): void;
   /**
    * Ultima IV's coloured flash in Enhanced (sounding.ts colourFlash): the view (or the whole screen) washed in `colour`
    * (0xRRGGBB; 'dark' a fade to black and back, Humility's) as a Codex answer's flash is, rising and falling away.

@@ -80,7 +80,18 @@ const OVER_VIEW = [
 ];
 const VIEW_RIGHT = 8 + 11 * 16 - 1;
 /** The effects that draw nothing: they settle no glide. */
-const QUIET_EFFECTS = new Set(['page', 'pageNow', 'keepScreen', 'emit', 'dungeonTint', 'readInk', 'readSign', 'codexStars', 'runeGlow']);
+const QUIET_EFFECTS = new Set([
+  'page',
+  'pageNow',
+  'keepScreen',
+  'emit',
+  'dungeonTint',
+  'readInk',
+  'readSign',
+  'codexStars',
+  'runeGlow',
+  'viewVeil',
+]);
 /** An object's methods, wrapped by name (Screen.settling). */
 type Calls = Record<string, unknown>;
 
@@ -1043,6 +1054,10 @@ export class Screen implements Platform {
       runeGlow: (e) => {
         this.runeGlows ??= new RuneGlow(this.canvas);
         this.runeGlows.show(e);
+      },
+      viewVeil: (to, ms) => {
+        this.runeGlows ??= new RuneGlow(this.canvas);
+        this.runeGlows.veil(to, ms);
       },
       codexStars: (e) => {
         this.stars ??= new CodexStarsOverlay(this.canvas, () => {

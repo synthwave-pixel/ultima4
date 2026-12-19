@@ -21,6 +21,17 @@ earns one letter of INFINITY, and that the eighth completes the word.
 3. At the eighth elevation, the whole word is white and glowing (and strobes once), not just its last letter.
 4. Input waits until the animation has played; then any key continues, as now.
 
+### The Remastered look's fades (the owner's, 2026-12-18, after the first build's video)
+In the Remastered look (Enhanced, modern-pc) only - the other Enhanced looks keep the instant reveal above - the play
+area (the view; the panel and the log stay) goes through a timeline:
+1. After the key that follows the partial Avatarhood lines: the shrine fades to black over 1 s.
+2. The rune fades in over 1 s, its glow rising with it.
+3. It holds alone for 3 s.
+4. The letters fade in over 1 s, their glow with them.
+5. The new letter strobes (the whole word at the eighth), then a key is waited for; keys pressed before are dropped.
+6. On the key, the view fades to black over 1 s, then the shrine (the Avatar seated) fades back in over 1 s, and the
+   Avatar walks out as before.
+
 ## Approaches considered
 - **An overlay like the Codex's (chosen):** draw the glow and the strobe on the screen's overlay canvas over the
   game's own pixels, as ui/codexStarsOverlay.ts does. It reuses glowFor/keyFlashAt, works in every Enhanced look, and
