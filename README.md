@@ -331,13 +331,14 @@ the player's own copy.
   arrangements of the Apple II and Commodore 64 score, composed for Origin
   Systems, rendered by the port; see
   [its notes](web/public/u4music/README.txt).
-- **The Apple II and Commodore 64 tiles** of the Apple Color, Apple //e,
-  Apple //c and C64 looks: Ultima IV's own, drawn by Origin Systems for
-  those versions (1985), read off their disks by the port's tools. They
-  remain their owners'.
+- **The Apple II and Commodore 64 tiles, title screens and story
+  pictures** of the Apple Color, Apple //e, Apple //c and C64 looks:
+  Ultima IV's own, drawn by Origin Systems for those versions (1985), read
+  off their disks by the port's tools. They remain their owners'.
 - **The Remastered look's tiles**: Ultima V's, drawn by Origin Systems
   (1988), toned as the Ultima V port draws them, and the port's own new
-  ones. They remain their owners'.
+  ones; and Ultima V's runes and lettering (its RUNES.CH and IBM.CH), which
+  the Enhanced looks letter with. They remain their owners'.
 - **The fonts** in `web/public/fonts/`: IM Fell English (Igino Marini),
   Sixtyfour (the Sixtyfour Project Authors), UnifrakturMaguntia
   (j. 'mach' wust, after Peter Wiegel) and Atkinson Hyperlegible Mono
@@ -348,11 +349,16 @@ the player's own copy.
   games' plaques, whose maker is not known, from
   [The Almighty Guru's Game Font Database](https://www.thealmightyguru.com/GameFonts/Series-Ultima.html).
 
+Ultima is a trademark of Electronic Arts. This is an independent project,
+not affiliated with or endorsed by Electronic Arts or Origin Systems; it
+plays your own copy of the game.
+
 ## Changes
 
-### v1.0.15
+### v1.0.16
 
-The apps for Windows, macOS, Linux and Android, and the web game.
+The apps for Windows, macOS, Linux and Android, and the web game: the
+public release, tested as the v1.0.15 pre-release.
 
 - **Karma, reworked for Story and Modern**: a new scale from 0, where
   talk, actions and deeds each fill their share of a virtue; the always
