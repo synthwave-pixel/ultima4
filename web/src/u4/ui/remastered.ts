@@ -50,14 +50,12 @@ export const MIRROR_FIGURES: readonly number[] = [
  * its bed (0x11A, the art map's for TIL_38) is kept for the beds of the towns and inns (u4/game/viewArt.ts).
  */
 export const ASLEEP_ART = 0x11e;
-/** Ultima V's corpse (actor tile 0x1F): Ultima IV's sleeper on a dungeon room's floor (Covetous's, Shame's), where no bed stands. */
-export const CORPSE_ART = 0x11f;
 /** Ultima V's window (0x4B): a castle's window, which 1985 draws as its one-square board (u4/game/look.ts isWindow). */
 export const WINDOW_ART = 0x4b;
 /** Ultima V's fireplace (0xBC): Lord British's hearth, which 1985 draws as a campfire (u4/game/look.ts isHearth). */
 export const FIREPLACE_ART = 0xbc;
 /** The tiles the view draws by Ultima V's number rather than by the map's rows: shipped as the map's are. */
-export const DRAWN_BY_NUMBER: readonly number[] = [ASLEEP_ART, CORPSE_ART, WINDOW_ART, FIREPLACE_ART];
+export const DRAWN_BY_NUMBER: readonly number[] = [ASLEEP_ART, WINDOW_ART, FIREPLACE_ART];
 
 /** What StandardArt.useOriginals lays under a tile, besides the sheet's manifest: the pier's water, the bridges' rivers. */
 const ORIGINALS_UNDER: Readonly<Record<number, number>> = { 0x47: 0x02, 0x6a: 0x60, 0x6b: 0x61 };
@@ -143,6 +141,8 @@ export interface U4Remastered {
   ashoreOf: Uint16Array;
   /** The sphere (4E) as evil's casters cast it: red (the owner's, 2026-12-07; fightShow.ts). */
   redSphere: number;
+  /** The remains on a dungeon room's floor (TIL_38 below ground): Ultima V's body asleep, rotted (rottedFrame). */
+  remains: number;
   /** The party's shots by kind (newArt.ts SHOTS): each frame's cell; a kind the new sheet lacks, none (4D drawn). */
   shots: Partial<Record<ShotArt, number[]>>;
   /** The figures a townswoman without a trade wears (the robes: figures.ts), each by its first two frames' cells. */
@@ -174,6 +174,26 @@ const MAGIC_BLUES = new Set([1, 3, 9, 11]);
 function reddened(v: number): number {
   const k = Math.max(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff);
   return ((v & 0xff000000) | (Math.round(k * 0.18) << 16) | (Math.round(k * 0.22) << 8) | k) >>> 0;
+}
+
+/**
+ * The rotted body's colours, by Ultima V's EGA index (the owner's, 2026-12-19): the body asleep's green tunic (2), red
+ * legs (4), brown skin (6) and grey hair (8) made a body long dead's - olive rags, dried blood, sickly grey-green skin,
+ * dark hair - so the remains on a room's floor read as something no one would step on (they block, as 1985's), and not
+ * as Ultima V's own figure.
+ */
+const ROTTED: Readonly<Record<number, number>> = { 2: 0x4a5a3a, 4: 0x5a2a20, 6: 0x8a9a70, 8: 0x3a3a3a };
+
+/** Ultima V's tile `t` (the body asleep) with its colours rotted (ROTTED), its shape and what is clear kept. */
+function rottedFrame(tiles: Uint8Array, t: number): Uint32Array {
+  const ega = indices(tiles, t);
+  const out = original(tiles, t);
+  for (let i = 0; i < CELL * CELL; i++) {
+    const c = ROTTED[ega[((i / CELL / HI) | 0) * 16 + (((i % CELL) / HI) | 0)]];
+    if (c === undefined || out[i] >>> 24 === 0) continue;
+    out[i] = ((out[i] & 0xff000000) | ((c & 0xff) << 16) | (c & 0xff00) | ((c >>> 16) & 0xff)) >>> 0;
+  }
+  return out;
 }
 
 /**
@@ -342,8 +362,10 @@ export function remasteredArt(
   const redSphere = evilFirst + Math.ceil(evilRows.length / 4) * 4;
   // The party's shots (newArt.ts SHOTS) past it, a cell each, from the new sheet where it has them.
   const shotCell = (t: number): number => redSphere + 1 + SHOT_TILES.indexOf(t);
+  // The rotted remains past the shots.
+  const remains = redSphere + 1 + SHOT_TILES.length;
   // Ultima IV's own mirror figures at their fixed cells (figures.ts), past everything else.
-  if (redSphere + SHOT_TILES.length >= FIGURE_CELLS_AT) throw new Error("remasteredArt: Ultima IV's cells reach the figures'");
+  if (remains >= FIGURE_CELLS_AT) throw new Error("remasteredArt: Ultima IV's cells reach the figures'");
   const last = FIGURE_CELLS_AT + 4 * FIGURE_ARTS.length - 1;
   const rowCells = sheetWidth / CELL;
   const grown = new Uint32Array(Math.ceil((last + 1) / rowCells) * rowCells * CELL * CELL);
@@ -440,6 +462,7 @@ export function remasteredArt(
       tileOf[r.u4] = c;
     }
   art.put(redSphere, art.figure(tileOf[0x4e]).map(reddened));
+  art.put(remains, rottedFrame(tiles, ASLEEP_ART));
   const ashoreOf = tileOf.slice();
   for (const r of ASHORE) if (r.source.kind === 'u5' || r.source.kind === 'sheet') ashoreOf[r.u4] = whole.get(r.u4) ?? r.source.tile;
   // A thing, never outlined as a figure is.
@@ -450,6 +473,7 @@ export function remasteredArt(
     tileOf,
     ashoreOf,
     redSphere,
+    remains,
     shots,
     women: [[figureCellOf('robes'), figureCellOf('robes') + 1]],
     rows: (u4) => (map[u4]?.source.kind === 'u5' ? (map[u4].source as { rows?: number }).rows : undefined),

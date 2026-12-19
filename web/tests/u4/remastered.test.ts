@@ -45,8 +45,9 @@ describe('the TILES.16 tiles the bake ships (decision 3(a): the map’s tiles an
     expect(differ, `the baked tiles differ from the map's and the mirror's at ${hex(differ)}: npm run u4bake`).toEqual([]);
   });
 
-  it('ships Ultima V\u2019s body asleep and corpse, which the view draws by number (viewArt.ts: the owner, 2026-11-28)', () => {
-    expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0x11e, 0x11f]));
+  it('ships Ultima V\u2019s body asleep, which the view draws by number and rots for a room\u2019s remains (viewArt.ts: the owner, 2026-11-28, 2026-12-19)', () => {
+    expect(shippedTiles(manifest)).toEqual(expect.arrayContaining([0x11e]));
+    expect(shippedTiles(manifest)).not.toContain(0x11f); // the corpse no longer drawn
   });
 
   it('ships Ultima V\u2019s window and fireplace, a castle’s window and hearth by number (the owner, 2026-12-08)', () => {
