@@ -349,9 +349,9 @@ the player's own copy.
   games' plaques, whose maker is not known, from
   [The Almighty Guru's Game Font Database](https://www.thealmightyguru.com/GameFonts/Series-Ultima.html).
 
-Ultima is a trademark of Electronic Arts. This is an independent project,
-not affiliated with or endorsed by Electronic Arts or Origin Systems; it
-plays your own copy of the game.
+Ultima is a trademark of Electronic Arts. This is an independent project
+and isn't affiliated with or endorsed by Electronic Arts or Origin Systems.
+It plays your own copy of the game.
 
 ## Changes
 
