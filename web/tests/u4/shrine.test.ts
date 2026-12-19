@@ -7,6 +7,8 @@ import { U4Game } from '../../src/u4/game/game.ts';
 import { helpFor } from '../../src/u4/game/lordBritish.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
+import { revealWord, type RuneGlowEvent } from '../../src/u4/game/runeReveal.ts';
+import { KEY_FLASH_MS } from '../../src/u4/game/codexStars.ts';
 import { syncKarma } from '../../src/u4/game/karma/engine.ts';
 import { says, talkTo } from '../../src/u4/game/talk.ts';
 import * as speech from '../../src/game/speech.ts';
@@ -279,6 +281,80 @@ describe('the shrines (C_E72C)', () => {
     expect(g.s.karma[0]).toBe(0);
     // Nothing redrawn over the rune before its key (the walk out in Enhanced comes after it).
     expect(events.slice(events.indexOf('rune'), events.lastIndexOf('key'))).not.toContain('redraw');
+  });
+
+  /** Honesty elevated, with Valor before it; what the reveal did, in order, and the word's row as the glow was told. */
+  async function revealed(tileSet: 'standard' | 'original') {
+    const { g, p, view } = atShrine();
+    g.options.tileSet = tileSet;
+    g.s.karma[0] = 99;
+    g.s.karma[2] = 0; // Valor's Eighth, earned before
+    const order: string[] = [];
+    const glows: (RuneGlowEvent | null)[] = [];
+    let word = '';
+    p.fx.runeGlow = (e) => {
+      glows.push(e);
+      order.push(e ? 'glow' : 'unglow');
+      if (e) word = p.rows[21].slice(4, 19).join('');
+    };
+    p.sleep = async (...ms: number[]) => void order.push(`sleep ${ms[0]}`);
+    const waitKey = p.waitKey.bind(p);
+    p.waitKey = async () => {
+      order.push('key');
+      return waitKey();
+    };
+    steps(g, p, ['Honesty', '3', 'Ahm', 'Ahm', 'Ahm', Pad.A, Pad.A]);
+    await shrine(g, view, HONESTY);
+    expect(g.s.karma[0]).toBe(0);
+    return { order, glows, word, after: p.rows[21].slice(4, 19).join('') };
+  }
+
+  it('reveals the rune’s letter in Enhanced: the word under it, the glow told, played through before the key', async () => {
+    const { order, glows, word, after } = await revealed('standard');
+    // Honesty's letter new and Valor's earned, each in its virtue's place, a space between; the rest blank.
+    const letter = (v: number): string => data.exe.codex.infinity.charAt(v).toUpperCase();
+    expect(word).toBe(`${letter(0)}   ${letter(2)}          `);
+    // The rune glows (the Remastered look: a rune on black) and the new letter alone strobes.
+    expect(glows[0]).toEqual({ rune: true, letters: [[32, 168, 8, 8]] });
+    // The strobe played through before the key is read, the glow and the word put away after it.
+    const at = order.indexOf('glow');
+    expect(order.slice(at, at + 3)).toEqual(['glow', `sleep ${KEY_FLASH_MS}`, 'key']);
+    expect(order.indexOf('unglow')).toBeGreaterThan(order.indexOf('key', at));
+    expect(after).toBe(' '.repeat(15));
+  });
+
+  it('lights the whole word at the eighth elevation', async () => {
+    const { g, p, view } = atShrine();
+    g.options.tileSet = 'standard';
+    g.s.karma.fill(0);
+    g.s.karma[0] = 99;
+    const glows: (RuneGlowEvent | null)[] = [];
+    let word = '';
+    p.fx.runeGlow = (e) => {
+      glows.push(e);
+      if (e) word = p.rows[21].slice(4, 19).join('');
+    };
+    steps(g, p, ['Honesty', '3', 'Ahm', 'Ahm', 'Ahm', Pad.A, Pad.A]);
+    await shrine(g, view, HONESTY);
+    expect(word.replace(/ /g, '')).toBe(data.exe.codex.infinity.toUpperCase());
+    expect(glows[0]?.letters).toHaveLength(8);
+  });
+
+  it('glows no rune over the VGA look’s scene, the letters still', async () => {
+    const { g, p } = atShrine();
+    g.options.tileSet = 'standard';
+    const glows: (RuneGlowEvent | null)[] = [];
+    p.fx.runeGlow = (e) => void glows.push(e);
+    const putBack = await revealWord(g, 0, true); // the Upgrade's scene in the view
+    putBack();
+    expect(glows).toEqual([{ rune: false, letters: [[32, 168, 8, 8]] }, null]);
+  });
+
+  it('shows Retro’s rune as 1985: no word, no glow', async () => {
+    const { glows, word, order } = await revealed('original');
+    expect(glows).toEqual([]);
+    expect(word).toBe('');
+    expect(order).not.toContain(`sleep ${KEY_FLASH_MS}`);
   });
 
   it('spends nothing where the party has heard no mantra to chant (review)', async () => {
