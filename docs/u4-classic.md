@@ -19,7 +19,7 @@ they differ, one of three things is true:
   in every mode, and the other version usually shows what was meant.
 - **They differ by design** - each does it its own way, and both work.
   Classic takes the Apple II's, the version the game was written on first,
-  unless the owner ruled otherwise (two rulings, below).
+  unless the owner ruled otherwise (the rulings below).
 - **Both share a bug.** It is fixed in every mode, the remaster's fix taken
   where it had one.
 
@@ -60,7 +60,7 @@ healer who could not be reached, a horse left in a town that took a
 townsman's place, the mystic arms that could be found again for more
 experience while readied, and many more ([Fixing 1985](fixing-1985.md)).
 
-## The owner's two rulings
+## The owner's rulings
 
 - **An angered townsman's margin** - how often one turns on the party - is
   the PC's, not the Apple II's: the one place Classic takes the PC's design
@@ -68,6 +68,9 @@ experience while readied, and many more ([Fixing 1985](fixing-1985.md)).
 - **Experience.** Both versions give a kill's worth to the one who struck
   it; Classic keeps that. (Modern and Story share it, and pay the quest's
   milestones too: [Modern and Story](u4-modern.md).)
+- **The remains in five dungeon rooms** (Covetous, Deceit, Destard,
+  Hythloth, Shame) are walked over, as in the other modes; 1985 blocked them,
+  and no one wanted that (2026-12-19).
 
 ## What every mode shares
 

@@ -23,6 +23,11 @@ tied to turns). Each holds a test in `web/tests/u4/` (world, moongates, wanderer
   below); Summon a ship serves a party with no other (Cheats). Ships and the lake as a whole - the whirlpool's carrying,
   ships left on the lake, more than one ship, the pirates the only source, the hull - are kept for the owner's later
   look (`docs/u4-walkthrough-audit.md`, After 12d).
+- **Ship help (the owner's, 2026-12-19: Story and Modern).** Ultima III's port's: a party on the coast (on foot or
+  horseback beside sailing water) with no ship and no pirate within 16 squares, its Avatar past the second level, is
+  sent a pirate on the sea 7 to 12 moves of water off, out of the view and inside the window; then none for 150 turns
+  (shipHelp.ts, called before C_5851's roll). With the four wanderers' slots taken it replaces the creature farthest
+  off. Classic spawns as 1985. Playtest F36.
 
 ## Towns (plan 3)
 
@@ -945,6 +950,11 @@ answers), on Ultima V's map made every game's upstream (ultima5 PR #34, `docs/up
 map is the port's (1985 had Peer and View alone); every line on it is the port's own shapes, nothing of the game's.
 Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms, virtue).
 
+- **The remains on a room's floor (the owner's, 2026-12-19: every mode).** Five rooms hold 1985's sleeper (TIL_38) on
+  their floor as remains: Covetous 0, Deceit 12, Destard 9, Hythloth 5, Shame 1 - thirteen squares. 1985 blocked them
+  (U4_COMBB.C); here, in a room's fight, the party, the walking foes and auto combat step on them and shots pass over
+  (battle.ts standable, combat.ts unstruck). None closes a way through its room. A bed elsewhere - a town's, the inn
+  ambush's - still blocks. Playtest F12, issue #20.
 - **The dungeon map (the port's, decision 7: every mode).** Ultima V's map over the line view: in the view's corner,
   over the whole view, or off (Settings' Appearance "Dungeon map", Corner by default; and A's "Map:" line below, no
   turn, as it was before Ultima IV had a Pause menu; Appearance's Dungeon map line sets the same). It shows the cells the view has shown (`dungeonView.ts shownCells`: each
