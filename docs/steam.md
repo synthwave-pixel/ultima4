@@ -1,5 +1,7 @@
 # Steam
 
+> **Ultima V's Steam notes**, kept from the shared template so merges from the ultima5 repository stay clean. For Ultima IV see the [README](../README.md) and [What is new in Ultima IV](u4-features.md).
+
 The desktop app works with Steam in two ways:
 
 - **You own [Ultima V on Steam](https://store.steampowered.com/app/3067520/)**:

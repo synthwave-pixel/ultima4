@@ -41,7 +41,7 @@ others reasonable, every mode, pad-only tests, docs/fixing-1985.md.
 
 ---
 
-## Upstream (ultima5 worktree `/Users/will/src/synthwave-pixel/ultima5/.claude/worktrees/game-prompt-seams`)
+## Upstream (an ultima5 worktree, `game-prompt-seams`)
 
 ### Task 1: The page asks the game: GameCore.pairsWays, passRepeats, sailsInTwos
 

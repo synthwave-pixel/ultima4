@@ -122,9 +122,33 @@ Avatar is always member 0.
 4. **The rule set** the game was played under is `settings.rules`
    (`classic`, `story`, `modern`), should the Ultima V port want to carry it
    over.
-5. **Everything else in the export** (`monsters`, `journal`, `karma`'s
-   meters, `quests`, `fog`, the dungeon state...) is this port's own and not
-   part of the transfer.
+5. **The port's own extra fields** that the Ultima V port may import (the
+   looks, the mantras learnt, the notes, the settings) are listed below.
+
+## Beyond 1985: what this port's export adds
+
+1985's Ultima V could only read what Ultima IV kept. This port keeps a good
+deal more beside `PARTY.SAV`, and the owner wants the Ultima V port able to
+import the parts that make sense (owner, 2026-12-19) - the Avatar's and the
+companions' looks, and what the player has learnt, such as the mantras.
+These fields are part of the contract too: their names and shapes stay as
+below, or change with a note here.
+
+| Export key                                                | Shape                                                                                                                               | What it holds                                                                                                                                                                                                                | For the Ultima V port                                                                                                                        |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appearance`                                              | `{ figure, skin, hair, main, trim }`, numbers (`web/src/game/appearance.ts` `Appearance`)                                           | The Avatar's chosen look in Remastered: indexes into `FIGURES`, `SKIN`, `HAIR`, and `HUES` for the clothes and trim                                                                                                          | The same type and tables as the Ultima V port's own (shared `game/appearance.ts`): import as is, through `validAppearance`                   |
+| `companions`                                              | `{ [name]: Appearance & { v } }` (`companionLookToSave`; read with `companionLookFromSave`)                                         | Each companion's look as the mirror left it, **keyed by name**: Mariah, Iolo, Geoffrey, Jaana, Julia, Dupre, Shamino, Katrina. `v` is the look format's version (2); `figure` -1 (`TRADE_FIGURE`) means their trade's figure | Ultima V keeps companions' looks by name the same way (`GameCore.companionLooks`), and all eight are Ultima V companions too: import by name |
+| `words.known`                                             | `string[]` (`web/src/game/words.ts` `WordData`)                                                                                     | Every word the player has learnt, as first heard. **A mantra is known once its word is here whole** (`journalPages.ts` `mantraHeard`: the eight mantras are Ultima IV's shrine mantras from its data)                        | Ultima V's shrines use the same eight mantras: mark those known                                                                              |
+| `words.heard`, `words.labels`                             | `string[]`, `[stub, word][]`                                                                                                        | Which townsfolk keywords have been answered, by Ultima IV map and record                                                                                                                                                     | Ultima IV's own; no Ultima V meaning                                                                                                         |
+| `karma.elevated`                                          | `boolean[8]` (`karma/record.ts`)                                                                                                    | Each virtue elevated, in the virtue order of `PARTY.SAV`; equal to its karma byte being 0                                                                                                                                    | The same fact as the Avatar test, per virtue                                                                                                 |
+| `karma.starts`                                            | `number[8]`                                                                                                                         | The gypsy's picks: 2.5 a pick of each virtue (Story/Modern's starting karma)                                                                                                                                                 | Which virtues the player's character was drawn to, should Ultima V want it                                                                   |
+| `journal.syllables`, `journal.shrines`, `journal.visions` | `number[]` (`journal.ts` `JournalState`)                                                                                            | The Word of Passage's syllables heard (0-2), the shrines come to, the visions seen                                                                                                                                           | Ultima IV's quest; at most a flavour of what was done                                                                                        |
+| `notes`                                                   | `{ who, where, text, date }[]` (`web/src/game/gameCore.ts` `Note`)                                                                  | The player's own notes                                                                                                                                                                                                       | The same type as Ultima V's notes: could be carried over                                                                                     |
+| `settings`                                                | `SavedSettings` (`web/src/u4/game/savedSettings.ts`, the game's own settings: rules, look, input, font, dialog, sound and the like) | How the player plays                                                                                                                                                                                                         | Shared option names with the Ultima V port's: could seed its settings (the rule set above all)                                               |
+
+Everything else in the export (`monsters`, `outmonst`, `mapped`, `fog`,
+`quests`, the dungeon state, the rest of `karma` and `journal`, `virtue`,
+`tipsShown`) is this port's own play state and not offered.
 
 ## In the code
 
@@ -136,3 +160,4 @@ seen as a change to Ultima V's import:
 - `web/src/u4/game/saves.ts` - `serializeU4`'s `save` field.
 - `web/src/u4/game/experience.ts` - the cap's effect on Ultima V's level.
 - `web/src/u4/game/karma/engine.ts` - `elevate` zeroing the byte.
+- `web/src/u4/game/saves.ts` `serializeU4` - the extra fields above.

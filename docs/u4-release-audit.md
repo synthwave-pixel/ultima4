@@ -1,5 +1,7 @@
 # Ultima IV's release: an audit for step 13
 
+> **Status (2026-12-19):** sections 0-9 describe the state on 2026-11-21 and are history now - Ultima IV builds as itself, the release workflow has run (v1.0.2 to v1.0.15 as pre-releases), and the player documentation exists. Section 10 tracks what is still open; the public release itself (the repository public, Pages on, the Flatpak signing key) is the owner's.
+
 2026-11-21. For the owner and the writer of step 13 ("Release. Desktop, Android (new app id), Steam (app 3067510 and
 its Mac launch, Cloud on `*.SAV`), Flatpak, Pages", `docs/superpowers/specs/2026-11-17-ultima4-port-design.md`, order
 of work step 13; the goals' "The same platforms and release machinery as Ultima V: web/PWA, Windows, macOS, Linux

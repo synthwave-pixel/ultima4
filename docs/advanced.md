@@ -71,7 +71,8 @@ With `--no-auto-update`, every desktop build behaves like the last two rows.
       flatpak permission-set flatpak updates com.synthwavepixel.<game> yes
 
   Discover updates it too, with your other Flatpaks
-  ([how the Flatpak updates itself](flatpak-updates.md)).
+  ([how the Flatpak updates itself](flatpak-updates.md), written for
+  Ultima V: the same steps with Ultima IV's id, `com.synthwavepixel.ultima4`).
 - **After an update**, the first start shows what's new in that release.
 - **Test builds** (pre-releases) are never offered as updates.
 - **Offline**, or with GitHub down, nothing is shown; the game tries again
@@ -164,7 +165,7 @@ the installer asks for, and the Upgrade's files if you have them), and
 beside them an `index.json` naming them, a JSON list of their names
 relative to `gamedata/`:
 
-    ["FIRST.DAT", "SECOND.DAT", "MUSIC.XMI", ...]
+    ["AVATAR.EXE", "WORLD.MAP", "PARTY.SAV", ...]
 
 The scan reads `gamedata/index.json` and fetches each file it names, then
 checks them as any other copy. A site with no index, or one that answers

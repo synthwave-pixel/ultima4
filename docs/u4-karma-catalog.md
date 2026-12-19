@@ -1,5 +1,7 @@
 # Ultima IV karma catalog: words, actions and deeds for each virtue (Story and Modern) - proposal
 
+> **Superseded (2026-12-18):** the Story/Modern karma was reworked; see `docs/superpowers/specs/2026-12-18-u4-karma-rework-design.md`. Kept for the history of the design.
+
 2026-11-29. A proposal to edit, not a decision. It builds on `docs/u4-karma-analysis.md` (where the dialog
 references come from) and the owner's direction: each virtue's karma is three pools - **word** (dialog), **action**
 (in-game choices), **deed** (quest progress) - of a 33-point budget each, every pool with a balanced set of ways up,

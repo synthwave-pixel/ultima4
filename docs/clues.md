@@ -1,5 +1,7 @@
 # Ultima V clue guide
 
+> **Ultima V's clue guide**, kept from the shared template so merges from the ultima5 repository stay clean. For Ultima IV see the [README](../README.md) and [What is new in Ultima IV](u4-features.md).
+
 ```text
  ____  ____   ___ ___ _     _____ ____  ____  _ 
 / ___||  _ \ / _ \_ _| |   | ____|  _ \/ ___|| |

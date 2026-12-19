@@ -1,6 +1,6 @@
 # Rune reveal at elevation (Enhanced) — short design
 
-**Status:** confirmed by the owner with a mockup, 2026-12-18; built on feat/rune-reveal.
+**Status:** confirmed by the owner with a mockup, 2026-12-18; built on feat/rune-reveal, merged to main (176fb6dd).
 
 ## Why
 1985's rune visions are small, faint grey pictures, five shared across eight shrines. Players don't read them as

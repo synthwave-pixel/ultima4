@@ -1,5 +1,7 @@
 # Ultima IV's karma pilot: Story and Modern under the new karma, Classic's regression
 
+> **Before the rework:** this pilot ran on the first Story/Modern karma (2026-11-30); the karma was reworked on 2026-12-18 (`docs/superpowers/specs/2026-12-18-u4-karma-rework-design.md`) and experience on 2026-12-19.
+
 Task 13 of the modern-karma plan (`docs/superpowers/specs/2026-11-29-u4-modern-karma-design.md`), 2026-11-30. The
 pilot (`web/tools/pilot/u4/bot.js`) played a full run from the title in each of the three modes at once, each in its
 own headless page (Playwright, a fresh context each: no shared save or log), against the worktree's dev server. The

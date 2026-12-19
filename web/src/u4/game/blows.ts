@@ -97,8 +97,8 @@ export function killXp(power: number): number {
 /**
  * XP_inc: the experience to the killer (Classic, as both 1985 versions). With Story and Modern each living member short
  * of the cap has the kill divided among them, rounded up (the owner's, 2026-12-04: docs/superpowers/specs/
- * 2026-12-04-u4-quest-xp-design.md - rounded down, the rest the killer's, a party of eight gave each about a point a
- * kill); a member at the cap leaves their share to the others, and Story shares as Modern (the owner's, 2026-12-19:
+ * 2026-12-04-u4-quest-xp-design.md - first rounded down with the rest the killer's, changed as a party of eight then
+ * gave each about a point a kill); a member at the cap leaves their share to the others, and Story shares as Modern (the owner's, 2026-12-19:
  * docs/superpowers/specs/2026-12-19-u4-quest-xp-levels-design.md). Every rule set stops at the cap (experience.ts:
  * 6400), so Classic's killer at it gains nothing.
  */

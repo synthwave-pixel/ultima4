@@ -2,6 +2,8 @@
 
 The owner's, 2026-12-04. Approved in conversation; the numbers below are the owner's last revision.
 
+> **Superseded in part (2026-12-19):** the milestones stay, but their flat amounts gave way to fractions of a level, Story's kills became shared, and experience stops at 6,400: `docs/superpowers/specs/2026-12-19-u4-quest-xp-levels-design.md`.
+
 ## Why
 
 Computer Gaming World's review of Ultima IV, in the game's own day, made the point that its experience should have come

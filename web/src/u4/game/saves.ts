@@ -89,6 +89,8 @@ export function serializeU4(g: U4Game): U4SaveData {
     notes: g.notes,
     words: g.words.encode(),
     tipsShown: [...g.tipsShown],
+    // The looks, the words learnt (the mantras among them), karma's elevated and starts, the notes and the settings are
+    // offered to the Ultima V port's import too (docs/u4-to-u5-transfer.md, "Beyond 1985"): keep their names and shapes.
     appearance: g.appearance,
     companions: Object.fromEntries([...g.companionLooks].map(([name, look]) => [name, companionLookToSave(look)])),
     virtue: g.virtue,

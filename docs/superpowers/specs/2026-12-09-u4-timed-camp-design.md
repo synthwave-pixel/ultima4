@@ -1,6 +1,6 @@
 # Ultima IV: timed camp (Hole up) — design
 
-Status: proposal, 2026-12-09. Not built.
+Status: proposal, 2026-12-09; built since (ebe1d9ff and its follow-ups).
 
 ## Why
 

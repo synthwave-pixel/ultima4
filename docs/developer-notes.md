@@ -1,5 +1,7 @@
 # Developer notes
 
+> **For Ultima IV:** this page is the engine's notes, shared with the ultima5 repository (kept as it is there, so merges stay clean). In this repository the game files go in `gamedata/ultima4/` (the Upgrade's in `gamedata/ultima4/upgrade/`, Steam's in `gamedata/steam-ultima4/`), Ultima IV's code is `web/src/u4/` (the app's game, ported from `reference/u4-decompiled`), its tests run with `npm run test:u4`, and the dev server puts the game on `window.u4`. Ultima IV's own documents: [Fixing 1985](fixing-1985.md), [the features](u4-features.md), [the U4 -> U5 transfer](u4-to-u5-transfer.md).
+
 Building, testing and finding your way round the code. For playing the
 game, see the [README](../README.md).
 

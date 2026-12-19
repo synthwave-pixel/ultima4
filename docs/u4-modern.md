@@ -79,7 +79,12 @@ still so: nothing in Modern requires you to look at how you stand.
   becomes Steal), which tells the player without changing the game. Modern
   does the same here.
 - **Story asks first** before an act would lose an Eighth already won.
-- **The karma is kept a new way.** 1985 moved each virtue up and down with
+- **The karma is kept a new way** (reworked 2026-12-18: each virtue from 0
+  to 99 by what you say, do and achieve, about two thirds of what it offers
+  being enough; the "always", "never" and Avatar questions cost nothing,
+  companions' questions carry no karma, and the journal lists each wrong
+  with its cost and remedy - [in full](u4-features.md#the-journal-and-the-virtues)).
+  1985 moved each virtue up and down with
   every act, and a patient player could raise one by repeating a small kind
   act. Modern and Story keep a record instead: most of each virtue comes
   once, from what you say, do and achieve in the quest; the victories and

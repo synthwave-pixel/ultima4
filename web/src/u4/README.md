@@ -1,8 +1,8 @@
 # web/src/u4: Ultima IV's foundation
 
 Readers and formats for MS-DOS Ultima IV, built beside the Ultima V engine (the design's step 1,
-`docs/superpowers/specs/2026-11-17-ultima4-port-design.md`). **The app does not use them yet**: the cut-over plan
-(step 2) puts a U4 game on them. Tested by `npm run test:u4` (`web/tests/u4/`) against `gamedata/ultima4` and
+`docs/superpowers/specs/2026-11-17-ultima4-port-design.md`). The app's Ultima IV game is built on them (the
+cut-over, step 2, is done). Tested by `npm run test:u4` (`web/tests/u4/`) against `gamedata/ultima4` and
 `gamedata/steam-ultima4`.
 
 | Module               | Reads                                                                         | From the original                                    |

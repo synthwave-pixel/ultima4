@@ -31,7 +31,10 @@ Eight looks (Appearance → Look), each its own tiles and dungeon:
 
 Every period look draws its own machine's dungeon in lines, as that
 machine did. The story's pictures, the gypsy's cards, the visions and the
-ending are 1985's EGA pictures in every look. Switching to Retro while in
+ending are each machine's own where the player's files have them - the
+CGA's pictures in CGA, the C64's and the Apple's in theirs, the Upgrade's
+256-colour ones in Upgrade VGA (2026-12-15) - and 1985's EGA pictures in
+the rest. Switching to Retro while in
 Remastered asks first, then changes to PC EGA.
 
 Appearance also sets the status letters, the font (SixtyFour, a legible
@@ -66,7 +69,7 @@ as 1985 did. A dungeon's map is as it was, but for its symbols' colours:
 on the Retro screen each is drawn in the colour 1985's charset gives it
 (2026-12-18), in the PC's EGA the party red and an orb blue among grey,
 in its CGA the party cyan and an orb magenta, the looks with no PC charset
-of their own (Upgrade VGA, the C64's, the Sharp's) the EGA's, the Apple's
+of their own (Upgrade VGA, the C64's) the EGA's, the Apple's
 one colour as the Apple drew. It still repeats round the party as the
 level wraps, as 1985's did; the Enhanced screen draws each square once.
 
@@ -141,6 +144,13 @@ robed in black. The party's shots are drawn by weapon: a sling's stone,
 an arrow pointing its way, a spinning dagger or magic axe (out and
 back), flaming oil's sparks. Retro keeps 1985's tiles.
 
+- **The runes** (Enhanced, 2026-12-18): at an elevation the virtue's rune
+  glows and its letter joins INFINITY under it, the word built up over
+  the game; Remastered fades to black and back round it.
+- **The remains on a dungeon room's floor** (Remastered, 2026-12-19): drawn
+  as a body long dead, which no one would step on - they block, as in 1985 -
+  where Ultima V's red corpse splatter looked like floor.
+
 ## Sound and music
 
 The DOS game had the PC speaker and no music. The engine plays the
@@ -158,7 +168,7 @@ The music and the effects each have their own level.
 - **A menu of what you can do here.** A (or Enter) offers what makes sense
   where you stand: Enter at a town's gate, Board on a ship's square or the
   balloon's (Mount horse on a horse's), Open or Jimmy beside a door, Talk
-  beside someone, Get chest on a chest, Climb or Descend on a ladder, and
+  beside someone, Get chest (first on the menu) on or beside a chest, Climb or Descend on a ladder, and
   always Cast, Peer at a gem (greyed without one), Mix, Search, Look,
   Locate (in Britannia, with a sextant), Use, Camp, Ready, Wear, Stats,
   Journal and Map. B passes a turn, so the menu has no Pass; the virtues
@@ -347,6 +357,15 @@ The music and the effects each have their own level.
   choose - no card is chosen for you. Both cards are in greys until
   one is lit, then the lit card is in colour.
 
+- **Fights' menu** (2026-12-18): the Attack lines lead where a foe is in
+  reach, then Cast, Use and Ready; Ready opens on the weapon the member
+  holds, and taking it again spends no turn, so a run of presses never
+  leaves anyone bare-handed.
+- **Aloft** (2026-12-18): Cast (Winds) leads the menu, the balloon's only
+  steering, where someone can cast it.
+- **Horses** (2026-12-18): a direction held keeps a gallop going, on
+  keyboard and controller.
+
 ## The journal and the virtues
 
 - **The journal** (A → Journal; no turn) fills in as you play and is kept
@@ -364,9 +383,24 @@ The music and the effects each have their own level.
   virtue, doors and chests, dungeons, travel, saving, the quest), the
   shops' towns from your game files and hunger and poison by the rules
   you play, then advice for the way.
-- **Virtues** (A → Virtues; no turn): the eight, each with how far you
+- **Virtues** (the Journal's Virtues page; no turn): the eight, each with how far you
   have come in it in a word, and an ankh for an Eighth won. Never a number.
-- **Karma for Story and Modern (2026-11-30).** Each virtue rises by what
+- **Karma for Story and Modern, reworked (2026-12-18).** Each virtue
+  starts at 0 (a little more for the gypsy's picks) and climbs to 99 for
+  its Eighth from three parts - what you say (a fifth), what you do and
+  what you achieve in the quest (two fifths each) - where a part can run
+  past full, up to twice, and the extra counts, so about two thirds of what a virtue
+  offers, in any mix, reaches 99. Wrongs can take a virtue below 0, and
+  companions refuse a party that low. The "always" and "never" questions
+  and the Avatar's own questions no longer cost anything, and companions'
+  questions carry no karma. Questions that do carry karma are asked with
+  their two answers side by side, neither chosen for you. Taking a
+  dungeon to its deepest level is a Valor deed, Spirituality's shrine
+  cycles and moongates count double, and a reagent seller shorted refuses
+  to sell until paid back. The journal lists each wrong with what it cost
+  and how to put it right. Classic keeps 1985's karma and sends you to
+  Hawkwind instead of the journal's karma pages.
+- **Karma for Story and Modern (2026-11-30, the first version).** Each virtue rises by what
   you say, what you do and what you achieve in the quest, and most of it
   pays once: no repeating an act for karma, and no timers. Valor,
   Justice and Honor also rise by the fights of ordinary play - victories,

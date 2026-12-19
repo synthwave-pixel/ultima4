@@ -1,6 +1,6 @@
 # Ultima IV: Quest of the Avatar
 
-![Ultima IV: Quest of the Avatar, 1985 to 2026 - Lord British's castle by the sea, the Avatar at its gate, in the Remastered look](docs/banner.png)
+![Lord British's castle by the sea, the Avatar at its gate, in the Remastered look](docs/banner.png)
 
 _A new engine for the 1985 MS-DOS game, in TypeScript, for the browser,
 the desktop, the Steam Deck and Android. Like OpenMW for Morrowind, it
@@ -206,8 +206,8 @@ she reads in you.
   who you have met, and the clues townsfolk have given, with who said each
   and where. Y on a line gives a hint: where to go and whom to ask, never
   the answer itself. Its last line, Tips, is for a new player.
-- **Virtues**: how far you have come in each of the eight, in words, never
-  a number.
+- **Virtues** (the Journal's Virtues page): how far you have come in each
+  of the eight, in words, never a number.
 
 or open the Pause menu (Escape, Start, or the pause button on the touch
 pad), where **Cheats** help with the grind if you would rather skip it.
@@ -271,7 +271,7 @@ the highlights:
   their karma rewards what you do, Quick fights take the chore out of
   weak monsters, and auto combat fights as the Avatar would.
 - **Your own Avatar** (Remastered): your choice of figure, skin, hair and
-  clothes, changed again from Mirror on the command menu in any town.
+  clothes, changed again at any armourer (Change looks).
 - **The 1985 game's bugs fixed**, in every mode: karma that could wrap
   round to nothing, totals that wrapped, a healer that could not be
   reached, a horse left in a town that took a townsman's place, and many
@@ -350,8 +350,7 @@ the player's own copy.
 
 ### v1.0.15
 
-A pre-release for testers: the apps for Windows, macOS, Linux and Android;
-the web game is not updated with this release.
+The apps for Windows, macOS, Linux and Android, and the web game.
 
 - **Karma, reworked for Story and Modern**: a new scale from 0, where
   talk, actions and deeds each fill their share of a virtue; the always

@@ -1,5 +1,7 @@
 # Ultima IV karma: analysis for a word / action / deed model (Story and Modern)
 
+> **Superseded (2026-12-18):** the Story/Modern karma was reworked; see `docs/superpowers/specs/2026-12-18-u4-karma-rework-design.md`. Kept for the history of the design.
+
 2026-11-29. Analysis only: nothing in the game changed. The owner's brief: a modernized karma for Story and Modern,
 built like Ultima V's port (word = dialog, action = in-game decisions, deed = quest progress) by instrumenting Ultima
 IV's existing dialog and events - no new dialog, no map changes; Classic keeps 1985's. The owner's example: alms pay

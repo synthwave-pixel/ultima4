@@ -1,5 +1,7 @@
 # What is new, in full
 
+> **Ultima V's features page**, kept from the shared template so merges from the ultima5 repository stay clean. For Ultima IV see the [README](../README.md) and [What is new in Ultima IV](u4-features.md).
+
 Everything of the 1988 game is here: the title and character creation,
 the towns, Britannia and the Underworld, conversations and shops, combat
 and all 48 spells, the first-person dungeons and their rooms, the shrines

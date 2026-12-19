@@ -1,5 +1,7 @@
 # Fixing the 1988 game
 
+> **Ultima V's fixes to 1988**, kept from the shared template so merges from the ultima5 repository stay clean. For Ultima IV see the [README](../README.md) and [What is new in Ultima IV](u4-features.md).
+
 The port's rules come from [u5d](https://github.com/wonst719/u5d), the
 community's reconstruction of the MS-DOS *Ultima V* (v1.16, the version
 sold digitally today). Following the DOS code closely meant following its

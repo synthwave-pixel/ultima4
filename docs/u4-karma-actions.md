@@ -1,5 +1,7 @@
 # Ultima IV's actions and karma: what the controller shows, what it costs, what to flag
 
+> **Superseded (2026-12-18):** the Story/Modern karma was reworked; see `docs/superpowers/specs/2026-12-18-u4-karma-rework-design.md`. Kept for the history of the design.
+
 2026-11-29. A review of every action the player can take in the port, as the controller's menus offer them, for
 karma: what each costs today, whether the player is told, where a label or mark would tell the truth (Ultima V's
 port turned an owned thing's Get into "Steal" for this reason: Iolo's crops), and which first uses could be

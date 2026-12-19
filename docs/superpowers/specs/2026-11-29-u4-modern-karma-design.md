@@ -1,5 +1,7 @@
 # Ultima IV modern karma: word, action and deed (Story and Modern)
 
+> **Superseded (2026-12-18):** the Story/Modern karma was reworked; see `docs/superpowers/specs/2026-12-18-u4-karma-rework-design.md`. Kept for the history of the design.
+
 Owner-approved direction, 2026-11-29. The conversation's decisions, in order, are in `docs/u4-karma-catalog.md`
 rounds 1-15 and in this spec's revision of the same day; the findings behind them are in `docs/u4-karma-analysis.md`.
 This spec is what a builder plans from. Where the catalog's earlier rounds differ, this spec wins.

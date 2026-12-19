@@ -1,5 +1,7 @@
 # Ultima IV's pre-beta pilot: the three modes to the end, 2026-12-07
 
+> **Before the reworks:** run before the karma rework (2026-12-18, `docs/superpowers/specs/2026-12-18-u4-karma-rework-design.md`) and the experience rework (2026-12-19, `docs/superpowers/specs/2026-12-19-u4-quest-xp-levels-design.md`).
+
 The last full runs before beta, against main at 7a505c1 (184 commits since the karma pilot's, `docs/u4-karma-pilot.md`:
 the shared figures and dressed townsfolk, Ultima V's ranged fights, quick fights, auto combat as the Avatar, bump to
 talk, the gem's map, selling several at once, the quest's experience, and the rest). The pilot
