@@ -61,6 +61,20 @@ describe("the journal's state (journal.ts)", () => {
     expect(back.journal).toEqual(newJournalState());
   });
 
+  it('drops a save’s castle topics marked by the slot, which both floors shared; keeps the rest (playtest F04)', () => {
+    const g = new U4Game(data, new FakePlatform());
+    g.words.markHeard(1, 5, 'job'); // before 2026-12-09: the castle's slot 5, on either floor
+    g.words.markHeard(1, heardBy(3), 'job'); // by the record, as now
+    g.words.markHeard(1, 7, 'lb.12'); // Lord British's own, by his slot
+    g.words.markHeard(MOONGLOW, 5, 'job'); // another place's, one map
+    const back = new U4Game(data, new FakePlatform());
+    restoreU4(back, parseU4(JSON.stringify(serializeU4(g))));
+    expect(back.words.wasHeard(1, 5, 'job')).toBe(false);
+    expect(back.words.wasHeard(1, heardBy(3), 'job')).toBe(true);
+    expect(back.words.wasHeard(1, 7, 'lb.12')).toBe(true);
+    expect(back.words.wasHeard(MOONGLOW, 5, 'job')).toBe(true);
+  });
+
   it('notes a clue as it is said: who, where, the move; and never what is no clue', async () => {
     // Moonglow's Cromwell (record 3): his MANT answer is the Shrine of Honesty's mantra.
     const { g, r } = talkingTo(MOONGLOW, 3);

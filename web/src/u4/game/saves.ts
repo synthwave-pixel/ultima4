@@ -18,6 +18,7 @@ import { companionLookFromSave, companionLookToSave, validAppearance } from '../
 import '../ui/figures.ts'; // the shared figures placed before a saved look is read
 import { Fog, type FogData } from '../../game/fog.ts';
 import { Vocabulary, type WordData } from '../../game/words.ts';
+import { heardBy } from '../data/talk.ts';
 import { readNpcs, writeNpcs } from '../data/maps.ts';
 import { PARTY_SIZE, readParty, writeParty } from '../state/party.ts';
 import { readDungeonState, writeDungeonState } from '../state/objects.ts';
@@ -177,6 +178,10 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   g.karma = validKarmaRecord(d.karma, () => newKarmaRecord(startsForClass(g.s.members[0].cls), g.s.karma));
   if (before) migrateKarma(g);
   else dropRetired(g.karma, buildSources(g.data));
+  // Castle Britannia's topics marked by the slot, as saves before 2026-12-09 kept them: its two floors' people shared
+  // the slots, so asking one greyed another's never asked (playtest F04). Gone, once the karma has read them; marked
+  // by the record now (talk.ts topicSaid). Lord British's own (lb.) are his slot's still.
+  g.words.forgetHeard((place, npc, n) => place === 1 && npc < heardBy(0) && !n.startsWith('lb.'));
   // The live numbers kept to the rules: a save made under other rules (or before the record) swaps them here; the new
   // model's meters, live already, read again (a save from before a re-tuning).
   syncKarma(g);

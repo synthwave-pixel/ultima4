@@ -423,6 +423,14 @@ export class Vocabulary {
     this.heard.add(`${mapId}.${npc}.${n}`);
   }
 
+  /** Answers heard forgotten where `drop` says, by the place, the one who said it and the answer (a save's mending). */
+  forgetHeard(drop: (mapId: number, npc: number, n: string) => boolean): void {
+    for (const h of [...this.heard]) {
+      const [place, npc] = h.split('.', 2);
+      if (drop(Number(place), Number(npc), h.slice(place.length + npc.length + 2))) this.heard.delete(h);
+    }
+  }
+
   /** Everything another record knows, added to this one; what is learnt is never unlearnt. */
   merge(other: Vocabulary): void {
     for (const [k, word] of other.known) if (!this.known.has(k)) this.known.set(k, word);
