@@ -23,7 +23,7 @@ import { key } from '../../game/words.ts';
 import { heardBy, type TalkRecord, type Topic } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import { levelFor, lordBritish, raiseTo } from './lordBritish.ts';
-import { placeXp, QUEST_XP, questRules, questXp, xpForLevel } from './questXp.ts';
+import { placeXp, QUEST_WEIGHT, questRules, questXp, xpForLevel } from './questXp.ts';
 import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, keepsEighth } from './virtue.ts';
@@ -590,7 +590,7 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
       raiseTo(m, floor, () => g.random(0, 255));
     }
   }
-  if (s.size === 8) questXp(g, 'companions', QUEST_XP.companions, say);
+  if (s.size === 8) questXp(g, 'companions', QUEST_WEIGHT.companions, say);
   placeXp(g, s.location, say);
   return true;
 }

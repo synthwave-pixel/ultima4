@@ -159,7 +159,7 @@ describe("the journal's state (journal.ts)", () => {
   });
 
   // Experience for the quest (questXp.ts, the owner's, 2026-12-04): the Word whole, and a place's clues all heard.
-  it('pays each living member 100 for the Word of Passage whole, once (Story and Modern)', async () => {
+  it('pays each living member 0.05 of a level for the Word of Passage whole, once (Story and Modern)', async () => {
     const parts = syllables(data.exe.codex.passage);
     const { g, r } = talkingTo(LYCAEUM, 1);
     g.options.rules = 'modern';
@@ -169,12 +169,12 @@ describe("the journal's state (journal.ts)", () => {
     expect(g.s.members[0].xp).toBe(0);
     await says(g, r.yes);
     expect(g.journal.syllables.length).toBe(3);
-    expect(g.s.members[0].xp).toBe(100);
+    expect(g.s.members[0].xp).toBe(5); // the first level: 100 to the second
     await says(g, r.yes);
-    expect(g.s.members[0].xp).toBe(100);
+    expect(g.s.members[0].xp).toBe(5);
   });
 
-  it('pays each living member 25 as a place’s last clue is heard, once (Story and Modern)', async () => {
+  it('pays each living member 0.03 of a level as a place’s last clue is heard, once (Story and Modern)', async () => {
     const { g, r, slot } = talkingTo(MOONGLOW, 3);
     g.options.rules = 'modern';
     g.s.members[0].xp = 0;
@@ -189,7 +189,7 @@ describe("the journal's state (journal.ts)", () => {
     g.talkingTo = slot;
     await says(g, flow(r[clueFields(g, r).get(first)!.fields[0]]));
     expect(placeCount(g, MOONGLOW).heard).toBe(placeCount(g, MOONGLOW).all);
-    expect(g.s.members[0].xp).toBe(25);
+    expect(g.s.members[0].xp).toBe(3); // the first level: 100 to the second
   });
 
   it('hears a syllable only whole, from its keeper', async () => {

@@ -178,7 +178,7 @@ describe('the altar rooms (C_7FFD, D_261A)', () => {
     expect([g.s.location, g.s.facing, g.s.x, g.s.y, g.s.z]).toEqual([0x16, 2, 2, 1, 7]);
     expect([g.s.outX, g.s.outY]).toEqual(data.exe.places[0x16 - 1]);
     // Carried into another dungeon: disoriented (the owner's, 2026-12-11), its view faded first (fightRoom: fadeView).
-    expect(said.slice(-5)).toEqual(['Leave Room!', DISORIENTED, 'into Dungeon', data.exe.placeNames[0x16 - 1], '+100 XP']);
+    expect(said.slice(-5)).toEqual(['Leave Room!', DISORIENTED, 'into Dungeon', data.exe.placeNames[0x16 - 1], '+10 XP']);
     expect(g.dungeon!.file).toEqual(readDungeon(data.files.get('SHAME.DNG')));
     expect(g.journal.entered).toContain(0x16);
   });

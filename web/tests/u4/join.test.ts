@@ -141,18 +141,18 @@ describe('JOIN (TLK_join)', () => {
     expect([low.g.s.members[1].xp, low.g.s.members[1].maxHp]).toEqual([240, 300]);
   });
 
-  it('pays each member 100 as the last companion joins: the party whole', async () => {
+  it('pays each member 0.1 of a level as the last companion joins: the party whole', async () => {
     const { g, p } = beside(1, (g) => {
       g.options.rules = 'modern';
       g.s.size = 7; // every companion but Iolo, who waits in the last place
       const iolo = g.s.members.findIndex((m) => m.cls === 1);
       [g.s.members[iolo], g.s.members[7]] = [g.s.members[7], g.s.members[iolo]];
-      g.s.members.forEach((m) => Object.assign(m, { status: 'G', xp: 6400, maxHp: 800 }));
+      g.s.members.forEach((m) => Object.assign(m, { status: 'G', xp: 3200, maxHp: 800 })); // the seventh level: 3200 to the eighth
     });
     steps(g, p, ['Join']);
     await talkTo(g, 'E');
     expect(g.s.size).toBe(8);
-    expect(g.s.members.map((m) => m.xp)).toEqual(Array<number>(8).fill(6500));
+    expect(g.s.members.map((m) => m.xp)).toEqual(Array<number>(8).fill(3520));
   });
 
   it('lets an Avatar of an Eighth of compassion (karma 0) be joined', async () => {
