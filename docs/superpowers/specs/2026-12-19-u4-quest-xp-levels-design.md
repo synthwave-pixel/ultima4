@@ -1,4 +1,4 @@
-# Story/Modern experience: shared kills, quest XP measured in levels
+# Experience: a 6,400 cap, shared kills in Story, quest XP measured in levels
 
 Owner's decisions, 2026-12-19. Supersedes the amounts in
 `2026-12-04-u4-quest-xp-design.md`; its milestones and their ids stay.
@@ -28,7 +28,11 @@ is done**, and Story's fighting pays no more than 1985's in total.
   (elevations, dungeon bottoms).
 - Goal: the log shows one number for a milestone, and the docs say how XP is
   earned.
-- Non-goal: Classic. It stays 1985's in every respect.
+- Goal: XP stops at 6,400 in every rule set, Classic included (owner,
+  2026-12-19). Level 8 is earned there, and 1985's 9999 only suggested that
+  grinding past it was worth something.
+- Non-goal: Classic's other rules. Its kills (the striker's alone), its join
+  check and its lack of quest XP stay 1985's; the cap is its one change here.
 - Non-goal: the level thresholds, Lord British's raising, 100 HP a level,
   1985's find XP to the Avatar (100 a rune, 400 for the artifacts and each set
   of mystic arms), kill values. All unchanged in every rule set.
@@ -53,19 +57,34 @@ is done**, and Story's fighting pays no more than 1985's in total.
 
 ## Design
 
-### 1. Kills (Story)
+### 1. The cap: 6,400 in every rule set
 
-`blows.ts giveXp`: Story uses Modern's branch. Each living member gets
-`ceil(n / alive)`; a lone member gets it whole. Classic is unchanged.
+XP stops at 6,400 (`xpForLevel(8)`), replacing 9999 everywhere it is the cap:
+kills (`blows.ts`), quest XP (`questXp.ts`), 1985's finds to the Avatar
+(`search.ts`) and the cheats (`cheats.ts`). A member at 6,400 or more is
+_capped_.
 
-### 2. The join check (Story)
+- An old save's member above 6,400 keeps their number (no one loses XP) and
+  gains no more.
+- Classic: a capped striker's kill is lost, as 1985 lost a kill at 9999.
+- `docs/u4-classic.md` lists the cap among Classic's changes from 1985.
+
+### 2. Kills (Story and Modern)
+
+`blows.ts giveXp`: Story uses Modern's branch, and that branch splits a kill
+among the living members who are not capped: each gets `ceil(n / k)`, where
+`k` is how many there are. A capped member's share goes to the others; if
+every living member is capped, nothing is paid. Classic is unchanged apart
+from the cap.
+
+### 3. The join check (Story)
 
 `talk.ts`: Story takes Modern's check: the level the whole party's XP would
 give (`partyLevel`) against `100 * size + 100`, as well as the Avatar's hit
 points. Without it, shared kills would leave the eighth companion waiting on a
 level 8 Avatar. Classic keeps the Avatar's hit points alone.
 
-### 3. Quest XP in levels
+### 4. Quest XP in levels
 
 A milestone has a weight `w`, a fraction of a level. A living member at
 earned level `L` gets `round(w * gap(L))` XP:
@@ -73,8 +92,8 @@ earned level `L` gets `round(w * gap(L))` XP:
 - `L` is the level their XP earns (`levelFor(xp)`), not the level their hit
   points show. Lord British's raising lags, and the payment should not.
 - `gap(L)` is the XP from level `L` to `L + 1`: 100 at L1, 100 at L2, 200 at
-  L3, 400 at L4, 800 at L5, 1600 at L6, 3200 at L7. At L8 it stays 3200, so the
-  log still shows a number; XP still stops at 9999.
+  L3, 400 at L4, 800 at L5, 1600 at L6, 3200 at L7. A capped member gets
+  nothing, and no payment takes anyone past 6,400.
 - The level is read once per payment. A payment that crosses a level boundary
   is not split.
 - The dead get nothing, as today, and each milestone still pays once.
@@ -101,13 +120,15 @@ For example, a place at L3 pays 6 XP (25 today), and an elevation at L6 pays
 
 The late-companion catch-up (joining at the Avatar's level less two) stays.
 
-### 4. What the log says
+### 5. What the log says
 
-A milestone says `+N XP`, where N is the total paid divided by the number of
-members who were paid (the living), rounded. The words "each" go, since the
-members' amounts now differ. Kill and quick-fight messages are unchanged.
+A milestone says `+N XP`, where N is the XP actually added, divided by the
+number of members who gained any, rounded. The dead and the capped are left
+out of both. If nobody gained (all capped or dead), nothing is said. The word
+"each" goes, since the members' amounts now differ. Kill and quick-fight
+messages are unchanged.
 
-### 5. Docs
+### 6. Docs
 
 - `docs/u4-modern.md` ("Experience from the quest"): kills shared in Story
   and Modern, quest milestones worth about three levels to each member whenever
@@ -117,6 +138,8 @@ members' amounts now differ. Kill and quick-fight messages are unchanged.
   weights, with a worked example.
 - `README.md`: "Modern (the default) shares experience" becomes true of
   Story too; check the wording.
+- `docs/u4-classic.md`: the cap, as above. Also check `docs/u4-features.md`
+  and the stats screens' help for any mention of 9999.
 - `journalHints.ts`: check the companions and levels hints still read true
   for Story's join check.
 
@@ -132,6 +155,11 @@ members' amounts now differ. Kill and quick-fight messages are unchanged.
 ## How it is checked
 
 - Unit tests: Story's kill split, Story's join check, a payment at several
-  levels, the dead unpaid, the `+N XP` average, Classic unchanged.
+  levels, the dead unpaid, the `+N XP` average, Classic's rules unchanged
+  apart from the cap.
+- Cap tests, in each rule set where they apply: one member capped (their kill
+  share goes to the others), everyone capped (nothing paid, nothing said), an
+  old save's member above 6,400 (kept, gains nothing), a capped member beside
+  dead ones, and a payment that would cross 6,400 (stops at 6,400).
 - One pilot Story run, compared with today's run 5 (Avatar XP at the first
   visit to Lord British, and every member's at the end).
