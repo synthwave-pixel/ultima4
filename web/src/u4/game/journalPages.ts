@@ -10,6 +10,7 @@
  * each rune's letter on its own virtue's line once elevated - never the eight in a row.
  */
 
+import { dungeonAdvice } from './dungeonAdvice.ts';
 import { runeLetter, syllables } from '../data/codexText.ts';
 import type { U4Game } from './game.ts';
 import {
@@ -422,7 +423,8 @@ function placeLine(g: U4Game, place: number, count: { heard: number; all: number
 
 /**
  * A dungeon's line (17-24, the Abyss the last): entered, or heard of (journal.ts dungeonNotes: who named it, read with
- * A; the owner's, 2026-12-10), its stone held (D_0884's, by the dungeon); X: View, the world map on it, either way.
+ * A; the owner's, 2026-12-10), its stone held (D_0884's, by the dungeon); X: View, the world map on it, either way;
+ * and the party recommended for its push to the bottom (dungeonAdvice.ts, the owner's, 2026-12-18), entered or not.
  */
 function dungeonLine(g: U4Game, place: number): JournalLine {
   // (The Abyss's name, too long for its line beside "entered", by its last word: "The Great Stygian Abyss!", the Abyss.)
@@ -437,7 +439,7 @@ function dungeonLine(g: U4Game, place: number): JournalLine {
   const state = been ? 'Entered.' : told.length ? 'Heard of.' : 'Not yet entered.';
   return {
     ...row(name, been ? 'entered' : told.length ? 'heard' : ''),
-    note: `${state}${stone ? ' Its stone held.' : ''}`,
+    note: `${state}${stone ? ' Its stone held.' : ''} ${dungeonAdvice(d)}`,
     hint: placeHint(g, place),
     ...(read.length ? { read } : {}),
     ...(been || told.length ? { view: `place:${place}` } : {}),

@@ -23,6 +23,7 @@ import {
   type Teller,
 } from '../../src/u4/game/journalHints.ts';
 import { journalTop, MYSTERY, type JournalLine } from '../../src/u4/game/journalPages.ts';
+import { DUNGEON_PARTY } from '../../src/u4/game/dungeonAdvice.ts';
 import { says } from '../../src/u4/game/talk.ts';
 import { creatureName } from '../../src/u4/data/avatarExe.ts';
 import { wrap } from '../../src/game/menu.ts';
@@ -254,6 +255,20 @@ describe('how each dungeon is reached (journalHints.ts DUNGEON_WAYS), as the wor
     expect(hints[7]).toMatch(/pirate ships lie in wait/);
     expect(hints[7]).toMatch(/across the lagoon/);
     for (const i of [1, 2, 3]) expect(hints[i]).toMatch(/^It lies [^.]*\. Carry spells: /); // no way in to tell: the spells alone (dungeonSpells.test)
+  });
+
+  it("recommends each dungeon's party for its push to level 8, entered or not (the owner's, 2026-12-18)", () => {
+    const { g } = party(1);
+    expect(DUNGEON_PARTY).toHaveLength(8);
+    const notes = page(g, 'Dungeons').map((l) => l.note ?? '');
+    DUNGEON_PARTY.forEach(([size, level], d) => {
+      expect(size).toBeGreaterThanOrEqual(1);
+      expect(size).toBeLessThanOrEqual(8);
+      expect(level).toBeGreaterThanOrEqual(1);
+      expect(level).toBeLessThanOrEqual(8);
+      expect(notes[d]).toMatch(new RegExp(`Recommend at least ${size} characters? at level ${level} to clear\\.$`));
+    });
+    expect(notes[0]).toMatch(/^Not yet entered\. Recommend/);
   });
 
   it('finds Cove on an isle of Lock Lake, which no sea reaches, and its hint says a whirlpool takes a ship there to stay', () => {
@@ -606,9 +621,11 @@ describe("the journal's pages (journalPages.ts)", () => {
 
   it('tells of a dungeon’s stone only once held', () => {
     const { g } = party(1);
-    expect(page(g, 'Dungeons').map((l) => l.note)).toEqual(Array<string>(8).fill('Not yet entered.'));
+    // (Each note then recommends the dungeon's party: dungeonAdvice.ts.)
+    const state = (l: JournalLine): string => (l.note ?? '').replace(/ Recommend .*$/, '');
+    expect(page(g, 'Dungeons').map(state)).toEqual(Array<string>(8).fill('Not yet entered.'));
     g.s.stones = 1;
-    expect(page(g, 'Dungeons')[0].note).toBe('Not yet entered. Its stone held.');
+    expect(state(page(g, 'Dungeons')[0])).toBe('Not yet entered. Its stone held.');
     // The Abyss by its last word, its name too long for the line.
     expect(page(g, 'Dungeons')[7].label.trimEnd()).toBe(`The ${/(\w+)!*$/.exec(exe.placeNames[23])![1]}`);
   });

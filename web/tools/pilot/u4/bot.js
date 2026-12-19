@@ -3460,12 +3460,29 @@
     import('/src/u4/game/karma/sources.ts'),
     import('/src/u4/game/karma/hints.ts'),
     import('/src/u4/game/karma/engine.ts'),
-  ]).then(([model, sources, hints, engine]) => (K = { model, sources, hints, engine }));
+    import('/src/u4/game/journalPages.ts'),
+  ]).then(([model, sources, hints, engine, journal]) => (K = { model, sources, hints, engine, journal }));
   const kSources = () => K.sources.buildSources(g.data);
   /** Virtue v's reading (karma/model.ts): its pools, debt and meter. */
   B.reading = (v) => K.model.readVirtue(g.karma, kSources(), v, g.s.members[0].cls);
   /** The journal's hint button for virtue v (karma/hints.ts openHints): what is still open, in the port's words. */
   B.hints = (v) => K.hints.openHints(g, v);
+  /**
+   * The journal's Dungeons page read as a player reads it (journalPages.ts dungeonLine): dungeon d's (0-7) party for the
+   * push to level 8, "Recommend at least N characters at level L to clear" - { size, level }, or null where it says none.
+   */
+  B.dungeonAdvice = (d) => {
+    const page = K.journal.journalTop(g).find((l) => l.label.startsWith('Dungeons'))?.open?.lines ?? [];
+    const m = /Recommend at least (\d) characters? at level (\d)/.exec(page[d]?.note ?? '');
+    return m ? { size: Number(m[1]), level: Number(m[2]) } : null;
+  };
+  /** Whether the party is what the journal recommends for dungeon d's push: as many alive, each at its level or above. */
+  B.readyFor = (d) => {
+    const a = B.dungeonAdvice(d);
+    if (!a) return false;
+    const fit = g.s.members.slice(0, g.s.size).filter((m) => m.status !== 'D' && Math.floor(m.maxHp / 100) >= a.level);
+    return fit.length >= a.size;
+  };
   /** Every virtue's meter, elevation and the hints' lines, for the log. */
   B.karmaState = () =>
     virtueNames().map((name, v) => {
@@ -3670,6 +3687,12 @@
     if (id.startsWith('w:')) return s.where && s.who ? talk(s.where, s.who) : null;
     const [kind, what] = [id.split(':')[1], id.slice(id.indexOf(':', 2) + 1)];
     if (id.startsWith('a:')) {
+      // A dungeon taken to its deepest level (Valor's): only once the journal's Dungeons page says the party is ready -
+      // as a player would wait, never a push the page warns off.
+      if (kind === 'deepest') {
+        const d = Number(what);
+        return B.readyFor(d) ? { key: `deepest ${0x11 + d}`, cost: 2500 + far(0x11 + d), run: () => B.deepestAt(0x11 + d) } : null;
+      }
       if (['alms', 'almsPromised', 'beggarHeard', 'prisoner'].includes(kind)) {
         const [where, who] = what.split('.').map(Number);
         return talk(where, who);
@@ -4728,6 +4751,8 @@
       return !g.inDungeon && s.location === 0 && (goal.locs ? goal.locs.some(at) : goal.loc === undefined || at(goal.loc));
     }
     if (goal.stone !== undefined) return (s.stones & (1 << goal.stone)) !== 0;
+    if (goal.deepest !== undefined)
+      return g.karma.done.includes(`a:deepest:${goal.deepest}`) || (g.inDungeon && s.location === 0x11 + goal.deepest && s.z === 7);
     if (goal.key !== undefined) return holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][goal.key]);
     // An Abyss altar (plan 12e): answered, and the party on a level below it (the eighth: the chamber begun) - never a
     // level reached by another ladder with the altar still unanswered (Review Focus 3).
@@ -5809,6 +5834,14 @@
       for (let z = 0; z < 8; z++) for (let i = 0; i < 64; i++) if (lv[z][i] >> 4 === 0xb) return { ...goal, loc, z, x: i & 7, y: i >> 3 };
       return goal;
     };
+    // A dungeon's deepest level (Valor's act): a way up on its eighth level, where the way down from the seventh comes out.
+    const deepRoom = (goal) => {
+      if (goal.deepest === undefined || goal.loc !== undefined) return goal;
+      const loc = 0x11 + goal.deepest;
+      const lv = dungeonFiles().get(loc).levels[7];
+      for (let i = 0; i < 64; i++) if (lv[i] >> 4 === 1 || lv[i] >> 4 === 3) return { ...goal, loc, z: 7, x: i & 7, y: i >> 3 };
+      return goal;
+    };
     const keyRoom = (goal) => {
       if (goal.key === undefined || goal.loc !== undefined) return goal;
       // An altar room of the part on level 8 (room 15: x 3 Love, less Truth, more Courage) of the dungeon the party is in.
@@ -5822,7 +5855,7 @@
       }
       return goal;
     };
-    const list = goals.map(resolve);
+    const list = goals.map(resolve).map(deepRoom);
     dList = list;
     let stuck = 0;
     // Where the party stood, and for how many presses with no fight: a walk that goes nowhere ends 'stuck'.
@@ -6031,6 +6064,28 @@
     // Out by its own way up, or by one on the castle's land (never another isle's).
     const r = await B.dungeon([{ stone: i }, { out: true, locs: [...new Set([loc, ...B.goodExits()])] }]);
     B.note('stone', { loc, r, held: (g.s.stones & (1 << i)) !== 0 });
+    if (!g.inDungeon && !g.battle) {
+      await B.toPrompt();
+      if (g.s.location === 0) {
+        await B.save();
+        await B.keep(`${keep}-${loc}`);
+        await B.keepLog();
+      }
+    }
+    return r;
+  };
+  /**
+   * A dungeon (17-23) taken to its deepest level, its eighth (Valor's act, the owner's 2026-12-18): in, down, and out by
+   * its own way up or one on the castle's land, as a stone's push (stoneAt). What came of it.
+   */
+  B.deepestAt = async (loc, { keep = 'deepest' } = {}) => {
+    const d = loc - 0x11;
+    if (g.karma.done.includes(`a:deepest:${d}`)) return 'reached';
+    await B.mend();
+    await B.readySpell('Dispel', 6);
+    if (!(await B.enterDungeon(loc))) return 'not entered';
+    const r = await B.dungeon([{ deepest: d }, { out: true, locs: [...new Set([loc, ...B.goodExits()])] }], { levels: `${keep}-${loc}` });
+    B.note('deepest', { loc, r, reached: g.karma.done.includes(`a:deepest:${d}`) });
     if (!g.inDungeon && !g.battle) {
       await B.toPrompt();
       if (g.s.location === 0) {
