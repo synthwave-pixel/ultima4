@@ -72,6 +72,24 @@ describe('the spell at work (spell_sta, spell_cnt)', () => {
     expect(p.rows[10][24 + 7]).toBe('P');
   });
 
+  it('shows the ankh a row for each virtue raised to partial Avatarhood, in either panel, as 1985 (playtest F33)', async () => {
+    for (const tileSet of ['original', 'standard'] as const) {
+      const p = new FakePlatform();
+      const fills: number[][] = [];
+      p.draw.fill = (x1, y1, x2, y2) => void (p.draw.pen === 0 && fills.push([x1, y1, x2, y2]));
+      const g = new U4Game(data, p);
+      g.s.size = 1;
+      Object.assign(g.s.members[0], { status: 'G', hp: 100 });
+      g.s.karma = [0, 50, 50, 0, 50, 50, 50, 0]; // Honesty, Honor and Humility raised
+      g.options.tileSet = tileSet;
+      await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+      expect(p.rows[tileSet === 'original' ? 10 : 9][24 + 7]).toBe('\x07');
+      // The ankh's rows blacked out but the raised virtues': rows 1, 2, 4, 5 and 6 of its eight.
+      const rows = fills.filter(([x1, y1, x2, y2]) => x1 === 248 && x2 === 255 && y1 === y2).map(([, y]) => y & 7);
+      expect([...new Set(rows)].sort()).toEqual([1, 2, 4, 5, 6]);
+    }
+  });
+
   it('is gone when Lord British raises the party', () => {
     const g = new U4Game(data, new FakePlatform());
     setAura(g, 'N', 10);

@@ -39,8 +39,24 @@ export function auraTurn(g: U4Game): void {
   if (g.aura.turns > 0 && --g.aura.turns === 0) g.aura = noAura();
 }
 
-/** spell_sta as dspl_Stats prints it: the spell's letter, the horn's 1, or 7 (a blank) for none. */
+/** The ankh (U4_OWN's 7), spell_sta with no spell at work. */
+export const ANKH_SIGN = 7;
+
+/**
+ * The ankh at pixel (x, y) (as text drew it there) masked as 1985's panel shows it (xu4 StatsArea::redrawAura): its row
+ * `v` of eight kept only where virtue `v` is raised to partial Avatarhood (karma 0), the rest blacked out - none
+ * raised, no ankh (playtest F33).
+ */
+export function maskAnkh(g: U4Game, x: number, y: number): void {
+  const d = g.draw;
+  const pen = d.pen;
+  d.pen = 0;
+  for (let v = 0; v < 8; v++) if (g.s.karma[v] !== 0) d.fill(x, y + v, x + 7, y + v);
+  d.pen = pen;
+}
+
+/** spell_sta as dspl_Stats prints it: the spell's letter, the horn's 1, or 7 (the ankh, maskAnkh) for none. */
 export function auraSign(g: U4Game): number {
   if (g.aura.kind === 'H') return HORN_SIGN;
-  return g.aura.kind ? g.aura.kind.charCodeAt(0) : 7;
+  return g.aura.kind ? g.aura.kind.charCodeAt(0) : ANKH_SIGN;
 }

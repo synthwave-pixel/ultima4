@@ -89,7 +89,7 @@ import { easedKarma, keepsEighth } from './virtue.ts';
 import { movedSince, movesMark, pay, syncKarma } from './karma/engine.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
-import { auraIs, auraSign, auraTurn } from './aura.ts';
+import { ANKH_SIGN, auraIs, auraSign, auraTurn, maskAnkh } from './aura.ts';
 import { mixCommand } from './mix.ts';
 import { castCommand, castDispel, castShortcut, dispelLine, shortcutCasts, watchMana } from './magic.ts';
 import { peer, vision, type VisionView } from './peer.ts';
@@ -932,7 +932,9 @@ export class U4Play implements MoveWorld {
     t.moveTo(0x18, 10);
     g.print(`F:${four(Math.floor(s.food / 100))} `);
     t.font = U4_OWN;
-    g.printChar(auraSign(g)); // the spell at work (aura.ts)
+    const sign = auraSign(g);
+    g.printChar(sign); // the spell at work (aura.ts), else the ankh: a row for each virtue raised
+    if (sign === ANKH_SIGN) maskAnkh(g, (0x18 + 7) * 8, 10 * 8);
     t.font = 0;
     g.print(s.transport < HORSE_W ? ` SHP:${String(s.hull).padStart(2, '0')}  ` : ` G:${four(s.gold)}`);
     if (g.inDungeon) {

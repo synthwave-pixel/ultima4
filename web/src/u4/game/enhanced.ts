@@ -15,7 +15,7 @@ import type { GameCore } from '../../game/gameCore.ts';
 import { Colour } from '../../ui/colours.ts';
 import { Ctl } from '../../ui/text.ts';
 import type { Member } from '../state/party.ts';
-import type { AuraKind } from './aura.ts';
+import { ANKH_SIGN, maskAnkh, type AuraKind } from './aura.ts';
 import type { U4Game } from './game.ts';
 import { HORSE_W } from './move.ts';
 import type { Mark } from './shops.ts';
@@ -322,11 +322,21 @@ export function enhancedPanel(g: U4Game, weigh?: (member: number) => Mark | null
   // the hull aboard ship - at its end (1985's padded them to four digits: Retro's panel, play.ts).
   const right = s.transport < HORSE_W ? `SHP:${s.hull}` : `G:${s.gold}`;
   const vitals = `F:${Math.floor(s.food / 100)}`.padEnd(WIDTH - right.length) + right;
-  const drawn = `${vitals} ${t.win.fg} ${t.win.bg}`;
+  // Between them 1985's ankh, a row for each virtue raised to partial Avatarhood (aura.ts maskAnkh; playtest F33), once
+  // one is - the spell at work is the band's here.
+  const drawn = `${vitals} ${t.win.fg} ${t.win.bg} ${s.karma.map((k) => (k === 0 ? 1 : 0)).join('')}`;
   if (lines[9] !== drawn) {
     lines[9] = drawn;
     t.moveTo(LEFT, 9);
     g.print(vitals);
+    if (s.karma.includes(0)) {
+      t.moveTo(LEFT + 7, 9);
+      const font = t.font;
+      t.font = U4_OWN;
+      g.printChar(ANKH_SIGN);
+      t.font = font;
+      maskAnkh(g, (LEFT + 7) * 8, 9 * 8);
+    }
   }
   drawBand(g, lines);
   t.select(was);
