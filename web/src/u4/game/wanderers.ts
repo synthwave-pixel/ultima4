@@ -212,22 +212,83 @@ function parkedShipStruck(g: U4Game, x: number, y: number, tile: number): void {
 }
 
 /**
- * C_5569: a missile from creature `i` three squares (dx, dy) - the party struck (true), or another (a thing always, a
- * creature one time in four) destroyed; in Story and Modern a parked craft never (parkedShipStruck).
+ * A shot across Britannia's map, kept for the view (playtest F15; the owner's, 2026-12-18): the squares it flew over,
+ * its tile there (a cannonball, 0x4D; a sea creature's fire, 0x4F), the square it struck (null, none), and the figure
+ * it struck - shown there till the hit, being cleared already (0 for the party, or one not cleared).
  */
-function shootAt(g: U4Game, i: number, dx: number, dy: number): boolean {
+export interface Shot {
+  path: [number, number][];
+  tile: number;
+  hit: [number, number] | null;
+  struck: number;
+}
+
+/** A frame of a shot shown (shotsShown): its tile at a square, and the figure it will strike, still where it stood. */
+export interface ShotFrame {
+  x: number;
+  y: number;
+  tile: number;
+  struck: { x: number; y: number; tile: number } | null;
+}
+
+/** The cannonball (TIL_4D), and the hit flashed on what a shot strikes (TIL_4F, hit_tile). */
+const BALL = 0x4d;
+const HIT = 0x4f;
+/** How long the ball stands on each square, and the hit's flash: about 1985's t_callback and C_36C7 at speed. */
+const BALL_MS = 70;
+const HIT_MS = 160;
+
+/**
+ * The shots of the turn shown, each in turn (U4_GET.C:173-197, U4_NPC.C:296-336, as 1985 drew them): the ball square by
+ * square, then the hit flashed on the square struck - on that square alone, no flash of the screen nor a shake added
+ * (the owner's, 2026-12-18) - then nothing (`show(null)`). The shots shown are gone.
+ */
+export async function shotsShown(g: U4Game, show: (frame: ShotFrame | null) => void): Promise<void> {
+  const shots = g.shots;
+  g.shots = [];
+  for (const shot of shots) {
+    const struck = shot.hit && shot.struck ? { x: shot.hit[0], y: shot.hit[1], tile: shot.struck } : null;
+    for (const [x, y] of shot.path) {
+      show({ x, y, tile: shot.tile, struck });
+      await g.p.sleep(BALL_MS);
+    }
+    if (shot.hit) {
+      show({ x: shot.hit[0], y: shot.hit[1], tile: HIT, struck: null });
+      await g.p.sleep(HIT_MS);
+    }
+    show(null);
+  }
+}
+
+/**
+ * C_5569: a missile `tile` from creature `i` three squares (dx, dy) - the party struck (true), or another (a thing
+ * always, a creature one time in four) destroyed; in Story and Modern a parked craft never (parkedShipStruck). Kept for
+ * the view (g.shots).
+ */
+function shootAt(g: U4Game, i: number, dx: number, dy: number, tile: number): boolean {
   const n = g.monsters;
   let [x, y] = [byte(n.x[i] + dx), byte(n.y[i] + dy)];
   void playEffect(g, 'foeFire');
+  const shot: Shot = { path: [], tile, hit: null, struck: 0 };
+  g.shots.push(shot);
   for (let r = 1; r <= 3; r++, x = byte(x + dx), y = byte(y + dy)) {
-    if (g.s.x === x && g.s.y === y) return true;
+    if (g.s.x === x && g.s.y === y) {
+      shot.hit = [x, y];
+      return true;
+    }
     const hit = slotAt(g, x, y);
     if (hit >= 0) {
       void playEffect(g, 'shotHit');
+      shot.hit = [x, y];
+      const shown = n.tile[hit] || n.baseTile[hit];
       if (g.options.rules !== 'classic' && isCraft(n.baseTile[hit])) parkedShipStruck(g, x, y, n.baseTile[hit]);
-      else if (hit >= 8 || (rnd(g) & 3) === 0) clear(g, hit);
+      else if (hit >= 8 || (rnd(g) & 3) === 0) {
+        shot.struck = shown;
+        clear(g, hit);
+      }
       return false;
     }
+    shot.path.push([x, y]);
   }
   return false;
 }
@@ -293,12 +354,12 @@ export function wanderersTurn(g: U4Game, w: Window, say: (text: string) => void,
         // C_568F: lined up across its bows - a broadside; else it sails.
         const across = (n.tile[i] & 1) === 0 ? sx === 0 : sy === 0;
         if (!across) sailToward(g, i, sx, sy, wind);
-        else if (shootAt(g, i, sx, sy) && partyHit(g, say, harmFor(g, 'broadside'))) return null;
+        else if (shootAt(g, i, sx, sy, BALL) && partyHit(g, say, harmFor(g, 'broadside'))) return null;
       } else sailToward(g, i, sx, sy, wind);
       continue;
     }
     if ((t === 0x88 || t === 0xe8 || t >= 0xf4) && Math.abs(dx) < 5 && Math.abs(dy) < 5 && rnd(g) & 1)
-      if (shootAt(g, i, sx, sy) && partyHit(g, say, harmFor(g, 'broadside'))) return null;
+      if (shootAt(g, i, sx, sy, HIT) && partyHit(g, say, harmFor(g, 'broadside'))) return null;
     if (t === WHIRLPOOL || t === TWISTER || (notEvil(t) && rnd(g) & 3))
       wander(g, w, i, Math.sign(signed(rnd(g))), Math.sign(signed(rnd(g))));
     else wander(g, w, i, sx, sy);
@@ -317,9 +378,11 @@ export async function creaturesTurn(
   say: (text: string) => void,
   wind: number,
   fightWith: (slot: number) => Promise<Ending>,
+  shown: () => Promise<void> = async () => void (g.shots = []),
 ): Promise<void> {
   for (let from = 7; from >= 0; ) {
     const attacker = wanderersTurn(g, w, say, wind, from);
+    await shown(); // the shots fired so far (shotsShown), before a fight or the turn's end
     if (attacker === null || g.s.location !== 0 || partyDead(g.s)) return;
     if ((await fightWith(attacker)) !== 'won' || g.s.location !== 0) return;
     from = attacker - 1;
@@ -442,13 +505,17 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
   }
   void playEffect(g, 'cannon');
   const n = g.monsters;
-  const hit = inLineOfFire(g, d);
+  const { hit, path } = inLineOfFire(g, d);
+  // Kept for the view (shotsShown): the ball over the squares it crossed, the hit where it struck.
+  const shot: Shot = { path, tile: BALL, hit: hit < 0 ? null : [n.x[hit], n.y[hit]], struck: 0 };
+  g.shots.push(shot);
   if (hit < 0) return;
   void playEffect(g, 'shotHit');
   if ((hit < 8 && rnd(g) & 3) || n.baseTile[hit] === LORD_BRITISH) return;
   // Story and Modern (the owner's, after 12e): a parked ship or horse is never shot away - the shot stops there.
   if (g.options.rules !== 'classic' && isCraft(n.baseTile[hit])) return;
   const struck = n.baseTile[hit];
+  shot.struck = n.tile[hit] || struck;
   clear(g, hit);
   if (innocent(struck)) innocentShot(g, say, since);
 }
@@ -456,17 +523,22 @@ export function fire(g: U4Game, d: Dir, say: (text: string) => void): void {
 /** Whether a ship (`transport`) fires `d` broadside on: across the way she faces. */
 const across = (transport: number, d: Dir): boolean => (d === 'E' || d === 'W' ? (transport & 1) === 1 : (transport & 1) === 0);
 
-/** The slot the cannon's shot `d` meets first (fire): three squares, through a whirlpool and the balloon; -1 none. */
-function inLineOfFire(g: U4Game, d: Dir): number {
+/**
+ * The slot the cannon's shot `d` meets first (fire): three squares, through a whirlpool and the balloon; -1 none - and
+ * the squares the ball crossed before it.
+ */
+function inLineOfFire(g: U4Game, d: Dir): { hit: number; path: [number, number][] } {
   const n = g.monsters;
   const [dx, dy] = STEP[d];
   let [x, y] = [g.s.x, g.s.y];
+  const path: [number, number][] = [];
   for (let r = 1; r <= 3; r++) {
     [x, y] = [byte(x + dx), byte(y + dy)];
     const hit = slotAt(g, x, y);
-    if (hit >= 0 && n.baseTile[hit] !== WHIRLPOOL && n.baseTile[hit] !== BALLOON) return hit;
+    if (hit >= 0 && n.baseTile[hit] !== WHIRLPOOL && n.baseTile[hit] !== BALLOON) return { hit, path };
+    path.push([x, y]);
   }
-  return -1;
+  return { hit: -1, path };
 }
 
 /** A creature not evil (not a townsman, a craft or a chest). */
@@ -483,7 +555,7 @@ const ATTACK = 'attackInnocent';
 export function fireRisk(g: U4Game, d: Dir): number[] {
   const s = g.s;
   if (g.karma.live === 'classic' || !isShip(s.transport)) return [];
-  const hit = across(s.transport, d) ? inLineOfFire(g, d) : -1;
+  const hit = across(s.transport, d) ? inLineOfFire(g, d).hit : -1;
   return hit >= 0 && innocent(g.monsters.baseTile[hit]) ? atRisk(g, 'attackInnocent', ATTACK) : [];
 }
 

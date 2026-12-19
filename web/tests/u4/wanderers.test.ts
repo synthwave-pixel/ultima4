@@ -10,6 +10,8 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import {
   whirlSpin,
   afterStep,
+  shotsShown,
+  type ShotFrame,
   creaturesTurn,
   fire,
   harmFor,
@@ -469,6 +471,62 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     steps(g, p, [Pad.A, 'Fire (east)']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(g.monsters.baseTile[9]).toBe(0);
+  });
+
+  it('keeps each shot for the view: the party’s ball square by square to what it strikes, or its three squares (playtest F15)', () => {
+    const { g } = game(sea, SHIP_N);
+    put(g, 2, 0x84, g.s.x + 2, g.s.y);
+    g.random = () => 0; // struck down
+    fire(g, 'E', () => {});
+    expect(g.shots).toEqual([{ path: [[g.s.x + 1, g.s.y]], tile: 0x4d, hit: [g.s.x + 2, g.s.y], struck: 0x84 }]);
+    const miss = game(sea, SHIP_N).g;
+    fire(miss, 'W', () => {});
+    const [x, y] = [miss.s.x, miss.s.y];
+    expect(miss.shots).toEqual([
+      {
+        path: [
+          [x - 1, y],
+          [x - 2, y],
+          [x - 3, y],
+        ],
+        tile: 0x4d,
+        hit: null,
+        struck: 0,
+      },
+    ]);
+    // Broadsides only: nothing fired, nothing shown.
+    const bows = game(sea, SHIP_N).g;
+    fire(bows, 'N', () => {});
+    expect(bows.shots).toEqual([]);
+  });
+
+  it('keeps a pirate’s broadside and a sea creature’s fire for the view: a ball, or fire, to the party (U4_NPC.C C_564B)', () => {
+    const { g } = game(sea, SHIP_N);
+    put(g, 0, 0x80, g.s.x, g.s.y - 2, 0x82); // a pirate due north, broadside on
+    g.random = () => 1;
+    wanderersTurn(g, windowAt(g.s.x, g.s.y), () => {}, 0, 0);
+    expect(g.shots).toEqual([{ path: [[g.s.x, g.s.y - 1]], tile: 0x4d, hit: [g.s.x, g.s.y], struck: 0 }]);
+    const serpent = game(sea, SHIP_N).g;
+    put(serpent, 0, 0x88, serpent.s.x + 3, serpent.s.y);
+    serpent.random = () => 1;
+    wanderersTurn(serpent, windowAt(serpent.s.x, serpent.s.y), () => {}, 0, 0);
+    expect(serpent.shots[0]?.tile).toBe(0x4f);
+  });
+
+  it('shows each shot square by square, then the hit flashed on what it struck - no more (playtest F15)', async () => {
+    const { g } = game(sea, SHIP_N);
+    put(g, 2, 0x84, g.s.x + 2, g.s.y);
+    g.random = () => 0;
+    fire(g, 'E', () => {});
+    const frames: (ShotFrame | null)[] = [];
+    await shotsShown(g, (f) => void frames.push(f));
+    const [x, y] = [g.s.x, g.s.y];
+    expect(frames).toEqual([
+      { x: x + 1, y, tile: 0x4d, struck: { x: x + 2, y, tile: 0x84 } },
+      { x: x + 2, y, tile: 0x4f, struck: null },
+      null,
+    ]);
+    expect(g.shots).toEqual([]); // shown once
   });
 
   it('brings the pirate fleet and Verity’s daemons where the 1985 game does', () => {

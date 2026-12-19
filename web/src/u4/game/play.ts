@@ -73,8 +73,10 @@ import {
   follow,
   hazards,
   inWindow,
+  shotsShown,
   spawn,
   whirlSpin,
+  type ShotFrame,
   windowAt,
   type Whirled,
   type Window,
@@ -599,6 +601,8 @@ export class U4Play implements MoveWorld {
   private gateFx: { x: number; y: number; at: number } | null = null;
   /** The ship spinning in a whirlpool (hazardsShown): where it was taken, and its figure of the moment - else null. */
   private spin: { x: number; y: number; transport: number } | null = null;
+  /** A shot across Britannia's map as shown (wanderers.ts shotsShown): laid on the view alone, never the squares read. */
+  private shot: ShotFrame | null = null;
   /** The far gate as the view last drew it: its square in the view, and the gate's pixels over it from `over` on. */
   private gateShown: { x: number; y: number; over: number } | null = null;
 
@@ -776,6 +780,15 @@ export class U4Play implements MoveWorld {
       if (this.view[i] === ground[i]) this.view[i] = gate.frame.tile;
       ground[i] = gate.frame.tile;
       if (gate.frame.over !== null) this.gateShown = { x: gate.x, y: gate.y, over: gate.frame.over };
+    }
+    // A shot flying (shotsShown): its tile on its square, and the figure it will strike still where it stood - where seen.
+    if (!town && this.shot) {
+      const lay = (x: number, y: number, tile: number): void => {
+        const [vx, vy] = [(x - ox) & 0xff, (y - oy) & 0xff];
+        if (vx < 11 && vy < 11 && this.view[vy * 11 + vx] !== UNSEEN) this.view[vy * 11 + vx] = tile;
+      };
+      if (this.shot.struck) lay(this.shot.struck.x, this.shot.struck.y, this.shot.struck.tile);
+      lay(this.shot.x, this.shot.y, this.shot.tile);
     }
     // The squares the leader came through in a town, for the line behind (Ultima V's g.trail): kept a step at a time.
     const at = { key: town ? `town:${s.location}:${town.floor}` : 'world', x: s.x, y: s.y };
@@ -1762,7 +1775,24 @@ export class U4Play implements MoveWorld {
       return 'held';
     }
     fire(this.g, d, (t) => this.say(t));
+    await this.shotsShown();
     return true;
+  }
+
+  /** The turn's shots on Britannia's map shown (wanderers.ts shotsShown), in Britannia still; then gone either way. */
+  private async shotsShown(): Promise<void> {
+    if (this.g.s.location !== 0 || partyDead(this.p)) {
+      this.g.shots = [];
+      return;
+    }
+    try {
+      await shotsShown(this.g, (frame) => {
+        this.shot = frame;
+        this.refresh();
+      });
+    } finally {
+      this.shot = null;
+    }
   }
 
   /** CMD_Board (move.ts board): a ship boarded, the karma's firsts of it (combat.ts shipBoarded). */
@@ -2049,7 +2079,14 @@ export class U4Play implements MoveWorld {
           };
           await this.hazardsShown(say); // the whirlpool's or twister's sounds waited out (sounding.ts soundAfter)
           if (gone()) continue;
-          await creaturesTurn(g, this.win, say, this.wind, (slot) => this.fightWith(slot, false, true));
+          await creaturesTurn(
+            g,
+            this.win,
+            say,
+            this.wind,
+            (slot) => this.fightWith(slot, false, true),
+            () => this.shotsShown(),
+          );
           if (gone()) continue;
           spawn(g, this.win);
           await this.hazardsShown(say);
