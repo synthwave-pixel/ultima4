@@ -119,8 +119,10 @@ describe('the blows (TryDamage, COM_DoDamage, C_9BE5, C_96B9)', () => {
   });
 
   // The split rounded up (the owner's, 2026-12-04: docs/superpowers/specs/2026-12-04-u4-quest-xp-design.md): each living
-  // member the kill divided among the living, rounded up, no remainder to the killer.
-  it('gives the killer the experience in Classic, shares it rounded up in Modern, and gives the Avatar it whole in Story', () => {
+  // member the kill divided among the living, rounded up, no remainder to the killer. Story shares it as Modern does, a
+  // member at the cap leaves their share to the others, and the cap is 6400 in every rule set (the owner's, 2026-12-19:
+  // docs/superpowers/specs/2026-12-19-u4-quest-xp-levels-design.md).
+  it('gives the killer the experience in Classic, and shares it rounded up among the uncapped living in Story and Modern', () => {
     expect(killXp(96)).toBe(7);
     const party = () => {
       const p = readParty(u4Files().get('PARTY.NEW'));
@@ -132,36 +134,58 @@ describe('the blows (TryDamage, COM_DoDamage, C_9BE5, C_96B9)', () => {
       p.members[2].status = 'D';
       return p;
     };
+    const xp = (p: ReturnType<typeof party>, n = 3) => p.members.slice(0, n).map((m) => m.xp);
     const classic = party();
     giveXp(classic, 1, 7, 'classic');
-    expect(classic.members.slice(0, 3).map((m) => m.xp)).toEqual([0, 7, 0]);
+    expect(xp(classic)).toEqual([0, 7, 0]);
     const modern = party();
     giveXp(modern, 1, 7, 'modern');
-    expect(modern.members.slice(0, 3).map((m) => m.xp)).toEqual([4, 4, 0]); // 7 / 2, rounded up, each
+    expect(xp(modern)).toEqual([4, 4, 0]); // 7 / 2, rounded up, each
     // A kill of 5 with eight alive: 1 each (rounded down it was 0 each, all 5 to the killer).
     const eight = party();
     eight.size = 8;
     eight.members.forEach((m) => (m.status = 'G'));
     giveXp(eight, 3, 5, 'modern');
     expect(eight.members.map((m) => m.xp)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
-    // Story: the Avatar the whole of it, and the companions alive share it too (the owner's), rounded up.
+    // Story: as Modern now.
     const story = party();
     giveXp(story, 1, 7, 'story');
-    expect(story.members.slice(0, 3).map((m) => m.xp)).toEqual([7, 7, 0]);
+    expect(xp(story)).toEqual([4, 4, 0]);
     const four = party();
     four.size = 4;
     four.members[3].status = 'G';
     four.members[3].xp = 0;
     giveXp(four, 3, 7, 'story');
-    expect(four.members.slice(0, 4).map((m) => m.xp)).toEqual([7, 4, 0, 4]);
+    expect(xp(four, 4)).toEqual([3, 3, 0, 3]);
+    // The Avatar dead: the one living takes it whole.
     const avatarDead = party();
     avatarDead.members[0].status = 'D';
     giveXp(avatarDead, 1, 7, 'story');
-    expect(avatarDead.members.slice(0, 3).map((m) => m.xp)).toEqual([0, 7, 0]);
-    const capped = party();
-    capped.members[1].xp = 9998;
-    giveXp(capped, 1, 7, 'classic');
-    expect(capped.members[1].xp).toBe(9999);
+    expect(xp(avatarDead)).toEqual([0, 7, 0]);
+    // One at the cap: the other living takes the whole kill.
+    const oneCapped = party();
+    oneCapped.members[0].xp = 6400;
+    giveXp(oneCapped, 1, 7, 'story');
+    expect(xp(oneCapped)).toEqual([6400, 7, 0]);
+    // An old save's 9999: kept, and the share goes to the other.
+    const oldSave = party();
+    oldSave.members[0].xp = 9999;
+    giveXp(oldSave, 1, 7, 'modern');
+    expect(xp(oldSave)).toEqual([9999, 7, 0]);
+    // Every living member at the cap: nothing paid - the dead beside them nothing either.
+    const allCapped = party();
+    allCapped.members[0].xp = allCapped.members[1].xp = 6400;
+    giveXp(allCapped, 1, 7, 'modern');
+    expect(xp(allCapped)).toEqual([6400, 6400, 0]);
+    // Classic at the cap: the striker's kill stops at 6400, and is lost once there.
+    const cl = party();
+    cl.members[1].xp = 6398;
+    giveXp(cl, 1, 7, 'classic');
+    expect(xp(cl)).toEqual([0, 6400, 0]);
+    const cl9 = party();
+    cl9.members[1].xp = 9999;
+    giveXp(cl9, 1, 7, 'classic');
+    expect(xp(cl9)).toEqual([0, 9999, 0]);
   });
 
   it('names the wounds as COM_DoDamage does', () => {

@@ -11,12 +11,12 @@
 
 import type { Rules } from '../../game/settings.ts';
 import type { Party } from '../state/party.ts';
+import { addXp, capped } from './experience.ts';
 
 /** The 8 sea creatures (0x80-0x8E, two tiles each), then the 28 of land and air (0x90-0xFC, four each). */
 const SEA = 8;
 /** The townsfolk after the 36 creatures in the power table (D_23D2). */
 const TOWNSFOLK = 0x24;
-const XP_CAP = 9999;
 /** A foe under this many hit points runs (C_9CBC) and is "Fleeing!" (COM_DoDamage). */
 export const FLEEING = 24;
 
@@ -95,29 +95,20 @@ export function killXp(power: number): number {
 }
 
 /**
- * XP_inc: the experience to the killer, 9999 at most (Classic, as both 1985 versions). With Modern each living member
- * has the kill divided among the living, rounded up (the owner's, 2026-12-04: docs/superpowers/specs/
+ * XP_inc: the experience to the killer (Classic, as both 1985 versions). With Story and Modern each living member short
+ * of the cap has the kill divided among them, rounded up (the owner's, 2026-12-04: docs/superpowers/specs/
  * 2026-12-04-u4-quest-xp-design.md - rounded down, the rest the killer's, a party of eight gave each about a point a
- * kill). Story gives the Avatar, alive, the whole of it, and each companion alive the kill divided among the companions
- * alive, rounded up (the owner's).
+ * kill); a member at the cap leaves their share to the others, and Story shares as Modern (the owner's, 2026-12-19:
+ * docs/superpowers/specs/2026-12-19-u4-quest-xp-levels-design.md). Every rule set stops at the cap (experience.ts:
+ * 6400), so Classic's killer at it gains nothing.
  */
 export function giveXp(p: Party, killer: number, n: number, rules: Rules): void {
-  const give = (i: number, amount: number): void => {
-    p.members[i].xp = Math.min(p.members[i].xp + amount, XP_CAP);
-  };
-  const alive: number[] = [];
-  for (let i = 0; i < p.size; i++) if (p.members[i].status !== 'D') alive.push(i);
-  if (rules === 'classic' || alive.length < 2) {
-    give(killer, n);
+  if (rules === 'classic') {
+    addXp(p.members[killer], n);
     return;
   }
-  if (rules === 'story' && alive[0] === 0) {
-    give(0, n);
-    const companions = alive.slice(1);
-    for (const i of companions) give(i, Math.ceil(n / companions.length));
-    return;
-  }
-  for (const i of alive) give(i, Math.ceil(n / alive.length));
+  const takers = p.members.slice(0, p.size).filter((m) => m.status !== 'D' && !capped(m));
+  for (const m of takers) addXp(m, Math.ceil(n / takers.length));
 }
 
 /** COM_DoDamage: how a foe left standing is hurt, by its hit points against its power's half, quarter, three quarters. */
