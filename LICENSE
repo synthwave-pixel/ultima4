@@ -31,4 +31,6 @@ Copyright (c) 2025 Leon McNeill
 Ultima IV and Ultima V themselves are not covered by this licence: their
 data, text, art and music are their owners', the tiles of theirs that some
 of the looks are drawn with included, and the engine plays the player's own
-copy. The fonts in web/public/fonts/ carry their own licences beside them.
+copy. The fonts in web/public/fonts/ carry their own licences beside them,
+but for Britannian Runes II, whose maker is not known: its source is noted
+beside it (SOURCE-britannianrunes.txt).

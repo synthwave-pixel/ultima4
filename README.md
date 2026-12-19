@@ -344,7 +344,9 @@ the player's own copy.
   (the Braille Institute of America), each under the SIL Open Font
   License 1.1, whose text is beside it; OpenDyslexic Mono (Abbie
   Gonzalez), under the Bitstream Vera licence and Creative Commons
-  Attribution 3.0.
+  Attribution 3.0; and Britannian Runes II, the runes of the Ultima
+  games' plaques, whose maker is not known, from
+  [The Almighty Guru's Game Font Database](https://www.thealmightyguru.com/GameFonts/Series-Ultima.html).
 
 ## Changes
 
