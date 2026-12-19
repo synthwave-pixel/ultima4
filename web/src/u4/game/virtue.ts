@@ -6,13 +6,14 @@
  * Classic's - 1985's numbers, moved by the table of every deed (DEEDS: the 1985 Apple II's design with the bugs of
  * both versions fixed, `docs/u4-virtue-audit.md`) through 1985's own rules for going up and down (karma_inc,
  * karma_dec), each deed throttled as Classic throttles it - and the new model's (karma/engine.ts), which Story and
- * Modern read. g.s.karma holds the live system's numbers; the record (karma/record.ts) the other's.
+ * Modern read. g.s.karma holds Classic's numbers in every mode; the record (karma/record.ts) Story's and Modern's.
  */
 
 import { choose } from '../../game/menu.ts';
 import type { Rules } from '../../game/settings.ts';
 import type { Party } from '../state/party.ts';
 import type { U4Game } from './game.ts';
+import { isEighth, syncEighths } from './karma/eighths.ts';
 
 export const HONESTY = 0;
 export const COMPASSION = 1;
@@ -119,19 +120,20 @@ export type DeedName = keyof typeof DEEDS;
 export const easedKarma = (rules: Rules): boolean => rules !== 'classic';
 
 /**
- * A deed done, `times` over (a meditation's cycles): Classic's column, in every mode, to Classic's numbers - g.s.karma
- * while Classic is live, else the record's - up by karma_inc and down by karma_dec, an Eighth lost said by `say`. Not
- * live, Classic's numbers leave an Eighth alone (only the live system loses one). Every site calls it as Classic would,
- * with Classic's throttles, whatever the rules.
+ * A deed done, `times` over (a meditation's cycles): Classic's column, in every mode, to Classic's numbers - g.s.karma,
+ * Classic's own track - up by karma_inc and down by karma_dec, an Eighth lost said by `say`. Under Story and Modern,
+ * Classic's numbers leave an Eighth alone (only the track played loses one). Every site calls it as Classic would, with
+ * Classic's throttles, whatever the rules.
  */
 export function deed(g: U4Game, name: DeedName, say: (text: string) => void, times = 1): void {
-  const live = g.karma.live === 'classic';
-  const karma = live ? g.s.karma : g.karma.classic;
+  const classic = g.options.rules === 'classic';
+  const karma = g.s.karma;
   for (const [v, amount] of DEEDS[name].classic) {
     const n = (amount === 'coin' ? g.random(0, 255) & 1 : amount) * times;
     if (n > 0) karmaUp(karma, v, n);
-    else if (n < 0 && (live || karma[v] !== 0)) karmaDown(g, karma, v, -n, say);
+    else if (n < 0 && (classic || karma[v] !== 0)) karmaDown(g, karma, v, -n, say);
   }
+  syncEighths(g);
 }
 
 /** The virtues a deed may lower (Classic's column): what may lose an Eighth. */
@@ -140,7 +142,7 @@ export function lowers(_g: U4Game, name: DeedName): number[] {
 }
 
 /** Whether an act lowering `virtues` would lose an Eighth: one of them is 0 (karma_dec's "Thou hast lost an Eighth!"). */
-export const eighthAtRisk = (g: U4Game, virtues: readonly number[]): boolean => virtues.some((v) => g.s.karma[v] === 0);
+export const eighthAtRisk = (g: U4Game, virtues: readonly number[]): boolean => virtues.some((v) => isEighth(g, v));
 
 /**
  * Story's question before an act that would lose an Eighth (decision 5, the port's words): "Lose an Eighth?", No first
@@ -149,7 +151,7 @@ export const eighthAtRisk = (g: U4Game, virtues: readonly number[]): boolean => 
  */
 export async function keepsEighth(g: U4Game, virtues: readonly number[]): Promise<boolean> {
   if (g.options.rules !== 'story' || !eighthAtRisk(g, virtues)) return true;
-  const names = virtues.filter((v) => g.s.karma[v] === 0).map((v) => g.data.exe.names[151 + v]);
+  const names = virtues.filter((v) => isEighth(g, v)).map((v) => g.data.exe.names[151 + v]);
   const note = `${names.join(', ')}: thine Eighth of Avatarhood would be lost.`;
   const i = await choose(g, 'Lose an Eighth?', [
     { label: 'No', note },
@@ -203,11 +205,7 @@ export function validVirtueState(d: unknown): VirtueState {
 }
 
 /**
- * A virtue's band, as Hawkwind's counsel reads it (SHP_hawkwind: under 20, 40, 60, 99, and 99), in a word of the
- * port's (decision 4: Ready at 99, the shrine's three cycles' mark); null for an Eighth (the ankh). No number: 1985
- * never showed one (its debug readout aside), and the port shows them only to the dev cheats.
+ * A band's word (decision 4: Ready at 99, the shrine's three cycles' mark), the band karma/bands.ts's bandOf gives. No
+ * number: 1985 never showed one (its debug readout aside), and the port shows them only to the dev cheats.
  */
-export function bandWord(karma: number): string | null {
-  if (karma === 0) return null;
-  return ['Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready'][karma < 20 ? 0 : karma < 40 ? 1 : karma < 60 ? 2 : karma < 99 ? 3 : 4];
-}
+export const bandWord = (band: number): string => ['Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready'][band];

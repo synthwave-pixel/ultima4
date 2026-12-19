@@ -8,9 +8,8 @@ import { Colour } from '../../src/ui/colours.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { answered, answerRisk, verdict } from '../../src/u4/game/karma/answers.ts';
-import { syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
 import { readVirtue } from '../../src/u4/game/karma/model.ts';
-import { openHints } from '../../src/u4/game/karma/hints.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { enter } from '../../src/u4/game/town.ts';
@@ -18,6 +17,11 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform, keys } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
+import { meterOf } from '../../src/u4/game/karma/engine.ts';
+import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
+import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
+import { readTitleExe } from '../../src/u4/data/titleExe.ts';
+import { actionPoints } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 const src = buildSources(data);
@@ -61,7 +65,7 @@ function at(where: number, who: number, rules: Rules = 'story'): At {
   if (slot < 0) throw new Error(`no ${where}.${who} on this floor`);
   [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
   g.random = () => 0xfe;
-  syncKarma(g);
+  syncEighths(g);
   const tints: number[] = [];
   const recolour = g.text.recolourSince.bind(g.text);
   g.text.recolourSince = (id, since, from, to) => {
@@ -116,15 +120,16 @@ const written = (text: string, after: string, word: string): number => {
 /** A text's first word, as it is written (the 1985 breaks spaces). */
 const firstWord = (t: string): string => t.trim().split(/\s+/)[0];
 
-const raw = (g: U4Game, v: number): number => readVirtue(g.karma, src, v, g.s.members[0].cls).word.raw;
+const raw = (g: U4Game, v: number): number => readVirtue(g.karma, src, v, g.s.members[0].cls).word.once;
 
 describe('the verdicts (karma/answers.ts verdict)', () => {
   it('judges each kind of asker as the spec rules', () => {
     const { g } = at(6, 14);
     const v = (id: string): [string, string] => [verdict(g, id, true), verdict(g, id, false)];
-    expect(v('10.1')).toEqual(['true', 'neither']); // a pledge
+    expect(v('10.3')).toEqual(['true', 'neither']); // a pledge
     expect(v('9.6')).toEqual(['true', 'neither']); // a promise
-    expect(v('12.1')).toEqual(['false', 'true']); // a boast
+    expect(v('12.5')).toEqual(['false', 'true']); // a boast
+    expect(v('12.1')).toEqual(['neither', 'neither']); // a companion's own: no karma
     expect(v('5.9')).toEqual(['false', 'true']); // unflagged
     expect(v('11.3')).toEqual(['false', 'true']);
     expect(v('1.14')).toEqual(['neither', 'neither']); // intent: role play alone (the owner's, 2026-11-30)
@@ -166,40 +171,40 @@ describe('the verdicts (karma/answers.ts verdict)', () => {
 
 describe('a question answered: truth, or a lie and then the truth', () => {
   it('pays a pledge’s Yes, tinted blue; a No first does nothing, the Yes after it pays', async () => {
-    const a = at(10, 1);
-    await talk(a, topic(a, 1), 'y');
-    expect(a.g.karma.done).toContain('w:10.1');
+    const a = at(10, 3);
+    await talk(a, topic(a, 3), 'y');
+    expect(a.g.karma.done).toContain('w:10.3');
     expect(raw(a.g, HONOR)).toBe(4);
     expect(a.runs()).toEqual([Colour.virtueUp]);
-    const b = at(10, 1);
-    await talk(b, topic(b, 1), 'n');
-    expect(b.g.karma.done).not.toContain('w:10.1');
-    expect(b.g.karma.forfeit).not.toContain('w:10.1');
+    const b = at(10, 3);
+    await talk(b, topic(b, 3), 'n');
+    expect(b.g.karma.done).not.toContain('w:10.3');
+    expect(b.g.karma.forfeit).not.toContain('w:10.3');
     expect(b.runs()).toEqual([]);
-    await talk(b, topic(b, 1), 'y');
-    expect(b.g.karma.done).toContain('w:10.1');
+    await talk(b, topic(b, 3), 'y');
+    expect(b.g.karma.done).toContain('w:10.3');
     expect(raw(b.g, HONOR)).toBe(4);
   });
 
   it('costs a boast once, its word forfeit; the humble answer after clears it and settles the question', async () => {
-    const a = at(12, 1);
-    const ask = topic(a, 1);
+    const a = at(12, 5);
+    const ask = topic(a, 5);
     await talk(a, ask, 'y');
-    expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBe(4);
-    expect(a.g.karma.forfeit).toContain('w:12.1');
+    expect(a.g.karma.debt[HUMILITY]['boast:12.5']).toBe(8);
+    expect(a.g.karma.forfeit).toContain('w:12.5');
     expect(a.runs()).toEqual([Colour.virtueDown]);
     await talk(a, ask, 'y'); // lying on: nothing more
-    expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBe(4);
+    expect(a.g.karma.debt[HUMILITY]['boast:12.5']).toBe(8);
     await talk(a, ask, 'n');
-    expect(a.g.karma.debt[HUMILITY]['boast:12.1']).toBeUndefined();
-    expect(a.g.karma.open).not.toContain('boast:12.1');
-    expect(a.g.karma.forfeit).toContain('w:12.1');
-    expect(a.g.karma.done).not.toContain('w:12.1');
+    expect(a.g.karma.debt[HUMILITY]['boast:12.5']).toBeUndefined();
+    expect(a.g.karma.open).not.toContain('boast:12.5');
+    expect(a.g.karma.forfeit).toContain('w:12.5');
+    expect(a.g.karma.done).not.toContain('w:12.5');
     expect(a.runs()).toEqual([Colour.virtueDown, Colour.virtueUp]);
     await talk(a, ask, 'y'); // settled: nothing either way
     await talk(a, ask, 'n');
     expect(a.g.karma.debt[HUMILITY]).toEqual({});
-    expect(a.g.karma.done).not.toContain('w:12.1');
+    expect(a.g.karma.done).not.toContain('w:12.5');
     expect(a.runs()).toEqual([Colour.virtueDown, Colour.virtueUp]);
   });
 
@@ -207,12 +212,12 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     const a = at(12, 1);
     a.g.s.moves = 32;
     a.g.s.lastKarmaTalk = 0;
-    const classic = a.g.karma.classic[HUMILITY];
+    const classic = a.g.s.karma[HUMILITY];
     await talk(a, topic(a, 1), 'y');
-    expect(a.g.karma.classic[HUMILITY]).toBe(classic - 5);
+    expect(a.g.s.karma[HUMILITY]).toBe(classic - 5);
   });
 
-  it('alternating Yes and No to 13.12 ten times before all eight pays nothing, puts right once, forfeits once', async () => {
+  it('alternating Yes and No to 13.12 ten times before all eight pays nothing and costs nothing: the Yes forfeits it', async () => {
     const a = at(13, 12);
     const ask = topic(a, 12);
     for (let i = 0; i < 10; i++) await talk(a, ask, 'y', ask, 'n');
@@ -222,9 +227,64 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     expect(rec.open).toEqual([]);
     expect(rec.debt[HONESTY]).toEqual({});
     expect(raw(a.g, HONESTY)).toBe(0);
-    // One lie landed, one put right: a red reply and a blue one, the rest untinted.
-    expect(a.runs()).toEqual([Colour.virtueDown, Colour.virtueUp]);
-    expect(a.g.karmaMoves).toEqual({ up: 1, down: 1 });
+    expect(a.runs()).toEqual([]);
+  });
+
+  it('never charges a lie at 2.7, 13.12, 13.13 or 7.14: a false Yes forfeits the word, nothing open', () => {
+    for (const id of ['2.7', '13.12', '13.13', '7.14']) {
+      const [where, who] = id.split('.').map(Number);
+      const { g } = at(where, who);
+      expect(verdict(g, id, true), id).toBe('false');
+      answered(g, id, true, () => {});
+      expect([g.karma.debt[HONESTY], g.karma.open, g.karma.forfeit], id).toEqual([{}, [], [`w:${id}`]]);
+    }
+  });
+
+  it('makes 7.14 a secret asker: Yes true with all eight Eighths (Honesty 3), its No true before', () => {
+    const { g } = at(7, 14);
+    expect([verdict(g, '7.14', true), verdict(g, '7.14', false)]).toEqual(['false', 'true']);
+    g.karma.elevated.fill(true);
+    expect([verdict(g, '7.14', true), verdict(g, '7.14', false)]).toEqual(['true', 'false']);
+    answered(g, '7.14', true, () => {});
+    expect(g.karma.done).toContain('w:7.14');
+  });
+
+  it('keeps the 1985 boast flag in Classic: 7.14 Yes still lowers Classic Humility', async () => {
+    const a = at(7, 14, 'classic');
+    a.g.s.moves = 32;
+    a.g.s.lastKarmaTalk = 0;
+    const classic = a.g.s.karma[HUMILITY];
+    await talk(a, topic(a, 14), 'y');
+    expect(a.g.s.karma[HUMILITY]).toBe(classic - 5);
+  });
+
+  it("moves the always/never askers to unflagged: 8.15's Yes forfeits, no boast; its No pays Humility 2", async () => {
+    const a = at(8, 15);
+    await talk(a, topic(a, 15), 'y');
+    expect([a.g.karma.forfeit, a.g.karma.debt[HUMILITY], a.g.karma.open]).toEqual([['w:8.15'], {}, []]);
+    const b = at(8, 15);
+    await talk(b, topic(b, 15), 'n');
+    expect(b.g.karma.done).toContain('w:8.15');
+    expect(raw(b.g, HUMILITY)).toBe(2);
+  });
+
+  it("pays Humility 2 for Aristotle's (10.6) No", async () => {
+    const a = at(10, 6);
+    await talk(a, topic(a, 6), 'n');
+    expect(a.g.karma.done).toContain('w:10.6');
+    expect(raw(a.g, HUMILITY)).toBe(2);
+  });
+
+  it("pays Gweno's (6.2) Yes only once alms are given; before, Yes leaves it open", async () => {
+    const a = at(6, 2);
+    expect(verdict(a.g, '6.2', true)).toBe('neither');
+    await talk(a, topic(a, 2), 'y');
+    expect([a.g.karma.done.includes('w:6.2'), a.g.karma.forfeit.includes('w:6.2')]).toEqual([false, false]);
+    a.g.karma.done.push('a:alms:6.16');
+    expect(verdict(a.g, '6.2', true)).toBe('true');
+    await talk(a, topic(a, 2), 'y');
+    expect(a.g.karma.done).toContain('w:6.2');
+    expect(raw(a.g, COMPASSION)).toBe(4);
   });
 
   it('pays 13.12’s honest No at once, and a Yes once all eight are held', async () => {
@@ -238,7 +298,7 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     const a = at(8, 3);
     await talk(a, topic(a, 3), 'y');
     expect(a.g.karma.forfeit).toContain('w:8.3');
-    expect(a.g.karma.debt[HONESTY]['lie:8.3']).toBe(3);
+    expect(a.g.karma.debt[HONESTY]['lie:8.3']).toBe(6);
     a.g.karma.counts.townChests = 1;
     await talk(a, topic(a, 3), 'y'); // now true: put right, no word
     expect(a.g.karma.debt[HONESTY]['lie:8.3']).toBeUndefined();
@@ -248,16 +308,6 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     await talk(b, topic(b, 3), 'y');
     expect(b.g.karma.done).toContain('w:8.3');
     expect(raw(b.g, JUSTICE)).toBe(5);
-  });
-
-  it('puts 2.7’s lying Yes right once the Yes has become true (the first Eighth)', () => {
-    const { g } = at(2, 7);
-    answered(g, '2.7', true, () => {});
-    expect(g.karma.debt[HONESTY]['lie:2.7']).toBe(3);
-    g.karma.elevated[HONOR] = true;
-    answered(g, '2.7', true, () => {});
-    expect(g.karma.debt[HONESTY]).toEqual({});
-    expect([g.karma.open, g.karma.forfeit, g.karma.done.includes('w:2.7')]).toEqual([[], ['w:2.7'], false]);
   });
 
   it('forfeits an unflagged boast’s word with no penalty', async () => {
@@ -270,22 +320,24 @@ describe('a question answered: truth, or a lie and then the truth', () => {
   });
 
   it('keeps the record in Classic, its meters Classic’s and nothing tinted', async () => {
-    const a = at(10, 1, 'classic');
+    const a = at(10, 3, 'classic');
     const karma = [...a.g.s.karma];
-    await talk(a, topic(a, 1), 'y');
-    expect(a.g.karma.done).toContain('w:10.1');
+    await talk(a, topic(a, 3), 'y');
+    expect(a.g.karma.done).toContain('w:10.3');
     expect(a.g.s.karma).toEqual(karma);
     expect(a.runs()).toEqual([]);
   });
 
   it('asks in Story before a lie would lose an Eighth, and asks the question again on No', async () => {
-    const a = at(13, 12);
+    // 8.3's Yes with no chest opened is a lie; the avatar questions' never costs (answerRisk none).
+    const a = at(8, 3);
     a.g.karma.elevated[HONESTY] = true;
     a.g.s.karma[HONESTY] = 0;
-    expect(answerRisk(a.g, '13.12', true)).toEqual([HONESTY]);
-    expect(answerRisk(a.g, '13.12', false)).toEqual([]);
+    expect(answerRisk(a.g, '8.3', true)).toEqual([HONESTY]);
+    expect(answerRisk(a.g, '8.3', false)).toEqual([]);
+    expect(answerRisk(a.g, '13.12', true)).toEqual([]);
     const shown: string[] = [];
-    steps(a.g, a.p, [...keys(`${topic(a, 12)}\r`, 'y\r'), 'No', ...keys('n\r'), K.Enter]);
+    steps(a.g, a.p, [...keys(`${topic(a, 3)}\r`, 'y\r'), 'No', ...keys('n\r'), K.Enter]);
     const next = a.p.next!;
     a.p.next = () => {
       if (a.g.menuShown) shown.push(a.g.menuShown.title ?? '');
@@ -294,8 +346,8 @@ describe('a question answered: truth, or a lie and then the truth', () => {
     await talkTo(a.g, 'E');
     expect(shown).toContain('Lose an Eighth?');
     expect(a.g.karma.elevated[HONESTY]).toBe(true);
-    expect(a.g.karma.forfeit).not.toContain('w:13.12');
-    expect(a.g.karma.done).toContain('w:13.12');
+    expect(a.g.karma.forfeit).not.toContain('w:8.3');
+    expect(a.g.karma.done).toContain('w:8.3');
   });
 });
 
@@ -303,10 +355,10 @@ describe('the tint in the speech window (Dialog: Play, the default)', () => {
   const SPEECH = 4;
 
   it('tints a pledge’s reply blue where it is written, in the speech window', async () => {
-    const a = at(10, 1);
+    const a = at(10, 3);
     const w = playing(a);
-    const r = a.g.town!.talk[0]!;
-    await talk(a, topic(a, 1), 'y');
+    const r = a.g.town!.talk[2]!;
+    await talk(a, topic(a, 3), 'y');
     const i = written(w.text(), 'You say: Yes', firstWord(r.yes));
     expect(i).toBeGreaterThan(0);
     expect([w.windowAt(i), w.inkAt(i)]).toEqual([SPEECH, Colour.virtueUp]);
@@ -314,12 +366,17 @@ describe('the tint in the speech window (Dialog: Play, the default)', () => {
   });
 
   it('tints a boast’s reply red', async () => {
-    const a = at(12, 1);
+    const a = at(12, 5);
     const w = playing(a);
-    const r = a.g.town!.talk[0]!;
-    await talk(a, topic(a, 1), 'y');
-    const i = written(w.text(), 'You say: Yes', firstWord(r.yes));
+    const r = a.g.town!.talk[4]!;
+    await talk(a, topic(a, 5), 'y');
+    // The reply in the speech window (the boast's cost and remedy said in the log first, in the same red).
+    const text = w.text();
+    let i = written(text, 'You say: Yes', firstWord(r.yes));
+    while (i >= 0 && w.windowAt(i) !== SPEECH) i = text.indexOf(firstWord(r.yes), i + 1);
     expect([w.windowAt(i), w.inkAt(i)]).toEqual([SPEECH, Colour.virtueDown]);
+    const cost = text.indexOf(`${data.exe.names[151 + HUMILITY]} -8:`);
+    expect(w.inkAt(cost)).toBe(Colour.virtueDown);
   });
 
   it('tints a lead’s answer, never the port’s “Journal updated”', async () => {
@@ -384,7 +441,7 @@ describe('the beggars', () => {
     await talkTo(a.g, 'E');
     expect(a.g.karma.done).toContain('a:alms:6.16');
     expect(a.g.karma.done).not.toContain('a:almsPromised:6.16');
-    expect(a.g.karma.earned[COMPASSION]).toBe(3);
+    expect(actionPoints(a.g, COMPASSION)).toBe(3);
     expect(src.byId.get('a:alms:6.16')!.pays).toEqual([
       [COMPASSION, 3],
       [SACRIFICE, 1],
@@ -395,11 +452,11 @@ describe('the beggars', () => {
     b.p.keys.push(...keys(`${topic(b, SPRITE)}\r`, 'y\r', 'give\r'), K.Up, Pad.A, K.Enter);
     await talkTo(b.g, 'E');
     expect(b.g.karma.done).toEqual(expect.arrayContaining(['a:alms:6.16', 'a:almsPromised:6.16']));
-    expect(b.g.karma.earned[COMPASSION]).toBe(4);
+    expect(actionPoints(b.g, COMPASSION)).toBe(4);
     // Given again, nothing more.
     b.p.keys.push(...keys('give\r'), K.Up, Pad.A, K.Enter);
     await talkTo(b.g, 'E');
-    expect(b.g.karma.earned[COMPASSION]).toBe(4);
+    expect(actionPoints(b.g, COMPASSION)).toBe(4);
   });
 
   it('pays as promised only where the plea’s Yes came before the first gift', async () => {
@@ -445,7 +502,7 @@ describe('the beggars', () => {
     a.p.keys.push(...keys('give\r'), K.Up, Pad.A, K.Enter);
     await talkTo(a.g, 'E');
     expect(a.g.karma.done).toContain('a:almsAll');
-    expect(a.g.karma.earned[JUSTICE]).toBe(3);
+    expect(actionPoints(a.g, JUSTICE)).toBe(3);
   });
 
   it('pays a prisoner heard', async () => {
@@ -461,65 +518,83 @@ describe('the companions', () => {
     const a = at(6, 1);
     a.g.s.members[0].cls = HUMILITY;
     a.g.s.members[0].maxHp = 800;
-    a.g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
-    syncKarma(a.g);
+    a.g.karma.starts = [0, 0, 0, 0, 0, 0, 0, 7.5];
+    syncEighths(a.g);
     return a;
   }
 
   it('takes a refusal for want of virtue as a misfortune that pays: the humbled line', async () => {
     const a = britain();
     wrong(a.g, 'attackInnocent', 'attackInnocent', () => {});
-    expect(a.g.s.karma[COMPASSION]).toBeLessThan(40);
+    expect(meterOf(a.g, COMPASSION)).toBeLessThan(0);
     await talk(a, 'join');
     expect(a.p.log).toMatch(/not\s+compassionate\s+enough/);
     expect(a.p.log).toMatch(/You feel\.\.\. humbled\./);
     expect(a.g.karma.done).toContain('a:refused');
   });
 
+  it('a companion joins at 0 and refuses at -1 (Modern), and refuses at 39 in Classic', async () => {
+    // Britain entered pays Compassion a deed: a debt of what it reads brings the meter to 0, one more to -1.
+    const zero = britain();
+    zero.g.options.rules = 'modern';
+    zero.g.karma.debt[COMPASSION] = { lie: meterOf(zero.g, COMPASSION) };
+    expect(meterOf(zero.g, COMPASSION)).toBe(0);
+    await talk(zero, 'join');
+    expect(zero.p.log).toMatch(/honored to join/);
+    const under = britain();
+    under.g.options.rules = 'modern';
+    under.g.karma.debt[COMPASSION] = { lie: meterOf(under.g, COMPASSION) + 1 };
+    expect(meterOf(under.g, COMPASSION)).toBe(-1);
+    await talk(under, 'join');
+    expect(under.p.log).toMatch(/not\s+compassionate\s+enough/);
+    const classic = britain();
+    classic.g.options.rules = 'classic';
+    classic.g.s.karma[COMPASSION] = 39;
+    await talk(classic, 'join');
+    expect(classic.p.log).toMatch(/not\s+compassionate\s+enough/);
+    const again = britain();
+    again.g.options.rules = 'classic';
+    again.g.s.karma[COMPASSION] = 40;
+    await talk(again, 'join');
+    expect(again.p.log).toMatch(/honored to join/);
+  });
+
+  it('a default Modern character recruits every companion (meters >= 0 from the start)', () => {
+    const tables = readTitleExe(data.files.get('TITLE.EXE'));
+    for (let cls = 0; cls < 8; cls++)
+      for (const pick of [0, 1]) {
+        const { g } = at(6, 1, 'modern');
+        g.s.members[0].cls = cls;
+        g.karma = newKarmaRecord(startsOf(readingFor(tables, cls, () => pick)));
+        syncEighths(g);
+        for (let v = 0; v < 8; v++) expect(meterOf(g, v), `class ${cls} virtue ${v}`).toBeGreaterThanOrEqual(0);
+      }
+  });
+
   it('pays the companion’s deed when he joins', async () => {
     const a = britain();
-    expect(a.g.s.karma[COMPASSION]).toBeGreaterThanOrEqual(40);
+    expect(meterOf(a.g, COMPASSION)).toBeGreaterThanOrEqual(0);
     await talk(a, 'join');
     expect(a.p.log).toMatch(/honored to join/);
     expect(a.g.karma.done).toContain(`d:companion:${COMPASSION}`);
   });
 
-  /** Jhelom's companion (record 1, the valiant's), whose own question is a pledge to Valor (w:7.1). */
+  /** Jhelom's companion (record 1, the valiant's), whose own question carries no karma now (2026-12-18). */
   function jhelom(): At {
     const a = at(7, 1);
     a.g.s.members[0].cls = HUMILITY;
     a.g.s.members[0].maxHp = 800;
-    a.g.karma.starts = [20, 20, 20, 20, 20, 20, 20, 35];
-    syncKarma(a.g);
+    a.g.karma.starts = [0, 0, 0, 0, 0, 0, 0, 7.5];
+    syncEighths(a.g);
     return a;
   }
-  const VALOR = 2;
-  /** Geoffrey's own question's hint: him as the hints name him (his joining's hint, less its words), once open. */
-  const geoffrey = (a: At): string => {
-    const hints = openHints(a.g, VALOR);
-    const joining = hints.find((h) => h.endsWith(', to join the party')) ?? '';
-    const word = joining.replace(/, to join the party$/, '');
-    return hints.includes(word) ? word : '';
-  };
 
-  it('forfeits a companion’s own question unanswered as he joins: no longer open, never to be asked', async () => {
-    const a = jhelom();
-    const hint = geoffrey(a);
-    expect(hint).not.toBe('');
-    await talk(a, 'join');
-    expect(a.p.log).toMatch(/honored to join/);
-    expect([a.g.karma.forfeit.includes('w:7.1'), a.g.karma.done.includes('w:7.1')]).toEqual([true, false]);
-    expect(openHints(a.g, VALOR)).not.toContain(hint);
-  });
-
-  it('changes nothing for a companion’s question answered before he joins', async () => {
+  it('asks a companion’s own question as an ordinary one: no word either way, nothing forfeit as he joins', async () => {
     const a = jhelom();
     await talk(a, topic(a, 1), 'y');
-    expect(a.g.karma.done).toContain('w:7.1');
-    const forfeit = a.g.karma.forfeit.slice();
+    expect([a.g.karma.done.filter((id) => id.startsWith('w:')), a.g.karma.forfeit]).toEqual([[], []]);
     await talk(a, 'join');
     expect(a.p.log).toMatch(/honored to join/);
-    expect(a.g.karma.forfeit).toEqual(forfeit);
-    expect(a.g.karma.done).toContain('w:7.1');
+    expect(a.g.karma.forfeit).toEqual([]);
   });
 });

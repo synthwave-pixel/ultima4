@@ -14,6 +14,7 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { knowsU4 } from '../../src/u4/ui/worldMap.ts';
 import { FakePlatform } from '../helpers.ts';
 import { steps, u4Files } from './helpers.ts';
+import { dungeonAdvice } from '../../src/u4/game/dungeonAdvice.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
@@ -388,12 +389,12 @@ describe('a dungeon heard of (journal.ts dungeonHeard; the owner’s, 2026-12-10
   it('says so on its journal line, reads who told it, and offers View; the world map names it', () => {
     const g = told(MOONGLOW, 16, 'answer1');
     const deceit = dungeons(g)[0];
-    expect(deceit.note).toBe('Heard of.');
+    expect(deceit.note).toBe(`Heard of. ${dungeonAdvice(0)}`);
     expect(deceit.view).toBe('place:17');
     expect(deceit.read!.map((r) => r.text).join(' ')).toContain('dungeon of Deceit');
     expect(knowsU4(g, 'place:17')).toBe(true);
     expect(knowsU4(g, 'place:18')).toBe(false);
-    expect(dungeons(g)[1].note).toBe('Not yet entered.');
+    expect(dungeons(g)[1].note).toBe(`Not yet entered. ${dungeonAdvice(1)}`);
     expect(dungeons(g)[1].view).toBeUndefined();
   });
 

@@ -73,7 +73,7 @@ import { newOrder, readyCommand } from './arms.ts';
 import { playEffect } from '../audio/effects.ts';
 import { BACK, bounced, chooseInPlay, counted, type Back } from './playList.ts';
 import { pickMember } from './memberPick.ts';
-import { syncKarma } from './karma/engine.ts';
+import { syncEighths } from './karma/engine.ts';
 
 /** What the play screen gives the dungeon: the log, the panel, the view, the map going on, and each command's view. */
 export interface DungeonScreen {
@@ -398,7 +398,7 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen, prompted = f
   /** Where the log's cursor stood after the prompt, while it stands (play.ts's U4Play.prompted). */
   let prompt = prompted ? logCursor(g) : '';
   while (below(g)) {
-    syncKarma(g); // the karma the game reads kept to the rules (play.ts's, each turn)
+    syncEighths(g); // the Eighths kept shared (play.ts's, each turn)
     // C_9209, once a turn has passed (B3) - a pit stepped onto, the party seen to fall into it in the corridor (the
     // slide); its "Pit!" and harm 1985's, every turn stood on it.
     if (passed) {

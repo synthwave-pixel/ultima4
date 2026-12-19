@@ -128,7 +128,7 @@ export class U4Game extends GameCore {
   ) {
     super(p);
     this.s = party ?? readParty(data.files.get('PARTY.NEW'));
-    this.karma = newKarmaRecord(startsForClass(this.s.members[0].cls), this.s.karma);
+    this.karma = newKarmaRecord(startsForClass(this.s.members[0].cls));
     knowClasses(data.exe.names); // the classes' names for the saves' cards (saves.ts cardDetail)
     // How the Avatar is addressed, for the page's settings (pageHooks.ts draws the Avatar in its look by it).
     this.play = { ...this.play, avatarLady: () => avatarLady(this) };

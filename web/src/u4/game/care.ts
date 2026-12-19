@@ -15,7 +15,7 @@ import { manaCap, ON_FOOT } from './move.ts';
 import { count, pay as earn } from './karma/engine.ts';
 import { ask, letter, mark, narrate, pay, say, sayAs, shopIndex, tinted, trade, yesNo, type Shop, type ShopView } from './shops.ts';
 import { log } from './talk.ts';
-import { deed, easedKarma, hundred, keepsEighth, lowers, marksCost } from './virtue.ts';
+import { deed, easedKarma, hundred, keepsEighth, lowers } from './virtue.ts';
 import { warble } from './sounding.ts';
 
 /** C_DBF5: the hit points an Avatar must have to be asked for blood, and what is given. */
@@ -120,15 +120,15 @@ async function blood(g: U4Game, view: ShopView | null): Promise<void> {
   const l = g.data.exe.shops.healer.lines;
   const s = g.s;
   await say(g, l.blood);
-  // Classic's numbers live under Story's or Modern's rules: the No marked as costing (decision 5) and, in Story, asked
-  // again where it would lose an Eighth. The new model's refusal costs nothing: a plain No.
-  const costs = g.karma.live === 'classic';
+  // Classic's refusal costs Sacrifice (its deed, PARTY.SAV's bytes); Story's and Modern's costs nothing of their meters:
+  // a plain No, never asked again.
+  const costs = g.options.rules === 'classic';
   let yes: boolean | null;
   for (;;) {
     do
       yes = await ask(g, 'You say', [
         { label: 'Yes', key: letter('Y') },
-        { label: costs && marksCost(g) ? 'No!' : 'No', key: letter('N') },
+        { label: 'No', key: letter('N') },
       ]).then((i) => (i < 0 ? null : i === 0));
     while (yes === null);
     if (yes || !costs || (await keepsEighth(g, lowers(g, 'bloodRefused')))) break;

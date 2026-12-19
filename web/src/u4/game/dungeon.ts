@@ -35,12 +35,18 @@ export const ABYSS = 0x18;
 /** Each dungeon's virtue, Deceit's Honesty in virtue order but the last two: Hythloth Humility's, the Abyss Spirituality's. */
 export const DUNGEON_VIRTUE = [0, 1, 2, 3, 4, 5, HUMILITY, SPIRITUALITY];
 
+/** A dungeon's deepest level (1-8), whose first reaching is Valor's own act besides its deed (the Abyss's none). */
+const DEEPEST = 8;
+
 /**
  * The level the party stands on reached (karma/engine.ts, in every mode): each of a dungeon's levels 2-8 first reached
- * pays its deed (`d:depth:<dungeon>:<level>`), the words said since `since` (logMark) tinted.
+ * pays its deed (`d:depth:<dungeon>:<level>`), and its deepest its act (`a:deepest:<dungeon>`, the owner's, 2026-12-18;
+ * no source for the Abyss's), the words said since `since` (logMark) tinted.
  */
 export function reached(g: U4Game, say: Say, since: number): void {
-  paid(g, `d:depth:${g.s.location - FIRST_DUNGEON}:${g.s.z + 1}`, say, since);
+  const d = g.s.location - FIRST_DUNGEON;
+  paid(g, `d:depth:${d}:${g.s.z + 1}`, say, since);
+  if (g.s.z + 1 === DEEPEST) paid(g, `a:deepest:${d}`, say, since);
 }
 
 /**

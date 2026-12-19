@@ -5,7 +5,7 @@ import type { Rules } from '../../src/game/settings.ts';
 import { Colour } from '../../src/ui/colours.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { MISFORTUNES, misfortune, movedSince, movesMark, paid, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { MISFORTUNES, misfortune, movedSince, movesMark, paid, syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
 import { buildSources } from '../../src/u4/game/karma/sources.ts';
 import { logMark } from '../../src/u4/game/karma/tint.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -25,7 +25,7 @@ type Cells = { ch: string; fg: number; font: number }[][];
 function game(rules: Rules): { g: U4Game; say: (t: string) => void } {
   const g = new U4Game(data, new FakePlatform());
   g.options.rules = rules;
-  syncKarma(g);
+  syncEighths(g);
   g.text.select(2);
   return { g, say: (t) => g.print(`${t}\n`) };
 }
@@ -103,5 +103,31 @@ describe('paid (karma/engine.ts)', () => {
     c.g.print('Words\n');
     paid(c.g, 'a:slept', c.say, sc);
     expect(inkOf(c.g, 'Words')).toEqual([Colour.brightWhite]);
+  });
+});
+
+describe('a wrong said (karma/engine.ts wrong, karma/remedy.ts wrongLine)', () => {
+  it('logs a wrong with its virtue and remedy in one line, in the fall tint', () => {
+    const { g, say } = game('story');
+    const said: string[] = [];
+    wrong(g, 'cheat', 'cheat', (t) => {
+      said.push(t);
+      say(t);
+    });
+    const honesty = data.exe.names[151];
+    expect(said).toEqual([`${honesty} -2: Atone at the Shrine of ${honesty}`]);
+    expect(inkOf(g, `${honesty} -2`)).toEqual([Colour.virtueDown]);
+    // A wrong of three virtues: a line for each.
+    const three: string[] = [];
+    wrong(g, 'townChest', 'townChest', (t) => void three.push(t));
+    expect(three.map((l) => l.slice(0, l.indexOf(':')))).toEqual([0, 3, 5].map((v) => `${data.exe.names[151 + v]} -6`));
+  });
+
+  it('says nothing of it in Classic, the record keeping the wrong', () => {
+    const { g } = game('classic');
+    const said: string[] = [];
+    wrong(g, 'cheat', 'cheat', (t) => void said.push(t));
+    expect(said).toEqual([]);
+    expect(Object.keys(g.karma.debt[0])).toEqual(['cheat']);
   });
 });

@@ -10,6 +10,7 @@ import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
+import { fillVirtue } from './karmaHelpers.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
@@ -221,7 +222,7 @@ describe('the other flashes of the view (shrine.ts, play.ts)', () => {
     it(`partial Avatarhood in ${look}`, async () => {
       const { g, p, view } = atShrine();
       g.options.tileSet = look;
-      g.s.karma[0] = 99;
+      fillVirtue(g, 0); // Modern's meter at 99
       const drawn = recorded(g, p);
       steps(g, p, ['Honesty', '3', 'Ahm', 'Ahm', 'Ahm', Pad.A, Pad.A]);
       await shrine(g, view, 0x19);

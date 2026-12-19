@@ -17,17 +17,18 @@ import {
   repeat,
   skullAloft,
   skullCast,
-  syncKarma,
+  syncEighths,
   wrong,
 } from '../../src/u4/game/karma/engine.ts';
 import { debtOf, meters, readVirtue } from '../../src/u4/game/karma/model.ts';
 import { newKarmaRecord, type KarmaRecord } from '../../src/u4/game/karma/record.ts';
-import { buildSources, QUEST_VIRTUES, REPEATS, WRONGS, type Repeatable, type Wrong } from '../../src/u4/game/karma/sources.ts';
+import { buildSources, REPEATS, WRONGS, type Repeatable, type Wrong } from '../../src/u4/game/karma/sources.ts';
 import { PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
+import { liveMeters } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 const src = buildSources(data);
@@ -44,10 +45,9 @@ const say = (): void => {};
 function game(cls = 0): U4Game {
   const g = new U4Game(data, new FakePlatform());
   g.s.karma.fill(50);
-  g.karma.classic.fill(50);
   g.s.members[0].cls = cls;
   g.options.rules = 'story';
-  syncKarma(g);
+  syncEighths(g);
   return g;
 }
 
@@ -83,7 +83,7 @@ describe("karma's soft-lock rules", () => {
         atRisk(g, 'mark');
         atRiskAll(g, [['mark'], ['townChest', 'x']]);
         forfeitWord(g, 'w:1.1');
-        syncKarma(g);
+        syncEighths(g);
       }
     });
     skullCast(g, say);
@@ -112,24 +112,19 @@ describe("karma's soft-lock rules", () => {
     }
   });
 
-  it('3. every virtue: the sources before elevation reach its word and deed bars, and a quest virtue its action bar', () => {
+  it('3. every virtue: the sources before elevation reach each of its bars - talk, actions and deeds', () => {
     for (let cls = 0; cls < 8; cls++) {
       for (const v of VIRTUES) {
-        const rec = newKarmaRecord(Array<number>(8).fill(20), Array<number>(8).fill(50));
+        const rec = newKarmaRecord(Array<number>(8).fill(0));
         rec.done = offeredTo(v, 'word', cls).map((s) => s.id);
         const r = readVirtue(rec, src, v, cls);
         expect(r.word.fill, `word ${v}/${cls}`).toBeGreaterThanOrEqual(1);
         rec.done = offeredTo(v, 'deed', cls).map((s) => s.id);
         expect(readVirtue(rec, src, v, cls).deed.fill, `deed ${v}/${cls}`).toBeGreaterThanOrEqual(1);
-        if (QUEST_VIRTUES.has(v)) {
-          rec.done = offeredTo(v, 'action', cls).map((s) => s.id);
-          const a = readVirtue(rec, src, v, cls).action;
-          expect(a.fill, `action ${v}/${cls}`).toBeGreaterThanOrEqual(1);
-          expect(a.A).toBe(37);
-        } else {
-          rec.earned[v] = 17;
-          expect(readVirtue(rec, src, v, cls).action.A).toBe(37);
-        }
+        rec.done = offeredTo(v, 'action', cls).map((s) => s.id);
+        const a = readVirtue(rec, src, v, cls).action;
+        expect(a.fill, `action ${v}/${cls}`).toBeGreaterThanOrEqual(1);
+        expect(a.share).toBeGreaterThanOrEqual(40);
       }
     }
   });
@@ -149,21 +144,21 @@ describe("karma's soft-lock rules", () => {
     const r = readVirtue(g.karma, src, HUMILITY, 0);
     expect(r.word.open).toBe(0);
     expect(r.word.fill).toBeGreaterThanOrEqual(1);
-    expect(r.word.share).toBe(25);
+    expect(r.word.share).toBe(20);
     // Everything forfeit: nothing held and nothing left is full too.
     const h = game();
     for (const s of words) forfeitWord(h, s.id);
-    expect(readVirtue(h.karma, src, HUMILITY, 0).word.share).toBe(25);
+    expect(readVirtue(h.karma, src, HUMILITY, 0).word.share).toBe(20);
   });
 
-  it('4. actions never go under -33: 100 of each wrong, from any start', () => {
-    for (const s of [20, 35]) {
+  it('4. a meter never goes under -99: 100 of each wrong, from any start', () => {
+    for (const s of [0, 7.5]) {
       for (const kind of wrongs) {
         const g = game();
         g.karma.starts.fill(s);
         for (let i = 0; i < 100; i++) {
           wrong(g, kind, WRONGS[kind].mend === 'putRight' ? `${kind}:${i}` : kind, say);
-          for (const v of VIRTUES) expect(readVirtue(g.karma, src, v, 0).action.A).toBeGreaterThanOrEqual(-33);
+          for (const v of VIRTUES) expect(readVirtue(g.karma, src, v, 0).good - debtOf(g.karma, v)).toBeGreaterThanOrEqual(-99);
         }
       }
       const g = game();
@@ -171,7 +166,7 @@ describe("karma's soft-lock rules", () => {
       for (let i = 0; i < 100; i++)
         for (const kind of wrongs) wrong(g, kind, WRONGS[kind].mend === 'putRight' ? `${kind}:${i}` : kind, say);
       for (const v of VIRTUES) {
-        expect(readVirtue(g.karma, src, v, 0).action.A).toBeGreaterThanOrEqual(-33);
+        expect(readVirtue(g.karma, src, v, 0).meter).toBeGreaterThanOrEqual(-99);
         expect(g.s.karma[v]).toBeGreaterThanOrEqual(1);
       }
     }
@@ -195,7 +190,7 @@ describe("karma's soft-lock rules", () => {
     const talks = PLACE_FILES.map((f) => readTalk(data.files.get(`${f}.TLK`)));
     const rec = (where: number, who: number): TalkRecord | null => talks[where - 1][who - 1];
     const questions = src.all.filter((s) => /^w:\d+\.\d+$/.test(s.id));
-    expect(questions.length).toBe(57); // (the eight askers of intent role play alone, 2026-11-30)
+    expect(questions.length).toBe(53); // (intent askers role play alone; the companions' own questions gone, 7.14 and 10.6 come)
     for (const s of questions) {
       const r = rec(s.where!, s.who!);
       expect(r, s.id).not.toBeNull();
@@ -211,15 +206,13 @@ describe("karma's soft-lock rules", () => {
     }
   });
 
-  it('a full playthrough: every non-late source done and every action virtue full reads 99 in all eight, for every class', () => {
+  it('a full playthrough: every non-late source done reads 99 in all eight, for every class', () => {
     for (let cls = 0; cls < 8; cls++) {
       const g = game(cls);
       for (const s of src.all) if (!s.late) pay(g, s.id, say);
-      for (const v of VIRTUES) if (!QUEST_VIRTUES.has(v)) g.karma.earned[v] = 37 - g.karma.starts[v];
       const rec: KarmaRecord = g.karma;
       expect(meters(rec, src, cls), `class ${cls}`).toEqual(Array<number>(8).fill(99));
-      repeat(g, 'victory', say); // writes the meters
-      expect(g.s.karma, `class ${cls}`).toEqual(Array<number>(8).fill(99));
+      expect(liveMeters(g), `class ${cls}`).toEqual(Array<number>(8).fill(99));
     }
   });
 });

@@ -23,6 +23,7 @@ import {
   type Teller,
 } from '../../src/u4/game/journalHints.ts';
 import { journalTop, MYSTERY, type JournalLine } from '../../src/u4/game/journalPages.ts';
+import { DUNGEON_PARTY } from '../../src/u4/game/dungeonAdvice.ts';
 import { says } from '../../src/u4/game/talk.ts';
 import { creatureName } from '../../src/u4/data/avatarExe.ts';
 import { wrap } from '../../src/game/menu.ts';
@@ -32,6 +33,8 @@ import { FakePlatform } from '../helpers.ts';
 import { enter, PLACE_FILES } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
+import { fillVirtue } from './karmaHelpers.ts';
+import { syncEighths } from '../../src/u4/game/karma/engine.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
@@ -254,6 +257,20 @@ describe('how each dungeon is reached (journalHints.ts DUNGEON_WAYS), as the wor
     for (const i of [1, 2, 3]) expect(hints[i]).toMatch(/^It lies [^.]*\. Carry spells: /); // no way in to tell: the spells alone (dungeonSpells.test)
   });
 
+  it("recommends each dungeon's party for its push to level 8, entered or not (the owner's, 2026-12-18)", () => {
+    const { g } = party(1);
+    expect(DUNGEON_PARTY).toHaveLength(8);
+    const notes = page(g, 'Dungeons').map((l) => l.note ?? '');
+    DUNGEON_PARTY.forEach(([size, level], d) => {
+      expect(size).toBeGreaterThanOrEqual(1);
+      expect(size).toBeLessThanOrEqual(8);
+      expect(level).toBeGreaterThanOrEqual(1);
+      expect(level).toBeLessThanOrEqual(8);
+      expect(notes[d]).toMatch(new RegExp(`Recommend at least ${size} characters? at level ${level} to clear\\.$`));
+    });
+    expect(notes[0]).toMatch(/^Not yet entered\. Recommend/);
+  });
+
   it('finds Cove on an isle of Lock Lake, which no sea reaches, and its hint says a whirlpool takes a ship there to stay', () => {
     const { g } = party(1);
     // Where a whirlpool sets a ship down (wanderers.ts hazards): a lake of its own, not the open sea.
@@ -454,9 +471,11 @@ describe("the journal's pages (journalPages.ts)", () => {
 
   it('keeps a virtue’s shrine, rune, mantra, visions and rune letter till they are earned', () => {
     const { g } = party(1);
+    g.options.rules = 'classic'; // 1985's numbers
     g.s.karma.fill(50);
     const honesty = (): JournalLine => page(g, 'Virtues')[0];
-    expect(honesty().label).toBe(`${exe.names[151]}${'Seeking'.padStart(21 - exe.names[151].length)}`);
+    // Classic's row: the name alone, Hawkwind telling how it fares (the owner's, 2026-12-18).
+    expect(honesty().label.trimEnd()).toBe(exe.names[151]);
     expect(honesty().note).toBe('Nothing yet known of its shrine.');
     const ahm = exe.shrine.mantras[0];
     expect(everything(g)).not.toMatch(whole(ahm));
@@ -602,9 +621,11 @@ describe("the journal's pages (journalPages.ts)", () => {
 
   it('tells of a dungeon’s stone only once held', () => {
     const { g } = party(1);
-    expect(page(g, 'Dungeons').map((l) => l.note)).toEqual(Array<string>(8).fill('Not yet entered.'));
+    // (Each note then recommends the dungeon's party: dungeonAdvice.ts.)
+    const state = (l: JournalLine): string => (l.note ?? '').replace(/ Recommend .*$/, '');
+    expect(page(g, 'Dungeons').map(state)).toEqual(Array<string>(8).fill('Not yet entered.'));
     g.s.stones = 1;
-    expect(page(g, 'Dungeons')[0].note).toBe('Not yet entered. Its stone held.');
+    expect(state(page(g, 'Dungeons')[0])).toBe('Not yet entered. Its stone held.');
     // The Abyss by its last word, its name too long for the line.
     expect(page(g, 'Dungeons')[7].label.trimEnd()).toBe(`The ${/(\w+)!*$/.exec(exe.placeNames[23])![1]}`);
   });
@@ -668,11 +689,18 @@ describe("the journal's pages (journalPages.ts)", () => {
 
   it('fits every name whole on its line, the state in its note where both will not fit', () => {
     const { g } = party(1);
-    g.s.karma.fill(70); // Steadfast: "Spirituality" and it are one letter too many
+    g.options.rules = 'story';
+    syncEighths(g);
+    fillVirtue(g, 6);
+    g.karma.debt[6].x = 29; // a meter of 70, Steadfast: "Spirituality" and it are one letter too many
     const spirituality = page(g, 'Virtues')[6];
     expect(spirituality.name).toBe(exe.names[157]);
     expect(spirituality.label.trimEnd()).toBe(exe.names[157]);
     expect(spirituality.note?.startsWith('Steadfast.')).toBe(true);
+    // Classic's row says no band at all (Hawkwind tells it): nothing in its note either; an Eighth says so.
+    g.options.rules = 'classic';
+    g.s.karma.fill(70);
+    expect(page(g, 'Virtues')[6].note ?? '').not.toMatch(/Steadfast/);
     g.s.karma[6] = 0;
     expect(page(g, 'Virtues')[6].label).toBe(`${exe.names[157]} Elevated`);
     expect(page(g, 'Virtues')[6].name).toBe(exe.names[157]);

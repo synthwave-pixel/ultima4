@@ -381,7 +381,7 @@ export function fleeCosts(g: U4Game, i: number): boolean {
 export function fleeRisk(g: U4Game, i: number): number[] {
   const b = g.battle!;
   // The live system's: Classic's column, or the new model's wrong as it would land (karma/engine.ts atRisk).
-  const risk = (kind: 'fleeUnhurt' | 'battleLost'): number[] => (g.karma.live === 'classic' ? lowers(g, kind) : atRisk(g, kind, kind));
+  const risk = (kind: 'fleeUnhurt' | 'battleLost'): number[] => (g.options.rules === 'classic' ? lowers(g, kind) : atRisk(g, kind, kind));
   const out = fleeCosts(g, i) ? risk('fleeUnhurt') : [];
   const last = b.party.every((p, j) => j === i || p === null);
   if (last && !b.room && !notEvil(b.foe) && !beyondReach(g)) out.push(...risk('battleLost'));
@@ -1304,8 +1304,9 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
   }
   say('Victory!');
   if (!notEvil(b.foe) && !b.cheated) {
-    deed(g, 'victory', say);
-    victory(g, b, say);
+    deed(g, 'victory', say); // Classic's, 1985's: the skull's fight too
+    // The new model's: none for a fight the skull ended (2026-12-18).
+    if (!b.skulled) victory(g, b, say);
   }
   tintSince(g, since, movedSince(g, before));
   leftBehind(g, b);
@@ -1330,8 +1331,8 @@ export function roomLeft(g: U4Game, b: Battle, say: Say = () => {}): void {
   if (b.foes.some((f) => f !== null)) return;
   g.dungeon!.cleared.add(r.number);
   // The new model's (Story and Modern, once a trip as the room stays cleared): Valor for a room of evil foes cleared,
-  // none fled (decision 6), and the kinds beaten in it - none for a room a cheat won.
-  if (b.cheated) return;
+  // none fled (decision 6), and the kinds beaten in it - none for a room a cheat won or the skull emptied.
+  if (b.cheated || b.skulled) return;
   if (!r.fled && r.began.every((t) => !notEvil(t))) repeat(g, 'roomCleared', say);
   kindsBeaten(g, b.kinds, say);
 }

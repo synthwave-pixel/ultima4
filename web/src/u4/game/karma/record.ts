@@ -4,14 +4,14 @@
  * The record Story's and Modern's karma is computed from (the spec's "The record: values, not a log"), saved beside
  * PARTY.SAV as the port's other records are (saves.ts, an optional field with a validator): the once-only sources
  * done and the words forfeit, the askers left open, the debt's entries, a counter per repeatable and stat, the vendors'
- * ledgers, each virtue's start, earned value and shared Eighth, the skull's mark, and Classic's own eight numbers,
- * always kept. Its size is fixed by the source table: playing longer changes its values, never its length.
+ * ledgers, each virtue's start and shared Eighth, and the skull's mark. Classic's numbers are not here:
+ * they are PARTY.SAV's own (g.s.karma), a separate track (the owner's, 2026-12-18). Its size is fixed by the source table: playing longer changes its values, never its length.
  */
 
 import type { Repeatable } from './sources.ts';
 
 export interface KarmaRecord {
-  /** 8: each virtue's action start s (20 + 5 x the gypsy's picks). */
+  /** 8: each virtue's start, the gypsy's bump: 2.5 a pick, 0 to 7.5 (karma/model.ts). */
   starts: number[];
   /**
    * The once-only source ids done (words, deeds, firsts, per-place marks), and the once-only wrong landed: `x:<key>`
@@ -26,8 +26,6 @@ export interface KarmaRecord {
    * once its entry is paid off (engine.ts wrong).
    */
   open: string[];
-  /** 8: an action virtue's E (unused for the quest virtues). */
-  earned: number[];
   /** 8: each entry's key ("lie:13.12", "vendor:0", "townChest") and what is left of it. */
   debt: Record<string, number>[];
   /** The repeatables' and the stats' counters. */
@@ -40,19 +38,10 @@ export interface KarmaRecord {
   vendors: { owed: number; honest: boolean }[];
   /** 8: the Eighths, shared by both systems. */
   elevated: boolean[];
-  /** The skull's mark: 0, or 1 once ever held aloft (0 again once cast). */
+  /** The skull's mark, off every virtue: 5 a use, 0 to 99 (0 again once cast). */
   mark: number;
-  /**
-   * 8: Classic's numbers (1-99, 0 an Eighth) while the new model is live; while Classic is, g.s.karma holds them and
-   * these are the copy taken at the last swap (engine.ts syncKarma), stale till the next.
-   */
-  classic: number[];
-  /**
-   * Which system g.s.karma holds now: 'classic' (Classic's numbers) or 'new' (the model's meters). The rules pick
-   * which it should be - Classic's for Classic, the new model's for Story and Modern - and engine.ts syncKarma swaps
-   * them to match (at a new game's end, at a restore, at each turn of play).
-   */
-  live: 'classic' | 'new';
+  /** The record's shape: 2 since the two tracks were parted (karma/migrate.ts upgradeKarma brings an older one up). */
+  version: 2;
 }
 
 const REPEATABLES: readonly Repeatable[] = ['victory', 'roomCleared', 'thiefCaught', 'outlawBeaten', 'noneFled'];
@@ -75,25 +64,19 @@ export const COUNTERS: readonly string[] = [
 const VIRTUES = 8;
 const VENDORS = 4;
 
-/**
- * A record begun: `starts` the action starts, `classic` Classic's numbers - which g.s.karma holds as it is begun (the
- * gypsy's reading, PARTY.NEW, a save from before the record), so it begins with Classic live; the first syncKarma
- * swaps in the new model's meters where the rules are Story's or Modern's.
- */
-export function newKarmaRecord(starts: readonly number[], classic: readonly number[]): KarmaRecord {
+/** A record begun: `starts` the gypsy's bumps. */
+export function newKarmaRecord(starts: readonly number[]): KarmaRecord {
   return {
     starts: starts.slice(0, VIRTUES),
     done: [],
     forfeit: [],
     open: [],
-    earned: Array<number>(VIRTUES).fill(0),
     debt: Array.from({ length: VIRTUES }, () => ({})),
     counts: Object.fromEntries(COUNTERS.map((k) => [k, 0])),
     vendors: Array.from({ length: VENDORS }, () => ({ owed: 0, honest: false })),
     elevated: Array<boolean>(VIRTUES).fill(false),
     mark: 0,
-    classic: classic.slice(0, VIRTUES),
-    live: 'classic',
+    version: 2,
   };
 }
 
@@ -150,22 +133,13 @@ export function validKarmaRecord(d: unknown, fallback: () => KarmaRecord, faults
   const whole = (name: keyof KarmaRecord): void => {
     if (o[name] !== undefined) faults.push(`${name} ${shown(o[name])} not kept`);
   };
-  const isStart = (x: unknown): x is number => isCount(x) && x <= 37;
-  const isKarma = (x: unknown): x is number => isCount(x) && x <= 99;
+  const isStart = (x: unknown): x is number => isNum(x) && x >= 0 && x <= 7.5;
   const isLeft = (x: unknown): x is number => isNum(x) && x >= 0;
-  const isEarned = (x: unknown): x is number => isNum(x) && x >= 0;
   const kept = <T>(name: keyof KarmaRecord, x: T | null, or: T): T => (x === null ? (whole(name), or) : x);
   r.starts = kept('starts', eight(o.starts, isStart), r.starts);
   r.done = kept('done', ids(o.done, 'done', faults), r.done);
   r.forfeit = kept('forfeit', ids(o.forfeit, 'forfeit', faults), r.forfeit);
   r.open = kept('open', ids(o.open, 'open', faults), r.open);
-  const earned = eight(o.earned, isEarned);
-  if (earned) r.earned = earned;
-  else if (Array.isArray(o.earned) && o.earned.length === VIRTUES)
-    o.earned.forEach((e, v) => {
-      if (!isEarned(e)) faults.push(`earned[${v}] ${shown(e)} not kept (the eight read as none)`);
-    });
-  else whole('earned');
   if (Array.isArray(o.debt) && o.debt.length === VIRTUES)
     r.debt = o.debt.map((e, v) => {
       const t = table(e, isLeft, `debt[${v}]`, faults);
@@ -189,13 +163,10 @@ export function validKarmaRecord(d: unknown, fallback: () => KarmaRecord, faults
     eight(o.elevated, (x): x is boolean => typeof x === 'boolean'),
     r.elevated,
   );
-  if (o.mark === 0 || o.mark === 1) r.mark = o.mark;
+  if (isCount(o.mark) && o.mark <= 99) r.mark = o.mark;
   else whole('mark');
-  r.classic = kept('classic', eight(o.classic, isKarma), r.classic);
-  if (o.live === 'classic' || o.live === 'new') r.live = o.live;
-  else whole('live');
   return r;
 }
 
-/** A save's record from before there was one (the spec's "Two systems"): 35 for the Avatar's class's virtue, 20 the rest. */
-export const startsForClass = (cls: number): number[] => Array.from({ length: VIRTUES }, (_, v) => (v === cls ? 35 : 20));
+/** A save's record from before there was one: the Avatar's class's virtue 7.5 (three picks' bump), the rest 0. */
+export const startsForClass = (cls: number): number[] => Array.from({ length: VIRTUES }, (_, v) => (v === cls ? 7.5 : 0));

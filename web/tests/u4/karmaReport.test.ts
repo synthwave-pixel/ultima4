@@ -3,7 +3,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
-import { pay, repeat, syncKarma, wrong } from '../../src/u4/game/karma/engine.ts';
+import { pay, repeat, syncEighths, wrong } from '../../src/u4/game/karma/engine.ts';
 import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { readingFor, startsOf } from '../../src/u4/game/newGame.ts';
 import { serializeU4 } from '../../src/u4/game/saves.ts';
@@ -26,9 +26,9 @@ function fresh(v = HONOR): U4Game {
   const reading = readingFor(readTitleExe(data.files.get('TITLE.EXE')), v, () => 0);
   g.s.members[0].cls = v;
   g.s.karma = reading.karma.slice();
-  g.karma = newKarmaRecord(startsOf(reading), reading.karma);
+  g.karma = newKarmaRecord(startsOf(reading));
   g.options.rules = 'story';
-  syncKarma(g);
+  syncEighths(g);
   return g;
 }
 
@@ -40,17 +40,18 @@ describe('the karma report (tools/u4/karma-report.ts)', () => {
     const text = karmaReport(save(g), data);
     for (const n of data.exe.names.slice(151, 159)) expect(text).toContain(n);
     expect(text).toMatch(/Honor: Classic \d+, meter \d+/);
-    expect(text).toMatch(/Action: A 35 \(start 35\)/);
-    expect(text).toMatch(/Word: raw 0, offered \d+/);
+    expect(text).toMatch(/Good 7\.50? \(start 7\.5\)/);
+    expect(text).toMatch(/Action: once 0, incidental 0, offered \d+/);
+    expect(text).toMatch(/Word: once 0, incidental 0, offered \d+/);
     expect(text).toContain('Flags: none.');
   });
 
   it('lists every source of a virtue, done and open, with its amount', () => {
     const g = fresh();
     repeat(g, 'victory', nothing);
-    pay(g, 'w:10.1', nothing);
+    pay(g, 'w:10.3', nothing);
     const text = karmaReport(save(g), data);
-    expect(text).toMatch(/\[done\] w:10\.1 .*\d/);
+    expect(text).toMatch(/\[done\] w:10\.3 .*\d/);
     expect(text).toMatch(/\[open\] \S+ .*\d/);
     expect(text).toContain('victory 1');
   });
@@ -77,48 +78,34 @@ describe('the karma report (tools/u4/karma-report.ts)', () => {
     expect(text).toMatch(/Flags:[\s\S]*unknown source id w:99\.99/);
   });
 
-  it('flags earned outside 0..37 less the start for an action virtue', () => {
+  it('flags what the saved record holds that restoring it drops: a start past 7.5, a negative debt entry, a bad mark', () => {
     const g = fresh();
     g.karma.starts[HONOR] = 20;
-    g.karma.earned[HONOR] = 50;
-    expect(karmaReport(save(g), data)).toMatch(/earned 50 outside 0\.\.17/);
-  });
-
-  it('flags what the saved record holds that restoring it drops: a negative earned, a negative debt entry, a bad mark', () => {
-    const g = fresh();
-    g.karma.earned[HONOR] = -5;
-    g.karma.debt[HONOR] = { 'lie:13.12': -2, townChest: 3 };
+    g.karma.debt[HONOR] = { 'lie:13.12': -2, townChest: 6 };
     g.karma.counts.townChests = 1;
-    (g.karma as { mark: number }).mark = 7;
+    (g.karma as { mark: number }).mark = 100;
     const { flags } = karmaCheck(save(g), data);
-    expect(flags).toContainEqual(expect.stringMatching(/earned.*-5/));
+    expect(flags).toContainEqual(expect.stringMatching(/starts.*20/));
     expect(flags).toContainEqual(expect.stringMatching(/debt.*lie:13\.12 -2/));
-    expect(flags).toContainEqual(expect.stringMatching(/mark 7/));
+    expect(flags).toContainEqual(expect.stringMatching(/mark 100/));
     // What is sound is kept, and flags nothing of its own.
     expect(flags.filter((f) => /townChest/.test(f))).toEqual([]);
   });
 
-  it('flags actions outside -33..37, worked out unclamped (a debt above s + E + 33)', () => {
+  it('flags a meter under -99, worked out unclamped (a debt past what a wrong may land)', () => {
     const g = fresh();
-    g.karma.debt[HONOR] = { 'lie:13.12': 100 };
-    expect(karmaReport(save(g), data)).toMatch(/actions -65 outside -33\.\.37/);
-  });
-
-  it('flags a meter over 99, worked out before the clamp, but not one under 1 (a deep debt reads 1)', () => {
-    const g = fresh();
+    g.karma.debt[HONOR] = { 'lie:13.12': 300 };
+    expect(karmaReport(save(g), data)).toMatch(/meter -\d+ under -99/);
     g.karma.debt[HONOR] = { 'lie:13.12': 100 };
     expect(karmaCheck(save(g), data).flags.filter((f) => /meter/.test(f))).toEqual([]);
-    g.karma.debt[HONOR] = {};
-    g.karma.earned[HONOR] = 200;
-    expect(karmaReport(save(g), data)).toMatch(/meter \d+ over 99/);
   });
 
-  it('flags a townChest debt over 3 a chest, and nothing once it is within', () => {
+  it('flags a townChest debt over 6 a chest, and nothing once it is within', () => {
     const g = fresh();
-    g.karma.debt[HONOR] = { townChest: 7 };
+    g.karma.debt[HONOR] = { townChest: 13 };
     g.karma.counts.townChests = 2;
-    expect(karmaReport(save(g), data)).toMatch(/townChest debt 7 over 3 x 2/);
-    g.karma.debt[HONOR] = { townChest: 6 };
+    expect(karmaReport(save(g), data)).toMatch(/townChest debt 13 over 6 x 2/);
+    g.karma.debt[HONOR] = { townChest: 12 };
     expect(karmaReport(save(g), data)).toContain('Flags: none.');
   });
 

@@ -70,21 +70,6 @@ export const SYLLABLE_KEEPERS: readonly Teller[] = [
   [4, 1],
 ];
 
-/**
- * How each virtue rises and falls under Classic's rules (the audit's section 1, its last table), in the port's words.
- * Story's and Modern's karma is another's (karma/sources.ts): their hint names what is still open instead (virtueHint).
- */
-const RISES = [
-  "It rises as reagents are paid for in full; a town's chest taken, a short payment and the skull lower it.",
-  'It rises with gold given to beggars and the innocent spared; harm to the innocent lowers it.',
-  'It rises with victories over evil; fleeing it unhurt lowers it.',
-  "It rises as reagents are paid for in full and the innocent spared; a town's chest and harm to the innocent lower it.",
-  "It rises with blood given at a healer's and the last gold given to a beggar; blood refused and fleeing unhurt lower it.",
-  "It rises with each hidden thing found and reagents paid for; a town's chest and harm to the innocent lower it.",
-  'It rises with meditation at the shrines and a visit to the Seer; a wrong mantra lowers it.',
-  'It rises with a humble answer to one who asks of pride; a boast lowers it.',
-];
-
 /** A place's name for a sentence ("the Lycaeum", Lord British's castle by his name; the Abyss without its "!"). */
 export function placeCalled(g: U4Game, place: number): string {
   const exe = g.data.exe;
@@ -227,9 +212,9 @@ const SPIRITUALITY = 6;
 const shrinePlace = (v: number): number => 25 + v;
 
 /**
- * A virtue's hint: how it rises and falls - Classic's (RISES), or, given `open` (Story's and Modern's karma/hints.ts
- * hintGroups), what is still open to it, a paragraph a heading (what to put right, each place, the rest), the heading on
- * a line of its own and a blank line between; where its shrine
+ * A virtue's hint: given `open` (Story's and Modern's karma/hints.ts hintGroups), what is still open to it, a paragraph
+ * a heading (its wrongs, each place, the rest), the heading on a line of its own and a blank line between - Classic's
+ * says nothing of its karma (the owner's, 2026-12-18: Hawkwind tells how it fares); then where its shrine
  * lies (Spirituality's, on no square: not how it is reached); who knows its mantra; the town its rune lies in, and who
  * tells of it.
  */
@@ -238,7 +223,7 @@ export function virtueHint(g: U4Game, v: number, open?: readonly { title: string
   const [x, y] = exe.places[shrinePlace(v) - 1];
   const shrine = v === SPIRITUALITY ? 'Its shrine stands on no square of the land.' : `Its shrine lies ${whereIs(g, x, y)}.`;
   const about = `${shrine} ${ask(g, MANTRA_TELLERS[v])} knows its mantra. ${runeHint(g, v)}`;
-  if (!open) return `${RISES[v]} ${about}`;
+  if (!open) return about;
   if (!open.length) return `Nothing more is open to it. ${about}`;
   return `Still open:\n\n${open.map((h) => `${h.title}:\n${h.lines.join('. ')}.`).join('\n\n')}\n\n${about}`;
 }

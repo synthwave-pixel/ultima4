@@ -10,7 +10,6 @@ import { steps } from './helpers.ts';
 import * as speech from '../../src/game/speech.ts';
 import { flashFor } from '../../src/u4/game/codexStars.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
-import { classicKarma } from '../../src/u4/game/karma/engine.ts';
 
 beforeEach(memoryStore);
 afterEach(() => useStore());
@@ -63,7 +62,7 @@ describe('Search (CMD_Search)', () => {
     // (The log's window wraps the words: read as one line.)
     expect(p.log.replace(/\s+/g, ' ')).toMatch(/Search\.\.\. You find\.\.\. The Bell of Courage! .*Search\.\.\. Nothing Here!/);
     expect(g.s.items & BELL).toBe(BELL);
-    expect(classicKarma(g)[HONOR]).toBe(55); // Classic's honor 5, in every mode
+    expect(g.s.karma[HONOR]).toBe(55); // Classic's honor 5, in every mode
     expect(g.s.members[0].xp).toBe(500);
     // And by the keyboard's S, the horn's.
     const horn = on('horn');
@@ -305,6 +304,7 @@ describe('Search (CMD_Search)', () => {
       await search(g, view);
       expect(said.at(-1)).toBe('Nothing Here!');
       g.s.karma.fill(0);
+      g.karma.elevated.fill(true); // all eight, on both tracks
       await search(g, view);
       expect(said.at(-1)).toBe(line);
       expect(what === 'mysticArmour' ? g.s.armours[7] : g.s.weapons[15]).toBe(8);
@@ -318,6 +318,7 @@ describe('Search (CMD_Search)', () => {
     for (const what of ['mysticArmour', 'mysticWeapons'] as const) {
       const { g, said, view } = on(what);
       g.s.karma.fill(0);
+      g.karma.elevated.fill(true); // all eight, on both tracks
       g.s.size = 2;
       await search(g, view);
       // All eight readied by the party's members: none in stock, yet none to find again.

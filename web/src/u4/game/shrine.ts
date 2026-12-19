@@ -32,7 +32,7 @@ import { playSetPiece } from './music.ts';
 import { boxed, log, matches, paragraph, readWord, tell } from './talk.ts';
 import * as speech from '../../game/speech.ts';
 import { deed, easedKarma, hundred, SPIRITUALITY } from './virtue.ts';
-import { atone, elevate, movedSince, movesMark, pay, type Say } from './karma/engine.ts';
+import { atone, elevate, isEighth, meterOf, movedSince, movesMark, pay, type Say } from './karma/engine.ts';
 import { QUEST_XP, questXp } from './questXp.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { cameTo, visionSeen } from './journal.ts';
@@ -115,9 +115,9 @@ async function vision(g: U4Game, view: ShrineView, text: string): Promise<void> 
 function stillGives(g: U4Game, v: number): { seen: boolean[]; mantra: boolean; eighth: boolean; more: boolean } {
   const seen = [0, 1, 2].map((c) => g.journal.visions.includes(v * 3 + c));
   const mantra = heardMantras(g).some((m) => m.v === v);
-  const eighth = g.s.karma[v] === 99;
-  const spirit = g.karma.live === 'classic' && g.s.karma[SPIRITUALITY] > 0 && g.s.karma[SPIRITUALITY] < 99;
-  const atones = g.karma.live === 'new' && Object.keys(g.karma.debt[v]).length > 0;
+  const eighth = meterOf(g, v) === 99 && !isEighth(g, v);
+  const spirit = g.options.rules === 'classic' && g.s.karma[SPIRITUALITY] > 0 && g.s.karma[SPIRITUALITY] < 99;
+  const atones = g.options.rules !== 'classic' && Object.keys(g.karma.debt[v]).length > 0;
   return { seen, mantra, eighth, more: spirit || atones };
 }
 
@@ -292,7 +292,7 @@ async function meditate(g: U4Game, view: ShrineView, v: number, arrive: () => Pr
       return giveBack();
     }
   }
-  if (cycles !== 3 || s.karma[v] !== 99) {
+  if (cycles !== 3 || meterOf(g, v) !== 99 || isEighth(g, v)) {
     // Story's and Modern's karma first (karma/engine.ts), so the words of it are tinted as it moved.
     const since = logMark(g);
     const moved = meditated(g, v, cycles, true, say);

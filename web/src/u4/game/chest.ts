@@ -87,7 +87,7 @@ const TOWN_CHEST = 'townChest';
 
 /** The Eighths a town's chest taken here would lose, in the live system: Classic's column, or the new model's. */
 export function chestRisk(g: U4Game): number[] {
-  if (g.karma.live === 'classic') return lowers(g, 'townChest');
+  if (g.options.rules === 'classic') return lowers(g, 'townChest');
   return atRiskAll(g, [['townChest', TOWN_CHEST]]);
 }
 

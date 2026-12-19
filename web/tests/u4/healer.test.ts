@@ -86,6 +86,7 @@ describe('the healer (SHP_healer)', () => {
   it('asks blood of an Avatar of 400 hit points: 5 sacrifice for it, 5 lost for a refusal, an Eighth from 0', async () => {
     const give = healer(0);
     [give.g.s.members[0].hp, give.g.s.members[0].maxHp] = [400, 400];
+    give.g.options.rules = 'classic'; // 1985's numbers
     give.g.s.karma[SACRIFICE] = 50;
     steps(give.g, give.p, ['No', 'Yes']);
     await talkTo(give.g, give.dir, fakeView());
@@ -95,8 +96,9 @@ describe('the healer (SHP_healer)', () => {
     expect([give.g.s.members[0].hp, give.g.s.karma[SACRIFICE]]).toEqual([300, 55]);
     const keep = healer(0);
     [keep.g.s.members[0].hp, keep.g.s.members[0].maxHp] = [400, 400];
+    keep.g.options.rules = 'classic'; // 1985's karma_dec
     keep.g.s.karma[SACRIFICE] = 0;
-    steps(keep.g, keep.p, ['No', 'No!']); // (marked as costing in Story and Modern: virtue.test)
+    steps(keep.g, keep.p, ['No', 'No']);
     await talkTo(keep.g, keep.dir, fakeView());
     expect(said(keep.p)).toMatch(/Thou hast lost an Eighth!/);
     expect([keep.g.s.members[0].hp, keep.g.s.karma[SACRIFICE]]).toEqual([400, 94]);

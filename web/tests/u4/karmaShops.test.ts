@@ -5,12 +5,13 @@ import { Colour } from '../../src/ui/colours.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
-import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { atoneAll, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { steps, u4Files } from './helpers.ts';
 import { atShop, fakeView } from './shopHelpers.ts';
 import type { ShopKind } from '../../src/u4/data/shopText.ts';
+import { liveMeters } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => useLexicon(u4Lexicon(data)));
@@ -27,7 +28,7 @@ function shop(loc: number, kind: ShopKind): ReturnType<typeof atShop> {
   b.g.options.rules = 'story';
   b.g.options.input = 'letters';
   b.g.s.size = 1;
-  syncKarma(b.g);
+  syncEighths(b.g);
   return b;
 }
 
@@ -62,11 +63,11 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     b.g.s.gold = 100;
     await buy(b, 1); // short by 5
     expect(moonglow(b.g)).toEqual({ owed: 10, honest: false });
-    expect(debts(b.g)).toEqual([[4], [2], [2]]);
+    expect(debts(b.g)).toEqual([[8], [4], [4]]);
     expect(b.g.karma.done).not.toContain('a:vendor:0');
     await buy(b, 1);
     expect(moonglow(b.g).owed).toBe(20);
-    expect(debts(b.g)).toEqual([[4], [2], [2]]);
+    expect(debts(b.g)).toEqual([[8], [4], [4]]);
   });
 
   it('is repaid by an overpayment: at 0 the entries are gone and the vendor honest again', async () => {
@@ -77,7 +78,7 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     expect(moonglow(b.g).owed).toBe(20);
     await buy(b, 6 + 5); // 5 over: 15 owed still
     expect(moonglow(b.g)).toEqual({ owed: 15, honest: false });
-    expect(debts(b.g)).toEqual([[4], [2], [2]]);
+    expect(debts(b.g)).toEqual([[8], [4], [4]]);
     await buy(b, 6 + 15);
     expect(moonglow(b.g)).toEqual({ owed: 0, honest: true });
     expect(debts(b.g)).toEqual([[], [], []]);
@@ -108,15 +109,15 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     await buy(b, 5);
     await buy(b, 5);
     expect(moonglow(b.g).owed).toBe(4);
-    expect(debts(b.g)).toEqual([[4], [2], [2]]);
+    expect(debts(b.g)).toEqual([[8], [4], [4]]);
   });
 
   it('asks in Story before a short payment would lose an Eighth, by the new model', async () => {
     const b = shop(MOONGLOW, 'reagents');
     b.g.s.gold = 100;
     b.g.karma.elevated[HONESTY] = true;
-    b.g.karma.classic[HONESTY] = 0;
-    syncKarma(b.g);
+    b.g.s.karma[HONESTY] = 0;
+    syncEighths(b.g);
     b.g.s.karma[HONESTY] = 0;
     const seen: string[] = [];
     const typed = [...KEY('YA3'), K.Enter, ...KEY('1'), K.Enter, ...KEY('6'), K.Enter, ...KEY('N')];
@@ -150,7 +151,7 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
   it('captions Classic’s dial Short! alone: no Amends or Square, Classic having no ledger', async () => {
     const b = shop(MOONGLOW, 'reagents');
     b.g.options.rules = 'classic';
-    syncKarma(b.g);
+    syncEighths(b.g);
     b.g.s.gold = 100;
     await buy(b, 1); // the record's ledger owed 10, kept in every mode
     expect(moonglow(b.g).owed).toBe(10);
@@ -167,6 +168,106 @@ describe('the vendors’ ledger (karma/vendors.ts)', () => {
     expect(b.g.karma.done).not.toContain('a:trade:5');
     await buy(b, 6);
     expect(b.g.karma.done).toContain('a:trade:5');
+  });
+});
+
+describe('a reagent seller shorted 100 (karma/vendors.ts refuses, Story and Modern)', () => {
+  /** Moonglow's seller owed `owed` (twice the gold she was shorted), the wrong of it landed as a short payment lands it. */
+  function shorted(owed: number, gold: number): ReturnType<typeof shop> {
+    const b = shop(MOONGLOW, 'reagents');
+    b.g.s.gold = gold;
+    Object.assign(moonglow(b.g), { owed, honest: false });
+    b.g.karma.open.push('vendor:0');
+    return b;
+  }
+  /** The shop talked through by `keys`; each dial's title and value as it opens, and the log. */
+  async function visit(b: ReturnType<typeof shop>, keys: number[]): Promise<{ dials: string[]; said: string }> {
+    const dials: string[] = [];
+    let last = '';
+    b.p.next = () => {
+      // A dial as it opens: its first showing (each key draws it anew).
+      const m = b.g.menuShown;
+      if (m && m.title !== last && (m.title === 'You pay' || m.title === 'How many?')) dials.push(`${m.title} ${m.labels[0].trim()}`);
+      last = m?.title ?? '';
+      return keys.shift();
+    };
+    await talkTo(b.g, b.dir, fakeView());
+    return { dials, said: b.p.log };
+  }
+
+  it('refuses to sell at 100 short and offers to take what is owed instead', async () => {
+    const b = shorted(200, 500);
+    // Y to buy; refused, the owed offered (200, Enter); then three Sulfur Ash at 6gp, paid in full; no more.
+    const { dials, said } = await visit(b, [...KEY('Y'), K.Enter, ...KEY('A3'), K.Enter, ...KEY('6'), K.Enter, ...KEY('N')]);
+    expect(said).toMatch(/200 gold/);
+    expect(dials[0]).toBe('You pay 200');
+    expect(moonglow(b.g)).toEqual({ owed: 0, honest: true });
+    expect(b.g.karma.open).not.toContain('vendor:0');
+    expect(b.g.s.reagents[0]).toBe(3);
+    expect(b.g.s.gold).toBe(500 - 200 - 6);
+  });
+
+  it('takes part payment from a party with less gold than owed, and sells again under 100', async () => {
+    const b = shorted(200, 56);
+    // The dial starts at all the party holds (56): down 6 to 50 - 150 owed, 75 short; then 6gp paid of 6.
+    const down = Array<number>(6).fill(K.Down);
+    const { dials } = await visit(b, [...KEY('Y'), ...down, K.Enter, ...KEY('A3'), K.Enter, ...KEY('6'), K.Enter, ...KEY('N')]);
+    expect(dials[0]).toBe('You pay 56');
+    expect(moonglow(b.g)).toEqual({ owed: 150, honest: false });
+    expect(b.g.s.reagents[0]).toBe(3);
+    expect(b.g.s.gold).toBe(0);
+  });
+
+  it('never lets one short payment take the shortfall past 100 (the dial floor is total - room)', async () => {
+    const b = shorted(180, 100); // 90 short: room for 10 more
+    // Ten Sulfur Ash (20gp): the pay dial starts at its floor, 10, and goes no lower.
+    const { dials } = await visit(b, [...KEY('YA10'), K.Enter, K.Down, K.Down, K.Enter, ...KEY('N')]);
+    expect(dials).toEqual(['How many? 0', 'You pay 10']);
+    expect(moonglow(b.g).owed).toBe(200);
+    expect(b.g.s.gold).toBe(90);
+    // At 100 short now: the next visit is refused, and B leaves the owed as it was.
+    const again = await visit(b, [...KEY('Y'), K.Escape]);
+    expect(again.said).toMatch(/200 gold/);
+    expect(moonglow(b.g).owed).toBe(200);
+  });
+
+  it('keeps the pay dial in whole gold when what she is owed is odd (the final review, 2026-12-18)', async () => {
+    const b = shorted(199, 100); // 99.5 short: half a gold piece of room, none of it a coin
+    // Ten Sulfur Ash (20gp), the dial taken down as far as it goes: never below 20, never a half piece.
+    const { dials } = await visit(b, [...KEY('YA10'), K.Enter, K.Down, K.Down, K.Down, K.Enter, ...KEY('N')]);
+    expect(dials).toEqual(['How many? 0', 'You pay 20']);
+    expect(Number.isInteger(b.g.s.gold)).toBe(true);
+    expect(b.g.s.gold).toBe(80);
+    expect(moonglow(b.g).owed).toBe(199);
+  });
+
+  it('refuses a sale the party cannot pay down to the floor, as it would for no gold', async () => {
+    const b = shorted(180, 5);
+    const { dials } = await visit(b, [...KEY('YA10'), K.Enter, ...KEY('N')]);
+    expect(dials).toEqual(['How many? 0']); // no pay dial: not the gold
+    expect(moonglow(b.g).owed).toBe(180);
+    expect(b.g.s.reagents[0]).toBe(0);
+    expect(b.g.s.gold).toBe(5);
+  });
+
+  it('keeps refusing after atonement: the karma cleared, the gold still owed', async () => {
+    const b = shorted(200, 500);
+    for (const v of [HONESTY, JUSTICE, HONOR]) atoneAll(b.g, v);
+    expect(debts(b.g)).toEqual([[], [], []]);
+    const { said, dials } = await visit(b, [...KEY('Y'), K.Escape]);
+    expect(said).toMatch(/200 gold/);
+    expect(dials).toEqual(['You pay 200']);
+    expect(moonglow(b.g).owed).toBe(200);
+    expect(b.g.s.reagents[0]).toBe(0);
+  });
+
+  it('never refuses in Classic', async () => {
+    const b = shorted(400, 100);
+    b.g.options.rules = 'classic';
+    syncEighths(b.g);
+    const { said } = await visit(b, [...KEY('YA3'), K.Enter, ...KEY('6'), K.Enter, ...KEY('N')]);
+    expect(said).not.toMatch(/400 gold/);
+    expect(b.g.s.reagents[0]).toBe(3);
   });
 });
 
@@ -220,23 +321,22 @@ describe('trades, healers and Hawkwind', () => {
     const refuse = shop(BRITAIN, 'healer');
     refuse.g.options.input = 'controller';
     Object.assign(refuse.g.s.members[0], { hp: 400, maxHp: 400, status: 'G' });
-    const before = [...refuse.g.s.karma];
+    const before = liveMeters(refuse.g);
     steps(refuse.g, refuse.p, ['No', 'No']);
     await talkTo(refuse.g, refuse.dir, fakeView());
-    expect(refuse.g.s.karma).toEqual(before);
+    expect(liveMeters(refuse.g)).toEqual(before);
     expect(refuse.g.karma.debt[SACRIFICE]).toEqual({});
     expect(refuse.g.karma.done).not.toContain('a:bloodFirst');
     expect(refuse.g.karma.counts.bloodGiven).toBe(0);
   });
 
-  it('pays Hawkwind’s virtue asked, and his first counsel', async () => {
+  it('pays Hawkwind’s one source on his first counsel (2026-12-18)', async () => {
     const b = shop(CASTLE, 'hawkwind');
     b.g.options.input = 'controller';
     b.g.s.members[0].status = 'G';
     steps(b.g, b.p, ['Honor', 'Take leave']);
     await talkTo(b.g, b.dir, fakeView());
-    expect(b.g.karma.done).toEqual(expect.arrayContaining(['a:hawkwind:5', 'a:hawkwindFirst']));
-    expect(b.g.karma.done).not.toContain('a:hawkwind:0');
+    expect(b.g.karma.done.filter((id) => id.startsWith('a:hawkwind'))).toEqual(['a:hawkwind']);
   });
 
   it('pays the inn’s honest trade too', async () => {

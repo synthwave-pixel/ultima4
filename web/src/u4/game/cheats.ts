@@ -41,7 +41,7 @@ import { copyNpcs, leave, load } from './town.ts';
 import { craftSlot } from './slots.ts';
 import { addStock, stockCap } from './stock.ts';
 import { classMay, readyArm } from './arms.ts';
-import { atoneAll, classicKarma, elevate, wrong } from './karma/engine.ts';
+import { atoneAll, elevate, isEighth, meterOf, wrong } from './karma/engine.ts';
 import { virtueWorking } from './karma/report.ts';
 import { buildSources } from './karma/sources.ts';
 
@@ -327,9 +327,9 @@ function shipBerth(g: U4Game): [number, number] | null {
  */
 function raiseVirtue(g: U4Game, v: number): void {
   const k = g.s.karma;
-  if (k[v] === 99) elevate(g, v);
-  else if (k[v] === 0) return;
-  else if (g.karma.live === 'new') atoneAll(g, v);
+  if (isEighth(g, v)) return;
+  if (meterOf(g, v) === 99) elevate(g, v);
+  else if (g.options.rules !== 'classic') atoneAll(g, v);
   else k[v] = 99;
 }
 
@@ -339,7 +339,7 @@ function raiseVirtue(g: U4Game, v: number): void {
  * entries, the skull's mark; and the record's counters (karma/report.ts, which the report tool prints in full).
  */
 export function karmaWorking(g: U4Game, v: number): string {
-  return virtueWorking(g.karma, buildSources(g.data), v, g.s.members[0].cls, g.data.exe.names[151 + v], classicKarma(g)[v]).join(' ');
+  return virtueWorking(g.karma, buildSources(g.data), v, g.s.members[0].cls, g.data.exe.names[151 + v], g.s.karma[v]).join(' ');
 }
 
 /**
@@ -515,7 +515,7 @@ export const DEV_CHEATS: Cheat[] = [
       if (i < 0) return 'No virtue raised.';
       const which = i === 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : [i];
       for (const v of which) raiseVirtue(g, v);
-      return which.map((v) => `${names[v]}: ${g.s.karma[v] === 0 ? 'elevated' : g.s.karma[v]}.`).join(' ');
+      return which.map((v) => `${names[v]}: ${isEighth(g, v) ? 'elevated' : meterOf(g, v)}.`).join(' ');
     },
   },
   {
@@ -570,7 +570,7 @@ export async function applyCheat(g: U4Game, c: Cheat): Promise<string> {
   const { said, done } = typeof out === 'string' ? { said: out, done: true } : out;
   if (!done || g.options.rules !== 'modern' || !CHEATS.includes(c) || devMode()) return said;
   const lost: string[] = [];
-  wrong(g, 'cheat', 'cheat', (t) => void lost.push(t));
+  wrong(g, 'cheat', 'cheat', (t) => void lost.push(t), { told: false }); // quietly: an Eighth lost alone is said
   return [said, ...lost].join(' ');
 }
 

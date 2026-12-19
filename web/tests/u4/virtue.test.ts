@@ -8,7 +8,7 @@ import { endFight, fight, startFight, strikeFoe } from '../../src/u4/game/combat
 import { attackAt } from '../../src/u4/game/attack.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
-import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { elevate, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
@@ -23,6 +23,7 @@ import { steps, u4Files } from './helpers.ts';
 import { atShop, fakeView, said } from './shopHelpers.ts';
 import { script } from './menuScript.ts';
 import { memoryStore, party } from './magicHelpers.ts';
+import { liveMeters } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 beforeAll(() => {
@@ -505,43 +506,46 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
       }
   });
 
-  it('marks blood’s No in Story and Modern', async () => {
+  it('leaves blood’s No plain in every mode: Classic’s bytes pay its cost, Story’s and Modern’s meters nothing', async () => {
     for (const rules of ['classic', 'story', 'modern'] as const) {
       const { g, p, dir } = atShop(data, 6, 'healer');
       g.options.rules = rules;
       g.s.size = 1;
       Object.assign(g.s.members[0], { hp: 400, maxHp: 400, status: 'G' });
       g.s.karma.fill(50);
-      steps(g, p, ['No', rules === 'classic' ? 'No' : 'No!']);
+      const meters = liveMeters(g);
+      steps(g, p, ['No', 'No']);
       await talkTo(g, dir, fakeView());
       expect(g.s.karma[SACRIFICE]).toBe(45);
+      if (rules !== 'classic') expect(liveMeters(g)).toEqual(meters);
     }
   });
 
   it('asks in Story before an act would lose an Eighth, by controller alone; B does nothing', async () => {
     // The flee: No (and B) keep the member on the field, no turn spent; Yes, lose it flees.
     const f = atEdge('story');
-    f.g.s.karma[VALOR] = 0;
+    elevate(f.g, VALOR); // an Eighth on both tracks
     steps(f.g, f.p, [K.Left, 'No', K.Left, K.Escape, K.Left, 'Yes, lose it']);
     expect(await fight(f.g, f.view)).toBe('fled');
     expect(f.said.filter((t) => t === 'Thou hast lost an Eighth!')).toHaveLength(1);
-    expect(f.g.s.karma[VALOR]).toBe(97);
-    // Blood refused: asked again on No; Yes gives it.
+    // Lost on Story's track, so on Classic's too: its byte 99 again.
+    expect([f.g.karma.elevated[VALOR], f.g.s.karma[VALOR]]).toEqual([false, 99]);
+    // Blood refused: Story's meters lose nothing by it, so nothing is asked and the Eighth stands.
     const h = atShop(data, 6, 'healer');
     h.g.options.rules = 'story';
     h.g.s.size = 1;
     Object.assign(h.g.s.members[0], { hp: 400, maxHp: 400, status: 'G' });
-    h.g.s.karma[SACRIFICE] = 0;
-    steps(h.g, h.p, ['No', 'No!', 'No', 'Yes']);
+    elevate(h.g, SACRIFICE); // an Eighth on both tracks
+    steps(h.g, h.p, ['No', 'No']);
     await talkTo(h.g, h.dir, fakeView());
-    expect([h.g.s.karma[SACRIFICE], h.g.s.members[0].hp]).toEqual([0, 300]);
+    expect([h.g.karma.elevated[SACRIFICE], h.g.s.karma[SACRIFICE], h.g.s.members[0].hp]).toEqual([true, 0, 400]);
     // A boast: asked again on No. (Story's karma is the new model's: its Eighth, the record's, is what a boast risks.)
     const j = beside(14);
     j.g.options.rules = 'story';
-    syncKarma(j.g);
+    syncEighths(j.g);
     j.g.words.learn(j.g, 'nature');
     j.g.karma.elevated[HUMILITY] = true;
-    j.g.s.karma[HUMILITY] = 0;
+    elevate(j.g, HUMILITY); // an Eighth on both tracks
     steps(j.g, j.p, ['Nature', 'Yes', 'No', 'No', K.Escape]);
     await talkTo(j.g, 'E');
     expect([j.g.s.karma[HUMILITY], j.g.karma.elevated[HUMILITY]]).toEqual([0, true]);
@@ -550,7 +554,7 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     const r = atShop(data, 5, 'reagents');
     r.g.options.rules = 'story';
     r.g.s.gold = 100;
-    r.g.s.karma[HONESTY] = 0;
+    elevate(r.g, HONESTY); // an Eighth on both tracks
     steps(r.g, r.p, ['Yes', 'Sulfur Ash 2gp', K.Up, K.Up, Pad.A, K.Down, Pad.A, 'No', Pad.A, 'No']);
     await talkTo(r.g, r.dir, fakeView());
     expect([r.g.s.karma[HONESTY], r.g.s.gold]).toEqual([0, 94]);
@@ -558,7 +562,7 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     const u = beside(14);
     u.g.options.rules = 'story';
     u.g.s.items |= 1; // the skull
-    u.g.s.karma[SPIRITUALITY] = 0;
+    elevate(u.g, SPIRITUALITY); // an Eighth on both tracks
     steps(u.g, u.p, ['Skull!', K.Escape]);
     expect(await useCommand(u.g, { say: () => {}, panel: () => {}, draw: () => {} })).toBe(false);
     expect(u.g.s.karma[SPIRITUALITY]).toBe(0);
@@ -568,7 +572,7 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
   it('asks before an attack or a town’s chest in play, the turn kept on No', async () => {
     const a = beside(14);
     a.g.options.rules = 'story';
-    a.g.s.karma[COMPASSION] = 0;
+    elevate(a.g, COMPASSION); // an Eighth on both tracks
     a.g.s.moves = 100;
     steps(a.g, a.p, [Pad.A, 'Attack! (east)', 'No']);
     await expect(new U4Play(a.g).run()).rejects.toThrow(/ran out of keys/);
@@ -580,7 +584,7 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     // Story reads the new model (synced at the turn): its attack on the innocent loses the Eighth, said once, and
     // Classic's copy (its 0 the shared Eighth) is 99 again.
     expect(a.p.log.match(/Thou hast lost\s+an Eighth!/g)).toHaveLength(1);
-    expect([a.g.karma.live, a.g.karma.elevated[COMPASSION], a.g.karma.classic[COMPASSION]]).toEqual(['new', false, 99]);
+    expect([a.g.karma.elevated[COMPASSION], a.g.s.karma[COMPASSION]]).toEqual([false, 99]);
     expect(a.g.s.karma[COMPASSION]).toBeGreaterThan(0);
     // A town's own chest (Moonglow's).
     const p = new FakePlatform();
@@ -589,7 +593,7 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
     g.options.rules = 'story';
     g.s.size = 1;
     g.s.karma.fill(50);
-    g.s.karma[HONOR] = 0;
+    elevate(g, HONOR); // an Eighth on both tracks
     [g.s.x, g.s.y] = data.exe.places[4];
     enter(g, () => {});
     for (let i = 0; i < 32; i++) g.monsters.movement[i] = 0;
@@ -604,28 +608,18 @@ describe('the acts that cost, marked; Story’s question before an Eighth is los
   it('never asks in Classic or Modern', async () => {
     for (const rules of ['classic', 'modern'] as const) {
       const f = atEdge(rules);
-      f.g.s.karma[VALOR] = 0;
+      elevate(f.g, VALOR); // an Eighth on both tracks
       f.p.keys.push(K.Left);
       expect(await fight(f.g, f.view)).toBe('fled');
-      expect(f.g.s.karma[VALOR]).toBe(97);
+      // Classic's karma_dec takes the 0 to 97; Modern's lost Eighth sets Classic's byte 99 again.
+      expect(f.g.s.karma[VALOR]).toBe(rules === 'classic' ? 97 : 99);
     }
   });
 });
 
 describe('the virtues shown (decision 4)', () => {
-  it('names each virtue’s band as Hawkwind reads it: four words and Ready at 99, the ankh for an Eighth', () => {
-    expect([0, 1, 19, 20, 39, 40, 59, 60, 98, 99].map(bandWord)).toEqual([
-      null,
-      'Astray',
-      'Astray',
-      'Wavering',
-      'Wavering',
-      'Seeking',
-      'Seeking',
-      'Steadfast',
-      'Steadfast',
-      'Ready',
-    ]);
+  it('names each band as Hawkwind reads it: four words and Ready (karma/bands.ts gives the band, null for an Eighth)', () => {
+    expect([0, 1, 2, 3, 4].map(bandWord)).toEqual(['Astray', 'Wavering', 'Seeking', 'Steadfast', 'Ready']);
   });
 
   it('has no line of its own on A’s menu: the journal’s Virtues page shows the eight (the owner’s, 2026-12-01)', async () => {

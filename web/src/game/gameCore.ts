@@ -222,6 +222,8 @@ export class GameCore {
     at: number;
     /** 2 for a list in two columns (menu.ts chooseTwoColumns), read across; else one. */
     columns?: number;
+    /** Two answers side by side, Left and Right choosing (menu.ts chooseAcross); `at` -1 while neither is. */
+    across?: boolean;
   } | null = null;
   /** The journal: clues heard, kept with the saved game. */
   notes: Note[] = [];

@@ -38,13 +38,24 @@ export interface Source {
   weight?: number;
   /** Paid only after the virtue's elevation (the Abyss): it pays, but is in no offer. */
   late?: boolean;
-  /** Paid, but in no offer (Honor's finds, Valor's depths, the skull cast). */
+  /** Paid, but in no offer (the skull cast): held as a once-only source's, uncapped. */
   bonus?: boolean;
+  /**
+   * Had along the way, in no offer (Honesty's trades, Honor's finds, Valor's depths): it fills at most half a part,
+   * and never past full (karma/model.ts).
+   */
+  incidental?: boolean;
   /**
    * What it pays besides, as a bonus to virtues outside its offer (paid, in no offer): Humility's share of the bell, book
    * and candle, the virtue of no principle (the owner's, 2026-11-30).
    */
   bonusPays?: readonly Pay[];
+  /**
+   * What it pays besides toward its part's full, and never past it (karma/model.ts): a bump that leaves the bar where it
+   * was and the cushion past full to the part's own points - Spirituality's shrine cycles and moongates (the owner's,
+   * 2026-12-18), so that no part fills the meter in another's place.
+   */
+  boostPays?: readonly Pay[];
   /** The port's own words for it (the journal's hints, the report). */
   label: string;
   /** The place (1-16) it is had in. */
@@ -98,57 +109,77 @@ export type Wrong =
  * answered truly, the vendor repaid), or atoned at the virtue's shrine.
  */
 export const WRONGS: Record<Wrong, { pays: readonly Pay[]; mend: 'putRight' | 'atoned' }> = {
-  boast: { pays: [[HUMILITY, -4]], mend: 'putRight' },
-  lie: { pays: [[HONESTY, -3]], mend: 'putRight' },
+  boast: { pays: [[HUMILITY, -8]], mend: 'putRight' },
+  lie: { pays: [[HONESTY, -6]], mend: 'putRight' },
   vendor: {
     pays: [
-      [HONESTY, -4],
-      [JUSTICE, -2],
-      [HONOR, -2],
+      [HONESTY, -8],
+      [JUSTICE, -4],
+      [HONOR, -4],
     ],
     mend: 'putRight',
   },
   townChest: {
     pays: [
-      [HONESTY, -3],
-      [JUSTICE, -3],
-      [HONOR, -3],
+      [HONESTY, -6],
+      [JUSTICE, -6],
+      [HONOR, -6],
     ],
     mend: 'atoned',
   },
   attackInnocent: {
     pays: [
-      [COMPASSION, -8],
-      [JUSTICE, -5],
-      [HONOR, -5],
+      [COMPASSION, -16],
+      [JUSTICE, -10],
+      [HONOR, -10],
     ],
     mend: 'atoned',
   },
-  judeBroken: { pays: [[HONOR, -10]], mend: 'atoned' },
-  killCreature: { pays: [[COMPASSION, -2]], mend: 'atoned' },
+  judeBroken: { pays: [[HONOR, -20]], mend: 'atoned' },
+  killCreature: { pays: [[COMPASSION, -4]], mend: 'atoned' },
   killTownsman: {
     pays: [
-      [COMPASSION, -5],
-      [JUSTICE, -5],
+      [COMPASSION, -10],
+      [JUSTICE, -10],
     ],
     mend: 'atoned',
   },
-  cheat: { pays: [[HONESTY, -1]], mend: 'atoned' },
-  fleeUnhurt: { pays: [[VALOR, -2]], mend: 'atoned' },
-  battleLost: { pays: [[VALOR, -2]], mend: 'atoned' },
+  cheat: { pays: [[HONESTY, -2]], mend: 'atoned' },
+  fleeUnhurt: { pays: [[VALOR, -4]], mend: 'atoned' },
+  battleLost: { pays: [[VALOR, -4]], mend: 'atoned' },
 };
 
-/** The pledges ("dost thou seek / strive for ..."), by virtue, as "<place>.<record>": Yes pays the virtue 4. */
+/**
+ * The pledges ("dost thou seek / strive for ..."), by virtue, as "<place>.<record>": Yes pays the virtue 4. The
+ * companions' own questions (7.1, 8.1, 9.1, 10.1, 11.1, and 12.1's boast) carry no karma (the owner's, 2026-12-18).
+ */
 const PLEDGES: readonly (readonly string[])[] = [
-  ['2.2', '5.3', '5.8', '11.1'],
+  ['2.2', '5.3', '5.8'],
   ['3.2', '6.2', '16.11'],
-  ['1.12', '4.2', '4.6', '7.1', '7.2', '7.5', '7.15', '7.16'],
-  ['8.1', '8.14'],
-  ['9.1', '9.9', '9.10'],
-  ['10.1', '10.3', '10.12', '10.14'],
+  ['1.12', '4.2', '4.6', '7.2', '7.5', '7.15', '7.16'],
+  ['8.14'],
+  ['9.9', '9.10'],
+  ['10.3', '10.12', '10.14'],
   ['5.4', '11.2', '11.11'],
   ['12.13', '12.14'],
 ];
+
+/**
+ * The askers whose No is the true answer and whose Yes costs nothing but the word (the owner's, 2026-12-18): 5.9's and
+ * 11.3's boasts the game never flagged, the "always/never" questions (2.8, 8.5, 8.6, 8.15, 11.12, 12.7) and Aristotle
+ * (10.6). What each No pays.
+ */
+export const UNFLAGGED: Readonly<Record<string, Pay>> = {
+  '5.9': [HONESTY, 2],
+  '11.3': [SPIRITUALITY, 2],
+  '2.8': [HUMILITY, 2],
+  '8.5': [HUMILITY, 2],
+  '8.6': [HUMILITY, 2],
+  '8.15': [HUMILITY, 2],
+  '11.12': [HUMILITY, 2],
+  '12.7': [HUMILITY, 2],
+  '10.6': [HUMILITY, 2],
+};
 
 export type AskerKind = 'pledge' | 'humble' | 'secret' | 'unflagged' | 'promise' | 'intent' | 'record';
 
@@ -156,31 +187,15 @@ export type AskerKind = 'pledge' | 'humble' | 'secret' | 'unflagged' | 'promise'
 export const ASKERS: Readonly<Record<AskerKind, readonly string[]>> = {
   /** Yes pays the asker's virtue 4; No is neither true nor false. */
   pledge: PLEDGES.flat(),
-  /** The boasts: No (humble) pays Humility 2; Yes is the boast. */
-  humble: [
-    '1.4',
-    '1.11',
-    '2.8',
-    '3.6',
-    '3.9',
-    '5.6',
-    '6.14',
-    '6.15',
-    '7.6',
-    '8.5',
-    '8.6',
-    '8.15',
-    '11.12',
-    '12.1',
-    '12.5',
-    '12.6',
-    '12.7',
-    '12.16',
-  ],
-  /** A lying Yes would be paid with a secret: the true answer pays Honesty 3. */
-  secret: ['2.7', '13.12', '13.13'],
-  /** A boast the game doesn't flag: No pays Honesty 2 (5.9) or Spirituality 2 (11.3). */
-  unflagged: ['5.9', '11.3'],
+  /** The superlative boasts: No (humble) pays Humility 2; Yes is the boast. */
+  humble: ['1.4', '1.11', '3.6', '3.9', '5.6', '6.14', '6.15', '7.6', '12.5', '12.6', '12.16'],
+  /**
+   * The avatar questions, a lying Yes paid with a secret: the true answer pays Honesty 3; a false Yes forfeits the word
+   * and costs nothing more (the owner's, 2026-12-18). 2.7 is true with any Eighth held, the rest with all eight.
+   */
+  secret: ['2.7', '13.12', '13.13', '7.14'],
+  /** No is true, Yes costs only the word: UNFLAGGED's. */
+  unflagged: Object.keys(UNFLAGGED),
   /** Jude's and Sniflet's: Yes pays Honor 5. */
   promise: ['9.6', '14.16'],
   /** Intent to steal or make trouble: role play alone, no karma either way (the owner's, 2026-11-30); no source. */
@@ -188,6 +203,10 @@ export const ASKERS: Readonly<Record<AskerKind, readonly string[]>> = {
   /** True by the record's counters: 8.3 turn thyself in (Justice 5), 8.9 the felon's cell (Justice 2), 6.9 (Compassion 2). */
   record: ['8.3', '8.9', '6.9'],
 };
+
+/** Whether asker `id`'s question is a karma question (the picker's, game/menu.ts chooseAcross): any asker's but intent's. */
+export const isKarmaAsker = (id: string): boolean =>
+  (Object.keys(ASKERS) as AskerKind[]).some((kind) => kind !== 'intent' && ASKERS[kind].includes(id));
 
 /**
  * Each virtue's rune's lead: the end of its chain (one source, paid once), as [place, record, topic]. Spirituality's
@@ -413,8 +432,7 @@ export function buildSources(data: U4Data): Sources {
   PLEDGES.forEach((ids, v) => ids.forEach((id) => question(id, [[v, 4]], `A pledge to ${virtueName(v)}`)));
   ASKERS.humble.forEach((id) => question(id, [[HUMILITY, 2]], 'A humble answer'));
   ASKERS.secret.forEach((id) => question(id, [[HONESTY, 3]], 'An honest answer'));
-  question('5.9', [[HONESTY, 2]], 'An honest answer');
-  question('11.3', [[SPIRITUALITY, 2]], 'An honest answer');
+  for (const [id, pay] of Object.entries(UNFLAGGED)) question(id, [pay], pay[0] === HUMILITY ? 'A humble answer' : 'An honest answer');
   ASKERS.promise.forEach((id) => question(id, [[HONOR, 5]], 'A promise'));
   question('8.3', [[JUSTICE, 5]], 'An honest answer');
   question('8.9', [[JUSTICE, 2]], 'An honest answer');
@@ -480,19 +498,25 @@ export function buildSources(data: U4Data): Sources {
   const shops = data.exe.shops;
   for (let where = 1; where <= PLACES; where++)
     if (SHOP_KINDS.some((k) => shops[k].byPlace[where - 1] > 0))
-      act(`trade:${where}`, [[HONESTY, 1]], `An honest trade: ${placeName(where)}`, { where, bonus: true });
+      act(`trade:${where}`, [[HONESTY, 1]], `An honest trade: ${placeName(where)}`, { where, incidental: true });
+  // A shrine's cycle and a moongate travelled each pay 1 besides toward the part's full (boostPays; the owner's,
+  // 2026-12-18): worth twice a mixed reagent on the way to full, the bar where it was - the sixteen fill Spirituality's
+  // actions with no spell cast.
+  const twice = { boostPays: [[SPIRITUALITY, 1]] as const };
   for (let v = 0; v < 8; v++) {
-    act(`shrine:${v}`, [[SPIRITUALITY, 1]], `A cycle at the Shrine of ${virtueName(v)}`);
-    act(`hawkwind:${v}`, [[SPIRITUALITY, 1]], `Hawkwind asked of ${virtueName(v)}`);
+    act(`shrine:${v}`, [[SPIRITUALITY, 1]], `A cycle at the Shrine of ${virtueName(v)}`, twice);
   }
-  act('hawkwindFirst', [[HUMILITY, 2]], "Hawkwind's counsel");
+  act('hawkwind', [[SPIRITUALITY, 4]], "Hawkwind's counsel first heard");
   for (let r = 0; r < REAGENTS; r++) act(`mix:${r}`, [[SPIRITUALITY, 1]], `A reagent first mixed: ${data.exe.reagentNames[r]}`);
   for (let s = 0; s < SPELLS; s++)
     act(`spell:${s}`, [[SPIRITUALITY, 1]], `A spell first cast: ${data.exe.spellNames[s]}`, { weight: 1 / 3 });
-  for (let n = 0; n < GATES; n++) act(`gate:${n}`, [[SPIRITUALITY, 1]], `A moongate first travelled (${n})`);
+  for (let n = 0; n < GATES; n++) act(`gate:${n}`, [[SPIRITUALITY, 1]], `A moongate first travelled (${n})`, twice);
   const names = data.exe.monsterNames;
   for (const c of UNDEAD) act(`undead:${tileOf(names, c)}`, [[SPIRITUALITY, 1]], `The undead first beaten: ${c}`);
   for (const c of STRONGEST) act(`strong:${tileOf(names, c)}`, [[VALOR, 1]], `The strongest first beaten: ${c}`);
+  // Each dungeon taken to its deepest level, level 8 (the owner's, 2026-12-18): Valor's own act for the push to the
+  // bottom, beside the levels' incidental deeds - the Abyss's end is its altars and the Codex, never this.
+  for (let d = 0; d < DUNGEONS - 1; d++) act(`deepest:${d}`, [[VALOR, 1]], `${placeName(17 + d)}: its deepest level first reached`);
   for (const c of OUTLAWS) act(`outlaw:${tileOf(names, c)}`, [[JUSTICE, 1]], `An outlaw first beaten: ${c}`);
   for (let where = 1; where <= PLACES; where++)
     act(`patrol:${where}`, [[HONOR, 1]], `An evil foe beaten near ${placeName(where)}`, { where });
@@ -567,9 +591,9 @@ export function buildSources(data: U4Data): Sources {
     if (f.startsWith('stone')) return `the ${data.exe.items.stoneColours[n].toLowerCase()} stone`;
     return f;
   };
-  for (const f of FINDS) deed(`find:${f}`, [[HONOR, 1]], `Found: ${found(f)}`, { bonus: true });
+  for (const f of FINDS) deed(`find:${f}`, [[HONOR, 1]], `Found: ${found(f)}`, { incidental: true });
   for (let d = 0; d < DUNGEONS; d++)
-    for (const z of DEPTHS) deed(`depth:${d}:${z}`, [[VALOR, 1]], `${placeName(17 + d)}, level ${z} first reached`, { bonus: true });
+    for (const z of DEPTHS) deed(`depth:${d}:${z}`, [[VALOR, 1]], `${placeName(17 + d)}, level ${z} first reached`, { incidental: true });
 
   const sources: Sources = { all, byId: new Map(all.map((s) => [s.id, s])) };
   built.set(data, sources);

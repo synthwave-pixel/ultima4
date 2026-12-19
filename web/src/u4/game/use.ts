@@ -197,7 +197,7 @@ const BROKEN = 'judeBroken';
  * promise made, Jude's promise broken, landing together (karma/engine.ts atRiskAll).
  */
 function aloftRisk(g: U4Game): number[] {
-  if (g.karma.live === 'classic') return lowers(g, 'skullAloft');
+  if (g.options.rules === 'classic') return lowers(g, 'skullAloft');
   return atRiskAll(g, promised(g) ? [['mark'], ['judeBroken', BROKEN]] : [['mark']]);
 }
 
@@ -227,7 +227,10 @@ async function skull(g: U4Game, view: UseView): Promise<void> {
   await spoken(g, view, l.skullAloft);
   skullShakes(g);
   const b = g.battle;
-  if (b) b.foes.forEach((f, i) => void (f && f.base !== LORD_BRITISH && (b.foes[i] = null)));
+  if (b) {
+    b.foes.forEach((f, i) => void (f && f.base !== LORD_BRITISH && (b.foes[i] = null)));
+    b.skulled = true; // a fight the skull ended: no victory of the new model's (combat.ts endFight, roomLeft)
+  }
   const n = g.monsters;
   // Below ground every slot is a creature's, and each one's mark in its cell goes with it (B4: 1985 left the marks,
   // the creatures standing where they were and fought when met).

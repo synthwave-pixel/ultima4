@@ -15,7 +15,7 @@
  */
 
 import { keeperAnswered } from './keptDoors.ts';
-import { choose, amount, restoreView, type Item } from '../../game/menu.ts';
+import { choose, chooseAcross, amount, restoreView, type Item } from '../../game/menu.ts';
 import * as speech from '../../game/speech.ts';
 import { K, Pad } from '../../game/io.ts';
 import type { Rules } from '../../game/settings.ts';
@@ -28,9 +28,9 @@ import type { Dir } from './move.ts';
 import { openShop, shopAt, type ShopView } from './shops.ts';
 import { deed, keepsEighth } from './virtue.ts';
 import { answered, answerRisk, isPlea, leadOf, pleaMark } from './karma/answers.ts';
-import { forfeitWord, misfortune, movedSince, movesMark, paid, pay } from './karma/engine.ts';
+import { isEighth, meterOf, misfortune, movedSince, movesMark, paid, pay } from './karma/engine.ts';
 import { addOnce } from './karma/record.ts';
-import { buildSources } from './karma/sources.ts';
+import { buildSources, isKarmaAsker } from './karma/sources.ts';
 import { inTint, logMark } from './karma/tint.ts';
 import { answerTells, heard, journalNotice, mantrasHeard, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
@@ -248,7 +248,8 @@ async function question(g: U4Game, r: TalkRecord, slot: number): Promise<boolean
   // Story asks before a boast or a lie would lose an Eighth (decision 5), the question asked again on No.
   let yes: boolean | null;
   for (;;) {
-    yes = await yesNo(g);
+    // A karma question side by side, neither answer chosen (Story and Modern, the owner's, 2026-12-18).
+    yes = g.options.rules !== 'classic' && isKarmaAsker(id) ? await karmaYesNo(g) : await yesNo(g);
     if (yes === null) return null;
     if (await keepsEighth(g, answerRisk(g, id, yes))) break;
   }
@@ -332,6 +333,17 @@ export async function yesNo(g: U4Game): Promise<boolean | null> {
   const i = await choose(g, 'You say', [{ label: 'Yes' }, { label: 'No' }], 0, false, speech.talkMenu(g));
   await restoreView(g); // the view put back under it (play.ts restore)
   return i < 0 ? null : i === 0;
+}
+
+/**
+ * A karma question's answer (talk.ts question): Yes and No side by side in the talk's menu under the Avatar, neither
+ * chosen (menu.ts chooseAcross), in both inputs - Y and N typed choose too. True for Yes, null for B.
+ */
+export async function karmaYesNo(g: U4Game): Promise<boolean | null> {
+  await speech.listen(g);
+  const i = await chooseAcross(g, 'You say', 'Yes', 'No', { left: [0x59], right: [0x4e] }, speech.talkMenu(g));
+  await restoreView(g); // the view put back under it (play.ts restore)
+  return i === null ? null : i === 0;
 }
 
 /** A line typed, up to `max` letters (u4_gets): Enter ends it; Backspace rubs out; B or Escape is nothing. */
@@ -544,7 +556,9 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
     return false;
   }
   const say = (t: string): void => log(g, t);
-  if (s.karma[cls] < 40 && s.karma[cls] !== 0) {
+  // Classic's 40 on PARTY.SAV's byte (an Eighth's 0 aside); Story's and Modern's 0 on their own meter.
+  const unworthy = g.options.rules === 'classic' ? g.s.karma[cls] < 40 && !isEighth(g, cls) : meterOf(g, cls) < 0;
+  if (unworthy) {
     await says(g, `Thou art not ${VIRTUES[cls]} enough for me to join thee.`);
     refused(g, cls);
     misfortune(g, 'a:refused', say);
@@ -558,10 +572,6 @@ async function join(g: U4Game, r: TalkRecord, slot: number): Promise<boolean> {
   }
   const before = movesMark(g);
   pay(g, `d:companion:${cls}`, say);
-  // Their own question, unanswered, can never be asked again: forfeit, as a false first answer forfeits it, so the
-  // guard counts it missed, not open (karma/engine.ts forfeitWord: a word paid stays paid).
-  const own = `w:${askerOf(g, slot)}`;
-  if (buildSources(g.data).byId.has(own)) forfeitWord(g, own);
   await says(g, 'I am honored to join thee!', movedSince(g, before));
   const n = g.monsters;
   n.baseTile[31] = n.tile[31] = n.movement[31] = n.talk[31] = 0;

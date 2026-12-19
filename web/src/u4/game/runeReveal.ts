@@ -14,6 +14,7 @@ import { Colour } from '../../ui/colours.ts';
 import { runeLetter } from '../data/codexText.ts';
 import { KEY_FLASH_MS } from './codexStars.ts';
 import { enhanced } from './enhanced.ts';
+import { isEighth } from './karma/eighths.ts';
 import type { U4Game } from './game.ts';
 
 /** The word's row, and its first letter's column (15 cells - eight letters, seven spaces - in the view's 22). */
@@ -90,7 +91,7 @@ export async function revealRune(g: U4Game, v: number, steps: RevealSteps): Prom
   }
   steps.draw();
   const slots = wordSlots(
-    EIGHT.map((i) => g.s.karma[i] === 0),
+    EIGHT.map((i) => isEighth(g, i)),
     v,
   );
   const putBack = printWord(g, slots);

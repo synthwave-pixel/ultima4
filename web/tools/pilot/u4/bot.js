@@ -6,6 +6,11 @@
 (() => {
   const U = window.u4;
   if (!U) throw new Error('No window.u4: open the game (index.html) on the dev server first.');
+  // Karma as the rules read it (window.u4.karma, karma/engine.ts meterOf and isEighth): Classic's bytes under Classic,
+  // where 0 is an Eighth; Story's and Modern's own track else, -99 to 99, an Eighth reading its number.
+  const meter = (v) => U.karma.meter(v);
+  const eighth = (v) => U.karma.eighth(v);
+  const meters = () => [0, 1, 2, 3, 4, 5, 6, 7].map(meter);
   const g = U.g;
   // The game's state and creatures read live: a quick fight puts them in new objects (quickFights.ts), so one held
   // across a fight went stale (grid run 3, 2026-12-16: the balloon's flight read itself landed while aloft, and asked
@@ -96,7 +101,15 @@
   });
 
   // --- Watching: after every key, what changed - moves, karma, words heard, fights, deaths, places.
-  let seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false, at: null, karma: [...g.s.karma] };
+  let seen = {
+    battle: null,
+    words: new Set(g.words.all()),
+    place: -1,
+    raised: false,
+    at: null,
+    karma: meters(),
+    eighths: [0, 1, 2, 3, 4, 5, 6, 7].map(eighth),
+  };
   const virtueNames = () => g.data.exe.names.slice(151, 159);
   /** Where the party stands, as the death watch compares it: place, floor, square. */
   const standing = () => `${g.s.location}.${g.town?.floor ?? 0}.${g.s.x}.${g.s.y}`;
@@ -144,14 +157,102 @@
       };
   };
   const watcher = setInterval(() => (alive() ? watchFights() : clearInterval(watcher)), 25);
+  // --- The karma change log (the owner's, 2026-12-18): every change to the karma record, by its cause - a source had
+  // (its label), a repeatable counted, a wrong landed, grown, eased or cleared, a forfeit, the skull's mark, an Eighth had
+  // or lost, Classic's bytes moved, the rules switched - with the move, the place and all eight meters after. Its own
+  // list, uncapped (the events keep the newest 500); a restore or a new game starts it again from a baseline, never
+  // logging the load as changes. B.karmaReport reads it back.
+  let sourceLabel = (id) => id;
+  import('/src/u4/game/karma/sources.ts').then((m) => {
+    const src = m.buildSources(g.data);
+    sourceLabel = (id) => src.byId.get(id)?.label ?? id;
+  });
+  const karmaSnap = () => ({
+    done: new Set(g.karma.done),
+    forfeit: new Set(g.karma.forfeit),
+    counts: { ...g.karma.counts },
+    debt: g.karma.debt.map((d) => ({ ...d })),
+    mark: g.karma.mark,
+    elevated: [...g.karma.elevated],
+    bytes: [...g.s.karma],
+    rules: g.options.rules,
+  });
+  let karmaSeen = karmaSnap();
+  // Held while a save is put back or a new game made (B.restore, B.newGame): the record replaced is no change. Not by
+  // the record's identity - a quick fight plays on a copy and puts it back (quickFights.ts), and its changes count.
+  let karmaHeld = false;
+  const karmaRow = (what) => ({ moves: g.s.moves, place: g.placeName?.() ?? '', rules: g.options.rules, ...what, meters: meters() });
+  /** The log begun again from what the record holds now (a restore, a new game): nothing in it logged as a change. */
+  B.karmaBaseline = (why) => {
+    karmaHeld = false;
+    karmaSeen = karmaSnap();
+    (B.log.karmaChanges ??= []).push(karmaRow({ baseline: why }));
+  };
+  const watchKarma = () => {
+    if (karmaHeld) return;
+    const now = karmaSnap();
+    const was = karmaSeen;
+    const causes = [];
+    for (const id of now.done)
+      if (!was.done.has(id)) causes.push(id.startsWith('x:') ? ['wrong once', id] : ['source', id, sourceLabel(id)]);
+    for (const id of was.done) if (!now.done.has(id)) causes.push(['source undone', id]);
+    for (const id of now.forfeit) if (!was.forfeit.has(id)) causes.push(['forfeit', id, sourceLabel(id)]);
+    for (const k of new Set([...Object.keys(now.counts), ...Object.keys(was.counts)])) {
+      const d = (now.counts[k] ?? 0) - (was.counts[k] ?? 0);
+      if (d) causes.push(['count', k, d]);
+    }
+    now.debt.forEach((debt, v) => {
+      const old = was.debt[v] ?? {};
+      for (const k of new Set([...Object.keys(debt), ...Object.keys(old)])) {
+        const [a, b] = [old[k] ?? 0, debt[k] ?? 0];
+        if (Math.abs(a - b) < 1e-6) continue;
+        const kind = !a ? 'wrong' : !b ? 'cleared' : b > a ? 'wrong grown' : 'eased';
+        causes.push([kind, virtueNames()[v], k, Math.round((b - a) * 100) / 100]);
+      }
+    });
+    if (now.mark !== was.mark) causes.push(['mark', now.mark - was.mark, now.mark]);
+    now.elevated.forEach((e, v) => e !== was.elevated[v] && causes.push([e ? 'eighth' : 'eighth lost', virtueNames()[v]]));
+    if (now.bytes.some((b, v) => b !== was.bytes[v])) causes.push(['bytes', now.bytes.map((b, v) => b - was.bytes[v])]);
+    if (now.rules !== was.rules) causes.push(['rules', was.rules, now.rules]);
+    karmaSeen = now;
+    if (causes.length) (B.log.karmaChanges ??= []).push(karmaRow({ causes }));
+  };
+  /**
+   * The change log read back: each change with what it moved in each virtue (the meters against the row before), and
+   * each virtue's gains and losses summed by the kind of cause - words, actions, deeds (by the source's id), repeatables,
+   * wrongs and their mending, the mark, Classic's bytes. `v` keeps the rows that moved that virtue.
+   */
+  B.karmaReport = (v = null) => {
+    const rows = B.log.karmaChanges ?? [];
+    const KIND = { w: 'words', a: 'actions', d: 'deeds' };
+    const kindOf = (c) => (c[0] === 'source' ? (KIND[c[1][0]] ?? 'source') : c[0] === 'count' ? 'repeats' : c[0]);
+    const by = virtueNames().map(() => ({}));
+    const moved = [];
+    rows.forEach((r, i) => {
+      const prev = rows[i - 1];
+      if (!r.causes || !prev) return;
+      const delta = r.meters.map((m, x) => m - prev.meters[x]);
+      // Classic's bytes move under Story and Modern too (a meditation's), but name a cause only where they are the meter.
+      const named = r.causes.filter((c) => c[0] !== 'bytes' || r.rules === 'classic');
+      const kinds = [...new Set(named.map(kindOf))].sort().join('+') || 'none';
+      delta.forEach((d, x) => d && (by[x][kinds] = (by[x][kinds] ?? 0) + d));
+      if (v === null ? delta.some((d) => d) : delta[v])
+        moved.push({ moves: r.moves, place: r.place, causes: r.causes, delta: v === null ? delta : delta[v] });
+    });
+    return { moved, byCause: Object.fromEntries(virtueNames().map((n, x) => [n, by[x]])) };
+  };
   B.observe = () => {
     const s = liveS;
     B.log.moves = s.moves;
-    virtueNames().forEach((v, i) => (B.log.karma[v] = s.karma[i]));
+    virtueNames().forEach((v, i) => (B.log.karma[v] = meter(i)));
+    watchKarma();
     // Every change of a virtue (plan 12c): [moves, virtue, from, to], for the moves each took to 99.
-    s.karma.forEach((k, v) => {
+    meters().forEach((k, v) => {
       if (k !== seen.karma[v]) (B.log.karmaLog ??= []).push([s.moves, v, seen.karma[v], k]);
       seen.karma[v] = k;
+      // Each Eighth had, on its own log: Story's and Modern's meter reads its number, and their 0 is a start, no Eighth.
+      if (eighth(v) && !seen.eighths[v]) (B.log.eighthLog ??= []).push([s.moves, v]);
+      seen.eighths[v] = eighth(v);
     });
     for (const w of g.words.all())
       if (!seen.words.has(w)) {
@@ -290,8 +391,10 @@
         B.observe();
         return true;
       }
+      // Two answers side by side, neither lit at first (menu.ts chooseAcross): left or right to it.
+      if (m.across) B.key(i === 0 ? 'left' : 'right');
       // Across first where it is in the other column of a two-column list; else up or down.
-      B.key(m.columns === 2 && (m.at ^ i) & 1 ? (m.at < i ? 'right' : 'left') : m.at < i ? 'down' : 'up');
+      else B.key(m.columns === 2 && (m.at ^ i) & 1 ? (m.at < i ? 'right' : 'left') : m.at < i ? 'down' : 'up');
       await sleep(20);
     }
     return false;
@@ -462,7 +565,7 @@
     return true;
   };
   /** The partial Avatarhoods had (a virtue at 0, elevated): Lord British's audiences told apart by them. */
-  const elevated = () => g.s.karma.filter((k) => k === 0).length;
+  const elevated = () => [0, 1, 2, 3, 4, 5, 6, 7].filter(eighth).length;
   /**
    * A cheat from the Cheats page, as a player reaches it: Pause, Cheats, its line, then each further menu's line
    * (`then`: Go to's place, Raise a virtue's virtue). The answer's box read off the screen and closed; Cheats and the
@@ -583,7 +686,7 @@
       await sleep(50);
     }
     // The game taken up is another's state: what the watch compares starts afresh (no karma change or raising counted).
-    seen.karma = [...g.s.karma];
+    seen.karma = meters();
     seen.at = null;
     B.note('journey onward');
     B.observe();
@@ -600,7 +703,12 @@
     const storage = await import('/src/game/storage.ts');
     if (!storage.localSave.put(text)) throw new Error(`The save ${name} would not be put back`);
     B.note('restored', { name });
-    return B.journeyOnward();
+    karmaHeld = true;
+    try {
+      return await B.journeyOnward();
+    } finally {
+      B.karmaBaseline(`restored ${name}`); // the hold lifted however it ended
+    }
   };
   /**
    * A new game from the title to the first prompt in Britannia, by pad: the name suggested, Lady or Sir, the mirror's
@@ -611,6 +719,7 @@
    * answers it: the left card.
    */
   B.newGame = async ({ lady = false, rules = /^Modern/, reading = 'cards', cards = 'left', look = null } = {}) => {
+    karmaHeld = true;
     await mods;
     const before = g.s;
     // A virtue's card wanted: the table's two cards read from the page that names them (the look's prose, else the
@@ -656,7 +765,10 @@
       B.key('A');
       await B.ready(5000);
     }
-    if (!B.waiting()) throw new Error('The title never asked the name.');
+    if (!B.waiting()) {
+      karmaHeld = false;
+      throw new Error('The title never asked the name.');
+    }
     // The name: a suggested one, the bar from "Suggest a name" to "Continue" (Enter: its letters type here).
     B.key('down');
     await sleep(100);
@@ -715,13 +827,22 @@
       } else if (g.s !== before) B.key('A'); // Journey Onward, lit now, the bar on it
     }
     if (target && prose) fx.prose = prose;
-    seen = { battle: null, words: new Set(g.words.all()), place: -1, raised: false, at: null, karma: [...g.s.karma] };
+    seen = {
+      battle: null,
+      words: new Set(g.words.all()),
+      place: -1,
+      raised: false,
+      at: null,
+      karma: meters(),
+      eighths: [0, 1, 2, 3, 4, 5, 6, 7].map(eighth),
+    };
     B.note('new game', {
       name: g.s.members[0].name,
       rules: g.options.rules,
-      virtue: virtueNames()[g.s.karma.indexOf(Math.max(...g.s.karma))],
+      virtue: virtueNames()[meters().indexOf(Math.max(...meters()))],
       square: [g.s.x, g.s.y],
     });
+    B.karmaBaseline('new game');
     B.observe();
     return g.inPlay;
   };
@@ -1140,11 +1261,43 @@
       B.observe();
     }
   };
-  /** Turns passed till `pred()` (fights fought on the way), `max` at most: whether it came. */
+  /**
+   * In Britannia off a ship, a step out of a pirate ship's broadside: one within three squares on the party's row or
+   * column fires every turn it lies so (wanderers.ts, C_568F - across its bows, either way taken here), and a party
+   * passing turns there is shot to pieces (run 1 of the karma rework, 2026-12-18: a shrine's next hundred waited out on
+   * its shore, Iolo at 16). A free square beside, out of every pirate's line, the farthest from them. Whether it stepped.
+   */
+  B.outOfFire = async () => {
+    if (g.s.location !== 0 || g.battle || B.ship() || g.s.transport === 0x18) return false;
+    const n = liveMonsters;
+    const pirates = [];
+    for (let i = 0; i < 32; i++) if (n.baseTile[i] === 0x80) pirates.push([n.x[i], n.y[i]]);
+    const shot = (x, y) => pirates.some(([px, py]) => wrapFar(px, py, x, y) < 4 && (px === x || py === y));
+    const [x0, y0] = [g.s.x, g.s.y];
+    if (!shot(x0, y0)) return false;
+    // A chest a fight left is walked onto (B.loot's); anything else in the way is not.
+    const taken = (x, y) => {
+      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.baseTile[i] !== 0x3c && n.x[i] === x && n.y[i] === y) return true;
+      return false;
+    };
+    const near = (x, y) => Math.min(...pirates.map(([px, py]) => wrapFar(px, py, x, y)));
+    const wet = ([, x, y]) => (B.worldTile(g.world, x, y) === 3 ? 1 : 0);
+    const free = DIRS.map(([d, dx, dy]) => [d, (x0 + dx) & 0xff, (y0 + dy) & 0xff])
+      .filter(([, x, y]) => !shot(x, y) && !taken(x, y) && B.walkable(B.worldTile(g.world, x, y)))
+      // Dry ground before swamp (tile 3, its poison a few points a turn - still far less than a broadside), then the
+      // farthest from the pirates.
+      .sort((a, b) => wet(a) - wet(b) || near(b[1], b[2]) - near(a[1], a[2]));
+    if (!free.length) return false;
+    await B.step(free[0][0]);
+    B.note('out of fire', { from: [x0, y0], to: [g.s.x, g.s.y] });
+    return g.s.x !== x0 || g.s.y !== y0;
+  };
+  /** Turns passed till `pred()` (fights fought, a pirate's fire stepped out of), `max` at most: whether it came. */
   B.waitUntil = async (pred, max = 1000) => {
     for (let i = 0; i < max && alive(); i++) {
       await B.toPrompt();
       if (pred()) return true;
+      if (await B.outOfFire()) continue;
       if (await B.rest()) continue;
       await B.pass(1);
     }
@@ -2310,8 +2463,8 @@
     if (kind === 'hawkwind' && t === 'Seek enlightenment') {
       st.v = (st.v ?? -1) + 1;
       if (st.v >= 8) return 'Take leave';
-      const k = g.s.karma[st.v];
-      B.log.seer.push([g.s.moves, L[st.v], k, k === 0 ? 'elevated' : k < 20 ? 0 : k < 40 ? 1 : k < 60 ? 2 : k < 99 ? 3 : 4]);
+      const k = meter(st.v);
+      B.log.seer.push([g.s.moves, L[st.v], k, eighth(st.v) ? 'elevated' : k < 20 ? 0 : k < 40 ? 1 : k < 60 ? 2 : k < 99 ? 3 : 4]);
       return st.v;
     }
     if (kind === 'guild') {
@@ -2770,7 +2923,7 @@
   B.meditate = async (v, cycles = 3) => {
     const name = virtueNames()[v];
     const mantra = g.data.exe.shrine.mantras[v].toLowerCase();
-    const before = { k: g.s.karma[v], spirit: g.s.karma[6], last: g.s.lastMeditation };
+    const before = { eighth: eighth(v), spirit: meter(6), last: g.s.lastMeditation };
     const t0 = g.s.moves;
     const end = await B.drive((m) => {
       if (m.title === 'Virtue') return m.labels.indexOf(name) >= 0 ? name : null;
@@ -2783,17 +2936,17 @@
     });
     const s = liveS;
     const what =
-      before.k !== 0 && s.karma[v] === 0
+      !before.eighth && eighth(v)
         ? 'elevated'
-        : s.karma[6] > before.spirit ||
-            (v === 6 && s.karma[6] !== before.spirit) ||
+        : meter(6) > before.spirit ||
+            (v === 6 && meter(6) !== before.spirit) ||
             (g.options.rules !== 'classic' && s.lastMeditation === hundredNow() && before.last !== s.lastMeditation)
           ? 'meditated'
           : before.last === hundredNow() && s.lastMeditation === before.last
             ? 'weary'
             : 'out';
     B.observe();
-    B.note('meditation', { virtue: name, cycles, what, spirituality: s.karma[6], end, spent: s.moves - t0 });
+    B.note('meditation', { virtue: name, cycles, what, spirituality: meter(6), end, spent: s.moves - t0 });
     (B.log.shrines ??= []).push([s.moves, name, what]);
     return what;
   };
@@ -2882,7 +3035,8 @@
     if (!(g.s.runes & (1 << v))) return 'no rune';
     await B.mend();
     // The shrine's story moment (bot.moment): its virtue and the cycles meditated, or its elevation.
-    const moment = () => B.moment(`shrine-${virtueNames()[v].toLowerCase()}-${g.s.karma[v] === 99 && cycles === 3 ? 'elevation' : cycles}`);
+    const moment = () =>
+      B.moment(`shrine-${virtueNames()[v].toLowerCase()}-${!eighth(v) && meter(v) === 99 && cycles === 3 ? 'elevation' : cycles}`);
     if (v === 6) {
       await moment();
       if (!(await B.fullMoons())) return 'no full moons';
@@ -2902,8 +3056,11 @@
     if (B.ship()) await B.cmd(/^(X-it|Disembark)$/);
     if (B.onHorse()) await B.cmd(/^Dismount$/);
     await B.toPrompt();
-    // The shrine's hundred moves spent already (another shrine this hundred): the next one waited for.
+    // The shrine's hundred moves spent already (another shrine this hundred): the next one waited for - out of a pirate's
+    // fire if need be (B.outOfFire), back on the shrine's square after.
     if (g.s.lastMeditation === hundredNow()) await B.toNextHundred();
+    if ((g.s.x !== x || g.s.y !== y) && !(v === 7 ? await B.humility() : await B.travel(x, y))) return 'not reached';
+    await B.toPrompt();
     await moment();
     if (!(await B.cmd(/^Enter$/))) return 'no shrine';
     return B.meditate(v, cycles);
@@ -2915,7 +3072,8 @@
   B.shrineTour = async ({ keep = 'shrine' } = {}) => {
     const out = [];
     const tries = {};
-    const ready = () => [...Array(VIRTUE_COUNT).keys()].filter((v) => g.s.karma[v] === 99 && g.s.runes & (1 << v) && (tries[v] ?? 0) < 2);
+    const ready = () =>
+      [...Array(VIRTUE_COUNT).keys()].filter((v) => !eighth(v) && meter(v) === 99 && g.s.runes & (1 << v) && (tries[v] ?? 0) < 2);
     for (let left = ready(); left.length && alive(); left = ready()) {
       if (left.includes(7) && !(g.s.items & (1 << 8))) {
         out.push(['horn', await B.fetchHorn()]);
@@ -3070,8 +3228,10 @@
     const out = [];
     for (let v = 0; v < VIRTUE_COUNT; v++) {
       if (v === own || inParty.has(v)) continue;
-      const k = s.karma[v];
-      out.push({ loc: 5 + v, virtue: v, karma: k, now: (k >= 40 || k === 0) && B.roomForOne() });
+      // Talk.ts's join: Classic's 40 (an Eighth aside), Story's and Modern's 0 on their own meter.
+      const k = meter(v);
+      const worthy = g.options.rules === 'classic' ? k >= 40 || eighth(v) : k >= 0;
+      out.push({ loc: 5 + v, virtue: v, karma: k, now: worthy && B.roomForOne() });
     }
     return out;
   };
@@ -3135,9 +3295,9 @@
   B.almsAll = async () => {
     const out = [];
     for (const [slot] of B.people().filter(([sl]) => beggar(sl))) {
-      const k = g.s.karma[1];
+      const k = meter(1);
       await B.talkTo(slot, { policy: () => almsPolicy() });
-      out.push(g.s.karma[1] - k);
+      out.push(meter(1) - k);
     }
     B.note('alms', { paid: out });
     return out;
@@ -3161,18 +3321,18 @@
       // Off the counter's square and back: one visit ended before the next.
       await B.pass(1);
     }
-    B.note('reagent visits', { n, honesty: g.s.karma[0], justice: g.s.karma[3], honor: g.s.karma[5] });
+    B.note('reagent visits', { n, honesty: meter(0), justice: meter(3), honor: meter(5) });
     return n;
   };
   /** The healer's blood alone (no service asked): given (sacrifice) where asked. What came of it. */
   B.bloodAt = async () => {
     if (g.s.members[0].hp < 400) return 'too weak';
-    const k = g.s.karma[4];
+    const k = meter(4);
     const r = await B.shop('healer', { heal: false });
-    return typeof r === 'object' ? (g.s.karma[4] > k ? 'given' : 'not asked') : r;
+    return typeof r === 'object' ? (meter(4) > k ? 'given' : 'not asked') : r;
   };
   /** Whether a virtue still wants raising (below 99 and no Eighth). */
-  const wants = (v) => g.s.karma[v] !== 0 && g.s.karma[v] < 99;
+  const wants = (v) => !eighth(v) && meter(v) < 99;
   /**
    * One round of the hub (Ruling 3), at most once a hundred moves each: at Lord British's castle the healer's blood
    * (the Avatar whole first), Hawkwind's farewell, Lord British; Britain's beggars; Compassion's shrine for spirituality.
@@ -3208,7 +3368,7 @@
     // Classic's Hawkwind spends the shrine's hundred (f_1ea) for 3; three cycles at the shrine are 9 - his only where no
     // shrine is played this round.
     // (Compassion's shrine is played below only while compassion is short of 99.)
-    const shrineNow = shrine && g.s.karma[1] !== 99;
+    const shrineNow = shrine && (eighth(1) || meter(1) !== 99);
     if (wants(6) && classic && !shrineNow && g.s.lastMeditation !== h)
       done.push(`hawkwind ${typeof (await B.shop('hawkwind')) === 'object'}`);
     if (wants(1)) {
@@ -3233,11 +3393,11 @@
       }
       const tier = g.s.moves >> 4;
       await B.waitUntil(() => g.s.moves >> 4 !== tier, 40);
-      const k = g.s.karma[7];
+      const k = meter(7);
       await B.talkTo(askers[i % askers.length][0]);
-      done.push(`humble ${g.s.karma[7] - k}`);
+      done.push(`humble ${meter(7) - k}`);
     }
-    if (shrine && wants(6) && g.s.lastMeditation !== hundredNow() && g.s.karma[1] !== 99) {
+    if (shrine && wants(6) && g.s.lastMeditation !== hundredNow() && (eighth(1) || meter(1) !== 99)) {
       done.push(`shrine ${await B.shrine(1)}`);
     }
     B.note('round', { done });
@@ -3291,8 +3451,8 @@
         await B.keepLog();
       }
     }
-    B.note('raise done', { tries, karma: [...g.s.karma], gold: g.s.gold });
-    return [...g.s.karma];
+    B.note('raise done', { tries, karma: meters(), gold: g.s.gold });
+    return meters();
   };
   // --- Story's and Modern's karma (task 13 of the karma plan): what is still open to each virtue read from the game's own
   // model (karma/model.ts readVirtue, karma/sources.ts, the journal's hint button karma/hints.ts openHints), and played -
@@ -3303,34 +3463,49 @@
     import('/src/u4/game/karma/sources.ts'),
     import('/src/u4/game/karma/hints.ts'),
     import('/src/u4/game/karma/engine.ts'),
-  ]).then(([model, sources, hints, engine]) => (K = { model, sources, hints, engine }));
+    import('/src/u4/game/journalPages.ts'),
+  ]).then(([model, sources, hints, engine, journal]) => (K = { model, sources, hints, engine, journal }));
   const kSources = () => K.sources.buildSources(g.data);
   /** Virtue v's reading (karma/model.ts): its pools, debt and meter. */
   B.reading = (v) => K.model.readVirtue(g.karma, kSources(), v, g.s.members[0].cls);
   /** The journal's hint button for virtue v (karma/hints.ts openHints): what is still open, in the port's words. */
   B.hints = (v) => K.hints.openHints(g, v);
+  /**
+   * The journal's Dungeons page read as a player reads it (journalPages.ts dungeonLine): dungeon d's (0-7) party for the
+   * push to level 8, "Recommend at least N characters at level L to clear" - { size, level }, or null where it says none.
+   */
+  B.dungeonAdvice = (d) => {
+    const page = K.journal.journalTop(g).find((l) => l.label.startsWith('Dungeons'))?.open?.lines ?? [];
+    const m = /Recommend at least (\d) characters? at level (\d)/.exec(page[d]?.note ?? '');
+    return m ? { size: Number(m[1]), level: Number(m[2]) } : null;
+  };
+  /** Whether the party is what the journal recommends for dungeon d's push: as many alive, each at its level or above. */
+  B.readyFor = (d) => {
+    const a = B.dungeonAdvice(d);
+    if (!a) return false;
+    const fit = g.s.members.slice(0, g.s.size).filter((m) => m.status !== 'D' && Math.floor(m.maxHp / 100) >= a.level);
+    return fit.length >= a.size;
+  };
   /** Every virtue's meter, elevation and the hints' lines, for the log. */
   B.karmaState = () =>
     virtueNames().map((name, v) => {
       const r = B.reading(v);
       return {
         name,
-        meter: g.s.karma[v],
+        meter: meter(v),
         elevated: g.karma.elevated[v],
         word: +r.word.fill.toFixed(2),
-        action: +r.action.A.toFixed(1),
-        actionFill: r.action.fill === undefined ? null : +r.action.fill.toFixed(2),
+        action: +r.action.fill.toFixed(2),
         deed: +r.deed.fill.toFixed(2),
-        debt: +r.action.debt.toFixed(1),
+        debt: +r.debt.toFixed(1),
+        mark: r.mark,
         hints: B.hints(v),
       };
     });
-  /** Whether virtue v's pool still wants filling (the hints' own test: a pool under full, actions under 37). */
-  const poolWants = (r, pool, v) => {
-    if (pool === 'word') return r.word.fill < 1;
-    if (pool === 'deed') return r.deed.fill < 1;
-    return K.sources.QUEST_VIRTUES.has(v) ? (r.action.fill ?? 1) < 1 : r.action.A < 37;
-  };
+  /** Whether virtue v's pool still wants filling (the model's: a part under full; karma/model.ts). */
+  const poolWants = (r, pool) => r[pool].fill < 1;
+  /** Whether fights still help a virtue's actions: the part under full and its incidental half not yet had. */
+  const fightsHelp = (r) => r.action.fill < 1 && r.action.incidental < 0.5 * r.action.bar;
   /**
    * The sources still open to virtue v in a pool that wants them (hints.ts open(): in the virtue's offer - neither late
    * nor bonus, not the Avatar's own calling's companion, no misfortune - and neither done nor forfeit).
@@ -3343,12 +3518,13 @@
       (s) =>
         !s.late &&
         !s.bonus &&
+        !s.incidental &&
         s.pays.some(([pv]) => pv === v) &&
         s.id !== `d:companion:${g.s.members[0].cls}` &&
         !K.engine.MISFORTUNES.has(s.id) &&
         !rec.done.includes(s.id) &&
         !rec.forfeit.includes(s.id) &&
-        poolWants(r, s.pool, v),
+        poolWants(r, s.pool),
     );
   };
   /** The visions of virtue v seen (journal.ts: v * 3 + cycles - 1), as the cycles that gave them. */
@@ -3514,6 +3690,12 @@
     if (id.startsWith('w:')) return s.where && s.who ? talk(s.where, s.who) : null;
     const [kind, what] = [id.split(':')[1], id.slice(id.indexOf(':', 2) + 1)];
     if (id.startsWith('a:')) {
+      // A dungeon taken to its deepest level (Valor's): only once the journal's Dungeons page says the party is ready -
+      // as a player would wait, never a push the page warns off.
+      if (kind === 'deepest') {
+        const d = Number(what);
+        return B.readyFor(d) ? { key: `deepest ${0x11 + d}`, cost: 2500 + far(0x11 + d), run: () => B.deepestAt(0x11 + d) } : null;
+      }
       if (['alms', 'almsPromised', 'beggarHeard', 'prisoner'].includes(kind)) {
         const [where, who] = what.split('.').map(Number);
         return talk(where, who);
@@ -3526,7 +3708,7 @@
         };
       if (kind === 'trade') return { key: `trade ${s.where}`, cost: 60 + far(s.where), run: () => B.tradeAt(s.where) };
       if (kind === 'shrine') return shrineTask(Number(what));
-      if (kind === 'hawkwind' || id === 'a:hawkwindFirst')
+      if (kind === 'hawkwind')
         return { key: 'hawkwind', cost: 40 + far(1), run: async () => (await B.into(1)) && (await B.toFloor(1)) && B.shop('hawkwind') };
       if (kind === 'lbHelp') return { key: 'lord british', cost: 40 + far(1), run: () => B.lordBritish() };
       if (kind === 'gate') {
@@ -3642,7 +3824,7 @@
     cost: 400,
     run: () =>
       B.grind({
-        until: () => vs.every((v) => g.karma.elevated[v] || B.reading(v).action.A >= 37),
+        until: () => vs.every((v) => g.karma.elevated[v] || !fightsHelp(B.reading(v))),
         max: 1500,
         keep: 'karma-fights',
       }),
@@ -3657,7 +3839,7 @@
     for (const v of left) {
       const r = B.reading(v);
       // A debt to atone at the virtue's own shrine (a wrong to put right is its asker's or vendor's: talk below).
-      if (r.action.debt > 0.01 && Object.keys(g.karma.debt[v] ?? {}).some((k) => !g.karma.open.includes(k))) {
+      if (r.debt > 0.01 && Object.keys(g.karma.debt[v] ?? {}).some((k) => !g.karma.open.includes(k))) {
         const t = shrineTask(v);
         if (t) {
           const had = tasks.get(t.key) ?? { ...t, run: () => shrineVisit(v, 3), value: 0, ids: [] };
@@ -3676,10 +3858,10 @@
         tasks.set(t.key, had);
       }
       // An action virtue's actions short of full: its fights.
-      if (!K.sources.QUEST_VIRTUES.has(v) && r.action.A < 37 && (tries.fights ?? 0) < 6) {
+      if (!K.sources.QUEST_VIRTUES.has(v) && fightsHelp(r) && (tries.fights ?? 0) < 6) {
         const t = fightTask(left.filter((x) => !K.sources.QUEST_VIRTUES.has(x)));
         const had = tasks.get(t.key) ?? { ...t, value: 0, ids: [] };
-        had.value += Math.min(4, 37 - r.action.A);
+        had.value += Math.min(4, 40 * (1 - r.action.fill));
         had.ids.push(`actions ${v}`);
         tasks.set(t.key, had);
       }
@@ -3713,7 +3895,7 @@
       await B.mend();
       await B.fed();
       // A virtue at 99: elevated at its shrine (three cycles), the nearest first.
-      const ready = left.filter((v) => g.s.karma[v] === 99 && g.s.runes & (1 << v) && (tries[`eighth ${v}`] ?? 0) < 3);
+      const ready = left.filter((v) => !eighth(v) && meter(v) === 99 && g.s.runes & (1 << v) && (tries[`eighth ${v}`] ?? 0) < 3);
       if (ready.length) {
         const at = (v) => (v === 6 ? [B.gates()[4].x, B.gates()[4].y] : shrineSquare(v));
         ready.sort((a, b) => worldFar(...at(a)) - worldFar(...at(b)));
@@ -3742,7 +3924,7 @@
       }
       const best = tasks[0];
       const before = g.karma.done.length + g.karma.forfeit.length;
-      const meters = [...g.s.karma];
+      const was = meters();
       let r;
       try {
         r = await best.run();
@@ -3752,7 +3934,7 @@
       await B.toPrompt();
       if (g.town) await B.leave();
       const gained = g.karma.done.length + g.karma.forfeit.length - before;
-      const moved = g.s.karma.some((k, v) => k !== meters[v]);
+      const moved = meters().some((k, v) => k !== was[v]);
       // A task that did nothing new counts against it; one that did is tried again while open.
       tries[best.key] = gained || moved ? 0 : (tries[best.key] ?? 0) + 1;
       if (best.key === 'fights') tries.fights = (tries.fights ?? 0) + 1;
@@ -3765,7 +3947,7 @@
       ];
       steps.push(row);
       if (steps.length > 400) steps.splice(0, steps.length - 400);
-      B.note('karma task', { task: best.key, r: row[2], gained, karma: g.s.karma.join(',') });
+      B.note('karma task', { task: best.key, r: row[2], gained, karma: meters().join(',') });
       if (n % 6 === 5) {
         await B.save();
         await B.keep(`${keep}-quest`);
@@ -3774,7 +3956,7 @@
     }
     const out = B.karmaState();
     void B.post(`${keep}-state`, JSON.stringify(out, null, 1));
-    B.note('karma quest done', { karma: g.s.karma.join(','), elevated: g.karma.elevated.join(',') });
+    B.note('karma quest done', { karma: meters().join(','), elevated: g.karma.elevated.join(',') });
     return out.map((x) => `${x.name} ${x.elevated ? 'Eighth' : x.meter}`);
   };
   /**
@@ -3811,11 +3993,11 @@
   B.cheatVirtues = async (want, keep = 'raise') => {
     const names = virtueNames();
     for (const v of want) if (wants(v)) await B.cheat(/^Raise a virtue/, new RegExp(`^${names[v]}$`));
-    B.note('virtues by cheat', { want, karma: [...g.s.karma] });
+    B.note('virtues by cheat', { want, karma: meters() });
     await B.save();
     await B.keep(`${keep}-cheat`);
     await B.keepLog();
-    return [...g.s.karma];
+    return meters();
   };
   /** Classic's grind by the cheats: valor to 99, the levels till the Avatar's hit points are `maxHp`. What came of it. */
   B.cheatGrind = async ({ valor = 99, maxHp = 800, keep = 'grind' } = {}) => {
@@ -3826,7 +4008,7 @@
       await B.cheat(/^Raise every level$/);
       if (g.s.members[0].maxHp === hp) break; // the cheat not offered (the development tier off), or the top
     }
-    const out = { valor: g.s.karma[2], maxHp: g.s.members[0].maxHp, by: 'cheat' };
+    const out = { valor: meter(2), maxHp: g.s.members[0].maxHp, by: 'cheat' };
     B.note('grind by cheat', out);
     await B.save();
     await B.keep(`${keep}-cheat`);
@@ -3895,7 +4077,7 @@
       }
       return best;
     };
-    B.note('grind', { spot, valor: s().karma[2], xp: s().members[0].xp });
+    B.note('grind', { spot, valor: meter(2), xp: s().members[0].xp });
     while (turns < max && alive() && !until()) {
       await B.toPrompt();
       const mem = s().members.slice(0, s().size);
@@ -3967,13 +4149,13 @@
         // A save each three thousand moves kept under its own name (a stall's save before it, to go back to).
         await B.keep(`${keep}-${Math.floor(s().moves / 3000)}`);
         await B.keepLog(`${keep}-log`);
-        B.note('grinding', { hunted, fights: B.log.fights - f0, valor: s().karma[2], xp: s().members[0].xp, maxHp: s().members[0].maxHp });
+        B.note('grinding', { hunted, fights: B.log.fights - f0, valor: meter(2), xp: s().members[0].xp, maxHp: s().members[0].maxHp });
       }
     }
     const out = {
       turns: s().moves - t0,
       fights: B.log.fights - f0,
-      valor: s().karma[2],
+      valor: meter(2),
       xp: s().members[0].xp,
       maxHp: s().members[0].maxHp,
     };
@@ -3991,8 +4173,14 @@
       const rows = (B.log.karmaLog ?? []).filter(([mv, vv]) => vv === v && mv >= since);
       const first = rows[0]?.[0] ?? null;
       const at99 = rows.find(([, , , to]) => to === 99)?.[0] ?? null;
-      const eighth = rows.find(([, , , to]) => to === 0)?.[0] ?? null;
-      out[name] = { from: rows[0]?.[2] ?? g.s.karma[v], first, at99, eighth, moves: first !== null && at99 !== null ? at99 - first : null };
+      const had = (B.log.eighthLog ?? []).find(([mv, vv]) => vv === v && mv >= since)?.[0] ?? null;
+      out[name] = {
+        from: rows[0]?.[2] ?? meter(v),
+        first,
+        at99,
+        eighth: had,
+        moves: first !== null && at99 !== null ? at99 - first : null,
+      };
     });
     return out;
   };
@@ -4185,7 +4373,7 @@
   /** Search's table (D_2920) with what each needs and whether it is had: [{ what, place, x, y, moons, avatar, held }]. */
   B.thingRows = () => {
     const s = liveS;
-    const avatar = s.karma.every((k) => k === 0);
+    const avatar = [0, 1, 2, 3, 4, 5, 6, 7].every(eighth);
     const bit = { bell: 4, book: 3, candle: 2, horn: 8, wheel: 9, skull: 0 };
     return g.data.exe.items.search.finds
       .filter((f) => f.what !== 'rune')
@@ -4566,6 +4754,8 @@
       return !g.inDungeon && s.location === 0 && (goal.locs ? goal.locs.some(at) : goal.loc === undefined || at(goal.loc));
     }
     if (goal.stone !== undefined) return (s.stones & (1 << goal.stone)) !== 0;
+    if (goal.deepest !== undefined)
+      return g.karma.done.includes(`a:deepest:${goal.deepest}`) || (g.inDungeon && s.location === 0x11 + goal.deepest && s.z === 7);
     if (goal.key !== undefined) return holds([ITEMS.keyT, ITEMS.keyL, ITEMS.keyC][goal.key]);
     // An Abyss altar (plan 12e): answered, and the party on a level below it (the eighth: the chamber begun) - never a
     // level reached by another ladder with the altar still unanswered (Review Focus 3).
@@ -5647,6 +5837,14 @@
       for (let z = 0; z < 8; z++) for (let i = 0; i < 64; i++) if (lv[z][i] >> 4 === 0xb) return { ...goal, loc, z, x: i & 7, y: i >> 3 };
       return goal;
     };
+    // A dungeon's deepest level (Valor's act): a way up on its eighth level, where the way down from the seventh comes out.
+    const deepRoom = (goal) => {
+      if (goal.deepest === undefined || goal.loc !== undefined) return goal;
+      const loc = 0x11 + goal.deepest;
+      const lv = dungeonFiles().get(loc).levels[7];
+      for (let i = 0; i < 64; i++) if (lv[i] >> 4 === 1 || lv[i] >> 4 === 3) return { ...goal, loc, z: 7, x: i & 7, y: i >> 3 };
+      return goal;
+    };
     const keyRoom = (goal) => {
       if (goal.key === undefined || goal.loc !== undefined) return goal;
       // An altar room of the part on level 8 (room 15: x 3 Love, less Truth, more Courage) of the dungeon the party is in.
@@ -5660,7 +5858,7 @@
       }
       return goal;
     };
-    const list = goals.map(resolve);
+    const list = goals.map(resolve).map(deepRoom);
     dList = list;
     let stuck = 0;
     // Where the party stood, and for how many presses with no fight: a walk that goes nowhere ends 'stuck'.
@@ -5869,6 +6067,28 @@
     // Out by its own way up, or by one on the castle's land (never another isle's).
     const r = await B.dungeon([{ stone: i }, { out: true, locs: [...new Set([loc, ...B.goodExits()])] }]);
     B.note('stone', { loc, r, held: (g.s.stones & (1 << i)) !== 0 });
+    if (!g.inDungeon && !g.battle) {
+      await B.toPrompt();
+      if (g.s.location === 0) {
+        await B.save();
+        await B.keep(`${keep}-${loc}`);
+        await B.keepLog();
+      }
+    }
+    return r;
+  };
+  /**
+   * A dungeon (17-23) taken to its deepest level, its eighth (Valor's act, the owner's 2026-12-18): in, down, and out by
+   * its own way up or one on the castle's land, as a stone's push (stoneAt). What came of it.
+   */
+  B.deepestAt = async (loc, { keep = 'deepest' } = {}) => {
+    const d = loc - 0x11;
+    if (g.karma.done.includes(`a:deepest:${d}`)) return 'reached';
+    await B.mend();
+    await B.readySpell('Dispel', 6);
+    if (!(await B.enterDungeon(loc))) return 'not entered';
+    const r = await B.dungeon([{ deepest: d }, { out: true, locs: [...new Set([loc, ...B.goodExits()])] }], { levels: `${keep}-${loc}` });
+    B.note('deepest', { loc, r, reached: g.karma.done.includes(`a:deepest:${d}`) });
     if (!g.inDungeon && !g.battle) {
       await B.toPrompt();
       if (g.s.location === 0) {
@@ -6196,7 +6416,7 @@
       shot.add(name);
       await B.shot(name);
     };
-    B.note('codex', { size: g.s.size, karma: g.s.karma.join(',') });
+    B.note('codex', { size: g.s.size, karma: meters().join(',') });
     for (let n = 0; n < 4000 && alive(); n++) {
       if (!g.inDungeon && g.s.location === 0) {
         B.note('codex: sent out', { asked, at: [g.s.x, g.s.y] });
@@ -6578,7 +6798,7 @@
     await B.journeyOnward();
     if (!g.inPlay) throw new Error('Not taken up');
     const t0 = performance.now();
-    const at0 = { moves: g.s.moves, karma: [...g.s.karma], rules: g.options.rules, gold: g.s.gold, food: Math.floor(g.s.food / 100) };
+    const at0 = { moves: g.s.moves, karma: meters(), rules: g.options.rules, gold: g.s.gold, food: Math.floor(g.s.food / 100) };
     let deepest = 0;
     const deep = setInterval(() => {
       if (g.inDungeon && g.s.location === ABYSS_LOC) deepest = Math.max(deepest, g.s.z + 1);
@@ -6633,13 +6853,13 @@
     /** The places 12b plays: every one but Cove (Lock Lake's: 12d's) - Buccaneer's Den and Serpent's Hold by ship. */
     const PLACES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
     const placesLeft = () => PLACES.filter((l) => !toured().includes(l) && (B.log.tourTries?.[l] ?? 0) < 2);
-    const all = (f) => s().karma.every(f);
+    // Every virtue an Eighth (window.u4.karma: Classic's 0, Story's and Modern's elevation).
+    const allEighths = () => [0, 1, 2, 3, 4, 5, 6, 7].every(eighth);
     // Classic's humility by the raise's humble answers too (B.round), where 12b's places left it short.
     const raiseWant = () => (g.options.rules === 'classic' ? [0, 1, 3, 4, 5, 6, 7] : [0, 1, 3, 4, 5, 6]);
     // Classic's valor by the grind too; Story's is played (the karma quest's victories), the grind its levels alone.
     const grindDone = () =>
-      (g.options.rules !== 'classic' || s().karma[2] >= B.grindTarget.valor || s().karma[2] === 0) &&
-      s().members[0].maxHp >= B.grindTarget.maxHp;
+      (g.options.rules !== 'classic' || meter(2) >= B.grindTarget.valor || eighth(2)) && s().members[0].maxHp >= B.grindTarget.maxHp;
     const steps = [
       [
         'title',
@@ -6683,6 +6903,25 @@
           return out;
         },
       ],
+      // Story's and Modern's first spells as a player comes to them, once the towns are seen and the purse can buy their
+      // reagents (the owner's, 2026-12-18: the runs mixed nothing till the karma quest, Spirituality's mixes left open):
+      // a spell for each reagent not yet mixed, and those that work where the party stands cast. Tried twice at most.
+      [
+        'spells',
+        () =>
+          g.options.rules === 'classic' ||
+          (B.log.spellTries ?? 0) >= 2 ||
+          !openIds('a:mix:').some(
+            (id) => Number(id.slice(id.lastIndexOf(':') + 1)) < 6 || s().reagents[Number(id.slice(id.lastIndexOf(':') + 1))] > 0,
+          ),
+        async () => {
+          if (s().gold < 150) return 'purse short';
+          B.log.spellTries = (B.log.spellTries ?? 0) + 1;
+          await B.mend();
+          const r = await B.firstSpells({ mixes: openIds('a:mix:'), casts: openIds('a:spell:') });
+          return { r, mixed: g.karma.done.filter((id) => id.startsWith('a:mix:')).length };
+        },
+      ],
       [
         'words',
         () => B.wordsNeeded().missing.length === 0 && !Object.keys(B.revisits()).length,
@@ -6704,12 +6943,12 @@
         'raise',
         // Valor and humility come by the fights and the humble answers on the way (12b's); the rest by the hub's rounds.
         // Story's and Modern's: the karma quest (bot.karmaQuest), which elevates each virtue as it reaches 99.
-        () => (g.options.rules === 'classic' ? raiseWant().every((v) => s().karma[v] >= 99 || s().karma[v] === 0) : all((k) => k === 0)),
+        () => (g.options.rules === 'classic' ? raiseWant().every((v) => meter(v) >= 99 || eighth(v)) : allEighths()),
         () => B.raise({ want: raiseWant(), rounds: 60, keep: `${keep}-raise` }),
       ],
       [
         'shrines',
-        () => all((k) => k === 0),
+        () => allEighths(),
         () => (g.options.rules === 'classic' ? B.shrineTour({ keep: `${keep}-shrine` }) : B.karmaQuest({ keep: `${keep}-karma` })),
       ],
       ['join2', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
@@ -6748,7 +6987,7 @@
         },
       ],
       // Story's and Modern's virtues still short after below (its things, depths and fights fill some): the quest again.
-      ['karma2', () => all((k) => k === 0), () => B.karmaQuest({ keep: `${keep}-karma` })],
+      ['karma2', () => allEighths(), () => B.karmaQuest({ keep: `${keep}-karma` })],
       // Cove's candle first where the below leg came out without it (below's end does not wait on it).
       [
         'end',
@@ -6845,7 +7084,7 @@
       ['geoffrey', () => s().size >= 8 || !B.companions().some((c) => c.now), () => B.joinAll({ keep: `${keep}-join` })],
       ['wheel', () => has(ITEMS.wheel), () => B.searchAt('wheel')],
       ['hull', () => !has(ITEMS.wheel) || s().hull === 99 || !B.ship(), () => B.mountWheel()],
-      ['shrines', () => s().karma.every((k) => k === 0), () => B.shrineTour({ keep: `${keep}-shrine` })],
+      ['shrines', () => [0, 1, 2, 3, 4, 5, 6, 7].every(eighth), () => B.shrineTour({ keep: `${keep}-shrine` })],
       ['mysticWeapons', () => B.thingRows().find((r) => r.what === 'mysticWeapons').held, () => B.searchAt('mysticWeapons')],
       ['mysticArmour', () => B.thingRows().find((r) => r.what === 'mysticArmour').held, () => B.searchAt('mysticArmour')],
       [
@@ -6938,7 +7177,7 @@
         .join(' '),
       stones: s.stones,
       items: s.items,
-      karma: s.karma.join(','),
+      karma: meters().join(','),
       gold: s.gold,
       food: Math.floor(s.food / 100),
       deaths: B.log.deaths,

@@ -12,15 +12,20 @@ import { raised } from '../../src/u4/game/death.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
-import { elevate, syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { elevate, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { COMPASSION, HONOR, JUSTICE, SACRIFICE, VALOR } from '../../src/u4/game/virtue.ts';
 import { fire } from '../../src/u4/game/wanderers.ts';
+import { useItem, type UseView } from '../../src/u4/game/use.ts';
+import { ITEM } from '../../src/u4/game/search.ts';
 import { FakePlatform } from '../helpers.ts';
 import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { memoryStore } from './magicHelpers.ts';
 import { field, SWORD, type Fight } from './fightHelpers.ts';
 import { steps, u4Files } from './helpers.ts';
+import { meterOf } from '../../src/u4/game/karma/engine.ts';
+import { WRONGS } from '../../src/u4/game/karma/sources.ts';
+import { actionPoints } from './karmaHelpers.ts';
 
 const data = loadU4Data(u4Files());
 // A store and the saves' codec: play (U4Play) saves as it goes.
@@ -73,7 +78,7 @@ function fightIn(rules: Rules, foes: [number, number][], tile = ORC): Fight {
   f.b.foe = tile;
   f.g.s.transport = ON_FOOT;
   [f.g.s.location, f.g.s.x, f.g.s.y] = [0, ...LONELY];
-  syncKarma(f.g);
+  syncEighths(f.g);
   return f;
 }
 
@@ -102,16 +107,16 @@ describe('karma in combat: victories', () => {
     expect(await fight(f.g, f.view)).toBe('won');
     endFight(f.g, f.view, 'won');
     const k = f.g.karma;
-    expect([k.earned[VALOR], k.counts.victory]).toEqual([1, 1]);
-    expect([k.earned[HONOR], k.counts.noneFled]).toEqual([1, 1]);
-    expect(k.earned[JUSTICE]).toBe(0);
+    expect([actionPoints(f.g, VALOR), k.counts.victory]).toEqual([1, 1]);
+    expect([actionPoints(f.g, HONOR), k.counts.noneFled]).toEqual([1, 1]);
+    expect(actionPoints(f.g, JUSTICE)).toBe(0);
     expect(f.said).toContain('Victory!');
     // A blow at a fleeing foe (under 24 hit points): the same.
     const h = fightIn('story', [[3, 5]]);
     h.p.keys.push(K.Right);
     expect(await fight(h.g, h.view)).toBe('won');
     endFight(h.g, h.view, 'won');
-    expect([h.g.karma.earned[VALOR], h.g.karma.earned[JUSTICE]]).toEqual([1, 0]);
+    expect([actionPoints(h.g, VALOR), actionPoints(h.g, JUSTICE)]).toEqual([1, 0]);
     expect('mercy' in h.g.karma.counts).toBe(false);
   });
 
@@ -121,7 +126,7 @@ describe('karma in combat: victories', () => {
     endFight(f.g, f.view, 'won');
     endFight(f.g, f.view, 'won');
     expect(times(f.g, `a:strong:${DRAGON}`)).toBe(1);
-    expect(f.g.karma.earned[VALOR]).toBe(3); // two victories and the first of the strongest
+    expect(actionPoints(f.g, VALOR)).toBe(3); // two victories and the first of the strongest
   });
 
   it('catches a rogue that robbed the party: a:robbed once, and thiefCaught Justice +2', async () => {
@@ -138,34 +143,34 @@ describe('karma in combat: victories', () => {
     endFight(f.g, f.view, 'won');
     expect(f.g.karma.counts.thiefCaught).toBe(1);
     // thiefCaught 2, the first outlaw (the rogue) 1, an outlaws' fight won 1.
-    expect(f.g.karma.earned[JUSTICE]).toBe(4);
+    expect(actionPoints(f.g, JUSTICE)).toBe(4);
     expect(f.g.karma.done).toContain(`a:outlaw:${ROGUE}`);
   });
 
   it('pays a room cleared Valor +1 in Story (not only Modern), and the undead kinds it held', () => {
     const it = inDungeon(DECEIT);
     it.g.options.rules = 'story';
-    syncKarma(it.g);
+    syncEighths(it.g);
     [it.g.s.z, it.g.s.x, it.g.s.y, it.g.s.facing] = [1, 0, 1, 0]; // room 1: wisps
     const said: string[] = [];
     const view: CombatView = { draw: () => {}, say: (t) => void said.push(t), idle: () => {}, panel: () => {} };
     beginRoom(it.g, () => {}).foes.fill(null);
     endFight(it.g, view, 'won');
-    expect([it.g.karma.earned[VALOR], it.g.karma.counts.roomCleared]).toEqual([1, 1]);
+    expect([actionPoints(it.g, VALOR), it.g.karma.counts.roomCleared]).toEqual([1, 1]);
     expect(it.g.karma.done).toContain(`a:undead:${tileNamed('Wisp')}`);
   });
 
   it('pays no Valor for a room whose foes were not all evil: a room of evil foes only', () => {
     const it = inDungeon(DECEIT);
     it.g.options.rules = 'story';
-    syncKarma(it.g);
+    syncEighths(it.g);
     [it.g.s.z, it.g.s.x, it.g.s.y, it.g.s.facing] = [1, 0, 1, 0]; // room 1: wisps
     const view: CombatView = { draw: () => {}, say: () => {}, idle: () => {}, panel: () => {} };
     const b = beginRoom(it.g, () => {});
     b.room!.began = [...b.room!.began, 0x94]; // a bat among them: not evil
     b.foes.fill(null);
     endFight(it.g, view, 'won');
-    expect([it.g.karma.earned[VALOR], it.g.karma.counts.roomCleared]).toEqual([0, 0]);
+    expect([actionPoints(it.g, VALOR), it.g.karma.counts.roomCleared]).toEqual([0, 0]);
   });
 });
 
@@ -181,7 +186,7 @@ describe('karma in combat: the victories’ firsts', () => {
     f.g.s.transport = ON_FOOT;
     const [bx, by] = data.exe.places[5]; // Britain
     [f.g.s.location, f.g.s.x, f.g.s.y] = [0, bx + 3, by - 2];
-    syncKarma(f.g);
+    syncEighths(f.g);
     f.b.foes.fill(null);
     endFight(f.g, f.view, 'won');
     expect(f.g.karma.done).toEqual(expect.arrayContaining(['a:outnumbered', 'a:patrol:6', 'a:wonWithDead']));
@@ -198,7 +203,7 @@ describe('karma in combat: the victories’ firsts', () => {
     f.g.s.transport = SHIP_N;
     [f.g.s.location, f.g.s.x, f.g.s.y] = [0, ...LONELY];
     f.b.from = { slot: 0, x: LONELY[0] + 1, y: LONELY[1], ground: 0 };
-    syncKarma(f.g);
+    syncEighths(f.g);
     f.b.foes.fill(null);
     endFight(f.g, f.view, 'won');
     expect(f.g.karma.done).toEqual(expect.arrayContaining([`a:outlaw:${PIRATE}`, 'a:seaWin']));
@@ -218,14 +223,14 @@ describe('karma in combat: the victories’ firsts', () => {
 });
 
 describe('karma in combat: flight', () => {
-  it('charges a member fleeing orcs unhurt Valor 2 (no Sacrifice), and pays a:fled with the humbled line', async () => {
+  it('charges a member fleeing orcs unhurt Valor 4 (no Sacrifice), and pays a:fled with the humbled line', async () => {
     const f = fightIn('story', [[8, 5]]);
     f.b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
-    const sacrifice = f.g.s.karma[SACRIFICE];
+    const sacrifice = meterOf(f.g, SACRIFICE);
     f.p.keys.push(K.Left);
     expect(await fight(f.g, f.view)).toBe('fled');
-    expect(debt(f.g, VALOR)).toEqual([2]);
-    expect([debt(f.g, SACRIFICE), f.g.s.karma[SACRIFICE]]).toEqual([[], sacrifice]);
+    expect(debt(f.g, VALOR)).toEqual([4]);
+    expect([debt(f.g, SACRIFICE), meterOf(f.g, SACRIFICE)]).toEqual([[], sacrifice]);
     expect(f.g.karma.done).toContain('a:fled');
     expect(f.said).toContain(HUMBLED);
   });
@@ -250,7 +255,7 @@ describe('karma in combat: flight', () => {
     f.view.say = (t) => f.g.print(`${t}\n`);
     f.p.keys.push(K.Left, K.Left, K.Left);
     expect(await fight(f.g, f.view)).toBe('fled');
-    expect(debt(f.g, VALOR)).toEqual([2]);
+    expect(debt(f.g, VALOR)).toEqual([4]);
     expect(inkOf(f.g, HUMBLED)).toEqual([Colour.virtueUp]);
     expect(inkOf(f.g, 'West')).not.toContain(Colour.virtueUp);
     expect(inkOf(f.g, 'West').at(-1)).toBe(Colour.virtueDown);
@@ -271,12 +276,12 @@ describe('karma in combat: flight', () => {
 
   // The owner's, 2026-12-04: the harmless left in peace pays once, by hand - auto combat and quick fights leave such a
   // fight on their own, and karma for what the game did unasked made no sense; a count of them kept all the same.
-  it('pays fleeing the harmless once, by hand and none harmed; charges "Battle is lost" Valor 2', () => {
+  it('pays fleeing the harmless once, by hand and none harmed; charges "Battle is lost" Valor 4', () => {
     for (const harmed of [false, true]) {
       const f = fightIn('story', [[8, 5]], RAT);
       f.b.harmed = harmed;
       endFight(f.g, f.view, 'fled');
-      expect([harmed, f.g.karma.counts.fledInnocent, f.g.karma.earned[COMPASSION]]).toEqual(harmed ? [true, 0, 0] : [false, 1, 2]);
+      expect([harmed, f.g.karma.counts.fledInnocent, actionPoints(f.g, COMPASSION)]).toEqual(harmed ? [true, 0, 0] : [false, 1, 2]);
     }
     // Once: a second such fight counted, its karma not paid again.
     const twice = fightIn('story', [[8, 5]], RAT);
@@ -284,16 +289,16 @@ describe('karma in combat: flight', () => {
     const again = fightIn('story', [[8, 5]], RAT);
     again.g.karma = twice.g.karma;
     endFight(again.g, again.view, 'fled');
-    expect([again.g.karma.counts.fledInnocent, again.g.karma.earned[COMPASSION], again.g.karma.earned[JUSTICE]]).toEqual([2, 2, 2]);
+    expect([again.g.karma.counts.fledInnocent, actionPoints(again.g, COMPASSION), actionPoints(again.g, JUSTICE)]).toEqual([2, 2, 2]);
     // Auto combat played a turn of it (or a quick fight did): counted, never paid.
     const auto = fightIn('story', [[8, 5]], RAT);
     auto.b.auto = true;
     endFight(auto.g, auto.view, 'fled');
-    expect([auto.g.karma.counts.fledInnocent, auto.g.karma.earned[COMPASSION]]).toEqual([1, 0]);
+    expect([auto.g.karma.counts.fledInnocent, actionPoints(auto.g, COMPASSION)]).toEqual([1, 0]);
     const lost = fightIn('story', [[8, 5]]);
     endFight(lost.g, lost.view, 'fled');
     expect(lost.said).toContain('Battle is lost!');
-    expect(debt(lost.g, VALOR)).toEqual([2]);
+    expect(debt(lost.g, VALOR)).toEqual([4]);
   });
 
   it('asks in Story by the new model before a flight would lose an Eighth: Valor’s, never Sacrifice’s', async () => {
@@ -335,7 +340,7 @@ describe('karma in combat: flight', () => {
     await foesTurn(f.g, f.view);
     expect(f.b.foes.every((foe) => foe === null)).toBe(true);
     const k = f.g.karma;
-    expect([k.earned[COMPASSION], k.earned[JUSTICE], k.counts.foeFlees]).toEqual([0, 0, 2]);
+    expect([actionPoints(f.g, COMPASSION), actionPoints(f.g, JUSTICE), k.counts.foeFlees]).toEqual([0, 0, 2]);
   });
 
   // The owner's, 2026-12-04: Justice's repeatable source - outlaws brought to justice, each fight won against rogues,
@@ -344,14 +349,14 @@ describe('karma in combat: flight', () => {
     const f = fightIn('story', [[8, 5]], ROGUE);
     f.b.foes.fill(null);
     endFight(f.g, f.view, 'won');
-    expect(f.g.karma.earned[JUSTICE]).toBe(2); // the rogue first beaten, and the outlaws' fight
+    expect(actionPoints(f.g, JUSTICE)).toBe(2); // the rogue first beaten, and the outlaws' fight
     endFight(f.g, f.view, 'won');
-    expect([f.g.karma.earned[JUSTICE], f.g.karma.counts.outlawBeaten]).toEqual([3, 2]);
+    expect([actionPoints(f.g, JUSTICE), f.g.karma.counts.outlawBeaten]).toEqual([3, 2]);
     // Orcs: no outlaws.
     const o = fightIn('story', [[8, 5]]);
     o.b.foes.fill(null);
     endFight(o.g, o.view, 'won');
-    expect(o.g.karma.earned[JUSTICE]).toBe(0);
+    expect(actionPoints(o.g, JUSTICE)).toBe(0);
   });
 });
 
@@ -369,14 +374,14 @@ describe('karma in combat: harm to the innocent', () => {
     for (let i = 0; i < 32; i++) n.movement[i] = 0;
     const slot = n.talk.findIndex((t, i) => t > 0 && n.baseTile[i] < 0x80);
     [g.s.x, g.s.y] = [n.x[slot] - 1, n.y[slot]];
-    syncKarma(g);
+    syncEighths(g);
     return g;
   }
 
-  it('charges attacking a townsman Compassion 8, Justice 5, Honor 5; counted in Classic too, with no new-model change seen', () => {
+  it('charges attacking a townsman Compassion 16, Justice 10, Honor 10; counted in Classic too, with no new-model change seen', () => {
     const g = besideTownsman('story');
     expect(attackAt(g, 'E', () => {})).not.toBeNull();
-    expect([debt(g, COMPASSION), debt(g, JUSTICE), debt(g, HONOR)]).toEqual([[8], [5], [5]]);
+    expect([debt(g, COMPASSION), debt(g, JUSTICE), debt(g, HONOR)]).toEqual([[16], [10], [10]]);
     expect(g.karma.counts.innocentAttacks).toBe(1);
     const c = besideTownsman('classic');
     expect(attackAt(c, 'E', () => {})).not.toBeNull();
@@ -385,7 +390,7 @@ describe('karma in combat: harm to the innocent', () => {
     expect(c.s.karma).toEqual([50, 45, 50, 47, 50, 47, 50, 50]);
   });
 
-  it('charges Modern alone a non-evil creature killed in a fight the party began (Compassion 2); every mode counts it, never one fought off', async () => {
+  it('charges Modern alone a non-evil creature killed in a fight the party began (Compassion 4); every mode counts it, never one fought off', async () => {
     for (const rules of ['modern', 'story', 'classic'] as const)
       for (const provoked of [true, false]) {
         const f = fightIn(rules, [[3, 5]], RAT);
@@ -396,18 +401,21 @@ describe('karma in combat: harm to the innocent', () => {
         expect([rules, provoked, debt(f.g, COMPASSION), f.g.karma.counts.innocentKills]).toEqual([
           rules,
           provoked,
-          charged ? [2] : [],
+          charged ? [4] : [],
           provoked ? 1 : 0,
         ]);
       }
   });
 
-  it('charges Modern the party’s own horse killed as a townsman, not a creature (Compassion 5, Justice 5: the owner’s, 2026-12-18)', async () => {
+  it('charges Modern the party’s own horse killed as a townsman, not a creature (the townsman rate: the owner’s, 2026-12-18)', async () => {
     const f = fightIn('modern', [[3, 5]], HORSE_W);
     f.b.provoked = true;
     f.p.keys.push(K.Right);
     expect(await fight(f.g, f.view)).toBe('won');
-    expect([debt(f.g, COMPASSION), debt(f.g, JUSTICE)]).toEqual([[5], [5]]);
+    // The townsman's wrong as the scale has it (Compassion 10, Justice 10 on the new scale; 5 and 5 when ruled).
+    const rate = (v: number): number[] => WRONGS.killTownsman.pays.filter(([pv]) => pv === v).map(([, n]) => -n);
+    expect([debt(f.g, COMPASSION), debt(f.g, JUSTICE)]).toEqual([rate(COMPASSION), rate(JUSTICE)]);
+    expect(rate(COMPASSION)).toEqual([10]);
   });
 
   // 1985 (C_7DFE, C_837A): the fight is the creature's that began it, its partners its group - a nixie's seahorses
@@ -432,12 +440,12 @@ describe('karma in combat: harm to the innocent', () => {
       g.s.karma.fill(50);
       const n = g.monsters;
       [n.baseTile[0], n.tile[0], n.x[0], n.y[0]] = [SEAHORSE, SEAHORSE, g.s.x + 2, g.s.y];
-      syncKarma(g);
+      syncEighths(g);
       g.random = () => 0; // the creature struck down
       fire(g, 'E', () => {});
       expect(n.baseTile[0]).toBe(0);
       // Both systems run in every mode: the new model's debt kept; Classic's numbers (never charged the cannon) as they were.
-      expect([rules, debt(g, COMPASSION), debt(g, JUSTICE), debt(g, HONOR)]).toEqual([rules, [8], [5], [5]]);
+      expect([rules, debt(g, COMPASSION), debt(g, JUSTICE), debt(g, HONOR)]).toEqual([rules, [16], [10], [10]]);
       expect([g.karma.counts.innocentAttacks, g.karma.counts.innocentKills]).toEqual([1, 1]);
       if (rules === 'classic') expect(g.s.karma).toEqual(Array<number>(8).fill(50));
     }
@@ -453,17 +461,101 @@ describe('karma in combat: harm to the innocent', () => {
     [g.s.location, g.s.x, g.s.y, g.s.transport, g.s.moves] = [0, ...SEA, SHIP_N, 100];
     const n = g.monsters;
     [n.baseTile[0], n.tile[0], n.x[0], n.y[0], n.movement[0]] = [SEAHORSE, SEAHORSE, g.s.x + 2, g.s.y, 0];
-    syncKarma(g);
+    syncEighths(g);
     elevate(g, COMPASSION);
     g.random = () => 0;
-    steps(g, p, [Pad.A, 'Fire (east)', 'No']);
+    steps(g, p, [Pad.A, 'Fire! (east)', 'No']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.log).not.toMatch(/Fire Cannon!/);
     expect([n.baseTile[0], g.s.moves, g.karma.elevated[COMPASSION]]).toEqual([SEAHORSE, 100, true]);
-    steps(g, p, [Pad.A, 'Fire (east)', 'Yes, lose it']);
+    steps(g, p, [Pad.A, 'Fire! (east)', 'Yes, lose it']);
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.log).toMatch(/Fire Cannon!/);
     // Shot (the turn after may fill its slot again): the attack charged, the Eighth lost.
-    expect([debt(g, COMPASSION), g.karma.elevated[COMPASSION]]).toEqual([[8], false]);
+    expect([debt(g, COMPASSION), g.karma.elevated[COMPASSION]]).toEqual([[16], false]);
+  });
+});
+
+describe('the skull ending a fight, and the cannon (2026-12-18)', () => {
+  /** The skull held aloft, as Use takes it, mid-fight: every foe gone. */
+  async function skullAloft(g: U4Game): Promise<void> {
+    g.s.items |= 1 << ITEM.skull;
+    const view: UseView = { say: () => {}, panel: () => {}, draw: () => {} };
+    await useItem(g, view, 'skull');
+  }
+
+  it('pays no new-model victory, room cleared or kinds beaten for a fight the skull ended', async () => {
+    const f = fightIn('story', [[3, 5]]);
+    await skullAloft(f.g);
+    expect(f.b.foes.every((x) => x === null)).toBe(true);
+    endFight(f.g, f.view, 'won');
+    expect(actionPoints(f.g, VALOR)).toBe(0);
+    expect(f.g.karma.counts.victory ?? 0).toBe(0);
+    const it = inDungeon(DECEIT);
+    it.g.options.rules = 'story';
+    syncEighths(it.g);
+    [it.g.s.z, it.g.s.x, it.g.s.y, it.g.s.facing] = [1, 0, 1, 0]; // room 1: wisps
+    const view: CombatView = { draw: () => {}, say: () => {}, idle: () => {}, panel: () => {} };
+    beginRoom(it.g, () => {});
+    await skullAloft(it.g);
+    endFight(it.g, view, 'won');
+    expect(it.g.karma.counts.roomCleared ?? 0).toBe(0);
+    expect(it.g.karma.done).not.toContain(`a:undead:${tileNamed('Wisp')}`);
+    expect(actionPoints(it.g, VALOR)).toBe(0);
+  });
+
+  it("still pays Classic's victory deed for it (1985's)", async () => {
+    const f = fightIn('classic', [[3, 5]]);
+    f.g.s.karma.fill(50);
+    await skullAloft(f.g);
+    const before = f.g.s.karma[VALOR];
+    f.g.random = () => 0xff; // Classic's coin for Valor at a victory, heads
+    endFight(f.g, f.view, 'won');
+    expect(f.g.s.karma[VALOR]).toBe(before + 1);
+  });
+
+  /** A ship at sea, a seahorse two squares east; the command menu's lines as A opens it. */
+  async function fireLabels(rules: Rules, tile = SEAHORSE): Promise<string[]> {
+    const p = new FakePlatform();
+    const g = new U4Game(data, p);
+    g.options.input = 'controller';
+    g.options.rules = rules;
+    g.s.size = 1;
+    Object.assign(g.s.members[0], { status: 'G', hp: 100, maxHp: 100 });
+    [g.s.location, g.s.x, g.s.y, g.s.transport] = [0, ...SEA, SHIP_N];
+    const n = g.monsters;
+    [n.baseTile[0], n.tile[0], n.x[0], n.y[0], n.movement[0]] = [tile, tile, g.s.x + 2, g.s.y, 0];
+    syncEighths(g);
+    let labels: string[] = [];
+    const keys = [Pad.A];
+    p.next = () => {
+      if (g.menuShown && !labels.length) labels = g.menuShown.labels;
+      return keys.shift();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    return labels.filter((l) => l.startsWith('Fire'));
+  }
+
+  it('labels Fire with "!" when a broadside would hit a creature not evil (Modern and Story)', async () => {
+    expect(await fireLabels('modern')).toEqual(['Fire (west)', 'Fire! (east)']);
+    expect(await fireLabels('story')).toEqual(['Fire (west)', 'Fire! (east)']);
+    expect(await fireLabels('classic')).toEqual(['Fire (west)', 'Fire (east)']);
+    expect(await fireLabels('modern', ORC)).toEqual(['Fire (west)', 'Fire (east)']); // an evil creature: no mark
+  });
+
+  it('charges killCreature too for a harmless creature shot away in Modern, not in Story', () => {
+    for (const rules of ['modern', 'story'] as const) {
+      const g = new U4Game(data, new FakePlatform());
+      g.options.rules = rules;
+      g.s.size = 1;
+      [g.s.location, g.s.x, g.s.y, g.s.transport] = [0, ...SEA, SHIP_N];
+      const n = g.monsters;
+      [n.baseTile[0], n.tile[0], n.x[0], n.y[0]] = [SEAHORSE, SEAHORSE, g.s.x + 2, g.s.y];
+      syncEighths(g);
+      g.random = () => 0; // the creature struck down
+      fire(g, 'E', () => {});
+      expect(n.baseTile[0]).toBe(0);
+      expect([rules, debt(g, COMPASSION).sort((a, b) => a - b)]).toEqual([rules, rules === 'modern' ? [4, 16] : [16]]);
+    }
   });
 });

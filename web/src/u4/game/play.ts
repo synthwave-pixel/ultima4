@@ -67,6 +67,7 @@ import { foesTurn } from './foes.ts';
 import { chestBeside, chestRisk, chestUnder, deftest, openChest, type Square } from './chest.ts';
 import {
   afterStep,
+  cannonCosts,
   creaturesTurn,
   fire,
   fireRisk,
@@ -85,8 +86,8 @@ import { talkTo } from './talk.ts';
 import { shopAt, type Mark, type ShopView } from './shops.ts';
 import { townsfolkFigures } from './townLooks.ts';
 import { redrawBox, useSpeaker } from '../../game/speech.ts';
-import { easedKarma, keepsEighth } from './virtue.ts';
-import { movedSince, movesMark, pay, syncKarma } from './karma/engine.ts';
+import { easedKarma, keepsEighth, marksCost } from './virtue.ts';
+import { movedSince, movesMark, pay, syncEighths } from './karma/engine.ts';
 import { JOURNAL_KEY, journalScreen, type JournalView } from './journalScreen.ts';
 import { FIRST_SHRINE, shrine, type ShrineView } from './shrine.ts';
 import { ANKH_SIGN, auraIs, auraSign, auraTurn, maskAnkh } from './aura.ts';
@@ -1182,7 +1183,12 @@ export class U4Play implements MoveWorld {
     // The cannon aboard ship: broadsides only, across the way she faces (CMD_Fire).
     if (onShip)
       for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
-        out.push({ label: `Fire (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, run: () => this.fire(d) });
+        out.push({
+          // What costs karma says so (Ultima V's port): Fire! where the broadside would hit a creature not evil.
+          label: `Fire${marksCost(this.g) && cannonCosts(this.g, d) ? '!' : ''} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`,
+          act: () => {},
+          run: () => this.fire(d),
+        });
     // Whoever stands beside the party, to fight (CMD_Attack): offered last, by the way to them. The party's own horse,
     // in Story and Modern, lower still - below the commands of the turn, just above Look (the owner's, 2026-12-18:
     // playtest F16, an Attack! at the head of the menu beside it, chosen by mistake).
@@ -1971,7 +1977,7 @@ export class U4Play implements MoveWorld {
       await allIsLost(g, { say: (t) => this.say(t), redraw: () => (this.refresh(), this.panel()) });
       // The karma the game reads kept to the rules (karma/engine.ts): swapped where they were changed (the Pause menu's
       // Gameplay); nothing otherwise.
-      syncKarma(g);
+      syncEighths(g);
       // Below ground (DNG_main, dungeonPlay.ts) till out - saved on the dungeon's square, as from a place - or raised.
       if (g.inDungeon) {
         // A prompt standing goes below with the party, and comes back up with it (a cheat's Go to, Exit dungeon), so

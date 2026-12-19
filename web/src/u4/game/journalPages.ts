@@ -10,6 +10,7 @@
  * each rune's letter on its own virtue's line once elevated - never the eight in a row.
  */
 
+import { dungeonAdvice } from './dungeonAdvice.ts';
 import { runeLetter, syllables } from '../data/codexText.ts';
 import type { U4Game } from './game.ts';
 import {
@@ -44,10 +45,12 @@ import {
 } from './journalHints.ts';
 import { hintGroups, poolBands, statLines } from './karma/hints.ts';
 import { readVirtue } from './karma/model.ts';
-import { buildSources } from './karma/sources.ts';
+import { buildSources, type Source } from './karma/sources.ts';
 import { ITEM } from './search.ts';
 import { bandWord } from './virtue.ts';
 import { TURNED_MANTRA, turnedMantra } from './u4Lexicon.ts';
+import { bandOf } from './karma/bands.ts';
+import { isEighth } from './karma/engine.ts';
 
 /** A line of the journal: what it says, its state (the note under the list), its hint, and what A opens or reads. */
 export interface JournalLine {
@@ -110,11 +113,56 @@ const useName = (g: U4Game, what: string): string => cap(g.data.exe.items.use.wo
 
 // --- The virtues -------------------------------------------------------------------------------------------------
 
+/**
+ * Virtue v's quests (the deed part, Story and Modern): each deed paying it in its offer - never one paid after its
+ * elevation, a bonus or one had along the way, nor the Avatar's own calling's companion, who never joins.
+ */
+const questsOf = (g: U4Game, all: readonly Source[], v: number): Source[] =>
+  all.filter(
+    (q) =>
+      q.pool === 'deed' &&
+      q.pays.some(([pv]) => pv === v) &&
+      !q.late &&
+      !q.bonus &&
+      !q.incidental &&
+      q.id !== `d:companion:${g.s.members[0].cls}`,
+  );
+
+/** A quest on its virtue's page, short to fit a row (the virtue is the page's): "Moonglow entered", "Its rune found". */
+function questLabel(g: U4Game, q: Source): string {
+  const [, kind, what] = q.id.split(':');
+  switch (kind) {
+    case 'town':
+      return `${placeName(g, q.where!)} entered`;
+    case 'mantra':
+      return 'Its mantra heard';
+    case 'rune':
+      return 'Its rune found';
+    case 'shrine':
+      return 'Its shrine entered';
+    case 'vision1':
+      return 'Its first vision';
+    case 'vision2':
+      return 'Its second vision';
+    case 'companion':
+      return 'Its companion joined';
+    case 'dungeon':
+      return 'Its dungeon entered';
+    case 'stone':
+      return 'Its stone found';
+    case 'thing':
+      // The bell, book and candle unnamed till heard of (none in the 1985 manuals: the owner's, 2026-12-08).
+      return g.journal.named.includes(what) ? `The ${what} found` : 'A relic found';
+    default:
+      return q.label;
+  }
+}
+
 /** A virtue's line: its band at the right (the Virtues screen's word, virtue.ts), its state, its page, its hint. */
 function virtueLine(g: U4Game, v: number): JournalLine {
   const j = g.journal;
   const s = g.s;
-  const elevated = s.karma[v] === 0;
+  const elevated = isEighth(g, v);
   const found = j.shrines.includes(v);
   const told = found ? null : shrineHeard(g, v);
   const rune = (s.runes & (1 << v)) !== 0;
@@ -147,28 +195,33 @@ function virtueLine(g: U4Game, v: number): JournalLine {
       dim: !mantra && !turned,
     },
   ];
-  // Story's and Modern's karma (karma/hints.ts): its three pools in words, and the counts of its acts - never a number
-  // of karma. Classic's card shows neither.
+  // Story's and Modern's karma (karma/hints.ts): its words and actions in words, its deeds as the quests they are (each
+  // named, dim till done: the owner's, 2026-12-18), and the counts of its acts - never a number of karma. Classic's card
+  // shows none of it: Hawkwind tells how a virtue fares (the owner's, 2026-12-18).
   // Its counts behind Y, as the list's hints are (the owner's, 2026-12-02): "Y: Hint" at the page's foot.
   const karma = g.options.rules !== 'classic';
   const stats = karma ? statLines(g, v) : [];
   if (karma) {
-    const bands = poolBands(readVirtue(g.karma, buildSources(g.data), v, s.members[0].cls), g.karma.starts[v]);
+    const src = buildSources(g.data);
+    const bands = poolBands(readVirtue(g.karma, src, v, s.members[0].cls));
     read.push(
       { text: '', dim: false },
       { text: `In word: ${bands.word}`, dim: false },
       { text: `In action: ${bands.action}`, dim: false },
-      { text: `In deed: ${bands.deed}`, dim: false },
+      { text: '', dim: false },
+      { text: 'Quests:', dim: false },
+      ...questsOf(g, src.all, v).map((q) => ({ text: questLabel(g, q), dim: !g.karma.done.includes(q.id) })),
     );
-  }
+  } else read.push({ text: '', dim: false }, { text: `How it fares: ask Hawkwind, in ${placeName(g, 1)}.`, dim: false });
   for (const c of seen) read.push({ text: '', dim: false }, { text: g.data.exe.shrine.visions[v][c - 1], dim: false });
   if (elevated) read.push({ text: '', dim: false }, { text: `Elevated. Its rune: ${runeLetter(g.data.exe.codex, v)}.`, dim: false });
   const more = stats.length ? [{ text: '', dim: false }, ...stats.map((text) => ({ text, dim: false }))] : undefined;
   if (more) read.push({ text: '', dim: false }, { text: 'Y: Hint', dim: true });
-  const band = elevated ? 'Elevated' : (bandWord(s.karma[v]) ?? '');
+  // Classic's row says no band (Hawkwind tells it): Elevated alone.
+  const band = elevated ? 'Elevated' : karma ? bandWord(bandOf(g, v) ?? 0) : '';
   const line = row(virtueName(g, v), band);
   // (Too long beside its name - Spirituality, Steadfast - the band leads the note.)
-  if (!line.label.endsWith(band)) state.unshift(`${band}.`);
+  if (band && !line.label.endsWith(band)) state.unshift(`${band}.`);
   // X: View, the world map on its shrine, once it is found or heard of (the owner's, 2026-12-01) - but Spirituality's,
   // which stands on no land of Britannia (worldMap.ts u4Marks).
   const shrine = FIRST_SHRINE + v;
@@ -370,7 +423,8 @@ function placeLine(g: U4Game, place: number, count: { heard: number; all: number
 
 /**
  * A dungeon's line (17-24, the Abyss the last): entered, or heard of (journal.ts dungeonNotes: who named it, read with
- * A; the owner's, 2026-12-10), its stone held (D_0884's, by the dungeon); X: View, the world map on it, either way.
+ * A; the owner's, 2026-12-10), its stone held (D_0884's, by the dungeon); X: View, the world map on it, either way;
+ * and the party recommended for its push to the bottom (dungeonAdvice.ts, the owner's, 2026-12-18), entered or not.
  */
 function dungeonLine(g: U4Game, place: number): JournalLine {
   // (The Abyss's name, too long for its line beside "entered", by its last word: "The Great Stygian Abyss!", the Abyss.)
@@ -385,7 +439,7 @@ function dungeonLine(g: U4Game, place: number): JournalLine {
   const state = been ? 'Entered.' : told.length ? 'Heard of.' : 'Not yet entered.';
   return {
     ...row(name, been ? 'entered' : told.length ? 'heard' : ''),
-    note: `${state}${stone ? ' Its stone held.' : ''}`,
+    note: `${state}${stone ? ' Its stone held.' : ''} ${dungeonAdvice(d)}`,
     hint: placeHint(g, place),
     ...(read.length ? { read } : {}),
     ...(been || told.length ? { view: `place:${place}` } : {}),
@@ -458,7 +512,7 @@ function clueDone(g: U4Game, n: JournalNote): boolean {
   if (named('wheel')) targets.push(has(g, ITEM.wheel));
   if (named('skull')) targets.push(has(g, ITEM.skull) || has(g, ITEM.castSkull));
   g.data.exe.shrine.mantras.forEach((m, v) => {
-    if (named(m)) targets.push(s.karma[v] === 0);
+    if (named(m)) targets.push(isEighth(g, v));
   });
   // A dungeon named, done with once entered (the owner's, 2026-12-10) - not the Abyss, the quest's end, which its things'
   // notes ("the candle of love to enter the abyss") name: theirs are done with once the things are held, as before.
@@ -538,7 +592,7 @@ export function journalTop(g: U4Game): JournalLine[] {
   const word = known.word ? 'Word of Passage' : UNHEARD.word.name;
   return [
     {
-      ...row('Virtues', `${EIGHT.filter((v) => s.karma[v] === 0).length}/8`),
+      ...row('Virtues', `${EIGHT.filter((v) => isEighth(g, v)).length}/8`),
       note: 'The eight, each by how far the Avatar has come in it.',
       hint: h.virtues,
       open: page(

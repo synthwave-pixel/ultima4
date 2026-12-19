@@ -74,7 +74,7 @@ const ATTACK = 'attackInnocent';
 
 /** The virtues attacking the innocent would lose an Eighth of, by the live system (Story's question: virtue.ts keepsEighth). */
 export function attackRisk(g: U4Game): number[] {
-  return g.karma.live === 'classic' ? lowers(g, 'attackInnocent') : atRisk(g, 'attackInnocent', ATTACK);
+  return g.options.rules === 'classic' ? lowers(g, 'attackInnocent') : atRisk(g, 'attackInnocent', ATTACK);
 }
 
 /**

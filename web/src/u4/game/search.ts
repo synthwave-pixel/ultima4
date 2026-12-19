@@ -34,6 +34,7 @@ import { addStock, stockCap } from './stock.ts';
 import { logFit } from './logFit.ts';
 import { paid } from './karma/engine.ts';
 import { logMark } from './karma/tint.ts';
+import { isEighth } from './karma/engine.ts';
 
 /** What Search needs of the play screen: the log, the party panel, the view (and Peer's, for the telescope). */
 export interface SearchView extends VisionView {
@@ -68,7 +69,7 @@ const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
 /** Both moons new (phase 0). */
 const newMoons = (g: U4Game): boolean => (g.s.trammel | g.s.felucca) === 0;
 /** An Avatar of all eight: every karma 0. */
-const avatar = (g: U4Game): boolean => g.s.karma.every((k) => k === 0);
+const avatar = (g: U4Game): boolean => [0, 1, 2, 3, 4, 5, 6, 7].every((v) => isEighth(g, v));
 
 /**
  * Whether reagent `which` (nightshade or mandrake) may be found now: the new moons, and not yet in this sixteen moves'

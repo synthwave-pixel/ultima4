@@ -9,7 +9,7 @@ import { U4Play } from '../../src/u4/game/play.ts';
 import { shrine, type ShrineView } from '../../src/u4/game/shrine.ts';
 import { revealRune, type RuneGlowEvent } from '../../src/u4/game/runeReveal.ts';
 import { KEY_FLASH_MS } from '../../src/u4/game/codexStars.ts';
-import { syncKarma } from '../../src/u4/game/karma/engine.ts';
+import { elevate, syncEighths } from '../../src/u4/game/karma/engine.ts';
 import { says, talkTo } from '../../src/u4/game/talk.ts';
 import * as speech from '../../src/game/speech.ts';
 import { readTalk } from '../../src/u4/data/talk.ts';
@@ -20,6 +20,7 @@ import { FakePlatform } from '../helpers.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 import { atShop, fakeView, said } from './shopHelpers.ts';
+import { fillVirtue } from './karmaHelpers.ts';
 
 beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
@@ -195,7 +196,7 @@ describe('the shrines (C_E72C)', () => {
 
   it('elevates at 99 after three cycles: the virtue 0, the rune’s picture; Hawkwind and Lord British see it', async () => {
     const { g, p, view, log } = atShrine();
-    g.s.karma[0] = 99;
+    fillVirtue(g, 0); // Modern's meter at 99
     g.s.size = 2;
     g.s.moves = 2000;
     g.s.lastMeditation = 0;
@@ -223,7 +224,7 @@ describe('the shrines (C_E72C)', () => {
     expect(helpFor(g.s)).toBe(4);
     const seer = atShop(data, 1, 'hawkwind');
     seer.g.s.members[0].status = 'G';
-    seer.g.s.karma[0] = 0;
+    elevate(seer.g, 0); // an Eighth on both tracks
     steps(seer.g, seer.p, ['Honesty', 'Take leave']);
     await talkTo(seer.g, seer.dir, fakeView());
     expect(said(seer.p)).toMatch(/Thou hast become a partial Avatar in that attribute\./);
@@ -260,7 +261,7 @@ describe('the shrines (C_E72C)', () => {
 
   it('keeps the rune’s picture till the key, the view’s idle redrawing nothing over it (review)', async () => {
     const { g, p, view } = atShrine();
-    g.s.karma[0] = 99;
+    fillVirtue(g, 0); // Modern's meter at 99
     const events: string[] = [];
     const plot = g.draw.plot.bind(g.draw);
     g.draw.plot = (x, y) => {
@@ -287,8 +288,8 @@ describe('the shrines (C_E72C)', () => {
   async function revealed(tileSet: 'standard' | 'original', tiles: 'pc-ega' | 'modern-pc' = 'pc-ega') {
     const { g, p, view } = atShrine();
     Object.assign(g.options, { tileSet, tiles });
-    g.s.karma[0] = 99;
-    g.s.karma[2] = 0; // Valor's Eighth, earned before
+    fillVirtue(g, 0); // Modern's Honesty meter at 99
+    elevate(g, 2); // Valor's Eighth, earned before
     const order: string[] = [];
     const glows: (RuneGlowEvent | null)[] = [];
     let word = '';
@@ -353,8 +354,8 @@ describe('the shrines (C_E72C)', () => {
   it('lights the whole word at the eighth elevation', async () => {
     const { g, p, view } = atShrine();
     g.options.tileSet = 'standard';
-    g.s.karma.fill(0);
-    g.s.karma[0] = 99;
+    for (let v = 1; v < 8; v++) elevate(g, v); // seven Eighths before
+    fillVirtue(g, 0); // Modern's Honesty meter at 99
     const glows: (RuneGlowEvent | null)[] = [];
     let word = '';
     p.fx.runeGlow = (e) => {
@@ -594,7 +595,7 @@ describe('the shrine’s lists: where they open, and what is greyed', () => {
   }
   const modern = (g: U4Game): void => {
     g.options.rules = 'modern';
-    syncKarma(g);
+    syncEighths(g);
   };
   const seen = (g: U4Game, v: number, ...cycles: number[]): void => void g.journal.visions.push(...cycles.map((c) => v * 3 + c - 1));
 
@@ -654,6 +655,7 @@ describe('the shrine’s lists: where they open, and what is greyed', () => {
   it('turns it white again, and three cycles, where the Eighth is ready (99; Classic, Spirituality full)', async () => {
     const out = await lists(
       (g) => {
+        g.options.rules = 'classic';
         seen(g, 1, 1, 2, 3);
         g.s.karma[1] = 99;
         g.s.karma[6] = 99;
@@ -677,10 +679,12 @@ describe('the shrine’s lists: where they open, and what is greyed', () => {
   });
 
   it('keeps it white in Classic while Spirituality still rises, grey once it is 99', async () => {
-    const rising = await lists((g) => seen(g, 1, 1, 2, 3), [Pad.B]);
+    const classic = (g: U4Game): void => void (g.options.rules = 'classic');
+    const rising = await lists((g) => (classic(g), seen(g, 1, 1, 2, 3)), [Pad.B]);
     expect(rising.Virtue.dim).toEqual([]);
     const full = await lists(
       (g) => {
+        classic(g);
         seen(g, 1, 1, 2, 3);
         g.s.karma[6] = 99;
       },
