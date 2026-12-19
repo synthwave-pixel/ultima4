@@ -161,6 +161,37 @@ describe('a horse left in a town, then fought', () => {
   });
 });
 
+describe('beside the party’s own horse, on foot (playtest F16, issue #12)', () => {
+  /** In a town on foot, the horse ridden in left a square east of the party: the A menu's lines. */
+  async function besideHorse(rules: 'classic' | 'story' | 'modern'): Promise<string[]> {
+    const { g } = party();
+    g.options.rules = rules;
+    [g.s.x, g.s.y] = g.data.exe.places[5];
+    g.s.transport = HORSE_W;
+    enter(g, () => {});
+    await choose(g, 'Dismount');
+    const n = g.monsters;
+    const slot = g.town!.left!.slot;
+    for (let i = 0; i < 32; i++) if (i !== slot) n.baseTile[i] = n.tile[i] = 0; // no one else about
+    g.s.x -= 1;
+    return choose(g, null);
+  }
+
+  it('offers Attack! (karma, as every innocent), below the commands of the turn in Story and Modern', async () => {
+    for (const rules of ['story', 'modern'] as const) {
+      const shown = await besideHorse(rules);
+      expect(shown, rules).toContain('Attack! (east)');
+      expect(shown, rules).not.toContain('Attack (east)');
+      expect(shown.indexOf('Attack! (east)'), rules).toBe(shown.indexOf('Look') - 1);
+      expect(shown.indexOf('Attack! (east)'), rules).toBeGreaterThan(shown.indexOf('Cast'));
+    }
+  });
+
+  it('leaves it where 1985’s order has it in Classic: first, with no one else about', async () => {
+    expect((await besideHorse('classic'))[0]).toBe('Attack! (east)');
+  });
+});
+
 describe('a horse left on a floor of Lord British’s castle', () => {
   it('waits outside by the gate though the party left by another floor', async () => {
     const { g } = party();

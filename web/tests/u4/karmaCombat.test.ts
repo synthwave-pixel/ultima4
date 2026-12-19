@@ -29,6 +29,8 @@ afterEach(() => useStore());
 
 const ORC = 0xc0;
 const RAT = 0x90;
+/** The party's own horse, facing west (move.ts HORSE_W). */
+const HORSE_W = 0x14;
 const ROGUE = 0xc8;
 const SEAHORSE = 0x8a;
 const ON_FOOT = 0x1f;
@@ -398,6 +400,14 @@ describe('karma in combat: harm to the innocent', () => {
           provoked ? 1 : 0,
         ]);
       }
+  });
+
+  it('charges Modern the party’s own horse killed as a townsman, not a creature (Compassion 5, Justice 5: the owner’s, 2026-12-18)', async () => {
+    const f = fightIn('modern', [[3, 5]], HORSE_W);
+    f.b.provoked = true;
+    f.p.keys.push(K.Right);
+    expect(await fight(f.g, f.view)).toBe('won');
+    expect([debt(f.g, COMPASSION), debt(f.g, JUSTICE)]).toEqual([[5], [5]]);
   });
 
   // 1985 (C_7DFE, C_837A): the fight is the creature's that began it, its partners its group - a nixie's seahorses

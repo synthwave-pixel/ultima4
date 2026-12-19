@@ -1174,14 +1174,21 @@ export class U4Play implements MoveWorld {
     if (onShip)
       for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
         out.push({ label: `Fire (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, run: () => this.fire(d) });
-    // Whoever stands beside the party, to fight (CMD_Attack): offered last, by the way to them.
+    // Whoever stands beside the party, to fight (CMD_Attack): offered last, by the way to them. The party's own horse,
+    // in Story and Modern, lower still - below the commands of the turn, just above Look (the owner's, 2026-12-18:
+    // playtest F16, an Attack! at the head of the menu beside it, chosen by mistake).
+    const horseAttacks: Offer[] = [];
     if (!s.flying)
-      for (const d of ['N', 'E', 'S', 'W'] as const)
-        if (attackable(this.g, d) >= 0) {
-          // What costs karma says so (Ultima V's port): Attack! for the innocent, never a plain Attack.
-          const word = costsKarma(this.g, attackable(this.g, d)) ? 'Attack!' : 'Attack';
-          out.push({ label: `${word} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d });
-        }
+      for (const d of ['N', 'E', 'S', 'W'] as const) {
+        const slot = attackable(this.g, d);
+        if (slot < 0) continue;
+        // What costs karma says so (Ultima V's port): Attack! for the innocent, never a plain Attack.
+        const word = costsKarma(this.g, slot) ? 'Attack!' : 'Attack';
+        const line = { label: `${word} (${{ N: 'north', E: 'east', S: 'south', W: 'west' }[d]})`, act: () => {}, attack: d };
+        const tile = this.g.monsters.baseTile[slot];
+        if (this.g.options.rules !== 'classic' && (tile === HORSE_W || tile === HORSE_E)) horseAttacks.push(line);
+        else out.push(line);
+      }
     // Search (CMD_Search): Britannia and the places, aloft as on the ground (the Apple II's).
     // First where something lies on the square (the owner's, as Ultima V's port), else last but Pass (below).
     const searchLine = { label: 'Search', act: () => {}, run: async () => (await search(this.g, this.searchView)) || 'held' };
@@ -1254,6 +1261,7 @@ export class U4Play implements MoveWorld {
     const note = camp.enabled ? restNote(this.g) : undefined;
     if (!town && !leadCamp) out.push(note ? { ...camp, note } : camp);
     if (!hint) out.push(searchLine);
+    out.push(...horseAttacks);
     // Look (look.ts, the port's: the owner's, 2026-12-01): a way asked, what is there said in the log, no turn.
     out.push({ label: 'Look', act: () => {}, run: () => this.lookCommand() });
     // Locate (CMD_Locate): in Britannia, with a sextant.
