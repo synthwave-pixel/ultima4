@@ -201,7 +201,7 @@ export function cluesIn(g: U4Game, said: string): string[] {
 export type Field = 'job' | 'health' | 'answer1' | 'answer2' | 'question' | 'yes' | 'no';
 const FIELDS: Field[] = ['job', 'health', 'answer1', 'answer2', 'question', 'yes', 'no'];
 
-/** A clue of a record: the fields that tell it (the reply's either), and the clue words it is kept under. */
+/** A clue of a record: the fields that tell it (a reply's, the answers that tell it), and the clue words it is kept under. */
 export interface Clue {
   fields: Field[];
   words: string[];
@@ -229,14 +229,56 @@ export function clueFields(g: U4Game, r: TalkRecord): Map<string, Clue> {
     const w = new Set([...words(f), ...(keyed[f] ? [keyed[f]] : [])]);
     if (w.size) out.set(f, { fields: [f], words: [...w] });
   }
-  // A question that is a clue's (its keyword's, or its own words': Skara Brae's Ankh's "Hast thou found the shrine?")
-  // has its reply one too, taken down with it.
+  // A question that is a clue's (its keyword's, or its own words': Skara Brae's Ankh's) has its reply one too, taken
+  // down with it - heard by the answer that tells it alone (the owner's, 2026-12-18: playtest F05, a No that told
+  // nothing counted the clue heard): the one that names a clue's word where one alone does, else the one TELLS names,
+  // else either.
   const asks = after ?? (r.questionAfter ? words('question')[0] : undefined);
-  if (asks) out.set('reply', { fields: ['yes', 'no'], words: [...new Set([asks, ...words('yes'), ...words('no')])] });
-  else if (r.questionAfter) for (const f of ['yes', 'no'] as const) if (words(f).length) out.set(f, { fields: [f], words: words(f) });
+  if (asks) {
+    const [yes, no] = [words('yes'), words('no')];
+    const tells: Field[] = TELLS[placeOf(g, r)] ?? (yes.length && !no.length ? ['yes'] : no.length && !yes.length ? ['no'] : ['yes', 'no']);
+    out.set('reply', { fields: tells, words: [...new Set([asks, ...tells.flatMap(words)])] });
+  } else if (r.questionAfter) for (const f of ['yes', 'no'] as const) if (words(f).length) out.set(f, { fields: [f], words: words(f) });
   return out;
 }
 const clueCache = new WeakMap<TalkRecord, Map<string, Clue>>();
+
+/**
+ * The replies whose answer that tells names no clue's word (journal.ts clueFields), by place and record (the TLK's,
+ * 1-16): which answer it is - the port's reading, the owner's to check (2026-12-18). Every other reply of a clue's
+ * question is told by the answer naming a clue's word, or by either.
+ */
+const TELLS: Readonly<Record<string, Field[]>> = {
+  '4.1': ['no'], // Serpent's Hold's Sentri: the cities of courage
+  '4.14': ['no'], // Serpent's Hold's Sister Antos: who knows where the bell lies
+  '8.5': ['no'], // Yew's Talfourd: where the rune is (the humble answer; the boast tells nothing)
+  '9.6': ['yes'], // Minoc's Jude: where the skull is
+  '11.13': ['no'], // Skara Brae's Ankh: the way to the shrine
+  '12.8': ['yes'], // Magincia's Banter: who to ask of the horn
+  '16.3': ['no'], // Cove's Sloven: where to wait for him
+};
+
+/** Record `r`'s place and number (`place.record`, TELLS's key): the record of the same words in a place's talk. */
+function placeOf(g: U4Game, r: TalkRecord): string {
+  for (let place = 1; place <= PLACE_FILES.length; place++) {
+    const i = placeTalk(g, place).findIndex((t) => t === r || (t && FIELDS.every((f) => t[f] === r[f]) && t.name === r.name));
+    if (i >= 0) return `${place}.${i + 1}`;
+  }
+  return '';
+}
+
+/**
+ * Whether the answer given (`yes`) to record `r`'s question tells what it has to tell: one of the answers its clues are
+ * told by - a humility question's boast never (journalPages.ts placeCount) - or any, where neither tells a clue.
+ * The topic that asked it is heard on that answer alone (talk.ts), so a topic whose question was answered the other
+ * way stays to ask again (the owner's, 2026-12-18).
+ */
+export function answerTells(g: U4Game, r: TalkRecord, yes: boolean): boolean {
+  const tells = new Set<Field>();
+  for (const [id, clue] of clueFields(g, r)) if (id === 'reply' || id === 'yes' || id === 'no') for (const f of clue.fields) tells.add(f);
+  if (r.humility) tells.delete('yes');
+  return tells.size === 0 || tells.has(yes ? 'yes' : 'no');
+}
 
 /** Where a note was taken, as the journal says it: the place's name, a shrine's, or Britannia. */
 export function placeName(g: U4Game, place: number): string {

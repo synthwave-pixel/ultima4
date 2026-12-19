@@ -340,7 +340,9 @@ The music and the effects each have their own level.
   "A key" and "A word" till then, since the manuals never name them) and
   the other things of the quest; the places and dungeons you have been to; the companions
   you have met; and the clues you have heard, each with who said it, where
-  and when. A line shows nothing until you have found or heard it. Y on a
+  and when. Where someone asks a question after a clue, only the answer
+  that tells something counts as the clue heard, and the topic that asked
+  it stays undimmed until that answer is given. A line shows nothing until you have found or heard it. Y on a
   line gives a hint: where to go and whom to ask, never the mantra or the
   word itself. Its last line, Tips, is for a new player: the basics first
   (first steps, talking, food, healing, camping, poison, magic, levels,

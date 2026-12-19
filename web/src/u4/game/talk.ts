@@ -32,7 +32,7 @@ import { forfeitWord, misfortune, movedSince, movesMark, paid, pay } from './kar
 import { addOnce } from './karma/record.ts';
 import { buildSources } from './karma/sources.ts';
 import { inTint, logMark } from './karma/tint.ts';
-import { heard, journalNotice, mantrasHeard, refused, refusedNoMore } from './journal.ts';
+import { answerTells, heard, journalNotice, mantrasHeard, refused, refusedNoMore } from './journal.ts';
 import { learnSpaced, learnTurned, matches, STANDARD_TOPICS } from './u4Lexicon.ts';
 import { learnPhrases, offeredWord, ownWords, RIDDLES, TOPIC_RULES, type Riddle } from './topicRules.ts';
 import { playEffect } from '../audio/effects.ts';
@@ -680,7 +680,9 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
       log(g, 'That I cannot help thee with.');
       continue;
     }
-    topicSaid(g, slot, said);
+    // The topic that asks a clue's question heard only on the answer that tells it (below; the owner's, 2026-12-18).
+    const asks = !!r.questionAfter && TOPIC_OF[said] === r.questionAfter;
+    if (!asks) topicSaid(g, slot, said);
     if (said === 'join') {
       if (await join(g, r, slot)) return;
     } else if (said === 'give') await give(g, r, slot);
@@ -694,8 +696,10 @@ async function conversation(g: U4Game, slot: number, r: TalkRecord): Promise<voi
     }
     // A riddle asked in a topic's answer (Publius's), else after the question, or its Yes (topicRules.ts RIDDLES).
     if (said === 'keyword1') guessed = await guess(g, r, slot, 'keyword1');
-    if (!guessed && r.questionAfter && TOPIC_OF[said] === r.questionAfter) {
+    if (asks && guessed) topicSaid(g, slot, said); // a riddle guessed in its stead: the question not asked
+    if (!guessed && asks) {
       const yes = await question(g, r, slot);
+      if (yes !== null && answerTells(g, r, yes)) topicSaid(g, slot, said);
       // Lady Beth's library, Sir Simon's grove: opened on Yes (keptDoors.ts; Story and Modern).
       if (yes) await keptBy(g, r, slot, 'yes');
       if (yes !== null) guessed = await guess(g, r, slot, yes ? 'yes' : 'question');

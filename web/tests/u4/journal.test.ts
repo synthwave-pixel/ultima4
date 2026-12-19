@@ -3,7 +3,7 @@ import { Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { syllables } from '../../src/u4/data/codexText.ts';
-import { readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
+import { heardBy, readTalk, type TalkRecord } from '../../src/u4/data/talk.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { CLUE_STEMS, clueFields, flow, heard, MAX_NOTES, newJournalState, shrineHeard, VISION } from '../../src/u4/game/journal.ts';
 import { journalTop, placeCount } from '../../src/u4/game/journalPages.ts';
@@ -23,7 +23,7 @@ beforeAll(() => useLexicon(u4Lexicon(data)));
 beforeEach(memoryStore);
 afterEach(() => useStore());
 
-const [MOONGLOW, BRITAIN, YEW, LYCAEUM] = [5, 6, 8, 2];
+const [MOONGLOW, BRITAIN, YEW, LYCAEUM, MINOC] = [5, 6, 8, 2, 9];
 const talk = (loc: number): (TalkRecord | null)[] => readTalk(data.files.get(`${PLACE_FILES[loc - 1]}.TLK`));
 
 /** A game in place `loc`, its people still, the party talking to the one of conversation record `n`. */
@@ -94,10 +94,10 @@ describe("the journal's state (journal.ts)", () => {
   });
 
   it('takes down a reply after a clue’s question with its question', async () => {
-    // Yew's Talfourd (record 5): his question follows RUNE; the No tells where the rune is.
+    // Yew's Talfourd (record 5): his question follows RUNE; the No tells where the rune is (TELLS: no clue's word in it).
     const { g, r } = talkingTo(YEW, 5);
     expect(r.keyword2.trim()).toBe('RUNE');
-    expect(clueFields(g, r).get('reply')?.fields).toEqual(['yes', 'no']);
+    expect(clueFields(g, r).get('reply')?.fields).toEqual(['no']);
     await says(g, r.no);
     expect(g.journal.notes.map((n) => n.text)).toEqual([`${flow(r.question)} ${flow(r.no)}`]);
     expect(g.journal.notes[0].words).toEqual(['rune']);
@@ -105,6 +105,43 @@ describe("the journal's state (journal.ts)", () => {
     // The stems are the clue words' four letters.
     expect(CLUE_STEMS.MANT).toBe('mantra');
     expect(CLUE_STEMS.STON).toBe('stone');
+  });
+
+  it('counts a clue’s reply heard by the answer that tells it alone, never the other (playtest F05, issue #27)', async () => {
+    // Britain's Shapero (13): the Yes tells, by its clue's word; the No tells nothing - not taken down, not heard.
+    const shapero = talkingTo(BRITAIN, 13);
+    expect(clueFields(shapero.g, shapero.r).get('reply')?.fields).toEqual(['yes']);
+    await says(shapero.g, shapero.r.no);
+    expect(shapero.g.journal.notes).toEqual([]);
+    expect(shapero.g.journal.heard).not.toContain(`${BRITAIN}.13.reply`);
+    await says(shapero.g, shapero.r.yes);
+    expect(shapero.g.journal.heard).toContain(`${BRITAIN}.13.reply`);
+    // Where the answer that tells names no clue's word, the port's table says which (TELLS): Minoc's Jude's Yes.
+    const jude = talkingTo(MINOC, 6);
+    expect(clueFields(jude.g, jude.r).get('reply')?.fields).toEqual(['yes']);
+    // Both telling (Yew's Druid, 16), or neither (Moonglow's Daranor, 11): either answer, as before.
+    const druid = talkingTo(YEW, 16);
+    expect(clueFields(druid.g, druid.r).get('reply')?.fields).toEqual(['yes', 'no']);
+    const daranor = talkingTo(MOONGLOW, 11);
+    expect(clueFields(daranor.g, daranor.r).get('reply')?.fields).toEqual(['yes', 'no']);
+  });
+
+  it('leaves the topic that asks a clue’s question unheard (not dimmed) till the answer that tells is given', async () => {
+    // Yew's Talfourd: Rune asks his humility question; the boast tells nothing, the humble No where the rune is.
+    const { g, p, slot } = talkingTo(YEW, 5);
+    g.talkingTo = -1;
+    g.random = () => 0xff; // never turned away
+    g.words.add('rune');
+    [g.s.x, g.s.y] = [g.monsters.x[slot] - 1, g.monsters.y[slot]];
+    const asked = (): boolean => g.words.wasHeard(YEW, heardBy(5), 'keyword2');
+    steps(g, p, ['Rune', 'Yes', Pad.B]);
+    await talkTo(g, 'E', fakeView());
+    expect(asked()).toBe(false);
+    expect(g.journal.heard).not.toContain(`${YEW}.5.reply`);
+    steps(g, p, ['Rune', 'No', Pad.B]);
+    await talkTo(g, 'E', fakeView());
+    expect(asked()).toBe(true);
+    expect(g.journal.heard).toContain(`${YEW}.5.reply`);
   });
 
   // Experience for the quest (questXp.ts, the owner's, 2026-12-04): the Word whole, and a place's clues all heard.
