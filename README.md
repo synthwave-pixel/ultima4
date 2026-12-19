@@ -355,6 +355,16 @@ It plays your own copy of the game.
 
 ## Changes
 
+### v1.0.17
+
+- **Moving on to Ultima V**: the saved game now keeps the gypsy's seven
+  questions and your answers, so Ultima V's import can ask them again
+  with your old answers already chosen. Games started before this version
+  don't have them, and Ultima V uses your virtue picks instead.
+- **The website**: a page to start from, with the download for your
+  computer or phone first, links to the docs, and a place to report
+  problems.
+
 ### v1.0.16
 
 The apps for Windows, macOS, Linux and Android, and the web game: the
