@@ -24,13 +24,13 @@
 
 import { K, LOST_FOCUS, Pad } from '../../game/io.ts';
 import { saveOptions, type AutoCombat } from '../../game/settings.ts';
-import { standable, type Battle } from './battle.ts';
+import type { Battle } from './battle.ts';
 import { notEvil } from './blows.ts';
 import { foeAt, memberAt, noneCanAct, type CombatView } from './combat.ts';
 import type { U4Game } from './game.ts';
 import { padKey } from './keyboardPad.ts';
 import { opensPause } from './pause.ts';
-import { DIRS, type Dir } from './move.ts';
+import { DIRS, walkable, type Dir } from './move.ts';
 import { snapTargets, type SnapTarget } from './snap.ts';
 import { distance, rangedU5 } from './ranged.ts';
 
@@ -159,7 +159,7 @@ function firstStep(g: U4Game, i: number, harm: boolean): Dir | null {
         if (nx < 0 || ny < 0 || nx > 10 || ny > 10 || seen.has(n)) continue;
         seen.add(n);
         const t = b.field[n];
-        if (foeAt(b, nx, ny) >= 0 || memberAt(b, nx, ny) >= 0 || !standable(b, t) || (!harm && HARMFUL.has(t))) continue;
+        if (foeAt(b, nx, ny) >= 0 || memberAt(b, nx, ny) >= 0 || !walkable(t) || (!harm && HARMFUL.has(t))) continue;
         const step = first.get(y * 11 + x) ?? d;
         first.set(n, step);
         [at.x, at.y] = [nx, ny];
@@ -195,7 +195,7 @@ function wayOff(g: U4Game, i: number, harm: boolean): Dir | null {
       if (seen.has(n)) continue;
       seen.add(n);
       const t = b.field[n];
-      if (foeAt(b, nx, ny) >= 0 || memberAt(b, nx, ny) >= 0 || !standable(b, t) || (!harm && HARMFUL.has(t))) continue;
+      if (foeAt(b, nx, ny) >= 0 || memberAt(b, nx, ny) >= 0 || !walkable(t) || (!harm && HARMFUL.has(t))) continue;
       first.set(n, step);
       queue.push([nx, ny]);
     }

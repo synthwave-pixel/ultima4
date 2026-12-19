@@ -20,7 +20,7 @@ import { upper } from '../../game/input.ts';
 import { promptKey } from './keyboardPad.ts';
 import { amount, type Item } from '../../game/menu.ts';
 import { creatureName } from '../data/avatarExe.ts';
-import { ALTAR_LINKS, beginBattle, beginRoom, REMAINS, standable, type Battle, type FoeFrom, type RoomState } from './battle.ts';
+import { ALTAR_LINKS, beginBattle, beginRoom, type Battle, type FoeFrom, type RoomState } from './battle.ts';
 import { foeKilled, giveXp, killXp, memberDamage, memberHits, notEvil, woundWord, burn, creatureIndex } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { musicForPlace } from './music.ts';
@@ -141,7 +141,7 @@ export function nextStep(b: Battle, x: number, y: number, dx: number, dy: number
  * standing is struck (nextStep).
  */
 export function unstruck(t: number): boolean {
-  return t !== 0x49 && t !== REMAINS && t <= 0x80 && t > 0x02 && t !== 0x48 && (t < 0x31 || t > 0x34) && !walkable(t);
+  return t !== 0x49 && t <= 0x80 && t > 0x02 && t !== 0x48 && (t < 0x31 || t > 0x34) && !walkable(t);
 }
 
 /**
@@ -463,7 +463,7 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
     view.say(`${g.s.members[other].name} wakes!`);
     return 'woke';
   }
-  if (other >= 0 || !standable(b, t)) {
+  if (other >= 0 || !walkable(t)) {
     view.say('Blocked!');
     soundAfter(g, 'blocked');
     return 'stuck';
@@ -491,7 +491,7 @@ export function standAgain(g: U4Game, i: number): boolean {
     for (let y = by.y - r; y <= by.y + r; y++)
       for (let x = by.x - r; x <= by.x + r; x++) {
         if (Math.max(Math.abs(x - by.x), Math.abs(y - by.y)) !== r || x < 0 || y < 0 || x > 10 || y > 10) continue;
-        if (!standable(b, b.field[y * 11 + x]) || memberAt(b, x, y) >= 0 || foeAt(b, x, y) >= 0) continue;
+        if (!walkable(b.field[y * 11 + x]) || memberAt(b, x, y) >= 0 || foeAt(b, x, y) >= 0) continue;
         b.party[i] = { x, y, prevX: x, prevY: y };
         return true;
       }

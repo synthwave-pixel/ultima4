@@ -10,7 +10,7 @@
  */
 
 import type { Dungeon, Room } from '../data/dungeons.ts';
-import { ALTAR_LINKS, entryBlock, REMAINS, roomNumber } from './battle.ts';
+import { ALTAR_LINKS, entryBlock, roomNumber } from './battle.ts';
 import { ABYSS, canAdvance, ladderDown, ladderUp, stepFrom } from './dungeon.ts';
 import { walkable } from './move.ts';
 
@@ -41,9 +41,7 @@ export function roomSides(
   opened = new Set<number>(),
   dispel = true,
 ): { sides: Set<number>; opened: Set<number> } {
-  // The remains on a room's floor are ground (battle.ts standable).
-  const open = (i: number): boolean =>
-    walkable(room.map[i]) || room.map[i] === REMAINS || (dispel && isField(room.map[i])) || opened.has(i);
+  const open = (i: number): boolean => walkable(room.map[i]) || (dispel && isField(room.map[i])) || opened.has(i);
   const fired = new Set<number>();
   const seen = new Set<number>(starts);
   const queue = [...seen];

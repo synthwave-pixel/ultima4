@@ -13,7 +13,7 @@
 
 import type { Rules } from '../../game/settings.ts';
 import { creatureName } from '../data/avatarExe.ts';
-import { standable, type Battle } from './battle.ts';
+import type { Battle } from './battle.ts';
 import { armourTurns, creatureIndex, FLEEING, foeBlow, notEvil } from './blows.ts';
 import {
   ended,
@@ -34,7 +34,7 @@ import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { count, misfortune, movedSince, movesMark } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
-import { manaCap, slowGround } from './move.ts';
+import { manaCap, slowGround, walkable } from './move.ts';
 import { auraIs, auraTurn, setAura } from './aura.ts';
 import { soundAfter } from './sounding.ts';
 import { heedKeys } from './autocombat.ts';
@@ -117,11 +117,11 @@ export function foeStep(g: U4Game, i: number, x: number, y: number): boolean {
   if (slowGround(t, rand)) return false;
   if (f.prevX === x && f.prevY === y && rand(3)) return false;
   if (foeAt(b, x, y) >= 0 || memberAt(b, x, y) >= 0) return false;
-  if (f.base < 0x80) return standable(b, t);
+  if (f.base < 0x80) return walkable(t);
   if (f.base < 0x8e) return t < 3;
-  if (FLYERS.has(f.base)) return t < 3 || standable(b, t);
+  if (FLYERS.has(f.base)) return t < 3 || walkable(t);
   if (PHASERS.has(f.base)) return t >= 3 && t !== 0x45;
-  return standable(b, t);
+  return walkable(t);
 }
 
 /**

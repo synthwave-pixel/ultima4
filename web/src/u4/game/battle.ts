@@ -13,7 +13,6 @@ import { creatureIndex, foeHp } from './blows.ts';
 import type { U4Game } from './game.ts';
 import { ABYSS, fieldOf, here } from './dungeon.ts';
 import type { Room, Trigger } from '../data/dungeons.ts';
-import { walkable } from './move.ts';
 
 /** A foe on the field (Fighters, U4.H t_68): what it is, its frame, where it is and was, its hit points. */
 export interface Foe {
@@ -103,21 +102,6 @@ export const SHIP_FIELDS: ReadonlySet<string> = new Set(['SHIPSEA.CON', 'SHIPSHI
 
 /** Whether `b` is fought on a ship's field. */
 export const shipField = (b: Battle | null): boolean => SHIP_FIELDS.has(b?.fieldName ?? '');
-
-/**
- * TIL_38 on a dungeon room's floor: 1985's sleeper, Ultima IV's only stand-in for remains (Covetous, Deceit, Destard,
- * Hythloth, Shame), drawn below ground as Ultima V's bones (viewArt.ts).
- */
-export const REMAINS = 0x38;
-
-/**
- * Whether one may stand on `t` in fight `b`: the ground a party walks (move.ts walkable), and in a dungeon's room the
- * remains too, in every rule set (the owner's, 2026-12-19: playtest F12 - none of them closes a way through its room).
- * A bed elsewhere (the inn's) still blocks.
- */
-export function standable(b: Battle, t: number): boolean {
-  return walkable(t) || (b.room !== null && t === REMAINS);
-}
 
 /**
  * A room fought in: its number, its triggers (C_7A15's D_95B2), the side the first member left by (D_96EE, D_96F4: -1
