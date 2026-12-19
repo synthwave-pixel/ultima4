@@ -153,14 +153,14 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
 - **The hit (design: the Apple II's).** The PC never misses from 40 dexterity and hits 129 + dex in 256 below it
   (TryDamage, U4_COMBA.C:290); the Apple hits under 128 + 2 dex (A2:7484-7495). The Apple's, in every mode
   (blows.ts memberHits; blows.test).
-- **Experience (the owner's).** Both versions give a kill's worth to the killer. Classic keeps that; Modern shares it
-  among the living, rounded up; Story gives the Avatar the whole of it and the companions alive share it too, rounded
-  up (blows.ts giveXp). Story and Modern also pay the quest's milestones to each living member (2026-12-04:
-  questXp.ts, [the table](u4-features.md#experience-for-the-quest)), as Computer Gaming World argued Ultima IV should
-  have.
+- **Experience (the owner's).** Both versions give a kill's worth to the killer. Classic keeps that; Story and Modern
+  share it among the living short of the cap, rounded up (blows.ts giveXp; Story's as Modern's since 2026-12-19). Story
+  and Modern also pay the quest's milestones to each living member, each a part of the member's own level, about three
+  levels in all (2026-12-04, measured in levels since 2026-12-19: questXp.ts,
+  [the table](u4-features.md#experience-for-the-quest)), as Computer Gaming World argued Ultima IV should have.
+  Experience stops at 6,400, the eighth level, in every mode, rather than 9,999 (2026-12-19, experience.ts).
 - **A companion's join (the owner's).** TLK_join takes a companion where the Avatar's hit points are at least 100 for
-  each of the party they would make: an eighth wants level 8. Classic and Story keep that (Story's Avatar has every
-  fight's experience whole). Modern, whose shared experience would make each companion slow the next, takes one too
+  each of the party they would make: an eighth wants level 8. Classic keeps that. Story and Modern, whose shared experience would make each companion slow the next, take one too
   where the party's experience in all would give that level (talk.ts partyLevel), as if every fight's had gone to the
   Avatar; with no visit to Lord British needed for it. The pilot's find (plan 12c). In Story and Modern a companion
   joins at the Avatar's level less two at the least (2026-12-04, talk.ts).

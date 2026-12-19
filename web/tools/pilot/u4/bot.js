@@ -3207,14 +3207,14 @@
   const COMPANION_SLOT = 31;
   /** Whether the level gate lets one more join now (TLK_join: 100 * size + 100 no more than the Avatar's hit points). */
   /**
-   * Modern's gate too (talk.ts, the owner's since 12c): the level the party's experience in all gives (levelFor:
-   * 100, 200, 400 ... a level each doubling) is enough.
+   * Story's and Modern's gate too (talk.ts, the owner's since 12c; Story's since 2026-12-19): the level the party's
+   * experience in all gives (levelFor: 100, 200, 400 ... a level each doubling) is enough.
    */
   B.roomForOne = () => {
     const s = liveS;
     const need = 100 * s.size + 100;
     if (need <= s.members[0].maxHp) return true;
-    if (g.options.rules !== 'modern') return false;
+    if (g.options.rules === 'classic') return false;
     const xp = s.members.slice(0, s.size).reduce((n, m) => n + m.xp, 0);
     let level = 1;
     for (let at = 100; at <= xp && level < 8; at <<= 1) level++;
@@ -6933,11 +6933,11 @@
       ['lordBritish', () => B.log.run?.some((r) => r.step === 'lordBritish'), () => B.lordBritish()],
       ['runes', () => B.runeRows().every((r) => r.held), () => B.runes({ keep: `${keep}-runes` })],
       [
-        // Classic and Story: the join gate is the Avatar's own hit points (talk.ts join; Modern's the party's level), so
-        // the Avatar's levels by kills (B.grind) - Story's kills give the Avatar their whole experience (blows.ts
-        // giveXp), Classic's the killer's alone - and valor by victories (Classic's a coin each, Story's one).
+        // Classic: the join gate is the Avatar's own hit points (talk.ts join; Story's and Modern's the party's level,
+        // since 2026-12-19 for Story), so the Avatar's levels by kills (B.grind) - Classic's the killer's alone (blows.ts
+        // giveXp) - and valor by victories (a coin each).
         'grind',
-        () => g.options.rules === 'modern' || grindDone(),
+        () => g.options.rules !== 'classic' || grindDone(),
         () =>
           B.grindCheats ? B.cheatGrind({ ...B.grindTarget, keep: `${keep}-grind` }) : B.grind({ until: grindDone, keep: `${keep}-grind` }),
       ],

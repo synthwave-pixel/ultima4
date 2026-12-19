@@ -396,10 +396,11 @@ function basics(g: U4Game): Tip[] {
       detail:
         (questRules(g)
           ? "Experience comes from fights and from the quest itself: a place's clues all heard, a dungeon's depths " +
-            'reached, a virtue raised and more, each paying every member alive once. '
+            'reached, a virtue raised and more, each paying every member alive part of a level once, the later ' +
+            'deeds more. '
           : 'Experience comes from fights. ') +
         'A level is earned at 100, 200, 400 and so on, doubling up to 6400 for the ' +
-        `eighth and last. ${lord} raises each member who has earned one when the party sees him: a hundred hit ` +
+        `eighth and last, where experience stops. ${lord} raises each member who has earned one when the party sees him: a hundred hit ` +
         'points a level, and a little more strength, dexterity and intelligence.',
     },
     {
