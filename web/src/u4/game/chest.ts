@@ -34,36 +34,39 @@ export function trapOf(r1: number, r2: number): Trap {
 export type Square = readonly [number, number];
 
 /**
- * The chest underfoot - or at `at`, a town's own chest beside the party (townChestBeside): a thing on the map's (its
- * slot), a town's own ('map'), a dungeon's cell (0x40 exactly), or none.
+ * The chest underfoot - or at `at`, one beside the party (chestBeside): a thing on the map's (its slot), a town's own
+ * ('map'), a dungeon's cell (0x40 exactly), or none.
  */
 export function chestUnder(g: U4Game, at?: Square): number | 'map' | 'dungeon' | null {
   const s = g.s;
   if (g.inDungeon) return here(g) === DUNGEON_CHEST ? 'dungeon' : null;
   const [x, y] = at ?? [s.x, s.y];
   if (g.town && s.location !== 0 && g.town.map[y * 32 + x] === CHEST) return 'map';
-  if (at) return null;
   const n = g.monsters;
   for (let i = 31; i >= 0; i--) if (n.baseTile[i] === CHEST && n.x[i] === x && n.y[i] === y) return i;
   return null;
 }
 
 /**
- * A town's own chest beside the party, north, east, south or west, where none is underfoot: its square, or null. The A
- * menu's Steal chest takes it from where the party stands (Ultima V's Steal from chest; the owner's, 2026-12-08) -
- * 1985's Get, and the keyboard's G, only the chest stood on.
+ * A chest beside the party, north, east, south or west, where none is underfoot: its square, or null - a town's own, or
+ * one a creature left, in a town or in Britannia (playtest F31; the owner's, 2026-12-18). The A menu takes it from where
+ * the party stands (Ultima V's Steal from chest; the owner's, 2026-12-08) - 1985's Get, and the keyboard's G, only the
+ * chest stood on. Never below, where the chest is the cell's.
  */
-export function townChestBeside(g: U4Game): Square | null {
+export function chestBeside(g: U4Game): Square | null {
   const s = g.s;
-  if (!g.town || g.inDungeon || s.location === 0) return null;
+  if (g.inDungeon) return null;
+  const town = s.location !== 0;
+  if (town && !g.town) return null;
   for (const [dx, dy] of [
     [0, -1],
     [1, 0],
     [0, 1],
     [-1, 0],
   ]) {
-    const [x, y] = [s.x + dx, s.y + dy];
-    if (x >= 0 && y >= 0 && x < 32 && y < 32 && g.town.map[y * 32 + x] === CHEST) return [x, y];
+    const [x, y] = town ? [s.x + dx, s.y + dy] : [(s.x + dx) & 0xff, (s.y + dy) & 0xff];
+    if (town && (x < 0 || y < 0 || x > 31 || y > 31)) continue;
+    if (chestUnder(g, [x, y]) !== null) return [x, y];
   }
   return null;
 }

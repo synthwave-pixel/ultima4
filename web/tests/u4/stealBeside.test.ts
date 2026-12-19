@@ -57,3 +57,43 @@ describe('Steal chest beside the party (the owner’s, 2026-12-08)', () => {
     expect(menus.flat()).not.toContain('Steal chest');
   });
 });
+
+describe('a chest first on the menu, on it or beside it (playtest F31)', () => {
+  it('offers a creature’s chest beside the party in Britannia as Get chest, first, taken from where it lies', async () => {
+    const p = new FakePlatform();
+    const g = new U4Game(data, p);
+    g.options.input = 'controller';
+    g.s.size = 1;
+    const n = g.monsters;
+    for (let i = 0; i < 32; i++) [n.tile[i], n.baseTile[i]] = [0, 0];
+    [n.tile[4], n.baseTile[4], n.x[4], n.y[4], n.movement[4]] = [0x3c, 0x3c, g.s.x + 1, g.s.y, 0];
+    const at = [g.s.x, g.s.y];
+    let first: string | undefined;
+    steps(g, p, [Pad.A, 'Get chest']);
+    const next = p.next!;
+    p.next = () => {
+      first ??= g.menuShown?.labels[0];
+      return next();
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(first).toBe('Get chest');
+    expect(n.baseTile[4]).toBe(0);
+    expect([g.s.x, g.s.y]).toEqual(at);
+    expect(p.log).toMatch(/Get Chest!/);
+  });
+
+  it('leads with a town’s chest beside, above a field’s Cast (Dispel)', async () => {
+    const { g, p } = inMoonglow(7, 6);
+    g.town!.map[7 * 32 + 7] = 0x44; // a poison field south
+    g.s.mixtures[3] = 1;
+    g.s.members[0].mp = 50;
+    let labels: string[] = [];
+    let n = 0;
+    p.next = () => {
+      if (g.menuShown && !labels.length) labels = [...g.menuShown.labels];
+      return n++ === 0 ? Pad.A : undefined;
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(labels.slice(0, 2)).toEqual(['Steal chest', 'Cast (Dispel)']);
+  });
+});

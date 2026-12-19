@@ -159,7 +159,6 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   if ((c & 0xf0) === 0x70 && g.options.rules !== 'classic') searchLine.note = orbCost(g);
   const hint = somethingHere(g);
   if (hint) out.push(searchLine);
-  if (chestUnder(g) !== null) out.push({ label: 'Get chest', run: () => getChest(g, screen, true) });
   // A camp that would heal (camp.ts campWanted, Ultima V's): after what the cell offers, at the head of the rest.
   const camp: Offer = { label: 'Camp', run: async () => (await holeUp(g, screen.camp)) || 'held' };
   const leadCamp = campWanted(g);
@@ -228,6 +227,8 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
     const torch = out.findIndex((o) => o.label.startsWith('Ignite torch'));
     out.unshift(...out.splice(torch, 1));
   }
+  // A chest on the cell, first of all (playtest F31; the owner's, 2026-12-18).
+  if (chestUnder(g) !== null) out.unshift({ label: 'Get chest', run: () => getChest(g, screen, true) });
   return out;
 }
 

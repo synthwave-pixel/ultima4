@@ -64,7 +64,7 @@ import { mayFightQuickly, quickFight, type QuickView } from './quickFights.ts';
 import { Ctl } from '../../ui/text.ts';
 import { GLIDE_MS } from '../../ui/glide.ts';
 import { foesTurn } from './foes.ts';
-import { chestRisk, chestUnder, deftest, openChest, townChestBeside, type Square } from './chest.ts';
+import { chestBeside, chestRisk, chestUnder, deftest, openChest, type Square } from './chest.ts';
 import {
   afterStep,
   creaturesTurn,
@@ -139,7 +139,7 @@ type Offer = Item & {
   talk?: Dir;
   attack?: Dir;
   chest?: boolean;
-  /** A town's own chest beside the party, not underfoot: its square (chest.ts townChestBeside). */
+  /** A chest beside the party, not underfoot: its square (chest.ts chestBeside). */
   chestAt?: Square;
   magic?: 'cast' | 'mix';
   /** A command that answers as `command` does: true, the turn passes; 'held', backed out of; BACK, this menu again. */
@@ -1179,15 +1179,6 @@ export class U4Play implements MoveWorld {
         enabled: !s.flying || worldTile(this.g.world, s.x, s.y) === GRASS,
         act: () => (s.flying ? descend : klimb)(this.g, say),
       });
-    // A chest underfoot (CMD_Get): opened by whom the party picks.
-    // A town's own chest costs karma: Steal chest (Ultima V's port), the same Get underneath.
-    const chest = s.flying ? null : chestUnder(this.g);
-    if (chest !== null) out.unshift({ label: chest === 'map' ? 'Steal chest' : 'Get chest', act: () => {}, chest: true });
-    else {
-      // Or one beside the party, taken from where it stands (chest.ts townChestBeside; the owner's, 2026-12-08).
-      const beside = s.flying ? null : townChestBeside(this.g);
-      if (beside) out.unshift({ label: 'Steal chest', act: () => {}, chest: true, chestAt: beside });
-    }
     // The cannon aboard ship: broadsides only, across the way she faces (CMD_Fire).
     if (onShip)
       for (const d of (s.transport & 1 ? ['W', 'E'] : ['N', 'S']) as Dir[])
@@ -1297,6 +1288,19 @@ export class U4Play implements MoveWorld {
     out.push({ label: 'Journal', act: () => {}, run: () => this.look('Journal', () => journalScreen(this.g, this.journalView)) });
     // The world map (worldMap.ts, Ultima V's): a look, no turn - wherever the page has one (none below ground).
     if (this.g.hooks.showMap) out.push({ label: 'Map', act: () => {}, run: () => this.look('Map', () => this.worldMap()) });
+    // A chest underfoot (CMD_Get), else one beside the party, taken from where it lies (chest.ts chestBeside; the owner's,
+    // 2026-12-08): first of all, wherever it is (playtest F31; the owner's, 2026-12-18). A town's own chest costs karma:
+    // Steal chest (Ultima V's port), the same Get underneath.
+    const chestHere = s.flying ? null : chestUnder(this.g);
+    const beside = s.flying || chestHere !== null ? null : chestBeside(this.g);
+    const chest = chestHere ?? (beside ? chestUnder(this.g, beside) : null);
+    if (chest !== null)
+      out.unshift({
+        label: chest === 'map' ? 'Steal chest' : 'Get chest',
+        act: () => {},
+        chest: true,
+        ...(beside ? { chestAt: beside } : {}),
+      });
     // No Pass: B passes (the owner's, 2026-12-01).
     return out;
   }
