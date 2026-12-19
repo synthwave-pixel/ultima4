@@ -17,6 +17,7 @@ import { TEXT_PANEL } from '../u4/game/codexStars.ts';
 import { lavaPixel, rampPixel } from '../u4/ui/lavaWhirl.ts';
 import { CodexStarsOverlay } from './codexStarsOverlay.ts';
 import { TintFlash } from './tintFlash.ts';
+import { RuneGlow } from './runeGlow.ts';
 import { bitPicture, picture, type Picture } from '../data/images.ts';
 import { TileAnimator, type TileEffects } from './animate.ts';
 import { menuUp } from './pageMenu.ts';
@@ -79,7 +80,18 @@ const OVER_VIEW = [
 ];
 const VIEW_RIGHT = 8 + 11 * 16 - 1;
 /** The effects that draw nothing: they settle no glide. */
-const QUIET_EFFECTS = new Set(['page', 'pageNow', 'keepScreen', 'emit', 'dungeonTint', 'readInk', 'readSign', 'codexStars']);
+const QUIET_EFFECTS = new Set([
+  'page',
+  'pageNow',
+  'keepScreen',
+  'emit',
+  'dungeonTint',
+  'readInk',
+  'readSign',
+  'codexStars',
+  'runeGlow',
+  'viewVeil',
+]);
 /** An object's methods, wrapped by name (Screen.settling). */
 type Calls = Record<string, unknown>;
 
@@ -1039,6 +1051,14 @@ export class Screen implements Platform {
         this.tints ??= new TintFlash(this.canvas);
         this.tints.show(colour, whole);
       },
+      runeGlow: (e) => {
+        this.runeGlows ??= new RuneGlow(this.canvas);
+        this.runeGlows.show(e);
+      },
+      viewVeil: (to, ms) => {
+        this.runeGlows ??= new RuneGlow(this.canvas);
+        this.runeGlows.veil(to, ms);
+      },
       codexStars: (e) => {
         this.stars ??= new CodexStarsOverlay(this.canvas, () => {
           // The boxes' words alone - the menu's, and the Dialog setting's with the voice's (speech.ts) - inside their
@@ -1605,6 +1625,7 @@ export class Screen implements Platform {
   /** The Codex's vision in the stars, made the first time it is told of (Ultima IV, Remastered). */
   private stars: CodexStarsOverlay | null = null;
   private tints: TintFlash | null = null;
+  private runeGlows: RuneGlow | null = null;
 
   /** The Standard tile art if that is the set in use, for what is drawn outside the screen (the land map). */
   get standardArt(): StandardArt | null {

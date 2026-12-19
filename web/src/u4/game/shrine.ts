@@ -41,6 +41,7 @@ import { playEffect } from '../audio/effects.ts';
 import { flash } from './sounding.ts';
 import { promptKey } from './keyboardPad.ts';
 import { enhanced } from './enhanced.ts';
+import { revealRune } from './runeReveal.ts';
 
 /** What a shrine needs of the play screen: the log, the panel, SHRINE.CON shown on the view (null: the map), the view. */
 export interface ShrineView {
@@ -317,9 +318,14 @@ async function meditate(g: U4Game, view: ShrineView, v: number, arrive: () => Pr
     view.panel();
     await aKey(g, () => view.idle?.());
     await tell(g, l.vision);
-    drawRune(g, v);
-    // The rune stays till the key: no idle (the play's would draw SHRINE.CON over it).
-    await aKey(g);
+    // The rune stays till the key: no idle (the play's would draw SHRINE.CON over it). In Enhanced it glows and its letter
+    // joins the word under it; in Remastered the view fades round it (runeReveal.ts).
+    await revealRune(g, v, {
+      draw: () => drawRune(g, v),
+      key: () => aKey(g),
+      redraw: () => view.draw(),
+      scene: upgradeRune(g.data.files, g.options.tiles, v) !== null,
+    });
   }
 }
 
