@@ -250,7 +250,8 @@ export function skullCast(g: U4Game, say: Say): void {
 
 /**
  * Virtue v elevated (the shrine's three cycles at 99): an Eighth shared by both tracks - the record notes it, and
- * Classic's byte reads 0.
+ * PARTY.SAV's byte reads 0 under every rule set, which Ultima V's transfer reads as an Avatar when all eight are 0 (the
+ * U4 -> U5 contract, docs/u4-to-u5-transfer.md). Keep the byte zeroed.
  */
 export function elevate(g: U4Game, v: number): void {
   g.karma.elevated[v] = true;

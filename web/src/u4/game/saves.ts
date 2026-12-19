@@ -80,6 +80,8 @@ export function serializeU4(g: U4Game): U4SaveData {
     game: GAME_ID,
     version: U4_SAVE_VERSION,
     written: Date.now(),
+    // PARTY.SAV whole, 0x1F6 bytes in the PC layout: what the Ultima V port's transfer reads the Avatar and the eight
+    // karma from (the U4 -> U5 contract, docs/u4-to-u5-transfer.md; state/party.ts). Keep it so.
     save: toBase64(writeParty(g.s)),
     monsters: toBase64(writeNpcs(g.monsters)),
     // (With a craft the party left in the place it is in, waiting by the gate: a save in a town resumes outside it.)

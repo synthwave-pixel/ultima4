@@ -22,7 +22,11 @@ export function levelFor(xp: number): number {
 /** The experience a member needs for level `n`: 100, doubled each level from 2. */
 export const xpForLevel = (n: number): number => (n <= 1 ? 0 : 100 << (n - 2));
 
-/** The most experience a member gains to: the eighth level's, in every rule set. */
+/**
+ * The most experience a member gains to: the eighth level's, in every rule set. Ultima V's transfer (the U4 -> U5
+ * contract, docs/u4-to-u5-transfer.md) divides experience by 10 and gives level 5 only from 8,000: a maxed Avatar from
+ * here arrives at level 4 unless the Ultima V port counts 6,400 as the top (the owner's call).
+ */
 export const XP_CAP = xpForLevel(TOP_LEVEL);
 
 /** Whether a member is at the cap (or past it, from a save of before it). */

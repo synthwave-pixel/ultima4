@@ -6,7 +6,14 @@
  * end) are kept from the file read, so a save written back unchanged is the same file.
  */
 
-/** One of the eight (struct tChara, 0x27 bytes). */
+/**
+ * One of the eight (struct tChara, 0x27 bytes).
+ *
+ * The Ultima IV -> Ultima V transfer contract (docs/u4-to-u5-transfer.md): Ultima V's own transfer read member 0's record from PARTY.SAV
+ * at 0x08 - hit points, max, experience, strength, dexterity, intelligence, magic (u16 LE, record +0x00 to +0x0C), the
+ * name (+0x14, 16 bytes), the sex (+0x24: 0x0B male, 0x0C female) and the class (+0x25, 0-7) - and the karma list
+ * (0x146, 0 an Eighth). Keep them where and as they are: the Ultima V port imports this port's export by them.
+ */
 /** Where a member's poison came from (Member.spare's low bits; ground.ts): swamp's never kills, a poison field's always may. */
 export const POISON_FROM = { swamp: 1, field: 2 } as const;
 
