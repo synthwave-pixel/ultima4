@@ -20,6 +20,7 @@ import { notEvil, partyBlow } from './blows.ts';
 import type { Ending } from './combat.ts';
 import { partyDead, raised } from './death.ts';
 import type { U4Game } from './game.ts';
+import { shipHelp } from './shipHelp.ts';
 import { isShip, ON_FOOT, SHIP_W, slowGround, windLets, type Dir } from './move.ts';
 import { groundFor } from './townsfolk.ts';
 import { playEffect } from '../audio/effects.ts';
@@ -399,7 +400,10 @@ export async function creaturesTurn(
  * their betters by how far the party has come (the moves' tiers).
  */
 export function spawn(g: U4Game, w: Window): void {
-  if (g.town || g.s.location !== 0 || rnd(g) & 15) return;
+  if (g.town || g.s.location !== 0) return;
+  // Ship help before 1985's roll (shipHelp.ts, Story and Modern): Classic draws no number more.
+  if (g.options.rules !== 'classic') shipHelp(g, w);
+  if (rnd(g) & 15) return;
   const n = g.monsters;
   const [px, py] = [byte(g.s.x - w.x * 16), byte(g.s.y - w.y * 16)];
   const moves = g.s.moves;

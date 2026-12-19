@@ -52,6 +52,11 @@ tell you.
   other fight to you.
 - Poison and hunger wound rather than kill, a ship's hull takes the blow at
   sea, and Lord British keeps your arms when he raises you.
+- **Ship help**: a party on the coast with no ship near is sent a pirate to
+  take one from, once the Avatar is past the second level, then none for a
+  while (150 turns in Britannia). In 1985 a pirate was a rare wandering creature, and a
+  party that lost its ship could wait a long time for one; Ultima III's port
+  does the same.
 
 ## The virtues: told, but never pressed on you
 

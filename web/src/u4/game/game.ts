@@ -94,6 +94,8 @@ export class U4Game extends GameCore {
    */
   shipX = 0;
   shipY = 0;
+  /** Turns till ship help may send another pirate (shipHelp.ts); not saved, a reload starts it afresh. */
+  pirateWait = 0;
   /**
    * The ships beaten pirates left in Britannia (combat.ts leftBehind), by slot, each with its square ((y << 8) | x):
    * the first boarded is the first pirate ship taken (combat.ts shipBoarded). Not saved: a ship left before a restore

@@ -3,7 +3,7 @@ import { Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { readCombatMap } from '../../src/u4/data/combatMaps.ts';
 import { enter } from '../../src/u4/game/town.ts';
-import { ASLEEP_ART, CORPSE_ART, drawSquares } from '../../src/u4/game/viewArt.ts';
+import { ASLEEP_ART, drawSquares } from '../../src/u4/game/viewArt.ts';
 import { field } from './fightHelpers.ts';
 import { steps } from './helpers.ts';
 import { memoryStore } from './magicHelpers.ts';
@@ -38,9 +38,26 @@ async function fightWith(asleep: number[], location = 0): Promise<Seen> {
 }
 
 describe('the sleeper, by where it lies (Remastered)', () => {
-  it('knows Ultima V’s tiles: the sleeper in its bed, the body asleep, the corpse', () => {
+  it('knows Ultima V’s tiles: the sleeper in its bed, the body asleep; and the remains its own cell', () => {
     expect(art(SLEEPER)).toBe(IN_BED);
-    expect([ASLEEP_ART, CORPSE_ART]).toEqual([0x11e, 0x11f]);
+    expect(ASLEEP_ART).toBe(0x11e);
+    expect([ASLEEP_ART, IN_BED, 0x11f]).not.toContain(r.remains);
+  });
+
+  // The remains on a room's floor (the owner's, 2026-12-19): Ultima V's body asleep, rotted - its shape, its colours a
+  // body long dead's, so it reads as something to keep off (it blocks, as 1985) and not as Ultima V's own figure.
+  it('draws the remains as the body asleep in rotted colours: the same shape, none of its own colours left', () => {
+    const body = r.art.figure(ASLEEP_ART);
+    const remains = r.art.figure(r.remains);
+    expect(remains.length).toBe(body.length);
+    const rgb = (v: number): number => ((v & 0xff) << 16) | (v & 0xff00) | ((v >>> 16) & 0xff);
+    const colours = new Set<number>();
+    for (let i = 0; i < body.length; i++) {
+      expect(remains[i] >>> 24 !== 0).toBe(body[i] >>> 24 !== 0);
+      if (remains[i] >>> 24) colours.add(rgb(remains[i]));
+    }
+    for (const c of [0x00aa00, 0xaa0000, 0xaa5500]) expect(colours.has(c)).toBe(false);
+    expect([...colours].sort((a, b) => a - b)).toEqual([0x16141a, 0x3a3a3a, 0x4a5a3a, 0x5a2a20, 0x8a9a70]); // the toned black kept
   });
 
   it('a companion asleep in a fight: the body asleep over the field, undressed; the one awake not', async () => {
@@ -57,11 +74,11 @@ describe('the sleeper, by where it lies (Remastered)', () => {
     expect(s.at(2, 5).tile).toBe(ASLEEP_ART);
   });
 
-  it('a body on a dungeon room’s floor (Covetous’s, Shame’s): the corpse, not the bed; above ground the bed', () => {
+  it('the remains on a dungeon room’s floor (Covetous’s, Shame’s and more): the rotted body, not the bed; above ground the bed', () => {
     for (const [location, want] of [
-      [0x11, CORPSE_ART],
+      [0x11, r.remains],
       [0x00, IN_BED],
-    ] as const) {
+    ]) {
       const s = seen();
       s.g.s.location = location;
       const ground = new Uint8Array(121).fill(0x16);

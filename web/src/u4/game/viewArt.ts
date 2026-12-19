@@ -12,9 +12,9 @@
 
 import { DEFAULT_APPEARANCE, TRADE_FIGURE } from '../../game/appearance.ts';
 import type { Dressing, Figure, Place, ViewCell } from '../../game/io.ts';
-import { ASLEEP_ART, CORPSE_ART, FIREPLACE_ART, WINDOW_ART, type U4Remastered } from '../ui/remastered.ts';
+import { ASLEEP_ART, FIREPLACE_ART, WINDOW_ART, type U4Remastered } from '../ui/remastered.ts';
 
-export { ASLEEP_ART, CORPSE_ART, FIREPLACE_ART, WINDOW_ART };
+export { ASLEEP_ART, FIREPLACE_ART, WINDOW_ART };
 import { ABYSS_MOUTH, WHIRLPOOL } from './abyssMouth.ts';
 import { memberDressing } from './dressing.ts';
 import { dungeonLight } from './corridorView.ts';
@@ -147,13 +147,13 @@ function inWater(at: (dx: number, dy: number) => number | undefined): boolean {
 
 /** TIL_38: Ultima IV's one sleeper - a town's or inn's bed with its sleeper, a member asleep, a body on a room's floor. */
 const SLEEPER = 0x38;
-/** ashoreOf below ground, by the art: the sleeper a corpse. */
+/** ashoreOf below ground, by the art: the sleeper remains, rotted. */
 const belowOf = new WeakMap<U4Remastered, Uint16Array>();
 
 /**
  * How the view's squares map to the art (2026-11-23): on a ship's field (battle.ts shipField) the hull's pieces are the
  * ship's (tileOf); everywhere else - a town's or castle's pool, the Abyss's rooms - the stone they are ashore (ashoreOf).
- * Below ground the sleeper on a room's floor is a corpse (CORPSE_ART).
+ * Below ground the sleeper on a room's floor is remains: Ultima V's body asleep, rotted (U4Remastered.remains).
  */
 export function sceneTiles(g: U4Game, r: U4Remastered): Uint16Array {
   if (shipField(g.battle)) return r.tileOf;
@@ -161,7 +161,7 @@ export function sceneTiles(g: U4Game, r: U4Remastered): Uint16Array {
   let below = belowOf.get(r);
   if (!below) {
     below = r.ashoreOf.slice();
-    below[SLEEPER] = CORPSE_ART;
+    below[SLEEPER] = r.remains;
     belowOf.set(r, below);
   }
   return below;
