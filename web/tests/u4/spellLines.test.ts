@@ -52,6 +52,35 @@ describe('shortcutCasts', () => {
   });
 });
 
+describe('aboard the balloon (playtest F30)', () => {
+  const WINDS = 22;
+  it('offers Cast (Winds) aloft in Britannia, by one who can cast it - not landed, nor elsewhere', () => {
+    const { g } = party(2, 50);
+    const s = g.s;
+    s.mixtures[WINDS] = 1;
+    expect(shortcutCasts(g)).toEqual([]); // afoot
+    [s.transport, s.flying] = [0x18, 1]; // the balloon, aloft
+    expect(shortcutCasts(g)).toEqual([{ spell: WINDS, caster: 0, on: null, label: 'Cast (Winds)' }]);
+    s.flying = 0; // landed
+    expect(shortcutCasts(g)).toEqual([]);
+  });
+
+  it('leads A’s menu with it, aloft', async () => {
+    const { g, p } = party(2, 50);
+    const s = g.s;
+    s.mixtures[WINDS] = 1;
+    [s.transport, s.flying] = [0x18, 1];
+    let first: string | undefined;
+    p.next = () => {
+      if (!g.menuShown) return Pad.A;
+      first ??= g.menuShown.labels[0];
+      return undefined;
+    };
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(first).toBe('Cast (Winds)');
+  });
+});
+
 describe('A’s menu', () => {
   it('offers Cast (Heal), and casts it on the one hurt without asking who', async () => {
     const { g, p } = party(2, 50);

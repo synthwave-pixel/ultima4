@@ -157,6 +157,8 @@ const ANIMATE_IDLES = 2;
 const FAR_GATE = 0x43;
 /** A swing's tile, hit or miss (C_61D1, C_9BE5): fightShow's blow. */
 const BLOW_TILE = 0x4d;
+/** Winds (magic.ts shortcutCasts): aloft, its line leads A's menu. */
+const WINDS_SPELL = 22;
 /** C_9209's troll. */
 const TROLL = 0xa4;
 /** TIL_1E: a shrine's square (CMD_Enter); Spirituality's shrine, behind the full moons' gate (C_2A91). */
@@ -1237,8 +1239,9 @@ export class U4Play implements MoveWorld {
     if (leadCamp) out.push(camp);
     // The spells the moment calls for, each its own line, cast without asking who (magic.ts shortcutCasts, Ultima V's):
     // after what the place itself offers, since that is why the party came here, and the wound will keep.
+    // Winds aloft first of all, the balloon's only steering (playtest F30; the owner's, 2026-12-18).
     for (const sc of shortcutCasts(this.g))
-      out.push({
+      out[sc.spell === WINDS_SPELL ? 'unshift' : 'push']({
         label: sc.label,
         act: () => {},
         run: async () => {

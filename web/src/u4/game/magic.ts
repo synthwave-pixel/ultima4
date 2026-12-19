@@ -35,7 +35,7 @@ import { boxTitle, clearBoxTitle, enhanced } from './enhanced.ts';
 import { MOUTH_INDEX, setMouth } from './abyssMouth.ts';
 import type { Mark } from './shops.ts';
 import type { U4Game } from './game.ts';
-import { manaCap, walkable, type Dir } from './move.ts';
+import { BALLOON, manaCap, walkable, type Dir } from './move.ts';
 import { inWindow, windowAt } from './wanderers.ts';
 import { worldTile } from '../data/maps.ts';
 import { chooseSpell, type MagicView } from './spellCard.ts';
@@ -710,12 +710,13 @@ export interface Shortcut {
   label: string;
 }
 
-const [CURE, HEAL, LIGHT] = [2, 7, 11];
+const [CURE, HEAL, LIGHT, WINDS] = [2, 7, 11, 22];
 
 /**
  * The spells the moment calls for, out of a fight (Ultima V's magic.ts shortcutCasts, the ultima3 port's; the owner's,
  * 2026-11-27), each where someone can cast it - its mixture mixed, their magic enough, awake: a heal while anyone is
- * hurt, for the one worst off; a cure while anyone is poisoned, likewise; a light in a dungeon's dark. The caster the
+ * hurt, for the one worst off; a cure while anyone is poisoned, likewise; a light in a dungeon's dark; winds aloft in
+ * the balloon. The caster the
  * one of the most magic. Named as Ultima V's lines are, "Cast (Heal)".
  */
 export function shortcutCasts(g: U4Game): Shortcut[] {
@@ -750,6 +751,8 @@ export function shortcutCasts(g: U4Game): Shortcut[] {
   const poisoned = worst((i) => s.members[i].status === 'P');
   if (poisoned >= 0) offer(CURE, poisoned);
   if (inDungeon(g) && s.flying === 0) offer(LIGHT, null);
+  // Aloft in the balloon in Britannia, Winds to steer it (playtest F30): the way asked as the spell asks it.
+  if (s.location === 0 && s.transport === BALLOON && s.flying) offer(WINDS, null);
   return out;
 }
 
