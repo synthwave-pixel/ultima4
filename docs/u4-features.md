@@ -62,7 +62,13 @@ keep 1985's dots. In Modern and Story, on either screen, the picture is
 framed and named under it (Gem, View spell or Telescope) and shows who
 stands there - the creatures, the townsfolk and the ships and horses
 left about (a yellow dot in 1985's dots); Classic shows the ground alone,
-as 1985 did. A dungeon's map is as it was.
+as 1985 did. A dungeon's map is as it was, but for its symbols' colours:
+on the Retro screen each is drawn in the colour 1985's charset gives it
+(2026-12-18), in the PC's EGA the party red and an orb blue among grey,
+in its CGA the party cyan and an orb magenta, the looks with no PC charset
+of their own (Upgrade VGA, the C64's, the Sharp's) the EGA's, the Apple's
+one colour as the Apple drew. It still repeats round the party as the
+level wraps, as 1985's did; the Enhanced screen draws each square once.
 
 **Art fixes (2026-11-23).** In Remastered, Lord British's ankh stands on
 its pool inside a white stone dais, as in 1985, Jhelom's pool has stone

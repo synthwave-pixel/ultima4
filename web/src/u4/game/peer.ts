@@ -21,6 +21,7 @@ import { drawDungeonMap, dungeonMapSource } from '../../game/dungeonMap.ts';
 import { gemSight, SEEN } from './levelMap.ts';
 import { artTile, groundNear, U4_GROUNDS } from './viewArt.ts';
 import { U4_OWN } from '../ui/fonts.ts';
+import { readCharset } from '../data/shapes.ts';
 import { keepGemView } from './britFog.ts';
 
 /** EGA.DRV's colours for Gra_dot's 1-3 (its table at 0x1F3): green, blue, light grey (the decompile's "white"). */
@@ -270,6 +271,35 @@ export async function dungeonVision(g: U4Game, view: VisionView): Promise<void> 
 /** Rock (0xF0): where the gem's flood stops. */
 const ROCK = 0xf0;
 
+/**
+ * The CGA's four as EGA colours the CGA look's ink (ui/skins.ts) draws in them: cyan, magenta, white - its magenta from
+ * the EGA's reds and magentas, its bright magenta being its light grey.
+ */
+const CGA_AS_EGA = [0, 11, 5, 15];
+/** Each charset's colour for each symbol, by the game's files and the charset read. */
+const symbolColours = new WeakMap<object, Map<'ega' | 'cga', Uint8Array>>();
+
+/**
+ * The colour Retro's gem draws symbol `glyph` in (playtest F28; the owner's, 2026-12-18): the one 1985's charset gives
+ * it - the PC's CGA its own, the EGA and the looks that borrow the PC's symbols (Upgrade VGA, the C64's, the Sharp's)
+ * the EGA's, the party red and an orb blue among grey - or null for the text's own: the Apples', one colour, as the
+ * Apple drew. The text's own too where a charset gives none.
+ */
+function symbolColour(g: U4Game, glyph: number): number | null {
+  const look = g.options.tiles;
+  if (look === 'apple2' || look === 'apple2e' || look === 'apple2c') return null;
+  const kind = look === 'pc-cga' ? 'cga' : 'ega';
+  let byKind = symbolColours.get(g.data.files);
+  if (!byKind) symbolColours.set(g.data.files, (byKind = new Map<'ega' | 'cga', Uint8Array>()));
+  let colours = byKind.get(kind);
+  if (!colours) {
+    colours = Uint8Array.from(readCharset(g.data.files, kind), (c) => c.pixels.find((v) => v !== 0) ?? 0);
+    byKind.set(kind, colours);
+  }
+  const c = colours[glyph] ?? 0;
+  return c === 0 ? null : kind === 'cga' ? CGA_AS_EGA[c & 3] : c;
+}
+
 /** 1985's (Retro's): the flood in C_C23B's symbols, the party's own in the middle, till a key. */
 async function gemInSymbols(g: U4Game, reached: readonly { col: number; row: number; at: number }[]): Promise<void> {
   const glyphs = g.data.exe.dungeon.peerGlyphs;
@@ -280,12 +310,15 @@ async function gemInSymbols(g: U4Game, reached: readonly { col: number; row: num
   d.fill(8, 8, 0xb7, 0xb7);
   t.select(0);
   t.font = U4_OWN;
+  const fg = t.win.fg;
   const put = (col: number, row: number, glyph: number): void => {
     t.moveTo(col, row);
+    t.win.fg = symbolColour(g, glyph) ?? fg;
     g.printChar(glyph);
   };
   put(PARTY_CELL, PARTY_CELL, PARTY_GLYPH);
   for (const c of reached) put(c.col, c.row, glyphs[c.at >> 4]);
+  t.win.fg = fg;
   t.font = 0;
   t.select(was);
   await gemKey(g);
