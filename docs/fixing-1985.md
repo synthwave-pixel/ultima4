@@ -950,11 +950,6 @@ answers), on Ultima V's map made every game's upstream (ultima5 PR #34, `docs/up
 map is the port's (1985 had Peer and View alone); every line on it is the port's own shapes, nothing of the game's.
 Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms, virtue).
 
-- **The remains on a room's floor (the owner's, 2026-12-19: every mode).** Five rooms hold 1985's sleeper (TIL_38) on
-  their floor as remains: Covetous 0, Deceit 12, Destard 9, Hythloth 5, Shame 1 - thirteen squares. 1985 blocked them
-  (U4_COMBB.C); here, in a room's fight, the party, the walking foes and auto combat step on them and shots pass over
-  (battle.ts standable, combat.ts unstruck). None closes a way through its room. A bed elsewhere - a town's, the inn
-  ambush's - still blocks. Playtest F12, issue #20.
 - **The dungeon map (the port's, decision 7: every mode).** Ultima V's map over the line view: in the view's corner,
   over the whole view, or off (Settings' Appearance "Dungeon map", Corner by default; and A's "Map:" line below, no
   turn, as it was before Ultima IV had a Pause menu; Appearance's Dungeon map line sets the same). It shows the cells the view has shown (`dungeonView.ts shownCells`: each

@@ -1,4 +1,4 @@
-# Room remains walkable and drawn as bones; ship help in Ultima IV
+# Room remains drawn as a rotted body; ship help in Ultima IV
 
 Owner's decisions, 2026-12-19 (playtest F12, issue #20; F36, discussion #29).
 
@@ -18,28 +18,23 @@ Owner's decisions, 2026-12-19 (playtest F12, issue #20; F36, discussion #29).
 
 ## Design
 
-### 1. Remains walkable in dungeon rooms, every rule set
+### 1. Remains keep blocking (revised 2026-12-19)
 
-- In a dungeon room's fight (`Battle.room` set), tile 0x38 is ground: the
-  party steps on it, a member can be placed on it, creatures that walk walk on
-  it, auto combat plans over it, spells that need open ground accept it.
-- Shots, blows and spells pass over it (`unstruck` no longer counts it). It
-  appears on no fight field but the inn's ambush map, whose bed is the only
-  other; shots crossing that bed is harmless.
-- Town and castle beds (the world's map) and the inn ambush map's bed stay
-  blocking: only a room's field changes.
-- `dungeonReach.ts` (the room's reach, used by hints and the bot) counts it as
-  open.
-- Classic too (owner: nobody wants it blocking; a Classic player who does can
-  file an issue). `docs/u4-classic.md` and `docs/fixing-1985.md` list it.
+First built walkable (sections as first approved), then reverted on the owner's
+second look: every original look draws 0x38 as a body lying sprawled, which
+reads as something in the way - 1985's blocking fits it. Only Remastered's art
+misled. The rooms block as 1985's in every rule set.
 
-### 2. Remastered draws it as Ultima V's bones
+### 2. Remastered draws them as a rotted body (revised 2026-12-19)
 
-- Below ground, the room sleeper is drawn as Ultima V's bones (TILES.16 0xCF,
-  which Ultima V uses for remains in its own dungeons) instead of its corpse
-  (0x11F). `BONES_ART = 0xcf` joins `DRAWN_BY_NUMBER`; `CORPSE_ART` leaves it
-  if nothing else draws it. `npm run u4bake` re-bakes `u4-u5-tiles.png`.
-- The Retro looks keep 1985's tile.
+- Below ground the room sleeper is drawn as Ultima V's body asleep (0x11E,
+  already shipped) recoloured at load into a cell of its own (`remains`, past
+  the shots' cells), as the red sphere is: by EGA index, green tunic (2) to
+  0x4A5A3A, red legs (4) to 0x5A2A20, brown skin (6) to 0x8A9A70, grey hair (8)
+  to 0x3A3A3A - "rotted", the owner's pick of six samples. A body no one would
+  step on, and not Ultima V's own figure.
+- Ultima V's corpse (0x11F) is no longer drawn, so no longer shipped
+  (`npm run u4bake`). The Retro looks keep 1985's tile.
 
 ### 3. Ship help (Story and Modern; not Classic)
 
