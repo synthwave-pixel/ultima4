@@ -223,12 +223,16 @@ export interface Shot {
   struck: number;
 }
 
-/** A frame of a shot shown (shotsShown): its tile at a square, and the figure it will strike, still where it stood. */
+/**
+ * A frame of a shot shown (shotsShown): its tile at a square, and the figure it will strike, still where it stood;
+ * `hit`, the hit's flash rather than the shot in flight.
+ */
 export interface ShotFrame {
   x: number;
   y: number;
   tile: number;
   struck: { x: number; y: number; tile: number } | null;
+  hit?: boolean;
 }
 
 /** The cannonball (TIL_4D), and the hit flashed on what a shot strikes (TIL_4F, hit_tile). */
@@ -253,7 +257,7 @@ export async function shotsShown(g: U4Game, show: (frame: ShotFrame | null) => v
       await g.p.sleep(BALL_MS);
     }
     if (shot.hit) {
-      show({ x: shot.hit[0], y: shot.hit[1], tile: HIT, struck: null });
+      show({ x: shot.hit[0], y: shot.hit[1], tile: HIT, struck: null, hit: true });
       await g.p.sleep(HIT_MS);
     }
     show(null);

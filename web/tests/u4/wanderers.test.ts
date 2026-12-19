@@ -523,7 +523,7 @@ describe('Britannia’s creatures (C_5851, C_5712)', () => {
     const [x, y] = [g.s.x, g.s.y];
     expect(frames).toEqual([
       { x: x + 1, y, tile: 0x4d, struck: { x: x + 2, y, tile: 0x84 } },
-      { x: x + 2, y, tile: 0x4f, struck: null },
+      { x: x + 2, y, tile: 0x4f, struck: null, hit: true },
       null,
     ]);
     expect(g.shots).toEqual([]); // shown once

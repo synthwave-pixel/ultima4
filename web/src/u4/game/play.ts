@@ -788,7 +788,7 @@ export class U4Play implements MoveWorld {
         if (vx < 11 && vy < 11 && this.view[vy * 11 + vx] !== UNSEEN) this.view[vy * 11 + vx] = tile;
       };
       if (this.shot.struck) lay(this.shot.struck.x, this.shot.struck.y, this.shot.struck.tile);
-      lay(this.shot.x, this.shot.y, this.shot.tile);
+      if (!this.shotOver(this.shot)) lay(this.shot.x, this.shot.y, this.shot.tile);
     }
     // The squares the leader came through in a town, for the line behind (Ultima V's g.trail): kept a step at a time.
     const at = { key: town ? `town:${s.location}:${town.floor}` : 'world', x: s.x, y: s.y };
@@ -883,6 +883,7 @@ export class U4Play implements MoveWorld {
     // asked (askDir), its arrows round the party, at the view's middle.
     drawSquares(this.g, this.scene, () => {
       this.gateOver();
+      this.shotDrawn();
       fightMarks(this.g);
       if (this.directing) this.g.draw.aim?.(5, 5, 'direction');
     });
@@ -1777,6 +1778,24 @@ export class U4Play implements MoveWorld {
     fire(this.g, d, (t) => this.say(t));
     await this.shotsShown();
     return true;
+  }
+
+  /** What Enhanced draws over the sea for shot frame `f` in flight (shots.ts missileOver); null: its tile laid as 1985's. */
+  private shotOver(f: ShotFrame): { tile: number; tint?: number } | null {
+    return !f.hit && enhanced(this.g) && this.g.draw.icon ? missileOver(this.g, f.tile) : null;
+  }
+
+  /**
+   * Enhanced: the ball in flight a whole round shot over the sea, as a fight's missiles fly (shots.ts missileOver) -
+   * drawn with every view of it, the sea's own moving under it.
+   */
+  private shotDrawn(): void {
+    const f = this.shot;
+    const over = f && !this.g.town && this.shotOver(f);
+    if (!f || !over) return;
+    const [vx, vy] = [(f.x - this.g.s.x + 5) & 0xff, (f.y - this.g.s.y + 5) & 0xff];
+    if (vx > 10 || vy > 10 || this.view[vy * 11 + vx] === UNSEEN) return;
+    this.g.draw.icon?.(over.tile, 8 + vx * 16, 8 + vy * 16, 16, false, over.tint);
   }
 
   /** The turn's shots on Britannia's map shown (wanderers.ts shotsShown), in Britannia still; then gone either way. */
