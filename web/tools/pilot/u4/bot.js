@@ -4775,13 +4775,16 @@
     if (g.s.location !== ABYSS_LOC || !g.dungeon) return false;
     const file = dungeonFiles().get(ABYSS_LOC).levels[z];
     const live = g.dungeon.levels[z];
-    for (let i = 0; i < 64; i++) if (file[i] === ALTAR && live[i] === 0x20) return true;
+    // A creature standing there keeps its mark in the cell's low nibble (dungeon.ts markOf): the kind is the high one.
+    for (let i = 0; i < 64; i++) if (file[i] === ALTAR && (live[i] & 0xf0) === 0x20) return true;
     return false;
   };
   /** Where an Abyss altar's goal is reached: an altar of its level as it stands, else (answered) the level below. */
   const abyssAt = (z) => (at) => {
     if (at[0] !== ABYSS_LOC || at[4] >= 0) return false;
-    if (!altarAnswered(z)) return at[1] === z && dLevel(ABYSS_LOC, z)[at[3] * 8 + at[2]] === ALTAR;
+    // An altar with a creature on it still the goal (grid runs 1 and 2, 2026-12-19: level 1's altar stood on, its cell
+    // 0xB2, and the plan found no way).
+    if (!altarAnswered(z)) return at[1] === z && (dLevel(ABYSS_LOC, z)[at[3] * 8 + at[2]] & 0xf0) === ALTAR;
     return at[1] === z + 1;
   };
   /** Where a goal is reached in the walk's places. */
