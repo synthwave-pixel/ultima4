@@ -8,7 +8,7 @@
 
 import { GAME_ID, GAME_NAME, REPO } from '../brand.ts';
 
-export type Platform = 'windows' | 'mac' | 'linux' | 'steamos' | 'android' | 'ios';
+export type Platform = 'windows' | 'mac' | 'linux' | 'steamos' | 'android' | 'ios' | 'chromeos';
 
 /** A platform's download: where its button goes, and a second choice beside it where there is one. */
 export interface Download {
@@ -29,9 +29,11 @@ export function shouldLand(search: string, standalone: boolean): boolean {
 export function platformOf(ua: string, touchPoints: number): Platform {
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return 'ios';
   if (/Android/.test(ua)) return 'android';
+  // A Chromebook (CrOS) runs no Linux build a player could install: it plays in the browser.
+  if (/CrOS/.test(ua)) return 'chromeos';
   if (/Windows/.test(ua)) return 'windows';
   if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
-  if (/Linux|X11|CrOS/.test(ua)) return 'linux';
+  if (/Linux|X11/.test(ua)) return 'linux';
   return 'windows';
 }
 
@@ -39,7 +41,7 @@ export function platformOf(ua: string, touchPoints: number): Platform {
  * Each platform's download for release `version` (the build's VITE_RELEASE_VERSION), the release's own files named as
  * desktop/builderConfig.cjs names them; without a version, the latest release's page (the AppImage keeps one name, so
  * its latest is a file). The Flatpak is the site's own repository (desktop/flatpak-repo.sh), under `base`. iPhone and
- * iPad play in the browser.
+ * iPad, and Chromebooks, play in the browser.
  */
 export function downloads(version: string | undefined, base: string): Record<Platform, Download> {
   const releases = `https://github.com/${REPO}/releases`;
@@ -56,5 +58,6 @@ export function downloads(version: string | undefined, base: string): Record<Pla
     steamos: { href: `${base}flatpak/${GAME_ID}.flatpakref` },
     android: { href: file(`${artifact}-${version}-android.apk`) },
     ios: { href: '?play' },
+    chromeos: { href: '?play' },
   };
 }

@@ -25,6 +25,8 @@ describe('the landing page', () => {
     expect(platformOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 0)).toBe('windows');
     expect(platformOf('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36', 0)).toBe('linux');
     expect(platformOf('', 0)).toBe('windows');
+    // A Chromebook can't run the Linux build: it plays in the browser.
+    expect(platformOf('Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36', 0)).toBe('chromeos');
   });
 
   it('links each platform to the release’s own files, and the releases page without a version', () => {
@@ -37,6 +39,7 @@ describe('the landing page', () => {
     expect(d.android.href).toBe(R + 'Ultima-IV-1.0.16-android.apk');
     expect(d.steamos.href).toBe('/ultima4/flatpak/ultima4.flatpakref');
     expect(d.ios.href).toBe('?play');
+    expect(d.chromeos.href).toBe('?play');
     const none = downloads(undefined, '/ultima4/');
     expect(none.windows.href).toBe('https://github.com/synthwave-pixel/ultima4/releases/latest');
     expect(none.linux.href).toBe('https://github.com/synthwave-pixel/ultima4/releases/latest/download/ultima4-sp-x86_64.AppImage');

@@ -10,6 +10,7 @@
 import './landing.css';
 import { REPO, STORE } from '../brand.ts';
 import { downloads, platformOf, type Platform } from './landing.ts';
+import { registerSW } from 'virtual:pwa-register';
 
 import banner from './img/banner.jpg';
 import remastered from './img/remastered.jpg';
@@ -37,6 +38,11 @@ const PLATFORMS: Record<Platform, { name: string; note: string; button: string; 
     name: 'iPhone & iPad',
     note: 'Play in Safari. To keep it, tap Share and then Add to Home Screen.',
     button: 'Play on iPhone or iPad',
+  },
+  chromeos: {
+    name: 'Chromebook',
+    note: 'Play in Chrome. To keep it, install it from the address bar.',
+    button: 'Play on your Chromebook',
   },
 };
 
@@ -79,10 +85,26 @@ function loadFonts(base: string): void {
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 /** The landing page, drawn in place of the game: `version` the release's (VITE_RELEASE_VERSION), `base` the site's path. */
+/**
+ * A returning player's page: the game's service worker, installed when they played, would keep serving the landing of
+ * the version they played (the game asks before it updates, appStart.ts). Here nothing is running to interrupt, so a
+ * waiting update is taken at once and the page reloads as the new release. A first visit registers nothing: viewing
+ * the page downloads none of the game.
+ */
+function freshen(): void {
+  if (!location.protocol.startsWith('http') || import.meta.env.DEV || !navigator.serviceWorker?.controller) return;
+  const update = registerSW({
+    onNeedRefresh() {
+      void update(true);
+    },
+  });
+}
+
 export function showLanding(
   version: string | undefined = import.meta.env.VITE_RELEASE_VERSION as string | undefined,
   base: string = import.meta.env.BASE_URL,
 ): void {
+  freshen();
   loadFonts(base);
   const here = platformOf(navigator.userAgent, navigator.maxTouchPoints ?? 0);
   const links = downloads(version || undefined, base);
@@ -95,10 +117,15 @@ export function showLanding(
   document.title = 'Ultima IV: Quest of the Avatar';
 
   const others = ORDER.filter((k) => k !== here)
-    .map((k) => `<a href="${esc(links[k].href)}"><b>${PLATFORMS[k].name}</b><span>›</span></a>`)
+    .map((k) => `<a href="${esc(links[k].href)}"><b>${PLATFORMS[k].name}</b><span aria-hidden="true">›</span></a>`)
     .join('');
   const intel = here === 'mac' ? ` <a href="?play">Intel Mac? Play in your browser instead.</a>` : '';
   const deck = here === 'linux' ? ` <a href="${esc(links.steamos.href)}">Steam Deck? Use the SteamOS version.</a>` : '';
+  // An Android tablet asking for the desktop site looks like Linux, but with touch.
+  const tablet =
+    here === 'linux' && (navigator.maxTouchPoints ?? 0) > 1
+      ? ` <a href="${esc(links.android.href)}">On an Android tablet? Get the Android version.</a>`
+      : '';
   const also = links[here].also && p.also ? `<a class="btn secondary" href="${esc(links[here].also.href)}">${p.also}</a>` : '';
 
   const page = document.createElement('div');
@@ -107,7 +134,8 @@ export function showLanding(
 <div class="hero" role="img" aria-label="Ultima IV: Quest of the Avatar, 1985 to 2026. Lord British's castle by the sea, in the Remastered look." style="background-image:url(${banner})"></div>
 <div class="wrap">
   <main>
-    <img class="plate" src="${remastered}" width="960" height="577" alt="Lord British's castle by the sea, in the Remastered look">
+    <h1 class="visually-hidden">Ultima IV: Quest of the Avatar</h1>
+    <img class="plate" src="${remastered}" width="960" height="577" alt="">
     <h2>The classic, rebuilt to play today</h2>
     <p>Britannia is just as you remember it, and so is the quest to become the Avatar. What's new is how it plays. You choose what to do from a menu instead of memorising commands. A journal keeps track of what people tell you. You can play with a keyboard, a gamepad or a touch screen. It all runs on your own copy of the game.</p>
     <h2>What's new</h2>
@@ -119,8 +147,8 @@ export function showLanding(
   </main>
   <div class="rail">
     <aside class="side">
-      <h3>Begin thy quest</h3>
-      <div class="note">${p.note}${intel}${deck}</div>
+      <h2 class="panel-title">Begin thy quest</h2>
+      <div class="note">${p.note}${intel}${deck}${tablet}</div>
       <a class="btn primary" href="${esc(links[here].href)}">${p.button}</a>
       ${also}
       ${plays ? '' : '<a class="btn secondary" href="?play">Play in your browser</a>'}
@@ -128,9 +156,9 @@ export function showLanding(
       <div class="need"><b>You'll need a copy of Ultima IV.</b> Get it from <a href="${STORE.url}">GOG</a>, <a href="https://store.steampowered.com/app/3067510/">Steam</a> or another store. Show the game where your copy is once, and it remembers.</div>
     </aside>
     <div class="more">
-      <h4>Also try Ultima III and Ultima V</h4>
-      <a href="https://synthwave-pixel.github.io/ultima3/">Ultima III: Exodus <span>›</span></a>
-      <a href="https://synthwave-pixel.github.io/ultima5/">Ultima V: Warriors of Destiny <span>›</span></a>
+      <h2 class="panel-title small">Also try Ultima III and Ultima V</h2>
+      <a href="https://synthwave-pixel.github.io/ultima3/">Ultima III: Exodus <span aria-hidden="true">›</span></a>
+      <a href="https://synthwave-pixel.github.io/ultima5/">Ultima V: Warriors of Destiny <span aria-hidden="true">›</span></a>
     </div>
   </div>
   <footer>${version ? `v${esc(version)} · ` : ''}<a href="https://github.com/${REPO}">Source and documentation</a> · Ultima is a trademark of Electronic Arts. This is an independent project and isn't affiliated with or endorsed by Electronic Arts or Origin Systems.</footer>
