@@ -6900,6 +6900,25 @@
           return out;
         },
       ],
+      // Story's and Modern's first spells as a player comes to them, once the towns are seen and the purse can buy their
+      // reagents (the owner's, 2026-12-18: the runs mixed nothing till the karma quest, Spirituality's mixes left open):
+      // a spell for each reagent not yet mixed, and those that work where the party stands cast. Tried twice at most.
+      [
+        'spells',
+        () =>
+          g.options.rules === 'classic' ||
+          (B.log.spellTries ?? 0) >= 2 ||
+          !openIds('a:mix:').some(
+            (id) => Number(id.slice(id.lastIndexOf(':') + 1)) < 6 || s().reagents[Number(id.slice(id.lastIndexOf(':') + 1))] > 0,
+          ),
+        async () => {
+          if (s().gold < 150) return 'purse short';
+          B.log.spellTries = (B.log.spellTries ?? 0) + 1;
+          await B.mend();
+          const r = await B.firstSpells({ mixes: openIds('a:mix:'), casts: openIds('a:spell:') });
+          return { r, mixed: g.karma.done.filter((id) => id.startsWith('a:mix:')).length };
+        },
+      ],
       [
         'words',
         () => B.wordsNeeded().missing.length === 0 && !Object.keys(B.revisits()).length,
