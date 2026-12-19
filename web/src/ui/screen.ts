@@ -1730,9 +1730,15 @@ export class Screen implements Platform {
     // A machine's frame (skins.ts), while the game's own screen is up.
     this.fb.frameSkin = this.inGame ? frameFor(this.tiles, this.skin, this.look === 'standard') : null;
     // Its lettering in its colours (Skin.text: Ultima IV's period looks), in the game and out of it.
-    this.fb.textInk = this.skin?.text ?? null;
+    const ink = this.skin?.text ?? null;
+    const reinked = ink !== this.fb.textInk;
+    this.fb.textInk = ink;
     this.fb.softFlash = this.look === 'standard';
     this.fb.dirty = true;
+    // In a game, what the text layer printed printed again in the new ink: the frame's printed corners, the panel, the
+    // log. A machine's skin can be made after the screen was laid out again for its look (the first time it is
+    // chosen), and a look's ink left in the corners was drawn as itself - the VGA's navy in Remastered's gold.
+    if (reinked && this.inGame) this.text.repaint(0, 0, 39, 24, true);
   }
 
   pollKey(): number {
