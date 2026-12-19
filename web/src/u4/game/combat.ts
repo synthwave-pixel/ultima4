@@ -427,10 +427,11 @@ function flee(g: U4Game, view: CombatView, i: number): void {
   const fromEvil = !b.room && !notEvil(b.enemy) && !beyondReach(g);
   soundAfter(g, 'flees');
   b.party[i] = null;
-  // Solo's member walking out of a room beaten and looted - no foe standing, no chest left on its floor - takes every
-  // member still in it out the same side, asleep or not (Ultima V's leaveArena; the owner's, 2026-12-10): the room is
-  // left at once, not walked out of one by one. Else the one alone gone, the others fight on.
-  if (b.solo === i && b.room && b.foes.every((f) => f === null) && !b.field.includes(CHEST)) b.party.fill(null);
+  // Solo's member walking out of a room beaten - no foe standing - takes every member still in it out the same side,
+  // asleep or not (Ultima V's leaveArena; the owner's, 2026-12-10): the room is left at once, not walked out of one by
+  // one. A chest still on its floor is left there, its gold no reason to walk eight out (playtest F13; the owner's,
+  // 2026-12-18). Else the one alone gone, the others fight on.
+  if (b.solo === i && b.room && b.foes.every((f) => f === null)) b.party.fill(null);
   if (b.solo === i) b.solo = null;
   if (costs) {
     deed(g, 'fleeUnhurt', say);

@@ -319,10 +319,13 @@ describe('Solo’s member walking out of a room beaten and looted takes the part
     expect(said.at(-1)).toBe('Leave Room!');
   });
 
-  it('leaves alone while a chest is still in the room, or a foe stands', () => {
+  it('takes the party along with a chest still in the room - its gold left there (playtest F13; the owner’s, 2026-12-18)', () => {
     const chest = room(1);
     stepMember(chest.g, view(chest.said), 0, 'W');
-    expect(chest.b.party[1]).not.toBeNull();
+    expect(chest.b.party.every((p) => p === null)).toBe(true);
+  });
+
+  it('leaves alone while a foe stands', () => {
     const foe = room();
     foe.b.foes[0] = { tile: 0xc0, base: 0xc0, x: 9, y: 9, prevX: 9, prevY: 9, hp: 10, asleep: false };
     stepMember(foe.g, view(foe.said), 0, 'W');
