@@ -27,6 +27,10 @@ import { paid } from './karma/engine.ts';
 import { logMark } from './karma/tint.ts';
 import { padKey } from './keyboardPad.ts';
 import { GATE_OPEN, type Moons } from './moons.ts';
+import { reagentGround, reagentReady, reagentReadyAt } from './search.ts';
+
+/** Mandrake's reagent (search.ts). */
+const MANDRAKE = 7;
 import { playSetPiece } from './music.ts';
 import { endTurn, manaCap, ON_FOOT } from './move.ts';
 import { chooseInPlay } from './playList.ts';
@@ -94,7 +98,7 @@ const bcd = (b: number): number => (b >> 4) * 10 + (b & 15);
 const hundred = (moves: number): number => Math.floor(moves / 100) & 0xffff;
 
 /** What a timed camp waits for (the owner's, 2026-12-09: docs/superpowers/specs/2026-12-09-u4-timed-camp-design.md). */
-export type WaitKind = 'rested' | 'short' | 'long' | 'phase' | 'gate';
+export type WaitKind = 'rested' | 'short' | 'long' | 'phase' | 'gate' | 'dark';
 
 /** A line of the camp's list: what it waits for, its turns, the line as shown, its card. */
 export interface CampWait {
@@ -166,6 +170,21 @@ function untilOpen(g: U4Game, m: Moons, site: readonly [number, number]): number
 }
 
 /**
+ * The turns to wait on reagent `which`'s ground till it is there to be found (search.ts reagentReadyAt: both moons new,
+ * its tier not yet searched) after the camp's own turn - the wait's last turn and the camp's both passed, the search
+ * the next; null where none comes within two of Trammel's rounds.
+ */
+function untilDark(g: U4Game, m: Moons, which: number): number | null {
+  const c = m.copy();
+  const p = scratch();
+  for (let n = 1; n <= 2 * ROUND; n++) {
+    c.step(p, g.data.exe.moongates);
+    if (reagentReadyAt(g, which, g.s.moves + n, p)) return n - 1;
+  }
+  return null;
+}
+
+/**
  * The turns into a wait of `turns` from `moves` at which another ambush is rolled: each hundred it reaches after the
  * first (the owner's: today's 1 in 8 as the camp begins, one more for each further hundred).
  */
@@ -220,6 +239,11 @@ export function campWaits(g: U4Game, view: CampView): CampWait[] {
       out.push(line('phase', 'Next Phase', turns, closes ? ['This gate closes first.'] : [], closes));
     } else if (g.journal.gates.includes(site)) out.push(line('gate', 'Gate Opens', untilOpen(g, m, at)));
   }
+  // On nightshade's or mandrake's ground, not there to be found now: the wait till the moons are both dark (playtest
+  // F35; the owner's, 2026-12-18) - the reagent's search the turn after the camp.
+  const which = m ? reagentGround(g) : null;
+  const dark = m && which !== null && !reagentReady(g, which) ? untilDark(g, m, which) : null;
+  if (dark !== null) out.push(line('dark', 'Moons Dark', dark, [`Then search for the ${which === MANDRAKE ? 'mandrake' : 'nightshade'}.`]));
   return out;
 }
 
@@ -232,7 +256,7 @@ async function waitAsked(g: U4Game, view: CampView): Promise<CampWait | null> {
   for (;;) {
     const waits = campWaits(g, view);
     const items: Item[] = waits.map((w) => ({ label: w.label, note: w.note, dim: w.dim }));
-    const gate = waits.findIndex((w) => w.kind === 'phase' || w.kind === 'gate');
+    const gate = waits.findIndex((w) => w.kind === 'phase' || w.kind === 'gate' || w.kind === 'dark');
     const i = await chooseInPlay(g, 'Camp', items, Math.max(0, gate), panel);
     if (i < 0) return null;
     const w = waits[i];

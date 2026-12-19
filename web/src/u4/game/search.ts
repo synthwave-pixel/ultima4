@@ -76,9 +76,21 @@ const avatar = (g: U4Game): boolean => g.s.karma.every((k) => k === 0);
  * (the owner's ruling after 12d), kept beside the save (virtue.ts VirtueState.found).
  */
 export function reagentReady(g: U4Game, which: number): boolean {
-  const tier = g.s.moves & 0xf0;
+  return reagentReadyAt(g, which, g.s.moves, g.s);
+}
+
+/** reagentReady at move `moves`, the moons at `phases` (camp.ts's Moons Dark, looking ahead). */
+export function reagentReadyAt(g: U4Game, which: number, moves: number, phases: { trammel: number; felucca: number }): boolean {
   const last = g.options.rules === 'classic' ? g.s.lastFound : g.virtue.found[which - NIGHTSHADE];
-  return newMoons(g) && tier !== last;
+  return (phases.trammel | phases.felucca) === 0 && (moves & 0xf0) !== last;
+}
+
+/** The reagent (nightshade or mandrake) whose ground the party stands on, above ground; null for none. */
+export function reagentGround(g: U4Game): number | null {
+  const s = g.s;
+  if (g.inDungeon) return null;
+  const row = g.data.exe.items.search.finds.find((f) => f.place === s.location && f.x === s.x && f.y === s.y);
+  return row?.what === 'mandrake' ? MANDRAKE : row?.what === 'nightshade' ? NIGHTSHADE : null;
 }
 
 /** XP_inc(0, n): the Avatar's experience, 9999 at most. */

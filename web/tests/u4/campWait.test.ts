@@ -3,6 +3,7 @@ import { K, Pad } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { campWaits, furtherHundreds, holeUp, type CampView } from '../../src/u4/game/camp.ts';
 import { GATE_OPEN, Moons } from '../../src/u4/game/moons.ts';
+import { reagentReady } from '../../src/u4/game/search.ts';
 import { steps } from './helpers.ts';
 import { data, memoryStore, party } from './magicHelpers.ts';
 
@@ -374,5 +375,56 @@ describe('the timed camp below', () => {
     expect(printed.filter((x) => x.includes(g.data.exe.dungeon.lines.dark.trim())).length).toBe(1);
     expect([g.s.trammel, g.s.felucca]).toEqual([t, f]);
     expect(said).toBeDefined();
+  });
+});
+
+describe('the timed camp: Moons Dark on a reagent’s ground (playtest F35; the owner’s, 2026-12-18)', () => {
+  const MANDRAKE = 7;
+  /** The camper on the mandrake's ground in Britannia, the moons stepped `n` turns on. */
+  function onMandrake(rules: 'story' | 'modern' = 'modern', n = 40) {
+    const c = camper(rules);
+    const row = data.exe.items.search.finds.find((f) => f.what === 'mandrake')!;
+    [c.g.s.location, c.g.s.x, c.g.s.y] = [row.place, row.x, row.y];
+    for (let i = 0; i < n; i++) c.moons.step(c.g.s, GATES);
+    return c;
+  }
+  /** The turns a copy of the moons takes till the mandrake is there to be found, the camp's own turn after the wait. */
+  function expected(c: ReturnType<typeof camper>): number {
+    const m = c.moons.copy();
+    const p = { trammel: 0, felucca: 0 };
+    for (let n = 1; ; n++) {
+      m.step(p, GATES);
+      if ((p.trammel | p.felucca) === 0 && ((c.g.s.moves + n) & 0xf0) !== (c.g.virtue.found[1] ?? -1)) return n - 1;
+    }
+  }
+
+  it('offers Moons Dark, its turns till both moons are new and the mandrake there to be found', () => {
+    const c = onMandrake();
+    expect(reagentReady(c.g, MANDRAKE)).toBe(false);
+    const w = campWaits(c.g, c.view);
+    const dark = w.find((x) => x.kind === 'dark')!;
+    expect(dark.name).toBe('Moons Dark');
+    expect(dark.turns).toBe(expected(c));
+    expect(dark.note).toMatch(/mandrake/i);
+  });
+
+  it('waits till then: after the camp’s turn the mandrake is there to be found', async () => {
+    const c = onMandrake();
+    const turns = campWaits(c.g, c.view).find((x) => x.kind === 'dark')!.turns;
+    steps(c.g, c.p, [`Moons Dark ${turns}`]);
+    await holeUp(c.g, c.view);
+    // The camp's own turn, as the command's end passes it.
+    c.g.s.moves++;
+    c.moons.step(c.g.s, GATES);
+    expect(reagentReady(c.g, MANDRAKE)).toBe(true);
+  });
+
+  it('none where the reagent is there to be found already, or off its ground', () => {
+    const c = onMandrake();
+    for (let i = 0; i < 600 && !reagentReady(c.g, MANDRAKE); i++) c.moons.step(c.g.s, GATES);
+    expect(campWaits(c.g, c.view).some((x) => x.kind === 'dark')).toBe(false);
+    const off = onMandrake();
+    off.g.s.x = (off.g.s.x + 3) & 0xff;
+    expect(campWaits(off.g, off.view).some((x) => x.kind === 'dark')).toBe(false);
   });
 });

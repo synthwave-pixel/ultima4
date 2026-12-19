@@ -239,7 +239,10 @@ The music and the effects each have their own level.
 - **Camp when it would heal.** A's menu leads with Camp (1985's Hole up)
   when a camp now would mend someone - hurt, short of magic or asleep -
   and says when it would heal no one (one camp a hundred moves heals).
-  Like 1985's, a camp asks for no number of hours.
+  In Story and Modern a camp asks what to wait for - until rested, a
+  short or long wait, a moongate's next phase or opening, and on
+  mandrake's or nightshade's ground Moons Dark, until both moons are new
+  and the reagent can be found. Classic's, like 1985's, asks nothing.
 - **Walk into an evil creature in Britannia to attack it**, on foot or
   horseback, or sail into one - a pirate ship, a sea creature - the ship
   faces (2026-12-06, as Ultima V's ship; facing another way, the press
