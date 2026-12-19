@@ -6630,9 +6630,15 @@
    */
   B.useSettings = async (set) => {
     const { saveOptions } = await import('/src/game/settings.ts');
+    // The settings that lay the screen out (pause.ts screenOf): changed, the screen laid out again as the Pause menu
+    // does (play.ts relayout) - else the other interface's panel line was left under the new one (2026-12-19: the
+    // food line twice after Enhanced -> Retro, in the bot's screenshots alone).
+    const screen = () => [g.options.tileSet, g.options.tiles, g.options.font].join();
+    const was = screen();
     Object.assign(g.options, set);
     saveOptions(g.options);
     g.hooks.applyOptions?.(g.options);
+    if (g.inPlay && screen() !== was) await g.play?.relayout?.();
     g.play?.settingChanged?.();
     U.play?.refresh?.();
     const held = settingsHeld(set);
