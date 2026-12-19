@@ -2,9 +2,9 @@
 
 ![Ultima IV: Quest of the Avatar, 1985 to 2026 - Lord British's castle by the sea, the Avatar at its gate, in the Remastered look](docs/banner.png)
 
-*A new engine for the 1985 MS-DOS game, in TypeScript, for the browser,
+_A new engine for the 1985 MS-DOS game, in TypeScript, for the browser,
 the desktop, the Steam Deck and Android. Like OpenMW for Morrowind, it
-ships none of the PC game: it plays your own copy.*
+ships none of the PC game: it plays your own copy._
 
 **Play it:** <https://synthwave-pixel.github.io/ultima4/>
 
@@ -103,7 +103,7 @@ Cloud: a beta, not yet tested for Ultima IV. See [Steam](docs/u4-steam.md).
    home folder or `~/Applications`.
 2. Make it executable (`chmod +x ultima4-sp-x86_64.AppImage`) and run it.
    It updates itself.
-3. On Ubuntu 22.04 or newer (Mint, Pop!_OS...), if it won't start:
+3. On Ubuntu 22.04 or newer (Mint, Pop!\_OS...), if it won't start:
    `sudo apt install libfuse2t64` (`libfuse2` before 24.04).
 
 Prefer Flatpak? One line installs it, and it updates with your other
@@ -177,15 +177,15 @@ do where you stand, B backs out, and every question is a list to choose
 from. A keyboard works as a controller, its keys laid out as an emulator
 lays them (Z is A, X is B):
 
-| Controller | Keyboard | What it does |
-|---|---|---|
-| D-pad, left stick | Arrows, W A S D | Walk; move through a menu |
-| A | Enter, Z | Open the menu of what you can do here; choose |
-| B | Space, X (Escape in a menu) | Back out; at the prompt, pass a turn |
-| X | Q, C, / | Attack: in a fight, the foe marked for it (Fire aboard a ship) |
-| LB, RB | [ and ] | In a fight, the next foe; at an aim, the next target |
-| Y | E, V, Y, . (full stop) | Cast; in the Journal, a hint |
-| Start, Select | Escape at the prompt | Pause menu |
+| Controller        | Keyboard                    | What it does                                                   |
+| ----------------- | --------------------------- | -------------------------------------------------------------- |
+| D-pad, left stick | Arrows, W A S D             | Walk; move through a menu                                      |
+| A                 | Enter, Z                    | Open the menu of what you can do here; choose                  |
+| B                 | Space, X (Escape in a menu) | Back out; at the prompt, pass a turn                           |
+| X                 | Q, C, /                     | Attack: in a fight, the foe marked for it (Fire aboard a ship) |
+| LB, RB            | [ and ]                     | In a fight, the next foe; at an aim, the next target           |
+| Y                 | E, V, Y, . (full stop)      | Cast; in the Journal, a hint                                   |
+| Start, Select     | Escape at the prompt        | Pause menu                                                     |
 
 A name is typed. Classic input (System, with a keyboard) makes every
 command a letter again, as in 1985.
@@ -239,13 +239,13 @@ checked line by line against the Apple II original. Everything new is
 optional. [What is new, in full](docs/u4-features.md) has the whole list;
 the highlights:
 
-- **Two interfaces and eight looks.** The *Enhanced* interface (the
+- **Two interfaces and eight looks.** The _Enhanced_ interface (the
   default) redraws the screen at four times the EGA's size, with the
-  port's conveniences; *Retro* is the 1985 screen, in its frame and
-  lettering. *Remastered* (Enhanced only) draws Britannia in the port's own
-  tiles; *PC EGA* and *PC CGA* are 1985's, from your files; *Upgrade VGA*
-  is the Ultima IV Upgrade's, where your copy has it (GOG's); *Apple
-  Color*, *Apple //e*, *Apple //c* and *C64* are Ultima IV as the other
+  port's conveniences; _Retro_ is the 1985 screen, in its frame and
+  lettering. _Remastered_ (Enhanced only) draws Britannia in the port's own
+  tiles; _PC EGA_ and _PC CGA_ are 1985's, from your files; _Upgrade VGA_
+  is the Ultima IV Upgrade's, where your copy has it (GOG's); _Apple
+  Color_, _Apple //e_, _Apple //c_ and _C64_ are Ultima IV as the other
   computers drew it.
 - **Music.** The Ultima IV Upgrade's music plays where the Upgrade played
   it (the DOS game had none), in a soundtrack of your choice - Classical,
@@ -347,6 +347,45 @@ the player's own copy.
   Attribution 3.0.
 
 ## Changes
+
+### v1.0.15
+
+A pre-release for testers: the apps for Windows, macOS, Linux and Android;
+the web game is not updated with this release.
+
+- **Karma, reworked for Story and Modern**: a new scale from 0, where
+  talk, actions and deeds each fill their share of a virtue; the always
+  and never questions and the Avatar's questions no longer cost, and
+  companions' questions carry none; each dungeon taken to its bottom is
+  a Valor deed, and Spirituality's shrines and moongates count double.
+  The journal lists each wrong with its cost and remedy. Classic keeps
+  1985's karma and sends you to Hawkwind.
+- **Experience, reworked for Story and Modern**: Story now shares each
+  kill across the party as Modern does; the quest's milestones pay a
+  part of each member's own level, about three levels in all whenever
+  they are done; Story's companions join by the whole party's
+  experience. Experience stops at 6,400, the eighth level, in every
+  mode.
+- **The runes** (Enhanced): at an elevation the rune glows and its
+  letter joins INFINITY under it; Remastered fades round it.
+- **Ship help** (Story and Modern): a party on the coast with no ship
+  near is sent a pirate to take one from.
+- **Playtest fixes**: the pubs offer their house spirit and its rumour
+  (Story and Modern); cannon fire is drawn on the map; Solo brings the
+  party out of a beaten room and the ground's harm no longer ends it;
+  rooms stay cleared for the whole trip below (Story and Modern); the
+  fight menu leads with Attack and Ready opens on the weapon held; Cast
+  (Winds) leads the menu aloft and Get chest wherever a chest is near;
+  a held direction keeps a gallop going; the ankh shows partial
+  Avatarhood; journal places count only the answers that tell a clue;
+  camping on mandrake or nightshade can wait for the new moons; a
+  room's remains are drawn as a body to keep off in Remastered.
+- **Looks**: the CGA, C64, Apple and Upgrade looks use their own
+  pictures for the title, the story, the visions and the ending; the
+  retro looks letter and frame in their machines' colours.
+- **Settings**: a game's settings are kept with its character, the
+  machine's with the device; Thine Adventure offers a preset of every
+  setting.
 
 ### v1.0.14
 
