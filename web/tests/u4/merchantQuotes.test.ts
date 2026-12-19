@@ -74,7 +74,16 @@ const VISITS: Visit[] = [
   { kind: 'armour', loc: BRITAIN, script: ['Buy', 'Leather 200gp'], setup: (g) => void (g.s.gold = 0) },
   { kind: 'horses', loc: PAWS, script: ['Yes', 'Yes'], setup: (g) => void (g.s.gold = 1000) },
   { kind: 'food', loc: BRITAIN, script: ['Yes', K.Up, Pad.A, 'No'], setup: (g) => void (g.s.gold = 100) },
-  { kind: 'pub', loc: BRITAIN, script: ['Food', K.Up, K.Up, Pad.A, 'No'], setup: (g) => void (g.s.gold = 10) },
+  // (The pub's visits in Classic: 1985's ale and question - Story and Modern pour a house spirit, provisions.test.)
+  {
+    kind: 'pub',
+    loc: BRITAIN,
+    script: ['Food', K.Up, K.Up, Pad.A, 'No'],
+    setup: (g) => {
+      g.options.rules = 'classic';
+      g.s.gold = 10;
+    },
+  },
   { kind: 'reagents', loc: MOONGLOW, script: ['No'] },
   { kind: 'guild', loc: DEN, script: ['No'] },
   {
@@ -133,6 +142,7 @@ const LONGER: Visit[] = [
     loc: BRITAIN,
     script: ['Ale', K.Right, K.Right, Pad.A, 'Black stone', 'No'],
     setup: (g) => {
+      g.options.rules = 'classic';
       g.s.gold = 100;
       g.words.add('black stone');
     },

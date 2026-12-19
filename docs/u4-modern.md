@@ -75,6 +75,23 @@ still so: nothing in Modern requires you to look at how you stand.
   peace, as it does that unasked; a wrong is a debt that atonement at the virtue's shrine always
   repays, so no Eighth is ever out of reach. Classic keeps 1985's numbers.
 
+## The pubs: a house spirit, not a bribe
+
+In 1985 a pub's rumour was bought by tipping the barkeep, naming the topic,
+and paying more until his memory cleared. He never named a price, and a
+player could give a coin at a time until it was enough: a guessing game
+that only cost patience, or gold paid past the price. It is also an odd
+errand for someone on the path to Avatarhood.
+
+Modern and Story pour each pub's house spirit instead, at the rumour's
+price, and the barkeep tells the rumour over it. Each name is a nod to the
+rumour it loosens: Moongate Mead in Britain, Celestial Spirits in Jhelom,
+Stone Wheat Lager in Trinsic, Harvest Cider in Paws, Skull Rum in
+Buccaneer's Den and Night Fairy in Vesper. The menu offers it before the
+party has heard of the topic, so a pub's rumour is never out of reach for
+want of the word. Each pub still knows its own rumour alone, as on the
+Apple II. Classic keeps 1985's ale, tip and haggle.
+
 ## What Modern does not change
 
 The map, the people and what they say, the quest's steps and its puzzles,

@@ -2,9 +2,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
+import { flow } from '../../src/u4/game/journal.ts';
 import { talkTo } from '../../src/u4/game/talk.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
 import { steps, u4Files } from './helpers.ts';
+import { script } from './menuScript.ts';
 import { atShop, fakeView, said } from './shopHelpers.ts';
 
 const data = loadU4Data(u4Files());
@@ -12,7 +14,11 @@ beforeAll(() => useLexicon(u4Lexicon(data)));
 
 const MOONGLOW = 5;
 const BRITAIN = 6;
+const JHELOM = 7;
+const TRINSIC = 10;
+const PAWS = 13;
 const DEN = 14;
+const VESPER = 15;
 const [HONESTY, JUSTICE, HONOR] = [0, 3, 5];
 
 describe('the grocer (SHP_food)', () => {
@@ -43,9 +49,16 @@ describe('the grocer (SHP_food)', () => {
   });
 });
 
-describe('the pub (SHP_pub)', () => {
+describe('the pub in Classic (SHP_pub): 1985’s ale, its question and more gold', () => {
+  /** The pub of place `loc` under Classic's rules (Story and Modern pour the house spirit: below). */
+  const atPub = (loc: number) => {
+    const at = atShop(data, loc, 'pub');
+    at.g.options.rules = 'classic';
+    return at;
+  };
+
   it('serves plates of its specialty, a ration each', async () => {
-    const { g, p, dir } = atShop(data, BRITAIN, 'pub');
+    const { g, p, dir } = atPub(BRITAIN);
     g.s.gold = 10;
     g.s.food = 0;
     steps(g, p, ['Food', K.Up, K.Up, Pad.A, 'No']);
@@ -57,14 +70,14 @@ describe('the pub (SHP_pub)', () => {
   });
 
   it('tells its own rumour for its price, to a party that knows to ask', async () => {
-    const { g, p, dir } = atShop(data, BRITAIN, 'pub');
+    const { g, p, dir } = atPub(BRITAIN);
     g.s.gold = 100;
     // Not yet heard of: not offered.
     steps(g, p, ['Ale', K.Right, K.Right, Pad.A, Pad.B, 'No']);
     await talkTo(g, dir, fakeView());
     expect(g.menuShown).toBeNull();
     expect(said(p)).toMatch(/'Fraid I can't help ya there friend!/);
-    const known = atShop(data, BRITAIN, 'pub');
+    const known = atPub(BRITAIN);
     known.g.s.gold = 100;
     known.g.words.add('black stone');
     steps(known.g, known.p, ['Ale', K.Right, K.Right, Pad.A, 'Black stone', 'No']);
@@ -77,7 +90,7 @@ describe('the pub (SHP_pub)', () => {
   });
 
   it('asks more gold where the rumour costs more', async () => {
-    const { g, p, dir } = atShop(data, BRITAIN, 'pub');
+    const { g, p, dir } = atPub(BRITAIN);
     g.s.gold = 100;
     g.words.add('black stone');
     steps(g, p, ['Ale', K.Up, K.Up, K.Up, Pad.A, 'Black stone', K.Right, K.Up, K.Up, K.Up, K.Up, Pad.A, 'No']);
@@ -88,7 +101,7 @@ describe('the pub (SHP_pub)', () => {
   });
 
   it('cannot help with another pub’s topic, the gold spent (the Apple II’s)', async () => {
-    const { g, p, dir } = atShop(data, BRITAIN, 'pub');
+    const { g, p, dir } = atPub(BRITAIN);
     g.s.gold = 100;
     g.words.add('sextant');
     steps(g, p, ['Ale', K.Right, K.Right, K.Right, Pad.A, 'Sextant', 'No']);
@@ -99,13 +112,13 @@ describe('the pub (SHP_pub)', () => {
   });
 
   it('says Won’t pay for an ale under 2, and serves three at most', async () => {
-    const { g, p, dir } = atShop(data, BRITAIN, 'pub');
+    const { g, p, dir } = atPub(BRITAIN);
     g.s.gold = 100;
     steps(g, p, ['Ale', K.Down, Pad.A]);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/Won't pay, eh\. Ya scum, be gone fore ey call the guards!/);
     expect(g.s.gold).toBe(100);
-    const drunk = atShop(data, BRITAIN, 'pub');
+    const drunk = atPub(BRITAIN);
     drunk.g.s.gold = 100;
     steps(drunk.g, drunk.p, ['Ale', Pad.A, 'Yes', 'Ale', Pad.A, 'Yes', 'Ale', Pad.A, 'Yes', 'Ale']);
     await talkTo(drunk.g, drunk.dir, fakeView());
@@ -115,13 +128,93 @@ describe('the pub (SHP_pub)', () => {
   });
 
   it('says the party has not the gold for an ale under 2gp held, not that it will not pay', async () => {
-    const { g, p, dir } = atShop(data, BRITAIN, 'pub');
+    const { g, p, dir } = atPub(BRITAIN);
     g.s.gold = 1;
     steps(g, p, ['Ale']);
     await talkTo(g, dir, fakeView());
     expect(said(p)).toMatch(/It seems that you have not the gold\. Good Day!/);
     expect(said(p)).not.toMatch(/Won't pay/);
     expect(g.s.gold).toBe(1);
+  });
+});
+
+describe('the pub in Story and Modern: Food, Ale, or the house spirit and its rumour (the owner’s, 2026-12-18)', () => {
+  /** Each pub town, its pub's index (D_5F34's order) and its house spirit. */
+  const PUBS: [loc: number, shop: number, spirit: string][] = [
+    [BRITAIN, 0, 'Moongate Mead'],
+    [JHELOM, 1, 'Celestial Spirits'],
+    [TRINSIC, 2, 'Stone Wheat Lager'],
+    [PAWS, 3, 'Harvest Cider'],
+    [DEN, 4, 'Skull Rum'],
+    [VESPER, 5, 'Night Fairy'],
+  ];
+  const pub = data.exe.shops.pub;
+  const flat = (t: string): string => t.replace(/\s+/g, ' ').trim();
+
+  it('offers Food, Ale at 2gp and the house spirit at its rumour’s price, in every pub town', async () => {
+    for (const rules of ['story', 'modern'] as const)
+      for (const [loc, shop, spirit] of PUBS) {
+        const { g, p, dir } = atShop(data, loc, 'pub');
+        g.options.rules = rules;
+        g.s.gold = 200;
+        const seen = script(g, p, [Pad.B]);
+        await talkTo(g, dir, fakeView());
+        const menu = seen[0];
+        expect(menu.labels[0], spirit).toBe('Food');
+        expect(menu.labels[1], spirit).toMatch(/^Ale\s+2gp$/);
+        expect(menu.labels[2], spirit).toMatch(new RegExp(`^${spirit}\\s+${pub.rumourPrices[shop]}gp$`));
+        expect(menu.labels).toHaveLength(3);
+      }
+  });
+
+  it('pours the spirit for its price and tells the pub’s rumour, the journal taking it down by the keeper', async () => {
+    for (const rules of ['story', 'modern'] as const) {
+      const { g, p, dir } = atShop(data, JHELOM, 'pub');
+      g.options.rules = rules;
+      g.s.gold = 100;
+      script(g, p, ['Celestial Spirits 30gp', 'No']);
+      await talkTo(g, dir, fakeView());
+      expect(g.s.gold).toBe(70);
+      expect(said(p)).toContain(flat(`${pub.keepers[1]}${pub.lines.says}${pub.rumours[1]}`));
+      expect(said(p)).not.toContain(flat(pub.lines.foggy)); // no more gold asked
+      expect(g.journal.notes).toMatchObject([{ who: pub.keepers[1], text: flow(pub.rumours[1]) }]);
+    }
+  });
+
+  it('serves an ale for 2gp: no dial, no question, no rumour', async () => {
+    const { g, p, dir } = atShop(data, JHELOM, 'pub');
+    g.options.rules = 'story';
+    g.s.gold = 100;
+    script(g, p, ['Ale 2gp', 'No']);
+    await talkTo(g, dir, fakeView());
+    expect(g.s.gold).toBe(98);
+    expect(said(p)).not.toContain(flat(pub.lines.know));
+    expect(said(p)).not.toContain(flat(pub.rumours[1]));
+  });
+
+  it('greys what the party cannot afford: the spirit under its price, the ale under 2gp', async () => {
+    for (const [gold, enabled] of [
+      [29, [true, true, false]],
+      [1, [true, false, false]],
+    ] as const) {
+      const { g, p, dir } = atShop(data, JHELOM, 'pub');
+      g.options.rules = 'story';
+      g.s.gold = gold;
+      const seen = script(g, p, [Pad.B]);
+      await talkTo(g, dir, fakeView());
+      expect(seen[0].enabled).toEqual(enabled);
+      expect(g.s.gold).toBe(gold);
+    }
+  });
+
+  it('counts the spirit among the three drinks a visit serves', async () => {
+    const { g, p, dir } = atShop(data, BRITAIN, 'pub');
+    g.options.rules = 'modern';
+    g.s.gold = 100;
+    script(g, p, ['Moongate Mead 20gp', 'Yes', 'Ale 2gp', 'Yes', 'Ale 2gp', 'Yes', 'Ale 2gp']);
+    await talkTo(g, dir, fakeView());
+    expect(said(p)).toContain(flat(`${pub.keepers[0]}${pub.lines.tooMany}`));
+    expect(g.s.gold).toBe(76);
   });
 });
 

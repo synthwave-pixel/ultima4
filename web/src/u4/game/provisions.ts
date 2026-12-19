@@ -49,6 +49,21 @@ const MOST_ALES = 3;
 /** What an ale costs, and what buys a rumour's asking. */
 const ALE = 2;
 const ASKING = 3;
+/**
+ * Story and Modern's house spirits (the owner's, 2026-12-18: playtest F02), each pub's by D_5F34's order - Britain,
+ * Jhelom, Trinsic, Paws, the Den, Vesper - each name a nod to the rumour it loosens. Poured at the rumour's price
+ * (D_5EF8), in place of 1985's tip, question and more gold: the barkeep tells the pub's own rumour over it.
+ */
+export const HOUSE_SPIRITS: readonly string[] = [
+  'Moongate Mead',
+  'Celestial Spirits',
+  'Stone Wheat Lager',
+  'Harvest Cider',
+  'Skull Rum',
+  'Night Fairy',
+];
+/** A line the party has not the gold for: greyed, the bar resting on it, its note why. */
+const SHORT = 'Not enough gold.';
 /* The karma of a purchase (+2 honesty, justice and honor) and of a short payment (-4 each, the Apple II's whatever the
    shortfall, SHP4.s:167-176): virtue.ts's DEEDS, reagents and reagentsShort. */
 /** The guild's sextant: item D, which its list does not name (the pub's word for it, D_5F34[1]). */
@@ -207,27 +222,78 @@ async function ale(g: U4Game, view: ShopView | null, shop: number, drinks: { n: 
   return (await yesNo(g)) === true ? 'again' : 'leave';
 }
 
-/** SHP_pub: Food or Ale, round again till the party has had enough. */
+/**
+ * Story and Modern's drinks (the owner's, 2026-12-18): an ale at 2gp, or the house spirit at the rumour's price and the
+ * pub's rumour told over it - no dial, no question, no more gold; three a visit, as 1985's ales.
+ */
+async function poured(g: U4Game, view: ShopView | null, shop: number, drinks: { n: number }, spirit: boolean): Promise<'again' | 'leave'> {
+  const t = g.data.exe.shops.pub;
+  const l = t.lines;
+  const keeper = t.keepers[shop];
+  if (drinks.n === MOST_ALES) {
+    await sayAs(g, `${keeper}${l.tooMany}`);
+    return 'leave';
+  }
+  drinks.n++;
+  pay(g, view, spirit ? t.rumourPrices[shop] : ALE);
+  const before = mark(g);
+  trade(g);
+  if (spirit) {
+    await tinted(g, before, () => narrate(g, `A glass of ${HOUSE_SPIRITS[shop]} is poured, and the barkeep leans close.`));
+    // As 1985 told it, after the keeper's name and "says" (journal.ts takes it down by them).
+    await sayAs(g, `${keeper}${l.says}${t.rumours[shop]}`);
+  } else await tinted(g, before, () => narrate(g, 'A mug of ale is poured, with a grin.'));
+  await say(g, l.anythin);
+  return (await yesNo(g)) === true ? 'again' : 'leave';
+}
+
+/** The drinks' menu in Story and Modern: Food, Ale and the house spirit, priced, what the gold does not reach greyed. */
+function drinkLines(g: U4Game, shop: number): Item[] {
+  const price = g.data.exe.shops.pub.rumourPrices[shop];
+  const spirit = HOUSE_SPIRITS[shop];
+  const [ale, house] = priced(
+    g,
+    [
+      ['Ale', ALE],
+      [spirit, price],
+    ],
+    true,
+  );
+  const short = (cost: number): Partial<Item> => (g.s.gold < cost ? { enabled: false, note: SHORT } : {});
+  return [
+    { label: 'Food', key: letter('F') },
+    { label: ale, key: letter('A'), ...short(ALE) },
+    { label: house, key: letter(spirit[0]), ...short(price) },
+  ];
+}
+
+/**
+ * SHP_pub: Food or Ale, round again till the party has had enough - in Story and Modern, Food, Ale or the house spirit
+ * and its rumour (poured).
+ */
 export const pub: Shop = async (g, view) => {
   const t = g.data.exe.shops.pub;
   const l = t.lines;
   const shop = shopIndex(g, t.byPlace);
   const keeper = t.keepers[shop];
   const drinks = { n: 0 };
+  const house = g.options.rules !== 'classic';
   await sayAs(g, `${keeper}${l.welcome}${t.names[shop]}`);
   for (;;) {
     await sayAs(g, `${keeper}${l.whatll}`);
-    const i = await ask(g, 'Food or Ale', [
-      { label: 'Food', key: letter('F') },
-      { label: 'Ale', key: letter('A') },
-    ]);
+    const i = house
+      ? await ask(g, 'Food or Drink', drinkLines(g, shop))
+      : await ask(g, 'Food or Ale', [
+          { label: 'Food', key: letter('F') },
+          { label: 'Ale', key: letter('A') },
+        ]);
     // Space or Escape: gone without a word (as the PC).
     if (i < 0) return;
     if (i === 0) {
       if (await plates(g, view, shop)) break;
       await say(g, l.hereYe);
       if ((await yesNo(g)) !== true) break;
-    } else if ((await ale(g, view, shop, drinks)) === 'leave') break;
+    } else if ((house ? await poured(g, view, shop, drinks, i === 2) : await ale(g, view, shop, drinks)) === 'leave') break;
   }
   await say(g, l.bye);
 };
