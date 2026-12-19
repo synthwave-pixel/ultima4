@@ -79,7 +79,9 @@ export function attackRisk(g: U4Game): number[] {
 
 /**
  * C_7DFE: the one in `slot` taken off the map for the fight - its talk too (the remaster's fix: the PC kept it, and a
- * chest left in its place could be talked to); where it stood, and the ground under it (D_946C).
+ * chest left in its place could be talked to); where it stood, and the ground under it (D_946C). The party's own horse
+ * left in the place, fought, is gone for good, won or fled, as every foe fought: no longer waiting by the gate
+ * (town.ts outsideWith; playtest F17).
  */
 export function takeFromMap(g: U4Game, slot: number): { tile: number; from: FoeFrom } {
   const n = g.monsters;
@@ -87,6 +89,7 @@ export function takeFromMap(g: U4Game, slot: number): { tile: number; from: FoeF
   const ground = g.town ? g.town.map[y * 32 + x] : worldTile(g.world, x, y);
   const tile = n.baseTile[slot];
   [n.tile[slot], n.baseTile[slot], n.movement[slot], n.talk[slot]] = [0, 0, 0, 0];
+  if (g.town?.left?.slot === slot) g.town.left = null;
   return { tile, from: { slot, x, y, ground } };
 }
 

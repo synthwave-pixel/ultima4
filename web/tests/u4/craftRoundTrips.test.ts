@@ -4,6 +4,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { BALLOON, HORSE_E, HORSE_W, ON_FOOT, SHIP_W, walkable } from '../../src/u4/game/move.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
+import { takeFromMap } from '../../src/u4/game/attack.ts';
 import { isCraft } from '../../src/u4/game/slots.ts';
 import { parseU4, restoreU4, serializeU4 } from '../../src/u4/game/saves.ts';
 import { enter, klimb, leave } from '../../src/u4/game/town.ts';
@@ -140,6 +141,23 @@ describe('a horse left in a town, saved there', () => {
     const back = party().g;
     restoreU4(back, parseU4(JSON.stringify(serializeU4(g))));
     expect(crafts(back).length).toBe(before);
+  });
+});
+
+describe('a horse left in a town, then fought', () => {
+  it('is gone for good, won or fled: none waits outside by the gate (playtest F17, issue #12)', async () => {
+    const { g } = party();
+    [g.s.x, g.s.y] = g.data.exe.places[5];
+    g.s.transport = HORSE_W;
+    enter(g, () => {});
+    const outside = crafts(g).length - 1; // the horse ridden in, not outside
+    await choose(g, 'Dismount');
+    const slot = g.town!.left!.slot;
+    takeFromMap(g, slot); // the fight begun (C_7DFE): the horse off the map, as every foe fought
+    expect(g.town!.left).toBeNull();
+    leave(g, () => {});
+    expect(crafts(g).filter((c) => c === 'horse')).toEqual([]);
+    expect(crafts(g).length).toBe(outside);
   });
 });
 
