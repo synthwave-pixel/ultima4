@@ -67,7 +67,8 @@ export function debtOf(rec: KarmaRecord, v: number): number {
  * Part `pool` of virtue v. `once`: the weighted points of every done source not incidental (late, bonus and bonus pays
  * too); `incidental`: the done incidental sources' and, for actions, the repeatables counted. `offered` leaves out late,
  * bonus and incidental sources and the Avatar's own class companion (who never joins); `open` is the offered still
- * neither done nor forfeit. A bar of 0 (nothing offered, or nothing held and nothing left) reads full.
+ * neither done nor forfeit. A bar of 0 (nothing offered, or nothing held and nothing left) reads full. A done source's
+ * boost pays (sources.ts boostPays) lift the part toward full, never past it.
  */
 function fillOf(
   rec: KarmaRecord,
@@ -83,8 +84,11 @@ function fillOf(
   let incidental = 0;
   let offered = 0;
   let open = 0;
+  let boost = 0;
   for (const s of src.all) {
     if (s.pool !== pool) continue;
+    const lift = s.boostPays?.find(([pv]) => pv === v);
+    if (lift && done.has(s.id)) boost += lift[1] * (s.weight ?? 1);
     // A bonus pay (Humility's of the bell, book and candle): held, in no offer.
     const extra = s.bonusPays?.find(([pv]) => pv === v);
     if (extra && done.has(s.id)) once += extra[1] * (s.weight ?? 1);
@@ -103,7 +107,9 @@ function fillOf(
     for (const [kind, pays] of Object.entries(REPEATS) as [Repeatable, (typeof REPEATS)[Repeatable]][])
       for (const [pv, pts] of pays) if (pv === v) incidental += (rec.counts[kind] ?? 0) * pts;
   const bar = Math.min(BAR * offered, once + open);
-  const fill = bar > 0 ? Math.min(OVERFLOW, once / bar + Math.min(INCIDENTAL, incidental / bar, Math.max(0, 1 - once / bar))) : 1;
+  // The part's own points, lifted by its boosts as far as full and no further.
+  const ownFill = bar > 0 ? (once >= bar ? once / bar : Math.min(1, (once + boost) / bar)) : 1;
+  const fill = bar > 0 ? Math.min(OVERFLOW, ownFill + Math.min(INCIDENTAL, incidental / bar, Math.max(0, 1 - ownFill))) : 1;
   return { once, incidental, offered, open, bar, fill };
 }
 

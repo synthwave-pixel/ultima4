@@ -144,10 +144,12 @@ describe('the karma model (karma/model.ts)', () => {
     const r1 = readVirtue(rec, syn, VALOR, NONE);
     expect(r1.deed).toMatchObject({ once: 2, offered: 4, open: 4 });
     expect(r1.deed.fill).toBeCloseTo(0.75);
-    // The real table's spells weigh a third: a spell first cast fills a third of what a moongate does.
+    // The real table's spells weigh a third: a spell first cast fills a third of what a reagent first mixed does (a
+    // moongate, twice that: its bonus).
     const fillBy = (id: string): number => readVirtue({ ...record(), done: [id] }, real, 6, PALADIN).action.fill;
     expect(fillBy('a:spell:0')).toBeGreaterThan(0);
-    expect(fillBy('a:spell:0') / fillBy('a:gate:0')).toBeCloseTo(1 / 3);
+    expect(fillBy('a:spell:0') / fillBy('a:mix:0')).toBeCloseTo(1 / 3);
+    expect(fillBy('a:gate:0') / fillBy('a:mix:0')).toBeCloseTo(2);
   });
 
   it("counts a source's bonus pays in the held of the virtue they pay, never in its offer", () => {
@@ -181,5 +183,28 @@ describe('the karma model (karma/model.ts)', () => {
     expect(r.word.bar).toBe(r.word.once);
     expect(r.word.fill).toBe(1);
     expect(r.word.share).toBe(20);
+  });
+});
+
+describe("Spirituality's shrine cycles and moongates (the owner's, 2026-12-18)", () => {
+  it('pays each twice over toward full, the bar unchanged: the sixteen fill the part with no spell cast', () => {
+    const SPIRITUALITY = 6;
+    const rec = record();
+    const before = readVirtue(rec, real, SPIRITUALITY, HONESTY).action;
+    rec.done.push('a:gate:0', 'a:shrine:3');
+    const after = readVirtue(rec, real, SPIRITUALITY, HONESTY).action;
+    expect(after.once - before.once).toBe(2);
+    expect((after.fill - before.fill) * after.bar).toBeCloseTo(4);
+    expect([after.offered, after.bar]).toEqual([before.offered, before.bar]);
+    for (let i = 0; i < 8; i++) rec.done.push(`a:gate:${i}`, `a:shrine:${i}`);
+    rec.done = [...new Set(rec.done)];
+    expect(readVirtue(rec, real, SPIRITUALITY, HONESTY).action.fill).toBe(1);
+  });
+
+  it('never lifts a part past full: the cushion is its own points alone', () => {
+    const SPIRITUALITY = 6;
+    const every = real.all.filter((s) => s.pool === 'action' && s.pays.some(([pv]) => pv === SPIRITUALITY)).map((s) => s.id);
+    const r = readVirtue({ ...record(), done: every }, real, SPIRITUALITY, HONESTY).action;
+    expect(r.fill).toBeCloseTo(r.once / r.bar);
   });
 });

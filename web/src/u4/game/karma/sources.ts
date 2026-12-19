@@ -50,6 +50,12 @@ export interface Source {
    * and candle, the virtue of no principle (the owner's, 2026-11-30).
    */
   bonusPays?: readonly Pay[];
+  /**
+   * What it pays besides toward its part's full, and never past it (karma/model.ts): a bump that leaves the bar where it
+   * was and the cushion past full to the part's own points - Spirituality's shrine cycles and moongates (the owner's,
+   * 2026-12-18), so that no part fills the meter in another's place.
+   */
+  boostPays?: readonly Pay[];
   /** The port's own words for it (the journal's hints, the report). */
   label: string;
   /** The place (1-16) it is had in. */
@@ -493,14 +499,18 @@ export function buildSources(data: U4Data): Sources {
   for (let where = 1; where <= PLACES; where++)
     if (SHOP_KINDS.some((k) => shops[k].byPlace[where - 1] > 0))
       act(`trade:${where}`, [[HONESTY, 1]], `An honest trade: ${placeName(where)}`, { where, incidental: true });
+  // A shrine's cycle and a moongate travelled each pay 1 besides toward the part's full (boostPays; the owner's,
+  // 2026-12-18): worth twice a mixed reagent on the way to full, the bar where it was - the sixteen fill Spirituality's
+  // actions with no spell cast.
+  const twice = { boostPays: [[SPIRITUALITY, 1]] as const };
   for (let v = 0; v < 8; v++) {
-    act(`shrine:${v}`, [[SPIRITUALITY, 1]], `A cycle at the Shrine of ${virtueName(v)}`);
+    act(`shrine:${v}`, [[SPIRITUALITY, 1]], `A cycle at the Shrine of ${virtueName(v)}`, twice);
   }
   act('hawkwind', [[SPIRITUALITY, 4]], "Hawkwind's counsel first heard");
   for (let r = 0; r < REAGENTS; r++) act(`mix:${r}`, [[SPIRITUALITY, 1]], `A reagent first mixed: ${data.exe.reagentNames[r]}`);
   for (let s = 0; s < SPELLS; s++)
     act(`spell:${s}`, [[SPIRITUALITY, 1]], `A spell first cast: ${data.exe.spellNames[s]}`, { weight: 1 / 3 });
-  for (let n = 0; n < GATES; n++) act(`gate:${n}`, [[SPIRITUALITY, 1]], `A moongate first travelled (${n})`);
+  for (let n = 0; n < GATES; n++) act(`gate:${n}`, [[SPIRITUALITY, 1]], `A moongate first travelled (${n})`, twice);
   const names = data.exe.monsterNames;
   for (const c of UNDEAD) act(`undead:${tileOf(names, c)}`, [[SPIRITUALITY, 1]], `The undead first beaten: ${c}`);
   for (const c of STRONGEST) act(`strong:${tileOf(names, c)}`, [[VALOR, 1]], `The strongest first beaten: ${c}`);

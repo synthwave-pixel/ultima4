@@ -46,8 +46,9 @@ export function virtueWorking(
   for (const s of src.all) {
     const own = s.pays.find(([pv]) => pv === v);
     const extra = s.bonusPays?.find(([pv]) => pv === v);
-    const pay = own ?? extra;
-    if (!pay) continue;
+    const lift = s.boostPays?.find(([pv]) => pv === v);
+    if (!own && !extra) continue;
+    const pts = (own?.[1] ?? 0) + (extra?.[1] ?? 0) + (lift?.[1] ?? 0);
     const state = rec.done.includes(s.id) ? 'done' : rec.forfeit.includes(s.id) ? 'forfeit' : 'open';
     const notes = [
       s.pool,
@@ -55,7 +56,7 @@ export function virtueWorking(
       ...(s.incidental ? ['incidental'] : []),
       ...(s.late ? ['late'] : []),
     ].join(', ');
-    lines.push(`  [${state}] ${s.id} ${fig(pay[1] * (s.weight ?? 1))} (${notes}) ${s.label}`);
+    lines.push(`  [${state}] ${s.id} ${fig(pts * (s.weight ?? 1))} (${notes}) ${s.label}`);
   }
   return lines;
 }
