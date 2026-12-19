@@ -27,7 +27,8 @@ const stood = new WeakMap<U4Game, { scene: string; x: number; y: number }>();
  * A command asked for in a new scene breaks the keys held down (Ultima V's input.ts noteScene; the owner's,
  * 2026-11-27), so a direction held does not walk on into what comes next: a place entered or left, a floor of Lord
  * British's castle, a dungeon's level, a fight begun or ended, or a jump of more than a square (a moongate, a
- * whirlpool) - measured the short way round Britannia (256 squares) or a dungeon's level (8), which wrap.
+ * whirlpool) - measured the short way round Britannia (256 squares) or a dungeon's level (8), which wrap. A gallop's two
+ * squares are a step.
  */
 export function noteScene(g: U4Game): void {
   const s = g.s;
@@ -36,10 +37,12 @@ export function noteScene(g: U4Game): void {
   stood.set(g, { scene, x: s.x, y: s.y });
   if (!was) return;
   const wrap = g.outdoors ? 0x100 : g.inDungeon ? 8 : 0;
+  // A horse at a gallop goes two squares a command (move.ts): a step, not a jump (issue #13).
+  const reach = g.gallop ? 2 : 1;
   const near = (d: number): boolean => {
-    if (wrap === 0) return Math.abs(d) <= 1;
+    if (wrap === 0) return Math.abs(d) <= reach;
     const m = ((d % wrap) + wrap) % wrap;
-    return Math.min(m, wrap - m) <= 1;
+    return Math.min(m, wrap - m) <= reach;
   };
   const jumped = !g.inCombat && !(near(s.x - was.x) && near(s.y - was.y));
   if (jumped || scene !== was.scene) g.p.breakHolds?.();

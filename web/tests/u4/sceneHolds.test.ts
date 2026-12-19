@@ -4,7 +4,7 @@ import { useStore } from '../../src/game/keyStore.ts';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import type { U4Game } from '../../src/u4/game/game.ts';
 import { noteScene } from '../../src/u4/game/keyboardPad.ts';
-import { walkable } from '../../src/u4/game/move.ts';
+import { HORSE_E, walkable } from '../../src/u4/game/move.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { enter } from '../../src/u4/game/town.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -60,6 +60,26 @@ describe('keys held, at a new scene', () => {
   });
 });
 
+describe('keys held on a horse at a gallop (issue #13)', () => {
+  it('a direction held gallops on: two squares a command are no jump', async () => {
+    const { g, p } = party();
+    // A run of five squares of grass in Britannia, from its first.
+    const grass = (i: number): boolean => [0, 1, 2, 3, 4].every((d) => g.world[i + d] === 0x04);
+    const at = g.world.findIndex((_, i) => i % 256 < 250 && grass(i));
+    [g.s.x, g.s.y, g.s.transport] = [at % 256, Math.floor(at / 256), HORSE_E];
+    g.gallop = true;
+    g.monsters.baseTile.fill(0);
+    const breaks: number[] = [];
+    (p as { breakHolds?: () => void }).breakHolds = () => void breaks.push(g.s.x);
+    const keys = [K.Right, K.Right];
+    let i = 0;
+    p.next = () => (i < keys.length ? keys[i++] : undefined);
+    await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
+    expect(g.s.x).toBe((at % 256) + 4);
+    expect(breaks).toEqual([]);
+  });
+});
+
 describe('noteScene', () => {
   const at = () => {
     const { g, p } = party();
@@ -81,6 +101,29 @@ describe('noteScene', () => {
     (g as unknown as { battle: object | null }).battle = null;
     noteScene(g);
     expect(count()).toBe(2);
+  });
+
+  it('at a gallop two squares are a step, over the wrap of Britannia too; a moongate’s jump still lets them go', () => {
+    const { g, count } = at();
+    g.gallop = true;
+    g.s.x += 2;
+    noteScene(g);
+    expect(count()).toBe(0);
+    [g.s.x, g.s.y] = [140, 60]; // a moongate
+    noteScene(g);
+    expect(count()).toBe(1);
+    g.gallop = false;
+    g.s.x += 2; // on foot two squares are a jump, as ever
+    noteScene(g);
+    expect(count()).toBe(2);
+    const wrap = at();
+    wrap.g.gallop = true;
+    wrap.g.s.x = 255;
+    noteScene(wrap.g);
+    expect(wrap.count()).toBe(1); // (from 100: a jump)
+    wrap.g.s.x = 1;
+    noteScene(wrap.g);
+    expect(wrap.count()).toBe(1);
   });
 
   it('a jump of more than a square lets them go - but not a step over the wrap of Britannia', () => {
