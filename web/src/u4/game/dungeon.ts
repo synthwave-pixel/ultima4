@@ -52,6 +52,11 @@ export interface DungeonState {
   levels: Uint8Array[];
   file: Dungeon;
   cleared: Set<number>;
+  /**
+   * Every dungeon's rooms left cleared this trip, by location, this one's `cleared` among them: kept through an altar
+   * room's sides, into the same dungeon read afresh or another and back (playtest F21), till the party climbs out.
+   */
+  trip: Map<number, Set<number>>;
 }
 
 /** Party.facing. */
@@ -241,10 +246,15 @@ export function ignite(g: U4Game, say: (text: string) => void): void {
   void playEffect(g, 'torch');
 }
 
-/** C_3E94: the dungeon's levels read afresh from its file, the creatures' table emptied (and every room filled again). */
-export function loadDungeon(g: U4Game): void {
+/**
+ * C_3E94: the dungeon's levels read afresh from its file, the creatures' table emptied (and every room filled again) -
+ * but for the rooms left cleared this `trip` (an altar room's side into a dungeon: combat.ts leaveRoom), kept.
+ */
+export function loadDungeon(g: U4Game, trip: Map<number, Set<number>> = new Map()): void {
   const file = readDungeon(g.data.files.get(`${DUNGEON_FILES[g.s.location - FIRST_DUNGEON]}.DNG`));
-  g.dungeon = { levels: file.levels.map((l) => l.slice()), file, cleared: new Set() };
+  const cleared = trip.get(g.s.location) ?? new Set<number>();
+  trip.set(g.s.location, cleared);
+  g.dungeon = { levels: file.levels.map((l) => l.slice()), file, cleared, trip };
   g.monsters = readNpcs(new Uint8Array(256));
 }
 

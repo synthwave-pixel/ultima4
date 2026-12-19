@@ -170,7 +170,11 @@ function trialGame(g: U4Game, unseen: Unseen): U4Game {
   h.options = { ...g.options, autoCombat: 'all' };
   h.monsters = structuredClone(g.monsters);
   h.outMonsters = g.outMonsters === g.monsters ? h.monsters : structuredClone(g.outMonsters);
-  if (g.dungeon) h.dungeon = { levels: g.dungeon.levels.map((l) => l.slice()), file: g.dungeon.file, cleared: new Set(g.dungeon.cleared) };
+  if (g.dungeon) {
+    const trip = new Map([...g.dungeon.trip].map(([loc, set]) => [loc, new Set(set)]));
+    const cleared = trip.get(g.s.location) ?? new Set(g.dungeon.cleared);
+    h.dungeon = { levels: g.dungeon.levels.map((l) => l.slice()), file: g.dungeon.file, cleared, trip };
+  }
   h.karma = structuredClone(g.karma);
   h.virtue = structuredClone(g.virtue);
   h.journal = structuredClone(g.journal);

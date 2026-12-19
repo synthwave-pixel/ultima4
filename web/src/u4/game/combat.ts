@@ -1314,8 +1314,15 @@ export function endFight(g: U4Game, view: CombatView, how: Ending): void {
  */
 export function roomLeft(g: U4Game, b: Battle, say: Say = () => {}): void {
   const r = b.room!;
-  if (r.began.length === 0 || b.foes.some((f) => f !== null)) return;
   if (g.options.rules === 'classic') return;
+  // A room of chests alone, every chest taken (playtest F20): kept emptied as a room cleared, none laid again (battle.ts
+  // roomField) - no valor nor kinds, no foe beaten in it.
+  if (r.began.length === 0) {
+    const laid = g.dungeon!.file.rooms[r.number]?.map.includes(CHEST);
+    if (laid && !b.field.includes(CHEST)) g.dungeon!.cleared.add(r.number);
+    return;
+  }
+  if (b.foes.some((f) => f !== null)) return;
   g.dungeon!.cleared.add(r.number);
   // The new model's (Story and Modern, once a trip as the room stays cleared): Valor for a room of evil foes cleared,
   // none fled (decision 6), and the kinds beaten in it - none for a room a cheat won.
@@ -1372,7 +1379,7 @@ function leaveRoom(g: U4Game, view: CombatView): void {
     if (crossing) say(DISORIENTED);
     say(w.intoDungeon);
     say(g.data.exe.placeNames[s.location - 1]);
-    loadDungeon(g);
+    loadDungeon(g, g.dungeon!.trip); // the rooms left cleared this trip kept (playtest F21)
     entered(g, s.location);
     // The new model's (karma/engine.ts): the dungeon led into first entered, and its level first reached there.
     dungeonEntered(g);

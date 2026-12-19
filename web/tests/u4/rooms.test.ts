@@ -420,6 +420,67 @@ describe('rooms left cleared (decision 5: Story and Modern; Classic refills)', (
     [it.g.s.x, it.g.s.y, it.g.s.z, it.g.s.facing] = [0, 1, 1, 0];
     expect(foesIn(beginRoom(it.g, () => {}))).toBe(0);
   });
+  it('keeps a room of chests alone, its chests all taken, emptied for the trip; one with a chest left is laid again (playtest F20)', () => {
+    for (const rules of ['modern', 'story', 'classic'] as Rules[])
+      for (const taken of [true, false]) {
+        const it = onRoom(1, 0, 1, 0);
+        it.g.options.rules = rules;
+        const room = it.g.dungeon!.file.rooms[1];
+        room.foeTile.fill(0); // no foes: chests alone
+        room.map[12] = 0x3c;
+        leaveRoom1(it, (b) => {
+          expect(b.room!.began).toEqual([]);
+          if (taken) b.field[12] = 0x16; // the chest opened (Get chest)
+        });
+        const again = beginRoom(it.g, () => {});
+        const emptied = taken && rules !== 'classic';
+        expect([rules, taken, again.field[12]]).toEqual([rules, taken, emptied ? 0x16 : 0x3c]);
+        // No valor, no kinds: no foes were beaten.
+        expect(it.said).not.toContain('Thy valor grows!');
+      }
+  });
+
+  it('keeps the rooms left cleared through an altar room’s sides, into the same dungeon or another and back (playtest F21)', () => {
+    // Hythloth's altar room cleared, left by its south side into Hythloth again, walked into again: still empty.
+    const same = onRoom(7, 1, 1, 2);
+    same.g.s.location = 0x17;
+    loadDungeon(same.g);
+    const b = beginRoom(same.g, () => {});
+    expect(foesIn(b)).toBeGreaterThan(0);
+    b.foes.fill(null);
+    b.party[0] = { x: 5, y: 10, prevX: 5, prevY: 10 };
+    stepMember(same.g, view(same.said), 0, 'S');
+    endFight(same.g, view(same.said), 'won');
+    same.g.battle = null;
+    expect(same.g.s.location).toBe(0x17);
+    [same.g.s.x, same.g.s.y, same.g.s.facing] = [1, 1, 1]; // back into it, going north
+    expect(foesIn(beginRoom(same.g, () => {}))).toBe(0);
+    // Deceit's, cleared and left east into Shame; Shame's, left north into Deceit; Deceit's still empty.
+    const across = onRoom(7, 1, 1, 2);
+    const d = beginRoom(across.g, () => {});
+    d.foes.fill(null);
+    d.party[0] = { x: 10, y: 5, prevX: 10, prevY: 5 };
+    stepMember(across.g, view(across.said), 0, 'E');
+    endFight(across.g, view(across.said), 'won');
+    across.g.battle = null;
+    expect(across.g.s.location).toBe(0x16);
+    [across.g.s.x, across.g.s.y, across.g.s.facing] = [1, 1, 1];
+    const shame = beginRoom(across.g, () => {});
+    shame.party[0] = { x: 5, y: 0, prevX: 5, prevY: 0 };
+    shame.foes.fill(null);
+    stepMember(across.g, view(across.said), 0, 'N');
+    endFight(across.g, view(across.said), 'won');
+    across.g.battle = null;
+    expect(across.g.s.location).toBe(0x11);
+    [across.g.s.x, across.g.s.y, across.g.s.facing] = [1, 1, 3]; // back into Deceit's, going south
+    expect(foesIn(beginRoom(across.g, () => {}))).toBe(0);
+    // A save made there keeps every dungeon's of the trip.
+    const saved = parseU4(JSON.stringify(serializeU4(across.g)));
+    loadDungeon(across.g);
+    restoreU4(across.g, saved);
+    expect([...across.g.dungeon!.trip.get(0x16)!]).toEqual([15]);
+  });
+
   it('marks a foe fleeing a room (C_9C56) as fled', async () => {
     const it = onRoom(1, 0, 1, 0);
     const b = beginRoom(it.g, () => {});

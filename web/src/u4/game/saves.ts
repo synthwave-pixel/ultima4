@@ -59,6 +59,8 @@ export interface U4SaveData extends StoredSave {
   settings?: SavedSettings;
   /** The rooms left cleared this trip (dungeon.ts DungeonState.cleared); below ground only. */
   rooms?: number[];
+  /** The other dungeons' rooms left cleared this trip, by location (dungeon.ts DungeonState.trip); older saves have none. */
+  tripRooms?: Record<string, number[]>;
   /** DNGMAP.SAV, base64: the dungeon the party is in as it now stands; none outside one (and in older saves). */
   dngmap?: string;
   /** What the party has seen of Britannia (game/fog.ts), for the world map; older saves have none (britFog.ts seedFog). */
@@ -94,7 +96,15 @@ export function serializeU4(g: U4Game): U4SaveData {
     quests: [...g.questXp],
     ...(g.mouthOpen ? { mouth: true } : {}),
     settings: settingsToSave(g.options),
-    ...(g.dungeon ? { dngmap: toBase64(writeDungeonState(g.dungeon.levels)), rooms: [...g.dungeon.cleared] } : {}),
+    ...(g.dungeon
+      ? {
+          dngmap: toBase64(writeDungeonState(g.dungeon.levels)),
+          rooms: [...g.dungeon.cleared],
+          tripRooms: Object.fromEntries(
+            [...g.dungeon.trip].filter(([loc, set]) => loc !== g.s.location && set.size).map(([loc, set]) => [loc, [...set]]),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -133,8 +143,12 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
     if (d.dngmap) {
       loadDungeon(g);
       g.dungeon!.levels = readDungeonState(fromBase64(d.dngmap));
-      const rooms = Array.isArray(d.rooms) ? d.rooms : [];
-      g.dungeon!.cleared = new Set(rooms.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 64));
+      const roomsOf = (rooms: unknown): Set<number> =>
+        new Set((Array.isArray(rooms) ? rooms : []).filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 64));
+      g.dungeon!.cleared = roomsOf(d.rooms);
+      g.dungeon!.trip.set(g.s.location, g.dungeon!.cleared);
+      for (const [loc, rooms] of Object.entries(d.tripRooms ?? {}))
+        if (+loc >= FIRST_DUNGEON && +loc <= ABYSS && +loc !== g.s.location) g.dungeon!.trip.set(+loc, roomsOf(rooms));
       g.monsters = readNpcs(fromBase64(d.monsters));
     } else loadDungeon(g);
   }
