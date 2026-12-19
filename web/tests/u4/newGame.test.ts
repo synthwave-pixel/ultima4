@@ -14,7 +14,7 @@ import { testArt } from './remasteredHelpers.ts';
 import { U4Title } from '../../src/u4/game/title.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
-import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { serializeU4, ultima4Saves } from '../../src/u4/game/saves.ts';
 import { u4Files } from './helpers.ts';
 import { meterOf } from '../../src/u4/game/karma/engine.ts';
 
@@ -260,6 +260,27 @@ describe('a new game’s reading, by controller alone', () => {
     expect(s.menus.map((m) => m.title)).not.toContain('Thy Virtue');
     expect(Math.max(...s.g.s.karma)).toBe(65);
     expect(Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((v) => meterOf(s.g, v)))).toBe(8); // the new model's (7.5), live in Story
+  });
+
+  it('keeps the seven questions as asked and answered, for the export (the U4 -> U5 contract)', async () => {
+    const classic = play([...NAME, K.Down, Pad.A, Pad.A, ...SKIP_STORY, ...cards(Pad.A), ...FAREWELL]); // the left card, A
+    expect(await classic.made()).toBe(true);
+    const story = play([...NAME, K.Down, K.Down, Pad.A, ...SKIP_STORY, Pad.A, ...cards(Pad.B), ...FAREWELL]); // the right, B
+    expect(await story.made()).toBe(true);
+    const chosen = play([...NAME, Pad.A, ...SKIP_STORY, K.Down, Pad.A, K.Down, K.Down, Pad.A, ...FAREWELL]); // Valor
+    expect(await chosen.made()).toBe(true);
+    for (const s of [classic, story, chosen]) {
+      expect(s.g.gypsy).toHaveLength(7);
+      expect(s.g.gypsy!.every(({ a, b, won }) => a < b && (won === a || won === b))).toBe(true);
+      expect(serializeU4(s.g).gypsy).toEqual({ asked: s.g.gypsy });
+    }
+    expect(classic.g.gypsy!.every((q) => q.won === q.a)).toBe(true);
+    expect(story.g.gypsy!.every((q) => q.won === q.b)).toBe(true);
+    const valor = chosen.g.gypsy!.filter((q) => q.a === 2 || q.b === 2);
+    expect(valor).toHaveLength(3);
+    expect(valor.every((q) => q.won === 2)).toBe(true);
+    // The last question's winner is the Avatar's virtue, as PARTY.SAV's karma says.
+    expect(classic.g.s.karma[classic.g.gypsy!.at(-1)!.won]).toBe(65);
   });
 
   it('lets the title’s creatures go once the story begins: none drawn over its pictures, or the reading’s menus', async () => {

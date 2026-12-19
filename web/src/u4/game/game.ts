@@ -24,6 +24,7 @@ import { newVirtueState, type VirtueState } from './virtue.ts';
 import { newKarmaRecord, startsForClass, type KarmaRecord } from './karma/record.ts';
 import { newJournalState, type JournalState } from './journal.ts';
 import type { MappedState } from './levelMap.ts';
+import type { Question } from './newGame.ts';
 import type { U4Remastered } from '../ui/remastered.ts';
 import { isShip } from './move.ts';
 import { knowClasses } from './saves.ts';
@@ -104,6 +105,11 @@ export class U4Game extends GameCore {
   prizes = new Map<number, number>();
   /** The quest's milestones whose experience has been paid (questXp.ts), saved beside the party. */
   questXp = new Set<string>();
+  /**
+   * The gypsy's seven questions as the new game's reading asked them (newGame.ts Reading.asked), saved beside the party
+   * for Ultima V's import (docs/u4-to-u5-transfer.md, "Beyond 1985"); null for a game begun before they were kept.
+   */
+  gypsy: Question[] | null = null;
   /**
    * The party has fallen and been raised (death.ts raised), the choice of a save or Lord British's aid still to come
    * (death.ts allIsLost): the view dark till it is made.

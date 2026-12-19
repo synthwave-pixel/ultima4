@@ -256,6 +256,8 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
   g.s = newParty(g.data.files.get('PARTY.NEW'), t, name, address!, reading);
   // Both karmas from the reading: Classic's hers, as PARTY.SAV has it; Story's and Modern's record started by her picks.
   g.karma = newKarmaRecord(startsOf(reading));
+  // The seven questions kept, for Ultima V's import to ask them again (the U4 -> U5 contract: saves.ts serializeU4).
+  g.gypsy = reading.asked.map(({ a, b, won }) => ({ a, b, won }));
   g.monsters = readNpcs(new Uint8Array(256));
   g.outMonsters = readNpcs(new Uint8Array(256));
   [g.shipX, g.shipY] = [0, 0]; // no ship left yet (U4Game.shipX)

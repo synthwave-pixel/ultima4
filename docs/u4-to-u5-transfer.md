@@ -105,12 +105,11 @@ Avatar is always member 0.
 
 1. **Experience stops at 6,400 here** (every rule set, since 2026-12-19;
    `web/src/u4/game/experience.ts` `XP_CAP`), where 1985 stopped at 9,999. By
-   Ultima V's formula a maxed Avatar from this port arrives at **level 4**
-   (6,400 → 640 → level 4), where one from 1985 at 8,000 or more arrived at
-   level 5. A save from before the cap may still hold up to 9,999 (kept, never
-   lowered). The Ultima V port should decide: keep 1985's formula, or count
-   6,400 (level 8 in Ultima IV) as the top and give level 5. **The owner's
-   call.**
+   1988's formula a maxed Avatar from this port would arrive at level 4, not 5.
+   **Closed: it doesn't arise.** The owner decided the Ultima V port's import
+   brings no stats, experience, level, gold or items. Every imported Avatar
+   starts with Ultima V's own new-game stats, with only the gypsy's picks
+   applied (see "What the Ultima V port imports" below).
 2. **Elevation is in `PARTY.SAV` in every rule set.** An elevation zeroes the
    virtue's karma byte under Classic, Story and Modern alike
    (`karma/engine.ts` `elevate`; `karma/eighths.ts` `syncEighths` keeps
@@ -122,8 +121,9 @@ Avatar is always member 0.
 4. **The rule set** the game was played under is `settings.rules`
    (`classic`, `story`, `modern`), should the Ultima V port want to carry it
    over.
-5. **The port's own extra fields** that the Ultima V port may import (the
-   looks, the mantras learnt, the notes, the settings) are listed below.
+5. **The port's own extra fields** (the looks, the mantras learnt, the
+   gypsy's questions, the settings) are listed below, with what the Ultima V
+   port takes of them.
 
 ## Beyond 1985: what this port's export adds
 
@@ -141,10 +141,38 @@ below, or change with a note here.
 | `words.known`                                             | `string[]` (`web/src/game/words.ts` `WordData`)                                                                                     | Every word the player has learnt, as first heard. **A mantra is known once its word is here whole** (`journalPages.ts` `mantraHeard`: the eight mantras are Ultima IV's shrine mantras from its data)                        | Ultima V's shrines use the same eight mantras: mark those known                                                                              |
 | `words.heard`, `words.labels`                             | `string[]`, `[stub, word][]`                                                                                                        | Which townsfolk keywords have been answered, by Ultima IV map and record                                                                                                                                                     | Ultima IV's own; no Ultima V meaning                                                                                                         |
 | `karma.elevated`                                          | `boolean[8]` (`karma/record.ts`)                                                                                                    | Each virtue elevated, in the virtue order of `PARTY.SAV`; equal to its karma byte being 0                                                                                                                                    | The same fact as the Avatar test, per virtue                                                                                                 |
-| `karma.starts`                                            | `number[8]`                                                                                                                         | The gypsy's picks: 2.5 a pick of each virtue (Story/Modern's starting karma)                                                                                                                                                 | Which virtues the player's character was drawn to, should Ultima V want it                                                                   |
+| `karma.starts`                                            | `number[8]`                                                                                                                         | The gypsy's picks: 2.5 a pick of each virtue (Story/Modern's starting karma)                                                                                                                                                 | Which virtues the player's character was drawn to. Ultima V's fallback for the gypsy's answers when `gypsy` is missing                       |
+| `gypsy.asked`                                             | `{ a, b, won }[]`, seven, in the order asked (`web/src/u4/game/newGame.ts` `Question`)                                              | The gypsy's seven questions as asked and answered: `a` < `b`, `a` the left card's virtue (the A answer), `won` = `a` or `b`; virtues in `PARTY.SAV`'s order, honesty .. humility. Written for both Consult the gypsy and Choose thy virtue. **Left out** for a game begun before it was kept (2026-12-19): none invented | Ultima V asks the same questions in the same order, the old answer already chosen on each, so the player can confirm seven times or change any |
 | `journal.syllables`, `journal.shrines`, `journal.visions` | `number[]` (`journal.ts` `JournalState`)                                                                                            | The Word of Passage's syllables heard (0-2), the shrines come to, the visions seen                                                                                                                                           | Ultima IV's quest; at most a flavour of what was done                                                                                        |
-| `notes`                                                   | `{ who, where, text, date }[]` (`web/src/game/gameCore.ts` `Note`)                                                                  | The player's own notes                                                                                                                                                                                                       | The same type as Ultima V's notes: could be carried over                                                                                     |
+| `notes`                                                   | `{ who, where, text, date }[]` (`web/src/game/gameCore.ts` `Note`)                                                                  | Conversation passages saved automatically when they hold a clue (`web/src/game/journal.ts`): the journal's **Clues heard**. Not notes the player writes                                                                     | **Not imported.** Ultima V's journal, its harpsichord and a camp shortcut all check its own list; Ultima IV clues mixed in could wrongly mark Ultima V clues as heard |
 | `settings`                                                | `SavedSettings` (`web/src/u4/game/savedSettings.ts`, the game's own settings: rules, look, input, font, dialog, sound and the like) | How the player plays                                                                                                                                                                                                         | Shared option names with the Ultima V port's: could seed its settings (the rule set above all)                                               |
+
+The gypsy's questions carry straight over: the Ultima V port compared all 28
+dilemma pairs in Ultima IV's `TITLE.EXE` with Ultima V's `QUESTION.DAT`. They
+are the same dilemmas, with A as the lower virtue in both. Ultima V applies
+its own stat bonuses (+2 a pick), not Ultima IV's +3.
+
+### What the Ultima V port imports (its session, 2026-12-19)
+
+Imported:
+
+- From `PARTY.SAV`: the name (cut to 8 letters, editable) and the sex (as
+  Lady or Sir, changeable).
+- `appearance`, and `companions` (matched by name).
+- `words.known`: the eight mantras only.
+- `journal.shrines`: each shrine reached is marked found, except
+  Spirituality, which Ultima V counts as found only once the player kneels
+  there.
+- `settings`: the game settings, not the device ones. `ranged` is dropped,
+  and a look Ultima V doesn't have falls back to its default.
+- `gypsy.asked`, or `karma.starts` when it's missing (and the class's virtue
+  for the oldest saves): the answers chosen in advance on the gypsy's
+  questions.
+
+Not imported: everything else, including the karma meters,
+`karma.elevated`, the rest of `journal`, `notes`, and the stats and
+experience. Every imported Avatar starts with Ultima V's own new-game stats,
+with only the gypsy's picks applied.
 
 Everything else in the export (`monsters`, `outmonst`, `mapped`, `fog`,
 `quests`, the dungeon state, the rest of `karma` and `journal`, `virtue`,
@@ -160,4 +188,8 @@ seen as a change to Ultima V's import:
 - `web/src/u4/game/saves.ts` - `serializeU4`'s `save` field.
 - `web/src/u4/game/experience.ts` - the cap's effect on Ultima V's level.
 - `web/src/u4/game/karma/engine.ts` - `elevate` zeroing the byte.
-- `web/src/u4/game/saves.ts` `serializeU4` - the extra fields above.
+- `web/src/u4/game/saves.ts` `serializeU4` - the extra fields above,
+  `gypsy` among them (written only when the game has it; read back by
+  `validGypsy`).
+- `web/src/u4/game/newGame.ts` - a new game keeps the reading's questions
+  (`g.gypsy`), for both ways of a reading.

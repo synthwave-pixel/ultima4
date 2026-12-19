@@ -30,6 +30,7 @@ import { dropRetired, migrateKarma, upgradeKarma } from './karma/migrate.ts';
 import { buildSources } from './karma/sources.ts';
 import { newKarmaRecord, startsForClass, validKarmaRecord, type KarmaRecord } from './karma/record.ts';
 import { validJournalState, type JournalState } from './journal.ts';
+import type { Question } from './newGame.ts';
 import { encodeMapped, validMapped } from './levelMap.ts';
 import { setMouth } from './abyssMouth.ts';
 import { seedFog } from './britFog.ts';
@@ -70,6 +71,25 @@ export interface U4SaveData extends StoredSave {
   quests?: string[];
   /** The Abyss's mouth opened by Dispel in Enhanced (abyssMouth.ts); older saves, and those before it opened, have none. */
   mouth?: boolean;
+  /** The gypsy's seven questions, in the order asked (newGame.ts Question); saves from before they were kept have none. */
+  gypsy?: { asked: Question[] };
+}
+
+/**
+ * The seven questions as a reading leaves them, or null: each two virtues (0-7, PARTY.SAV's order) a < b, `won` one of
+ * them. Anything else - an older save's absence included - is no list at all, none invented.
+ */
+function validGypsy(d: unknown): Question[] | null {
+  const asked = (d as { asked?: unknown } | null)?.asked;
+  if (typeof d !== 'object' || d === null || !Array.isArray(asked) || asked.length !== 7) return null;
+  const virtue = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 7;
+  const out: Question[] = [];
+  for (const q of asked as unknown[]) {
+    const { a, b, won } = (q ?? {}) as Record<string, unknown>;
+    if (!virtue(a) || !virtue(b) || a >= b || (won !== a && won !== b)) return null;
+    out.push({ a, b, won });
+  }
+  return out;
 }
 
 const NPCS_SIZE = 256;
@@ -89,8 +109,9 @@ export function serializeU4(g: U4Game): U4SaveData {
     notes: g.notes,
     words: g.words.encode(),
     tipsShown: [...g.tipsShown],
-    // The looks, the words learnt (the mantras among them), karma's elevated and starts, the notes and the settings are
-    // offered to the Ultima V port's import too (docs/u4-to-u5-transfer.md, "Beyond 1985"): keep their names and shapes.
+    // The looks, the words learnt (the mantras among them), karma's elevated and starts, the gypsy's questions, the notes
+    // and the settings are offered to the Ultima V port's import too (docs/u4-to-u5-transfer.md, "Beyond 1985"): keep
+    // their names and shapes.
     appearance: g.appearance,
     companions: Object.fromEntries([...g.companionLooks].map(([name, look]) => [name, companionLookToSave(look)])),
     virtue: g.virtue,
@@ -100,6 +121,9 @@ export function serializeU4(g: U4Game): U4SaveData {
     fog: g.fog.encode(),
     quests: [...g.questXp],
     ...(g.mouthOpen ? { mouth: true } : {}),
+    // The U4 -> U5 contract: the gypsy's seven questions, { a, b, won } in the order asked, for Ultima V to ask again
+    // with the old answers chosen. Left out for a game begun before they were kept: none invented.
+    ...(g.gypsy ? { gypsy: { asked: g.gypsy.map(({ a, b, won }) => ({ a, b, won })) } } : {}),
     settings: settingsToSave(g.options),
     ...(g.dungeon
       ? {
@@ -174,6 +198,7 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   g.journal = validJournalState(d.journal);
   g.questXp = new Set(Array.isArray(d.quests) ? d.quests.filter((q): q is string => typeof q === 'string') : []);
   setMouth(g, d.mouth === true);
+  g.gypsy = validGypsy(d.gypsy);
   // A save from before the record (the spec's "Two systems"): begun empty, the Avatar's class's virtue starting at 35,
   // the rest at 20, its Eighths PARTY.SAV's 0s; then filled in from what the save's state proves was done (the runes and
   // stones found, the companions joined, the journal's places and visions: karma/migrate.ts), which no play can do
