@@ -141,6 +141,18 @@ describe('quick fights', () => {
     expect(cell(g, g.s.z, g.s.x, g.s.y)).toBe(0x40); // a chest (dungeon.ts DUNGEON_CHEST)
   });
 
+  it('keep the trip’s cleared rooms one record after a fight below, so a room cleared after it stays cleared through an altar room’s side (F21)', async () => {
+    const { g, said } = inDungeon();
+    g.options.quickFights = true;
+    for (const m of g.s.members.slice(0, g.s.size)) Object.assign(m, { status: 'G', hp: 200, maxHp: 200, str: 30, dex: 30, weapon: SWORD });
+    g.dungeon!.cleared.add(1);
+    setCell(g, g.s.z, g.s.x, g.s.y, 0);
+    await quickFight(g, ORC, { slot: -1, x: g.s.x, y: g.s.y, ground: 0 }, { say: (t) => void said.push(t) });
+    g.dungeon!.cleared.add(2); // a room cleared after the quick fight (combat.ts roomLeft)
+    expect(g.dungeon!.trip.get(g.s.location)).toBe(g.dungeon!.cleared);
+    expect([...g.dungeon!.trip.get(g.s.location)!].sort()).toEqual([1, 2]);
+  });
+
   it('flash in 1985’s hit tile, three frames', () => {
     expect(QUICK_FLASH).toHaveLength(3);
   });

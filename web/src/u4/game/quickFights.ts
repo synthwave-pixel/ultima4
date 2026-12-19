@@ -205,7 +205,9 @@ function commit(g: U4Game, h: U4Game): void {
   g.monsters = h.monsters;
   if (g.dungeon && h.dungeon) {
     g.dungeon.levels = h.dungeon.levels;
+    // The trip's rooms with them, the trial's cleared its own: one record still, as an altar room's side reloads it.
     g.dungeon.cleared = h.dungeon.cleared;
+    g.dungeon.trip = h.dungeon.trip;
   }
   g.karma = h.karma;
   g.virtue = h.virtue;
