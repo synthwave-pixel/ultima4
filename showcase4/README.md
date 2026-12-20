@@ -15,6 +15,10 @@ they take up one of the game's eight character places, and each game
 replaced is kept among Avatar's earlier saves. They play under the Modern
 rules, the game's other settings at their defaults.
 
+Each save also carries the gypsy's seven questions and the answers
+(`gypsy.asked` in the file), as every game begun in v1.0.17 or later
+does, so they can be used to test Ultima V's import of an Avatar.
+
 For what each save is for and what to try there, see the
 [guide](GUIDE.md). It's full of spoilers.
 

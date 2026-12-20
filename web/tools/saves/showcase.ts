@@ -98,6 +98,8 @@ function begin(virtue: number): U4Game {
   const reading = readingFor(title, virtue, rand);
   g.s = newParty(data.files.get('PARTY.NEW'), title, 'Avatar', 'M'.charCodeAt(0), reading);
   g.karma = newKarmaRecord(startsOf(reading));
+  // The seven questions kept, as a new game keeps them (newGame.ts), so the export carries them for Ultima V's import.
+  g.gypsy = reading.asked.map(({ a, b, won }) => ({ a, b, won }));
   g.monsters = readNpcs(new Uint8Array(256));
   g.outMonsters = readNpcs(new Uint8Array(256));
   g.words.clear();

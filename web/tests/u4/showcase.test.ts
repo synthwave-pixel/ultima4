@@ -44,6 +44,20 @@ describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
     }
   });
 
+  it("carries the gypsy's seven questions in each export, for Ultima V's import to test with (the U4 -> U5 contract)", async () => {
+    for (const sc of SHOWCASES) {
+      const text = exportText(await sc.make())!;
+      const d = saveCodec().parse(text) as U4SaveData;
+      const asked = d.gypsy?.asked ?? [];
+      expect(asked, sc.file).toHaveLength(7);
+      for (const q of asked) expect(q.a < q.b && (q.won === q.a || q.won === q.b), sc.file).toBe(true);
+      // The class's virtue, chosen wherever it is offered (newGame.ts readingFor), wins the last question.
+      const { g } = await taken(sc.file);
+      expect(g.gypsy, sc.file).toEqual(asked);
+      expect(asked[6].won, sc.file).toBe(g.s.members[0].cls);
+    }
+  });
+
   it('begins the new game alone, as the gypsy sends the Avatar out', async () => {
     const { g } = await taken('01-new-game');
     expect([g.s.size, g.s.location, g.s.members[0].maxHp]).toEqual([1, 0, 200]);
