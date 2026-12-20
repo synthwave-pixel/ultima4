@@ -20,8 +20,10 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { useLexicon } from '../../src/game/lexicon.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
-import { DEFAULTS } from '../../src/game/settings.ts';
-import { exportText } from '../../src/game/transfer.ts';
+import { DEFAULTS, useSettingsSplit, type Options } from '../../src/game/settings.ts';
+import { asciiJson, exportText } from '../../src/game/transfer.ts';
+import type { Appearance } from '../../src/game/appearance.ts';
+import { U4_DEFAULTS, U4_SPLIT } from '../../src/u4/game/savedSettings.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { readNpcs } from '../../src/u4/data/maps.ts';
 import { craftSlot } from '../../src/u4/game/slots.ts';
@@ -36,7 +38,7 @@ import { atoneAll, elevate, syncEighths } from '../../src/u4/game/karma/engine.t
 import { newKarmaRecord } from '../../src/u4/game/karma/record.ts';
 import { levelFor, raiseTo, TOP_LEVEL } from '../../src/u4/game/lordBritish.ts';
 import { BALLOON, manaCap, SHIP_W } from '../../src/u4/game/move.ts';
-import { newParty, readingFor, startsOf } from '../../src/u4/game/newGame.ts';
+import { gypsy, newParty, readingFor, startsOf } from '../../src/u4/game/newGame.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { ITEM } from '../../src/u4/game/search.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
@@ -45,6 +47,8 @@ import { FakePlatform } from '../../tests/helpers.ts';
 import { u4Files } from '../../tests/u4/helpers.ts';
 
 const OUT = fileURLToPath(new URL('../../../showcase4/', import.meta.url));
+/** The saves for testing Ultima V's import (IMPORT_SET), beside the showcases. */
+const IMPORT_OUT = `${OUT}u5-import/`;
 
 const data = loadU4Data(u4Files());
 useLexicon(u4Lexicon(data));
@@ -91,16 +95,34 @@ interface PartyOf {
 /** How the Avatar is addressed, as the save keeps it: Sir (characterQuestions.ts; 0x0c is Lady). */
 const SIR = 0x0b;
 
+/** How the Avatar is addressed as Lady (characterQuestions.ts). */
+const LADY = 0x0c;
+
+/** How a game is begun: the class's virtue chosen (Choose thy virtue), or else the gypsy's answers drawn from `seed`. */
+interface Start {
+  virtue?: number;
+  seed?: number;
+  name?: string;
+  address?: number;
+  rules?: Options['rules'];
+}
+
 /** A game begun as the gypsy reads it (newGame.ts): the Avatar, "Avatar", of `virtue`'s class, at its town. */
 function begin(virtue: number): U4Game {
+  return beginAs({ virtue });
+}
+
+/** A game begun as `o` says (begin's defaults: "Avatar", Sir, Modern). */
+function beginAs(o: Start): U4Game {
   const p = new FakePlatform();
   const g = new U4Game(data, p);
-  g.options = { ...DEFAULTS, rules: 'modern' };
-  let r = 1;
+  g.options = { ...DEFAULTS, rules: o.rules ?? 'modern' };
+  let r = o.seed ?? 1;
   const rand = (n: number): number => ((r = (r * 1103515245 + 12345) & 0x7fffffff) >> 8) % n;
   g.random = (lo, hi) => lo + rand(hi - lo + 1);
-  const reading = readingFor(title, virtue, rand);
-  g.s = newParty(data.files.get('PARTY.NEW'), title, 'Avatar', SIR, reading);
+  // Consult the gypsy: each answer drawn as a player might give it.
+  const reading = o.virtue === undefined ? gypsy(title, (a, b) => (rand(2) === 0 ? a : b), rand) : readingFor(title, o.virtue, rand);
+  g.s = newParty(data.files.get('PARTY.NEW'), title, o.name ?? 'Avatar', o.address ?? SIR, reading);
   g.karma = newKarmaRecord(startsOf(reading));
   // The seven questions kept, as a new game keeps them (newGame.ts), so the export carries them for Ultima V's import.
   g.gypsy = reading.asked.map(({ a, b, won }) => ({ a, b, won }));
@@ -535,7 +557,165 @@ async function endgame(): Promise<U4Game> {
   return g;
 }
 
-export { SHOWCASES };
+/**
+ * Saves for testing Ultima V's import of an Avatar (docs/u4-to-u5-transfer.md): each its own character, together
+ * covering what the import reads - names short, long and spaced, Sir and Lady, the three rule sets, both kinds of
+ * reading, looks and companions' looks, some mantras and shrines (Spirituality's among them), all eight elevated,
+ * and the older saves' missing fields. Written as a real export is, the game's own settings alone (U4_SPLIT).
+ */
+interface ImportCase {
+  file: string;
+  what: string;
+  make(): Promise<string>;
+}
+
+/** Game `g` exported as the game exports it, then `edit` applied to the JSON (an older save's fields taken out). */
+function exported(g: U4Game, edit: (d: Record<string, unknown>) => void = () => {}): string {
+  useSettingsSplit(U4_SPLIT);
+  try {
+    const d = JSON.parse(exportText(g)!) as Record<string, unknown>;
+    edit(d);
+    return asciiJson(d);
+  } finally {
+    useSettingsSplit(null);
+  }
+}
+
+/** The game's settings as a player might have left them, under `rules`. */
+const setOptions = (g: U4Game, rules: Options['rules'], o: Partial<Options & { ranged: 'u4' | 'u5' }>): void => {
+  g.options = { ...U4_DEFAULTS, ...o, rules };
+};
+const look = (figure: number, skin: number, hair: number, main: number, trim: number): Appearance => ({ figure, skin, hair, main, trim });
+/** Mantra `v` heard, and the shrines `come` to. */
+const heardMantras = (g: U4Game, vs: number[]): void => vs.forEach((v) => void addWord(g, data.exe.shrine.mantras[v]));
+const cameToAll = (g: U4Game, vs: number[]): void => vs.forEach((v) => cameTo(g, v));
+
+const IMPORT_SET: ImportCase[] = [
+  {
+    file: 'u5-01-gwenllian',
+    what: "Lady, Classic; a 9-letter name; the gypsy consulted; her own look, no companions; the Retro interface, PC EGA, the DOS font, Ultima IV's ranged fights",
+    async make() {
+      const g = beginAs({ seed: 7, name: 'Gwenllian', address: LADY, rules: 'classic' });
+      setOptions(g, 'classic', { tileSet: 'original', tiles: 'pc-ega', font: 'dos', ranged: 'u4' });
+      g.appearance = look(1, 6, 4, 9, 13);
+      return exported(g);
+    },
+  },
+  {
+    file: 'u5-02-jo',
+    what: "Sir, Story; a 2-letter name; the gypsy consulted; three companions' looks (Iolo in his trade's figure); 3 mantras; 2 shrines; Apple Color, the legible font",
+    async make() {
+      const g = beginAs({ seed: 23, name: 'Jo', rules: 'story' });
+      party(g, { stage: 'early', level: 3, companions: 2, gold: 300, food: 200 });
+      setOptions(g, 'story', { tiles: 'apple2', font: 'legible', ranged: 'u5' });
+      g.appearance = look(7, 1, 2, 3, 0);
+      g.companionLooks = new Map([
+        ['Iolo', look(-1, 2, 5, 4, 14)],
+        ['Dupre', look(10, 5, 7, 1, 15)],
+        ['Shamino', look(8, 3, 1, 6, 0)],
+      ]);
+      heardMantras(g, [V.honesty, V.valor, V.humility]);
+      cameToAll(g, [V.honesty, V.valor]);
+      return exported(g);
+    },
+  },
+  {
+    file: 'u5-03-ravenna',
+    what: "Lady, Modern; Spirituality chosen; 2 mantras; the shrines of Compassion and Spirituality come to (Ultima V marks only Compassion's); Sharp Shukumei tiles, the dyslexic font",
+    async make() {
+      const g = beginAs({ virtue: V.spirituality, seed: 41, name: 'Ravenna', address: LADY });
+      party(g, { stage: 'mid', level: 5, companions: 2, gold: 800, food: 400 });
+      setOptions(g, 'modern', { tiles: 'x68k', font: 'dyslexic' });
+      g.appearance = look(8, 4, 3, 11, 14);
+      heardMantras(g, [V.compassion, V.spirituality]);
+      cameToAll(g, [V.compassion, V.spirituality]);
+      return exported(g);
+    },
+  },
+  {
+    file: 'u5-04-bartholomew',
+    what: "Sir, Modern; an 11-letter name (the longest a player can type); the gypsy consulted; the quest done, all eight elevated (every karma byte 0); all eight companions' looks; all mantras and shrines; C64 tiles",
+    async make() {
+      const g = beginAs({ seed: 59, name: 'Bartholomew' });
+      party(g, { stage: 'end', level: TOP_LEVEL, companions: 7, gold: 3000, food: 2000 });
+      questDone(g);
+      cameToAll(g, [0, 1, 2, 3, 4, 5, 6, 7]);
+      setOptions(g, 'modern', { tiles: 'c64' });
+      g.appearance = look(9, 7, 8, 15, 12);
+      g.companionLooks = new Map([
+        ['Mariah', look(1, 0, 1, 10, 13)],
+        ['Iolo', look(2, 1, 2, 5, 0)],
+        ['Geoffrey', look(10, 2, 3, 0, 15)],
+        ['Jaana', look(5, 3, 4, 4, 14)],
+        ['Julia', look(6, 4, 5, 7, 1)],
+        ['Dupre', look(0, 5, 6, 12, 13)],
+        ['Shamino', look(-1, 6, 7, 3, 2)],
+        ['Katrina', look(4, 7, 0, 8, 0)],
+      ]);
+      return exported(g);
+    },
+  },
+  {
+    file: 'u5-05-thessaly',
+    what: 'Lady, Story; an 8-letter name (nothing cut); a game begun before v1.0.17: no gypsy key, karma.starts alone',
+    async make() {
+      const g = beginAs({ seed: 71, name: 'Thessaly', address: LADY, rules: 'story' });
+      setOptions(g, 'story', {});
+      return exported(g, (d) => delete d.gypsy);
+    },
+  },
+  {
+    file: 'u5-06-oswin',
+    what: 'Sir, Classic; Sacrifice chosen; the oldest kind of save: neither gypsy nor karma.starts, only the class',
+    async make() {
+      const g = beginAs({ virtue: V.sacrifice, seed: 83, name: 'Oswin', rules: 'classic' });
+      setOptions(g, 'classic', {});
+      return exported(g, (d) => {
+        delete d.gypsy;
+        delete (d.karma as Record<string, unknown>).starts;
+      });
+    },
+  },
+  {
+    file: 'u5-07-ann-marie',
+    what: "Lady, Modern; a name with a space, 9 characters; Justice chosen; Katrina's look from before the look format's mark (no v: her trade's figure), Julia's with it",
+    async make() {
+      const g = beginAs({ virtue: V.justice, seed: 89, name: 'Ann Marie', address: LADY });
+      party(g, { stage: 'early', level: 2, companions: 1, gold: 150, food: 100 });
+      setOptions(g, 'modern', { font: 'legible' });
+      g.companionLooks = new Map([
+        ['Julia', look(2, 1, 1, 2, 3)],
+        ['Katrina', look(3, 5, 6, 9, 14)],
+      ]);
+      return exported(g, (d) => delete (d.companions as Record<string, Record<string, unknown>>).Katrina.v);
+    },
+  },
+  {
+    file: 'u5-08-corwin',
+    what: 'Sir, Modern; the gypsy consulted; a save with no settings (as before 2026-12-07)',
+    async make() {
+      const g = beginAs({ seed: 97, name: 'Corwin' });
+      setOptions(g, 'modern', {});
+      return exported(g, (d) => delete d.settings);
+    },
+  },
+];
+
+/** The import set's README: what each is. */
+function importReadme(): string {
+  const rows = IMPORT_SET.map((c) => `| [${c.file}](${c.file}.json) | ${c.what} |`).join('\n');
+  return `# Saves for testing Ultima V's import
+
+Each is its own character, made by \`npm run saves\` (web/tools/saves/showcase.ts) to cover what Ultima V's import
+of an Avatar reads. What the import should make of each: docs/u4-showcase-import-tests.md.
+
+| File | What it covers |
+| --- | --- |
+${rows}
+`;
+}
+
+export { IMPORT_SET, SHOWCASES };
 
 /** All of them, written afresh; or, named (`npm run saves -- 17-bell`), only those, the rest left as they are. */
 async function main(only: readonly string[]): Promise<void> {
@@ -550,6 +730,14 @@ async function main(only: readonly string[]): Promise<void> {
     writeFileSync(`${OUT}${sc.file}.json`, `${text}\n`);
     console.log(`${sc.file}.json`);
   }
+  if (only.length) return;
+  rmSync(IMPORT_OUT, { recursive: true, force: true });
+  mkdirSync(IMPORT_OUT, { recursive: true });
+  for (const c of IMPORT_SET) {
+    writeFileSync(`${IMPORT_OUT}${c.file}.json`, `${await c.make()}\n`);
+    console.log(`u5-import/${c.file}.json`);
+  }
+  writeFileSync(`${IMPORT_OUT}README.md`, importReadme());
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main(process.argv.slice(2));

@@ -11,7 +11,7 @@ import { GATE_OPEN, Moons } from '../../src/u4/game/moons.ts';
 import { ITEM, search } from '../../src/u4/game/search.ts';
 import { restoreU4, ultima4Saves, type U4SaveData } from '../../src/u4/game/saves.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
-import { SHOWCASES } from '../../tools/saves/showcase.ts';
+import { IMPORT_SET, SHOWCASES } from '../../tools/saves/showcase.ts';
 import { FakePlatform } from '../helpers.ts';
 import { data } from './magicHelpers.ts';
 
@@ -181,5 +181,67 @@ describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
     const said: string[] = [];
     await search(g, { say: (t) => void said.push(t), panel: () => {}, draw: () => {} });
     expect(g.s.items & (1 << ITEM.skull)).toBe(1 << ITEM.skull);
+  });
+});
+
+describe("the saves for testing Ultima V's import (showcase4/u5-import/)", () => {
+  /** Case `file`'s export, parsed, and the Avatar's name and address byte from its PARTY.SAV. */
+  async function made(file: string) {
+    const text = await IMPORT_SET.find((c) => c.file === file)!.make();
+    const d = JSON.parse(text) as U4SaveData & { settings?: Record<string, unknown>; karma: { starts?: number[] } };
+    const raw = Uint8Array.from(atob(d.save), (ch) => ch.charCodeAt(0));
+    const name = String.fromCharCode(...raw.subarray(0x1c, 0x2c)).split('\0')[0];
+    return {
+      d,
+      name,
+      sex: raw[0x2c],
+      cls: raw[0x2d],
+      karma: Array.from({ length: 8 }, (_, i) => raw[0x146 + 2 * i] | (raw[0x147 + 2 * i] << 8)),
+    };
+  }
+
+  it('gives each its own name, Sir and Lady both, and all three rule sets', async () => {
+    const all = await Promise.all(IMPORT_SET.map((c) => made(c.file)));
+    expect(all.map((m) => m.name)).toEqual(['Gwenllian', 'Jo', 'Ravenna', 'Bartholomew', 'Thessaly', 'Oswin', 'Ann Marie', 'Corwin']);
+    expect(all.map((m) => m.sex)).toEqual([0x0c, 0x0b, 0x0c, 0x0b, 0x0c, 0x0b, 0x0c, 0x0b]);
+    expect(new Set(all.map((m) => m.d.settings?.rules))).toEqual(new Set(['classic', 'story', 'modern', undefined]));
+  });
+
+  it("keeps the gypsy's answers where a new game would, and takes out what an older save lacks", async () => {
+    for (const c of IMPORT_SET) {
+      const { d, cls } = await made(c.file);
+      const older = c.file === 'u5-05-thessaly' || c.file === 'u5-06-oswin';
+      expect(d.gypsy === undefined, c.file).toBe(older);
+      if (d.gypsy) expect(d.gypsy.asked[6].won, c.file).toBe(cls);
+      expect(d.karma.starts === undefined, c.file).toBe(c.file === 'u5-06-oswin');
+      expect(d.settings === undefined, c.file).toBe(c.file === 'u5-08-corwin');
+      // A real export's settings: the game's own alone, no device settings.
+      if (d.settings) expect(d.settings.input, c.file).toBeUndefined();
+    }
+  });
+
+  it("covers some mantras and shrines, Spirituality's among them, all eight elevated, and the companions' looks", async () => {
+    const jo = await made('u5-02-jo');
+    expect([jo.d.journal?.shrines, Object.keys(jo.d.companions ?? {}).sort()]).toEqual([
+      [0, 2],
+      ['Dupre', 'Iolo', 'Shamino'],
+    ]);
+    expect((await made('u5-03-ravenna')).d.journal?.shrines).toEqual([1, 6]);
+    const bart = await made('u5-04-bartholomew');
+    expect([bart.karma, Object.keys(bart.d.companions ?? {}).length]).toEqual([[0, 0, 0, 0, 0, 0, 0, 0], 8]);
+    const ann = await made('u5-07-ann-marie');
+    expect([
+      (ann.d.companions as Record<string, { v?: number }>).Katrina.v,
+      (ann.d.companions as Record<string, { v?: number }>).Julia.v,
+    ]).toEqual([undefined, 2]);
+  });
+
+  it('is taken up whole by this game too', async () => {
+    for (const c of IMPORT_SET) {
+      const d = saveCodec().parse(await c.make()) as U4SaveData;
+      const g = new U4Game(data, new FakePlatform());
+      restoreU4(g, d, true);
+      expect(g.s.members[0].status, c.file).toBe('G');
+    }
   });
 });
