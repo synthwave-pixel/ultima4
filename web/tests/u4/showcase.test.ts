@@ -58,6 +58,15 @@ describe('the showcase saves (tools/saves/showcase.ts, showcase4/)', () => {
     }
   });
 
+  it('addresses the Avatar as Sir (0x0b, as a new game writes it), and has come to the shrine of each virtue elevated', async () => {
+    for (const sc of SHOWCASES) {
+      const { g } = await taken(sc.file);
+      expect(g.s.members[0].sex.charCodeAt(0), sc.file).toBe(0x0b);
+      const elevated = g.karma.elevated.flatMap((e, v) => (e ? [v] : []));
+      for (const v of elevated) expect(g.journal.shrines, `${sc.file} shrine ${v}`).toContain(v);
+    }
+  });
+
   it('begins the new game alone, as the gypsy sends the Avatar out', async () => {
     const { g } = await taken('01-new-game');
     expect([g.s.size, g.s.location, g.s.members[0].maxHp]).toEqual([1, 0, 200]);

@@ -40,6 +40,7 @@ import { newParty, readingFor, startsOf } from '../../src/u4/game/newGame.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { ITEM } from '../../src/u4/game/search.ts';
 import { u4Lexicon } from '../../src/u4/game/u4Lexicon.ts';
+import { cameTo } from '../../src/u4/game/journal.ts';
 import { FakePlatform } from '../../tests/helpers.ts';
 import { u4Files } from '../../tests/u4/helpers.ts';
 
@@ -87,6 +88,9 @@ interface PartyOf {
   food: number;
 }
 
+/** How the Avatar is addressed, as the save keeps it: Sir (characterQuestions.ts; 0x0c is Lady). */
+const SIR = 0x0b;
+
 /** A game begun as the gypsy reads it (newGame.ts): the Avatar, "Avatar", of `virtue`'s class, at its town. */
 function begin(virtue: number): U4Game {
   const p = new FakePlatform();
@@ -96,7 +100,7 @@ function begin(virtue: number): U4Game {
   const rand = (n: number): number => ((r = (r * 1103515245 + 12345) & 0x7fffffff) >> 8) % n;
   g.random = (lo, hi) => lo + rand(hi - lo + 1);
   const reading = readingFor(title, virtue, rand);
-  g.s = newParty(data.files.get('PARTY.NEW'), title, 'Avatar', 'M'.charCodeAt(0), reading);
+  g.s = newParty(data.files.get('PARTY.NEW'), title, 'Avatar', SIR, reading);
   g.karma = newKarmaRecord(startsOf(reading));
   // The seven questions kept, as a new game keeps them (newGame.ts), so the export carries them for Ultima V's import.
   g.gypsy = reading.asked.map(({ a, b, won }) => ({ a, b, won }));
@@ -156,6 +160,7 @@ const mantras = (g: U4Game): void => data.exe.shrine.mantras.forEach((m) => void
 
 /** Virtue `v` taken to an Eighth of Avatarhood, as its shrine elevates it (karma/engine.ts). */
 function eighth(g: U4Game, v: number): void {
+  cameTo(g, v); // the shrine come to, as the journal marks it on arrival
   atoneAll(g, v);
   runes(g, [v]);
   elevate(g, v);
