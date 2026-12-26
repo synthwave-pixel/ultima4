@@ -363,6 +363,12 @@ It plays your own copy of the game.
 
 ## Changes
 
+### v1.0.19
+
+- **The website**: new pictures of the eight looks, each through its own
+  screen shader, and of a dungeon fight. The game itself is the same as
+  v1.0.18.
+
 ### v1.0.18
 
 - **Screen shaders**: Appearance's Scanlines is now Shader, with seven
