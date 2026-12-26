@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FIGURE_CELLS_AT } from '../../src/u4/ui/figures.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
+import { readShrineMap } from '../../src/u4/data/combatMaps.ts';
 import { readTown, worldTile } from '../../src/u4/data/maps.ts';
+import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import {
   AVATAR_FRAMES,
@@ -861,5 +863,19 @@ describe('the hull pieces ashore (2026-11-23)', () => {
     await drawOnce(s);
     expect(s.at(5, 5).tile).toBe(art(0x4b));
     expect(s.at(5, 3).tile).toBe(art(0x7d));
+  });
+});
+
+describe('a shrine in Remastered (shrine.ts)', () => {
+  // The Avatar walking was drawn over SHRINE.CON's own Avatar tile, standing: two figures at once, one showing round
+  // the other (the owner's recording, 2026-12-26).
+  it('draws the Avatar over the grass of the seat, not over the Avatar’s own tile', () => {
+    const s = seen();
+    const view = (new U4Play(s.g) as unknown as { shrineView: { show(tiles: Uint8Array | null): void } }).shrineView;
+    view.show(readShrineMap(data.files.get('SHRINE.CON')));
+    const avatar = s.at(5, 6);
+    expect(AVATAR_FRAMES).toContain(avatar.tile);
+    expect(avatar.ground).toBe(art(0x04));
+    expect(avatar.floor).toBeUndefined();
   });
 });

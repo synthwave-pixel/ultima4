@@ -41,7 +41,7 @@ export interface PartyShown {
 export interface ViewScene {
   /** The squares as 1985 draws them: the map's, the creatures, things and party laid on them, what is unseen UNSEEN. */
   shown: Uint8Array;
-  /** The map's own squares under them (before C_3960 laid anything); null where the view has none apart (a camp, a shrine). */
+  /** The map's own squares under them (before C_3960 laid anything); null where the view has none apart. */
   ground: Uint8Array | null;
   /** The map's square at (x, y) of the view, beyond the view too (a place's five by five); null where there is no map. */
   terrain: ((x: number, y: number) => number) | null;
@@ -202,6 +202,9 @@ export function shrineFigures(g: U4Game, shown: Uint8Array, walk: PartyWalk): Ma
 }
 
 /** The art's number for Ultima IV's tile `t`: Remastered's (U4Remastered.tileOf), else `t` itself. */
+/** What a shrine's `shown` stands on: its own squares, the grass of the seat where the Avatar is (else drawn under the figure). */
+export const shrineGround = (shown: Uint8Array): Uint8Array => shown.map((t) => (t === AVATAR_TILE ? GRASS : t));
+
 export function artTile(g: U4Game, t: number): number {
   const r = remastered(g);
   return r ? r.tileOf[t] : t;

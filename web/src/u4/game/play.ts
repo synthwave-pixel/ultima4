@@ -112,6 +112,7 @@ import {
   drawSquares,
   campFigures,
   shrineFigures,
+  shrineGround,
   fighterFigure,
   followTrail,
   lineMembers,
@@ -721,7 +722,7 @@ export class U4Play implements MoveWorld {
       const ground = this.stillGround;
       this.scene = ground
         ? { ...still(this.still), ground, figures: campFigures(this.g, this.still, ground) }
-        : { ...still(this.still), figures: shrineFigures(this.g, this.still, this.walk) };
+        : { ...still(this.still), ground: shrineGround(this.still), figures: shrineFigures(this.g, this.still, this.walk) };
       this.drawView();
       return;
     }
