@@ -149,7 +149,7 @@ export function showLanding(
 <div class="wrap">
   <main>
     <h1 class="visually-hidden">Ultima IV: Quest of the Avatar</h1>
-    <img class="plate" src="${remastered}" width="960" height="577" alt="">
+    <img class="plate" src="${remastered}" width="960" height="600" alt="">
     <h2>The classic, rebuilt to play today</h2>
     <p>Britannia is just as you remember it, and so is the quest to become the Avatar. What's new is how it plays. You choose what to do from a menu instead of memorising commands. A journal keeps track of what people tell you. You can play with a keyboard, a gamepad or a touch screen. It all runs on your own copy of the game.</p>
     <h2>What's new</h2>
@@ -157,7 +157,7 @@ export function showLanding(
     <h2>Eight looks, one game</h2>
     <div class="looks">${LOOKS.map(([src, name]) => `<figure><img src="${src}" loading="lazy" alt="Lord British's castle in the ${name} look">${name}</figure>`).join('')}</div>
     <h2>Below Britannia</h2>
-    <img class="plate" src="${fight}" loading="lazy" alt="A fight in a dungeon room, among skeletons and ghosts">
+    <img class="plate" src="${fight}" loading="lazy" alt="A party of eight fighting in a dungeon, a skeleton struck by a spell">
     <h2>Find out more</h2>
     <div class="cards more-links">${MORE.map(([t, href, d]) => `<div><h3><a href="${esc(href)}">${esc(t)}</a></h3><p>${d}</p></div>`).join('')}</div>
   </main>
