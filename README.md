@@ -363,6 +363,27 @@ It plays your own copy of the game.
 
 ## Changes
 
+### v1.0.18
+
+- **Screen shaders**: Appearance's Scanlines is now Shader, with seven
+  choices: Off, Scanlines, Hyllian CRT, CRT, Aperture grille, Soft glow
+  and Sameboy LCD. Each look starts with one that suits it, and you can
+  choose another at any time. The shaders come from the Ultima III port,
+  and most are the work of Pat9496.
+- **Your settings carry over**: a character from an earlier version looks
+  the same as before until you change the shader or the look. New games
+  start with their look's shader.
+- **Sharper SixtyFour**: under Hyllian CRT and Sameboy LCD the SixtyFour
+  font is drawn a little larger and without its own scanline gaps, so
+  that it stays crisp.
+- **Falling asleep** (Enhanced): the log now says who falls asleep, as in
+  "Mariah falls asleep!", where a sleep field or a reaper's or balron's
+  spell used to say nothing. In Remastered's towns, someone who falls
+  asleep lies in their place in the line until your next step.
+- **Fixes**: Retro's frame has its right edge back beside the party's
+  names, and a shrine in Remastered no longer draws a second Avatar
+  behind the moving one.
+
 ### v1.0.17
 
 - **Moving on to Ultima V**: the saved game now keeps the gypsy's seven
