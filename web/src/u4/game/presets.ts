@@ -8,8 +8,9 @@
  */
 
 import { choose, tilesNote } from '../../game/menu.ts';
-import { looksOffered, TILES_NAMES, type Options, type Tiles } from '../../game/settings.ts';
+import { looksOffered, takeLook, TILES_NAMES, type Options, type Tiles } from '../../game/settings.ts';
 import type { U4Game } from './game.ts';
+import { U4_LOOK_SHADERS } from './lookShaders.ts';
 import { U4_DEFAULTS } from './savedSettings.ts';
 
 export type Preset = 'modern' | 'story' | 'classic';
@@ -24,8 +25,6 @@ const UPDATED = {
   autoAim: true,
   tiles: 'modern-pc',
   dialog: 'play',
-  scanlines: false,
-  pcScanlines: true,
   smoothMotion: true,
   statusLetters: false,
 } as const;
@@ -40,8 +39,6 @@ const COLUMNS: Record<Preset, Partial<Options> & { ranged: 'u4' | 'u5' }> = {
     autoAim: false,
     tiles: CLASSIC_FIRST_LOOK,
     dialog: 'log',
-    scanlines: true,
-    pcScanlines: true,
     smoothMotion: false,
     statusLetters: true,
     soundChoice: 'upgrade',
@@ -61,8 +58,7 @@ export function applyPreset(o: Options, p: Preset): void {
     tiles: game.tiles,
     font: game.font,
     dialog: game.dialog,
-    scanlines: game.scanlines,
-    pcScanlines: game.pcScanlines,
+    shader: U4_LOOK_SHADERS.starts[game.tiles],
     statusLetters: game.statusLetters,
     smoothMotion: game.smoothMotion,
     dungeonMap: game.dungeonMap,
@@ -80,9 +76,9 @@ export function applyPreset(o: Options, p: Preset): void {
 export async function askClassicLook(g: U4Game, redraw: () => void = () => {}): Promise<Tiles | null> {
   const looks = looksOffered('original');
   const items = looks.map((t) => ({ label: TILES_NAMES[t], note: tilesNote(t) }));
-  const began = g.options.tiles;
+  const { tiles: began, shader: beganShader } = g.options;
   const show = (t: Tiles): void => {
-    g.options.tiles = t;
+    takeLook(g.options, t);
     g.hooks.applyOptions?.(g.options);
     redraw();
   };
@@ -97,6 +93,10 @@ export async function askClassicLook(g: U4Game, redraw: () => void = () => {}): 
     const i = await choose(g, 'Look', items, Math.max(0, looks.indexOf(CLASSIC_FIRST_LOOK)), 'over');
     if (i >= 0) return looks[i];
     show(began);
+    if (beganShader !== undefined && g.options.shader !== beganShader) {
+      g.options.shader = beganShader;
+      g.hooks.applyOptions?.(g.options);
+    }
     return null;
   } finally {
     g.choiceWatch = watch;

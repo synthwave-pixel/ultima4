@@ -15,6 +15,7 @@
 import { DEFAULT_APPEARANCE, LADY } from '../../game/appearance.ts';
 import { askAddress, askName } from '../../game/characterQuestions.ts';
 import { choose } from '../../game/menu.ts';
+import { takeLook } from '../../game/settings.ts';
 import { readNpcs } from '../data/maps.ts';
 import type { TitleTables } from '../data/titleExe.ts';
 import { readParty, type Party } from '../state/party.ts';
@@ -211,7 +212,7 @@ export async function newGame(g: U4Game, t: TitleTables, box: TitleBox): Promise
         step = 'adventure';
         continue;
       }
-      g.options.tiles = look;
+      takeLook(g.options, look);
       g.hooks.applyOptions?.(g.options);
       break;
     } else {

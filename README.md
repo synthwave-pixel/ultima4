@@ -246,7 +246,8 @@ the highlights:
   tiles; _PC EGA_ and _PC CGA_ are 1985's, from your files; _Upgrade VGA_
   is the Ultima IV Upgrade's, where your copy has it (GOG's); _Apple
   Color_, _Apple //e_, _Apple //c_ and _C64_ are Ultima IV as the other
-  computers drew it.
+  computers drew it. Each starts with a screen shader to suit it, and you
+  can choose another, or none.
 - **Music.** The Ultima IV Upgrade's music plays where the Upgrade played
   it (the DOS game had none), in a soundtrack of your choice - Classical,
   Electronic or Ambient, or Upgrade (2001), its MIDI with the 1985 PC
@@ -339,8 +340,15 @@ the player's own copy.
   (1988), toned as the Ultima V port draws them, and the port's own new
   ones; and Ultima V's runes and lettering (its RUNES.CH and IBM.CH), which
   the Enhanced looks letter with. They remain their owners'.
+- **The screen shaders** in `web/src/shaders/`: Hyllian CRT (a port of
+  Hyllian's crt-hyllian, MIT, with hunterk's mask weights, public domain),
+  CRT, Aperture grille and Soft glow, by
+  [Pat9496](https://github.com/Pat9496) for the ultima3 port (MIT); and
+  Sameboy LCD, a port of Lior Halphon's SameBoy shader (MIT). Hyllian's and
+  SameBoy's notices are in their files.
 - **The fonts** in `web/public/fonts/`: IM Fell English (Igino Marini),
-  Sixtyfour (the Sixtyfour Project Authors), UnifrakturMaguntia
+  Sixtyfour (the Sixtyfour Project Authors) and a version of it with its
+  gaps closed (`SOURCE-sixtyfour-solid.txt`), UnifrakturMaguntia
   (j. 'mach' wust, after Peter Wiegel) and Atkinson Hyperlegible Mono
   (the Braille Institute of America), each under the SIL Open Font
   License 1.1, whose text is beside it; OpenDyslexic Mono (Abbie

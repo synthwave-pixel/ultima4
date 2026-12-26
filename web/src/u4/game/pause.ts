@@ -122,7 +122,7 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
         },
         {
           label: 'Appearance',
-          note: 'How the game looks: the interface, the look, font, dialog, scanlines.',
+          note: 'How the game looks: the interface, the look, font, dialog, shader.',
           act: settings(() => optionsMenu(g, 'Appearance', () => u4AppearanceLines(g))),
         },
         {

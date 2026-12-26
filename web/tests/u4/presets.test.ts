@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { K, Pad } from '../../src/game/io.ts';
 import { charKey, chooseCharacter, newCharacter } from '../../src/game/characters.ts';
 import { kept, useStore } from '../../src/game/keyStore.ts';
-import { holdGameSettings, loadOptions, looksOffered, saveOptions, useSettingsSplit, type Options } from '../../src/game/settings.ts';
+import {
+  holdGameSettings,
+  loadOptions,
+  looksOffered,
+  saveOptions,
+  useLookShaders,
+  useSettingsSplit,
+  type Options,
+} from '../../src/game/settings.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
@@ -11,6 +19,7 @@ import { U4Title } from '../../src/u4/game/title.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import { applyPreset, CLASSIC_FIRST_LOOK, type Preset } from '../../src/u4/game/presets.ts';
+import { U4_LOOK_SHADERS } from '../../src/u4/game/lookShaders.ts';
 import { GAME_SETTINGS, MACHINE_SETTINGS, U4_DEFAULTS } from '../../src/u4/game/savedSettings.ts';
 import { FakePlatform } from '../helpers.ts';
 import { testArt } from './remasteredHelpers.ts';
@@ -40,8 +49,7 @@ const COLUMNS: Record<Preset, Record<string, unknown>> = {
     autoAim: true,
     tiles: 'modern-pc',
     dialog: 'play',
-    scanlines: false,
-    pcScanlines: true,
+    shader: 'Aperture grille',
     smoothMotion: true,
     statusLetters: false,
     soundChoice: 'classical',
@@ -54,8 +62,7 @@ const COLUMNS: Record<Preset, Record<string, unknown>> = {
     autoAim: true,
     tiles: 'modern-pc',
     dialog: 'play',
-    scanlines: false,
-    pcScanlines: true,
+    shader: 'Aperture grille',
     smoothMotion: true,
     statusLetters: false,
     soundChoice: 'ambient',
@@ -68,8 +75,7 @@ const COLUMNS: Record<Preset, Record<string, unknown>> = {
     autoAim: false,
     tiles: CLASSIC_FIRST_LOOK,
     dialog: 'log',
-    scanlines: true,
-    pcScanlines: true,
+    shader: 'Aperture grille',
     smoothMotion: false,
     statusLetters: true,
     soundChoice: 'upgrade',
@@ -130,11 +136,13 @@ function play(keys: number[]) {
 }
 
 beforeEach(() => {
+  useLookShaders(U4_LOOK_SHADERS);
   memoryStore();
   useSettingsSplit({ game: GAME_SETTINGS, machine: MACHINE_SETTINGS, defaults: U4_DEFAULTS });
   chooseCharacter(null);
 });
 afterEach(() => {
+  useLookShaders(null);
   holdGameSettings(false);
   useSettingsSplit(null);
   chooseCharacter(null);
@@ -157,7 +165,9 @@ describe('the three presets (the owner’s, 2026-12-15)', () => {
     const offered = looksOffered('original');
     expect(s.looks()!.labels).toHaveLength(offered.length);
     expect(offered[s.looks()!.at]).toBe(CLASSIC_FIRST_LOOK);
-    expect(s.g.options.tiles).toBe(offered[offered.indexOf(CLASSIC_FIRST_LOOK) - 1]);
+    const look = offered[offered.indexOf(CLASSIC_FIRST_LOOK) - 1];
+    expect(s.g.options.tiles).toBe(look);
+    expect(s.g.options.shader).toBe(U4_LOOK_SHADERS.starts[look]); // the look's own shader with it
     expect(s.g.options).toMatchObject({ tileSet: 'original', rules: 'classic', dialog: 'log' });
   });
 
@@ -172,7 +182,7 @@ describe('the three presets (the owner’s, 2026-12-15)', () => {
     const s = play([...NAME, ...SIR, K.Down, Pad.A, Pad.B, Pad.A, ...MIRROR, ...READING]);
     expect(await s.made()).toBe(true);
     expect(s.titles.filter((x) => x === 'Thine Adventure')).toHaveLength(2);
-    expect(s.g.options).toMatchObject({ rules: 'modern', tiles: 'modern-pc' });
+    expect(s.g.options).toMatchObject({ rules: 'modern', tiles: 'modern-pc', shader: 'Aperture grille' });
   });
 
   it('Modern reaches the mirror after Thine Adventure, and B there goes back to it', async () => {

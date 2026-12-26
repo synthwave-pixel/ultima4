@@ -16,10 +16,12 @@ import {
   normaliseOptions,
   saveOptions,
   storedGameKeys,
+  takeLook,
   type FontChoice,
   type Options,
   type SettingsSplit,
 } from '../../game/settings.ts';
+import { U4_LOOK_SHADERS } from './lookShaders.ts';
 import type { Ranged } from './ranged.ts';
 
 type U4Options = Options & { ranged?: Ranged };
@@ -35,8 +37,7 @@ export const GAME_SETTINGS = [
   'tiles',
   'font',
   'dialog',
-  'scanlines',
-  'pcScanlines',
+  'shader',
   'statusLetters',
   'smoothMotion',
   'dungeonMap',
@@ -56,7 +57,7 @@ export const MACHINE_SETTINGS = [
 ] as const satisfies readonly (keyof Options)[];
 
 /** Ultima IV's defaults: the engine's, and Ultima V's ranged fights (Modern's and Story's; a missing one reads as Ultima IV's). */
-export const U4_DEFAULTS: Options & { ranged: Ranged } = { ...DEFAULTS, ranged: 'u5' };
+export const U4_DEFAULTS: Options & { ranged: Ranged } = { ...DEFAULTS, ranged: 'u5', shader: U4_LOOK_SHADERS.starts[DEFAULTS.tiles] };
 
 /**
  * Ultima IV's split (main.ts; the owner's, 2026-12-15). A character kept from before it who never chose Ranged fought
@@ -82,8 +83,6 @@ const VALID: Partial<Record<(typeof GAME_SETTINGS)[number], (v: unknown) => bool
   ranged: (v) => v === 'u4' || v === 'u5',
   tileSet: (v) => v === 'standard' || v === 'original',
   autoAim: (v) => typeof v === 'boolean',
-  scanlines: (v) => typeof v === 'boolean',
-  pcScanlines: (v) => typeof v === 'boolean',
   statusLetters: (v) => typeof v === 'boolean',
   dungeonMap: (v) => v === 'off' || v === 'small' || v === 'full',
   dungeonView: (v) => v === 'mini' || v === 'full',
@@ -115,7 +114,7 @@ export function takeSavedSettings(g: GameCore, saved: unknown): void {
   // A look the interface does not offer (Remastered under Retro, or one this game has not): the first it does.
   const looks = looksOffered(o.tileSet);
   if (!looks.includes(o.tiles)) {
-    o.tiles = looks[0];
+    takeLook(o, looks[0]);
     changed = true;
   }
   if (!changed) return;

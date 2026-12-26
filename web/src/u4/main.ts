@@ -26,7 +26,7 @@ import { chooseStore, gameFiles, steamNote } from '../boot.ts';
 import { currentCharacter } from '../game/storage.ts';
 import { useLexicon } from '../game/lexicon.ts';
 import { useSaves } from '../game/saveCodec.ts';
-import { loadOptions, moveToSplit, useAlwaysScanlines, useLooks, useSettingsSplit } from '../game/settings.ts';
+import { loadOptions, moveToSplit, useLooks, useLookShaders, useSettingsSplit } from '../game/settings.ts';
 import { U4_SPLIT } from './game/savedSettings.ts';
 import { TitleMenu } from '../game/titleMenu.ts';
 import { useGameSpec } from '../install/gameFiles.ts';
@@ -46,6 +46,7 @@ import { U4Game } from './game/game.ts';
 import { u4ChromeTone } from './game/tone.ts';
 import { U4Play } from './game/play.ts';
 import { TakenUp } from './game/death.ts';
+import { U4_LOOK_SHADERS } from './game/lookShaders.ts';
 import { ultima4Saves } from './game/saves.ts';
 import { U4Title } from './game/title.ts';
 import { ULTIMA4 } from './install/spec.ts';
@@ -113,8 +114,8 @@ async function start(): Promise<void> {
   // The game's settings kept with the character and the machine's with the machine (the owner's, 2026-12-15): set
   // before the first character's are read, and the machine's moved out of the character's record once.
   useSettingsSplit(U4_SPLIT);
-  // The Apple looks look right only with scanlines: always on under them (the owner's, 2026-12-15).
-  useAlwaysScanlines(['apple2', 'apple2e', 'apple2c']);
+  // Each look's own shader (lookShaders.ts): before the settings are read, which are carried over from Scanlines.
+  useLookShaders(U4_LOOK_SHADERS);
   currentCharacter();
   moveToSplit();
   g.options = loadOptions();

@@ -163,7 +163,9 @@ Imported:
 - `journal.shrines`: each shrine reached is marked found, except
   Spirituality, which Ultima V counts as found only once the player kneels
   there.
-- `settings`: the game settings, not the device ones. `ranged` is dropped,
+- `settings`: the game settings, not the device ones. From 2026-12-25 a save
+  has `shader` (Off, Scanlines or a screen shader's name) in place of
+  `scanlines` and `pcScanlines`, which only older saves have. `ranged` is dropped,
   and a look Ultima V doesn't have falls back to its default.
 - `gypsy.asked`, or `karma.starts` when it's missing (and the class's virtue
   for the oldest saves): the answers chosen in advance on the gypsy's

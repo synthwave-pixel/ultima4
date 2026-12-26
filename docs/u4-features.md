@@ -38,9 +38,28 @@ the rest. Switching to Retro while in
 Remastered asks first, then changes to PC EGA.
 
 Appearance also sets the status letters, the font (SixtyFour, a legible
-one, one for dyslexia, or the DOS lettering), scanlines, smooth motion and
-the dungeon map. The three Apple looks always have scanlines: they look
-right only with them.
+one, one for dyslexia, or the DOS lettering), the shader, smooth motion and
+the dungeon map.
+
+**Shader (2026-12-25).** The looks of old screens over the whole game, from
+Ultima III's port: Off, Scanlines, or a shader run on the GPU - Hyllian CRT,
+CRT, Aperture grille, Soft glow or Sameboy LCD. Each look starts with its
+own (`web/src/u4/game/lookShaders.ts`): Hyllian CRT for PC EGA and Apple
+Color; Sameboy LCD for PC CGA; Soft glow for Upgrade VGA; Aperture grille
+for Remastered, C64, Apple //e and Apple //c. Changing the look brings its
+shader, and another can be chosen after, under any look. It is one setting for
+both interfaces, in place of a Scanlines setting for each. A player from
+before it goes on seeing what they had - Remastered plain, and the Apple
+looks' scanlines, always on then - until they change the shader or the look.
+The shaders (`web/src/shaders`) run on WebGL2, on a canvas over the game's, drawn only
+when the game draws; the coloured flash, the runes' glow and the Codex's
+stars show over them. Where WebGL2 is not to be had, the plain scanlines
+stand in, and the setting offers only those and Off. Hyllian CRT and Sameboy
+LCD read the picture one row of the art at a time, so lettering finer than
+the art blurs in them. Under those two, SixtyFour is set without its gaps
+(`Sixtyfour-Solid.ttf`), a quarter larger, each of its pixels on one of the
+art's; the Legible and Dyslexic fonts, the runes and the story's words, which
+can't line up with the art, are drawn over the shader.
 
 **Flashes, prompt and panel (2026-11-23).** In Enhanced, a spell, a
 healer, Lord British's blessings and the gates flash the view for a
@@ -236,6 +255,12 @@ The music and the effects each have their own level.
   sleepers drawn in beds, "a bull", "a rat", Minoc's "phantom", the
   Lycaeum's "darkness"; at sea "shallows" or "land";
   below ground "an energy field" - and Retro says "Blocked!" alone.
+- **Who falls asleep is said.** In Enhanced, "Mariah falls asleep!" when a
+  sleep field takes someone - out of doors, in a dungeon or in a fight - or a
+  reaper's or balron's sleep does (2026-12-26). Retro says nothing, as 1985,
+  and shows an S beside their hit points. In Remastered, one who falls asleep
+  in the line behind you in a town lies in their place there until your next
+  step, and the line then closes up without them.
 - **A held direction stops at a new place.** Entering or leaving a town,
   a castle floor, a dungeon level, a fight starting or ending, or a
   moongate's jump lets go of the keys held down, so you don't walk on
@@ -255,12 +280,6 @@ The music and the effects each have their own level.
 - **Camp when it would heal.** A's menu leads with Camp (1985's Hole up)
   when a camp now would mend someone - hurt, short of magic or asleep -
   and says when it would heal no one (one camp a hundred moves heals).
-- **Who falls asleep is said.** In Enhanced, "Mariah falls asleep!" when a
-  sleep field takes someone - out of doors, in a dungeon or in a fight - or a
-  reaper's or balron's sleep does (2026-12-26). Retro says nothing, as 1985,
-  and shows an S beside their hit points. In Remastered, one who falls asleep
-  in the line behind you in a town lies in their place there until your next
-  step, and the line then closes up without them.
   In Story and Modern a camp asks what to wait for - until rested, a
   short or long wait, a moongate's next phase or opening, and on
   mandrake's or nightshade's ground Moons Dark, until both moons are new
@@ -541,7 +560,7 @@ found.
 - Up to eight characters, each with their own saves and settings.
 - The game's settings are the character's, kept the moment they change,
   saved game or not: the rules, Ranged, Snap attacks, Quick fights, Auto
-  combat, the interface and look, the font, the dialog, the scanlines,
+  combat, the interface and look, the font, the dialog, the shader,
   smooth motion, the status letters, the dungeon map and view, and the
   soundtrack. A new character's come from Thine Adventure's answer. The
   machine's stay with the device for every character: the music and sound

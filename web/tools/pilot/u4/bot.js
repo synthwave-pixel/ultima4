@@ -6653,8 +6653,8 @@
    * one of them, Quick fights on in all; each run's gypsy reading a virtue of its own, all eight openings among them.
    * `virtue` is its index (virtue.ts: Honesty 0 ... Humility 7).
    */
-  const ENHANCED = { tileSet: 'standard', pcScanlines: true, dungeonMap: 'small' };
-  const RETRO = { tileSet: 'original', scanlines: false, smoothMotion: false, statusLetters: false, dungeonView: 'mini' };
+  const ENHANCED = { tileSet: 'standard', dungeonMap: 'small' };
+  const RETRO = { tileSet: 'original', smoothMotion: false, statusLetters: false, dungeonView: 'mini' };
   const GRID_RUN = (rules, virtue, look) => ({ rules, virtue, settings: { ...look, rules, quickFights: true, ...GRID_MACHINE } });
   B.GRID = {
     1: GRID_RUN('modern', 5, {
@@ -6665,7 +6665,7 @@
       dialog: 'play',
       font: 'sixtyfour',
       soundChoice: 'classical',
-      scanlines: false,
+      shader: 'Off',
       smoothMotion: true,
       statusLetters: false,
       dungeonView: 'mini',
@@ -6678,7 +6678,7 @@
       dialog: 'play',
       font: 'legible',
       soundChoice: 'electronic',
-      scanlines: true,
+      shader: 'Hyllian CRT',
       smoothMotion: true,
       statusLetters: true,
       dungeonView: 'full',
@@ -6691,7 +6691,7 @@
       dialog: 'log',
       font: 'dyslexic',
       soundChoice: 'ambient',
-      scanlines: false,
+      shader: 'Aperture grille',
       smoothMotion: false,
       statusLetters: false,
       dungeonView: 'mini',
@@ -6704,7 +6704,7 @@
       dialog: 'log',
       font: 'dos',
       soundChoice: 'upgrade',
-      scanlines: true,
+      shader: 'CRT',
       smoothMotion: true,
       statusLetters: true,
       dungeonView: 'full',
@@ -6717,7 +6717,7 @@
       dialog: 'play',
       font: 'sixtyfour',
       soundChoice: 'ambient',
-      pcScanlines: false,
+      shader: 'Sameboy LCD',
       dungeonMap: 'small',
     }),
     6: GRID_RUN('modern', 3, {
@@ -6728,7 +6728,7 @@
       dialog: 'log',
       font: 'legible',
       soundChoice: 'electronic',
-      pcScanlines: true,
+      shader: 'Scanlines',
       dungeonMap: 'full',
     }),
     7: GRID_RUN('classic', 4, {
@@ -6739,7 +6739,7 @@
       dialog: 'play',
       font: 'dyslexic',
       soundChoice: 'classical',
-      pcScanlines: true,
+      shader: 'Soft glow',
       dungeonMap: 'small',
     }),
     8: GRID_RUN('classic', 7, {
@@ -6750,7 +6750,7 @@
       dialog: 'log',
       font: 'dos',
       soundChoice: 'upgrade',
-      pcScanlines: true,
+      shader: 'Aperture grille',
       dungeonMap: 'off',
     }),
   };
