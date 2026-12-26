@@ -363,6 +363,11 @@ It plays your own copy of the game.
 
 ## Changes
 
+### v1.0.20
+
+- **The website**: its text is rewritten in plainer words, with clearer
+  install notes for each platform. The game itself is the same as v1.0.18.
+
 ### v1.0.19
 
 - **The website**: new pictures of the eight looks, each through its own
