@@ -911,7 +911,7 @@ export class U4Play implements MoveWorld {
     const was = t.current;
     t.select(0);
     const s = this.p;
-    t.clearArea(0x18, 1, 0x27, 8);
+    t.clearArea(0x18, 1, 0x26, 8); // column 39 is the frame's right edge, START's
     for (let i = 0; i < s.size; i++) {
       const m = s.members[i];
       // In a fight the member whose turn it is, their row inverted (COM_main's Gra_11(activeChara)).

@@ -19,8 +19,8 @@ const LEFT = 0x18;
 const TOP = 1;
 const LAST = 8;
 
-/** The panel's width in letters: 1985's sixteen, or the Enhanced screen's fifteen (its sixteenth is the frame). */
-export const cardWidth = (g: U4Game): number => (enhanced(g) ? 15 : 16);
+/** The panel's width in letters, in either interface: its sixteenth column is the frame's right edge. */
+export const CARD_WIDTH = 15;
 
 /** A line of a card's body: its text (wrapped), and its colour (bright white by default). */
 export interface CardLine {
@@ -34,7 +34,7 @@ export function drawCard(g: U4Game, title: string, body: CardLine[], foot = ''):
   const was = t.current;
   t.select(0);
   const fg = t.win.fg;
-  const w = cardWidth(g);
+  const w = CARD_WIDTH;
   t.clearArea(LEFT, TOP, LEFT + w - 1, LAST);
   const put = (row: number, text: string, colour: number): void => {
     t.moveTo(LEFT, row);

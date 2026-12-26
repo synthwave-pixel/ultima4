@@ -21,17 +21,17 @@ describe('the spell’s card', () => {
     g.s.reagents[ASH] = 12;
     g.s.reagents[MANDRAKE] = 0;
     g.s.mixtures[SP.Resurrect] = 2;
-    g.options.tileSet = 'original'; // 1985's panel, sixteen columns (the Enhanced one's fifteen: enhanced.test.ts)
+    g.options.tileSet = 'original'; // inside the frame's right edge, as in Enhanced
     drawSpellCard(g, SP.Resurrect, 0);
     expect(cardRows(p)).toEqual([
       '   Resurrect    ',
-      'Mixed 2     45MP',
-      'Sulfur Ash    12',
-      'Ginseng        0',
-      'Garlic         0',
-      'Spider Silk    0',
-      'Blood Moss     0',
-      'Mandrake       0',
+      'Mixed 2    45MP ',
+      'Sulfur Ash   12 ',
+      'Ginseng       0 ',
+      'Garlic        0 ',
+      'Spider Silk   0 ',
+      'Blood Moss    0 ',
+      'Mandrake      0 ',
     ]);
   });
 });

@@ -14,7 +14,7 @@
 import type { Item } from '../../game/menu.ts';
 import { chooseInPlay } from './playList.ts';
 import { Colour } from '../../ui/colours.ts';
-import { enhanced } from './enhanced.ts';
+import { CARD_WIDTH } from './panelCard.ts';
 import type { U4Game } from './game.ts';
 import { manaCap } from './move.ts';
 import type { Mark } from './shops.ts';
@@ -43,12 +43,8 @@ export interface MagicView {
   show?: FightShow | undefined;
 }
 
-/**
- * The panel's first column, and its width in letters: 1985's sixteen, or the Enhanced screen's fifteen - its sixteenth
- * column is the frame (enhanced.ts), which nothing draws again.
- */
+/** The panel's first column (its width: panelCard.ts CARD_WIDTH). */
 const LEFT = 0x18;
-const width = (g: U4Game): number => (enhanced(g) ? 15 : 16);
 
 /** D_277E: a spell's reagents, by their number (0 Sulfur Ash .. 7 Mandrake). */
 export function recipe(g: U4Game, spell: number): number[] {
@@ -84,7 +80,7 @@ export function drawSpellCard(g: U4Game, spell: number, caster: number): void {
     t.win.fg = colour;
     g.print(text);
   };
-  const W = width(g);
+  const W = CARD_WIDTH;
   t.clearArea(LEFT, 1, LEFT + W - 1, 8);
   const name = exe.spellNames[spell];
   put((W - name.length) >> 1, 1, name, Colour.brightWhite);
