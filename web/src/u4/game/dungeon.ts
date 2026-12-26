@@ -17,6 +17,7 @@ import { readNpcs } from '../data/maps.ts';
 import type { U4Game } from './game.ts';
 import { entered } from './journal.ts';
 import { endTurn, ON_FOOT } from './move.ts';
+import { fallAsleep } from './asleep.ts';
 import { enhanced } from './enhanced.ts';
 import { copyNpcs, leave } from './town.ts';
 import { auraTurn } from './aura.ts';
@@ -383,11 +384,13 @@ export function cellEffect(g: U4Game, say: (text: string) => void): void {
       void playEffect(g, 'fireTrap');
       partyHit(g, say, dungeonHarm(g));
     } else if (kind === 3) {
+      const slept: number[] = [];
       for (let i = s.size - 1; i >= 0; i--)
         if (conscious(s.members[i].status) && roll(g, 3) === 0) {
-          s.members[i].status = 'S';
+          slept.push(i);
           void playEffect(g, 'poisonField'); // C_919A's sound(7)
         }
+      fallAsleep(g, slept, say);
     }
   } else if ((c & 0xf0) === 0x80) {
     foundHere(g); // sprung: the map shows it

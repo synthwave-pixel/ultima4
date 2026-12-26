@@ -255,6 +255,12 @@ The music and the effects each have their own level.
 - **Camp when it would heal.** A's menu leads with Camp (1985's Hole up)
   when a camp now would mend someone - hurt, short of magic or asleep -
   and says when it would heal no one (one camp a hundred moves heals).
+- **Who falls asleep is said.** In Enhanced, "Mariah falls asleep!" when a
+  sleep field takes someone - out of doors, in a dungeon or in a fight - or a
+  reaper's or balron's sleep does (2026-12-26). Retro says nothing, as 1985,
+  and shows an S beside their hit points. In Remastered, one who falls asleep
+  in the line behind you in a town lies in their place there until your next
+  step, and the line then closes up without them.
   In Story and Modern a camp asks what to wait for - until rested, a
   short or long wait, a moongate's next phase or opening, and on
   mandrake's or nightshade's ground Moons Dark, until both moons are new

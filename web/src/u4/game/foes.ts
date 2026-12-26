@@ -33,6 +33,7 @@ import { BLOW_MS, fall, fly, hurtShown, shownFor, stepBeat } from './fightShow.t
 import type { U4Game } from './game.ts';
 import { deed } from './virtue.ts';
 import { count, misfortune, movedSince, movesMark } from './karma/engine.ts';
+import { fallAsleep } from './asleep.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { manaCap, slowGround, walkable } from './move.ts';
 import { auraIs, auraTurn, setAura } from './aura.ts';
@@ -371,14 +372,14 @@ async function foeTurn(g: U4Game, view: CombatView, i: number, m: number, dist: 
   const beside = u5 ? besideAny(g, i) : dist < 2 ? m : -1;
   if ((rand() & 3) === 0 && (f.base === BALRON || f.base === REAPER) && !auraIs(g, 'N')) {
     soundAfter(g, 'foeSleep'); // no_range_attack's flash and sound(9, 0x80)
-    let slept = false;
+    const slept: number[] = [];
     for (let j = g.s.size - 1; j >= 0; j--)
       if (b.party[j] && sleepable(g, j) && rand() & 1) {
-        g.s.members[j].status = 'S';
+        slept.push(j);
         struck(g);
-        slept = true;
       }
-    if (slept) misfortune(g, 'a:slept', (t) => view.say(t));
+    fallAsleep(g, slept, (t) => view.say(t));
+    if (slept.length) misfortune(g, 'a:slept', (t) => view.say(t));
     view.panel();
     return;
   }

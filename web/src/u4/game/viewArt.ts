@@ -17,6 +17,7 @@ import { ASLEEP_ART, FIREPLACE_ART, WINDOW_ART, type U4Remastered } from '../ui/
 export { ASLEEP_ART, FIREPLACE_ART, WINDOW_ART };
 import { ABYSS_MOUTH, WHIRLPOOL } from './abyssMouth.ts';
 import { memberDressing } from './dressing.ts';
+import { lyingHere } from './asleep.ts';
 import { dungeonLight } from './corridorView.ts';
 import { enhanced, remastered } from './enhanced.ts';
 import type { U4Game } from './game.ts';
@@ -201,10 +202,10 @@ export function shrineFigures(g: U4Game, shown: Uint8Array, walk: PartyWalk): Ma
   return out;
 }
 
-/** The art's number for Ultima IV's tile `t`: Remastered's (U4Remastered.tileOf), else `t` itself. */
 /** What a shrine's `shown` stands on: its own squares, the grass of the seat where the Avatar is (else drawn under the figure). */
 export const shrineGround = (shown: Uint8Array): Uint8Array => shown.map((t) => (t === AVATAR_TILE ? GRASS : t));
 
+/** The art's number for Ultima IV's tile `t`: Remastered's (U4Remastered.tileOf), else `t` itself. */
 export function artTile(g: U4Game, t: number): number {
   const r = remastered(g);
   return r ? r.tileOf[t] : t;
@@ -506,18 +507,31 @@ export function lineMembers(statuses: readonly string[]): number[] {
 }
 
 /**
+ * Who is in the town's line now (lineMembers): in Remastered, with them any put to sleep since the party's last step, in
+ * the places they had (asleep.ts lyingHere).
+ */
+export function lineOf(g: U4Game): number[] {
+  const lying = remastered(g) ? lyingHere(g) : null;
+  return lineMembers(g.s.members.slice(0, g.s.size).map((p, i) => lying?.get(i) ?? p.status));
+}
+
+/**
  * The living members in marching order, as Ultima V's partyFigures: in the frame of their walk, tinted by state, in the
  * art's tiles - in Remastered the Avatar as Ultima V draws the Avatar (AVATAR_FRAMES), each companion their class's
  * figure dressed by class (dressing.ts) - drawn in the figure they chose at a mirror, where they chose one, as the
- * art dresses a figure (StandardArt's figureFrame); in PC EGA each their class's tile. With `line`, only those who walk in a
- * town's line (lineMembers).
+ * art dresses a figure (StandardArt's figureFrame); in PC EGA each their class's tile. With `line`, only those in a town's
+ * line (lineOf), one lying asleep in it as Ultima V's body asleep.
  */
 export function partyFigures(g: U4Game, walk: PartyWalk, line = false): Figure[] {
   const out: Figure[] = [];
   const r = remastered(g);
-  const statuses = g.s.members.slice(0, g.s.size).map((p) => p.status);
-  const members = line ? lineMembers(statuses) : statuses.flatMap((v, m) => (v === 'D' ? [] : [m]));
+  const lying = line && r ? lyingHere(g) : null;
+  const members = line ? lineOf(g) : g.s.members.slice(0, g.s.size).flatMap((p, m) => (p.status === 'D' ? [] : [m]));
   for (const m of members) {
+    if (lying?.has(m)) {
+      out.push(ASLEEP_FIGURE);
+      continue;
+    }
     const p = g.s.members[m];
     const frame = walk.frame(m);
     out.push({

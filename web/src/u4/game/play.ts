@@ -115,7 +115,7 @@ import {
   shrineGround,
   fighterFigure,
   followTrail,
-  lineMembers,
+  lineOf,
   partyFigures,
   partyOnFoot,
   PartyWalk,
@@ -689,14 +689,14 @@ export class U4Play implements MoveWorld {
    */
   /**
    * The squares the town's line is drawn on as the party now stands (viewArt.ts figuresOf): the trail's first, one for
-   * each who walks behind the leader; none where no line is drawn.
+   * each in it behind the leader; none where no line is drawn.
    */
   private lineSquares(): { x: number; y: number }[] {
     const g = this.g;
     const s = this.p;
     const town = g.town;
     if (!town || partyOnFoot(g) !== 'line') return [];
-    const behind = lineMembers(s.members.slice(0, s.size).map((m) => m.status)).length - 1;
+    const behind = lineOf(g).length - 1;
     const at = { key: `town:${s.location}:${town.floor}`, x: s.x, y: s.y };
     return followTrail(this.trail, this.trailAt, at).slice(0, Math.max(0, behind));
   }

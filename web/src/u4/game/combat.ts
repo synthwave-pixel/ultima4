@@ -36,6 +36,7 @@ import { rangedU5 } from './ranged.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, autoKeys, autoPlays, heedKeys, PACE_MS, setAutoCombat } from './autocombat.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { opensPause } from './pause.ts';
+import { fallAsleep } from './asleep.ts';
 import { boxTitle, clearBoxTitle, enhanced, logCursor } from './enhanced.ts';
 import { classMay, heldAt, readyArm, wareLabel } from './arms.ts';
 import { auraIs } from './aura.ts';
@@ -1020,7 +1021,7 @@ async function afterTurn(g: U4Game, view: CombatView, i: number): Promise<boolea
       soundAfter(g, 'burning');
     }
     if ((t === 0x03 || t === 0x44) && m.status === 'G') m.status = 'P';
-    else if (t === 0x47) m.status = 'S';
+    else if (t === 0x47) fallAsleep(g, [i], (text) => view.say(text));
     else if (
       (t === FIRE || t === 0x4c) &&
       hurtMember(

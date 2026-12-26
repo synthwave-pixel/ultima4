@@ -14,6 +14,7 @@ import { deed, lowers } from './virtue.ts';
 import { atRiskAll, count, movedSince, movesMark, wrong } from './karma/engine.ts';
 import { logMark, tintSince } from './karma/tint.ts';
 import { harmFor, partyHit } from './wanderers.ts';
+import { putToSleep } from './asleep.ts';
 import { here, setCell } from './dungeon.ts';
 import { playEffect } from '../audio/effects.ts';
 
@@ -138,7 +139,7 @@ export function springChest(g: U4Game, opener: number, say: (text: string) => vo
       const n = burn(rand);
       if (m.hp >= n) m.hp -= n;
       else [m.hp, m.status] = [0, 'D'];
-    } else if (trap === 'sleep') s.members[opener].status = 'S';
+    } else if (trap === 'sleep') putToSleep(g, opener);
     else if (trap === 'poison') s.members[opener].status = 'P';
     else partyHit(g, say, harmFor(g, 'bomb'));
     // Opened in a fight (Open, cast on a chest underfoot): whoever the trap killed off the field, as a blow's dead are.

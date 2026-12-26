@@ -7,6 +7,7 @@ import { readTown, worldTile } from '../../src/u4/data/maps.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
 import {
+  ASLEEP_ART,
   AVATAR_FRAMES,
   drawSquares,
   followTrail,
@@ -20,6 +21,9 @@ import {
 } from '../../src/u4/game/viewArt.ts';
 import { presetLook } from '../../src/game/companionLooks.ts';
 import { K } from '../../src/game/io.ts';
+import { fallAsleep } from '../../src/u4/game/asleep.ts';
+import { springChest } from '../../src/u4/game/chest.ts';
+import { groundEffect } from '../../src/u4/game/ground.ts';
 import { UNSEEN } from '../../src/u4/game/view.ts';
 import { HORSE_E, HORSE_W } from '../../src/u4/game/move.ts';
 import { indices } from '../../src/ui/originals.ts';
@@ -610,6 +614,113 @@ describe('the party on foot (Ultima V’s partyOnFoot)', () => {
     expect(s.at(2, 5)).toMatchObject({ tint: 0x40ff40 });
     expect([0x2e, 0x2f]).toContain(s.at(2, 5).tile);
     for (let x = 0; x <= 1; x++) expect(s.at(x, 5).tile).toBe(0x3e); // the trail goes on; nobody walks it
+  });
+
+  /**
+   * A member who falls asleep in a town's line lies where they were in it, Ultima V's body asleep, till the party's next
+   * step; then the line closes up without them (the owner's, 2026-12-26: they were gone from it at once). Remastered's.
+   */
+  describe('one who falls asleep in a town’s line', () => {
+    /** Four in a line walked three squares east, then each of `then` before a key: 'pass', 'step', or an act. */
+    const line = async (then: (((s: Seen) => void) | 'pass' | 'step')[], look: 'modern-pc' | 'pc-ega' = 'modern-pc'): Promise<Seen> => {
+      const s = seen(look === 'modern-pc');
+      Object.assign(s.g.options, { tileSet: 'standard', tiles: look });
+      party(s);
+      s.g.random = (lo, hi) => Math.min(hi, lo + 1); // nobody wakes
+      s.g.town = { map: new Uint8Array(32 * 32).fill(0x3e), talk: [], floor: 1, door: null };
+      Object.assign(s.g.s, { x: 10, y: 16, location: 5, transport: 0x1f });
+      empty(s);
+      s.p.keys.push(K.Right, K.Right, K.Right);
+      const left = [...then];
+      s.p.next = () => {
+        for (;;) {
+          const act = left.shift();
+          if (typeof act !== 'function') return act === undefined ? undefined : act === 'pass' ? 0x20 : K.Right;
+          act(s);
+        }
+      };
+      await drawOnce(s);
+      return s;
+    };
+    const sleep =
+      (...who: number[]) =>
+      (s: Seen): void =>
+        fallAsleep(s.g, who, () => {});
+    const [BARD, DRUID, MAGE] = [
+      [0x22, 0x23],
+      [0x26, 0x27],
+      [0x20, 0x21],
+    ].map((f) => f.map(art));
+    const floor = art(0x3e);
+
+    it('lies in their place, those behind in theirs, however many turns pass', async () => {
+      for (const turns of [['pass'], ['pass', 'pass', 'pass']] as const) {
+        const s = await line([sleep(1), ...turns]);
+        expect(AVATAR_FRAMES).toContain(s.at(5, 5).tile);
+        expect(s.at(4, 5)).toMatchObject({ tile: ASLEEP_ART, tint: 0, ground: floor });
+        expect(DRUID).toContain(s.at(3, 5).tile);
+        expect(MAGE).toContain(s.at(2, 5).tile);
+      }
+    });
+
+    it('is left out at the next step, the line closed up', async () => {
+      const s = await line([sleep(1), 'pass', 'step']);
+      expect(AVATAR_FRAMES).toContain(s.at(5, 5).tile);
+      expect(DRUID).toContain(s.at(4, 5).tile);
+      expect(MAGE).toContain(s.at(3, 5).tile);
+      expect(s.at(2, 5).tile).toBe(floor);
+    });
+
+    it('is the Avatar lying in front too, the next awake leading from the next step', async () => {
+      const lying = await line([sleep(0), 'pass']);
+      expect(lying.at(5, 5).tile).toBe(ASLEEP_ART);
+      expect(BARD).toContain(lying.at(4, 5).tile);
+      const stepped = await line([sleep(0), 'pass', 'step']);
+      expect(BARD).toContain(stepped.at(5, 5).tile);
+      expect(DRUID).toContain(stepped.at(4, 5).tile);
+    });
+
+    it('is each who does, on one turn or another; and one who wakes stands up where they lay', async () => {
+      const two = await line([sleep(1), 'pass', sleep(3), 'pass']);
+      expect([4, 3, 2].map((x) => two.at(x, 5).tile === ASLEEP_ART)).toEqual([true, false, true]);
+      const woke = await line([sleep(1), 'pass', (s) => void (s.g.s.members[1].status = 'G'), 'pass']);
+      expect(BARD).toContain(woke.at(4, 5).tile);
+      expect(DRUID).toContain(woke.at(3, 5).tile);
+    });
+
+    it('is so by a sleep field, and by a chest’s trap', async () => {
+      const given = (s: Seen, dice: number[], act: () => void): void => {
+        const { g } = s;
+        const was: typeof g.random = (lo, hi) => Math.min(hi, lo + 1); // line's
+        g.random = () => dice.shift() ?? 1;
+        act();
+        g.random = was;
+      };
+      // The field's rolls from the last member to the first: the second alone taken (0 & 3).
+      const field = await line([
+        (s) => {
+          s.g.town!.map[s.g.s.y * 32 + s.g.s.x] = 0x47;
+          given(s, [1, 1, 0, 1], () => groundEffect(s.g, () => {}));
+        },
+        'pass',
+      ]);
+      expect(field.at(4, 5).tile).toBe(ASLEEP_ART);
+      const said: string[] = [];
+      const chest = await line([
+        (s) => {
+          s.g.s.members[1].dex = 0;
+          given(s, [1, 1, 99], () => springChest(s.g, 1, (t) => void said.push(t)));
+        },
+        'pass',
+      ]);
+      expect(said[0]).toBe('Sleep Trap!');
+      expect(chest.at(4, 5).tile).toBe(ASLEEP_ART);
+    });
+
+    it('is left out at once in the other looks, as before', async () => {
+      const s = await line([sleep(1), 'pass'], 'pc-ega');
+      expect([0x26, 0x27]).toContain(s.at(4, 5).tile);
+    });
   });
 
   it('leads with the first living alone, asleep and tinted, where nobody in the party is awake', () => {

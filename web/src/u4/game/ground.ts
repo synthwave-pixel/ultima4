@@ -4,7 +4,7 @@
  * C_9209's Britannia and towns half (U4_EVT.C; the dungeon's is dungeon.ts cellEffect, a fight's combat.ts): what the
  * square under the party does to it once a turn has passed. Swamp and a poison field poison each Good member one time
  * in eight (C_91D1); lava and a fire field strike the whole party (C_1584); a sleep field puts each conscious member to
- * sleep one time in four (C_919A). Nothing to a balloon aloft.
+ * sleep one time in four (C_919A), each said (asleep.ts). Nothing to a balloon aloft.
  *
  * The owner's (2026-12-14), every rules setting: lava and fire may kill, heard as fire once a step, the view left still
  * (no shake for lava); swamp's poison never kills, a poison field's may - kept on the member (party.ts POISON_FROM), read
@@ -15,6 +15,7 @@ import { playEffect } from '../audio/effects.ts';
 import { worldTile } from '../data/maps.ts';
 import { POISON_FROM } from '../state/party.ts';
 import { isOpenMouth } from './abyssMouth.ts';
+import { fallAsleep } from './asleep.ts';
 import type { U4Game } from './game.ts';
 import { AFTER_STEP_MS, pauseSounds, soundAfter } from './sounding.ts';
 import { partyHit } from './wanderers.ts';
@@ -50,12 +51,14 @@ export function groundEffect(g: U4Game, say: (text: string) => void): void {
       void playEffect(g, 'poisonField'); // C_91D1's sound(7)
     }
   } else if (t === SLEEP_FIELD) {
+    const slept: number[] = [];
     for (let i = s.size - 1; i >= 0; i--) {
       const m = s.members[i];
       if ((m.status !== 'G' && m.status !== 'P') || roll(g, 3) !== 0) continue;
-      m.status = 'S';
+      slept.push(i);
       void playEffect(g, 'poisonField'); // C_919A's sound(7)
     }
+    fallAsleep(g, slept, say);
   } else if (t === FIRE_FIELD || t === LAVA) {
     // Heard as fire, once, after the step's own sound, not lost under it (C_1584's is the Upgrade's).
     pauseSounds(g, AFTER_STEP_MS);
