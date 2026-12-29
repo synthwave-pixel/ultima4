@@ -363,6 +363,14 @@ It plays your own copy of the game.
 
 ## Changes
 
+### v1.0.21
+
+- **The ankh beside your food and gold**: all eight virtues now show in
+  it. Each fills in a row when you reach partial Avatarhood in it, but
+  Valor's and Sacrifice's rows were never drawn, so even with all eight
+  the ankh looked broken. If you have already won them, they show as soon
+  as you update.
+
 ### v1.0.20
 
 - **The website**: its text is rewritten in plainer words, with clearer
