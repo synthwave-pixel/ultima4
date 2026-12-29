@@ -410,6 +410,7 @@ The music and the effects each have their own level.
   you play, then advice for the way.
 - **Virtues** (the Journal's Virtues page; no turn): the eight, each with how far you
   have come in it in a word, and an ankh for an Eighth won. Never a number.
+  The panel's own ankh, beside the food, fills in a row for each virtue won.
 - **Karma for Story and Modern, reworked (2026-12-18).** Each virtue
   starts at 0 (a little more for the gypsy's picks) and climbs to 99 for
   its Eighth from three parts - what you say (a fifth), what you do and

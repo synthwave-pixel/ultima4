@@ -322,7 +322,7 @@ export function enhancedPanel(g: U4Game, weigh?: (member: number) => Mark | null
   // the hull aboard ship - at its end (1985's padded them to four digits: Retro's panel, play.ts).
   const right = s.transport < HORSE_W ? `SHP:${s.hull}` : `G:${s.gold}`;
   const vitals = `F:${Math.floor(s.food / 100)}`.padEnd(WIDTH - right.length) + right;
-  // Between them 1985's ankh, a row for each virtue raised to partial Avatarhood (aura.ts maskAnkh; playtest F33), once
+  // Between them the ankh, a row for each virtue raised to partial Avatarhood (aura.ts maskAnkh; playtest F33), once
   // one is - the spell at work is the band's here.
   const drawn = `${vitals} ${t.win.fg} ${t.win.bg} ${s.karma.map((k) => (k === 0 ? 1 : 0)).join('')}`;
   if (lines[9] !== drawn) {

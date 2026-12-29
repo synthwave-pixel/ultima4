@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { K } from '../../src/game/io.ts';
 import { useStore } from '../../src/game/keyStore.ts';
 import { useSaves } from '../../src/game/saveCodec.ts';
-import { auraIs, auraSign, auraTurn, setAura } from '../../src/u4/game/aura.ts';
+import { ANKH_SIGN, auraIs, auraSign, auraTurn, setAura } from '../../src/u4/game/aura.ts';
 import { loadU4Data } from '../../src/u4/game/data.ts';
 import { raised } from '../../src/u4/game/death.ts';
 import { foesTurn } from '../../src/u4/game/foes.ts';
 import { U4Game } from '../../src/u4/game/game.ts';
 import { U4Play } from '../../src/u4/game/play.ts';
 import { ultima4Saves } from '../../src/u4/game/saves.ts';
+import { charsetFont } from '../../src/u4/ui/fonts.ts';
 import { FakePlatform } from '../helpers.ts';
 import { field, rolls } from './fightHelpers.ts';
 import { u4Files } from './helpers.ts';
@@ -64,12 +65,19 @@ describe('the spell at work (spell_sta, spell_cnt)', () => {
     const g = new U4Game(data, p);
     g.s.size = 1;
     Object.assign(g.s.members[0], { status: 'G', hp: 100 });
-    expect(auraSign(g)).toBe(7);
+    expect(auraSign(g)).toBe(ANKH_SIGN);
     setAura(g, 'P', 10);
     expect(auraSign(g)).toBe(0x50);
     g.options.tileSet = 'original'; // 1985's panel
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(p.rows[10][24 + 7]).toBe('P');
+  });
+
+  it('draws the whole ankh, a row of it for every virtue (CHARSET has another with two rows blank)', () => {
+    const { rows } = charsetFont(data.files);
+    const blank = [...Array(8).keys()].filter((v) => rows[ANKH_SIGN * 8 + v] === 0);
+    expect(blank).toEqual([]); // a virtue whose row is blank would never show
+    expect(rows[ANKH_SIGN * 8 + 4]).toBe(0xff); // its arms
   });
 
   it('shows the ankh a row for each virtue raised to partial Avatarhood, in either panel, as 1985 (playtest F33)', async () => {
@@ -83,7 +91,7 @@ describe('the spell at work (spell_sta, spell_cnt)', () => {
       g.s.karma = [0, 50, 50, 0, 50, 50, 50, 0]; // Honesty, Honor and Humility raised
       g.options.tileSet = tileSet;
       await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
-      expect(p.rows[tileSet === 'original' ? 10 : 9][24 + 7]).toBe('\x07');
+      expect(p.rows[tileSet === 'original' ? 10 : 9][24 + 7]).toBe(String.fromCharCode(ANKH_SIGN));
       // The ankh's rows blacked out but the raised virtues': rows 1, 2, 4, 5 and 6 of its eight.
       const rows = fills.filter(([x1, y1, x2, y2]) => x1 === 248 && x2 === 255 && y1 === y2).map(([, y]) => y & 7);
       expect([...new Set(rows)].sort()).toEqual([1, 2, 4, 5, 6]);

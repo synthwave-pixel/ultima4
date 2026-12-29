@@ -749,7 +749,9 @@ mantra, vision and rune picture is the player's (AVATAR.EXE's D_8322, D_8332, D_
   Ctrl-S), and Ultima IV has no dev cheats page yet to show them on (plan 6b's).
 - **The ankh not redrawn (the Apple's own).** The Apple's status line draws an ankh for each virtue at an Eighth and
   was not redrawn after an attack on townsfolk cost one (the remaster adds the redraw). The PC shows no virtues in play
-  (dspl_Stats); the port's Virtues are read afresh each time they are shown (virtue.ts), so nothing can stand stale.
+  (dspl_Stats prints CHARSET's 7, an ankh with two of its rows blank, whatever the virtues). The port's panel shows the
+  whole ankh (CHARSET's 0), a row for each virtue at an Eighth, as the 8-bit versions do (aura.ts maskAnkh); it and the
+  port's Virtues are read afresh each time they are shown (virtue.ts), so nothing can stand stale.
 - **The shrine as menus (the port's, the spec's word menus).** The virtue a list of the eight the party knows (all
   eight from the start: the gypsy's reading named them); the cycles a list 0-3 by their digits (1985's 0 kept, "unable
   to focus"); each mantra a list of those the party has heard, whole (the mantras are words the game answers to now,

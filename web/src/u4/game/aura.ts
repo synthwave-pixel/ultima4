@@ -39,11 +39,14 @@ export function auraTurn(g: U4Game): void {
   if (g.aura.turns > 0 && --g.aura.turns === 0) g.aura = noAura();
 }
 
-/** The ankh (U4_OWN's 7), spell_sta with no spell at work. */
-export const ANKH_SIGN = 7;
+/**
+ * The ankh (U4_OWN's 0), shown with no spell at work. 1985's PC prints CHARSET's 7 there (spell_sta), an ankh with two
+ * of its rows blank that never changes: masked, it could show neither Valor nor Sacrifice. The whole ankh is its 0.
+ */
+export const ANKH_SIGN = 0;
 
 /**
- * The ankh at pixel (x, y) (as text drew it there) masked as 1985's panel shows it (xu4 StatsArea::redrawAura): its row
+ * The ankh at pixel (x, y) (as text drew it there) masked as the 8-bit versions' panel shows it (and xu4's): its row
  * `v` of eight kept only where virtue `v` is raised to partial Avatarhood (karma 0), the rest blacked out - none
  * raised, no ankh (playtest F33).
  */
@@ -55,7 +58,7 @@ export function maskAnkh(g: U4Game, x: number, y: number): void {
   d.pen = pen;
 }
 
-/** spell_sta as dspl_Stats prints it: the spell's letter, the horn's 1, or 7 (the ankh, maskAnkh) for none. */
+/** spell_sta as dspl_Stats prints it: the spell's letter, the horn's 1, or - for its 7, none - the ankh (maskAnkh). */
 export function auraSign(g: U4Game): number {
   if (g.aura.kind === 'H') return HORN_SIGN;
   return g.aura.kind ? g.aura.kind.charCodeAt(0) : ANKH_SIGN;
