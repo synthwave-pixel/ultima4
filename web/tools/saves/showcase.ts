@@ -26,7 +26,7 @@ import type { Appearance } from '../../src/game/appearance.ts';
 import { U4_DEFAULTS, U4_SPLIT } from '../../src/u4/game/savedSettings.ts';
 import { readTitleExe } from '../../src/u4/data/titleExe.ts';
 import { readNpcs } from '../../src/u4/data/maps.ts';
-import { craftSlot } from '../../src/u4/game/slots.ts';
+import { vehicleSlot } from '../../src/u4/game/slots.ts';
 import { readParty } from '../../src/u4/state/party.ts';
 import { ABYSS_MOUTH, USED } from '../../src/u4/game/abyss.ts';
 import { classMay } from '../../src/u4/game/arms.ts';
@@ -200,7 +200,7 @@ const CHANNEL: [number, number] = [0xe7, 0xcf];
 /** Their ship moored at (x, y) on the water, the party ashore (as Board finds it there). */
 function moored(g: U4Game, [x, y]: [number, number]): void {
   const n = g.monsters;
-  const i = craftSlot(n, 0x10, [x, y]);
+  const i = vehicleSlot(n, x, y);
   [n.baseTile[i], n.tile[i], n.x[i], n.y[i], n.movement[i], n.talk[i]] = [SHIP_W, SHIP_W, x, y, 0, 0];
   [g.shipX, g.shipY] = [x, y];
   g.s.hull = 50;

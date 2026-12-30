@@ -36,9 +36,9 @@ export function townWindow(map: Uint8Array, cx: number, cy: number): Uint8Array 
   return out;
 }
 
-/** C_3960, C_39BA: the creatures and things shown (their frame, `tile`) and the moongate, laid on the squares. */
+/** C_3960, C_39BA: the creatures and things shown (their frame, `tile`; the chests under the rest) and the moongate, laid on the squares. */
 export function layThings(map: Uint8Array, npcs: Npcs, cx: number, cy: number, gate: { x: number; y: number; tile: number } | null): void {
-  for (let i = 31; i >= 0; i--) {
+  for (let i = npcs.tile.length - 1; i >= 0; i--) {
     const x = (npcs.x[i] - cx + MID) & 0xff;
     const y = (npcs.y[i] - cy + MID) & 0xff;
     if (npcs.tile[i] && x < SIZE && y < SIZE) map[y * SIZE + x] = npcs.tile[i];

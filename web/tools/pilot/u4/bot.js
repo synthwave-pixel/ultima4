@@ -1045,7 +1045,7 @@
     for (const [d, dx, dy] of DIRS) {
       const [x, y] = [(g.s.x + dx) & 0xff, (g.s.y + dy) & 0xff];
       let t = -1;
-      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) t = n.baseTile[i];
+      for (let i = 0; i < n.baseTile.length; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) t = n.baseTile[i];
       const craft = t >= 0x10 && t <= 0x13 && g.options.rules === 'classic';
       if (!craft && !(t >= 0x80 && t < 0x8c)) continue;
       // Broadsides east and west want her facing north or south (transport's low bit set), and the other way about:
@@ -1067,7 +1067,7 @@
       for (const [d, dx, dy] of DIRS) {
         const [x, y] = [(g.s.x + dx) & 0xff, (g.s.y + dy) & 0xff];
         let t = -1;
-        for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) t = n.baseTile[i];
+        for (let i = 0; i < n.baseTile.length; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) t = n.baseTile[i];
         if (t < 0x10 || t > 0x13) continue;
         if (!(await B.cmd(/^(X-it|Disembark)$/))) return false;
         await B.toPrompt();
@@ -1101,7 +1101,7 @@
     /** Someone standing on square (x, y) of a place (a thing the party may stand on is no one). */
     const someoneAt = (x, y) => {
       const n = liveMonsters;
-      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y && !B.walkable(n.tile[i])) return true;
+      for (let i = 0; i < n.baseTile.length; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y && !B.walkable(n.tile[i])) return true;
       return false;
     };
     const there = () => {
@@ -1215,7 +1215,7 @@
     if (!g.town || g.battle) return false;
     const n = liveMonsters;
     const at = (x, y) => {
-      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return true;
+      for (let i = 0; i < n.baseTile.length; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return true;
       return false;
     };
     const [px, py] = [g.s.x, g.s.y];
@@ -1277,7 +1277,7 @@
     if (!shot(x0, y0)) return false;
     // A chest a fight left is walked onto (B.loot's); anything else in the way is not.
     const taken = (x, y) => {
-      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.baseTile[i] !== 0x3c && n.x[i] === x && n.y[i] === y) return true;
+      for (let i = 0; i < n.baseTile.length; i++) if (n.baseTile[i] && n.baseTile[i] !== 0x3c && n.x[i] === x && n.y[i] === y) return true;
       return false;
     };
     const near = (x, y) => Math.min(...pirates.map(([px, py]) => wrapFar(px, py, x, y)));
@@ -1436,7 +1436,7 @@
       if (g.s.location !== 0 || B.ship() || g.s.transport === 0x18) return;
       const n = liveMonsters;
       let best = null;
-      for (let i = 0; i < 32; i++) {
+      for (let i = 0; i < n.baseTile.length; i++) {
         if (n.baseTile[i] !== 0x3c) continue;
         const d = Math.abs(n.x[i] - g.s.x) + Math.abs(n.y[i] - g.s.y);
         if (d <= far && (!best || d < best[2])) best = [n.x[i], n.y[i], d];
@@ -1449,7 +1449,7 @@
       }
       if (g.s.x !== best[0] || g.s.y !== best[1]) continue;
       const gold = g.s.gold;
-      const chestsAt = (x, y) => [...Array(32).keys()].filter((i) => n.baseTile[i] === 0x3c && n.x[i] === x && n.y[i] === y).length;
+      const chestsAt = (x, y) => [...n.baseTile.keys()].filter((i) => n.baseTile[i] === 0x3c && n.x[i] === x && n.y[i] === y).length;
       const stack = chestsAt(best[0], best[1]);
       await B.toPrompt();
       if (!(await B.cmd(/^Get chest$/))) {

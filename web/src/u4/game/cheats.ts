@@ -27,7 +27,7 @@ import { Konami } from '../../game/konami.ts';
 import { choose, letterPicker, showText, wrap } from '../../game/menu.ts';
 import { key } from '../../game/words.ts';
 import { Colour } from '../../ui/colours.ts';
-import { worldTile } from '../data/maps.ts';
+import { copyNpcs, worldTile } from '../data/maps.ts';
 import { readParty } from '../state/party.ts';
 import { ABYSS_MOUTH } from './abyss.ts';
 import { slayFoes, standAgain } from './combat.ts';
@@ -37,8 +37,8 @@ import type { U4Game } from './game.ts';
 import { levelUp, TOP_LEVEL } from './lordBritish.ts';
 import { isShip, manaCap, ON_FOOT, SHIP_W, walkable } from './move.ts';
 import { ITEM } from './search.ts';
-import { copyNpcs, leave, load } from './town.ts';
-import { craftSlot } from './slots.ts';
+import { leave, load } from './town.ts';
+import { vehicleSlot } from './slots.ts';
 import { addStock, stockCap } from './stock.ts';
 import { classMay, readyArm } from './arms.ts';
 import { atoneAll, elevate, isEighth, meterOf, wrong } from './karma/engine.ts';
@@ -103,20 +103,19 @@ const [MYSTIC_WEAPON, MAGIC_AXE, MYSTIC_ARMOUR] = [15, 11, 7];
 const BOUGHT_REAGENTS = 6;
 
 /**
- * The horse, ship or balloon the party rides left behind, as X-it leaves it (move.ts C_4164: the first free place of
- * the things' 24 in Britannia's table, else one of 16-31 at random, never over another craft: slots.ts) - at the party's square in Britannia, or at the
- * place's door from inside one - and the party on foot.
+ * The horse, ship or balloon the party rides left behind, as X-it leaves it (move.ts C_4164: among
+ * Britannia's 24 vehicles, slots.ts vehicleSlot) - at the party's square in Britannia, or at the place's door from
+ * inside one - and the party on foot.
  */
 export function leaveCraft(g: U4Game): void {
   const s = g.s;
   if (s.transport === ON_FOOT) return;
   const outside = g.outdoors;
   const n = outside ? g.monsters : g.outMonsters;
-  let i = 31;
-  while (i >= 8 && n.baseTile[i] !== 0) i--;
-  if (i === 7) i = craftSlot(n, (g.random(0, 255) & 15) | 0x10, outside ? [s.x, s.y] : [s.outX, s.outY]);
+  const [x, y] = outside ? [s.x, s.y] : [s.outX, s.outY];
+  const i = vehicleSlot(n, x, y);
   n.tile[i] = n.baseTile[i] = s.transport;
-  [n.x[i], n.y[i]] = outside ? [s.x, s.y] : [s.outX, s.outY];
+  [n.x[i], n.y[i]] = [x, y];
   [n.prevX[i], n.prevY[i]] = [n.x[i], n.y[i]];
   n.movement[i] = n.talk[i] = 0;
   s.transport = ON_FOOT;
@@ -180,9 +179,7 @@ export const CHEATS: Cheat[] = [
     apply(g) {
       const [x, y] = shipBerth(g)!;
       const n = britannia(g);
-      let i = 31;
-      while (i >= 8 && n.baseTile[i] !== 0) i--;
-      if (i === 7) i = craftSlot(n, (g.random(0, 255) & 15) | 0x10);
+      const i = vehicleSlot(n, x, y);
       [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [SHIP_W, SHIP_W, x, y, x, y, 0, 0];
       return "A ship waits on the water by Lord British's castle.";
     },

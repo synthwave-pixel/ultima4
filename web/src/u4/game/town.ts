@@ -10,7 +10,7 @@
 
 import { openKept } from './keptDoors.ts';
 import type { AvatarTables } from '../data/avatarExe.ts';
-import { readNpcs, readTown, worldTile, type Npcs } from '../data/maps.ts';
+import { copyNpcs, readTown, worldTile, type Npcs } from '../data/maps.ts';
 import { readTalk, type TalkRecord } from '../data/talk.ts';
 import type { U4Game } from './game.ts';
 import { BALLOON, type Dir } from './move.ts';
@@ -18,7 +18,7 @@ import { entered } from './journal.ts';
 import { ABYSS, enterDungeon, intoHythloth } from './dungeon.ts';
 import { abyssOpen } from './abyss.ts';
 import { playEffect } from '../audio/effects.ts';
-import { craftSlot, isCraft, spareSlot } from './slots.ts';
+import { isCraft, vehicleSlot } from './slots.ts';
 import { paid } from './karma/engine.ts';
 import { logMark } from './karma/tint.ts';
 
@@ -68,9 +68,7 @@ export function outsideWith(g: U4Game): Npcs {
   const left = g.town?.left;
   if (!left) return g.outMonsters;
   const n = copyNpcs(g.outMonsters);
-  let i = 31;
-  while (i >= 8 && n.baseTile[i] !== 0) i--;
-  if (i < 8) i = craftSlot(n, 0x10 | (g.random(0, 255) & 15), [g.s.outX, g.s.outY]);
+  const i = vehicleSlot(n, g.s.outX, g.s.outY);
   [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.movement[i], n.talk[i]] = [left.tile, left.tile, g.s.outX, g.s.outY, 0, 0];
   return n;
 }
@@ -80,9 +78,6 @@ export function placeAt(exe: AvatarTables, x: number, y: number): number {
   for (let i = 31; i >= 0; i--) if (exe.places[i][0] === x && exe.places[i][1] === y) return i + 1;
   return 0;
 }
-
-export const copyNpcs = (n: Npcs): Npcs =>
-  readNpcs(Uint8Array.from([...n.tile, ...n.x, ...n.y, ...n.baseTile, ...n.prevX, ...n.prevY, ...n.movement, ...n.talk]));
 
 /** C_3E30: Britannia's creatures kept, the place's map, people and conversations taken up (floor 1's for the castle). */
 export function load(g: U4Game, file: string, floor: 1 | 2): void {
@@ -181,19 +176,13 @@ export function leave(g: U4Game, say: (text: string) => void): void {
   g.town = null;
   g.dungeon = null;
   // Out of Hythloth by Lord British's castle's way down: a balloon waits by its mouth - in slot 31 as 1985 put it, but
-  // never over another craft the party left (the owner's ruling after 12d): then the first free slot, else the next
-  // holding no craft, else none.
+  // never over another craft the party left (the owner's ruling after 12d): then another of the
+  // vehicles' slots (slots.ts vehicleSlot).
   if (s.x === 0xef && s.y === 0xf0) {
     const n = g.monsters;
-    let i = 31;
-    if (isCraft(n.baseTile[31]) && n.baseTile[31] !== BALLOON) {
-      i = n.baseTile.lastIndexOf(0);
-      if (i < 8) i = spareSlot(n, 31, 8, 31);
-    }
-    if (i >= 0) {
-      n.tile[i] = n.baseTile[i] = BALLOON;
-      [n.x[i], n.y[i]] = [0xe9, 0xf2];
-    }
+    const i = isCraft(n.baseTile[31]) && n.baseTile[31] !== BALLOON ? vehicleSlot(n, s.x, s.y) : 31;
+    n.tile[i] = n.baseTile[i] = BALLOON;
+    [n.x[i], n.y[i]] = [0xe9, 0xf2];
   }
 }
 

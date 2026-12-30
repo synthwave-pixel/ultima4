@@ -760,7 +760,7 @@ export async function talkTo(g: U4Game, dir: Dir, view: ShopView | null = null):
   if (!town || x < 0 || y < 0 || x > 31 || y > 31) return nobody();
   const n = g.monsters;
   const at = (ax: number, ay: number): number => {
-    for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === ax && n.y[i] === ay) return i;
+    for (let i = 0; i < n.baseTile.length; i++) if (n.baseTile[i] && n.x[i] === ax && n.y[i] === ay) return i;
     return -1;
   };
   const counter = town.map[y * 32 + x];

@@ -9,9 +9,9 @@ import { readParty } from '../../src/u4/state/party.ts';
 import { data, party } from './magicHelpers.ts';
 
 /**
- * The party's craft never erased (the owner's ruling after 12d, every mode): where 1985 writes a thing into an
- * occupied slot of Britannia's things (8-31) - X-it's horse, ship or balloon with every slot full (C_4164), and the
- * balloon waiting by Hythloth's mouth (slot 31) - a ship, horse or balloon there is kept (slots.ts).
+ * The party's craft kept (the owner's ruling after 12d, every mode): where 1985 writes a thing into an occupied slot of
+ * Britannia's things (8-31) - X-it's horse, ship or balloon with every slot full (C_4164), and the balloon waiting by
+ * Hythloth's mouth (slot 31) - anything else there goes first (slots.ts; all 24 a craft: slotGaps.test).
  */
 
 const [SHIP, HORSE, BALLOON, CHEST] = [0x10, 0x14, 0x18, 0x3c];
@@ -60,7 +60,7 @@ function sailing(n: ReturnType<typeof readNpcs>, roll: number): MoveWorld {
 }
 
 describe('X-it with every slot taken (move.ts C_4164, cheats.ts leaveCraft)', () => {
-  it('parks the craft where 1985 rolled it unless a craft is there: then the next slot round holding none', () => {
+  it('parks the craft over what is no craft, wherever 1985 rolled it', () => {
     for (let roll = 0; roll < 16; roll++) {
       const n = full();
       for (let i = 16; i < 32; i++) n.baseTile[i] = HORSE; // the party's horses, all but one
@@ -68,7 +68,7 @@ describe('X-it with every slot taken (move.ts C_4164, cheats.ts leaveCraft)', ()
       const w = sailing(n, roll);
       expect(xit(w)).toBe(true);
       expect(w.p.transport).toBe(ON_FOOT);
-      // 1985's roll is 16-31; every craft kept, the ship where the chest was.
+      // Every craft kept, the ship where the chest was.
       expect(n.baseTile.filter((t) => t === HORSE)).toHaveLength(15);
       expect(n.baseTile[27]).toBe(0x12);
     }
@@ -94,7 +94,7 @@ describe('X-it with every slot taken (move.ts C_4164, cheats.ts leaveCraft)', ()
     g.monsters = n;
     for (let seed = 0; seed < 32; seed++) {
       g.s.transport = 0x12;
-      [n.baseTile[24], n.x[24], n.y[24]] = [CHEST, 0, 0]; // as far as the rest: the roll's slot (slots.ts craftSlot)
+      [n.baseTile[24], n.x[24], n.y[24]] = [CHEST, 0, 0]; // as far as the rest: the last
       g.random = () => seed;
       leaveCraft(g);
       expect(n.baseTile.filter((t) => t === SHIP)).toHaveLength(15);
@@ -117,7 +117,7 @@ describe('X-it off a horse in a town (move.ts C_4164, the remaster’s "dismount
   it('leaves the horse in a free slot of all 32, never over a townsman, and Board takes it back', () => {
     for (let roll = 0; roll < 16; roll++) {
       const { w, people } = riding(roll);
-      expect(people.slice(8).every((t) => t !== 0)).toBe(true); // 8-31 all taken, as Minoc's file has them
+      expect(people.slice(8, 32).every((t) => t !== 0)).toBe(true); // 8-31 all taken, as Minoc's file has them
       expect(xit(w)).toBe(true);
       const n = w.npcs;
       const at = n.baseTile.findIndex((t, i) => t === HORSE && people[i] === 0);
@@ -136,7 +136,8 @@ describe('X-it off a horse in a town (move.ts C_4164, the remaster’s "dismount
     const w = sailing(n, 3);
     xit(w);
     expect(n.baseTile.slice(0, 8).every((t) => t === 0)).toBe(true);
-    expect(n.baseTile[19]).toBe(0x12);
+    expect(n.baseTile.slice(32).every((t) => t === 0)).toBe(true);
+    expect(n.baseTile[31]).toBe(0x12);
   });
 });
 
@@ -156,7 +157,7 @@ describe('the balloon by Hythloth’s mouth (town.ts leave)', () => {
     expect([n.baseTile[31], n.x[31], n.y[31]]).toEqual([BALLOON, 0xe9, 0xf2]);
   });
 
-  it('keeps a ship left in slot 31, the balloon in the first free slot, else the next holding no craft', () => {
+  it('keeps a ship left in slot 31, the balloon in the first free slot, else over what is no craft, else the farthest ship', () => {
     const free = full();
     free.baseTile[31] = SHIP;
     free.baseTile[12] = free.tile[12] = 0;
@@ -166,10 +167,11 @@ describe('the balloon by Hythloth’s mouth (town.ts leave)', () => {
     none.baseTile[31] = SHIP;
     none.baseTile[8] = HORSE;
     out(none);
-    expect([none.baseTile[31], none.baseTile[8], none.baseTile[9]]).toEqual([SHIP, HORSE, BALLOON]);
+    expect([none.baseTile[31], none.baseTile[8], none.baseTile[30]]).toEqual([SHIP, HORSE, BALLOON]);
     const crafts = full(SHIP);
     out(crafts);
-    expect(crafts.baseTile.slice(8).every((t) => t === SHIP)).toBe(true);
+    expect(crafts.baseTile.filter((t) => t === SHIP)).toHaveLength(23);
+    expect(crafts.baseTile.filter((t) => t === BALLOON)).toHaveLength(1);
   });
 
   it('moves the party’s balloon from slot 31 to the mouth, as 1985 - one balloon, never two', () => {

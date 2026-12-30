@@ -234,7 +234,7 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
 - **A rogue's theft wraps (PC bug, fixed).** C_9BA6 took the gold as unsigned and wrapped to about 65,000 when there
   was less than it took; none left instead.
 - **A chest in a creature's slot (PC bug, fixed).** C_8228's precedence (`si >= cond ? 8 : 0`) let a chest left
-  outdoors take one of the eight creatures' slots; slots 8-31 only.
+  outdoors take one of the eight creatures' slots; slots 8-31 only (since 2026-12-29 the chests' own, 32-55).
 - **Townsfolk's strength (PC bug, fixed).** C_7C25 added a townsman's tile unhalved, past the power table into the
   next (the remaster's "enemy strength for non-monsters"); halved.
 - **Oil at range 0 (PC bug, avoided).** C_60F1's loop never ran and left its result unset; the range dial is 1-9.
@@ -293,7 +293,21 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   could empty the packs while its blows were all turned. In Story and Modern it steals only when its blow lands - past
   Protection and the member's armour (C_9BE5), whatever the blow's damage - and takes 15 rations in Modern, 5 in
   Story, after the blow; its 'stolen' sound with the theft. Classic is 1985's (foes.ts gremlinTakes; foes.test).
-- **A thing left never erases the party's craft (a bug, fixed in every mode; the owner's ruling after 12d).** With
+- **Vehicles and chests kept apart, 24 of each (a bug, fixed in every mode; the owner's, 2026-12-29, after a player's
+  report).** The two rules below kept every craft at the chests' cost: all in the one table's 24 slots, so with 24
+  ships, horses and the balloon about every fight's chest was dropped without a word - soonest in Story and Modern,
+  where nothing clears a parked craft. The owner: "That seems like an 80s optimization we don't need anymore". Now
+  Britannia's 8-31 are its vehicles' alone, and the chests fights leave have 24 slots of their own after the table's 32
+  (maps.ts CHESTS; a town's too, so no chest takes a townsman's), and neither takes the other's. With 24 vehicles about,
+  one more - X-it's, a beaten pirate's ship, a horse waiting by a town's gate, the balloon at Hythloth's mouth - lets the
+  ship farthest from the party go, but never the only one; with no ship to spare, the farthest horse; never the balloon
+  (X-it had gone over one of the 24 at random, the balloon among them). With 24 chests about, one more goes over the
+  farthest chest. 1985's rolls for a full table are gone. A chest is drawn under whatever stands on it, and is shot,
+  swallowed, looked at and taken as ever. A save keeps MONSTERS.SAV's and OUTMONST.SAV's 256 bytes and lists the chests'
+  squares beside them (`chests`); an older save's chests are moved over as it is taken up; an older version loading a
+  newer save leaves its chests out. (slots.ts; slotGaps.test, chestSlots.test.)
+- **A thing left never erases the party's craft (a bug, fixed in every mode; the owner's ruling after 12d; since
+  2026-12-29 as above).** With
   Britannia's things' slots 8-31 all taken, C_8228 puts a fight's chest or a pirate's ship in `8 + random % 24`,
   which may be a ship (0x10-0x13), a horse (0x14-0x15) or the balloon (0x18) the party left - gone. X-it's C_4164
   does the same with 16-31 when the party leaves a craft, and the balloon out of Hythloth is put in slot 31 whatever
@@ -303,7 +317,7 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   holding no craft (slots.ts; death.test, slots.test). Neither remaster's changelog names it; it is mended as the
   remaster mends 1985's bugs.
 - **No craft ever written over, and a full table's farthest chest goes first (a bug, fixed in every mode; the owner's,
-  2026-11-27, after Ultima V's #69).** Each pirate beaten leaves its ship, so ships piled up. Once all 24 slots held
+  2026-11-27, after Ultima V's #69; since 2026-12-29 as above).** Each pirate beaten leaves its ship, so ships piled up. Once all 24 slots held
   craft, X-it had only 1985's rolled slot, another craft. The owner: "maximize the player's closest access to a ship,
   reaping the furthest one away". The beaten pirate's ship is always left beside the party. Where Britannia's craft
   and the one the party rides would come to 24, the ship farthest from the party is let go for it, perhaps one the

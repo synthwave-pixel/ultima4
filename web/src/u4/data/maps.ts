@@ -30,7 +30,12 @@ export function readWorld(data: Uint8Array): Uint8Array {
 /** The tile at (x, y) of a world read by readWorld. */
 export const worldTile = (world: Uint8Array, x: number, y: number): number => world[(y & 0xff) * WORLD + (x & 0xff)];
 
-/** A table of 32 people or things (U4.H struct tNPC). */
+/** The slots of 1985's table (U4.H struct tNPC): a place's people, or Britannia's creatures (0-7) and vehicles (8-31). */
+export const TABLE = 32;
+/** The slots after them, the port's own: the chests fights leave, 24 in Britannia and in a town. In no file of 1985's. */
+export const CHESTS = 24;
+
+/** A table of people or things: U4.H's struct tNPC, 32 of them, and the port's chests after (slots.ts). */
 export interface Npcs {
   /** _gtile (+0x00): the frame shown now. */
   tile: Uint8Array;
@@ -48,18 +53,28 @@ export interface Npcs {
 
 const COLUMNS = ['tile', 'x', 'y', 'baseTile', 'prevX', 'prevY', 'movement', 'talk'] as const;
 
-/** The table of 256 bytes at `offset`. */
+/** The table of 256 bytes at `offset`, its chests' slots empty. */
 export function readNpcs(data: Uint8Array, offset = 0): Npcs {
   if (data.length < offset + 256) throw new Error(`NPC table: ${data.length - offset} bytes, expected 256`);
   const out = {} as Npcs;
-  COLUMNS.forEach((c, i) => (out[c] = data.slice(offset + i * 32, offset + (i + 1) * 32)));
+  COLUMNS.forEach((c, i) => {
+    out[c] = new Uint8Array(TABLE + CHESTS);
+    out[c].set(data.subarray(offset + i * TABLE, offset + (i + 1) * TABLE));
+  });
   return out;
 }
 
-/** The table as its 256 bytes. */
+/** 1985's table as its 256 bytes, the chests not among them. */
 export function writeNpcs(n: Npcs): Uint8Array {
   const out = new Uint8Array(256);
-  COLUMNS.forEach((c, i) => out.set(n[c], i * 32));
+  COLUMNS.forEach((c, i) => out.set(n[c].subarray(0, TABLE), i * TABLE));
+  return out;
+}
+
+/** The table again, its chests too. */
+export function copyNpcs(n: Npcs): Npcs {
+  const out = {} as Npcs;
+  for (const c of COLUMNS) out[c] = n[c].slice();
   return out;
 }
 

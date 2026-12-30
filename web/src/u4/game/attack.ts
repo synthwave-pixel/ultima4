@@ -23,10 +23,12 @@ const LORD_BRITISH = 0x5e;
 const UNTOUCHABLE = new Set([0x8c, 0x02, 0x8e, 0x3c]);
 const BRIDGE = 0x17;
 
-/** C_0A8B: the slot at (x, y) - Britannia's creatures (0-7), or any of a place's 32 - or -1. */
+/** C_0A8B: the slot at (x, y) - Britannia's creatures (0-7), or in a place any of its 32, else a chest left there - or -1. */
 export function slotAt(g: U4Game, x: number, y: number): number {
   const n = g.monsters;
-  for (let i = g.town ? 31 : 7; i >= 0; i--) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
+  const there = (i: number): boolean => n.baseTile[i] !== 0 && n.x[i] === x && n.y[i] === y;
+  for (let i = g.town ? 31 : 7; i >= 0; i--) if (there(i)) return i;
+  if (g.town) for (let i = 32; i < n.baseTile.length; i++) if (there(i)) return i;
   return -1;
 }
 

@@ -2,9 +2,10 @@
  * objects.ts
  *
  * The saves beside PARTY.SAV: MONSTERS.SAV (the creatures and things where the party is: outdoors slots 0-7 are
- * creatures and 8-31 things; in a dungeon the movement column holds each one's level) and OUTMONST.SAV (Britannia's,
- * kept while the party is in a town or dungeon), both the 256-byte struct tNPC table (maps.ts Npcs); and DNGMAP.SAV,
- * the dungeon the party is in as it now stands, 8 levels of 8x8 cells with a creature in a cell's low nibble.
+ * creatures and 8-31 things, the port's chests kept apart (game/slots.ts); in a dungeon the movement column holds each
+ * one's level) and OUTMONST.SAV (Britannia's, kept while the party is in a town or dungeon), both the 256-byte struct
+ * tNPC table (maps.ts Npcs); and DNGMAP.SAV, the dungeon the party is in as it now stands, 8 levels of 8x8 cells with a
+ * creature in a cell's low nibble.
  */
 
 import { readNpcs, writeNpcs, type Npcs } from '../data/maps.ts';

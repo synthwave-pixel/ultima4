@@ -50,7 +50,7 @@ const SHIP_LAST = 0x13;
 const HULL_WHOLE = 50;
 const HULL_WHEEL = 99;
 const LORD_BRITISH = 0x5e;
-/** Britannia's creatures, slots 0-7 (8-31 are things: ships, horses, chests, the balloon). */
+/** Britannia's creatures, slots 0-7 (8-31 are its vehicles, the chests after: slots.ts). */
 const CREATURES = 8;
 
 const has = (g: U4Game, bit: number): boolean => (g.s.items & (1 << bit)) !== 0;
@@ -241,7 +241,7 @@ async function skull(g: U4Game, view: UseView): Promise<void> {
       setCell(g, z, n.x[i], n.y[i], cell(g, z, n.x[i], n.y[i]) & 0xf0);
       [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.movement[i]] = [0, 0, 0, 0, 0];
     }
-  for (let i = (g.town ? 32 : CREATURES) - 1; i >= 0; i--)
+  for (let i = (g.town ? n.baseTile.length : CREATURES) - 1; i >= 0; i--)
     if (n.baseTile[i] !== LORD_BRITISH) [n.tile[i], n.baseTile[i], n.movement[i], n.talk[i]] = [0, 0, 0, 0];
   deed(g, 'skullAloft', say);
   // The new model (karma/engine.ts): the skull's mark, once ever; Jude's promise, made, broken (once).

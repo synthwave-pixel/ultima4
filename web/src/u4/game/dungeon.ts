@@ -13,13 +13,13 @@
  */
 
 import { readDungeon, type Dungeon } from '../data/dungeons.ts';
-import { readNpcs } from '../data/maps.ts';
+import { copyNpcs, readNpcs } from '../data/maps.ts';
 import type { U4Game } from './game.ts';
 import { entered } from './journal.ts';
 import { endTurn, ON_FOOT } from './move.ts';
 import { fallAsleep } from './asleep.ts';
 import { enhanced } from './enhanced.ts';
-import { copyNpcs, leave } from './town.ts';
+import { leave } from './town.ts';
 import { auraTurn } from './aura.ts';
 import { partyHit } from './wanderers.ts';
 import { FOUND, markCells, SEEN } from './levelMap.ts';

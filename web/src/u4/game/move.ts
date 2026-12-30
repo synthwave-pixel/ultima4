@@ -17,7 +17,7 @@ import type { EffectName } from '../audio/soundMap.ts';
 import { POISON_FROM, type Party } from '../state/party.ts';
 import { GATE_OPEN } from './moons.ts';
 import type { Around } from './view.ts';
-import { craftSlot } from './slots.ts';
+import { townCraftSlot, vehicleSlot } from './slots.ts';
 
 /** The party's own figures (Party.transport): on foot, the ship facing west/north/east/south, the horse, the balloon. */
 export const ON_FOOT = 0x1f;
@@ -326,7 +326,7 @@ function daemons(n: Npcs, y: number): void {
 }
 
 /**
- * The lowest slot a craft is left in or taken from: Britannia's things' 8-31 (0-7 are its creatures), a town's 0-31.
+ * The lowest slot a craft is left in or taken from: Britannia's vehicles' 8-31 (0-7 are its creatures), a town's 0-31.
  * C_4164 searched 31 down to 8 in a town too, so with 8-31 full (Minoc's, Jhelom's and eight more places' people) a
  * horse left there took a townsman's slot - he was gone (both versions' bug, the Apple's remaster's "dismounting horse
  * in certain townes"): a town's free slots are all its 32, every mode.
@@ -334,14 +334,14 @@ function daemons(n: Npcs, y: number): void {
 const lowest = (w: MoveWorld): number => (w.inTown ? 0 : 8);
 
 /**
- * C_4164: the horse, ship or balloon left where the party stands, in the first free place of the things' 24 (a town's
- * 32); all full, one of 16-31 at random - never over another craft (slots.ts craftSlot, the owner's ruling after 12d).
+ * C_4164: the horse, ship or balloon left where the party stands: in Britannia among its 24 vehicles (slots.ts
+ * vehicleSlot), in a town in the first free of its 32 - all full, one of 16-31 at random, never over another craft.
  */
 function leave(w: MoveWorld): void {
   const n = w.npcs;
-  let i = 31;
-  while (i >= lowest(w) && n.baseTile[i] !== 0) i--;
-  if (i < lowest(w)) i = craftSlot(n, w.rand(15) | 0x10, w.inTown ? undefined : [w.p.x, w.p.y]);
+  let i = w.inTown ? 31 : vehicleSlot(n, w.p.x, w.p.y);
+  if (w.inTown) while (i >= 0 && n.baseTile[i] !== 0) i--;
+  if (i < 0) i = townCraftSlot(n, w.rand(15) | 0x10);
   n.tile[i] = n.baseTile[i] = w.p.transport;
   if (w.inTown) w.leftCraft?.(i);
   n.x[i] = w.p.x;
@@ -367,7 +367,7 @@ export function xit(w: MoveWorld): boolean {
 }
 
 /**
- * C_4206: the thing boarded taken off the map (among the things' 24, a town's 32: at the party's square, of its kind);
+ * C_4206: the thing boarded taken off the map (among the vehicles' 24, a town's 32: at the party's square, of its kind);
  * its slot, or -1 where none was there.
  */
 function take(w: MoveWorld, kind: number, here: number): number {

@@ -19,12 +19,13 @@ import '../ui/figures.ts'; // the shared figures placed before a saved look is r
 import { Fog, type FogData } from '../../game/fog.ts';
 import { Vocabulary, type WordData } from '../../game/words.ts';
 import { heardBy } from '../data/talk.ts';
-import { readNpcs, writeNpcs } from '../data/maps.ts';
+import { CHESTS, readNpcs, writeNpcs, type Npcs } from '../data/maps.ts';
 import { PARTY_SIZE, readParty, writeParty } from '../state/party.ts';
 import { readDungeonState, writeDungeonState } from '../state/objects.ts';
 import { ABYSS, FIRST_DUNGEON, loadDungeon } from './dungeon.ts';
 import type { U4Game } from './game.ts';
 import { validVirtueState, type VirtueState } from './virtue.ts';
+import { chestSquares, layChest, partChests } from './slots.ts';
 import { syncEighths } from './karma/engine.ts';
 import { dropRetired, migrateKarma, upgradeKarma } from './karma/migrate.ts';
 import { buildSources } from './karma/sources.ts';
@@ -42,6 +43,8 @@ export interface U4SaveData extends StoredSave {
   /** PARTY.SAV, base64 (`save`), and the creatures where the party is and Britannia's (MONSTERS.SAV, OUTMONST.SAV). */
   monsters: string;
   outmonst: string;
+  /** Britannia's chests, each its square [x, y] (slots.ts chestSquares); none, and in older saves, no list. */
+  chests?: [number, number][];
   notes?: Note[];
   /** The words learnt (game/words.ts); older saves have none. */
   words?: WordData;
@@ -92,10 +95,24 @@ function validGypsy(d: unknown): Question[] | null {
   return out;
 }
 
+/**
+ * Britannia's table given its chests: the save's list (those that are squares; the first 24) - and any in the vehicles'
+ * slots, where saves before 2026-12-29 kept them. `from`, the party's square there.
+ */
+function takeChests(n: Npcs, d: unknown, from: { x: number; y: number }): void {
+  const byte = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 255;
+  const squares = (Array.isArray(d) ? (d as unknown[]) : []).filter(
+    (c): c is [number, number] => Array.isArray(c) && c.length === 2 && c.every(byte),
+  );
+  for (const [x, y] of squares.slice(0, CHESTS)) layChest(n, x, y, from);
+  partChests(n, from);
+}
+
 const NPCS_SIZE = 256;
 const DNGMAP_SIZE = 512;
 
 export function serializeU4(g: U4Game): U4SaveData {
+  const chests = chestSquares(g.outdoors ? g.monsters : g.outMonsters);
   return {
     game: GAME_ID,
     version: U4_SAVE_VERSION,
@@ -106,6 +123,8 @@ export function serializeU4(g: U4Game): U4SaveData {
     monsters: toBase64(writeNpcs(g.monsters)),
     // (With a craft the party left in the place it is in, waiting by the gate: a save in a town resumes outside it.)
     outmonst: toBase64(writeNpcs(outsideWith(g))),
+    // Britannia's chests, in no file of 1985's.
+    ...(chests.length ? { chests } : {}),
     notes: g.notes,
     words: g.words.encode(),
     tipsShown: [...g.tipsShown],
@@ -161,6 +180,8 @@ export function restoreU4(g: U4Game, d: U4SaveData, fresh = false): void {
   g.s = readParty(fromBase64(d.save));
   g.monsters = readNpcs(fromBase64(d.monsters));
   g.outMonsters = readNpcs(fromBase64(d.outmonst));
+  if (g.outdoors) takeChests(g.monsters, d.chests, g.s);
+  takeChests(g.outMonsters, d.chests, g.outdoors ? g.s : { x: g.s.outX, y: g.s.outY });
   g.town = null;
   g.dungeon = null;
   g.battle = null;
@@ -261,6 +282,7 @@ export const ultima4Saves: SaveCodec = {
       x.save === y.save &&
       x.monsters === y.monsters &&
       x.outmonst === y.outmonst &&
+      String(x.chests ?? '') === String(y.chests ?? '') &&
       x.dngmap === y.dngmap &&
       String(x.rooms) === String(y.rooms)
     );

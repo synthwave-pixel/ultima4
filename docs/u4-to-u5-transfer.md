@@ -176,8 +176,8 @@ Not imported: everything else, including the karma meters,
 experience. Every imported Avatar starts with Ultima V's own new-game stats,
 with only the gypsy's picks applied.
 
-Everything else in the export (`monsters`, `outmonst`, `mapped`, `fog`,
-`quests`, the dungeon state, the rest of `karma` and `journal`, `virtue`,
+Everything else in the export (`monsters`, `outmonst`, `chests`, `mapped`,
+`fog`, `quests`, the dungeon state, the rest of `karma` and `journal`, `virtue`,
 `tipsShown`) is this port's own play state and not offered.
 
 ## In the code

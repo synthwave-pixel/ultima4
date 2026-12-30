@@ -23,7 +23,9 @@ describe('towns (.ULT)', () => {
     // U4.H struct tNPC: the frame shown (_gtile) at +0x00, what it is (_tile, a walker's even frame) at +0x60.
     expect([npcs.tile[0], npcs.baseTile[0], npcs.x[0], npcs.y[0], npcs.movement[0], npcs.talk[0]]).toEqual([0x23, 0x22, 1, 21, 0, 14]);
     for (let i = 0; i < 32; i++) expect(npcs.tile[i] & ~1).toBe(npcs.baseTile[i] & ~1);
-    expect([...npcs.talk]).toEqual([
+    // The file's 32; past them the chests' slots (slots.ts), none in a file.
+    expect([npcs.tile, npcs.baseTile, npcs.talk].every((c) => c.length === 56 && c.slice(32).every((t) => t === 0))).toBe(true);
+    expect([...npcs.talk.slice(0, 32)]).toEqual([
       14, 13, 10, 10, 10, 16, 11, 15, 9, 12, 9, 9, 7, 6, 7, 0, 8, 7, 5, 4, 4, 2, 3, 3, 0, 0, 0, 0, 0, 3, 0, 1,
     ]);
   });

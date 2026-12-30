@@ -843,7 +843,7 @@ export class U4Play implements MoveWorld {
   private movers(ox: number, oy: number, wraps: boolean): Map<number, string> {
     const out = new Map<number, string>();
     const n = this.npcs;
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < n.tile.length; i++) {
       if (!n.tile[i]) continue;
       const [x, y] = wraps ? [(n.x[i] - ox) & 0xff, (n.y[i] - oy) & 0xff] : [n.x[i] - ox, n.y[i] - oy];
       if (x < 0 || y < 0 || x > 10 || y > 10 || this.view[y * 11 + x] !== n.tile[i] || out.has(y * 11 + x)) continue;
@@ -1525,7 +1525,7 @@ export class U4Play implements MoveWorld {
     const n = this.npcs;
     const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[d];
     const at = (x: number, y: number): number => {
-      for (let i = 0; i < 32; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
+      for (let i = 0; i < n.baseTile.length; i++) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
       return -1;
     };
     const [cx, cy] = [s.x + dx, s.y + dy];

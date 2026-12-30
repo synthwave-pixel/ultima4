@@ -74,10 +74,10 @@ export function inWindow(w: Window, x: number, y: number): boolean {
   return byte(x - w.x * 16) < 32 && byte(y - w.y * 16) < 32;
 }
 
-/** C_0A58: the slot 31 to 0 of whatever stands at (x, y), or -1. */
+/** C_0A58: the slot, last to first, of whatever stands at (x, y), or -1: a chest (slots.ts) before a vehicle or a creature. */
 function slotAt(g: U4Game, x: number, y: number): number {
   const n = g.monsters;
-  for (let i = 31; i >= 0; i--) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
+  for (let i = n.baseTile.length - 1; i >= 0; i--) if (n.baseTile[i] && n.x[i] === x && n.y[i] === y) return i;
   return -1;
 }
 
@@ -434,7 +434,7 @@ export function spawn(g: U4Game, w: Window): void {
 function swallow(g: U4Game, i: number, carried = false): void {
   const n = g.monsters;
   const spares = g.options.rules !== 'classic' && !carried;
-  for (let j = 31; j >= 0; j--)
+  for (let j = n.baseTile.length - 1; j >= 0; j--)
     if (j !== i && n.baseTile[j] && n.x[j] === n.x[i] && n.y[j] === n.y[i] && !(spares && isCraft(n.baseTile[j]))) {
       clear(g, j);
       void playEffect(g, n.baseTile[i] === WHIRLPOOL ? 'swallowedWhirl' : 'swallowedTwister');

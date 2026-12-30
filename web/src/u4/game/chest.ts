@@ -44,7 +44,7 @@ export function chestUnder(g: U4Game, at?: Square): number | 'map' | 'dungeon' |
   const [x, y] = at ?? [s.x, s.y];
   if (g.town && s.location !== 0 && g.town.map[y * 32 + x] === CHEST) return 'map';
   const n = g.monsters;
-  for (let i = 31; i >= 0; i--) if (n.baseTile[i] === CHEST && n.x[i] === x && n.y[i] === y) return i;
+  for (let i = n.baseTile.length - 1; i >= 0; i--) if (n.baseTile[i] === CHEST && n.x[i] === x && n.y[i] === y) return i;
   return null;
 }
 

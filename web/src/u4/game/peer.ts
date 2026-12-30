@@ -212,7 +212,7 @@ function standing(g: U4Game, ox: number, oy: number, party: [number, number]): F
   const out = new Map<number, number>();
   if (!eased(g.options)) return out;
   const m = g.monsters;
-  for (let i = 31; i >= 0; i--) {
+  for (let i = m.tile.length - 1; i >= 0; i--) {
     if (!m.tile[i]) continue;
     const [x, y] = [(m.x[i] - ox) & 0xff, (m.y[i] - oy) & 0xff];
     if (x < 32 && y < 32 && !(x === party[0] && y === party[1])) out.set(y * 32 + x, m.tile[i]);

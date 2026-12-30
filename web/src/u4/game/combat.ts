@@ -49,7 +49,7 @@ import { watchXp, ztatsCommand, type ZtatsView } from './ztats.ts';
 import { plainName } from './plainName.ts';
 import type { Mark } from './shops.ts';
 import { AFTER_STEP_MS, pauseSounds, soundAfter } from './sounding.ts';
-import { craftAbout, farthestSlot, isCraft, isShipTile, spareSlot } from './slots.ts';
+import { layChest, vehicleSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
 import { BLOW_MS, fadeView, fall, fly, HIT_MS, setCrosshair, shownFor, victoryCue, type FightShow } from './fightShow.ts';
 import { shotOf } from './shots.ts';
@@ -1138,40 +1138,10 @@ export async function fight(g: U4Game, view: CombatView, theirTurn: TheirTurn = 
 }
 
 /**
- * C_8228: a free slot for what a fight leaves - from the last, never a creature's (0-7) in Britannia; all full, a
- * random thing's (8-31) - but never the party's craft: the roll kept, the next slot round holding none (slots.ts, the
- * owner's ruling after 12d); -1 where every one is a craft. In Britannia the farthest from the party of those holding
- * no craft, the roll's first where some are as far (the owner's, 2026-11-27, after Ultima V's #69).
+ * C_8283: what the foe leaves where it stood - a pirate's ship, or a chest (not from the creatures that carry none).
+ * 1985's C_8228 put either in any of 8-31, over another thing with them full; now the ship goes among the vehicles and
+ * the chest among the chests (slots.ts).
  */
-function freeSlot(g: U4Game): number {
-  const n = g.monsters;
-  const low = g.town ? 0 : 8;
-  for (let i = 31; i >= low; i--) if (!n.baseTile[i]) return i;
-  const roll = 8 + (g.random(0, 255) % 24);
-  if (g.town) return spareSlot(n, roll, 8, 31);
-  const order = Array.from({ length: 24 }, (_, k) => 8 + ((roll - 8 + k) % 24));
-  return farthestSlot(n, order, g.s.x, g.s.y, (t) => !isCraft(t));
-}
-
-/**
- * Where a beaten pirate's ship is left (the owner's, 2026-11-27, after Ultima V's #69: "maximize the player's closest
- * access to a ship, reaping the furthest one away"; every mode): a free slot, or a chest's, while Britannia's craft
- * and the one the party rides number fewer than 24 - else the slot of the ship farthest from the party, never a horse
- * or the balloon, so the party's own always has a slot to be left in (move.ts C_4164). -1 where no ship is about.
- */
-function shipSlot(g: U4Game): number {
-  const n = g.monsters;
-  if (craftAbout(n) + (isCraft(g.s.transport) ? 1 : 0) < 24) return freeSlot(g);
-  return farthestSlot(
-    n,
-    Array.from({ length: 24 }, (_, k) => 31 - k),
-    g.s.x,
-    g.s.y,
-    isShipTile,
-  );
-}
-
-/** C_8283: what the foe leaves where it stood - a pirate's ship, or a chest (not from the creatures that carry none). */
 function leftBehind(g: U4Game, b: Battle): void {
   // Below ground (D_95CC MOD_DUNGEON, a corridor's fight or a camp's): a chest in the party's cell if it is bare
   // corridor, but not from a bat, insects or slime.
@@ -1181,26 +1151,17 @@ function leftBehind(g: U4Game, b: Battle): void {
   }
   const from = b.from;
   if (!from) return;
-  const put = (tile: number): void => {
-    const i = tile === SHIP ? shipSlot(g) : freeSlot(g);
-    if (i < 0) return;
-    if (tile === SHIP) g.prizes.set(i, square(from.x, from.y)); // a pirate's ship, taken (shipBoarded)
-    const n = g.monsters;
-    [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [
-      tile,
-      tile,
-      from.x,
-      from.y,
-      from.x,
-      from.y,
-      0,
-      0,
-    ];
-  };
+  const n = g.monsters;
+  const { x, y } = from;
   const t = b.foe;
-  if (t === PIRATE_SHIP) return put(SHIP);
+  if (t === PIRATE_SHIP) {
+    const i = vehicleSlot(n, g.s.x, g.s.y);
+    g.prizes.set(i, square(x, y)); // a pirate's ship, taken (shipBoarded)
+    [n.tile[i], n.baseTile[i], n.x[i], n.y[i], n.prevX[i], n.prevY[i], n.movement[i], n.talk[i]] = [SHIP, SHIP, x, y, x, y, 0, 0];
+    return;
+  }
   const carries = t >= 0x90 || (t >= 0x20 && t <= 0x2e) || (t >= 0x50 && t <= 0x5e);
-  if (carries && !NO_CHEST.has(t) && walkable(from.ground)) put(CHEST);
+  if (carries && !NO_CHEST.has(t) && walkable(from.ground)) layChest(n, x, y, g.s);
 }
 
 /** A square of Britannia as one number (U4Game.prizes). */

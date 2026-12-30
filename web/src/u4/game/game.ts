@@ -29,7 +29,7 @@ import type { U4Remastered } from '../ui/remastered.ts';
 import { isShip } from './move.ts';
 import { knowClasses } from './saves.ts';
 
-/** An empty table of 32 creatures or things. */
+/** An empty table of creatures and things. */
 const noOne = (): Npcs => readNpcs(new Uint8Array(256));
 
 export class U4Game extends GameCore {

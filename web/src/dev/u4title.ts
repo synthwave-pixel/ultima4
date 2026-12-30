@@ -29,7 +29,7 @@ import { U4Title } from '../u4/game/title.ts';
 import { ABYSS_MOUTH, USED } from '../u4/game/abyss.ts';
 import { ABYSS, EAST, loadDungeon } from '../u4/game/dungeon.ts';
 import { ITEM } from '../u4/game/search.ts';
-import { copyNpcs } from '../u4/game/town.ts';
+import { copyNpcs } from '../u4/data/maps.ts';
 import { u4Fonts, type BakedFonts } from '../u4/ui/fonts.ts';
 import { loadLettering, U4Looks } from '../u4/ui/looks.ts';
 import { u4LookNotes, u4LooksOffered } from '../u4/ui/periodLooks.ts';
