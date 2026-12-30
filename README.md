@@ -363,6 +363,21 @@ It plays your own copy of the game.
 
 ## Changes
 
+### v1.0.22
+
+- **Missing treasure chests**: a fight outdoors now always leaves its
+  chest. The map had 24 places shared by ships, horses and chests, so
+  after you had beaten enough pirates their ships filled it and chests
+  stopped appearing. Vehicles and chests now have 24 places each. Thanks
+  to the player who reported it.
+- **Too many ships**: with 24 vehicles already on the map, a new one takes
+  the place of the ship farthest from you, or the farthest horse if there
+  is no ship to spare. The balloon is never lost; before, any of them
+  could be.
+- **Saves**: your saves carry over, chests included. If you open a newer
+  save in v1.0.21 or earlier, the chests on the map are missing, and
+  saving there loses them.
+
 ### v1.0.21
 
 - **The ankh beside your food and gold**: all eight virtues now show in
