@@ -1,0 +1,1 @@
+WALK.map("upgrade-vga","21.8",{"file":"upgrade-vga-tiles.webp","cell":16,"cols":32,"w":8,"h":8,"cells":"FgAWACoAFgAqABYAFgAWAIUAGwCFABYAKgAqACoAFgAqABYAFgAWABYAFgAWABYAKgAWACoAhQAWABsAFgAWACoAFgAqABYAFgAWABYAFgAqABYAKgAWACoAKgAqABYAKgAWACoAFgAqABYAFgAWACoAFgAqABYAKgAbABYAhQA=","secrets":[[6,2,133],[6,3,133],[6,4,133]]});

@@ -1,0 +1,1 @@
+WALK.map("commodore-64","18.5",{"file":"commodore-64-tiles.webp","cell":16,"cols":32,"w":8,"h":8,"cells":"FgAWABYAFgAWABYAFgAWAI4AKwAWAIsAFgArAI4AjQAWACsAFgAWABYAKwAWACsAFgArACsAKwArACsAFgArABYAhgAWABYAFgCGABYAKwAWACsAFgCQABYAKwAWACsAFgArAIYAhgCGACsAFgAWABYAKwArACsAKwArABYAiwA=","secrets":[[1,1,136],[5,1,136],[7,2,136],[7,3,136],[7,4,136],[7,5,136],[7,6,134]]});

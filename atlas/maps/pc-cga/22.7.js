@@ -1,0 +1,1 @@
+WALK.map("pc-cga","22.7",{"file":"pc-cga-tiles.webp","cell":16,"cols":32,"w":8,"h":8,"cells":"FgAWABYAFgAWABYAKwAWABYAGwCGABsAFgArACsAFgAWABYAFgAWABYAKwAWABYAKwArACsAKwArACsAhgAWABYAFgAWABYAFgAWABYAFgArACsAKwArACsAKwArABYAFgAWAIYAhgAWABYAKwAWABYAGwArACsAGQAWACsAFgA=","secrets":[]});

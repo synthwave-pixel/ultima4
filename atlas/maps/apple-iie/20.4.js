@@ -1,0 +1,1 @@
+WALK.map("apple-iie","20.4",{"file":"apple-iie-tiles.webp","cell":16,"cols":32,"w":8,"h":8,"cells":"FgAWABYAFgAWABYAFgCIABYAGwArACsAKwAbABYAiAAWABYAFgCEABYAFgAWAIgAFgArACsAKwArACsAFgCIABYAKwAWAIQAFgArABYAGwAWACsAhAAZAIQAKwAWAIgAFgArABYAhAAWACsAFgCIABYAKwArACsAKwArABYAiAA=","secrets":[]});

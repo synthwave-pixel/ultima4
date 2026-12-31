@@ -1,0 +1,1 @@
+WALK.map("upgrade-vga","bestiary",{"file":"upgrade-vga-tiles.webp","cell":16,"cols":32,"w":36,"h":1,"cells":"qwCsAKIApwCAAIQArQCoAJYAlQClAHUAkAB9AJoArgCRAKEAkwCeAJwAawCBAKYAowCUAKQAkgCDAJ0AmACgAHQAlwCfAJkA"});

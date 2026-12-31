@@ -206,6 +206,8 @@ export default defineConfig(({ mode }) => ({
         runtimeCaching: runtimeCaching(),
         navigateFallbackDenylist: [
           /\/flatpak\//,
+          // The atlas, its own pages beside the game.
+          /\/atlas\//,
           /\/(tiles|deltas|grass|appearance|sounds|pictures|dungeon|frames|mapcells|runes|controllers|debug)\.html(\?|$)/,
         ],
       },

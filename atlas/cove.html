@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cove: The Atlas of Britannia</title>
+<meta name="description" content="Few have found this village of the wise, for it stands upon an isle in Lock Lake.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="atlas.css">
+<script>try { if (/(^|; )atlas\.playlist=off/.test(document.cookie) || sessionStorage.getItem('atlas.playlist') === 'off') document.documentElement.classList.add('no-playlist'); } catch {}</script>
+</head>
+<body>
+<a class="hero half" href="https://synthwave-pixel.github.io/ultima4/" aria-label="Ultima IV: Quest of the Avatar: the game’s page"></a>
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="https://changenode.com/ultima">Ultima</a> › <a href="https://synthwave-pixel.github.io/ultima4/">Ultima IV: Quest of the Avatar</a> › <a href="index.html">Atlas</a> › Cove</nav>
+
+<h1>Cove</h1>
+<p class="lede">Few have found this village of the wise, for it stands upon an isle in Lock Lake.</p>
+<div class="cols">
+<main><div class="map" data-floors="[{&quot;map&quot;:&quot;16&quot;,&quot;w&quot;:32,&quot;h&quot;:32}]">
+<div class="bar">
+<label>Look <select id="look"><option value="remastered">Remastered</option><option value="pc-ega">PC EGA</option><option value="pc-cga">PC CGA</option><option value="upgrade-vga">Upgrade VGA</option><option value="apple-ii">Apple II</option><option value="apple-iie">Apple //e</option><option value="apple-iic">Apple //c</option><option value="commodore-64">Commodore 64</option></select></label>
+<label class="switch"><input type="checkbox" role="switch" id="secrets"> Show secrets</label>
+<div class="zoom"><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="fit">Whole map</button><button type="button" data-do="full">Full screen</button></div>
+</div>
+<div class="stage" tabindex="0" role="group" aria-label="Map of Cove" aria-busy="true"><canvas aria-hidden="true"></canvas><div class="pins"></div><div class="card" role="status" hidden></div></div>
+</div></main>
+<div class="rail"><aside class="playlist" data-list="PLbUx0bwEerbg" aria-label="Ultima videos from ChangeNode"><div class="head"><a href="https://www.youtube.com/playlist?list=PLbUx0bwEerbg">Ultima on ChangeNode</a><button type="button" class="x" aria-label="Hide the videos">×</button></div><div class="screen"></div></aside><aside class="side"><h2>On the map</h2><ul class="things"><li id="entrance" data-x="1" data-y="15" data-name="Gate"><div class="still"><span class="num">1</span><h3>Gate</h3></div></li><li id="healer" data-x="25" data-y="27" data-name="Healer, The Healer Shop"><details><summary><span class="num">2</span><h3>Healer, The Healer Shop</h3></summary><div class="text"><p>Curing costs 100 gold, healing 200 and resurrection 300. Giving blood raises Sacrifice.</p></div></details></li><li id="ankh" data-x="27" data-y="1" data-name="The ankh"><details><summary><span class="num">3</span><h3>The ankh</h3></summary><div class="text"><p>Ask it of the Codex.</p></div></details></li><li id="candle" data-x="22" data-y="1" data-name="The Candle of Love" class="secret"><details><summary><span class="num secret">4</span><h3>The Candle of Love</h3></summary><div class="text"><p>Search here, behind two secret doors near the ankh.</p></div></details></li><li id="candle-doors" data-x="23" data-y="3" data-name="Secret doors" data-also="22,3" data-box class="secret"><details><summary><span class="num boxed secret"></span><h3>Secret doors</h3></summary><div class="text"><p>They lead to the candle.</p></div></details></li></ul><p class="veil">2 secrets are hidden here. <button type="button">Show secrets</button></p></aside></div>
+</div>
+<div class="prose">
+<section><div><details class="fold"><summary><h2>Getting there</h2></summary><div class="text"><p>Lock Lake does not join the sea. Sail into a <a href="quest.html#whirlpool">whirlpool</a> and it moves your ship to the lake. The ship can never leave again. A balloon can come and go, and may land on the grass.</p></div></details></div><div><details class="fold"><summary><h2>When to come</h2></summary><div class="text"><p>Wait until thou hast won the balloon. The folk here know much of the Codex.</p></div></details></div><p><a href="index.html#136,90">Show Cove on the main map</a></p></section>
+
+</div>
+<details class="fold"><summary><h2 id="folk">Who to speak with</h2></summary><div class="text"><p>The first four letters of a word are enough.</p><div class="scroll"><table><thead><tr><th>Name</th><th>Calling</th><th>Ask about</th><th>What they tell</th></tr></thead><tbody><tr><td><a href="#27,1">Phantom</a></td><td>Ankh</td><td>job, codex, chamber</td><td><span class="veil">Hidden</span><span class="secret">The chamber of the Codex admits a full Avatar with the three part key, the word of passage and the pure axiom.</span></td></tr><tr><td><a href="#15,9">Brother Zair</a></td><td>Druid</td><td>job, river, word</td><td><span class="veil">Hidden</span><span class="secret">The lords of the three keeps each know one syllable of the word.</span></td></tr><tr><td><a href="#29,25">Merlin</a></td><td>Mage</td><td>job, stone, gate</td><td><span class="veil">Hidden</span><span class="secret">The black stone is caught in a moongate. Search there when both moons are dark.</span></td></tr><tr><td><a href="#12,25">Sloven</a></td><td>Merchant</td><td>job, recluse, stone</td><td><span class="veil">Hidden</span><span class="secret">Isaac’s ghost, at the inn in Skara Brae, knows of the white stone.</span></td></tr><tr><td><a href="#3,8">Mentorian</a></td><td>Mage</td><td>job, arts, gate</td><td><span class="veil">Hidden</span><span class="secret">The Gate spell takes ash, pearl and mandrake.</span></td></tr><tr><td><a href="#12,3">Allen</a></td><td>Child</td><td>job, abyss, ship</td><td><span class="veil">Hidden</span><span class="secret">Only a ship can reach the Abyss, and its hull should be made strong by magic.</span></td></tr><tr><td><a href="#15,18">Blissful</a></td><td>Seahorse</td><td>job, codex, abyss</td><td><span class="veil">Hidden</span><span class="secret">Meditate three cycles at Honesty, Compassion and Valor to learn how to enter the Abyss.</span></td></tr></tbody></table></div></div></details>
+<footer><a href="https://synthwave-pixel.github.io/ultima4/">Play Ultima IV: Quest of the Avatar</a> · Also: <a href="https://synthwave-pixel.github.io/ultima3/">Ultima III</a> · <a href="https://synthwave-pixel.github.io/ultima5/">Ultima V</a><br>Ultima is a trademark of Electronic Arts. This is an independent project and isn't affiliated with or endorsed by Electronic Arts or Origin Systems.</footer>
+</div>
+<script type="application/json" id="atlas">{"game":"ultima4","looks":["remastered","pc-ega","pc-cga","upgrade-vga","apple-ii","apple-iie","apple-iic","commodore-64"],"look":"remastered"}</script>
+<script src="atlas.js"></script>
+</body>
+</html>

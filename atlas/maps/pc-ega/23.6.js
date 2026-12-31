@@ -1,0 +1,1 @@
+WALK.map("pc-ega","23.6",{"file":"pc-ega-tiles.webp","cell":16,"cols":32,"w":8,"h":8,"cells":"FgAWABYAKwAWACsAFgAWABYAKwArACsAFgArABYAGQAWACsAFgAWABYAKwAWACsAFgArABYAhgCGAIYAFgArABYAKwAWACsAFgAWABYAKwAWACsAFgArABYAiwAWACsAFgArABYAKwAWABYAFgArABYAGwAWACsAFgArACsAKwA=","secrets":[]});

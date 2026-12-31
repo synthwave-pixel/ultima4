@@ -77,13 +77,18 @@ const WHATS_NEW: [string, string][] = [
 const GITHUB = `https://github.com/${REPO}`;
 const DOC = (file: string): string => `${GITHUB}/blob/main/${file}`;
 
-/** Find out more: the repository's pages a player would want, the issues, and the maker's channel. */
-const MORE: [string, string, string][] = [
+/** Find out more: the repository's pages a player would want, the issues, the atlas, and the videos. `base` is the site's path. */
+const more = (base: string): [string, string, string][] => [
   ['Report an issue', `${GITHUB}/issues`, 'Bugs and suggestions, on GitHub.'],
   ['More information', DOC('README.md'), 'Install steps for each platform, controls and credits.'],
   ['The full list of changes', DOC('docs/u4-features.md'), "Every look, setting and rule change. It's long."],
   ['Modern and Story', DOC('docs/u4-modern.md'), 'What they change from 1985, and why.'],
   ['Classic', DOC('docs/u4-classic.md'), 'What it keeps from 1985, and which bugs it fixes.'],
+  [
+    'Atlas & Guide',
+    `${base}atlas/`,
+    'Maps of every town, shrine and dungeon in Britannia, with guides to the virtues, spells and reagents.',
+  ],
   ['History & Retrospective', 'https://youtu.be/hkfBiIyJd7E', "Majuular's video about Ultima IV."],
   ['ChangeNode on YouTube', 'https://www.youtube.com/@ChangeNode', 'Video essays on software and game development.'],
 ];
@@ -166,7 +171,9 @@ export function showLanding(
     <h2>Dungeons</h2>
     <img class="plate" src="${fight}" loading="lazy" alt="A party of eight fighting in a dungeon, a skeleton struck by a spell">
     <h2>Find out more</h2>
-    <div class="cards more-links">${MORE.map(([t, href, d]) => `<div><h3><a href="${esc(href)}">${esc(t)}</a></h3><p>${d}</p></div>`).join('')}</div>
+    <div class="cards more-links">${more(base)
+      .map(([t, href, d]) => `<div><h3><a href="${esc(href)}">${esc(t)}</a></h3><p>${d}</p></div>`)
+      .join('')}</div>
   </main>
   <div class="rail">
     <aside class="side">
