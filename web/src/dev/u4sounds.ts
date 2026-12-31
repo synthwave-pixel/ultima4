@@ -4,12 +4,12 @@
  * Ultima IV's sound page (u4sounds.html, the dev server): everything its map (u4/audio/soundMap.ts) has, to hear and
  * to tweak by ear - its nine tunes (u4/audio/tunes.ts) in every arrangement each soundtrack plays them in, a button
  * each; each place and set piece of the map's music section, played as the game asks for it (PcSound.music, in the
- * Sound choice picked); each event of its effects section, played as the game plays it (PcSound.named), a button an
+ * Music picked); each event of its effects section, played as the game plays it (PcSound.named), a button an
  * argument. The sections fill as plans 11b (effects) and 11c (music) fill the map: this page needs no change for them.
  */
 
 import { arrangementsFor, SOUNDTRACKS, type Arrangement, type Occasion, type Soundtrack } from '../audio/soundtracks.ts';
-import { effectsOf, SOUND_CHOICES, soundtrackOf, type SoundChoice } from '../game/settings.ts';
+import { EFFECTS_CHOICES, effectsOf, type EffectsChoice, SOUND_CHOICES, soundtrackOf, type SoundChoice } from '../game/settings.ts';
 import { u4Effects, useU4Sound } from '../u4/audio/effects.ts';
 import { EFFECT_MAP, MUSIC_MAP, type EffectEntry, type MusicEntry } from '../u4/audio/soundMap.ts';
 import { U4_TUNE_NAMES, U4_TUNES } from '../u4/audio/tunes.ts';
@@ -24,6 +24,13 @@ const CHOICE_NAMES: Record<SoundChoice, string> = {
   ambient: 'Ambient',
   upgrade: 'Upgrade (2001)',
 };
+const EFFECTS_NAMES: Record<EffectsChoice, string> = {
+  match: 'Match music',
+  classical: 'Classical',
+  electronic: 'Electronic',
+  ambient: 'Ambient',
+  speaker: 'PC speaker',
+};
 const SOUNDTRACK_NAMES: Record<Soundtrack, string> = {
   classical: 'Classical',
   electronic: 'Electronic',
@@ -36,14 +43,15 @@ const OCCASIONS: (Occasion | undefined)[] = [undefined, 'title', 'shrine', 'intr
 const sound = new PcSound({ words: (_address, count) => new Array<number>(count).fill(0) }, u4Effects());
 const main = document.getElementById('main')!;
 const choice = document.getElementById('choice') as HTMLSelectElement;
+const effectsChoice = document.getElementById('effectsChoice') as HTMLSelectElement;
 const musicLevel = document.getElementById('music') as HTMLInputElement;
 const effectsLevel = document.getElementById('effects') as HTMLInputElement;
 
-/** The Sound choice and the levels picked above, given to the sound. */
+/** The Music and Sound FX choices and the levels picked above, given to the sound. */
 function apply(): void {
   const c = choice.value as SoundChoice;
   sound.setMusicVoice(soundtrackOf(c));
-  sound.setEffects(effectsOf(c), Number(effectsLevel.value));
+  sound.setEffects(effectsOf({ soundChoice: c, effectsChoice: effectsChoice.value as EffectsChoice }), Number(effectsLevel.value));
   sound.setMusic(Number(musicLevel.value));
   arrangements.volume(musicGain(Number(musicLevel.value)));
 }
@@ -128,7 +136,7 @@ function music(): void {
     tr.insertCell().textContent = m.tune ? U4_TUNE_NAMES[m.tune - 1] : '(silence)';
     tr.insertCell().textContent = m.occasion ?? '';
     tr.insertCell().textContent = m.holds;
-    button(tr.insertCell(), 'Play', `as the game asks for it, in the Sound picked`, () => {
+    button(tr.insertCell(), 'Play', `as the game asks for it, in the Music picked`, () => {
       arrangements.stop();
       sound.music(m.tune, m.occasion);
     });
@@ -163,7 +171,9 @@ function effects(): void {
 
 for (const c of SOUND_CHOICES)
   choice.appendChild(Object.assign(document.createElement('option'), { value: c, textContent: CHOICE_NAMES[c] }));
-for (const input of [choice, musicLevel, effectsLevel]) input.addEventListener('change', apply);
+for (const c of EFFECTS_CHOICES)
+  effectsChoice.appendChild(Object.assign(document.createElement('option'), { value: c, textContent: EFFECTS_NAMES[c] }));
+for (const input of [choice, effectsChoice, musicLevel, effectsLevel]) input.addEventListener('change', apply);
 document.getElementById('stop')!.addEventListener('click', () => {
   sound.music(0);
   arrangements.stop();

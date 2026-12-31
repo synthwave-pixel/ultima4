@@ -43,6 +43,7 @@ export const GAME_SETTINGS = [
   'dungeonMap',
   'dungeonView',
   'soundChoice',
+  'effectsChoice',
 ] as const satisfies readonly (keyof U4Options)[];
 
 /** The machine's settings, kept with the device for every character. */

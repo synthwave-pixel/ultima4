@@ -64,6 +64,7 @@ export function applyPreset(o: Options, p: Preset): void {
     dungeonMap: game.dungeonMap,
     dungeonView: game.dungeonView,
     soundChoice: game.soundChoice,
+    effectsChoice: game.effectsChoice,
   });
 }
 

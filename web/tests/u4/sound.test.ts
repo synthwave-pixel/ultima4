@@ -5,7 +5,7 @@ import { tuneSet, tuneSource, useTunes } from '../../src/audio/tuneSet.ts';
 import { readXmiEvents, xmiSequenceCount } from '../../src/audio/xmi.ts';
 import { GameCore } from '../../src/game/gameCore.ts';
 import { TUNE_FILES } from '../../src/game/music.ts';
-import { musicNote, soundNote, useAudioWords } from '../../src/game/settings.ts';
+import { effectsNote, musicNote, soundNote, useAudioWords } from '../../src/game/settings.ts';
 import { playEffect, U4_AUDIO_WORDS, u4Effects, useU4Sound } from '../../src/u4/audio/effects.ts';
 import { EFFECT_MAP, MUSIC_MAP, type EffectEntry, type EffectName, type MusicEntry } from '../../src/u4/audio/soundMap.ts';
 import type { SpeakerSound } from '../../src/u4/audio/speaker.ts';
@@ -59,10 +59,11 @@ describe('Ultima IV’s entries', () => {
   it('set its tunes and its Audio words', () => {
     useU4Sound();
     expect(tuneSet()).toBe(U4_TUNES);
-    expect(soundNote('upgrade')).toBe("Upgrade (2001): the Upgrade's MIDI and 1985's PC speaker.");
-    expect(soundNote('classical')).toBeUndefined(); // Ultima V's words
+    expect(effectsNote('speaker')).toBe('PC speaker: the beeps and clicks of 1985.');
+    expect(effectsNote('classical')).toBeUndefined(); // Ultima V's words
+    expect(soundNote('upgrade')).toBeUndefined();
     expect(musicNote()).toBeUndefined(); // "The Upgrade's music": its Upgrade's now
-    expect(U4_AUDIO_WORDS.sound?.upgrade?.length).toBeLessThanOrEqual(63); // three rows of the menu's 21 columns
+    expect(U4_AUDIO_WORDS.effects?.speaker?.length).toBeLessThanOrEqual(63); // three rows of the menu's 21 columns
   });
 });
 

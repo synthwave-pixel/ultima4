@@ -36,6 +36,7 @@ describe("a save's settings", () => {
     dungeonMap: 'full',
     dungeonView: 'full',
     soundChoice: 'upgrade',
+    effectsChoice: 'classical',
   };
 
   it('keeps every Gameplay and Appearance line but the device', () => {
@@ -140,6 +141,7 @@ describe('settings kept with the character', () => {
       'dungeonMap',
       'dungeonView',
       'soundChoice',
+      'effectsChoice',
     ]);
     expect([...MACHINE_SETTINGS]).toEqual(['input', 'keyboard', 'maxInput', 'autoPause', 'musicLevel', 'effectsLevel', 'batterySaver']);
     expect([...GAME_SETTINGS, ...MACHINE_SETTINGS]).not.toContain('snapTargets');

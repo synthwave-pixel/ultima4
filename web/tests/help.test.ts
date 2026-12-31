@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { helpPages } from '../src/game/help.ts';
 import { appearanceLines, audioLines, gameplayLines, PAGE_LINES, PAGE_WIDTH, settingLines, wrap } from '../src/game/menu.ts';
-import { FONTS, RULES, SOUND_CHOICES, TILES } from '../src/game/settings.ts';
+import { EFFECTS_CHOICES, FONTS, RULES, SOUND_CHOICES, TILES } from '../src/game/settings.ts';
 import { newGame } from './helpers.ts';
 
 /** The Help pages (help.ts) and the Settings notes: every line within the panel, every page within its rows. */
@@ -32,6 +32,8 @@ describe('the Help pages and the Settings notes', () => {
           for (const soundChoice of SOUND_CHOICES)
             for (const rules of RULES) {
               Object.assign(g.options, { tileSet, tiles, font, soundChoice, rules });
+              g.options.effectsChoice =
+                EFFECTS_CHOICES[(SOUND_CHOICES.indexOf(soundChoice) + RULES.indexOf(rules)) % EFFECTS_CHOICES.length];
               for (const s of [...settingLines(g, true), ...gameplayLines(g), ...appearanceLines(g), ...audioLines(g)])
                 expect(wrap(s.note ?? '').length, `${tileSet} ${tiles} ${s.label}: ${s.note}`).toBeLessThanOrEqual(4);
             }

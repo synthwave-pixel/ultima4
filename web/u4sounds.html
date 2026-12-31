@@ -9,7 +9,7 @@
     <!--
       Development only: Ultima IV's sound as its map has it (src/u4/audio/soundMap.ts) - its nine tunes in each
       soundtrack, each place and set piece of the map's music section, each event of its effects section - every one
-      played through the game's own sound (PcSound) in the Sound choice picked above. Needs no game files.
+      played through the game's own sound (PcSound) in the Music and Sound FX picked above. Needs no game files.
     -->
     <style>
       :root {
@@ -78,8 +78,12 @@
       <h1>Ultima IV: the sounds</h1>
       <p class="legend">
         <label
-          >Sound:
+          >Music:
           <select id="choice"></select
+        ></label>
+        <label
+          >Sound FX:
+          <select id="effectsChoice"></select
         ></label>
         <label>Music level: <input id="music" type="range" min="0" max="10" value="6" /></label>
         <label>Sound FX level: <input id="effects" type="range" min="0" max="10" value="8" /></label>

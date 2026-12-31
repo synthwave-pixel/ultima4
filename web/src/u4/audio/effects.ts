@@ -52,9 +52,9 @@ export function playEffect(g: GameCore, name: EffectName, arg?: number): Promise
   return g.sound.named?.(name, arg) ?? Promise.resolve();
 }
 
-/** The Audio lines' words that are Ultima IV's own (audit §6): its speaker is 1985's; "The Upgrade's music" is its Upgrade's now. */
+/** The Audio lines' words that are Ultima IV's own (audit §6): its PC speaker is 1985's. */
 export const U4_AUDIO_WORDS: AudioWords = {
-  sound: { upgrade: "Upgrade (2001): the Upgrade's MIDI and 1985's PC speaker." },
+  effects: { speaker: 'PC speaker: the beeps and clicks of 1985.' },
 };
 
 /** Ultima IV's music and Audio words, set by its entries (main.ts, the dev title) before any music is asked for. */

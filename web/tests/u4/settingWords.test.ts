@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GameCore } from '../../src/game/gameCore.ts';
 import { appearanceLines, audioLines, gameplayLines, settingLines, wrap } from '../../src/game/menu.ts';
-import { FONTS, RULES, SOUND_CHOICES, useAudioWords, useLooks, useSettingWords } from '../../src/game/settings.ts';
+import { EFFECTS_CHOICES, FONTS, RULES, SOUND_CHOICES, useAudioWords, useLooks, useSettingWords } from '../../src/game/settings.ts';
 import { useU4Sound } from '../../src/u4/audio/effects.ts';
 import { CLASSIC_YEAR } from '../../src/u4/game/newGame.ts';
 import { U4_SETTING_WORDS, useU4SettingWords } from '../../src/u4/game/settingWords.ts';
@@ -38,6 +38,8 @@ function everyNote(): { where: string; note: string }[] {
           for (const rules of RULES)
             for (const statusLetters of [false, true]) {
               Object.assign(g.options, { tileSet, tiles, font, soundChoice, rules, statusLetters });
+              g.options.effectsChoice =
+                EFFECTS_CHOICES[(SOUND_CHOICES.indexOf(soundChoice) + RULES.indexOf(rules)) % EFFECTS_CHOICES.length];
               for (const s of [...settingLines(g, true), ...gameplayLines(g), ...appearanceLines(g), ...audioLines(g)])
                 if (s.note) out.push({ where: `${tileSet} ${tiles} ${s.label}`, note: s.note });
             }

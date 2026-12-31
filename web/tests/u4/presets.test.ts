@@ -39,7 +39,14 @@ const CARDS = [...SKIP_STORY, ...Array<number>(14).fill(Pad.A), Pad.A, Pad.A];
 /** The mirror's Appearance screen, left as it is. */
 const MIRROR = [K.Up, Pad.A];
 
-const COMMON = { quickFights: false, autoCombat: 'off', font: 'sixtyfour', dungeonMap: 'small', dungeonView: 'mini' };
+const COMMON = {
+  effectsChoice: 'match',
+  quickFights: false,
+  autoCombat: 'off',
+  font: 'sixtyfour',
+  dungeonMap: 'small',
+  dungeonView: 'mini',
+};
 const COLUMNS: Record<Preset, Record<string, unknown>> = {
   modern: {
     ...COMMON,
@@ -152,7 +159,14 @@ afterEach(() => {
 describe('the three presets (the owner’s, 2026-12-15)', () => {
   it('each preset sets exactly its column', () => {
     for (const p of ['modern', 'story', 'classic'] as const) {
-      const o = { ...U4_DEFAULTS, tiles: 'apple2', rules: 'story', soundChoice: 'electronic', quickFights: true } as Options;
+      const o = {
+        ...U4_DEFAULTS,
+        tiles: 'apple2',
+        rules: 'story',
+        soundChoice: 'electronic',
+        effectsChoice: 'speaker',
+        quickFights: true,
+      } as Options;
       applyPreset(o, p);
       const got = Object.fromEntries(GAME_SETTINGS.map((k) => [k, (o as unknown as Record<string, unknown>)[k]]));
       expect(got, p).toEqual(COLUMNS[p]);

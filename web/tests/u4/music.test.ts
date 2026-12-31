@@ -387,6 +387,10 @@ describe('Ultima IV’s music, as the game plays', () => {
       g.options.soundChoice = choice;
       playSetPiece(g, 'chamber');
       expect(last(asked), choice).toEqual([tune, occasion]);
+      // The music's own, whatever the effects.
+      g.options.effectsChoice = choice === 'upgrade' ? 'classical' : 'speaker';
+      playSetPiece(g, 'chamber');
+      expect(last(asked), `${choice}, other effects`).toEqual([tune, occasion]);
     }
   });
 
