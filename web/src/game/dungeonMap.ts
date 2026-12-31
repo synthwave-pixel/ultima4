@@ -112,6 +112,11 @@ export interface MapLevel {
   known(): Uint8Array | undefined;
   /** In the dark: the eight round the party felt for, not kept (feltCells). */
   readonly dark: boolean;
+  /**
+   * A gem's sight, while one shows the level (Ultima IV's): whether it reached the square (i, j) from the party. The
+   * whole-level map is then drawn half the size and twice as far (FAR), those squares alone. Unset, no gem.
+   */
+  readonly sight?: ((i: number, j: number) => boolean) | null;
   /** The creatures the party sees: each one's cell, its tile in the Standard look, and its name for the glide. */
   creatures(): { x: number; y: number; tile: number; mover: string }[];
   /** The look's tiles for a cell of `kind`, `detail` its detail. */
@@ -306,7 +311,8 @@ function party(g: GameCore, src: DungeonMapSource, lv: MapLevel, px: number, py:
     // so that it sits on the cell's middle (an even cell has no middle pixel): white, as the figure is, outlined in
     // black all round so it shows on a passage as well as in the dark - its base's outline on the cell's own edge, so
     // that a single black pixel lies between it and the figure.
-    const h = 2;
+    // (On a gem's small cells a row shorter, so as to hide less of the square before the party.)
+    const h = n <= FAR ? 1 : 2;
     const gap = 0;
     const [c0, c1] = [(n >> 1) - 1, n >> 1];
     const row = (k: number, w: number): void => {
@@ -412,6 +418,24 @@ const egaCorner = (view: Box): { x: number; y: number; n: number } => ({ x: view
 /** The Standard look's whole-level map: eleven cells of sixteen pixels a side round the party, filling the map's square. */
 const WHOLE = 16;
 const ACROSS = 11;
+/**
+ * That map while a gem shows it (MapLevel.sight): cells of half the size, 22 a side as 1985's gem saw - ten before the
+ * party's and eleven after. The eleven leave a part of the level off from over half its squares, and a gem's map
+ * cannot be walked by.
+ */
+const FAR = 8;
+const FAR_ACROSS = 22;
+/** The whole-level map's cells: `n` pixels a side, `across` of them, `back` of those before the party's. */
+const wholeOf = (lv: MapLevel): { n: number; across: number; back: number } => {
+  const [n, across] = lv.sight ? [FAR, FAR_ACROSS] : [WHOLE, ACROSS];
+  return { n, across, back: (across - 1) >> 1 };
+};
+/** Where cell (i, j) from the party is drawn on it, or null where it is off it. */
+const wholeAt = (lv: MapLevel, i: number, j: number): [number, number] | null => {
+  const { n, across, back } = wholeOf(lv);
+  const [c, r] = [i + back, j + back];
+  return c >= 0 && r >= 0 && c < across && r < across ? [8 + c * n, 8 + r * n] : null;
+};
 
 /** The four steps between cells. */
 const STEPS: readonly [number, number][] = [
@@ -508,44 +532,50 @@ function cellsOf(lv: MapLevel, seen: Uint8Array, r: number): LevelCell[] {
  * at all. Where they loop round the level, it goes on as it begins past its edges, as a gem's view of it has it
  * (dungeon.ts dungeonView), every cell wherever it comes round.
  */
-function aroundParty(g: GameCore, src: DungeonMapSource, lv: MapLevel, seen: Uint8Array, x0: number, y0: number): ViewCell[] {
+function aroundParty(g: GameCore, src: DungeonMapSource, lv: MapLevel, seen: Uint8Array): ViewCell[] {
   const s = lv;
+  const { n, across, back } = wholeOf(lv);
   // Smooth motion: each square as drawn, to be drawn again bare of the party or the creature (ui/viewGlide.ts).
   const squares = new Map<number, () => void>();
-  const r = ACROSS >> 1;
+  /** Square (i, j) from the party in the glide's list. */
+  const index = (i: number, j: number): number => (j + back) * across + i + back;
   const places = unrolledFrom(lv);
   const kindAt = (x: number, y: number): Kind => lv.kind(x & 7, y & 7);
   const open = (x: number, y: number): boolean => seen[at8(x, y)] !== 0 && passable(kindAt(x, y));
-  for (const { i, j, x, y } of cellsOf(lv, seen, r)) {
+  for (const { i, j, x, y } of cellsOf(lv, seen, across - 1 - back)) {
+    const spot = wholeAt(lv, i, j);
+    // (A level that loops comes round in the gem's reach where the party's passages do not meet it: not seen.)
+    if (!spot || (lv.sight && !lv.sight(i, j))) continue;
     let links = 0;
     if (open(x, y - 1)) links |= 1;
     if (open(x + 1, y)) links |= 2;
     if (open(x, y + 1)) links |= 4;
     if (open(x - 1, y)) links |= 8;
-    const square = (): void => cell(g, lv, kindAt(x, y), x0 + (i + r) * WHOLE, y0 + (j + r) * WHOLE, WHOLE, links, lv.detail(x, y));
+    const square = (): void => cell(g, lv, kindAt(x, y), ...spot, n, links, lv.detail(x, y));
     square();
-    squares.set((j + r) * ACROSS + i + r, square);
+    squares.set(index(i, j), square);
   }
   const cells: ViewCell[] = [];
   /** Square (i, j) from the party as it is with no one on it: black where nothing of it is shown. */
   const bare = (i: number, j: number): NonNullable<ViewCell['bare']> => ({
     draw: () => {
-      const [px, py] = [x0 + (i + r) * WHOLE, y0 + (j + r) * WHOLE];
+      const [px, py] = [8 + (i + back) * n, 8 + (j + back) * n];
       g.draw.pen = Colour.black;
-      g.draw.fill(px, py, px + WHOLE - 1, py + WHOLE - 1);
-      squares.get((j + r) * ACROSS + i + r)?.();
+      g.draw.fill(px, py, px + n - 1, py + n - 1);
+      squares.get(index(i, j))?.();
     },
   });
   // The creatures, where the party sees them (MapLevel.creatures): where each one's cell lies from the party.
   for (const a of lv.creatures()) {
     const [i, j] = places?.get(at8(a.x, a.y)) ?? [((a.x - s.x + 4) & 7) - 4, ((a.y - s.y + 4) & 7) - 4];
-    if (Math.abs(i) <= r && Math.abs(j) <= r) {
-      creature(g, a.tile, x0 + (i + r) * WHOLE, y0 + (j + r) * WHOLE, WHOLE);
-      if (i !== 0 || j !== 0) cells[(j + r) * ACROSS + i + r] = { mover: a.mover, bare: bare(i, j) };
+    const spot = wholeAt(lv, i, j);
+    if (spot) {
+      creature(g, a.tile, ...spot, n);
+      if (i !== 0 || j !== 0) cells[index(i, j)] = { mover: a.mover, bare: bare(i, j) };
     }
   }
-  party(g, src, lv, x0 + r * WHOLE, y0 + r * WHOLE, WHOLE);
-  cells[r * ACROSS + r] = { party: true, bare: bare(0, 0) };
+  party(g, src, lv, 8 + back * n, 8 + back * n, n);
+  cells[index(0, 0)] = { party: true, bare: bare(0, 0) };
   return cells;
 }
 
@@ -584,9 +614,9 @@ export function mapCell(g: GameCore, x: number, y: number): [number, number, num
   if (src.standard()) {
     if (g.options.dungeonView === 'full') {
       // Where the level unrolls from the party, there; else (rock, or a level that loops) its nearest.
-      const r = ACROSS >> 1;
       const [i, j] = unrolledFrom(s)?.get(at8(x, y)) ?? [((x - s.x + 4) & 7) - 4, ((y - s.y + 4) & 7) - 4];
-      return Math.abs(i) <= r && Math.abs(j) <= r ? [8 + (i + r) * WHOLE, 8 + (j + r) * WHOLE, WHOLE] : null;
+      const spot = wholeAt(s, i, j);
+      return spot && [...spot, wholeOf(s).n];
     }
     const half = AROUND >> 1;
     const [i, j] = [(x - s.x + half) & 7, (y - s.y + half) & 7];
@@ -627,8 +657,8 @@ export function drawDungeonMap(g: GameCore): void {
   const d = g.draw;
   const full = standard ? g.options.dungeonView === 'full' : mode === 'full';
   // Smooth motion glides the Standard look's whole-level map, the level sliding under the party (ui/viewGlide.ts); the
-  // small map and the first-person view step, as ever.
-  if (!(standard && full)) {
+  // small map and the first-person view step, as ever, and a gem's map is only looked at.
+  if (!(standard && full) || s.sight) {
     drawMap(g, src, s, seen, standard, full);
     d.viewDrawn?.(null);
     return;
@@ -661,12 +691,13 @@ function drawMap(g: GameCore, src: DungeonMapSource, s: MapLevel, seen: Uint8Arr
   let cells: ViewCell[] = [];
   if (full) {
     // The Standard look: the party in the middle of the map's square and the level round it (aroundParty), eleven cells
-    // of sixteen pixels a side filling it as the view grown to it does (dungeon.ts showView). The EGA look: the level as
+    // of sixteen pixels a side filling it as the view grown to it does (dungeon.ts showView), a gem's smaller and
+    // further (wholeOf). The EGA look: the level as
     // it lies, its first cell at the corner of the view.
     if (standard) {
       d.pen = Colour.black;
       d.fill(8, 8, 8 + SQUARE - 1, 8 + SQUARE - 1);
-      cells = aroundParty(g, src, s, seen, 8, 8);
+      cells = aroundParty(g, src, s, seen);
     } else {
       const at = egaWhole(view);
       d.pen = Colour.black;

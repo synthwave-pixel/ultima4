@@ -160,11 +160,17 @@ export function levelSeen(g: U4Game, location: number, z: number): Uint8Array | 
   return r && r.some((c) => c & SEEN) ? r : undefined;
 }
 
-/** A gem's sight of the level while it is shown (peer.ts dungeonVision): what the map draws in place of the record. */
-const gemSights = new WeakMap<U4Game, Uint8Array>();
+/** What a gem shows of the level: its cells (y * 8 + x, non-zero), and whether the square (i, j) from the party is one. */
+export interface GemSight {
+  cells: Uint8Array;
+  reached: (i: number, j: number) => boolean;
+}
 
-/** The level drawn as `sight` (y * 8 + x, non-zero what a gem shows) while it is set; null, the record again. */
-export function gemSight(g: U4Game, sight: Uint8Array | null): void {
+/** A gem's sight of the level while it is shown (peer.ts dungeonVision): what the map draws in place of the record. */
+const gemSights = new WeakMap<U4Game, GemSight>();
+
+/** The level drawn as `sight` while it is set; null, the record again. */
+export function gemSight(g: U4Game, sight: GemSight | null): void {
   if (sight) gemSights.set(g, sight);
   else gemSights.delete(g);
 }
@@ -197,11 +203,15 @@ function u4Level(g: U4Game): MapLevel {
     detail: (x, y) => ((at(x, y) & 0xf0) === 0xa0 ? FIELD_COLOUR[at(x, y) & 3] : 0),
     // A secret door joins the level up, found or not: 1985 walks through it.
     joins: (x, y) => (at(x, y) & 0xf0) === 0xe0 || passable(kind(x, y)),
-    known: () => gemSights.get(g) ?? g.mapped[keyOf(g.s.location, g.s.z)],
+    known: () => gemSights.get(g)?.cells ?? g.mapped[keyOf(g.s.location, g.s.z)],
     // No light: nothing is seen (the view's "It's Dark!"), and the eight round are felt, not kept (game/dungeonMap.ts) -
     // but a gem's sight, which needs none.
     get dark() {
       return g.s.flying === 0 && !gemSights.has(g);
+    },
+    // A gem's sight is 22 squares a side (C_C23B), and the map is drawn as far.
+    get sight() {
+      return gemSights.get(g)?.reached ?? null;
     },
     // Each the view shows (dungeonView.ts shownCreatures), walking as its slot in the level's table where one stands there.
     creatures: () =>

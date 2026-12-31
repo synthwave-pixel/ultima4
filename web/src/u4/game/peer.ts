@@ -326,16 +326,24 @@ async function gemInSymbols(g: U4Game, reached: readonly { col: number; row: num
 
 /**
  * Enhanced's (the owner's, 2026-12-10): the flood as the whole-level map draws the level, in its tiles, the party in the
- * middle (game/dungeonMap.ts) - the cells the gem reached its sight, the map's own record untouched - till a key.
+ * middle (game/dungeonMap.ts) - the cells the gem reached its sight, the map's own record untouched - till a key. Drawn
+ * half that map's size, so that all 22 squares a side of the flood are on it (the owner's, 2026-12-31).
  */
-async function gemInTiles(g: U4Game, reached: readonly { x: number; y: number }[]): Promise<void> {
-  const sight = new Uint8Array(64);
-  sight[(g.s.y & 7) * 8 + (g.s.x & 7)] = SEEN;
-  for (const c of reached) sight[c.y * 8 + c.x] = SEEN;
+async function gemInTiles(g: U4Game, reached: readonly { col: number; row: number; x: number; y: number }[]): Promise<void> {
+  const cells = new Uint8Array(64);
+  cells[(g.s.y & 7) * 8 + (g.s.x & 7)] = SEEN;
+  const squares = new Set<number>([PARTY_CELL * 32 + PARTY_CELL]);
+  for (const c of reached) {
+    cells[c.y * 8 + c.x] = SEEN;
+    squares.add(c.row * 32 + c.col);
+  }
   const was = g.options.dungeonView;
-  gemSight(g, sight);
+  gemSight(g, { cells, reached: (i, j) => squares.has((PARTY_CELL + j) * 32 + PARTY_CELL + i) });
   g.options.dungeonView = 'full';
   try {
+    // The map shows the view small beside it from the page off the screen, which the play screen keeps only with the
+    // whole level's map chosen (play.ts refresh): else that page held anything, a shake's Britannia among them.
+    if (was !== 'full') g.p.fx.transfer(0, 1, 8, 8, 0xb7, 0xb7);
     drawDungeonMap(g);
     await gemKey(g);
   } finally {

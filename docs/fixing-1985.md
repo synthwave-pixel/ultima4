@@ -973,7 +973,12 @@ Each holds a test in `web/tests/u4/` (levelMap, dungeonView, dungeonPlay, rooms,
   the view shows (C_ADEF's first down the line), the party and the way it faces. A trap shows as the passage it lies in
   till it springs (C_9209); a secret door as the wall it looks till it is walked into (`levelMap.ts`). Peer and View
   (the owner's, 2026-12-10, as Ultima V's gem): Enhanced shows their flood (C_C23B) in the map's tiles, Retro in 1985's
-  symbols; Story and Modern keep the rock it reached on the map - the level's shape, not what is in it, a secret door
+  symbols, both the same squares: Enhanced's at half the walked map's size, all 22 a side of the flood (the owner's,
+  2026-12-31: at full size it stopped five squares from the party, leaving something off from over half of all squares
+  and a ladder from nearly a third; and a level that loops showed copies of its passages the gem had not reached), a plain dungeon map with each passage
+  once on the 44 levels whose passages never come round, going on for ever as Ultima V's on the 20 where they do, the
+  first-person view small beside it (it had shown what the page off the screen last held, a shake's Britannia: a
+  player's report); Story and Modern keep the rock it reached on the map - the level's shape, not what is in it, a secret door
   a gap - and Classic nothing. With light the eight cells round the party are kept too, the diagonals the view never
   faces included (the owner's, 2026-12-11). In the dark the eight cells round the party are felt and shown while it stands there, never kept (Ultima V's
   port's rule, shared). The record is kept per dungeon and level beside the save (`mapped`, a level 64 digits), never in

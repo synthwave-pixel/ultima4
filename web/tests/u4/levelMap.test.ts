@@ -348,6 +348,134 @@ describe('the dungeon map in the Enhanced screen (the Standard look’s modes)',
     expect(dungeonMapSource(g)!.level()!.known()).toBe(levelRecord(g));
   });
 
+  it('shows the view as it stands small beside Peer’s level, not what the page off the screen last held (a player’s report, 2026-12-31)', async () => {
+    for (const view of ['mini', 'full'] as const) {
+      const { g, p } = onScreen('standard');
+      g.options.dungeonView = view;
+      markCells(g, [[0, 3, 3]], SEEN);
+      // What each page holds of the view's square, and what the small window is given: a shake outdoors kept the grass
+      // on page 1 (sounding.ts shakeView), then the party came below.
+      const pages = ['', 'grass'];
+      const small: string[] = [];
+      const fill = p.draw.fill.bind(p.draw);
+      p.draw.fill = (x1, y1, x2, y2) => {
+        if (x1 === 8 && y1 === 8 && x2 >= 0xb7 && y2 >= 0xb7) pages[0] = 'map';
+        fill(x1, y1, x2, y2);
+      };
+      p.fx.transfer = (from, to) => void (pages[to] = pages[from]);
+      p.fx.transferScaled = (from, to) => void (to === 0 && small.push(pages[from]));
+      pages[0] = 'corridor';
+      // With the whole level's map already up, the play screen has copied the view and drawn the map over it.
+      if (view === 'full') {
+        p.fx.transfer(0, 1, 8, 8, 0xb7, 0xb7);
+        drawDungeonMap(g);
+        expect(pages).toEqual(['map', 'corridor']);
+      }
+      small.length = 0;
+      p.keys.push(0x20);
+      await dungeonVision(g, { draw: () => {} });
+      expect(small, view).toEqual(['corridor']);
+      expect(g.options.dungeonView).toBe(view);
+    }
+  });
+
+  it('shows Peer’s level in Enhanced as far as 1985’s gem saw, ten squares back and eleven on, the map walked by still five (the owner’s, 2026-12-31)', async () => {
+    const it = inDungeon(DECEIT);
+    const { g, p } = it;
+    Object.assign(g.options, { tileSet: 'standard', tiles: 'pc-ega', dungeonView: 'mini' });
+    [g.s.x, g.s.y, g.s.z, g.s.facing, g.s.flying] = [3, 1, 0, 3, 50];
+    const play = new U4Play(g);
+    const icons: string[] = [];
+    p.draw.icon = (tile, x, y, size) => (icons.push(`${tile.toString(16)} at ${x},${y} of ${size}`), true);
+    const glides: unknown[] = [];
+    p.draw.viewDrawn = (v) => void glides.push(v);
+    p.keys.push(0x20);
+    await dungeonVision(g, { draw: () => {} });
+    // Level 1's way down lies six squares west and four north by its passages: past the five the walked map shows.
+    expect(icons).toContain('1c at 40,56 of 8');
+    // The up ladder two west, and the party in the middle: 22 squares of eight pixels, the party's the eleventh.
+    expect(icons).toContain('1b at 72,88 of 8');
+    expect(icons.at(-1)).toMatch(/ at 88,88 of 8$/);
+    // All of it inside the map's square, and not slid by Smooth motion as the walked map is.
+    for (const at of icons) {
+      const [x, y, n] = at
+        .match(/ at (\d+),(\d+) of (\d+)/)!
+        .slice(1)
+        .map(Number);
+      expect([x >= 8, y >= 8, x + n <= 0xb8, y + n <= 0xb8, n], at).toEqual([true, true, true, true, 8]);
+    }
+    expect(glides).toEqual([null]);
+    // A corridor that goes on round the level: its squares to the last column, as 1985's.
+    const round = below();
+    Object.assign(round.g.options, { tileSet: 'standard', tiles: 'pc-ega', dungeonView: 'mini' });
+    new U4Play(round.g);
+    const along: string[] = [];
+    round.p.draw.icon = (tile, x, y) => (y === 88 && along.push(`${tile.toString(16)} ${x}`), true);
+    round.p.keys.push(0x20);
+    await dungeonVision(round.g, { draw: () => {} });
+    expect(along.slice(0, 22)).toEqual(Array.from({ length: 22 }, (_, i) => `16 ${8 + i * 8}`));
+    // The whole-level map walked by: eleven squares of sixteen, as it was, with all the gem saw known.
+    levelRecord(g).fill(SEEN);
+    icons.length = 0;
+    g.options.dungeonView = 'full';
+    (play as unknown as { refresh(): void }).refresh();
+    const walked = icons.filter((at) => at.endsWith(' of 16'));
+    expect(walked).toContain('1b at 56,88 of 16');
+    expect(walked.some((at) => at.startsWith('1c '))).toBe(false);
+    expect(icons.some((at) => at.endsWith(' of 8'))).toBe(false);
+  });
+
+  it('draws Peer’s level in Enhanced square for square where Retro does, a level that loops shown no more than the gem reached', async () => {
+    // Deceit's levels 1 and 4, the fourth's passages going round it: copies of them the party's do not meet were drawn.
+    for (const [z, x, y] of [
+      [0, 3, 1],
+      [3, 3, 0],
+      [3, 3, 4],
+    ] as const) {
+      // prettier-ignore
+      const seen: Record<string, Set<string>> = {};
+      for (const tileSet of ['original', 'standard'] as const) {
+        const { g, p } = inDungeon(DECEIT);
+        Object.assign(g.options, { tileSet, tiles: 'pc-ega', dungeonView: 'mini' });
+        [g.s.x, g.s.y, g.s.z, g.s.flying] = [x, y, z, 50];
+        new U4Play(g);
+        const at = (seen[tileSet] = new Set<string>());
+        p.draw.icon = (_, px, py) => (at.add(`${px},${py}`), true);
+        const move = g.text.moveTo.bind(g.text);
+        if (tileSet === 'original') g.text.moveTo = (col, row) => (at.add(`${col * 8},${row * 8}`), move(col, row));
+        p.keys.push(0x20);
+        await dungeonVision(g, { draw: () => {} });
+      }
+      expect(seen.original.size).toBeGreaterThan(20);
+      expect([...seen.standard].sort(), `level ${z + 1} from ${x},${y}`).toEqual([...seen.original].sort());
+    }
+  });
+
+  it('draws Peer’s level as a plain dungeon map, each passage once, repeating only where the passages loop round it, as Ultima V’s map (the owner’s, 2026-12-31)', async () => {
+    const { g, p } = inDungeon(DECEIT);
+    Object.assign(g.options, { tileSet: 'standard', tiles: 'pc-ega', dungeonView: 'mini' });
+    new U4Play(g);
+    /** The most squares any one passage cell is drawn on, from cell `i` of level `z`. */
+    const copies = async (z: number, i: number): Promise<number> => {
+      [g.s.x, g.s.y, g.s.z, g.s.flying] = [i & 7, i >> 3, z, 50];
+      const on = new Map<number, Set<string>>();
+      p.draw.icon = (_, x, y, n) => {
+        const at = ((g.s.y + (y - 8) / n - 10) & 7) * 8 + ((g.s.x + (x - 8) / n - 10) & 7);
+        if (rock(z, at)) return true;
+        const squares = on.get(at) ?? new Set();
+        on.set(at, squares.add(`${x},${y}`));
+        return true;
+      };
+      p.keys.push(0x20);
+      await dungeonVision(g, { draw: () => {} });
+      return Math.max(...[...on.values()].map((s) => s.size));
+    };
+    const rock = (z: number, i: number): boolean => (g.dungeon!.levels[z][i] & 0xf0) === 0xf0;
+    // Deceit's first level crosses the grid's edges but never comes round; its fourth's passage goes on for ever.
+    for (let i = 0; i < 64; i++) if (!rock(0, i)) expect(await copies(0, i), `level 1 from ${i & 7},${i >> 3}`).toBe(1);
+    expect(await copies(3, 3)).toBe(3);
+  });
+
   it('shows Peer’s level in Retro as 1985 did, in its symbols', async () => {
     const { g, p } = onScreen('original');
     const glyphs: number[] = [];
