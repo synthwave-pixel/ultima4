@@ -250,8 +250,9 @@ the highlights:
   can choose another, or none.
 - **Music.** The Ultima IV Upgrade's music plays where the Upgrade played
   it (the DOS game had none), in a soundtrack of your choice - Classical,
-  Electronic or Ambient, or Upgrade (2001), its MIDI with the 1985 PC
-  speaker.
+  Electronic or Ambient, or Upgrade (2001), its MIDI. The sound effects
+  match the music (the 1985 PC speaker with Upgrade (2001)), or are a set
+  of your choice whatever the music.
 - **No more guessing at commands.** Menus offer what makes sense where you
   stand. Talk is by the words you have heard, chosen from a list; Classic
   input still lets you type.
@@ -362,6 +363,18 @@ and isn't affiliated with or endorsed by Electronic Arts or Origin Systems.
 It plays your own copy of the game.
 
 ## Changes
+
+### v1.0.24
+
+- **Sound FX, apart from the music**: Audio now has a Music setting and a
+  Sound FX setting, so you can have Upgrade (2001) music with the newer
+  effects, or any other pair. Sound FX starts on Match music, which sounds
+  as it did before. The others are Classical, Electronic, Ambient and PC
+  speaker. The choice is kept with the character and its saves.
+- **An atlas on the website**: maps of every town, shrine and dungeon, with
+  guides to the virtues, quests, spells and reagents, at
+  [synthwave-pixel.github.io/ultima4/atlas](https://synthwave-pixel.github.io/ultima4/atlas/).
+  Secrets stay hidden until you turn on Show secrets.
 
 ### v1.0.23
 
