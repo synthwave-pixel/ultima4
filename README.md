@@ -363,6 +363,19 @@ It plays your own copy of the game.
 
 ## Changes
 
+### v1.0.23
+
+- **Gems in dungeons**: in the Enhanced interface, a gem now shows as much
+  of the level as the original's did, in smaller squares. Before, the map
+  stopped five squares from you, and often left out a ladder. The View
+  spell shows the same map.
+- **Levels that loop**: most levels are drawn as a plain map, each passage
+  once. Where the passages loop round the level, the map repeats as they
+  do, but no longer shows passages the gem did not reach.
+- **The small view beside the gem's map**: it now always shows what is in
+  front of you. It could be black, or show the land outside the dungeon.
+  Thanks to the player who reported it.
+
 ### v1.0.22
 
 - **Missing treasure chests**: a fight outdoors now always leaves its
