@@ -216,8 +216,9 @@ The game saves itself when you enter or leave a town, castle or dungeon;
 you can also save from the Pause menu, in Britannia or below ground (not
 in a town or a fight). It keeps your last eight saves made by hand and
 its own last four autosaves apart, so neither pushes the other out, and
-you can go back to any of them: when all is lost, from Load a save under
-the Pause menu's Manage Saves, or from the title's Manage Saves, Load save.
+you can go back to any of them: when all is lost, at any time in play
+(even in a fight) from Load a save under the Pause menu's Manage Saves,
+or from the title's Manage Saves, Load save.
 
 **More than one character.** A new game adds a character beside any you
 have; it never replaces one. With two or more, going on with a game asks
@@ -363,6 +364,26 @@ and isn't affiliated with or endorsed by Electronic Arts or Origin Systems.
 It plays your own copy of the game.
 
 ## Changes
+
+### v1.0.25
+
+- **Load a save anywhere**: Load a save, under Manage Saves in the Pause
+  menu, now works at any time, including in the middle of a fight.
+- **Auto combat fights**: the party no longer walks away from a fight that
+  rats, bats, spiders or other harmless creatures start. Fighting them
+  costs no karma. Quick fights does the same. If you attack harmless
+  creatures first, auto combat still spares them.
+- **No more getting stuck in a dungeon room**: in a room on Deceit's second
+  level, a wall could close the exit after some of the party had left by
+  it, and the rest were not allowed out any other way. Now they can leave
+  by another side.
+- **Hidden switches you can hear and see** (Story and Modern): when a step
+  changes a dungeon room, the game says "You hear a click...", plays a
+  click, and blinks the squares that changed. Classic stays silent, as in
+  1985.
+- **Auto torches**: a new Gameplay setting, off by default, that lights a
+  torch for you whenever a dungeon is dark. It takes no turn, uses no torch
+  while a Light spell lasts, and never lights one on a wind trap.
 
 ### v1.0.24
 
