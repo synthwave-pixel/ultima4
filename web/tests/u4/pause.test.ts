@@ -13,7 +13,7 @@ import { DECEIT, inDungeon } from './dungeonHelpers.ts';
 import { field } from './fightHelpers.ts';
 import { script, type Shown } from './menuScript.ts';
 import { memoryStore, party } from './magicHelpers.ts';
-import { TakenUp } from '../../src/u4/game/death.ts';
+import { takeUp, TakenUp } from '../../src/u4/game/death.ts';
 import { testArt } from './remasteredHelpers.ts';
 import { worldTile } from '../../src/u4/data/maps.ts';
 import { liftDungeonMap } from '../../src/game/dungeonMap.ts';
@@ -91,7 +91,9 @@ describe('the Pause menu at Britannia’s prompt', () => {
     [g.s.x, g.s.y, g.s.gold] = [60, 70, 5];
     // The play's own save at its start the last; the one before it chosen (each save two rows: when, then where), then Yes.
     script(g, p, [Pad.Start, 'Manage Saves', 'Load a save', K.Down, Pad.A, 'Yes']);
-    await expect(new U4Play(g).run()).rejects.toBeInstanceOf(TakenUp);
+    const taken = await new U4Play(g).run().catch((e: unknown) => e);
+    expect(taken).toBeInstanceOf(TakenUp);
+    takeUp(g, taken as TakenUp);
     expect([g.s.x, g.s.y, g.s.gold]).toEqual([40, 50, 777]);
     expect(g.paused).toBe(false);
   });

@@ -6,10 +6,9 @@
  * party, or an evil one walked into, out in Britannia on foot or horseback, or one met in a dungeon's corridor - played
  * out at once, unseen, where it would only be a chore. The game is copied into a second U4Game of its own (trialGame),
  * on a platform with no screen, no sound and no time (Unseen), and there the fight is played by auto combat as All plays it - as the Avatar would
- * (autocombat.ts): a fleeing foe let go, a fight a creature not evil began left in peace - to its end.
+ * (autocombat.ts) - to its end.
  *
- * Its result is kept only where the party came out of it whole: every foe gone (or, from a creature not evil, the field
- * left to it), no member fallen nor brought below a quarter of their hit points, auto combat never handing the fight
+ * Its result is kept only where the party came out of it whole: every foe gone, no member fallen nor brought below a quarter of their hit points, auto combat never handing the fight
  * back, and all within a bound of waits so a fight going nowhere ends. Kept, the copy's party, karma, journal and
  * creatures become the real game's, and the log says what was fought, the XP, and what the fight's end said - its
  * Victory! and karma, as a fight on the screen says them. Turned down, the copy is thrown away, nothing of it kept, and
@@ -26,7 +25,6 @@ import { Text } from '../../ui/text.ts';
 import { creatureName } from '../data/avatarExe.ts';
 import { playEffect } from '../audio/effects.ts';
 import { beginBattle, type FoeFrom } from './battle.ts';
-import { notEvil } from './blows.ts';
 import { endFight, fight, type CombatView, type Ending } from './combat.ts';
 import { foesTurn } from './foes.ts';
 import { U4Game } from './game.ts';
@@ -137,9 +135,9 @@ export const before = (g: U4Game): Before => {
 };
 
 /** Why the trial's fight is turned down, or null to keep it: the rule at the head of this file. */
-export function judged(h: U4Game, how: Ending, foe: number, was: Before): string | null {
+export function judged(h: U4Game, how: Ending, was: Before): string | null {
   if (how === 'lost') return 'lost';
-  if (how === 'fled' && !notEvil(foe)) return 'fled';
+  if (how === 'fled') return 'fled';
   for (let m = 0; m < h.s.size; m++) {
     const p = h.s.members[m];
     if (p.status === 'D') return was.dead[m] ? 'fallen' : 'a member fell';
@@ -233,31 +231,21 @@ export interface QuickView {
 
 /**
  * A quick fight won, shown before the creature is gone (Ultima V's showWon): a blow's sound and the hit's, and out in
- * Britannia the creature's square flashed - 1985's hit tile, the creature, the hit tile (QUICK_FLASH). A creature not
- * evil left in peace (`how` fled) was never struck (the owner's, 2026-12-09): the flee sound, and the creature alone
- * shown, no hit tile - the fight's frames held as long.
+ * Britannia the creature's square flashed - 1985's hit tile, the creature, the hit tile (QUICK_FLASH).
  */
-async function showWon(g: U4Game, view: QuickView, foe: number, from: FoeFrom, how: Ending): Promise<void> {
-  const fled = how === 'fled';
-  if (fled) void playEffect(g, 'flees');
-  else {
-    void playEffect(g, 'partyAttack');
-    void playEffect(g, 'foeHit');
-  }
+async function showWon(g: U4Game, view: QuickView, foe: number, from: FoeFrom): Promise<void> {
+  void playEffect(g, 'partyAttack');
+  void playEffect(g, 'foeHit');
   const square = view.square;
   if (!square || g.inDungeon) return;
   const s = g.s;
   const [x, y] = [((from.x - s.x + 5 + 0x80) & 0xff) - 0x80, ((from.y - s.y + 5 + 0x80) & 0xff) - 0x80];
   if (x < 0 || x > 10 || y < 0 || y > 10) return;
   try {
-    if (fled) {
-      square(x, y, foe);
-      await g.p.sleep(FLASH_MS * QUICK_FLASH.length);
-    } else
-      for (const frame of QUICK_FLASH) {
-        square(x, y, frame === 'hit' ? HIT_TILE : foe);
-        await g.p.sleep(FLASH_MS);
-      }
+    for (const frame of QUICK_FLASH) {
+      square(x, y, frame === 'hit' ? HIT_TILE : foe);
+      await g.p.sleep(FLASH_MS);
+    }
   } finally {
     square(x, y, null);
   }
@@ -302,7 +290,7 @@ export async function quickFight(
     endFight(h, shown, how);
     said = lines.slice(end);
     h.battle = null;
-    why = judged(h, how, foe, was);
+    why = judged(h, how, was);
   } catch (e) {
     // Given up (Unseen) - or anything else gone wrong in the copy, which is no reason to stop the real game: the fight
     // is the player's, as ever.
@@ -314,12 +302,12 @@ export async function quickFight(
   }
   lastQuickWhy = why;
   if (why !== null || !h) return null;
-  await showWon(g, view, foe, from, how);
+  await showWon(g, view, foe, from);
   commit(g, h);
   const say = (line: string): void => void (line && view.say(line));
   const name = creatureName(g.data.exe, foe);
   const fought = `${name}${many > 1 ? ` x${many}` : ''}`;
-  say(how === 'fled' ? `Quick fight: ${fought}, left in peace.` : `Quick fight: ${fought}.`);
+  say(`Quick fight: ${fought}.`);
   say(xpEarned(g, was));
   for (const line of said) say(line);
   return how;

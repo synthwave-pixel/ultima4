@@ -45,11 +45,13 @@ tell you.
 ## Less of the chore in each fight
 
 - **Auto combat** (off unless you set it) plays the party's turns, as the
-  Avatar would: never a blow at the innocent, a fight a harmless creature
-  began left in peace.
+  Avatar would: never a blow at the innocent in a fight the party began,
+  any other fought to its end.
 - **Quick fights** (off unless you set it) play a wandering creature's
   fight out at once where the party would win it whole, and leave every
   other fight to you.
+- **Auto torches** (off unless you set it) light a torch whenever a dungeon
+  is dark.
 - Poison and hunger wound rather than kill, a ship's hull takes the blow at
   sea, and Lord British keeps your arms when he raises you.
 - **Ship help**: a party on the coast with no ship near is sent a pirate to
@@ -90,7 +92,7 @@ still so: nothing in Modern requires you to look at how you stand.
   once, from what you say, do and achieve in the quest; the victories and
   roads of ordinary play raise Valor, Justice (outlaws brought to justice)
   and Honor; auto combat never earns karma for leaving the harmless in
-  peace, as it does that unasked; a wrong is a debt that atonement at the virtue's shrine always
+  peace, as it fights what comes at the party; a wrong is a debt that atonement at the virtue's shrine always
   repays, so no Eighth is ever out of reach. Classic keeps 1985's numbers.
 
 ## The pubs: a house spirit, not a bribe

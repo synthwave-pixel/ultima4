@@ -72,8 +72,26 @@ export function raised(g: U4Game, say: (text: string) => void): void {
   s.gold = 200;
 }
 
-/** A save taken up after a death (allIsLost): the play screen begun afresh from it (main.ts). */
-export class TakenUp extends Error {}
+/**
+ * A save taken up after a death (allIsLost) or from Manage Saves (settingsLists.ts): the play screen begun afresh from
+ * it (main.ts). Thrown from wherever the player was - a fight, a shop, a menu over a menu - so what each of those puts
+ * back as it is left is put back on the game being left, `save` restored only after (takeUp).
+ */
+export class TakenUp extends Error {
+  constructor(readonly save: U4SaveData) {
+    super('a save taken up');
+  }
+}
+
+/** The save of `taken` restored, the play screen it was chosen in left: nothing of that screen's still asked or shown. */
+export function takeUp(g: U4Game, taken: TakenUp): void {
+  g.draw.chromeBox?.(null);
+  g.covers.clear();
+  g.menuShown = null;
+  g.choiceWatch = g.choiceKey = g.choiceSeen = null;
+  g.awaitingCommand = false;
+  restoreU4(g, taken.save);
+}
 
 /** What All is lost needs of the play screen: the log, and the view drawn again. */
 export interface FallenView {
@@ -123,9 +141,7 @@ export async function allIsLost(g: U4Game, view: FallenView): Promise<void> {
     if (i === 1) chosen = (await chooseSave(g, 'Earlier saves', earlier)) as Kept<U4SaveData> | null;
     if (chosen) {
       g.fallen = false;
-      g.draw.chromeBox?.(null);
-      restoreU4(g, chosen.data);
-      throw new TakenUp();
+      throw new TakenUp(chosen.data);
     }
     if (i === 2) break;
     at = i < 0 ? at : i;

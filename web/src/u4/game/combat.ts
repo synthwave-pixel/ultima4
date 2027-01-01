@@ -51,7 +51,7 @@ import type { Mark } from './shops.ts';
 import { AFTER_STEP_MS, pauseSounds, soundAfter } from './sounding.ts';
 import { layChest, vehicleSlot } from './slots.ts';
 import { playEffect } from '../audio/effects.ts';
-import { BLOW_MS, fadeView, fall, fly, HIT_MS, setCrosshair, shownFor, victoryCue, type FightShow } from './fightShow.ts';
+import { BLOW_MS, clicked, fadeView, fall, fly, HIT_MS, setCrosshair, shownFor, victoryCue, type FightShow } from './fightShow.ts';
 import { shotOf } from './shots.ts';
 import { BACK, bounced, chooseInPlay, type Back } from './playList.ts';
 import { watchWares } from './wareCard.ts';
@@ -408,7 +408,9 @@ async function stepAsked(g: U4Game, view: CombatView, i: number, d: Dir, since: 
     return false;
   }
   const before = movesMark(g);
-  const step = stepMember(g, view, i, d);
+  const changed: [number, number][] = [];
+  const step = stepMember(g, view, i, d, changed);
+  if (changed.length && g.options.rules !== 'classic') await clicked(g, view, changed);
   if (step === 'foe') await attackDir(g, view, i, d);
   else if (step === 'fled') tintSince(g, since, movedSince(g, before));
   else if (step === 'stuck' && !auto && g.options.rules !== 'classic') return false;
@@ -445,9 +447,16 @@ function flee(g: U4Game, view: CombatView, i: number): void {
  * C_7AE3: member `i` steps `d` - fled past the edge, blocked by what cannot be stood on or by another ('stuck': "Blocked!"),
  * slowed by the ground or kept to a room's one exit ('blocked'); or, walking into a foe, 'foe' (the caller strikes it,
  * Ultima V's way). Into a member asleep, Story and Modern shake them awake, the turn spent and the stepper staying
- * ('woke': the owner's, 2026-12-11) - Awaken kept for one out of reach; Classic's is "Blocked!", as 1985.
+ * ('woke': the owner's, 2026-12-11) - Awaken kept for one out of reach; Classic's is "Blocked!", as 1985. The squares a
+ * room's trigger there made other than they were are added to `changed`.
  */
-export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'moved' | 'blocked' | 'stuck' | 'fled' | 'foe' | 'woke' {
+export function stepMember(
+  g: U4Game,
+  view: CombatView,
+  i: number,
+  d: Dir,
+  changed: [number, number][] = [],
+): 'moved' | 'blocked' | 'stuck' | 'fled' | 'foe' | 'woke' {
   const b = g.battle!;
   const at = b.party[i]!;
   const [x, y] = [at.x + STEP[d][0], at.y + STEP[d][1]];
@@ -475,7 +484,7 @@ export function stepMember(g: U4Game, view: CombatView, i: number, d: Dir): 'mov
   }
   [at.prevX, at.prevY, at.x, at.y] = [at.x, at.y, x, y];
   soundAfter(g, 'fightStep');
-  if (b.room) trigger(b, x, y);
+  if (b.room) changed.push(...trigger(b, x, y));
   return 'moved';
 }
 
@@ -501,7 +510,10 @@ export function standAgain(g: U4Game, i: number): boolean {
 
 /**
  * C_79C9: in a room, once one member has left by a side the rest must use it ("All must use same exit!", the turn
- * spent); the first sets it (D_96EE west or east, else D_96F4). True where the step off at (x, y) may be taken.
+ * spent); the first sets it (D_96EE west or east, else D_96F4). True where the step off at (x, y) may be taken. But
+ * where no one still in the room can reach that side - a room's trigger walled it up behind the first out (Deceit's
+ * level 2), or they never could - the rule would hold them there, so the side taken now becomes the party's (a fault of
+ * 1985's, fixed in every mode).
  */
 function sameExit(g: U4Game, view: CombatView, x: number, y: number): boolean {
   const room = g.battle!.room!;
@@ -509,6 +521,10 @@ function sameExit(g: U4Game, view: CombatView, x: number, y: number): boolean {
   const dy = y < 0 ? -1 : y > 10 ? 1 : 0;
   if (room.exitX || room.exitY) {
     if (dx === room.exitX && dy === room.exitY) return true;
+    if (!exitOpen(g.battle!, room)) {
+      [room.exitX, room.exitY] = [dx, dy];
+      return true;
+    }
     view.say(g.data.exe.dungeon.lines.sameExit);
     soundAfter(g, 'blocked');
     return false;
@@ -517,12 +533,37 @@ function sameExit(g: U4Game, view: CombatView, x: number, y: number): boolean {
   return true;
 }
 
-/** C_7A15: a member stepped onto (x, y) of a room - each trigger there puts its tile at its one or two places (none at 0,0), each time. */
-function trigger(b: Battle, x: number, y: number): void {
-  for (const t of b.room!.triggers) {
-    if (!t.tile || t.at[0] !== x || t.at[1] !== y) continue;
-    for (const [px, py] of [t.to1, t.to2]) if (px | py) b.field[py * 11 + px] = t.tile;
+/**
+ * Whether any member still in the room has a way to the side the first left by: over ground they may stand on, the
+ * others and the foes in the way let be (they move), the field as it is now.
+ */
+function exitOpen(b: Battle, room: RoomState): boolean {
+  const at = (x: number, y: number): boolean => (room.exitX ? x === (room.exitX < 0 ? 0 : 10) : y === (room.exitY < 0 ? 0 : 10));
+  const queue = b.party.flatMap((p) => (p ? [[p.x, p.y] as const] : []));
+  const seen = new Set(queue.map(([x, y]) => y * 11 + x));
+  for (const [x, y] of queue) {
+    if (at(x, y)) return true;
+    for (const d of DIRS) {
+      const [nx, ny] = [x + STEP[d][0], y + STEP[d][1]];
+      const n = ny * 11 + nx;
+      if (nx < 0 || ny < 0 || nx > 10 || ny > 10 || seen.has(n) || !walkable(b.field[n])) continue;
+      seen.add(n);
+      queue.push([nx, ny]);
+    }
   }
+  return false;
+}
+
+/**
+ * C_7A15: a member stepped onto (x, y) of a room - each trigger there puts its tile at its one or two places (none at 0,0),
+ * each time. Gives the squares that are not as they were.
+ */
+function trigger(b: Battle, x: number, y: number): [number, number][] {
+  const was = b.field.slice();
+  const put = b.room!.triggers.filter((t) => t.tile && t.at[0] === x && t.at[1] === y);
+  for (const t of put) for (const [px, py] of [t.to1, t.to2]) if (px | py) b.field[py * 11 + px] = t.tile;
+  const at = new Set(put.flatMap((t) => [t.to1, t.to2].map(([px, py]) => py * 11 + px)));
+  return [...at].filter((n) => b.field[n] !== was[n]).map((n) => [n % 11, Math.floor(n / 11)]);
 }
 
 /**

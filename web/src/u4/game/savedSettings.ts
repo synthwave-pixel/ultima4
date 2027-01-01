@@ -22,9 +22,10 @@ import {
   type SettingsSplit,
 } from '../../game/settings.ts';
 import { U4_LOOK_SHADERS } from './lookShaders.ts';
+import type { TorchOptions } from './autoTorches.ts';
 import type { Ranged } from './ranged.ts';
 
-type U4Options = Options & { ranged?: Ranged };
+type U4Options = TorchOptions & { ranged?: Ranged };
 
 /** The game's own settings, kept with the character and copied into each save, by their keys in the options. */
 export const GAME_SETTINGS = [
@@ -34,6 +35,7 @@ export const GAME_SETTINGS = [
   'autoAim',
   'quickFights',
   'autoCombat',
+  'autoTorches',
   'tiles',
   'font',
   'dialog',
@@ -58,7 +60,12 @@ export const MACHINE_SETTINGS = [
 ] as const satisfies readonly (keyof Options)[];
 
 /** Ultima IV's defaults: the engine's, and Ultima V's ranged fights (Modern's and Story's; a missing one reads as Ultima IV's). */
-export const U4_DEFAULTS: Options & { ranged: Ranged } = { ...DEFAULTS, ranged: 'u5', shader: U4_LOOK_SHADERS.starts[DEFAULTS.tiles] };
+export const U4_DEFAULTS: Options & { ranged: Ranged; autoTorches: boolean } = {
+  ...DEFAULTS,
+  ranged: 'u5',
+  autoTorches: false,
+  shader: U4_LOOK_SHADERS.starts[DEFAULTS.tiles],
+};
 
 /**
  * Ultima IV's split (main.ts; the owner's, 2026-12-15). A character kept from before it who never chose Ranged fought
@@ -84,6 +91,7 @@ const VALID: Partial<Record<(typeof GAME_SETTINGS)[number], (v: unknown) => bool
   ranged: (v) => v === 'u4' || v === 'u5',
   tileSet: (v) => v === 'standard' || v === 'original',
   autoAim: (v) => typeof v === 'boolean',
+  autoTorches: (v) => typeof v === 'boolean',
   statusLetters: (v) => typeof v === 'boolean',
   dungeonMap: (v) => v === 'off' || v === 'small' || v === 'full',
   dungeonView: (v) => v === 'mini' || v === 'full',

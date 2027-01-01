@@ -86,16 +86,61 @@ describe('a dungeon’s room (C_7FFD)', () => {
     const { g, said } = onRoom(1, 0, 1, 0, 2);
     const b = beginRoom(g, () => {});
     b.party[0] = { x: 0, y: 5, prevX: 0, prevY: 5 };
-    b.party[1] = { x: 5, y: 0, prevX: 5, prevY: 0 };
+    b.party[1] = { x: 10, y: 6, prevX: 10, prevY: 6 };
     expect(stepMember(g, view(said), 0, 'W')).toBe('fled');
     expect([b.room!.exitX, b.room!.exitY]).toEqual([-1, 0]);
-    expect(stepMember(g, view(said), 1, 'N')).toBe('blocked');
+    expect(stepMember(g, view(said), 1, 'E')).toBe('blocked');
     expect(said.at(-1)).toBe('All must use same exit!');
-    expect(b.party[1]).toEqual({ x: 5, y: 0, prevX: 5, prevY: 0 });
+    expect(b.party[1]).toEqual({ x: 10, y: 6, prevX: 10, prevY: 6 });
     b.party[1] = { x: 0, y: 3, prevX: 0, prevY: 3 };
     expect(stepMember(g, view(said), 1, 'W')).toBe('fled');
     // Fleeing a room costs nothing (C_7962's test is MOD_COMBAT).
     expect(g.s.karma).toEqual(g.s.karma.map(() => g.s.karma[0]));
+  });
+  // Will's soft-lock, 2027-01-01: Deceit's level 2, come in from the west. A step onto (6, 5) walls up the west doorway
+  // (0, 4)-(0, 6), under whoever still stands in it; one of them leaves west off the wall, and the rest had no way west
+  // and might not leave east.
+  it('lets the rest leave by another side where the first one’s has been walled up behind them, in every rules', () => {
+    for (const rules of ['story', 'modern', 'classic'] as const) {
+      const { g, said } = onRoom(1, 0, 1, 2, 8); // come in going east: from the west
+      g.options.rules = rules;
+      const b = beginRoom(g, () => {});
+      b.foes.fill(null);
+      expect([b.party[6]!.x, b.party[6]!.y]).toEqual([0, 5]); // in the doorway
+      b.party[7] = null;
+      b.party[5] = null;
+      b.party[0] = { x: 5, y: 5, prevX: 5, prevY: 5 };
+      expect(stepMember(g, view(said), 0, 'E')).toBe('moved');
+      for (const y of [4, 5, 6]) expect(b.field[y * 11]).toBe(0x7f);
+      expect(stepMember(g, view(said), 6, 'W')).toBe('fled');
+      expect([b.room!.exitX, b.room!.exitY]).toEqual([-1, 0]);
+      b.party[0] = { x: 10, y: 6, prevX: 10, prevY: 6 };
+      expect([rules, stepMember(g, view(said), 0, 'E')]).toEqual([rules, 'fled']);
+      expect([b.room!.exitX, b.room!.exitY]).toEqual([1, 0]);
+      // The side is the party's now: the next may use it, and the room is left that way.
+      b.party[1] = { x: 10, y: 7, prevX: 10, prevY: 7 };
+      expect(stepMember(g, view(said), 1, 'E')).toBe('fled');
+      b.party.fill(null);
+      endFight(g, view(said), 'fled');
+      expect([g.s.facing, g.s.x, g.s.y]).toEqual([2, 1, 1]);
+    }
+  });
+  it('keeps the rule where the wall has been opened again, or a foe alone stands in the way', () => {
+    const { g, said } = onRoom(1, 0, 1, 2, 2);
+    const b = beginRoom(g, () => {});
+    [b.room!.exitX, b.room!.exitY] = [-1, 0];
+    for (const y of [4, 5, 6]) b.foes[y] = { tile: 0xdc, base: 0xdc, x: 0, y, prevX: 0, prevY: y, hp: 40, asleep: false };
+    b.party[0] = { x: 10, y: 6, prevX: 10, prevY: 6 };
+    expect(stepMember(g, view(said), 0, 'E')).toBe('blocked');
+    b.foes.fill(null);
+    b.party[1] = null;
+    b.party[0] = { x: 5, y: 5, prevX: 5, prevY: 5 };
+    stepMember(g, view(said), 0, 'E'); // (6, 5): walled up
+    b.party[0] = { x: 5, y: 3, prevX: 5, prevY: 3 };
+    stepMember(g, view(said), 0, 'N'); // (5, 2): opened again
+    expect(b.field[5 * 11]).toBe(0x16);
+    b.party[0] = { x: 10, y: 6, prevX: 10, prevY: 6 };
+    expect(stepMember(g, view(said), 0, 'E')).toBe('blocked');
   });
   it('never ends while one member is in the room, the foes dead or not; no Victory, valor or chest', () => {
     const { g, said } = onRoom(1, 0, 1, 0);

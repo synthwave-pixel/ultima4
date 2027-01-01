@@ -9,8 +9,8 @@
  *
  * Party order is 1985's New Order (arms.ts newOrder), set seldom, so here as Ultima V has it rather than on A's menu (N
  * still asks it with letters): chosen, the menu closes and the command asks which two, spending the turn. Cheats is
- * Ultima IV's own page (cheats.ts: Ultima V's two tiers, plan 12a). Not Ultima V's Help or Tips (its own pages), Update (the
- * title's), nor Load a save (play cannot take a save up where it stands: the title's Journey Onward does).
+ * Ultima IV's own page (cheats.ts: Ultima V's two tiers, plan 12a). Not Ultima V's Help or Tips (its own pages) or Update (the
+ * title's). Load a save is in Manage Saves, had anywhere: a fight, a talk, over a menu (the owner's, 2027-01-01).
  * Saving is where 1985's Q saves - Britannia or below ground (saves.ts canAutosave) - never in a fight or a town, nor
  * in the Codex's chamber (its menus open this one: codex.ts), where the party is put aside.
  *
@@ -117,7 +117,7 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
         { label: 'Audio', note: 'The soundtrack, the sound effects, and how loud each is.', act: settings(() => audioMenu(g)) },
         {
           label: 'Gameplay',
-          note: 'How the game plays: rules, auto combat, quick fights, ranged, snap attacks.',
+          note: 'How the game plays: rules, auto combat, quick fights, auto torches, ranged, snap attacks.',
           act: settings(() => optionsMenu(g, 'Gameplay', () => u4GameplayLines(g))),
         },
         {
@@ -133,7 +133,7 @@ export async function pauseMenu(g: U4Game, view: PauseView, at: PausedAt = {}): 
         {
           label: 'Manage Saves',
           note: 'Load an earlier save; export or import a game.',
-          act: settings(() => manageSavesMenu(g, at)),
+          act: settings(() => manageSavesMenu(g)),
         },
         // Ultima IV's Cheats page (cheats.ts): Ultima V's two tiers - the players', and the development cheats in red.
         {

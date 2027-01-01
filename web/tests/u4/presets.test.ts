@@ -43,6 +43,7 @@ const COMMON = {
   effectsChoice: 'match',
   quickFights: false,
   autoCombat: 'off',
+  autoTorches: false,
   font: 'sixtyfour',
   dungeonMap: 'small',
   dungeonView: 'mini',
@@ -166,6 +167,7 @@ describe('the three presets (the owner’s, 2026-12-15)', () => {
         soundChoice: 'electronic',
         effectsChoice: 'speaker',
         quickFights: true,
+        autoTorches: true,
       } as Options;
       applyPreset(o, p);
       const got = Object.fromEntries(GAME_SETTINGS.map((k) => [k, (o as unknown as Record<string, unknown>)[k]]));

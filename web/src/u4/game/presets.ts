@@ -55,6 +55,7 @@ export function applyPreset(o: Options, p: Preset): void {
     autoAim: game.autoAim,
     quickFights: game.quickFights,
     autoCombat: game.autoCombat,
+    autoTorches: game.autoTorches,
     tiles: game.tiles,
     font: game.font,
     dialog: game.dialog,

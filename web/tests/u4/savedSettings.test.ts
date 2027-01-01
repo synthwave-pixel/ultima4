@@ -10,7 +10,7 @@ import { GAME_SETTINGS, MACHINE_SETTINGS, U4_DEFAULTS } from '../../src/u4/game/
 import { FakePlatform } from '../helpers.ts';
 import { u4Files } from './helpers.ts';
 
-type U4Options = Options & { ranged?: 'u4' | 'u5' };
+type U4Options = Options & { ranged?: 'u4' | 'u5'; autoTorches?: boolean };
 
 const newGame = (): U4Game => {
   const g = new U4Game(loadU4Data(u4Files()), new FakePlatform());
@@ -28,6 +28,7 @@ describe("a save's settings", () => {
     autoAim: false,
     quickFights: true,
     autoCombat: 'allies',
+    autoTorches: true,
     font: 'dos',
     dialog: 'log',
     shader: 'Soft glow',
@@ -97,6 +98,7 @@ describe("a save's settings", () => {
       tiles: 'modern-pc',
       font: 'comic',
       quickFights: 'yes',
+      autoTorches: 'yes',
     };
     g.options = { ...DEFAULTS, rules: 'modern', quickFights: false };
     restoreU4(g, d, true);
@@ -106,6 +108,7 @@ describe("a save's settings", () => {
     expect(g.options.tiles).not.toBe('modern-pc');
     expect(g.options.font).toBe(DEFAULTS.font);
     expect(g.options.quickFights).toBe(false);
+    expect((g.options as U4Options).autoTorches).not.toBe('yes');
   });
 });
 
@@ -132,6 +135,7 @@ describe('settings kept with the character', () => {
       'autoAim',
       'quickFights',
       'autoCombat',
+      'autoTorches',
       'tiles',
       'font',
       'dialog',

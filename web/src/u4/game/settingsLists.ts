@@ -6,7 +6,7 @@
  * The Pause menu holds them all; the title's Settings the machine's alone, a character's settings being chosen when
  * they are made (presets.ts). The lines are the engine's (menu.ts), arranged here.
  *
- *  - Gameplay: Rules, Auto combat, Quick fights, Ranged, Snap attacks (Snap targets follows Snap attacks).
+ *  - Gameplay: Rules, Auto combat, Quick fights, Auto torches, Ranged, Snap attacks (Snap targets follows Snap attacks).
  *  - Appearance: the Interface, then the look's lines.
  *  - System: Input and Keyboard (after a keyboard press), Max input, Auto Pause, Battery saver.
  *  - Manage Saves: Load a save, Export, Import, the edition.
@@ -37,18 +37,14 @@ import {
 import { keyLabel } from '../../game/keyPlaces.ts';
 import { AUTO_COMBAT } from '../../game/settings.ts';
 import { chooseSave, localSave, savedWhen, type Kept } from '../../game/storage.ts';
+import { autoTorchesLine } from './autoTorches.ts';
 import { AUTO_COMBAT_NAMES, AUTO_COMBAT_NOTES, setAutoCombat } from './autocombat.ts';
 import { TakenUp } from './death.ts';
 import type { U4Game } from './game.ts';
 import { rangedLine } from './ranged.ts';
-import { restoreU4, type U4SaveData } from './saves.ts';
+import type { U4SaveData } from './saves.ts';
 
 const BACK: Setting = { label: 'Back', note: '' };
-
-/** Where the Pause menu was opened: over a command's menu, a save not to be loaded (pause.ts PausedAt). */
-export interface OpenedAt {
-  overMenu?: boolean;
-}
 
 /** Said of a line greyed over a command's menu. */
 export const MID_COMMAND = 'Not in the middle of a command: finish it, then pause.';
@@ -67,6 +63,7 @@ export function u4GameplayLines(g: U4Game): Setting[] {
       act: () => setAutoCombat(g, AUTO_COMBAT[(AUTO_COMBAT.indexOf(auto) + 1) % AUTO_COMBAT.length]),
     },
     quickFightsLine(g),
+    autoTorchesLine(g),
     rangedLine(g),
     // The foe it would strike marked too: Snap targets follows it (snap.ts markSnap).
     snapAttacksLine(
@@ -88,14 +85,13 @@ export function systemLines(g: U4Game): Setting[] {
 
 /**
  * The last save or one of those before it taken up again (storage.ts), as Ultima V's Pause menu and All is lost offer
- * them (the owner's, 2026-12-13): asked first, all played since undone. Anywhere, a fight too, but not over a
- * command's menu.
+ * them (the owner's, 2026-12-13): asked first, all played since undone. Anywhere (the owner's, 2027-01-01): in a fight,
+ * and over a command's menu too, as the command part done goes with the rest of what is undone.
  */
-function loadSaveLine(g: U4Game, at: OpenedAt): Setting {
+function loadSaveLine(g: U4Game): Setting {
   return {
     label: 'Load a save',
     note: 'An earlier save of this game, all played since undone.',
-    ...(at.overMenu ? { enabled: false, rest: true, note: MID_COMMAND } : {}),
     act: async () => {
       const kept = localSave.all<U4SaveData>();
       if (kept.length === 0) {
@@ -106,26 +102,24 @@ function loadSaveLine(g: U4Game, at: OpenedAt): Setting {
       if (!chosen) return;
       if (!(await confirm(g, `Back to the game saved ${savedWhen(chosen.data.written, Date.now(), true)}? All played since is undone.`)))
         return;
-      g.draw.chromeBox?.(null);
-      restoreU4(g, chosen.data);
-      throw new TakenUp(); // a fresh play screen from it (main.ts), as All is lost's
+      throw new TakenUp(chosen.data); // a fresh play screen from it (main.ts), as All is lost's
     },
   };
 }
 
 /** Manage Saves in play: a save loaded, the game carried out or in, and which edition this is. */
-export function manageSavesLines(g: U4Game, at: OpenedAt): Setting[] {
-  return [BACK, loadSaveLine(g, at), ...transferLines(g), ...editionLines(g)];
+export function manageSavesLines(g: U4Game): Setting[] {
+  return [BACK, loadSaveLine(g), ...transferLines(g), ...editionLines(g)];
 }
 
 /**
  * Manage Saves in play: a list of what can be done, not of settings - so, as the title's Manage Saves (characterMenu.ts),
  * nothing is saved or applied as its lines are gone through, and the music is not held under it.
  */
-export async function manageSavesMenu(g: U4Game, at: OpenedAt): Promise<number> {
+export async function manageSavesMenu(g: U4Game): Promise<number> {
   let bar = 0;
   for (;;) {
-    const now = manageSavesLines(g, at);
+    const now = manageSavesLines(g);
     bar = await choose(g, 'Manage Saves', now, bar);
     if (bar <= 0) {
       await restoreView(g);

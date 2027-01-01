@@ -156,14 +156,14 @@ describe('auto combat', () => {
       expect([rules, autoKeys(g, 0, (t) => void said.push(t))]).toEqual([rules, []]);
       expect(said).toContain('Auto combat off');
     }
-    // A fight the innocent began: never struck - the party leaves it, as an Avatar would (the owner's, 2026-12-04).
+    // A fight the innocent began is fought as any (the owner's, 2027-01-01).
     const { g } = field([[3, 5]], 1, undefined, SEAHORSE);
     g.options.autoCombat = 'all';
-    expect(autoKeys(g, 0)).toEqual([K.Left]);
+    expect(autoKeys(g, 0)).toEqual([0x41, K.Right]);
   });
 
-  // The owner's, 2026-12-04: auto combat plays as the Avatar would - the innocent never struck, a fight a creature not
-  // evil began left, not won; an evil foe fleeing (under FLEEING's hit points, blows.ts) struck down all the same, as
+  // The owner's, 2026-12-04: auto combat plays as the Avatar would - the innocent never struck in a fight the party
+  // began (one they began is fought: 2027-01-01); an evil foe fleeing (under FLEEING's hit points, blows.ts) struck down all the same, as
   // 1985's karma asks nothing for sparing one and its experience is had only by the kill.
   describe('as the Avatar would', () => {
     const SEAHORSE = 0x90;
@@ -181,8 +181,9 @@ describe('auto combat', () => {
       expect(autoKeys(f.g, 0)).toEqual([0x41, K.Right]);
     });
 
-    it('never strikes a creature not evil, fleeing or not', () => {
+    it('never strikes a creature not evil in a fight the party began, fleeing or not', () => {
       const f = hale(field([[3, 5]], 1, undefined, RAT));
+      f.b.provoked = true;
       f.g.options.autoCombat = 'all';
       f.b.foes[0]!.hp = FLEEING - 1;
       expect(autoKeys(f.g, 0)).not.toContain(0x41);
@@ -197,19 +198,18 @@ describe('auto combat', () => {
       expect(f.g.s.members[0].xp + f.g.s.members[1].xp).toBeGreaterThan(xp);
     });
 
-    it('leaves a fight a creature not evil began by the shortest way off the field, in every mode', async () => {
-      for (const rules of ['story', 'modern', 'classic'] as const) {
-        const f = hale(field([[5, 5]], 1, undefined, RAT));
-        Object.assign(f.g.options, { autoCombat: 'all', rules });
-        // From (2, 5): three squares to the west edge, five to the north or south.
-        expect([rules, autoKeys(f.g, 0)]).toEqual([rules, [K.Left]]);
-        f.b.party[0] = { x: 0, y: 5, prevX: 1, prevY: 5 };
-        expect([rules, autoKeys(f.g, 0)]).toEqual([rules, [K.Left]]);
-      }
-      const f = hale(field([[8, 5]], 2, undefined, SEAHORSE));
-      f.g.options.autoCombat = 'all';
-      expect(await fight(f.g, f.view, foesTurn)).toBe('fled');
-      expect(f.b.harmed).toBe(false);
+    // Will's, 2027-01-01: auto combat "highly inclined toward fleeing" - every fight rats, bats, spiders, insects or
+    // pythons began was walked out of. Fought now, in every mode, at no karma (combat.ts innocentKilled).
+    it('fights a creature not evil that began the fight, to the win, no member off the field and no karma lost', async () => {
+      for (const rules of ['story', 'modern', 'classic'] as const)
+        for (const tile of [0x8a, 0x90, 0x94, 0x98, 0xb4, 0xcc]) {
+          const f = hale(field([[8, 5]], 2, undefined, tile));
+          Object.assign(f.g.options, { autoCombat: 'all', rules });
+          const karma = [...f.g.s.karma];
+          expect([rules, tile, await fight(f.g, f.view, fleeOff)]).toEqual([rules, tile, 'won']);
+          expect(f.b.party.filter(Boolean)).toHaveLength(2);
+          f.g.s.karma.forEach((k, v) => expect([tile, v, k >= karma[v]]).toEqual([tile, v, true]));
+        }
     });
 
     // An evil creature's group may bring harmless partners (battle.ts leaderOf: a nixie's seahorses). 1985 makes the fight
@@ -224,13 +224,6 @@ describe('auto combat', () => {
           f.b.provoked = provoked;
           expect([rules, provoked, autoKeys(f.g, 0)]).toEqual([rules, provoked, [0x41, K.Right]]);
         }
-    });
-
-    it('waits for a member asleep on the field rather than leave them to the creature', () => {
-      const f = hale(field([[8, 5]], 2, undefined, RAT));
-      f.g.options.autoCombat = 'all';
-      f.g.s.members[1].status = 'S';
-      expect(autoKeys(f.g, 0)).toEqual([K.Space]);
     });
 
     // A room's fight is never one the party began (combat.ts innocentKilled): its creatures not evil cost nothing to

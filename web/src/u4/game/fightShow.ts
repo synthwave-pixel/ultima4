@@ -18,6 +18,7 @@ import { playEffect } from '../audio/effects.ts';
 import { enhanced, turnColour } from './enhanced.ts';
 import type { Mark } from '../../game/io.ts';
 import type { U4Game } from './game.ts';
+import { AFTER_STEP_MS, pauseSounds, soundAfter } from './sounding.ts';
 import { shotAt, type Shot } from './shots.ts';
 import { markSnap } from './snap.ts';
 
@@ -61,6 +62,9 @@ export const FOES_STEPS_MS = 480;
 /** A foe falling asleep pulsed (Enhanced); the spell's pulses at most this in all. */
 export const SLEPT_MS = 80;
 export const SLEEPS_MS = 640;
+/** A room's changed squares blinked (`clicked`): so many times, each half so long. */
+export const CLICK_BLINKS = 3;
+export const CLICK_MS = 110;
 /** Victory's cue (Enhanced). */
 export const VICTORY_MS = 500;
 
@@ -117,6 +121,30 @@ export async function hurtShown(g: U4Game, view: Shows, m: number, tile: number,
   await Promise.all([shownFor(g, view, HIT_MS), harm ? burst(g, view, at.x, at.y, false) : undefined]);
   show.row(m);
   show.clear();
+}
+
+/**
+ * A room's trigger stepped on, its squares `changed` (the owner's, 2027-01-01; Story and Modern): "You hear a click..."
+ * and its sound, a moment after the step's own, the squares blinking as they now are. 1985 changed them without a
+ * word, which read as a fault; one line for all of them, a way opened, a wall or a hazard alike.
+ */
+export async function clicked(
+  g: U4Game,
+  view: Shows & { say(text: string): void },
+  changed: readonly (readonly [number, number])[],
+): Promise<void> {
+  view.say('You hear a click...');
+  pauseSounds(g, AFTER_STEP_MS);
+  soundAfter(g, 'roomClick');
+  const show = view.show;
+  if (!show) return;
+  show.clear();
+  for (let n = 0; n < CLICK_BLINKS; n++) {
+    for (const [x, y] of changed) g.draw.invert(8 + x * 16, 8 + y * 16, 23 + x * 16, 23 + y * 16);
+    await g.p.sleep(CLICK_MS);
+    show.view();
+    await g.p.sleep(CLICK_MS);
+  }
 }
 
 /** One who falls at (x, y), still in sight: Enhanced's burst over them, then the view afresh - gone (1985 leaves no corpse). */

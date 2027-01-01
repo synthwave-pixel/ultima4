@@ -24,6 +24,7 @@ import { saveOptions } from '../../game/settings.ts';
 import { campWanted, holeUp, restNote, type CampView } from './camp.ts';
 import { chestUnder, deftest, openChest } from './chest.ts';
 import { fightRoom, startFight, type CombatView } from './combat.ts';
+import { igniteByHand, keepLit } from './autoTorches.ts';
 import { quickFight } from './quickFights.ts';
 import { partyDead, raised } from './death.ts';
 import {
@@ -34,7 +35,6 @@ import {
   descend,
   dungeonTurn,
   here,
-  ignite,
   klimb,
   ladderDown,
   ladderUp,
@@ -163,7 +163,7 @@ export function dungeonOffers(g: U4Game, screen: DungeonScreen): Offer[] {
   const camp: Offer = { label: 'Camp', run: async () => (await holeUp(g, screen.camp)) || 'held' };
   const leadCamp = campWanted(g);
   if (leadCamp) out.push(camp);
-  out.push({ label: counted('Ignite torch', s.torches), enabled: s.torches > 0, run: async () => (ignite(g, say), true) });
+  out.push({ label: counted('Ignite torch', s.torches), enabled: s.torches > 0, run: async () => (igniteByHand(g, say), true) });
   if (held(g).length) out.push({ label: 'Use', run: async () => (await useCommand(g, screen.use, true)) || 'held' });
   // On an altar of the Abyss with a stone held: the stones Used at once, first (abyss.ts).
   if (onAbyssAltar(g) && s.stones) out.unshift({ label: 'Use stones', run: async () => (await useStones(g, screen.use), true) });
@@ -330,7 +330,7 @@ async function command(g: U4Game, screen: DungeonScreen, raw: number): Promise<D
   if (k === 0x44) return ladder(g, descend(g, say));
   if (k === 0x47) return getChest(g, screen);
   if (k === 0x48) return (await holeUp(g, screen.camp)) || 'held';
-  if (k === 0x49) return (ignite(g, say), true);
+  if (k === 0x49) return (igniteByHand(g, say), true);
   if (k === 0x4b) return ladder(g, klimb(g, say));
   if (k === 0x4d) return (await mixCommand(g, screen.magic), true);
   if (k === 0x50) return (await peer(g, screen.vision, say), true);
@@ -411,6 +411,8 @@ export async function playDungeon(g: U4Game, screen: DungeonScreen, prompted = f
         await slide(g);
       }
     }
+    // A torch lit for the player (Auto torches), before the view is drawn by it; a prompt still standing is answered by it.
+    if (awake(g.s) && keepLit(g, say)) prompted = false;
     screen.draw();
     screen.panel();
     let done: Done;

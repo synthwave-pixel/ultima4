@@ -326,28 +326,35 @@ The music and the effects each have their own level.
   B twice, quickly, stops it. It fights as the Avatar would: it never
   strikes the innocent (an evil foe fleeing it strikes down, as any, and
   an evil creature's harmless partners - a nixie's seahorses - are its
-  group, as 1985 has them, and fought with it). A
-  fight a creature that is not evil began, it leaves, each member by the
-  shortest way off the field (none while a member on it sleeps); one the
-  party began, or a dungeon room, it hands back with only the innocent
-  left.
+  group, as 1985 has them, and fought with it) in a fight the party began,
+  handing it back with only they left. A fight a harmless creature began -
+  rats, bats, spiders, insects, pythons - and a dungeon room's it fights as
+  any, at no cost to karma. It never walks anyone off the field.
 - **Quick fights** (Gameplay, off by default, as Ultima V's): a wandering
   creature's fight - one that comes at the party, or an evil one walked
   into, out in Britannia on foot or horseback, or one met in a dungeon's
   corridor - is played out at once, unseen, by auto combat as the Avatar
   would fight it. Its result is kept only where the party comes out whole:
-  every foe gone (or, from a creature not evil, the field left to it in
-  peace), no one fallen nor brought below a quarter of their hit points.
+  every foe gone, no one fallen nor brought below a quarter of their hit points.
   The creature's square flashes, and the log says what was fought, the XP,
   and the Victory! and karma as a fight on the field says them; the chest
   is left where it stood. Otherwise the fight begins on the field as ever.
   Never the player's Attack, a town's fight, one at sea or aloft, a
   dungeon room, an ambush in the night, nor the trolls' toll. With it off,
   Lord British's raising the Avatar a level tips it.
+- **Auto torches** (Gameplay, off by default, in every mode): in a dark
+  dungeon a torch is lit for you, at no cost of a turn - on the way in, as
+  the light runs out, and after the winds put it out. None is used while a
+  Light spell lasts, nor lit on the winds' own square, which would put it
+  straight out. Out of torches is said once. The first torch you light by
+  hand tips it.
 - **Party order** (Pause menu), and **Solo** on a fight's menu: one member
   acts while the others pass. A blow on anyone ends Solo; lava and fire
   underfoot do not. Once no foe stands, the one alone walking out of a
   dungeon room takes the party along, any chest's gold left behind.
+- **A dungeon room's hidden switches heard** (Story and Modern): stepping
+  on a square that changes the room says "You hear a click...", with a
+  click, and the squares changed blink. Classic is silent, as 1985.
 - **Cannon fire you can see.** The ship's broadsides, the pirates' and a
   sea creature's fire fly square by square across the map, as 1985 drew
   them, and the hit flashes on what they strike. In Enhanced the ball is a
@@ -561,7 +568,7 @@ found.
 - Up to eight characters, each with their own saves and settings.
 - The game's settings are the character's, kept the moment they change,
   saved game or not: the rules, Ranged, Snap attacks, Quick fights, Auto
-  combat, the interface and look, the font, the dialog, the shader,
+  combat, Auto torches, the interface and look, the font, the dialog, the shader,
   smooth motion, the status letters, the dungeon map and view, and the
   soundtrack. A new character's come from Thine Adventure's answer. The
   machine's stay with the device for every character: the music and sound
@@ -571,7 +578,7 @@ found.
   settings it was exported with. On Steam, a character's settings travel
   with their saves.
 - The menus: the Pause menu has Audio, Gameplay (Rules, Auto combat, Quick
-  fights, Ranged, Snap attacks), Appearance (the Interface, the Look and
+  fights, Auto torches, Ranged, Snap attacks), Appearance (the Interface, the Look and
   the rest), System (Input, the keyboard, Max input, Auto Pause, the
   battery saver) and Manage Saves (Load a save, Export, Import). The
   title's Settings holds the machine's alone: Audio's two levels and

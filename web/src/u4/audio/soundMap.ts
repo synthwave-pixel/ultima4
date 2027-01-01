@@ -250,6 +250,11 @@ export const EFFECT_MAP = {
   mountHorse: { what: 'A horse boarded (1985: none)', speaker: null, suite: 'cue:MountHorse', unducked: true },
   doorOpen: { what: 'A door opened (1985: none)', speaker: null, suite: 'cue:DoorOpen' },
   doorClose: { what: 'A door swinging shut (1985: none)', speaker: null, suite: 'cue:DoorClose' },
+  roomClick: {
+    what: "A dungeon room changed by a step (1985: none; the speaker's click)",
+    speaker: { routine: 0 },
+    suite: 'cue:DoorClose',
+  },
   alarm: { what: 'The guards turned on the party (1985: none)', speaker: null, suite: 'cue:Alarm' },
   combatStart: { what: 'A fight begun (1985: none)', speaker: null, suite: 'cue:CombatStart' },
   victory: { what: "A fight won, in Enhanced (1985: none; Ultima V's victory tune)", speaker: null, suite: 'victory1' },

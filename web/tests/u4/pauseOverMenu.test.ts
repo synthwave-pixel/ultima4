@@ -115,7 +115,7 @@ describe("Start in Britannia's command menu", () => {
     expect(seen.at(-1)).toBeNull();
   });
 
-  it('greys Load a save in Manage Saves over it (the owner’s, 2026-12-15: Load a save moved there)', async () => {
+  it('offers Load a save in Manage Saves over it: a save is loaded anywhere (the owner’s, 2027-01-01)', async () => {
     const { g, p } = party();
     const run = await pageHarness(g);
     let manage = -1;
@@ -132,7 +132,7 @@ describe("Start in Britannia's command menu", () => {
     });
     await expect(new U4Play(g).run()).rejects.toThrow(/ran out of keys/);
     expect(saves).not.toBeNull();
-    expect(greyed(saves!, 'Load a save')).toBe(true);
+    expect(greyed(saves!, 'Load a save')).toBe(false);
   });
 
   it('Select does the same, and a line chosen after does its command', async () => {

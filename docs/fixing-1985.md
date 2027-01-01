@@ -260,6 +260,22 @@ one; `A2:` lines are `ULT4.s` on u4remasteredA2's `documented` branch. Each hold
   on a townsman or a creature not evil - auto combat never strikes one, and where only they are left it hands the fight
   back ("Auto combat spares the innocent"): theirs is the player's choice, at the karma it costs (autocombat.ts
   spared). The pilot lost Compassion's Eighth to seahorses that came with nixies.
+- **Auto combat fights what a harmless creature began (the owner's, 2027-01-01; every mode).** It had walked the party
+  out of every fight that rats, bats, spiders, insects or pythons began, which read as fleeing for no reason. Such a
+  fight is not the party's doing and killing in it costs nothing (combat.ts innocentKilled), so it is fought as any, quick
+  fights with it. Classic's compassion and justice for fleeing the innocent are still had by fleeing by hand.
+- **A save loaded anywhere (the owner's, 2027-01-01).** Manage Saves' Load a save was grey over a command's menu, so in
+  most of a fight. It is had everywhere now, and the save is restored only once the play screen it was chosen in has been
+  left (death.ts TakenUp, takeUp), so nothing a talk, a shop or a fight puts back as it ends lands on it.
+- **A room's exit walled up behind the first out (1985's, fixed in every mode).** "All must use same exit!" holds a room's
+  party to the side its first member left by, but a trigger may wall that side up: Deceit's level 2, the room at the west
+  end of its second row, shuts its west doorway when (6, 5) is stepped on - under anyone standing in it, who can still step out -
+  and opens it again at (5, 2), which nothing tells. With no way left to that side for anyone in the room, the next side
+  taken becomes the party's (combat.ts sameExit, exitOpen). The room itself is as 1985 drew it.
+- **A room that changes says so (the owner's, 2027-01-01; Story and Modern).** A step onto one of a room's trigger squares
+  (67 of the 176 rooms have them) changed others without a word or a sound, as in 1985, and a wall come from nowhere read
+  as a fault. Now "You hear a click...", a click, and the changed squares blink (combat.ts trigger, fightShow.ts clicked),
+  only where a square did change; one line for a way opened, a wall or a hazard alike. Classic is as 1985, silent.
 - **Kept as 1985 (the pilot's, plans 12d and 12e).** A pirate's ship chases in a straight line alone (C_5443, C_5500),
   land between leaving it turning where it is. A beaten pirate's ship on a landing's one square: X-it at sea, step onto
   it, Board (a new hull, 50), or walk over the ships to the shore. A room whose foes no blow reaches - a ghost or zorn

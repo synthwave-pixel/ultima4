@@ -107,28 +107,27 @@ describe('quick fights', () => {
   it('are judged by how the party came out: whole, or turned down and why', () => {
     const { g } = strong();
     const was = before(g);
-    expect(judged(g, 'won', ORC, was)).toBeNull();
-    expect(judged(g, 'lost', ORC, was)).toBe('lost');
-    // Fled from an evil foe is no win; from a creature not evil, the field left to it, it is.
-    expect(judged(g, 'fled', ORC, was)).toBe('fled');
-    expect(judged(g, 'fled', RAT, was)).toBeNull();
+    expect(judged(g, 'won', was)).toBeNull();
+    expect(judged(g, 'lost', was)).toBe('lost');
+    expect(judged(g, 'fled', was)).toBe('fled');
     // Brought under a quarter of their hit points by the fight - not one already so low and no lower for it.
     g.s.members[1].hp = 49;
-    expect(judged(g, 'won', ORC, was)).toBe('a member badly hurt');
+    expect(judged(g, 'won', was)).toBe('a member badly hurt');
     const low = before(g);
-    expect(judged(g, 'won', ORC, low)).toBeNull();
+    expect(judged(g, 'won', low)).toBeNull();
     g.s.members[1].status = 'D';
-    expect(judged(g, 'won', ORC, was)).toBe('a member fell');
+    expect(judged(g, 'won', was)).toBe('a member fell');
   });
 
-  it('leave a creature not evil that came at the party in peace: the party walks off the field, nothing killed', async () => {
+  it('fight a creature not evil that came at the party as any (the owner’s, 2027-01-01), at no karma lost', async () => {
     const { g, said } = strong();
     const xp = g.s.members.map((m) => m.xp);
-    const how = await quickFight(g, RAT, east(g), { say: (t) => void said.push(t) });
-    expect(how).toBe('fled');
-    expect(g.s.members.map((m) => m.xp)).toEqual(xp);
-    expect(said[0]).toMatch(/^Quick fight: .*left in peace/);
-    expect(said.some((t) => / Killed!/.test(t))).toBe(false);
+    const karma = [...g.s.karma];
+    expect(await quickFight(g, RAT, east(g), { say: (t) => void said.push(t) })).toBe('won');
+    expect(g.s.members.some((m, i) => m.xp > xp[i])).toBe(true);
+    expect(said[0]).toMatch(/^Quick fight: /);
+    expect(said[0]).not.toMatch(/left in peace/);
+    g.s.karma.forEach((k, v) => expect(k).toBeGreaterThanOrEqual(karma[v]));
   });
 
   it('are fought in a dungeon corridor too, the chest left in the cell', async () => {
@@ -172,17 +171,6 @@ describe('quick fights', () => {
     expect(await quickFight(g, ORC, east(g), w.view)).toBe('won');
     expect(w.laid).toContain(0x4f);
     expect(w.sounds.slice(0, 2)).toEqual(['partyAttack', 'foeHit']);
-  });
-
-  it('let a creature not evil go with no hit tile, nor a blow’s sound: the creature shown, and the flee sound (the owner’s, 2026-12-09)', async () => {
-    const { g } = strong();
-    const w = watched(g);
-    expect(await quickFight(g, RAT, east(g), w.view)).toBe('fled');
-    expect(w.laid).not.toContain(0x4f);
-    expect(w.laid).toContain(RAT);
-    expect(w.sounds).toContain('flees');
-    expect(w.sounds).not.toContain('partyAttack');
-    expect(w.sounds).not.toContain('foeHit');
   });
 
   it('never take a pirate ship: the fight for her is always on the field (the owner’s, 2026-12-09)', async () => {

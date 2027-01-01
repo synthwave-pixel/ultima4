@@ -20,7 +20,7 @@ afterEach(() => useStore());
 
 /** The menus as the owner laid them out (2026-12-15): each setting where it belongs, the machine's apart in System. */
 describe('the settings lists', () => {
-  it('Gameplay: Rules, Auto combat, Quick fights, Ranged, Snap attacks', () => {
+  it('Gameplay: Rules, Auto combat, Quick fights, Auto torches, Ranged, Snap attacks', () => {
     const { g } = party(1);
     g.options = { ...U4_DEFAULTS, input: 'controller' };
     expect(labels(u4GameplayLines(g))).toEqual([
@@ -28,6 +28,7 @@ describe('the settings lists', () => {
       'Rules: Modern',
       'Auto combat: Off',
       'Quick fights: Off',
+      'Auto torches: Off',
       'Ranged: Ultima V',
       'Snap attacks: On',
     ]);
@@ -58,14 +59,12 @@ describe('the settings lists', () => {
 
   it('Manage Saves: Load a save, Export, Import, the edition', () => {
     const { g } = party(1);
-    expect(labels(manageSavesLines(g, {}))).toEqual(['Back', 'Load a save', 'Export saved game', 'Import saved game', 'Enhanced Edition']);
+    expect(labels(manageSavesLines(g))).toEqual(['Back', 'Load a save', 'Export saved game', 'Import saved game', 'Enhanced Edition']);
   });
 
-  it('load a save is grey mid-command', () => {
+  it('load a save is never grey, mid-command or not (the owner’s, 2027-01-01)', () => {
     const { g } = party(1);
-    const load = manageSavesLines(g, { overMenu: true })[1];
-    expect(load.enabled).toBe(false);
-    expect(load.note).toMatch(/middle of a command/);
+    expect(manageSavesLines(g)[1].enabled).not.toBe(false);
   });
 
   it('the title’s Settings holds Audio’s two levels and System only', () => {
