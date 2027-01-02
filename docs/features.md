@@ -28,7 +28,7 @@ describes how the Enhanced interface and the Remastered look are drawn.
 
 ## Your game files
 
-<img src="screens/game-files.jpg" alt="The first start, a menu: Scan for game files..., Choose folder..., Choose .zip..., Get it from GOG... and Quit" width="640">
+<img src="screens/game-files.jpg" alt="The first start, a menu: Scan for game files..., Choose folder..., Choose .zip..., Get the game... and Quit" width="640">
 
 - **Scan for game files**: the first time the game starts it asks for the
   player's copy of MS-DOS Ultima V, and Scan for game files... looks for
@@ -52,8 +52,8 @@ describes how the Enhanced interface and the Remastered look are drawn.
   that cannot choose a folder. On Android,
   Choose folder... opens the system's own folder picker, which needs no
   storage permission.
-- **No copy yet?** Get it from GOG... opens GOG's Ultima 4+5+6, which has
-  it with Ultima IV and VI (in the desktop and Android apps, in the
+- **No copy yet?** Get the game... opens <https://changenode.com/get-ultima>,
+  which says where to buy it (in the desktop and Android apps, in the
   system's browser).
 - **Quit**: last in the menu in the desktop and Android apps, as on the
   title menu, so a Steam Deck with no copy to give is not stuck there. A

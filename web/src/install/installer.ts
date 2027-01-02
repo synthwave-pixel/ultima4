@@ -9,10 +9,11 @@
  * modder, or damaged - is named, and installed only if the player says so. Plain HTML over the black page; the game's
  * own screen takes over once the files are in. Its buttons are one column, a menu to a controller and the keys as the
  * game's are (pageMenu.ts): a Steam Deck in Game Mode or an Android handheld has no mouse to get past it with. Everything
- * there is to do is a button in it, GOG's page and the apps' Quit included, so all of it is in the highlight's reach.
+ * there is to do is a button in it, the page on getting the game and the apps' Quit included, so all of it is in the
+ * highlight's reach.
  */
 
-import { GAME_NAME, GAME_TITLE, STORE } from '../brand.ts';
+import { GAME_NAME, GAME_TITLE, GET_GAME } from '../brand.ts';
 import { GameFiles } from '../data/files.ts';
 import { complete, gameSpec, identify, listed, type Candidate, type Identified } from './gameFiles.ts';
 import { scanOutcome } from './scan.ts';
@@ -21,9 +22,6 @@ import { saveInstalled } from './store.ts';
 import { readZip } from './zip.ts';
 import { driveMenu, usable } from '../ui/pageMenu.ts';
 import { appQuit, type CapacitorLike } from '../ui/platform.ts';
-
-/** Where the game is sold (README's link too): Ultima V with IV and VI. */
-export const GOG = STORE.url;
 
 /**
  * The page's lettering: IM Fell English, the story pages' own (ui/screen.ts BODY_FACE), the port's own file and so had
@@ -134,7 +132,7 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
         <button type="button" data-scan>Scan for game files…</button>
         <button type="button" data-pick="folder">Choose folder…</button>
         <button type="button" data-pick="files">Choose .zip…</button>
-        <button type="button" data-gog>Get it from GOG… <span>${STORE.title}</span></button>
+        <button type="button" data-get>Get the game… <span>GOG, Steam</span></button>
         <button type="button" data-warn="install" hidden>Install anyway</button>
         <button type="button" data-warn="again" hidden>Choose again</button>
         <button type="button" data-quit>Quit</button>
@@ -162,7 +160,7 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
   let asking = false;
   const lay = (): void => {
     scanButton.hidden = asking || !scans;
-    for (const b of root.querySelectorAll<HTMLElement>('[data-pick], [data-gog]')) b.hidden = asking;
+    for (const b of root.querySelectorAll<HTMLElement>('[data-pick], [data-get]')) b.hidden = asking;
     for (const b of root.querySelectorAll<HTMLElement>('[data-warn]')) b.hidden = !asking;
     dropLine.hidden = asking || android !== null; // nothing is dropped on an Android app
   };
@@ -251,13 +249,13 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
       }
     };
     root.querySelector('[data-scan]')!.addEventListener('click', () => void scan());
-    // GOG's page in the system's browser: a browser's own new tab, the desktop app's (desktop/main.cjs
+    // The page on getting the game, in the system's browser: a browser's own new tab, the desktop app's (desktop/main.cjs
     // setWindowOpenHandler), and the Android app's through its plugin, as ui/updates.ts opens a release.
-    el('[data-gog]').addEventListener('click', () => {
+    el('[data-get]').addEventListener('click', () => {
       const plugin = (globalThis as { Capacitor?: { Plugins?: { GameFolder?: { openUrl?: (o: { url: string }) => Promise<unknown> } } } })
         .Capacitor?.Plugins?.GameFolder;
-      const open = (): void => void window.open(GOG, '_blank', 'noopener');
-      if (plugin?.openUrl) void plugin.openUrl({ url: GOG }).catch(open);
+      const open = (): void => void window.open(GET_GAME, '_blank', 'noopener');
+      if (plugin?.openUrl) void plugin.openUrl({ url: GET_GAME }).catch(open);
       else open();
     });
     stopMenu = driveMenu(root, {

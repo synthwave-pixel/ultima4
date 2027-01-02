@@ -19,13 +19,14 @@ export const GAME_NAME = 'Ultima IV';
 /** Its full title, as the installer heads its page. */
 export const GAME_TITLE = 'ULTIMA IV: QUEST OF THE AVATAR';
 
-/** Where a player without a copy can get one (the installer's page; the README links the same): the link and its words. */
-export const STORE = {
-  url: 'https://www.gog.com/en/game/ultima_456',
-  /** "No copy yet? GOG sells it in <title>, <after>" */
-  title: 'Ultima 4+5+6',
-  after: 'with Ultima V and VI.',
-};
+/** GOG's page for the game (the landing page's link; the README's the same). */
+export const STORE = { url: 'https://www.gog.com/en/game/ultima_456' };
+
+/**
+ * Where the installer sends a player without a copy: a page of the owner's own, with where to buy it and tips, kept up
+ * to date there without a new build here.
+ */
+export const GET_GAME = 'https://changenode.com/get-ultima';
 
 /** The GitHub repository the releases and issues are on. */
 export const REPO = 'synthwave-pixel/ultima4';

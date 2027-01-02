@@ -9,11 +9,14 @@
 export const GAME_ID = 'ultima5';
 export const GAME_NAME = 'Ultima V';
 export const GAME_TITLE = 'ULTIMA V: WARRIORS OF DESTINY';
-export const STORE = {
-  url: 'https://www.gog.com/en/game/ultima_456',
-  title: 'Ultima 4+5+6',
-  after: 'with Ultima IV and VI.',
-};
+/** GOG's page for the game (the landing page's link; the README's the same). */
+export const STORE = { url: 'https://www.gog.com/en/game/ultima_456' };
+
+/**
+ * Where the installer sends a player without a copy: a page of the owner's own, with where to buy it and tips, kept up
+ * to date there without a new build here.
+ */
+export const GET_GAME = 'https://changenode.com/get-ultima';
 export const REPO = 'synthwave-pixel/ultima5';
 export const storageKey = (rest: string): string => `${GAME_ID}.${rest}`;
 export const GAME_ID_PATTERN = GAME_ID.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
