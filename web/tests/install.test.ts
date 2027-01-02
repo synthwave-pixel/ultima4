@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { complete, fingerprint, identify, REQUIRED, type Candidate } from '../src/install/gameFiles.ts';
-import { warnings } from '../src/install/installer.ts';
+import { warnings, wrongVersion } from '../src/install/installer.ts';
 import { KNOWN } from '../src/install/known.ts';
 import { readZip } from '../src/install/zip.ts';
 
@@ -25,6 +25,11 @@ describe('installer', () => {
     expect(complete(id)).toBe(true);
     // The Upgrade's music is kept.
     expect(id.files.has('U5THEME.XMI')).toBe(true);
+  });
+
+  it('names the version the engine reads only where the game gives one', () => {
+    expect(wrongVersion('MS-DOS v1.16')).toBe('Not the MS-DOS v1.16 version');
+    expect(wrongVersion()).toBe('Not the version this engine reads');
   });
 
   it('names what is missing and what is the wrong version', () => {

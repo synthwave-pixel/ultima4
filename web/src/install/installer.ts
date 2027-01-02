@@ -7,37 +7,53 @@
  * folder, its files or a .zip on the page, or picking them. What is found is checked (gameFiles.ts), stored
  * (store.ts), and handed back. A file unlike every known copy - edited by a
  * modder, or damaged - is named, and installed only if the player says so. Plain HTML over the black page; the game's
- * own screen takes over once the files are in. Its buttons are a menu to a controller and the keys as the game's are
- * (pageMenu.ts): a Steam Deck in Game Mode or an Android handheld has no mouse to get past it with.
+ * own screen takes over once the files are in. Its buttons are one column, a menu to a controller and the keys as the
+ * game's are (pageMenu.ts): a Steam Deck in Game Mode or an Android handheld has no mouse to get past it with. Everything
+ * there is to do is a button in it, GOG's page and the apps' Quit included, so all of it is in the highlight's reach.
  */
 
 import { GAME_NAME, GAME_TITLE, STORE } from '../brand.ts';
 import { GameFiles } from '../data/files.ts';
-import { complete, identify, listed, type Candidate, type Identified } from './gameFiles.ts';
+import { complete, gameSpec, identify, listed, type Candidate, type Identified } from './gameFiles.ts';
 import { scanOutcome } from './scan.ts';
-import { androidFolder, autoscanAsked, desktopScan, noteFilesFrom, webCopy } from './sources.ts';
+import { androidFolder, autoscanAsked, desktopScan, noteFilesFrom, webCopy, webHasCopy } from './sources.ts';
 import { saveInstalled } from './store.ts';
 import { readZip } from './zip.ts';
 import { driveMenu, usable } from '../ui/pageMenu.ts';
+import { appQuit, type CapacitorLike } from '../ui/platform.ts';
 
 /** Where the game is sold (README's link too): Ultima V with IV and VI. */
 export const GOG = STORE.url;
 
+/**
+ * The page's lettering: SixtyFour, the Enhanced interface's own (ui/screen.ts FACES), so that the title menu after it
+ * is set in the same. It is the port's own file, had before any of the game's. A letter is as wide as its size is high.
+ */
+const FACE = `@font-face { font-family: 'Installer Letters'; font-display: swap;
+  src: url(${import.meta.env.BASE_URL}fonts/Sixtyfour.ttf); }`;
+
 const STYLE = `
-.u5-install { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: #000; color: #aaa; font: 16px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 16px; box-sizing: border-box; z-index: 10; }
-.u5-install .box { max-width: 640px; width: 100%; border: 2px solid #55f; padding: 24px; box-sizing: border-box; }
-.u5-install h1 { color: #fff; font-size: 22px; margin: 0 0 12px; letter-spacing: 1px; }
+${FACE}
+.u5-install { position: fixed; inset: 0; display: flex; overflow: auto;
+  background: #000; color: #aaa; font: 14px/1.7 'Installer Letters', ui-monospace, Menlo, Consolas, monospace; padding: 16px; box-sizing: border-box; z-index: 10; }
+.u5-install .box { margin: auto; max-width: 720px; width: 100%; border: 2px solid #55f; padding: 24px; box-sizing: border-box; }
+.u5-install h1 { color: #fff; font-size: 18px; margin: 0 0 12px; }
 .u5-install p { margin: 0 0 12px; }
-.u5-install a { color: #5ff; }
-.u5-install .drop { border: 2px dashed #555; padding: 20px; text-align: center; margin: 16px 0; color: #fff; }
-.u5-install .drop.over { border-color: #ff5; background: #111; }
-.u5-install button { font: inherit; background: #0000aa; color: #fff; border: 2px solid #55f; padding: 8px 14px; margin: 4px 8px 4px 0; cursor: pointer; }
+.u5-install [hidden] { display: none !important; }
+.u5-install .box.over { border-color: #ff5; }
+.u5-install .status { color: #ff5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.u5-install .menu { display: flex; flex-direction: column; gap: 10px; }
+.u5-install button { font: inherit; background: #0000aa; color: #fff; border: 2px solid #55f; border-radius: 0; padding: 8px 14px; margin: 0;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; text-align: left; cursor: pointer; }
+.u5-install button span { color: #c4c4ff; }
 .u5-install button:focus { outline: none; }
 .u5-install button.at { outline: 2px solid #ff5; outline-offset: 2px; }
-.u5-install .status { min-height: 3em; color: #ff5; white-space: pre-wrap; }
-.u5-install .warn { display: none; margin-top: 4px; }
-.u5-install .warn.on { display: block; }
+.u5-install .drop { margin: 16px 0 0; }
+@media (max-width: 560px) {
+  .u5-install { font-size: 12px; }
+  .u5-install h1 { font-size: 14px; }
+  .u5-install .box { padding: 18px; }
+}
 `;
 
 /** Files from a drop: folders are walked (webkitGetAsEntry), archives opened. */
@@ -80,6 +96,11 @@ async function expand(files: { path: string; file: File }[]): Promise<Candidate[
   return out;
 }
 
+/** What a file of a version the engine cannot read is said to be: by the version it reads, where the game names one. */
+export function wrongVersion(version?: string): string {
+  return version ? `Not the ${version} version` : 'Not the version this engine reads';
+}
+
 /** What is to be said of files that are not as any known copy has them; none if all are. */
 export function warnings(found: Identified): string[] {
   const lines: string[] = [];
@@ -103,43 +124,72 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
   root.innerHTML = `
     <div class="box" role="dialog" aria-labelledby="u5-title">
       <h1 id="u5-title">${GAME_TITLE}</h1>
-      <p>This is a new engine for ${GAME_NAME}. It plays your own copy of the MS-DOS game, which it does not include.</p>
-      <p data-intro>Scan for it where it is usually kept, or give it the game's folder, its files, or a .zip of them: from a GOG
-         installation, or the Internet Archive's copy. Everything is kept in this game's own storage.</p>
-      <p>No copy yet? GOG sells it in <a href="${GOG}" target="_blank" rel="noopener" data-gog>${STORE.title}</a>, ${STORE.after}</p>
-      <button type="button" data-scan>Scan for game files…</button>
-      <div class="drop" tabindex="-1">Drop the ${GAME_NAME} folder, files or .zip here</div>
-      <button type="button" data-pick="folder">Choose folder…</button>
-      <button type="button" data-pick="files">Choose files or .zip…</button>
+      <p data-intro>To play, add your own copy of the MS-DOS game.</p>
       <p class="status" aria-live="polite"></p>
-      <div class="warn">
-        <button type="button" data-warn="install">Install anyway</button>
-        <button type="button" data-warn="again">Choose again</button>
+      <div class="menu">
+        <button type="button" data-scan>Scan for game files…</button>
+        <button type="button" data-pick="folder">Choose folder…</button>
+        <button type="button" data-pick="files">Choose files or .zip…</button>
+        <button type="button" data-gog>Get it from GOG… <span>${STORE.title}</span></button>
+        <button type="button" data-warn="install" hidden>Install anyway</button>
+        <button type="button" data-warn="again" hidden>Choose again</button>
+        <button type="button" data-quit>Quit</button>
       </div>
+      <p class="drop">Or drop your copy on this window.</p>
     </div>`;
   document.body.appendChild(root);
-  const drop = root.querySelector('.drop') as HTMLElement;
-  const status = root.querySelector('.status') as HTMLElement;
-  const warn = root.querySelector('.warn') as HTMLElement;
-  if (notice) status.textContent = notice;
+  const el = (selector: string): HTMLElement => root.querySelector(selector) as HTMLElement;
+  const box = el('.box');
+  const intro = el('[data-intro]');
+  const status = el('.status');
+  const scanButton = el('[data-scan]');
+  const dropLine = el('.drop');
+  const desktop = desktopScan();
+  const android = androidFolder();
+  if (desktop) scanButton.insertAdjacentHTML('beforeend', ' <span>GOG, Steam, launchers</span>');
+  /** Say `text` in the introduction's place; nothing, and the introduction is back. */
+  const say = (text: string): void => {
+    status.textContent = text;
+    intro.hidden = text !== '';
+  };
+  /** Whether there is anywhere to scan: never on Android, whose player picks the folder; on the web, once the site is known to serve a copy. */
+  let scans = desktop !== null && !android;
+  /** Whether Install anyway's question is up, its two answers in place of the ways to give a copy. */
+  let asking = false;
+  const lay = (): void => {
+    scanButton.hidden = asking || !scans;
+    for (const b of root.querySelectorAll<HTMLElement>('[data-pick], [data-gog]')) b.hidden = asking;
+    for (const b of root.querySelectorAll<HTMLElement>('[data-warn]')) b.hidden = !asking;
+    dropLine.hidden = asking || android !== null; // nothing is dropped on an Android app
+  };
+  lay();
+  say(notice ?? '');
+  // Quit, as the title menu's (main.ts): in the apps alone, a browser closing its own tabs.
+  const quit = appQuit(location.protocol, () => window.close(), (globalThis as { Capacitor?: CapacitorLike }).Capacitor);
+  el('[data-quit]').hidden = !quit;
+  if (quit) el('[data-quit]').addEventListener('click', quit);
   /** The copy found, waiting on the player's word where it is unlike the known ones. */
   let waiting: Identified | null = null;
 
-  // The buttons as a menu: the highlight on Scan for game files... where it is offered (the likeliest way in), else on
-  // the first shown; B backs out of Install anyway's question, as Choose again does.
+  // The buttons as a menu: the highlight on the first shown, Scan for game files... where it is offered (the likeliest
+  // way in); B backs out of Install anyway's question, as Choose again does.
   const buttons = (): HTMLButtonElement[] => [...root.querySelectorAll('button')].filter(usable);
   const firstButton = (): HTMLButtonElement | null => buttons()[0] ?? null;
-  const chooseAgain = (): void => {
+  const stopAsking = (): void => {
     waiting = null;
-    warn.classList.remove('on');
-    status.textContent = '';
+    asking = false;
+    lay();
+  };
+  const chooseAgain = (): void => {
+    stopAsking();
+    say('');
     firstButton()?.focus();
   };
   let stopMenu = (): void => undefined;
 
   return new Promise((resolve) => {
     const install = async (found: Identified): Promise<void> => {
-      status.textContent = 'Installing…';
+      say('Installing…');
       await saveInstalled(found.files);
       noteFilesFrom('installer');
       stopMenu();
@@ -148,83 +198,83 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
       resolve(found.files);
     };
     const tryInstall = async (get: () => Promise<Candidate[]>): Promise<void> => {
-      status.textContent = 'Reading…';
-      waiting = null;
-      warn.classList.remove('on');
+      say('Reading…');
+      stopAsking();
       try {
         const found = identify(await get());
         if (!complete(found)) {
           const lines: string[] = [];
-          if (found.wrong.length) lines.push(`Not the MS-DOS v1.16 version: ${found.wrong.join(', ')}`);
-          if (found.missing.length)
-            lines.push(
-              `Missing ${found.missing.length} file(s): ${found.missing.slice(0, 8).join(', ')}${found.missing.length > 8 ? ', …' : ''}`,
-            );
-          status.textContent = lines.join('\n');
+          if (found.wrong.length) lines.push(`${wrongVersion(gameSpec().version)}: ${found.wrong.join(', ')}.`);
+          if (found.missing.length) lines.push(`Missing ${listed(found.missing)}.`);
+          lines.push('Choose another copy.');
+          say(lines.join('\n'));
           return;
         }
         const said = warnings(found);
         if (said.length) {
           waiting = found;
-          status.textContent = said.join('\n');
-          warn.classList.add('on');
-          (warn.querySelector('[data-warn="install"]') as HTMLElement).focus();
+          say(said.join('\n'));
+          asking = true;
+          lay();
+          el('[data-warn="install"]').focus();
           return;
         }
         await install(found);
       } catch (e) {
-        status.textContent = `Could not read that: ${e instanceof Error ? e.message : String(e)}`;
+        say(`Could not read that: ${e instanceof Error ? e.message : String(e)}`);
       }
     };
 
     // Scan for game files... (sources.ts): the disk in the desktop app, the site's gamedata/ on the web. A verified copy
     // is installed and the game goes on; anything else is said.
-    const desktop = desktopScan();
     const nothing = desktop
       ? 'No game files found beside the app, at home, or where GOG and the game launchers install games.'
       : 'This site serves no game files.';
     const scan = async (): Promise<void> => {
-      status.textContent = desktop ? `Looking for ${GAME_NAME}…` : 'Looking for game files on this site…';
-      waiting = null;
-      warn.classList.remove('on');
+      say(desktop ? `Looking for ${GAME_NAME}…` : 'Looking for game files on this site…');
+      stopAsking();
       try {
         const copies = desktop ? await desktop() : await webCopy(fetch, import.meta.env.BASE_URL);
         const got = scanOutcome(copies, nothing);
         if (got.kind === 'report') {
-          status.textContent = got.text;
+          say(got.text);
           return;
         }
-        status.textContent = `Found ${GAME_NAME} in ${got.where}. Installing…`;
+        say(`Found ${GAME_NAME} in ${got.where}. Installing…`);
         await install(got.found);
       } catch (e) {
-        status.textContent = `Could not scan: ${e instanceof Error ? e.message : String(e)}`;
+        say(`Could not scan: ${e instanceof Error ? e.message : String(e)}`);
       }
     };
     root.querySelector('[data-scan]')!.addEventListener('click', () => void scan());
     // GOG's page in the system's browser: a browser's own new tab, the desktop app's (desktop/main.cjs
     // setWindowOpenHandler), and the Android app's through its plugin, as ui/updates.ts opens a release.
-    root.querySelector('[data-gog]')!.addEventListener('click', (e) => {
+    el('[data-gog]').addEventListener('click', () => {
       const plugin = (globalThis as { Capacitor?: { Plugins?: { GameFolder?: { openUrl?: (o: { url: string }) => Promise<unknown> } } } })
         .Capacitor?.Plugins?.GameFolder;
-      if (!plugin?.openUrl) return;
-      e.preventDefault();
-      void plugin.openUrl({ url: GOG }).catch(() => window.open(GOG, '_blank'));
+      const open = (): void => void window.open(GOG, '_blank', 'noopener');
+      if (plugin?.openUrl) void plugin.openUrl({ url: GOG }).catch(open);
+      else open();
     });
-    // Android does not scan: its player picks the folder (below), and ?autoscan=true does nothing there.
-    const android = androidFolder();
-    if (android) {
-      (root.querySelector('[data-scan]') as HTMLElement).hidden = true;
-      (root.querySelector('[data-intro]') as HTMLElement).textContent =
-        "Choose the game's folder, or give it its files or a .zip of them: from a GOG installation, or the Internet Archive's copy. Everything is kept in this game's own storage.";
-    }
     stopMenu = driveMenu(root, {
       buttons,
       first: firstButton,
       back: () => {
-        if (warn.classList.contains('on')) chooseAgain();
+        if (asking) chooseAgain();
       },
     });
+    // ?autoscan=true does nothing on Android.
     if (autoscanAsked(location.search) && !android) void scan();
+    // The web's Scan is offered only where the site serves a copy. It comes first in the menu, and takes the highlight
+    // where the player has not moved it.
+    if (!desktop && !android)
+      void webHasCopy(fetch, import.meta.env.BASE_URL).then((has) => {
+        if (!has) return;
+        const unmoved = document.activeElement === firstButton();
+        scans = true;
+        lay();
+        if (unmoved && !asking) scanButton.focus();
+      });
 
     const pick = (folder: boolean): void => {
       // Android's web view cannot choose a folder: its own picker, through the app (sources.ts androidFolder). The
@@ -236,11 +286,11 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
           try {
             got = await android();
           } catch (e) {
-            status.textContent = `Could not read that: ${e instanceof Error ? e.message : String(e)}`;
+            say(`Could not read that: ${e instanceof Error ? e.message : String(e)}`);
             return;
           }
           if (!got) {
-            status.textContent = '';
+            say('');
             return;
           }
           await tryInstall(async () => got.files);
@@ -264,22 +314,19 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
       input.click();
     };
     root.querySelector('[data-warn="install"]')!.addEventListener('click', () => {
-      if (waiting)
-        void install(waiting).catch(
-          (e: unknown) => (status.textContent = `Could not install: ${e instanceof Error ? e.message : String(e)}`),
-        );
+      if (waiting) void install(waiting).catch((e: unknown) => say(`Could not install: ${e instanceof Error ? e.message : String(e)}`));
     });
     root.querySelector('[data-warn="again"]')!.addEventListener('click', chooseAgain);
     root.querySelector('[data-pick="folder"]')!.addEventListener('click', () => pick(true));
     root.querySelector('[data-pick="files"]')!.addEventListener('click', () => pick(false));
     root.addEventListener('dragover', (e) => {
       e.preventDefault();
-      drop.classList.add('over');
+      box.classList.add('over');
     });
-    root.addEventListener('dragleave', () => drop.classList.remove('over'));
+    root.addEventListener('dragleave', () => box.classList.remove('over'));
     root.addEventListener('drop', (e) => {
       e.preventDefault();
-      drop.classList.remove('over');
+      box.classList.remove('over');
       if (e.dataTransfer) {
         const dt = e.dataTransfer;
         // The entries must be taken before the event returns.

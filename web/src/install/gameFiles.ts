@@ -103,6 +103,8 @@ export interface GameSpec {
   required: readonly string[];
   exactSize: Record<string, number>;
   known: Record<string, string[]>;
+  /** The version the engine reads, as the installer names it to a player whose copy is another; none, and it is not named. */
+  version?: string;
   /** Files read at fixed offsets: one that is none of the known copies is the wrong version, not merely changed. */
   mustBeKnown?: readonly string[];
   keep(path: string, base: string): string | null;
@@ -117,6 +119,7 @@ export interface GameSpec {
 export const ULTIMA5: GameSpec = {
   required: REQUIRED,
   exactSize: EXACT_SIZE,
+  version: 'MS-DOS v1.16',
   known: KNOWN,
   keep: (_path, base) => (base.endsWith('.XMI') ? base : null),
   extra: '\\.XMI$',
