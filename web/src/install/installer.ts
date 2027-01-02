@@ -49,7 +49,9 @@ ${FACE}
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; text-align: left; cursor: pointer; }
 .u5-install button span { color: #c4c4ff; }
 .u5-install button:focus { outline: none; }
-.u5-install button.at { outline: 2px solid #ff5; outline-offset: 2px; }
+.u5-install button.at { position: relative; outline: 2px solid #ff5; outline-offset: 2px; }
+/* The highlight's left side thickened, outward from its outline, as tall as it. */
+.u5-install button.at::before { content: ''; position: absolute; left: -12px; top: -6px; bottom: -6px; width: 8px; background: #ff5; }
 .u5-install .drop { margin: 12px 0 -0.25em; }
 @media (max-width: 560px) {
   .u5-install { font-size: 19px; }
@@ -131,7 +133,7 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
       <div class="menu">
         <button type="button" data-scan>Scan for game files…</button>
         <button type="button" data-pick="folder">Choose folder…</button>
-        <button type="button" data-pick="files">Choose files or .zip…</button>
+        <button type="button" data-pick="files">Choose .zip…</button>
         <button type="button" data-gog>Get it from GOG… <span>${STORE.title}</span></button>
         <button type="button" data-warn="install" hidden>Install anyway</button>
         <button type="button" data-warn="again" hidden>Choose again</button>
@@ -300,6 +302,8 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
         return;
       }
       const input = document.createElement('input');
+      // Choose .zip... takes the game's loose files too, several at once: the way in for a browser that cannot choose a
+      // folder (a phone's). Its label says .zip alone, which is what it is for.
       input.type = 'file';
       input.multiple = true;
       if (folder) input.webkitdirectory = true;
