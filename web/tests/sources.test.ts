@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoscanAsked, webCopy } from '../src/install/sources.ts';
+import { autoscanAsked, webCopy, webHasCopy } from '../src/install/sources.ts';
 
 /** A fetch over a table of paths: bodies for those given, 404 for the rest. */
 const site = (table: Record<string, string | Uint8Array>): typeof fetch => {
@@ -33,6 +33,13 @@ describe("the web's scan", () => {
   it('finds nothing on a site with no gamedata/, or one that answers with its page', async () => {
     expect(await webCopy(site({}), '/')).toEqual([]);
     expect(await webCopy(site({ '/gamedata/index.json': '<!doctype html><title>Ultima V</title>' }), '/')).toEqual([]);
+  });
+
+  it('offers a scan only where the site has an index that names files', async () => {
+    expect(await webHasCopy(site({ '/gamedata/index.json': '["DATA.OVL"]' }), '/')).toBe(true);
+    expect(await webHasCopy(site({ '/gamedata/index.json': '[]' }), '/')).toBe(false);
+    expect(await webHasCopy(site({ '/gamedata/index.json': '<!doctype html><title>Ultima V</title>' }), '/')).toBe(false);
+    expect(await webHasCopy(site({}), '/')).toBe(false);
   });
 
   it('starts by itself with ?autoscan=true only', () => {

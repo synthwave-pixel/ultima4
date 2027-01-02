@@ -28,7 +28,7 @@ describes how the Enhanced interface and the Remastered look are drawn.
 
 ## Your game files
 
-<img src="screens/game-files.jpg" alt="The first start: Scan for game files..., a drop zone for the folder, its files or a .zip, and Choose folder... and Choose files or .zip... buttons" width="640">
+<img src="screens/game-files.jpg" alt="The first start, a menu: Scan for game files..., Choose folder..., Choose .zip..., Get the game... and Quit" width="640">
 
 - **Scan for game files**: the first time the game starts it asks for the
   player's copy of MS-DOS Ultima V, and Scan for game files... looks for
@@ -41,18 +41,23 @@ describes how the Enhanced interface and the Remastered look are drawn.
   names in `gamedata/` beside the page, and fetches each: a copy put
   there by whoever hosts it ([Hosting it yourself](advanced.md#hosting-it-yourself)),
   or, on the dev server, which makes the index itself, the developer's
-  own. A copy whose every file is one of the known
+  own; a site with no such list shows no Scan. A copy whose every file is one of the known
   releases' is installed at once and the game starts; a modified or
-  incomplete copy is only named, for the player to drop or choose if they
-  mean to. `?autoscan=true` on the address scans as the installer opens.
+  incomplete copy is only named, with what it is missing, for the player to
+  drop or choose if they mean to. `?autoscan=true` on the address scans as the installer opens.
 - **Dropping or choosing it**: the folder, its files or a `.zip` of them
   can be dropped on the page or chosen instead, a modded copy included
-  (the game says what differs, and installs it when told to). On Android,
+  (the game says what differs, and installs it when told to). Choose
+  .zip... takes the loose files too, all picked at once, for a browser
+  that cannot choose a folder. On Android,
   Choose folder... opens the system's own folder picker, which needs no
   storage permission.
-- **No copy yet?** The installer links to GOG's Ultima 4+5+6, which has
-  it with Ultima IV and VI (in the desktop and Android apps, opened in
-  the system's browser).
+- **No copy yet?** Get the game... opens <https://changenode.com/get-ultima>,
+  which says where to buy it (in the desktop and Android apps, in the
+  system's browser).
+- **Quit**: last in the menu in the desktop and Android apps, as on the
+  title menu, so a Steam Deck with no copy to give is not stuck there. A
+  browser has none.
 - **By controller**: the installer is a menu like the rest of the game.
   A highlight starts on Scan for game files... (Choose folder... on
   Android); the d-pad, the left stick, the arrows or W A S D move it, A,
@@ -60,7 +65,7 @@ describes how the Enhanced interface and the Remastered look are drawn.
   anyway / Choose again" question. The gamepad is read only while the
   installer is up, so a Steam Deck in Game Mode or an Android handheld
   gets to the game without a mouse. (A browser lets a file picker open
-  only from a key, click or tap, so there Choose files... wants Enter or
+  only from a key, click or tap, so there Choose .zip... wants Enter or
   a tap; Scan needs neither.)
 - **Kept in the game's storage**: the files are copied in once and
   checked at every start; Remove game files (Manage Saves, on the title menu) forgets them, and

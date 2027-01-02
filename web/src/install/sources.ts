@@ -11,13 +11,28 @@ import { gameSpec } from './gameFiles.ts';
 import type { FoundCopy } from './scan.ts';
 import type { LineCheck, SteamStatus, SteamSwitched } from '../game/gameCore.ts';
 
+/** The names in the site's gamedata/index.json; null where there is no index (or a host's page in its place). */
+async function webIndex(fetcher: typeof fetch, base: string): Promise<string[] | null> {
+  const index = await fetcher(`${base}gamedata/index.json`);
+  if (!index.ok) return null;
+  const names = (await index.json()) as unknown;
+  return Array.isArray(names) && names.every((n) => typeof n === 'string') ? names : null;
+}
+
+/** Whether the site serves game files, by its index alone: whether the installer offers a scan on the web. */
+export async function webHasCopy(fetcher: typeof fetch, base: string): Promise<boolean> {
+  try {
+    return ((await webIndex(fetcher, base)) ?? []).length > 0;
+  } catch {
+    return false; // as webCopy's catch
+  }
+}
+
 /** The site's gamedata/: its index.json, then each file named in it. None where there is no index (or its page). */
 export async function webCopy(fetcher: typeof fetch, base: string): Promise<FoundCopy[]> {
   try {
-    const index = await fetcher(`${base}gamedata/index.json`);
-    if (!index.ok) return [];
-    const names = (await index.json()) as unknown;
-    if (!Array.isArray(names) || !names.every((n) => typeof n === 'string')) return [];
+    const names = await webIndex(fetcher, base);
+    if (!names) return [];
     const files = await Promise.all(
       names.map(async (path: string) => {
         const r = await fetcher(`${base}gamedata/${encodeURIComponent(path)}`);

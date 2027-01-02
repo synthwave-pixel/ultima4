@@ -32,14 +32,14 @@ describe('a scan', () => {
     const text = got.kind === 'report' ? got.text : '';
     expect(text).toContain('~/u5');
     expect(text).toMatch(/modified \(2 files\)/);
-    expect(text).toMatch(/drop it or choose it/);
+    expect(text).toMatch(/choose it yourself/);
     expect(text).toContain('~/old');
-    expect(text).toMatch(/incomplete/);
+    expect(text).toContain('~/old is missing TILES.16.\nReinstall it, or choose another copy.');
   });
 
   it('says one modified file in the singular', () => {
     const got = scanOutcome([copy('~/u5', editedOne)], 'none');
-    expect(got.kind === 'report' && got.text).toMatch(/modified \(1 file\):/);
+    expect(got.kind === 'report' && got.text).toMatch(/modified \(1 file\)\./);
   });
 
   it('says `nothing` where there is nothing', () => {
