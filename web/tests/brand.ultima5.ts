@@ -9,12 +9,10 @@
 export const GAME_ID = 'ultima5';
 export const GAME_NAME = 'Ultima V';
 export const GAME_TITLE = 'ULTIMA V: WARRIORS OF DESTINY';
-/** GOG's page for the game (the landing page's link; the README's the same). */
-export const STORE = { url: 'https://www.gog.com/en/game/ultima_456' };
 
 /**
- * Where the installer sends a player without a copy: a page of the owner's own, with where to buy it and tips, kept up
- * to date there without a new build here.
+ * Where the installer and the landing page send a player without a copy: a page of the owner's own, with where to buy
+ * it and tips, kept up to date there without a new build here.
  */
 export const GET_GAME = 'https://changenode.com/get-ultima';
 export const REPO = 'synthwave-pixel/ultima5';

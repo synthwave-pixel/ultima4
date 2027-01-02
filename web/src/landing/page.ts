@@ -8,7 +8,7 @@
  */
 
 import './landing.css';
-import { REPO, STORE } from '../brand.ts';
+import { GET_GAME, REPO } from '../brand.ts';
 import { downloads, platformOf, type Platform } from './landing.ts';
 import { registerSW } from 'virtual:pwa-register';
 
@@ -183,7 +183,7 @@ export function showLanding(
       ${also}
       ${plays ? '' : '<a class="btn secondary" href="?play">Play in your browser</a>'}
       <div class="list"><div>Other platforms</div>${others}</div>
-      <div class="need"><b>You need your own copy of the DOS version.</b> <a href="${STORE.url}">GOG</a> and <a href="https://store.steampowered.com/app/3067510/">Steam</a> both sell it. The game asks for the files the first time you play.</div>
+      <div class="need"><b>You need your own copy of the DOS version.</b> <a href="${GET_GAME}">Get the game</a> from GOG or Steam. The game asks for the files the first time you play.</div>
     </aside>
     <div class="more">
       <h2 class="panel-title small">Also try Ultima III and Ultima V</h2>
