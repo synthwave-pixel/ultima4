@@ -26,32 +26,34 @@ import { appQuit, type CapacitorLike } from '../ui/platform.ts';
 export const GOG = STORE.url;
 
 /**
- * The page's lettering: SixtyFour, the Enhanced interface's own (ui/screen.ts FACES), so that the title menu after it
- * is set in the same. It is the port's own file, had before any of the game's. A letter is as wide as its size is high.
+ * The page's lettering: IM Fell English, the story pages' own (ui/screen.ts BODY_FACE), the port's own file and so had
+ * before any of the game's. Its letters stand high in their line, the room for descenders under them, so a line
+ * centred by its box looks high. A button's padding puts it right, a capital's top as far from the edge over it as its
+ * foot is from the edge under it; and the title and the last line stand in the box's edges by what is empty of theirs.
  */
 const FACE = `@font-face { font-family: 'Installer Letters'; font-display: swap;
-  src: url(${import.meta.env.BASE_URL}fonts/Sixtyfour.ttf); }`;
+  src: url(${import.meta.env.BASE_URL}fonts/IMFeENrm28P.ttf); }`;
 
 const STYLE = `
 ${FACE}
 .u5-install { position: fixed; inset: 0; display: flex; overflow: auto;
-  background: #000; color: #aaa; font: 14px/1.7 'Installer Letters', ui-monospace, Menlo, Consolas, monospace; padding: 16px; box-sizing: border-box; z-index: 10; }
-.u5-install .box { margin: auto; max-width: 720px; width: 100%; border: 2px solid #55f; padding: 24px; box-sizing: border-box; }
-.u5-install h1 { color: #fff; font-size: 18px; margin: 0 0 12px; }
+  background: #000; color: #aaa; font: 21px/1.3 'Installer Letters', Georgia, serif; padding: 16px; box-sizing: border-box; z-index: 10; }
+.u5-install .box { margin: auto; max-width: 640px; width: 100%; border: 2px solid #55f; padding: 24px; box-sizing: border-box; }
+.u5-install h1 { color: #fff; font-size: 30px; line-height: 1.15; margin: -0.16em 0 10px; }
 .u5-install p { margin: 0 0 12px; }
 .u5-install [hidden] { display: none !important; }
 .u5-install .box.over { border-color: #ff5; }
 .u5-install .status { color: #ff5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .u5-install .menu { display: flex; flex-direction: column; gap: 10px; }
-.u5-install button { font: inherit; background: #0000aa; color: #fff; border: 2px solid #55f; border-radius: 0; padding: 8px 14px; margin: 0;
+.u5-install button { font: inherit; background: #0000aa; color: #fff; border: 2px solid #55f; border-radius: 0; padding: calc(8px + 0.083em) 14px calc(8px - 0.083em); margin: 0;
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; text-align: left; cursor: pointer; }
 .u5-install button span { color: #c4c4ff; }
 .u5-install button:focus { outline: none; }
 .u5-install button.at { outline: 2px solid #ff5; outline-offset: 2px; }
-.u5-install .drop { margin: 16px 0 0; }
+.u5-install .drop { margin: 12px 0 -0.25em; }
 @media (max-width: 560px) {
-  .u5-install { font-size: 12px; }
-  .u5-install h1 { font-size: 14px; }
+  .u5-install { font-size: 19px; }
+  .u5-install h1 { font-size: 25px; }
   .u5-install .box { padding: 18px; }
 }
 `;
@@ -124,7 +126,7 @@ export function runInstaller(notice?: string): Promise<GameFiles> {
   root.innerHTML = `
     <div class="box" role="dialog" aria-labelledby="u5-title">
       <h1 id="u5-title">${GAME_TITLE}</h1>
-      <p data-intro>To play, add your own copy of the MS-DOS game.</p>
+      <p data-intro>To play, add your own copy of the <span style="white-space: nowrap">MS-DOS</span> game.</p>
       <p class="status" aria-live="polite"></p>
       <div class="menu">
         <button type="button" data-scan>Scan for game files…</button>
